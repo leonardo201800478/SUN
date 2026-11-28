@@ -209,15 +209,17 @@ Implementar um Latency Manager capaz de escolher, por máquina e configuração:
 4. rollback/predição futura somente se houver modelo determinístico, benefício medido e critérios de correção.
 
 Run-ahead:
-- parte de um estado confirmado;
-- injeta input especulativo;
-- avança uma ou mais iterações de frame em estado descartável;
-- restaura o estado confirmado;
-- executa a entrada real e apresenta a saída correspondente;
-- nunca confirma side effects externos da execução especulativa;
-- nunca grava SRAM, achievements ou eventos externos em caminhos especulativos;
-- deve preservar áudio e periféricos ou declarar limitações;
-- só é habilitado se o custo e a equivalência forem aprovados.
+- parte de um snapshot completo do estado canônico confirmado (S_n), incluindo a fronteira dos efeitos externos já confirmados;
+- amostra a entrada real disponível para o frame corrente; para os frames futuros especulativos, usa uma política de predição explícita e determinística (por padrão, manter o último estado conhecido dos controles);
+- executa (N \geq 1) frames em uma ramificação especulativa descartável, produzindo a saída futura candidata (F_{spec}); essa saída, e não a saída da execução confirmada, é a que pode ser apresentada enquanto run-ahead estiver ativo;
+- descarta integralmente o estado final da ramificação especulativa e restaura (S_n) sem efeitos externos;
+- a partir de (S_n), executa uma única iteração canônica com a entrada real amostrada e confirma somente o estado resultante (S_{n+1}); a execução canônica não é avançada (N) frames só para acompanhar a imagem prevista;
+- apresenta (F_{spec}) como saída especulativa, identificada como substituível; a saída da execução canônica serve para fallback/diagnóstico e não deve substituir silenciosamente (F_{spec}) no caminho run-ahead normal;
+- se captura, restauração, predição ou execução canônica falhar, descarta (F_{spec}) e apresenta apenas a saída confirmada disponível; não deixa estado parcialmente restaurado;
+- nunca confirma side effects externos da ramificação especulativa: SRAM/flash, achievements, rede, arquivos, notificações, telemetria de gameplay ou eventos de periféricos externos;
+- áudio e periféricos só acompanham (F_{spec}) se seus buffers/estados também forem isoláveis, descartáveis e substituíveis sem duplicar efeitos; caso contrário, usa saída confirmada separada ou desabilita run-ahead para aquele recurso/perfil;
+- a política de predição, o número (N), o estado de entrada e a saída apresentada devem ser registrados no trace/replay para reprodução determinística;
+- só é habilitado se o custo, a equivalência do estado canônico e o benefício input-to-photon forem aprovados.
 
 Uma estratégia "superior" só substitui run-ahead após A/B, equivalência funcional e métricas input-to-photon p50/p95/p99.
 
