@@ -256,6 +256,25 @@ class DiscreteAgendaTests(unittest.TestCase):
         self.assertIs(result.state, with_child)
 
 
+    def test_watermark_close_rejects_target_behind_candidate_local_claim_atomically(self):
+        scheduled = publish(
+            AgendaState(), identity="claimed", generation=0, owner="cpu",
+            at_common=Fraction(10), effect_id="effect",
+        ).state
+        claimed = claim_next(scheduled, Fraction(10))
+        self.assertEqual(claimed.code, AgendaCode.CLAIMED)
+        self.assertIsNone(claimed.state.watermark_common)
+
+        result = close_watermark(claimed.state, Fraction(5))
+
+        self.assertEqual(result.code, AgendaCode.INVARIANT_VIOLATION)
+        self.assertIs(result.state, claimed.state)
+        self.assertIsNone(result.state.watermark_common)
+        self.assertEqual(
+            next(item for item in result.state.events if item.identity == "claimed").status,
+            EventStatus.CLAIMED,
+        )
+
     def test_watermark_close_claims_all_due_events_atomically(self):
         state = AgendaState()
         for identity, at in (("b", 5), ("a", 5), ("later", 8)):
