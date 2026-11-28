@@ -385,6 +385,22 @@ class DiscreteAgendaTests(unittest.TestCase):
         )
         self.assertEqual(accepted.code, AgendaCode.ACCEPTED)
 
+    def test_context_publication_rejects_non_integer_microstep_at_frontier(self):
+        context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(5), Fraction(20)),),
+            frozenset(("cpu",)),
+        )
+        initial = AgendaState()
+        for microstep in (False, 0.0):
+            with self.subTest(microstep=microstep):
+                result = publish_with_context(
+                    initial, context, identity="bad-microstep", generation=0,
+                    owner="cpu", at_common=Fraction(5), effect_id="effect",
+                    microstep=microstep,
+                )
+                self.assertEqual(result.code, AgendaCode.INVALID_INPUT)
+                self.assertIs(result.state, initial)
+
     def test_predeadline_cancellation_blocks_watermark_until_arbitrated(self):
         context = AgendaContext(
             (
