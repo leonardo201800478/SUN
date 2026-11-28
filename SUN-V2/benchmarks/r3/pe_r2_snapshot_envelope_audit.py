@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from r3_candidate_snapshots import SnapshotArtifact as CandidateSnapshotArtifact
+from r3_candidate_snapshots import SnapshotArtifact as CandidateSnapshotArtifact, _decode_artifact
 from snapshot_reference import SnapshotArtifact as R2SnapshotArtifact
 
 
@@ -64,6 +64,13 @@ def audit_pe_envelope(artifact: CandidateSnapshotArtifact) -> EnvelopeAuditResul
         return EnvelopeAuditResult(
             EnvelopeAuditCode.UNSUPPORTED,
             detail="envelope audit is scoped to P-E artifacts",
+        )
+    try:
+        _decode_artifact(artifact)
+    except (ValueError, TypeError, KeyError, UnicodeDecodeError) as error:
+        return EnvelopeAuditResult(
+            EnvelopeAuditCode.INVALID_INPUT,
+            detail=f"invalid candidate snapshot artifact: {error}",
         )
     if (
         type(artifact.profile) is not str or not artifact.profile.strip()
