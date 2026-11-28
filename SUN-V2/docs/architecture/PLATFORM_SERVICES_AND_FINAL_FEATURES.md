@@ -425,9 +425,9 @@ BIOS opcional significa que o usuário pode executar sem firmware externo quando
 | Debugger | DebugAdapter, trace, pause/step | Cada core |
 | BIOS Scan | Firmware catalog, hash, machine profile | Library/config service |
 
-## 6. Ordem de implementação proposta
+## 6. Ordem de planejamento e implementação proposta
 
-A ordem respeita os gates e o foco SMS. Planejamento de contrato pode ocorrer antes; produção só depois de R5.
+Esta seção é subordinada ao `SUN-V2/ROADMAP.md`. Os serviços transversais não podem antecipar nem substituir as fases de construção e estabilização da máquina SMS. Antes de R5, somente pesquisa, contratos e protótipos descartáveis permitidos pelos gates estão autorizados. Depois de R5, a implementação segue os gates funcionais do SMS.
 
 ### P0 — fechar fundação temporal e gates
 
@@ -436,53 +436,90 @@ A ordem respeita os gates e o foco SMS. Planejamento de contrato pode ocorrer an
 - aprovar R5 e ADRs;
 - não selecionar CHRONOS apenas por microbenchmark isolado.
 
-### P1 — contratos transversais na primeira fatia pós-R5
+### P1 — desenho dos contratos transversais (planejamento, não implementação)
 
-- MachineCapabilities;
-- StateParticipant e MachineState;
-- restore transacional;
-- input lógico e memory map observável;
-- contratos de áudio/vídeo que não contaminem o tempo virtual.
+Pode ocorrer em paralelo aos gates quando não altera os contratos R1/R2 nem antecipa produção:
+- MachineCapabilities e adaptadores por máquina;
+- StateParticipant, MachineState e restore transacional;
+- fronteira de memória persistente;
+- input lógico e mapa de memória observável;
+- contratos de áudio/vídeo que não contaminem o tempo virtual;
+- contratos de patch, firmware, debugger e apresentação.
 
-### P2 — estado e persistência
+Os contratos ficam como propostas até a decisão arquitetural R5. Nenhum serviço, crate ou integração de produção será criado nesta fase.
 
-1. Snapshot completo;
-2. Save State versionado;
-3. SRAM/memória persistente;
-4. testes de round-trip, corrupção, incompatibilidade e replay;
-5. rewind sobre snapshots/deltas.
+### P2 — primeira fatia vertical SMS (pós-R5, conforme F2)
 
-### P3 — execução e baixa latência
+A prioridade é construir a máquina, não os serviços de produto:
+1. CHRONOS mínimo conforme arquitetura aprovada;
+2. barramento, memória e cartucho mínimos;
+3. CPU Z80 conectada ao barramento;
+4. VDP SMS e PSG SN76489 conectados à mesma autoridade temporal;
+5. máquina SMS integrada, input reproduzível, trace técnico e testes cruzados.
 
-1. fast-forward;
-2. fila de apresentação/frame pacing;
-3. frame delay;
-4. run-ahead quando os pré-requisitos forem satisfeitos;
-5. comparar alternativas e habilitar por capability.
+Snapshot interno de teste pode ser implementado somente na extensão exigida pelos contratos aprovados e pela validação da fatia. Não equivale ainda a Save State de usuário, Rewind ou snapshot completo de produto.
 
-### P4 — input, debugger e compatibilidade
+### P3 — compatibilidade SMS e refinamento temporal (F3/F4)
 
-1. Debugger/trace;
-2. mouse/gamepad e light gun lógica;
-3. patch/hack service;
-4. RetroAchievements;
-5. política de integridade e detecção de sessões modificadas.
+1. ampliar Z80, mapa de memória, mappers, VDP, portas e periféricos por necessidade de jogos;
+2. refinar operações de barramento, raster, IRQs, latches e fronteiras observáveis com evidência;
+3. manter UNKNOWNs sem inventar comportamento;
+4. validar regressões diferenciais e custo por subsistema.
 
-### P5 — vídeo e áudio avançados
+Não generalizar serviços para outros consoles antes de estabilizar os contratos exigidos pelo SMS.
 
-1. shader pipeline Vulkan de terceiros;
+### P4 — áudio completo e YM2413 (F5)
+
+1. fechar SN76489/PSG e seu alinhamento temporal;
+2. estabilizar mixer e contrato de áudio multi-fonte;
+3. implementar e validar YM2413;
+4. integrar FM somente no perfil Japanese SMS com evidência;
+5. validar saída digital, mixer, snapshot/replay e ausência de regressão.
+
+Audio Enhanced permanece um estágio posterior de saída, separado da síntese original dos chips.
+
+### P5 — hardening SMS e estado/persistência (F6)
+
+Apenas depois de a máquina SMS integrada e sua semântica estarem suficientemente estáveis:
+1. completar snapshot/restore/replay de todos os participantes;
+2. implementar Save State versionado e restauração transacional;
+3. implementar SRAM e outras regiões persistentes conforme mapper/dispositivo;
+4. executar testes de corrupção, incompatibilidade, atomicidade e continuidade;
+5. validar campanhas longas, frame pacing, input-to-photon e underruns.
+
+Rewind depende do snapshot completo, log de input e política de persistência. Sua implementação de produto fica depois da validação de Save State/restore, não antes da máquina SMS.
+
+### P6 — serviços de execução, depuração e compatibilidade
+
+Depois de os contratos correspondentes existirem na máquina SMS:
+1. fast-forward e políticas de apresentação/áudio;
+2. debugger de usuário e ferramentas de trace, aproveitando ferramentas internas já validadas;
+3. rewind;
+4. hacks/patches e cheats, com identidade e trilha de auditoria;
+5. RetroAchievements, após adapter de memória e política de integridade;
+6. run-ahead, somente depois de snapshot completo, isolamento de side effects e medição de latência.
+
+A ordem interna pode ser ajustada por dependência demonstrada, mas nenhum serviço pode contornar o gate de fidelidade do core.
+
+### P7 — apresentação e experiência de host
+
+1. pipeline de shaders Vulkan de terceiros;
 2. shaders próprios SUN;
-3. VRR;
-4. SDR/HDR10;
-5. investigação e integração condicionada de HDR10+ e Dolby Vision;
-6. Audio Enhanced.
+3. VRR e frame pacing;
+4. SDR e HDR10;
+5. investigação de HDR10+ e Dolby Vision, condicionada a APIs, suporte, licenciamento e certificação;
+6. Audio Enhanced, com latência medida e bypass determinístico.
 
-### P6 — expansão por máquina
+Essas funcionalidades melhoram a apresentação; não participam da autoridade temporal nem podem atrasar o fechamento funcional do SMS.
 
-- SMS primeiro e completo segundo a matriz de compatibilidade;
-- SG-1000 como segundo piloto de generalização;
-- Game Gear e sistemas de 16 bits somente nas fases aprovadas;
-- nenhuma funcionalidade comum deve ser marcada como universal até ser validada em cada perfil.
+### P8 — generalização após SMS estável (F7)
+
+- validar SG-1000 como segundo piloto;
+- separar contratos comuns de particularidades SMS/SG-1000;
+- generalizar serviços somente quando o segundo perfil demonstrar necessidade e semântica compartilhada;
+- Game Gear e sistemas de 16 bits permanecem em fases futuras aprovadas.
+
+Nenhum serviço transversal será declarado universal só porque sua API é comum. Cada máquina declara e valida suas capacidades.
 
 ## 7. Validação exclusivamente diferencial — sem hardware real
 
