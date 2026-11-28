@@ -606,3 +606,13 @@ Esta seção registra um caso concreto de periférico/VDP para orientar a fatia 
 - Não fecham W06/W07: a fase intralinha e relações simultâneas físicas continuam UNKNOWN/BLOCKED.
 - Antes de usar o relatório SMS VDP Test como regressão, reexecutar a ROM no SHA congelado, registrar SHA-256 da ROM, perfil/ASIC, BIOS, SHA do emulador, ambiente e artefatos. Separar o instante do VDP do instante efetivamente observado pelo Z80.
 - Nenhum gate é promovido. R3 continua IN PROGRESS; R4/R5 permanecem pendentes; produção CHRONOS/V2 continua bloqueada até R5.
+
+
+### FUP console-first — reprodução SMS VDP (28/11/2026)
+
+- A atualização anterior, HEAD `47f83486fe9e2e4665d4e10db9df8093bc60b77f`, foi validada pela CI #11411 SUCCESS. Classificação de impacto, higiene documental e Rust quality/unit regression passaram; jobs de emulação, ROM e hardware ficaram SKIPPED (não são PASS).
+- Foi criado `SUN-V2/docs/architecture/SMS_VDP_TEST_REPRODUCTION.md`, protocolo para transformar o relatório histórico SMS VDP Test v1.31 em evidência reproduzível: identidade ROM/emulador/perfil/BIOS/ambiente, SHA-256, reset controlado, captura bruta, três repetições, matriz de itens SMS e fixture separada TH/Light Phaser/HCounter.
+- O protocolo transcreve apenas os resultados presentes no relatório anexado. Ele explicita que a ausência histórica de SHA/ambiente impede usar os números como baseline reproduzível.
+- A fixture TH/Light Phaser mantém polaridade, offset elétrico e fase intralinha UNKNOWN; a suíte VDP e a comparação com ares não constituem prova física.
+- O novo documento é planejamento de validação, não execução: nenhum resultado de ROM foi produzido nesta atualização, nenhuma ROM/BIOS foi versionada e nenhum código de produção foi alterado.
+- HEAD atual da PR #1289: `e28cf27867733824e5ee9a136c112b8e86b26afd`; CI deste HEAD deve ser consultada separadamente. R3 permanece IN PROGRESS; R4/R5 pendentes.
