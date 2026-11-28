@@ -1,7 +1,7 @@
 # SUN V2 — protocolo de reprodução dos testes SMS VDP
 
-**Status:** protocolo documental; ainda não executado nesta revisão.  
-**Escopo:** Sega Master System, VDP SMS1/315-5124 como baseline inicial.  
+**Status:** protocolo documental; ainda não executado nesta revisão.
+**Escopo:** Sega Master System, VDP SMS1/315-5124 como baseline inicial.
 **Objetivo:** transformar o relatório histórico de SMS VDP Test v1.31 em evidência reproduzível, sem tratar ares ou qualquer outro emulador como verdade física.
 
 ## 1. Proveniência e limites atuais
