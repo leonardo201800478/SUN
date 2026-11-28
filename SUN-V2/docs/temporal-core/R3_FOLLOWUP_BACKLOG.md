@@ -604,7 +604,7 @@ Esta seção registra um caso concreto de periférico/VDP para orientar a fatia 
 - Os casos A/B justificam prioridade de integração e fixtures de compatibilidade da fatia vertical SMS pós-R5.
 - Não justificam, isoladamente, acrescentar novas abstrações W05/W03/W04 aos candidatos Python R3, que não modelam VDP, TH, barramento Z80 ou linha IRQ SMS.
 - Não fecham W06/W07: a fase intralinha e relações simultâneas físicas continuam UNKNOWN/BLOCKED.
-- Antes de usar o relatório SMS VDP Test como regressão, reexecutar a ROM no SHA congelado, registrar SHA-256 da ROM, perfil/ASIC, BIOS, SHA do emulador, ambiente e artefatos. Separar o instante do VDP do instante efetivamente observado pelo Z80.
+- A reexecução do SMS VDP Test como regressão do SUN-V2 fica `NOT RUN / BLOCKED` até R5 aprovado e existir uma fatia vertical SMS executável (carregamento de ROM + avanço de frames). Não solicitar execução da ROM para validar um core inexistente. Quando a pré-condição for cumprida, congelar SHA do emulador/ROM, perfil/ASIC, BIOS, ambiente e artefatos; separar o instante do VDP do instante efetivamente observado pelo Z80. Execuções em V1/ares são evidência separada e não validam V2.
 - Nenhum gate é promovido. R3 continua IN PROGRESS; R4/R5 permanecem pendentes; produção CHRONOS/V2 continua bloqueada até R5.
 
 
