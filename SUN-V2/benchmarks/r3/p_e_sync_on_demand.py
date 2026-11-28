@@ -370,19 +370,23 @@ def _dependency_ancestors_for_group(
     state: SyncState, group: tuple[SyncTransition, ...]
 ) -> dict[str, frozenset[str]]:
     """Resolve each group's dependency closure once, then answer pair queries in O(1)."""
+    group_ids = {item.identity for item in group}
     ancestors_by_id: dict[str, frozenset[str]] = {}
     for transition in group:
         pending = list(transition.depends_on)
         visited: set[str] = set()
+        group_ancestors: set[str] = set()
         while pending:
             identity = pending.pop()
             if identity in visited:
                 continue
             visited.add(identity)
+            if identity in group_ids:
+                group_ancestors.add(identity)
             predecessor = state._transition_by_id.get(identity)
             if predecessor is not None:
                 pending.extend(predecessor.depends_on)
-        ancestors_by_id[transition.identity] = frozenset(visited)
+        ancestors_by_id[transition.identity] = frozenset(group_ancestors)
     return ancestors_by_id
 
 
