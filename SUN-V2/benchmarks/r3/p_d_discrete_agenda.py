@@ -1094,6 +1094,16 @@ def close_watermark(
     target = Fraction(target_common)
     if state.watermark_common is not None and target < state.watermark_common:
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="watermark cannot regress")
+    # A candidate-local claim may exist before W is closed. Closing W behind
+    # that event would publish a globally inconsistent Claimed frontier.
+    if any(
+        event.status is EventStatus.CLAIMED and event.at_common > target
+        for event in state.events
+    ):
+        return AgendaResult(
+            state, AgendaCode.INVARIANT_VIOLATION,
+            detail="watermark cannot close behind an already claimed event",
+        )
     if context is not None:
         code, detail, _, frontier, safe = _context_view(state, context)
         if code is not None:
