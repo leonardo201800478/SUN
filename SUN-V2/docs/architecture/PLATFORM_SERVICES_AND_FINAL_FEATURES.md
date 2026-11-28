@@ -211,7 +211,7 @@ Implementar um Latency Manager capaz de escolher, por máquina e configuração:
 Run-ahead:
 - parte de um snapshot completo do estado canônico confirmado (S_n), incluindo a fronteira dos efeitos externos já confirmados;
 - amostra a entrada real disponível para o frame corrente; para os frames futuros especulativos, usa uma política de predição explícita e determinística (por padrão, manter o último estado conhecido dos controles);
-- executa (N \geq 1) frames em uma ramificação especulativa descartável, produzindo a saída futura candidata (F_{spec}); essa saída, e não a saída da execução confirmada, é a que pode ser apresentada enquanto run-ahead estiver ativo;
+- executa primeiro um frame com a entrada real amostrada e, em seguida, N >= 1 frames adicionais de look-ahead na ramificação especulativa descartável; os frames adicionais usam a política de predição definida acima. Portanto, a ramificação executa N+1 frames no total e produz F_spec, situada N frames à frente do próximo estado confirmado; essa saída, e não a saída da execução confirmada, é a que pode ser apresentada enquanto run-ahead estiver ativo;
 - descarta integralmente o estado final da ramificação especulativa e restaura (S_n) sem efeitos externos;
 - a partir de (S_n), executa uma única iteração canônica com a entrada real amostrada e confirma somente o estado resultante (S_{n+1}); a execução canônica não é avançada (N) frames só para acompanhar a imagem prevista;
 - apresenta (F_{spec}) como saída especulativa, identificada como substituível; a saída da execução canônica serve para fallback/diagnóstico e não deve substituir silenciosamente (F_{spec}) no caminho run-ahead normal;
