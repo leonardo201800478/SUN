@@ -155,3 +155,12 @@ A inspeção direta de R2 e P-A confirmou que ambos definem Failed como status t
 - HEAD `b80247e6bf1953b295b76565aa1aa9d3dc007fc2`; CI #46188764514 SUCCESS: R2 258/258 Linux e Windows; R3 318/318 Linux e Windows; corpus emitter 202/202 por OS; corpora canônico/replayável byte-identical; mutation checks R2 e Rust quality/unit regression PASS. Jobs de produção/hardware, Rust workspace e documentation patch hygiene SKIPPED.
 - A cobertura estrutural P-D inclui ainda container de participantes esperado, entradas de eventos e cancelamentos pendentes malformadas; wrappers/clock-domain/profile específicos do modelo R2 permanecem não comparáveis quando não há tipo equivalente em P-D.
 - FUP-01 permanece PARCIAL; PR sem merge.
+
+### FUP-01 — fechamento de W atrás de claim candidate-local (28/11/2026)
+
+- Finding P2 da revisão da PR #1290: `claim_next()` podia marcar um evento em D=10 como `Claimed` sem W; em seguida, `close_watermark(5)` aceitava e publicava W=5, deixando `Claimed` além da fronteira fechada. A próxima operação detectava `InvariantViolation`, tarde demais.
+- Correção P-D: `close_watermark()` agora verifica, antes de qualquer mutação, se existe evento já `Claimed` com D maior que o W solicitado. Nesse caso retorna `InvariantViolation` e preserva a instância/estado de entrada.
+- Teste: `test_watermark_close_rejects_target_behind_candidate_local_claim_atomically` — claim candidate-local em D=10, tentativa W=5, rejeição e atomicidade.
+- Esta correção **não** transforma `claim_next()` em claim lógico R2/P-A. O cenário sem W continua candidate-local e não comparável; não foi adicionada alegação de paridade diferencial.
+- Código: HEAD `cd2d0e69ee8f01bc74003d7e1989f1eb9b6bd323`. CI #46194227810 está **IN PROGRESS** no momento deste registro; resultados Linux, Windows, corpus e mutation checks ainda não devem ser marcados PASS.
+- FUP-01 permanece PARTIAL; nenhum gate é promovido.
