@@ -275,6 +275,37 @@ class DiscreteAgendaTests(unittest.TestCase):
             EventStatus.CLAIMED,
         )
 
+    def test_candidate_claim_beyond_closed_watermark_blocks_until_frontier_advances(self):
+        state = publish(
+            AgendaState(), identity="future", generation=0, owner="cpu",
+            at_common=Fraction(10), effect_id="effect",
+        ).state
+        closed = close_watermark(state, Fraction(5))
+        self.assertEqual(closed.code, AgendaCode.ACCEPTED)
+        self.assertEqual(closed.state.watermark_common, Fraction(5))
+
+        candidate = claim_next(closed.state, Fraction(10))
+        self.assertEqual(candidate.code, AgendaCode.BLOCKED)
+        self.assertIs(candidate.state, closed.state)
+        self.assertEqual(
+            next(item for item in candidate.state.events if item.identity == "future").status,
+            EventStatus.SCHEDULED,
+        )
+
+        advanced = close_watermark(candidate.state, Fraction(10))
+        self.assertEqual(advanced.code, AgendaCode.ACCEPTED)
+        self.assertEqual(advanced.state.watermark_common, Fraction(10))
+        claimed = next(item for item in advanced.state.events if item.identity == "future")
+        self.assertEqual(claimed.status, EventStatus.CLAIMED)
+        dispatched = dispatch_event(advanced.state, "future", 0)
+        self.assertEqual(dispatched.code, AgendaCode.ACCEPTED)
+        completed = complete(dispatched.state, "future", 0)
+        self.assertEqual(completed.code, AgendaCode.ACCEPTED)
+        self.assertEqual(
+            next(item for item in completed.state.events if item.identity == "future").status,
+            EventStatus.COMPLETED,
+        )
+
     def test_watermark_close_claims_all_due_events_atomically(self):
         state = AgendaState()
         for identity, at in (("b", 5), ("a", 5), ("later", 8)):
