@@ -149,11 +149,13 @@ class SyncState:
             for group in by_time.values():
                 if len(group) < 2:
                     continue
+                ancestors = _dependency_ancestors_for_group(self, group)
                 valid = True
                 for index, first in enumerate(group):
                     for second in group[index + 1:]:
                         if (
-                            _dependency_order(self, first, second) is not PairRelation.UNKNOWN
+                            first.identity in ancestors[second.identity]
+                            or second.identity in ancestors[first.identity]
                             or first.phase_order is not None
                             or first.phase_evidence is not None
                             or first.phase_basis is not None
@@ -364,6 +366,26 @@ def _dependency_order(
     return PairRelation.UNKNOWN
 
 
+def _dependency_ancestors_for_group(
+    state: SyncState, group: tuple[SyncTransition, ...]
+) -> dict[str, frozenset[str]]:
+    """Resolve each group's dependency closure once, then answer pair queries in O(1)."""
+    ancestors_by_id: dict[str, frozenset[str]] = {}
+    for transition in group:
+        pending = list(transition.depends_on)
+        visited: set[str] = set()
+        while pending:
+            identity = pending.pop()
+            if identity in visited:
+                continue
+            visited.add(identity)
+            predecessor = state._transition_by_id.get(identity)
+            if predecessor is not None:
+                pending.extend(predecessor.depends_on)
+        ancestors_by_id[transition.identity] = frozenset(visited)
+    return ancestors_by_id
+
+
 def _closure(
     state: SyncState, requested: tuple[str, ...], target: Fraction
 ) -> tuple[set[str], set[str]] | None:
@@ -431,12 +453,18 @@ def _choose(
 
     edges: dict[str, set[str]] = {item.identity: set() for item in group}
     pair_relations: dict[frozenset[str], PairRelation] = {}
+    dependency_ancestors = _dependency_ancestors_for_group(state, group)
     ids = tuple(by_id)
     for index, first_id in enumerate(ids):
         for second_id in ids[index + 1:]:
             first = by_id[first_id]
             second = by_id[second_id]
-            relation = _dependency_order(state, first, second)
+            if first_id in dependency_ancestors[second_id]:
+                relation = PairRelation.FIRST_BEFORE_SECOND
+            elif second_id in dependency_ancestors[first_id]:
+                relation = PairRelation.SECOND_BEFORE_FIRST
+            else:
+                relation = PairRelation.UNKNOWN
             declared = declared_relation(first_id, second_id)
             if relation is PairRelation.UNKNOWN:
                 relation = declared
