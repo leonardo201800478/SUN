@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 import json
 
-from r3_candidate_snapshots import ReplayEvent, SnapshotArtifact
+from r3_candidate_snapshots import ReplayEvent, SnapshotArtifact, _decode_artifact
 from replay_reference import ReplayState, _validate_state
 
 
@@ -56,6 +56,16 @@ def audit_candidate_replay_boundary(
         return ReplayBoundaryResult(
             ReplayBoundaryCode.INVALID_INPUT, detail="invalid candidate snapshot/replay envelope"
         )
+    # The harness cursor is trusted only after the complete candidate artifact
+    # has passed checksum, canonical-envelope, metadata and state validation.
+    try:
+        _decode_artifact(artifact)
+    except (ValueError, TypeError, KeyError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        return ReplayBoundaryResult(
+            ReplayBoundaryCode.INVALID_INPUT,
+            detail=f"invalid candidate snapshot artifact: {error}",
+        )
+
     if not isinstance(r2_state, ReplayState):
         return ReplayBoundaryResult(
             ReplayBoundaryCode.INVALID_INPUT, detail="expected R2 ReplayState"
