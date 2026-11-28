@@ -1044,6 +1044,17 @@ def claim_next(state: AgendaState, target_common: int | Fraction) -> AgendaResul
         return AgendaResult(state, AgendaCode.BLOCKED, detail="no event due at target")
     if not state.heap or state.heap[0][0] > target:
         return AgendaResult(state, AgendaCode.BLOCKED, detail="no scheduled event is due")
+    # A candidate-local claim may run without a watermark, but once W exists
+    # it cannot claim beyond that closed frontier. Such events remain Scheduled
+    # until close_watermark advances W to cover them.
+    if (
+        state.watermark_common is not None
+        and state.heap[0][0] > state.watermark_common
+    ):
+        return AgendaResult(
+            state, AgendaCode.BLOCKED,
+            detail="event is beyond the closed watermark",
+        )
     heap = list(state.heap)
     earliest = heap[0][0]
     same_instant_keys = []
