@@ -50,6 +50,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Inventário V1 → V2](docs/architecture/V1_TO_V2_INVENTORY.md) — inventário reconfirmado no SHA congelado.
 - [Matriz de evidências da baseline V1](docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md) — fatos, fontes primárias, confiança, divergências, riscos e testes discriminantes.
 - [Boundaries observáveis do VDP SMS](docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md) — granularidade temporal, limites conhecidos, testes e prioridades por impacto em jogos.
+- [Arquitetura de serviços e funcionalidades finais](docs/architecture/PLATFORM_SERVICES_AND_FINAL_FEATURES.md) — contratos transversais, dependências, funcionalidades de produto e sequência subordinada ao roadmap SMS.
 
 ## Documentos do Temporal Core
 
