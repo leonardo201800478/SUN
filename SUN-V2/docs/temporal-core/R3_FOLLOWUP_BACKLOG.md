@@ -553,7 +553,7 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - PR #1291 amplia o diferencial P-E/P-A para W03/W04: dependências transitivas, empates simultâneos, relações comutativas, participantes desconhecidos e observações idempotentes.
 - Revisão adversarial identificou custo Θ(N³) em grupos simultâneos encadeados, pois cada par repetia uma caminhada transitiva. A implementação foi alterada para calcular a closure de dependências uma vez por membro do grupo e restringir o conjunto retido aos ancestrais pertencentes ao próprio grupo; as consultas de pares passam a ser O(1), com custo dominante Θ(N²).
 - Teste `test_large_same_instant_dependency_chain_resolves_each_closure_once` usa 96 transições no mesmo timestamp e falha se `_dependency_order` voltar a ser chamado por par.
-- HEAD em validação: `e560a119cdeaef6d96a45232e8f7e6bdd82cedda`; CI #46198683797 em execução. Não declarar FUP-02 concluída até CI final e resolução das duas threads P2.
+- HEAD validado: `e560a119cdeaef6d96a45232e8f7e6bdd82cedda`; CI #46198683797 SUCCESS: R3 Linux/Windows, R2 independente, R2 Python Windows, corpora canônico/replayável byte-identical e Rust quality/unit regression PASS. As duas threads P2 foram respondidas e resolvidas.
 - W06 fase física permanece UNKNOWN; W07 relação B/C permanece UNKNOWN/BLOCKED. FUP-02 permanece PARCIAL.
 
 ### FUP-03 — generation, ResourceLedger e composição transacional (28/11/2026)
