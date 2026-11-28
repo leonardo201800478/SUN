@@ -645,6 +645,10 @@ def publish_with_context(
         return AgendaResult(state, AgendaCode.BLOCKED, detail="deadline owner progress is missing")
     if not _exact(at_common):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline coordinate must be exact")
+    # Validate the exact integer type before comparing with progress: in Python,
+    # False == 0 and 0.0 == 0, but neither is a valid microstep descriptor.
+    if type(microstep) is not int or microstep < 0:
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid microstep")
     if (
         state.watermark_common is not None
         and Fraction(at_common) <= state.watermark_common
