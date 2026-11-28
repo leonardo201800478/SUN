@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -85,6 +86,31 @@ class ReplayBoundaryAuditTests(unittest.TestCase):
         self.assertEqual(result.code, ReplayBoundaryCode.PROFILE_MISMATCH)
         self.assertFalse(result.audit.profile_matches)
         self.assertFalse(result.audit.sequence_spaces_comparable)
+
+
+    def test_modified_harness_cursor_is_rejected_before_sequence_audit(self):
+        artifact = candidate_artifact(cursor=3)
+        tampered = replace(artifact, input_cursor=2)
+        result = audit_candidate_replay_boundary(
+            tampered,
+            (make_replay_event(4, "arbitrate", {}),),
+            r2_replay_state(),
+        )
+        self.assertEqual(result.code, ReplayBoundaryCode.INVALID_INPUT)
+        self.assertIsNone(result.audit)
+        self.assertIn("metadata disagrees", result.detail)
+
+    def test_snapshot_digest_tampering_is_rejected_before_sequence_audit(self):
+        artifact = candidate_artifact(cursor=3)
+        tampered = replace(artifact, digest="0" * 64)
+        result = audit_candidate_replay_boundary(
+            tampered,
+            (make_replay_event(4, "arbitrate", {}),),
+            r2_replay_state(),
+        )
+        self.assertEqual(result.code, ReplayBoundaryCode.INVALID_INPUT)
+        self.assertIsNone(result.audit)
+        self.assertIn("digest mismatch", result.detail)
 
     def test_candidate_operation_gap_is_invalid_and_does_not_produce_audit(self):
         result = audit_candidate_replay_boundary(
