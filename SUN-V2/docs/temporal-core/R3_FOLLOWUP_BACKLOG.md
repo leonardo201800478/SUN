@@ -547,3 +547,23 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - A proteção de gerações repetidas P-D→R2 também foi consolidada: identidades com múltiplas gerações retornam `UnsupportedProjection`, pois o snapshot R2 admite apenas um registro por identity. O teste `test_multiple_generations_for_one_identity_are_not_r2_projectable` cobre o caso.
 - HEAD validado da PR #1294: `cc9368b115540464206a8c4914411158812d9aa7`. CI #46197266069 SUCCESS: R2 independente Linux, R2 Python Windows, R3 Linux/Windows, corpora canônico/replayável byte a byte e Rust quality/unit regression PASS. Jobs de produção/hardware ficaram SKIPPED e não são contabilizados como PASS.
 - FUP-04 permanece PARCIAL: integridade e projeções parciais não equivalem a snapshot completo da máquina SMS, nem resolvem IRQ/INT-ack, efeitos pendentes ou replay semanticamente equivalente.
+
+### FUP-02 — dependências transitivas em grupos simultâneos (28/11/2026)
+
+- PR #1291 amplia o diferencial P-E/P-A para W03/W04: dependências transitivas, empates simultâneos, relações comutativas, participantes desconhecidos e observações idempotentes.
+- Revisão adversarial identificou custo Θ(N³) em grupos simultâneos encadeados, pois cada par repetia uma caminhada transitiva. A implementação foi alterada para calcular a closure de dependências uma vez por membro do grupo e restringir o conjunto retido aos ancestrais pertencentes ao próprio grupo; as consultas de pares passam a ser O(1), com custo dominante Θ(N²).
+- Teste `test_large_same_instant_dependency_chain_resolves_each_closure_once` usa 96 transições no mesmo timestamp e falha se `_dependency_order` voltar a ser chamado por par.
+- HEAD em validação: `e560a119cdeaef6d96a45232e8f7e6bdd82cedda`; CI #46198683797 em execução. Não declarar FUP-02 concluída até CI final e resolução das duas threads P2.
+- W06 fase física permanece UNKNOWN; W07 relação B/C permanece UNKNOWN/BLOCKED. FUP-02 permanece PARCIAL.
+
+### FUP-03 — generation, ResourceLedger e composição transacional (28/11/2026)
+
+- PR #1292: HEAD `3b1980379d0bbfb23d27e9ba83b7488ad104c25f`; CI #46160057100 SUCCESS. Retry idêntico é idempotente; mesma identity com generation divergente é `InvalidInput`, sem mutação, nos modelos comparados.
+- PR #1293: HEAD `fcafd5f7901a091db2d4cd087795b88c3f32f9fb`; CI #46175667275 SUCCESS. Diferencial ResourceLedger e composição experimental TransactionBook↔ResourceLedger cobrem reserva/submissão atômicas, markers/efeitos exactly-once e falha parcial.
+- Recovery entre TransactionBook e ResourceLedger permanece `IncomparableRecovery`; não aplicar automaticamente os dois contratos. O limite de armazenamento interno do TransactionBook ainda precisa de decisão explícita, separado de qualquer capacidade física.
+- Jobs de produção/hardware ficaram SKIPPED nas duas PRs. FUP-03 permanece PARCIAL.
+
+### FUP-04 — estado de publicação (28/11/2026)
+
+- PR #1294 HEAD `cc9368b115540464206a8c4914411158812d9aa7`; CI #46197266069 SUCCESS. A PR foi marcada Ready for review após conclusão dos testes Linux/Windows e resolução das threads adversariais.
+- O resultado continua sendo projeção parcial e validação de integridade de artefatos, não equivalência integral de snapshot/restore/replay da máquina SMS.
