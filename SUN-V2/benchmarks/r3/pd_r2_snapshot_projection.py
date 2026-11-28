@@ -57,6 +57,19 @@ def project_pd_shared_state(state: AgendaState) -> ProjectionResult:
     if invalid is not None:
         return ProjectionResult(ProjectionCode.INVALID_INPUT, detail=invalid)
 
+    # R2 Claimed is a watermark-covered lifecycle state. P-D also permits a
+    # candidate-local claim without W, so that state cannot be projected as an
+    # R2 logical claim. Likewise reject any claim beyond an existing W.
+    for event in state.events:
+        if event.status is EventStatus.CLAIMED and (
+            state.watermark_common is None
+            or event.at_common > state.watermark_common
+        ):
+            return ProjectionResult(
+                ProjectionCode.UNSUPPORTED,
+                detail="candidate-local or out-of-watermark Claimed state has no R2-equivalent claim frontier",
+            )
+
     records = []
     for event in sorted(state.events, key=lambda item: (item.identity, item.generation)):
         mapped = _STATUS_MAP.get(event.status)
