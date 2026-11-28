@@ -519,7 +519,7 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - Correção proposta no P-D: quando W existe, `claim_next()` só pode selecionar evento dentro do watermark. Evento posterior permanece Scheduled e retorna Blocked sem mutação; depois de `close_watermark()` avançar W até D, o ciclo claim/dispatch/complete progride normalmente.
 - O comportamento candidate-local sem watermark permanece permitido. A distinção em relação ao claim lógico por `close_watermark()` não foi removida.
 - Teste novo: `test_candidate_claim_beyond_closed_watermark_blocks_until_frontier_advances`.
-- HEAD `dc6806cb1054f262020f34272cdcb0e5b6bf3d88`; CI #46196592532 em execução no momento deste registro. Não marcar como validado até o resultado final Linux/Windows.
+- HEAD `dc6806cb1054f262020f34272cdcb0e5b6bf3d88`; CI #46196592532 SUCCESS: R2 independente e Python Windows PASS; R3 Linux/Windows PASS; jobs de produção SKIPPED. A thread P2 #4728977875 foi respondida e resolvida após a validação.
 
 ### FUP-04 — projeções W09 e invariantes de snapshot (28/11/2026)
 
@@ -528,3 +528,12 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - CI #46196497112 SUCCESS no SHA `1a2038c22d72721832ff239c3a1896c7e31ce350`: R2 independente e R2 Python Windows PASS; R3 descartável Linux/Windows PASS; corpora canônico/replayável Linux/Windows equivalentes; supervisor de qualidade Rust PASS. Jobs de produção ficaram SKIPPED e não são contabilizados como PASS.
 - Limite: a projeção cobre apenas campos com correspondência semântica demonstrada. Não estabelece equivalência integral de snapshots de máquina, IRQ/INT-ack, domínios, efeitos pendentes ou replay. P-E continua sem projeção de SyncState para MachineState R2.
 - FUP-04 permanece PARCIAL até revisão adversarial e fechamento da matriz de campos comparáveis/não comparáveis.
+
+
+### FUP-04 — fronteira de watermark na projeção P-D→R2 (28/11/2026; CI pendente)
+
+- Auditoria adicional encontrou que a projeção parcial aceitava `CLAIMED` candidate-local sem watermark e estados `CLAIMED`/`COMPLETED` além de W. Embora os campos tenham nomes correspondentes, esses estados não representam o claim/commit lifecycle coberto pelo watermark em R2.
+- A projeção agora retorna `UnsupportedProjection` para `CLAIMED` ou `COMPLETED` sem watermark ou além de W; somente estados com fronteira fechada cobrindo D podem ser projetados. O fixture positivo usa D<=W.
+- Testes novos: claim candidate-local sem W, claim além de W e Completed sem/fora da fronteira; a matriz de lifecycle cobre o caminho positivo com W fechado.
+- HEAD `770546e99d971f8d1bf581edd9438e99b91ee588`; CI #46196756250 queued no momento deste registro. A CI #46196497112 SUCCESS validou o HEAD anterior `1a2038c22d72721832ff239c3a1896c7e31ce350`, não esta extensão.
+- FUP-04 continua PARCIAL; não afirmar equivalência integral de snapshots ou replay.
