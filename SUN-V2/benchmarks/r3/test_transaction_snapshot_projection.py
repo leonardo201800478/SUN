@@ -5,6 +5,7 @@ import sys
 import unittest
 from fractions import Fraction
 from pathlib import Path
+from dataclasses import replace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "verification" / "r2_reference"))
@@ -137,6 +138,27 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
         self.assertTrue(any("marker IDs" in item for item in projected.unrepresented))
         self.assertTrue(any("pending_effects" in item for item in projected.unrepresented))
         self.assertTrue(any("TW budgets" in item for item in projected.unrepresented))
+        self.assertTrue(any("recoveries" in item for item in projected.unrepresented))
+
+    def test_projection_rejects_waiting_without_required_wait_source(self):
+        book = candidate_book()
+        invalid_tx = replace(
+            book.transactions[0], state=TxState.WAITING, wait_source=None
+        )
+        result = project_transaction_book(TransactionBook((invalid_tx,)))
+        self.assertEqual(result.code, TransactionProjectionCode.INVALID_INPUT)
+        self.assertIsNone(result.projection)
+        self.assertIn("wait source", result.detail)
+
+    def test_projection_rejects_failed_without_required_error(self):
+        book = candidate_book()
+        invalid_tx = replace(
+            book.transactions[0], state=TxState.FAILED, failure=None
+        )
+        result = project_transaction_book(TransactionBook((invalid_tx,)))
+        self.assertEqual(result.code, TransactionProjectionCode.INVALID_INPUT)
+        self.assertIsNone(result.projection)
+        self.assertIn("non-empty error", result.detail)
 
     def test_invalid_candidate_book_is_rejected_without_projection(self):
         invalid = TransactionBook((candidate_book().transactions[0],
