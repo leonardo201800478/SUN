@@ -84,6 +84,21 @@ class PeR2EnvelopeAuditTests(unittest.TestCase):
         self.assertFalse(result.comparison.profile_matches)
         self.assertFalse(result.comparison.model_versions_comparable)
 
+
+    def test_rejects_tampered_cursor_metadata_before_envelope_audit(self):
+        artifact = replace(self._artifact(), input_cursor=6)
+        result = audit_pe_envelope(artifact)
+        self.assertEqual(result.code, EnvelopeAuditCode.INVALID_INPUT)
+        self.assertIsNone(result.audit)
+        self.assertIn("metadata disagrees", result.detail)
+
+    def test_rejects_snapshot_digest_tampering_before_envelope_audit(self):
+        artifact = replace(self._artifact(), digest="0" * 64)
+        result = audit_pe_envelope(artifact)
+        self.assertEqual(result.code, EnvelopeAuditCode.INVALID_INPUT)
+        self.assertIsNone(result.audit)
+        self.assertIn("digest mismatch", result.detail)
+
     def test_does_not_accept_p_d_artifact_as_p_e_envelope(self):
         artifact = replace(self._artifact(), candidate="P-D")
         result = audit_pe_envelope(artifact)
