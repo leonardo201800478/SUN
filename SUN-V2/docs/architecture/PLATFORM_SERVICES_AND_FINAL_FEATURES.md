@@ -1,9 +1,9 @@
 # SUN V2 — arquitetura transversal das funcionalidades finais
 
-**Status:** proposta de arquitetura de produto e plano de integração  
-**Escopo:** todos os sistemas Sega que vierem a ser suportados pelo SUN V2  
-**Prioridade de implementação:** SMS primeiro; SG-1000 após estabilização do SMS; demais sistemas conforme roadmap e evidência  
-**Validação:** exclusivamente diferencial e automatizada, sem testes em hardware real  
+**Status:** proposta de arquitetura de produto e plano de integração
+**Escopo:** todos os sistemas Sega que vierem a ser suportados pelo SUN V2
+**Prioridade de implementação:** SMS primeiro; SG-1000 após estabilização do SMS; demais sistemas conforme roadmap e evidência
+**Validação:** exclusivamente diferencial e automatizada, sem testes em hardware real
 **Oráculo comparativo primário:** BlastEm, com versão/commit e configuração registrados por campanha
 
 > Este documento define a arquitetura-alvo de produto. Não altera por si só os gates CHRONOS R0–R5, não aprova código de produção antes de R5 e não promove sistemas futuros para implementação antecipada.
