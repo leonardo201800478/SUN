@@ -185,6 +185,21 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                 self.assertIsNone(result.projection)
                 self.assertIn("Claimed/Completed", result.detail)
 
+    def test_multiple_generations_for_one_identity_are_not_r2_projectable(self):
+        state = AgendaState(
+            heap=((Fraction(8), "timer", 1),),
+            events=(
+                AgendaEvent("timer", 0, "cpu", Fraction(5), "old",
+                            EventStatus.SUPERSEDED),
+                AgendaEvent("timer", 1, "cpu", Fraction(8), "new",
+                            EventStatus.SCHEDULED),
+            ),
+        )
+        result = project_pd_shared_state(state)
+        self.assertEqual(result.code, ProjectionCode.UNSUPPORTED)
+        self.assertIsNone(result.projection)
+        self.assertIn("multiple generations", result.detail)
+
     def test_projection_is_stable_under_event_permutation_and_effect_id_changes(self):
         state = candidate_state()
         baseline = project_pd_shared_state(state)
