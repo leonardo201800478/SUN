@@ -511,3 +511,20 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - Novas expansões de testes/protótipos W05 que não sejam necessárias para preservar a integridade das operações já implementadas ficam condicionadas a um caso concreto do console SMS: jogo/periférico suportado, comportamento observável, documentação primária aplicável ou incompatibilidade reproduzível.
 - A correção de integridade já registrada para `close_watermark()` é limitada ao estado candidate-local existente em P-D e não introduz modelo de hardware, fase física ou equivalência R2/P-A.
 - Sem caso concreto do console, os itens adicionais do crosswalk permanecem documentados como PARTIAL / NOT COMPARABLE / NOT RUN, sem novas abstrações ou expansão de cobertura genérica.
+
+
+### FUP-01 — claim candidate-local respeita watermark já fechado (28/11/2026; CI pendente)
+
+- Finding P2: com W=5 e evento Scheduled em D=10, `claim_next(..., 10)` aceitava claim candidate-local além da fronteira fechada; operações seguintes não conseguiam avançar o estado.
+- Correção proposta no P-D: quando W existe, `claim_next()` só pode selecionar evento dentro do watermark. Evento posterior permanece Scheduled e retorna Blocked sem mutação; depois de `close_watermark()` avançar W até D, o ciclo claim/dispatch/complete progride normalmente.
+- O comportamento candidate-local sem watermark permanece permitido. A distinção em relação ao claim lógico por `close_watermark()` não foi removida.
+- Teste novo: `test_candidate_claim_beyond_closed_watermark_blocks_until_frontier_advances`.
+- HEAD `dc6806cb1054f262020f34272cdcb0e5b6bf3d88`; CI #46196592532 em execução no momento deste registro. Não marcar como validado até o resultado final Linux/Windows.
+
+### FUP-04 — projeções W09 e invariantes de snapshot (28/11/2026)
+
+- A PR #1294 adicionou projeção tipada parcial de deadlines P-D→R2, projeção compartilhada do TransactionBook P-D/P-E→R2, auditoria de envelope P-E e auditoria de fronteira entre replay de operações candidatas e log de inputs aceitos R2.
+- A projeção de transações rejeita estados imutáveis candidatos que, embora passem na validação local estrutural, violariam invariantes de snapshot R2: Waiting sem wait_source e Failed sem erro não vazio. O contador candidate-local `recoveries` é declarado explicitamente não representado.
+- CI #46196497112 SUCCESS no SHA `1a2038c22d72721832ff239c3a1896c7e31ce350`: R2 independente e R2 Python Windows PASS; R3 descartável Linux/Windows PASS; corpora canônico/replayável Linux/Windows equivalentes; supervisor de qualidade Rust PASS. Jobs de produção ficaram SKIPPED e não são contabilizados como PASS.
+- Limite: a projeção cobre apenas campos com correspondência semântica demonstrada. Não estabelece equivalência integral de snapshots de máquina, IRQ/INT-ack, domínios, efeitos pendentes ou replay. P-E continua sem projeção de SyncState para MachineState R2.
+- FUP-04 permanece PARCIAL até revisão adversarial e fechamento da matriz de campos comparáveis/não comparáveis.
