@@ -57,6 +57,25 @@ def project_transaction_book(book: TransactionBook) -> TransactionProjectionResu
             TransactionProjectionCode.INVALID_INPUT, detail=invalid
         )
 
+    # The projection must also satisfy the stricter R2 snapshot invariants.
+    # Candidate-local validation does not require these state/error pairs on
+    # forged immutable records, while R2 requires them at capture time.
+    for tx in book.transactions:
+        if tx.state is TxState.WAITING and (
+            type(tx.wait_source) is not str or not tx.wait_source.strip()
+        ):
+            return TransactionProjectionResult(
+                TransactionProjectionCode.INVALID_INPUT,
+                detail="R2 snapshot requires a wait source for Waiting transactions",
+            )
+        if tx.state is TxState.FAILED and (
+            type(tx.failure) is not str or not tx.failure.strip()
+        ):
+            return TransactionProjectionResult(
+                TransactionProjectionCode.INVALID_INPUT,
+                detail="R2 snapshot requires a non-empty error for Failed transactions",
+            )
+
     records = tuple(
         TransactionRecord(
             identity=tx.spec.identity,
@@ -79,6 +98,7 @@ def project_transaction_book(book: TransactionBook) -> TransactionProjectionResu
                 "TxSpec base duration and automatic/external TW budgets",
                 "TxSpec marker schedule and irreversible-marker declarations",
                 "Transaction.base_consumed and automatic/external TW consumption ledgers",
+                "Transaction.recoveries (candidate-local recovery counter absent from R2)",
                 "Transaction.committed contains marker IDs, not proven R2 device effect IDs",
                 "R2 committed_effects and pending_effects have no candidate-equivalent ledger",
                 "R2 deadline/domain/interrupt/input replay state is outside TransactionBook",
