@@ -623,7 +623,7 @@ Nenhuma questão aberta deve ser preenchida com uma suposição silenciosa. Cada
 - `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md`
 - `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
 - `SUN-V2/docs/temporal-core/R3_PD_PE_PROGRESS.md`
-- BlastEm: repositório oficial do BlastEm a ser fixado no registro de evidências após verificação da origem (referência comparativa; fixar revisão por campanha)
+- BlastEm: BlastEm upstream oficial: https://www.retrodev.com/blastem/ (repositório Mercurial; registrar changeset SHA por campanha; mirrors GitHub não são a origem canônica)
 - RetroAchievements rcheevos: https://github.com/RetroAchievements/rcheevos
 - Libretro Slang shaders: https://docs.libretro.com/shader/slang-shaders/
 - WGPU: https://wgpu.rs/
