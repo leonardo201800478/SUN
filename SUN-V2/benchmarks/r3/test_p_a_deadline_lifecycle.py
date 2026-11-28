@@ -267,6 +267,52 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(result.book, first.book)
 
+    def test_successor_publication_is_rejected_while_prior_generation_is_scheduled(self):
+        first = self.publish(
+            owner="cpu", identity="irq", generation=0,
+            at_common=Fraction(10), effect_id="old-effect",
+        )
+        before = first.book
+        self.assertEqual(before.deadlines[0].status, ADeadlineStatus.SCHEDULED)
+
+        rejected = self.publish(
+            book=before, owner="cpu", identity="irq", generation=1,
+            at_common=Fraction(12), effect_id="new-effect",
+        )
+
+        self.assertEqual(rejected.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, before)
+        self.assertEqual(rejected.book.deadlines[0].status, ADeadlineStatus.SCHEDULED)
+
+    def test_successor_publication_rejects_prior_cancel_pending_generation(self):
+        first = self.publish(
+            owner="cpu", identity="irq", generation=0,
+            at_common=Fraction(10), effect_id="old-effect",
+        )
+        pending = cancel_deadline(
+            first.book, self.context, owner="cpu", identity="irq",
+            generation=0, at_common=Fraction(4),
+        )
+        expected_pending = r2_cancel_deadline(
+            to_r2_book(first.book), to_r2_context(self.context),
+            owner="cpu", identity="irq", generation=0, at_common=Fraction(4),
+        )
+        self.compare(pending, expected_pending)
+        self.assertEqual(pending.code, ADeadlineCode.ACCEPTED)
+        before = pending.book
+        self.assertEqual(before.deadlines[0].status, ADeadlineStatus.CANCEL_PENDING)
+        self.assertEqual(len(before.pending_cancellations), 1)
+
+        rejected = self.publish(
+            book=before, owner="cpu", identity="irq", generation=1,
+            at_common=Fraction(12), effect_id="new-effect",
+        )
+
+        self.assertEqual(rejected.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, before)
+        self.assertEqual(rejected.book.deadlines[0].status, ADeadlineStatus.CANCEL_PENDING)
+        self.assertEqual(rejected.book.pending_cancellations, before.pending_cancellations)
+
     def test_cancellation_c_before_d_is_pending_until_arbitrated(self):
         first = self.publish(
             owner="cpu", identity="irq", generation=0,
