@@ -27,7 +27,7 @@ def candidate_state():
     return AgendaState(
         heap=((Fraction(9), "pending", 3),),
         events=(
-            AgendaEvent("done", 2, "cpu", Fraction(8), "write-done", EventStatus.COMPLETED),
+            AgendaEvent("done", 2, "cpu", Fraction(6), "write-done", EventStatus.COMPLETED),
             AgendaEvent("old", 1, "cpu", Fraction(5), "old-write", EventStatus.SUPERSEDED),
             AgendaEvent("pending", 3, "vdp", Fraction(9), "write-pending", EventStatus.SCHEDULED),
             AgendaEvent("claimed", 4, "cpu", Fraction(6), "write-claimed", EventStatus.CLAIMED),
@@ -46,7 +46,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         self.assertEqual(projection.deadlines, (
             DeadlineRecord("cancelled", 5, Fraction(11), DeadlineState.CANCELLED),
             DeadlineRecord("claimed", 4, Fraction(6), DeadlineState.CLAIMED),
-            DeadlineRecord("done", 2, Fraction(8), DeadlineState.COMPLETED),
+            DeadlineRecord("done", 2, Fraction(6), DeadlineState.COMPLETED),
             DeadlineRecord("old", 1, Fraction(5), DeadlineState.SUPERSEDED),
             DeadlineRecord("pending", 3, Fraction(9), DeadlineState.SCHEDULED),
         ))
@@ -131,7 +131,8 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                     base, events=events, heap=heap,
                     pending_cancellations=pending_cancellations,
                     watermark_common=(
-                        Fraction(9) if status is EventStatus.CLAIMED
+                        Fraction(9)
+                        if status in (EventStatus.CLAIMED, EventStatus.COMPLETED)
                         else base.watermark_common
                     ),
                 )
@@ -168,6 +169,21 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         self.assertEqual(result.code, ProjectionCode.UNSUPPORTED)
         self.assertIsNone(result.projection)
         self.assertIn("out-of-watermark", result.detail)
+
+    def test_completed_state_without_closed_frontier_is_not_r2_comparable(self):
+        for watermark in (None, Fraction(5)):
+            with self.subTest(watermark=watermark):
+                state = AgendaState(
+                    events=(
+                        AgendaEvent("done", 1, "cpu", Fraction(10), "effect",
+                                    EventStatus.COMPLETED),
+                    ),
+                    watermark_common=watermark,
+                )
+                result = project_pd_shared_state(state)
+                self.assertEqual(result.code, ProjectionCode.UNSUPPORTED)
+                self.assertIsNone(result.projection)
+                self.assertIn("Claimed/Completed", result.detail)
 
     def test_projection_is_stable_under_event_permutation_and_effect_id_changes(self):
         state = candidate_state()
