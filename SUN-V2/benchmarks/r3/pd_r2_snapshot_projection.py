@@ -107,6 +107,8 @@ def project_pd_shared_state(state: AgendaState) -> ProjectionResult:
             unrepresented=(
                 "AgendaEvent.effect_id and phase metadata",
                 "AgendaState.heap and constraints",
+                "AgendaState.max_events/max_microsteps (candidate configuration, not R2 machine state)",
+                "AgendaContext participants/expected participants/obligations (operation context, not snapshot state)",
                 "AgendaState.pending_cancellations",
                 "AgendaState.transactions (W08 TransactionBook)",
                 "R2 domains, interrupts, and input_cursor (absent from P-D)",
