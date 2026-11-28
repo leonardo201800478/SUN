@@ -567,3 +567,42 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 
 - PR #1294 HEAD `cc9368b115540464206a8c4914411158812d9aa7`; CI #46197266069 SUCCESS. A PR foi marcada Ready for review após conclusão dos testes Linux/Windows e resolução das threads adversariais.
 - O resultado continua sendo projeção parcial e validação de integridade de artefatos, não equivalência integral de snapshot/restore/replay da máquina SMS.
+
+
+### Evidência console-first — VDP SMS1, IRQ e Light Phaser (28/11/2026)
+
+Esta seção registra um caso concreto de periférico/VDP para orientar a fatia vertical SMS **após R5**. Ela não amplia os protótipos CHRONOS R3 nem altera R1/R2.
+
+**Fontes e classificação**
+
+- **FACT documental:** `SUN-V2/docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` já delimita SMS1/315-5124 e registra que HCounter é observado pela CPU via porta `$7F`, com captura associada à mudança de TH; o caminho integrado V1 ainda não aciona o latch HCounter a partir do evento TH externo.
+- **FACT documental:** Charles MacDonald, *Sega Master System VDP documentation*, seção 11 (Display timing), descreve que a mudança do pino TH de uma das portas de joystick captura o HCounter e mantém o valor congelado até nova mudança. A seção 12 descreve frame interrupt, line interrupt, flags de status e enable bits R0/R1. Referência: https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt
+- **FACT documental:** SMS Power, *VDP Registers*, documenta R0 bit 4 como line-interrupt enable, R1 bit 5 como frame-interrupt enable e R10 como line counter: https://www.smspower.org/Development/VDPRegisters
+- **OBSERVATION histórica:** o relatório anexado `comparativo_de_testes_vdp_sega_emulator_vs_ares.md` (SMS VDP Test v1.31) registra diferenças em HCounter, Frame IRQ VCount e Line IRQ VCount. O relatório não fixa SHA-256 da ROM, SHA do emulador nem ambiente; portanto, não é baseline reproduzível e não prova comportamento físico.
+- **UNKNOWN:** instante elétrico exato da captura TH, relação de fase intralinha entre VDP IRQ/VCounter e amostragem Z80, e normalização universal entre variantes SMS1/SMS2. Não preencher esses campos com constantes inferidas de outro emulador.
+
+**Caso observável A — Light Phaser / TH / HCounter**
+
+1. Um evento externo altera o nível TH da porta de controle.
+2. O VDP captura o contador horizontal conforme o comportamento documentado para a borda/alteração de TH.
+3. Uma leitura subsequente da porta `$7F` observa o valor capturado, não um HCounter livre que continuou avançando.
+4. Uma nova alteração de TH permite nova captura.
+
+**Implicação temporal:** a mudança de TH e a leitura de I/O precisam compartilhar a autoridade temporal; o VDP deve ser sincronizado até a fronteira causal da captura/leitura. O teste deve distinguir instante do evento TH, amostragem do barramento e valor retornado. A polaridade exata e o ponto elétrico da captura devem permanecer parametrizados/UNKNOWN até evidência discriminante suficiente.
+
+**Caso observável B — HINT/VINT/status**
+
+1. R0 controla o enable da line IRQ; R1 controla o enable da frame IRQ; R10 fornece o valor de recarga do contador de linha.
+2. A expiração do contador de linha ou a entrada no período de VBlank pode tornar uma IRQ/status observável pela CPU.
+3. A leitura do control/status port observa e limpa as flags pendentes conforme o contrato documentado.
+4. O teste precisa separar a geração da condição, a atualização do status/linha IRQ e o ponto em que o Z80 pode amostrar a interrupção ou ler o status.
+
+**Implicação temporal:** é um caso concreto para validar sincronização sob demanda, publicação de IRQ, leitura de status e acknowledge/limpeza sem assumir precedência intralinha não documentada.
+
+**Decisão de escopo R3**
+
+- Os casos A/B justificam prioridade de integração e fixtures de compatibilidade da fatia vertical SMS pós-R5.
+- Não justificam, isoladamente, acrescentar novas abstrações W05/W03/W04 aos candidatos Python R3, que não modelam VDP, TH, barramento Z80 ou linha IRQ SMS.
+- Não fecham W06/W07: a fase intralinha e relações simultâneas físicas continuam UNKNOWN/BLOCKED.
+- Antes de usar o relatório SMS VDP Test como regressão, reexecutar a ROM no SHA congelado, registrar SHA-256 da ROM, perfil/ASIC, BIOS, SHA do emulador, ambiente e artefatos. Separar o instante do VDP do instante efetivamente observado pelo Z80.
+- Nenhum gate é promovido. R3 continua IN PROGRESS; R4/R5 permanecem pendentes; produção CHRONOS/V2 continua bloqueada até R5.
