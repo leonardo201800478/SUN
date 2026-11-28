@@ -537,3 +537,13 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - Testes novos: claim candidate-local sem W, claim além de W e Completed sem/fora da fronteira; a matriz de lifecycle cobre o caminho positivo com W fechado.
 - HEAD `770546e99d971f8d1bf581edd9438e99b91ee588`; CI #46196756250 queued no momento deste registro. A CI #46196497112 SUCCESS validou o HEAD anterior `1a2038c22d72721832ff239c3a1896c7e31ce350`, não esta extensão.
 - FUP-04 continua PARCIAL; não afirmar equivalência integral de snapshots ou replay.
+
+### FUP-04 — integridade de artefato e fronteira de replay (28/11/2026)
+
+- A revisão adversarial identificou que `audit_candidate_replay_boundary()` consultava `input_cursor` sem validar o artefato de snapshot que o continha. Um cursor alterado externamente poderia fazer uma sequência parecer contígua.
+- A auditoria agora executa o decoder/validador completo do snapshot candidato antes de usar o cursor: checksum SHA-256, envelope canônico, consistência entre metadados e payload e invariantes do estado candidato. Artefatos inválidos retornam `InvalidInput`, sem produzir auditoria.
+- A mesma verificação de integridade foi aplicada a `audit_pe_envelope()`, para que a comparação de metadados P-E não confie em campos externos desconectados do payload.
+- Testes adicionados: cursor alterado mantendo payload original, digest adulterado e payload alterado mantendo o digest; controles equivalentes de cursor/digest na auditoria P-E.
+- A proteção de gerações repetidas P-D→R2 também foi consolidada: identidades com múltiplas gerações retornam `UnsupportedProjection`, pois o snapshot R2 admite apenas um registro por identity. O teste `test_multiple_generations_for_one_identity_are_not_r2_projectable` cobre o caso.
+- HEAD atual da PR #1294: `cc9368b115540464206a8c4914411158812d9aa7`. CI #46197266069 está em execução; R2 independente e R3 Linux já concluíram SUCCESS, R3 Windows e R2 Python Windows ainda estão em execução. Não declarar esta extensão validada até a conclusão.
+- FUP-04 permanece PARCIAL: integridade e projeções parciais não equivalem a snapshot completo da máquina SMS, nem resolvem IRQ/INT-ack, efeitos pendentes ou replay semanticamente equivalente.
