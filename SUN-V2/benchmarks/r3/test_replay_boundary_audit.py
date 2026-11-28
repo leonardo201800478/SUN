@@ -112,6 +112,19 @@ class ReplayBoundaryAuditTests(unittest.TestCase):
         self.assertIsNone(result.audit)
         self.assertIn("digest mismatch", result.detail)
 
+
+    def test_snapshot_payload_tampering_is_rejected_by_its_digest(self):
+        artifact = candidate_artifact(cursor=3)
+        tampered = replace(artifact, payload=artifact.payload + b" ")
+        result = audit_candidate_replay_boundary(
+            tampered,
+            (make_replay_event(4, "arbitrate", {}),),
+            r2_replay_state(),
+        )
+        self.assertEqual(result.code, ReplayBoundaryCode.INVALID_INPUT)
+        self.assertIsNone(result.audit)
+        self.assertIn("digest mismatch", result.detail)
+
     def test_candidate_operation_gap_is_invalid_and_does_not_produce_audit(self):
         result = audit_candidate_replay_boundary(
             candidate_artifact(cursor=3),
