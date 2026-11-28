@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 from itertools import combinations, permutations
 from fractions import Fraction
 
@@ -472,6 +473,42 @@ class SyncOnDemandTests(unittest.TestCase):
             )
             self.assertEqual(result.code, SyncCode.REACHED)
             self.assertEqual(result.state.observed, expected)
+
+
+    def test_large_same_instant_dependency_chain_resolves_each_closure_once(self):
+        count = 96
+        domains = tuple(
+            SyncDomain(f"d{index}", Fraction(0), Fraction(1))
+            for index in range(count)
+        )
+        transitions = tuple(
+            SyncTransition(
+                f"e{index}",
+                f"d{index}",
+                Fraction(1),
+                () if index == 0 else (f"e{index - 1}",),
+            )
+            for index in range(count)
+        )
+        # The optimized path must not perform a fresh transitive graph walk
+        # for each event pair. Both state cache construction and selection
+        # consume one ancestor closure per group member.
+        with patch(
+            "p_e_sync_on_demand._dependency_order",
+            side_effect=AssertionError("per-pair dependency traversal regressed"),
+        ):
+            state = SyncState(domains=domains, transitions=transitions)
+            result = synchronize(
+                state,
+                requested_domains=tuple(item.identity for item in domains),
+                target_common=Fraction(1),
+            )
+        self.assertEqual(result.code, SyncCode.REACHED)
+        self.assertEqual(
+            result.state.observed,
+            tuple(f"e{index}" for index in range(count)),
+        )
+
 
 
 if __name__ == "__main__":
