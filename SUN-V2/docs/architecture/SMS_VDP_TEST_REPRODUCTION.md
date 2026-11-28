@@ -1,10 +1,19 @@
 # SUN V2 — protocolo de reprodução dos testes SMS VDP
 
-**Status:** protocolo documental; ainda não executado nesta revisão.
+**Status:** protocolo documental; execução SUN-V2 **NOT RUN / BLOCKED** até existir uma fatia vertical SMS executável após R5.
 **Escopo:** Sega Master System, VDP SMS1/315-5124 como baseline inicial.
 **Objetivo:** transformar o relatório histórico de SMS VDP Test v1.31 em evidência reproduzível, sem tratar ares ou qualquer outro emulador como verdade física.
 
 ## 1. Proveniência e limites atuais
+
+### Gate de execução SUN-V2
+
+Este documento é um protocolo futuro de validação, não uma solicitação de execução no estado atual do projeto. O SUN-V2 ainda não possui uma fatia vertical SMS executável; além disso, a governança proíbe código de produção CHRONOS/V2 antes da aprovação R5. Portanto:
+
+- **Agora:** execução da suíte contra SUN-V2 = `NOT RUN` e `BLOCKED`; não solicitar ao usuário que rode a ROM para validar um core que ainda não existe.
+- **Pré-condição:** R5 aprovado e uma build SUN-V2 capaz de carregar a ROM e executar frames, com commit SHA e perfil SMS1/315-5124 identificáveis.
+- **Depois da pré-condição:** aplicar o procedimento abaixo e registrar os artefatos. Uma execução em SUN V1 ou em ares pode servir apenas como evidência separada daquele software; nunca conta como validação do SUN-V2.
+- A preparação deste protocolo não promove R3/R4/R5 e não cria dependência de teste de ROM para concluir os protótipos temporais R3.
 
 O relatório do projeto `comparativo_de_testes_vdp_sega_emulator_vs_ares.md` identifica a ROM como **SMS VDP Test (v1.31) (World) (Program) (Aftermarket) (Unl)** e registra, no modo SMS:
 
@@ -43,6 +52,8 @@ Get-FileHash -LiteralPath "D:\ROMS\Sega Master System\SMS VDP Test (v1.31).sms" 
 O caminho acima é apenas um exemplo operacional; usar o caminho real do arquivo. Não renomear, corrigir cabeçalho ou modificar a ROM antes do hash. Não incluir ROM/BIOS no Git.
 
 ## 3. Procedimento de execução
+
+**Executar somente após cumprir o Gate de execução SUN-V2 da seção 1.** Antes disso, todos os itens desta seção permanecem `NOT RUN` para SUN-V2.
 
 1. Fixar o commit exato do emulador e a configuração SMS1/315-5124.
 2. Calcular e registrar SHA-256 da ROM e da BIOS, se aplicável.
