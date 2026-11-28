@@ -57,6 +57,17 @@ def project_pd_shared_state(state: AgendaState) -> ProjectionResult:
     if invalid is not None:
         return ProjectionResult(ProjectionCode.INVALID_INPUT, detail=invalid)
 
+    # R2 snapshot records are unique by identity, while P-D retains
+    # superseded generations. Do not silently drop generation history.
+    identities: set[str] = set()
+    for event in state.events:
+        if event.identity in identities:
+            return ProjectionResult(
+                ProjectionCode.UNSUPPORTED,
+                detail="P-D retains multiple generations for one identity; R2 snapshot has one deadline record per identity",
+            )
+        identities.add(event.identity)
+
     # R2 Claimed/Completed lifecycle states require a closed watermark that
     # covers the deadline. P-D also permits candidate-local claims without W,
     # so neither those nor out-of-frontier terminal states can be projected.
