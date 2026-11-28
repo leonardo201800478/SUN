@@ -504,3 +504,10 @@ A inspeção dos modelos de referência e dos candidatos identificou que "equiva
 - Teste `test_p_d_w05_non_agenda_state_is_rejected_without_dereference` cobre oito operações públicas P-D com estado `None`; todas retornam `InvalidInput` e preservam o estado nulo sem exception.
 - HEAD `b80247e6bf1953b295b76565aa1aa9d3dc007fc2`; CI #46188764514 SUCCESS: R2 258/258 Linux/Windows; R3 318/318 Linux/Windows; corpus emitter 202/202 por OS; corpora canônico/replayável byte-identical; mutation checks R2 e Rust quality/unit regression PASS. Jobs de produção/hardware, Rust workspace e documentation patch hygiene SKIPPED.
 - FUP-01 permanece PARCIAL por `Failed`, Claimed sem W candidate-local, `schedule_microstep` sem contraparte e wrappers/clock-domain/profile não representados em P-D.
+
+### FUP-01 — limite de escopo console-first (28/11/2026)
+
+- O crosswalk R2-T06/T15 permanece como rastreabilidade dos contratos já aprovados em R2; ele não constitui evidência de requisito físico SMS nem autorização para generalizar o CHRONOS.
+- Novas expansões de testes/protótipos W05 que não sejam necessárias para preservar a integridade das operações já implementadas ficam condicionadas a um caso concreto do console SMS: jogo/periférico suportado, comportamento observável, documentação primária aplicável ou incompatibilidade reproduzível.
+- A correção de integridade já registrada para `close_watermark()` é limitada ao estado candidate-local existente em P-D e não introduz modelo de hardware, fase física ou equivalência R2/P-A.
+- Sem caso concreto do console, os itens adicionais do crosswalk permanecem documentados como PARTIAL / NOT COMPARABLE / NOT RUN, sem novas abstrações ou expansão de cobertura genérica.
