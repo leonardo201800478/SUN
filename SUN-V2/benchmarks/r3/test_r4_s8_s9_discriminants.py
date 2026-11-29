@@ -19,7 +19,11 @@ from r3_candidate_snapshots import (
     capture,
     restore,
 )
-from r3_transaction_core import TransactionBook, TxCode, TxState, recover
+from p_d_discrete_agenda import AgendaState
+from r3_transaction_core import (
+    MarkerKind, TransactionBook, TxCode, TxMarker, TxSpec, TxState,
+    commit_effect, fail, reach_next_marker, recover, start, submit,
+)
 from test_r4_adversarial_characterization import snapshot_state
 
 
@@ -115,6 +119,93 @@ class R4S8S9Discriminants(unittest.TestCase):
         self.assertEqual(tx.failure, "transient transport failure")
         self.assertEqual(tx.committed, ("commit",))
         self.assertEqual(tx.recoveries, 1)
+
+
+    def test_s9_recovery_after_partial_commit_preserves_pending_suffix_through_snapshot_restore(self):
+        """Keep committed prefix, failure history and pending suffix across recovery/restore."""
+        spec = TxSpec(
+            identity="tx-s9-prefix-suffix",
+            generation=0,
+            origin="cpu",
+            destination="vdp",
+            operation="write",
+            profile="SMS-NTSC",
+            payload="ordered-effects",
+            admitted_at=Fraction(0),
+            start_at=Fraction(0),
+            duration_base=Fraction(0),
+            automatic_tws=0,
+            external_tws=0,
+            markers=(
+                TxMarker("commit-1", MarkerKind.COMMIT, Fraction(1), True),
+                TxMarker("commit-2", MarkerKind.COMMIT, Fraction(2), True),
+                TxMarker("sample-3", MarkerKind.SAMPLE, Fraction(3), False),
+            ),
+        )
+        admitted = submit(TransactionBook(), spec)
+        started = start(admitted.book, spec.identity)
+        first_frontier = reach_next_marker(
+            started.book, spec.identity, Fraction(1)
+        )
+        first_commit = commit_effect(
+            first_frontier.book, spec.identity, "commit-1"
+        )
+        failed = fail(
+            first_commit.book, spec.identity, "failure after first committed effect"
+        )
+        recovered = recover(failed.book, spec.identity)
+
+        self.assertEqual(recovered.code, TxCode.OK)
+        tx = recovered.transaction
+        self.assertIsNotNone(tx)
+        self.assertEqual(tx.state, TxState.IN_PROGRESS)
+        self.assertEqual(tx.failure, "failure after first committed effect")
+        self.assertEqual(tx.committed, ("commit-1",))
+        self.assertEqual(tx.recoveries, 1)
+        self.assertEqual(
+            tuple(m.identity for m in spec.markers if m.identity not in tx.committed),
+            ("commit-2", "sample-3"),
+        )
+
+        recovered_state = AgendaState(transactions=recovered.book)
+        captured = capture(
+            "P-D",
+            recovered_state,
+            profile="SMS-NTSC",
+            model_version="P-D-R3-W09-1",
+            input_cursor=1,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertIsNotNone(captured.artifact)
+
+        restored = restore(
+            AgendaState(),
+            captured.artifact,
+            expected_candidate="P-D",
+            expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertIsNotNone(restored.restored_state)
+        restored_book = restored.restored_state.transactions
+        restored_tx = restored_book.transactions[0]
+        self.assertEqual(restored_tx.state, TxState.IN_PROGRESS)
+        self.assertEqual(restored_tx.failure, "failure after first committed effect")
+        self.assertEqual(restored_tx.committed, ("commit-1",))
+        self.assertEqual(restored_tx.recoveries, 1)
+
+        next_frontier = reach_next_marker(
+            restored_book, spec.identity, Fraction(3)
+        )
+        self.assertEqual(next_frontier.code, TxCode.OK)
+        self.assertEqual(next_frontier.transaction.ready_marker, "commit-2")
+        second_commit = commit_effect(
+            next_frontier.book, spec.identity, "commit-2"
+        )
+        self.assertEqual(second_commit.code, TxCode.OK)
+        self.assertEqual(
+            second_commit.transaction.committed, ("commit-1", "commit-2")
+        )
 
 
 if __name__ == "__main__":
