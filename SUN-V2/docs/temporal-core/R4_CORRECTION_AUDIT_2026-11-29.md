@@ -233,6 +233,30 @@ Nenhuma alternativa é selecionada por esta auditoria.
 
 **Recomendação:** levar A à deliberação como opção mais simples e conservadora, mas não implementar nem registrar como decisão normativa até autorização explícita do responsável.
 
+### 6.4 Complemento de cobertura — PR #1333
+
+A inspeção dos testes existentes mostrou que SAMPLE → COMMIT já era exercitado em `test_w08_full_sample_commit_wait_tw_and_completion_lifecycle`, incluindo retry do primeiro SAMPLE e do COMMIT. Não havia um teste discriminante explícito para COMMIT → SAMPLE.
+
+A PR [#1333](https://github.com/leonardo201800478/SUN/pull/1333) acrescentou `test_commit_then_sample_order_is_supported_by_r2_and_r3`:
+- COMMIT@1 (`irreversible=True`) antes de SAMPLE@2 (`irreversible=False`);
+- comparação dos códigos e estado normalizado R2/R3 após cada operação;
+- retry do COMMIT sem duplicação;
+- retry do SAMPLE preservando o primeiro valor;
+- conclusão com ambos os ledgers preservados.
+
+A mesma PR acrescentou `test_current_models_allow_cancel_before_commit_application_for_both_flags`, que caracteriza o comportamento atual R2/R3 antes de aplicar COMMIT com flags false/true. O teste está explicitamente marcado como observação dos modelos; não decide se COMMIT false é um descritor normativamente válido.
+
+**CI #11590 / run `46301762280`, SHA `069ff9e9004d7b90b48009ea735fe60bf0c4bb9f`:**
+- R2 independente Linux: 256/256 PASS.
+- R2 Python Windows: 256/256 PASS.
+- R3 Linux: 444/444 PASS.
+- R3 Windows: 444/444 PASS.
+- Emissão P-A e W05, corpora canônico/replayável/W05 Linux/Windows byte-equivalent: PASS.
+- Rust quality/unit regression: PASS.
+- Jobs de runtime/hardware, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing: SKIPPED.
+
+O teste adiciona cobertura da ordem COMMIT → SAMPLE nos protótipos e no oráculo independente, mas não altera a semântica de cancelamento após COMMIT aplicado. R4-010 permanece OPEN.
+
 ## 7. R4-011 — lifecycle S8/S9 e resíduos normativos
 
 **Issue:** [#1311](https://github.com/leonardo201800478/SUN/issues/1311)
@@ -244,6 +268,8 @@ Testes PR #1324:
 
 - `test_cancelled_with_residual_ready_marker_is_rejected`
 - `test_cancelled_with_residual_wait_source_is_rejected`
+
+A PR [#1334](https://github.com/leonardo201800478/SUN/pull/1334) acrescenta testes de capture/restore para os dois resíduos usando envelope canônico com checksum válido. No momento desta atualização, CI #11591 / run `46301909196` ainda está em execução; não contabilizar como PASS até o resultado final.
 
 O validador R3 rejeita CANCELLED com `ready_marker` ou `wait_source` residual. Isso é FACT de implementação/teste. Os dois testes chamam `_validate_book()` diretamente; não demonstram, por si sós, capture/restore público de um estado S8 forjado.
 
