@@ -216,6 +216,18 @@ class R4_011RestoreSemanticInvariantCharacterization(unittest.TestCase):
             snapshot_state(TxState.CANCELLED, committed=("commit",))
         )
 
+    def test_cancelled_with_residual_ready_marker_is_rejected_by_capture_and_restore(self):
+        """Candidate-local characterization; does not add a new R1 field rule."""
+        self.assert_restore_rejects(
+            snapshot_state(TxState.CANCELLED, ready_marker="sample")
+        )
+
+    def test_cancelled_with_residual_wait_source_is_rejected_by_capture_and_restore(self):
+        """Candidate-local characterization; does not add a new R1 field rule."""
+        self.assert_restore_rejects(
+            snapshot_state(TxState.CANCELLED, wait_source="external")
+        )
+
     def test_created_with_cycle_progress_is_rejected(self):
         self.assert_restore_rejects(
             snapshot_state(TxState.CREATED, base_consumed=Fraction(1))
