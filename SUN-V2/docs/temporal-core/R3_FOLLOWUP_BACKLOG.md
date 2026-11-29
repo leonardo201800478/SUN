@@ -630,4 +630,3 @@ Esta seção registra um caso concreto de periférico/VDP para orientar a fatia 
 - **Gate:** R3 continua IN PROGRESS / NOT READY FOR CLOSEOUT. R4 e R5 permanecem pendentes. Nenhum código de produção CHRONOS/V2 foi integrado ou autorizado antes de R5.
 
 **Próximas ações:** concluir CI dos HEADs sincronizados #1292/#1293/#1294; corrigir qualquer falha antes de merge; fechar a matriz funcional W08/W09; só então implementar e executar benchmarks pareados para operações comparáveis W05/W08/W09, sem inferir equivalência para projeções não suportadas.
-
