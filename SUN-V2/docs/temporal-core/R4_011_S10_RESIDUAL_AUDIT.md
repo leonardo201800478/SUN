@@ -397,3 +397,52 @@ Com isso, a matriz de 17 cenários tem cobertura candidate-local PASS para os di
 5. R4-001: bloqueador de revisão independente permanece sem resolução.
 
 **Issue #1311 continua OPEN/P1 até as disposições formais e revisão independente. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED. Nenhuma alteração em R1/R2, protótipos ou produção foi feita.**
+ 
+
+---
+
+## 10.7 Addendum pós-PR #1322 — S10 corrigido no protótipo R3 (29/11/2026)
+
+**Baseline atual de main observada:** 90a631fe244e104adeeab3811b6bb36c3d2990ed  
+**PR de correção:** #1322  
+**SHA de teste:** 54075ed0973bcee3bac6e894947903412d2e18e9  
+**CI:** #11560 / run 46291210349 — SUCCESS.
+
+### Correção observada
+
+A regressão histórica S10 reproduzida pela PR #1306 foi corrigida no protótipo R3:
+- _validate_book() valida a ordem causal do ledger aplicado e o primeiro marcador pendente em relação ao progresso salvo;
+- rejeita ledger em que um marcador posterior foi aplicado enquanto predecessor obrigatório anterior permanece pendente;
+- rejeita somente pending.at_common < progress_common;
+- mantém pending.at_common == progress_common como fronteira válida;
+- recover() executa preflight global do TransactionBook antes de FAILED → IN_PROGRESS;
+- reach_next_marker() não pode reduzir progress_common.
+
+### CI no SHA exato da PR #1322
+
+- R2 independente Linux: PASS.
+- R2 Python Windows: PASS.
+- R3 Linux/Windows: PASS.
+- Canonical/replayable/W05 corpora Linux/Windows: PASS.
+- Rust quality/unit regression: PASS.
+- Jobs de hardware/runtime, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing: SKIPPED.
+
+A reprodução progress_common 2 → 1 da PR #1306 não deve ser descrita como ainda ocorrendo no R3 atual. O status S10 passa a CORRIGIDO CANDIDATE-LOCALMENTE, não aprovado como comportamento físico.
+
+### R4-011 remanescente
+
+R4-011 permanece OPEN/P1 como finding mais amplo, mas não pela regressão S10 já corrigida. Permanecem:
+- disposição normativa S8: resíduos ready_marker/wait_source em CANCELLED;
+- disposição normativa S9: significado de failure residual e retenção do diagnóstico após recovery;
+- disposição normativa sobre preflight global universal, que não está explicitamente exigido por R1;
+- revisão independente formal do SHA candidato final.
+
+PR #1334 acrescenta capture/restore público para resíduos S8; CI #11591 SUCCESS. PR #1335 acrescenta capture P-D/P-E de livro corrompido em IN_PROGRESS e observa seleção da fronteira simultânea segundo ordem do descritor; CI #11598 SUCCESS. A observação de ordem do descritor não é precedência física e permanece UNKNOWN quanto ao hardware.
+
+PR #1325/#1326 separam preflight global de atomicidade de rejeição: a primeira é caracterização; a segunda tem PASS nos caminhos negativos exercitados dos 13 mutadores.
+
+### Governança e autorização
+
+O plano de execução anterior exigia disposição formal antes de correções candidate-local. O histórico público acessível não contém disposição formal específica anterior ao merge da PR #1322 que documente a exceção. A correção implementa diretamente R1 §16.7.4 e não alterou R1/R2/produção, mas a lacuna de rastreabilidade de governança deve ser confirmada pelo responsável; não presumir autorização externa ao GitHub.
+
+**Estado:** S10 corrigido no R3; R4-011 ainda OPEN por S8/S9/preflight e revisão formal. R4 NOT APPROVED; R5 BLOCKED.
