@@ -89,7 +89,7 @@ Além disso, `reach_next_marker()` verifica se o instante solicitado retrocede e
 
 Foi acrescentado S10 como teste de caracterização na branch `research/r4-010-011-s8-s9-discriminants`: cria ledger FAILED com SAMPLE@1 pendente e COMMIT@2 aplicado, executa capture/restore, recovery e tenta alcançar SAMPLE@1. **OBSERVATION reproduzida:** o artefato é aceito, a recuperação é aceita e `reach_next_marker()` rebaixa `progress_common` de 2 para 1. Como o estado restaurado viola a regra de retomada pelo primeiro marco pendente de R1 §16.7.4, a aceitação do estado é uma violação candidate-local do contrato R1, não apenas uma preferência de canonicalização.
 
-CI #46279648294 concluiu SUCCESS no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48`: R3 415/415 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; Rust quality/unit regression SUCCESS. Jobs de hardware/runtime/workspace SKIPPED.
+CI #46279648294 concluiu SUCCESS no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48`: R3 415/415 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; Rust quality/unit regression SUCCESS. Jobs de hardware/runtime/workspace SKIPPED. Finding rastreado na [issue #1311](https://github.com/leonardo201800478/SUN/issues/1311).
 
 Classificar como extensão P1 de R4-011, agora reproduzida e contrária a R1 §16.7.4: o restore aceita ledger fora de ordem e a retomada permite `pending_marker.at_common < progress_common`. A correção proposta deve validar prefixo ordenado dos marcadores e rejeitar fronteira pendente anterior ao progresso, sem rollback e sem alterar R1/R2/protótipos durante R4.
 
