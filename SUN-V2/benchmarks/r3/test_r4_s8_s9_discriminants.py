@@ -247,11 +247,15 @@ class R4S8S9Discriminants(unittest.TestCase):
         self.assertEqual(restored_tx.sampled, ())
         self.assertEqual(restored_tx.committed, ("commit",))
 
+        recovered = recover(restored_book, "tx-state")
+        self.assertEqual(recovered.code, TxCode.OK)
+        self.assertEqual(recovered.transaction.state, TxState.IN_PROGRESS)
+
         # The declared schedule is SAMPLE@1 then COMMIT@2. Because the
-        # validator accepts the forged ledger, resume reaches SAMPLE@1 after
-        # progress has already advanced to 2, and the operation regresses it.
+        # validator accepts the forged ledger, explicit recovery reaches
+        # SAMPLE@1 after progress has already advanced to 2, then regresses it.
         resumed = reach_next_marker(
-            restored_book, "tx-state", Fraction(2)
+            recovered.book, "tx-state", Fraction(2)
         )
         self.assertEqual(resumed.code, TxCode.OK)
         self.assertEqual(resumed.transaction.ready_marker, "sample")
