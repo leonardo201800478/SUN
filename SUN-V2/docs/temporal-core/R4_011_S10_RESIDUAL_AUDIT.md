@@ -206,3 +206,58 @@ Condições para reclassificar R4-011:
 - Após disposição formal, corrigir somente o protótipo descartável dentro do escopo autorizado.
 
 Nenhuma alteração em R1, R2, protótipos ou produção foi realizada por este documento.
+
+
+---
+
+## 10. Addendum pós-PR #1322 — rastreabilidade da matriz residual (2026-11-29)
+
+**SHA de referência:** `666228445fd6751afb7e2c2080e896ae4de47b33` (main, após integração da correção S10 pela PR #1322).
+**Código R3:** `SUN-V2/benchmarks/r3/r3_transaction_core.py`, blob `c6032a51e4d6c14340bc108bd16d66e8179ad064`.
+**Teste de correção:** `SUN-V2/benchmarks/r3/test_r4_s10_correction.py`, blob `0b8d3c54fb3b77c2191b1f356fd90d33e009227f`.
+**Caracterização:** `SUN-V2/benchmarks/r3/test_r4_adversarial_characterization.py`, blob `c03c1dea500030dc90ba93350e2631a63298f195`.
+**CI:** workflow #11560, validado no HEAD de PR #1322 antes do merge; R2 reference Windows PASS, R3 Linux/Windows PASS, corpora canônico/replayável/W05 equivalentes entre plataformas e status obrigatório `Rust quality and unit regression` SUCCESS. Jobs não aplicáveis foram SKIPPED.
+**Escopo:** esta seção é uma auditoria de rastreabilidade dos testes já integrados. Não altera código, contratos, oráculo ou gate.
+
+### 10.1 Cobertura verificável dos 17 cenários
+
+| # | Cenário residual | Teste/evidência atual | Estado da cobertura |
+|---:|---|---|---|
+| 1 | SAMPLE pendente anterior ao COMMIT aplicado | `test_validator_rejects_skipped_predecessor` | **PASS** — rejeição do prefixo causal inválido |
+| 2 | COMMIT aplicado com predecessor obrigatório pendente | Mesmo teste #1; fixture COMMIT@2 aplicado / SAMPLE@1 pendente | **PASS** — mesmo discriminante causal, não é um caso independente |
+| 3 | Primeiro marcador pendente anterior ao progresso salvo | `test_validator_rejects_pending_marker_behind_progress`; `test_reach_next_marker_rejects_invalid_book_without_regression` | **PASS** — validação e guarda de monotonicidade |
+| 4 | Recovery direto sobre livro inválido | `test_recovery_rejects_invalid_book_without_mutation` | **PASS** — retorna InvariantViolation antes de FAILED → IN_PROGRESS |
+| 5 | Recovery sobre livro válido | `test_valid_ordered_prefix_recovers_and_commits_exactly_once` | **PASS** — retoma SAMPLE/COMMIT pendentes sem repetir SAMPLE |
+| 6 | Restore P-D com ledger inválido | `test_pd_and_pe_restore_reject_invalid_ledger_atomically` (subteste P-D) | **PASS** — rejeição sem substituir estado ativo |
+| 7 | Restore P-E com ledger inválido | Mesmo teste #6 (subteste P-E) | **PASS** — rejeição sem substituir estado ativo |
+| 8 | Capture com ledger inválido | `test_pd_and_pe_capture_reject_the_same_invalid_ledger` | **PASS** — P-D/P-E retornam INVALID_INPUT sem artefato |
+| 9 | Falha de validação sem mutação parcial | Testes #4, #6, #7 e #8 | **PARCIAL** — atomicidade provada para recovery/capture/restore S10; não cobre todos os mutadores do TransactionBook |
+| 10 | Falha de recovery preserva livro, diagnóstico e ledger | `test_recovery_rejects_invalid_book_without_mutation` | **PARCIAL** — verifica identidade do livro, FAILED, progresso e COMMIT; não compara todos os campos/diagnóstico por igualdade integral |
+| 11 | Marco pendente igual ao progresso salvo | `test_equal_progress_boundary_is_valid` | **PASS** — igualdade aceita sem regressão |
+| 12 | Marco posterior após predecessor realizado | `test_valid_ordered_prefix_recovers_and_commits_exactly_once` | **PASS** — sequência SAMPLE@1 → COMMIT@2 |
+| 13 | Retry de efeito já aplicado | Mesmo teste #12 | **PASS** — retry de COMMIT é idempotente e não duplica ledger |
+| 14 | Snapshot após aplicação parcial válida preserva prefixo/sufixo | Nenhum teste dedicado localizado na matriz S10 integrada | **AUSENTE** — falta round-trip válido P-D/P-E após SAMPLE aplicado e COMMIT pendente |
+| 15 | Restore preserva identidade, progresso e ledgers | Teste #6 rejeita artefato inválido; não há round-trip válido dedicado | **PARCIAL** — preservação do estado ativo em rejeição está coberta; preservação de identidade/progresso/ledgers em restore válido não está demonstrada aqui |
+| 16 | Marcadores simultâneos sem causalidade conhecida | `test_same_instant_markers_do_not_gain_insertion_order_precedence` | **PARCIAL** — valida aceitação do ledger empatado em uma permutação; não testa permutação invertida nem resolução/resultado sem precedência |
+| 17 | Atomicidade entre operações negativas | Testes #4, #6–#8 e #3 | **PARCIAL** — cobre recovery, capture, restore e reach_next_marker; não percorre todas as operações públicas mutadoras sobre livro semanticamente inválido |
+
+**Resultado da matriz:** 11 linhas classificadas PASS (#1–#8, #11–#13), 5 PARCIAIS (#9, #10, #15–#17) e 1 AUSENTE (#14). As 11 linhas PASS correspondem a 8 métodos de teste/discriminantes distintos: #1/#2 compartilham o mesmo fixture, #6/#7 são subtestes P-D/P-E do mesmo método e #12/#13 compartilham o teste de recovery/retry. A contagem por linha não deve ser interpretada como 17 testes independentes.
+
+### 10.2 S8/S9 — regressões históricas ainda não demonstradas
+
+A suíte atual `test_r4_adversarial_characterization.py` cobre estados inválidos WAITING, READY, FAILED, COMPLETED, CANCELLED com COMMIT irreversível e CREATED com progresso. Isso **não** cobre integralmente os vetores S8/S9 descritos na seção 6.2:
+
+- **S8:** CANCELLED com `ready_marker` ou `wait_source` residual. O validador compartilhado parece rejeitar esses campos para estados diferentes de WAITING/READY, mas falta teste discriminante explícito para a combinação CANCELLED + fronteira/fonte residual.
+- **S9:** estado não terminal com `failure` residual. O validador permite `failure` não nulo fora de FAILED; `recover()` preserva o diagnóstico histórico ao mudar FAILED → IN_PROGRESS. Falta teste que fixe essa observação e a decisão de semântica do diagnóstico após recuperação. Não apagar o diagnóstico por inferência.
+
+Ambos permanecem **NOT COVERED / NEEDS DISPOSITION**. A presença de uma regra genérica no código não substitui teste adversarial do estado composto.
+
+### 10.3 Próxima fatia autorizável e limites
+
+1. Adicionar testes candidate-local para round-trip válido de snapshot parcial P-D/P-E (#14/#15), sem alterar R2 ou alegar snapshot integral SMS.
+2. Ampliar o teste de simultaneidade (#16) para ambas as permutações, verificando somente invariantes que não imponham precedência física inexistente; se a operação exigir ordem, manter o resultado UNKNOWN até existir relação causal declarada.
+3. Completar a matriz de atomicidade (#9/#10/#17) com preflight de operações públicas, primeiro caracterizando o comportamento atual e separando falha de validação de transição válida.
+4. Acrescentar testes de caracterização S8/S9; S9 deve preservar o diagnóstico histórico salvo disposição normativa diferente.
+5. Rodar CI Linux/Windows e R2 independente no SHA exato de cada alteração. Nenhum resultado anterior é transferido para SHA novo.
+
+**Estado de governança preservado:** R4-011 continua P1/OPEN até a matriz residual e revisão independente formal. R4-010 permanece P1/OPEN. R4-001 permanece BLOCKER. R4 não aprovado; R5 bloqueado. R1 e R2 permanecem intocados; nenhum código de produção CHRONOS/V2 foi introduzido.
