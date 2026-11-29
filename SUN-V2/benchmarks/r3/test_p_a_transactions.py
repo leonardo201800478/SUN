@@ -241,6 +241,30 @@ class PATransactionTests(unittest.TestCase):
         self.assertEqual(result.code, PATxCode.LATE_INPUT)
         self.assertEqual(result.transaction.committed, ("write",))
 
+    def test_commit_irreversible_flag_does_not_change_cancel_after_commit(self):
+        for irreversible in (False, True):
+            with self.subTest(irreversible=irreversible):
+                spec = make_spec(
+                    markers=(
+                        marker("write", PAMarkerKind.COMMIT, 1, irreversible),
+                    )
+                )
+                actual, _ = self.admitted_pair(spec)
+                actual = self.pair(start, r2_start, actual.book, "tx-1")
+                actual = self.pair(
+                    reach_next_marker, r2_reach_next_marker,
+                    actual.book, "tx-1", Fraction(1),
+                )
+                actual = self.pair(
+                    commit_effect, r2_commit_effect,
+                    actual.book, "tx-1", "write",
+                )
+                committed_book = actual.book
+                cancelled = self.pair(cancel, r2_cancel, committed_book, "tx-1")
+                self.assertEqual(cancelled.code, PATxCode.LATE_INPUT)
+                self.assertEqual(cancelled.book, committed_book)
+                self.assertEqual(cancelled.transaction.committed, ("write",))
+
     def test_irreversible_sample_closes_cancel_window_only_when_declared(self):
         for irreversible, expected_code in (
             (False, PATxCode.OK), (True, PATxCode.LATE_INPUT)
