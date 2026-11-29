@@ -360,7 +360,8 @@ Isso não prova que a ordem de execução dos efeitos simultâneos seja independ
 | PR #1326 / atomicidade | `d1bb472089a1bec89ccea83dabb82239c19ed6ca` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Caminhos negativos exercitados, não exaustividade |
 | PR #1328 / snapshots | `8d557133413776f0ceb2706943b9a94e35ee1b71` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Snapshot parcial candidate-local |
 | PR #1331 / dossiê | `90a631fe244e104adeeab3811b6bb36c3d2990ed` | Documentation patch hygiene, impact classification e Rust quality PASS | R2/R3, Rust workspace e hardware/runtime SKIPPED |
-| PR #1333 / ordem COMMIT→SAMPLE | `069ff9e9004d7b90b48009ea735fe60bf0c4bb9f` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
+| PR #1333 / ordem COMMIT→SAMPLE + T-R4-010-DISC-01 | `a706c9aef11437d43ff1f1fe3033a4a988c4a0c3` | CI #11596: R2 256/256 Linux/Windows; R3 445/445 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
+| PR #1335 / vetores residuais Gemini | `ac5927a3094e7bb5d201e673b315f0f819d740ca` | CI #11598 em execução; R2 Linux PASS, R3 Linux/Windows e R2 Windows ainda em execução na última consulta | Não atribuir PASS antes da conclusão; hardware/runtime SKIPPED |
 | PR #1334 / S8 capture/restore | `65827fb2cb417cdcc896f4f0fa53c2f07aa54928` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 
 **Regra de SHA:** os PASS de PRs anteriores pertencem aos SHAs de teste indicados. Não são transferidos como PASS para `90a631f`. No SHA atual `90a631f`, o workflow do dossiê executou checks documentais e o status obrigatório Rust quality; R2/R3 e hardware foram SKIPPED. O status agregado Rust não prova execução CHRONOS.
@@ -454,7 +455,7 @@ A PR #1333 agora inclui um teste candidate-local com esse vetor, comparando R2 e
 - o estado permanece IN_PROGRESS;
 - o cancelamento atual retorna LateInput e não altera o livro.
 
-Esse teste caracteriza o comportamento existente, não declara qual resultado é normativamente correto. A execução do CI para o novo HEAD deve ser registrada separadamente; o resultado anterior da PR #1333 não é transferido para este commit.
+Esse teste caracteriza o comportamento existente, não declara qual resultado é normativamente correto. CI #11596 / run 46303132690 concluiu SUCCESS no SHA a706c9aef11437d43ff1f1fe3033a4a988c4a0c3: R2 independente Linux 256/256; R2 Python Windows 256/256; R3 Linux 445/445; R3 Windows 445/445; corpora canônico/replayável/W05 equivalentes entre plataformas; Rust quality/unit regression SUCCESS. Jobs de runtime/hardware SKIPPED. Esses resultados pertencem exclusivamente ao SHA informado.
 
 ### 14.5 Testes adicionais S10 propostos pelo Gemini
 
@@ -464,7 +465,7 @@ O relatório propõe também:
 
 A evidência atual prova que ambas as permutações de descritor simultâneo são aceitas e que a fronteira de igualdade é válida. Não prova ainda, de forma discriminante, que a execução após recovery de múltiplos marcadores independentes é invariável à permutação de inserção. Também não foi localizado um teste dedicado exatamente ao momento “mutação corrompida em memória antes de FAILED”.
 
-Esses dois vetores ficam como lacunas de cobertura adversarial NOT RUN, não como violações normativas demonstradas. Não introduzir ordenação física ou requisito de canonicalização sem disposição formal.
+Os dois vetores foram acrescentados na PR #1335, SHA ac5927a3094e7bb5d201e673b315f0f819d740ca. No momento desta atualização, CI #11598 / run 46303274995 ainda está em execução nos jobs R3 Linux/Windows e R2 Python Windows; não contabilizar esses testes como PASS até a conclusão. O vetor de permutação foi escrito como OBSERVATION do comportamento de seleção candidate-local, não como exigência de igualdade de ordem nem como precedência física. Não introduzir ordenação física ou requisito de canonicalização sem disposição formal.
 
 ### 14.6 Estado consolidado do relatório Gemini
 
