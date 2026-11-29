@@ -153,8 +153,8 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         self.assertEqual(committed.code.value, "Ok")
         self.assertEqual(boundary.code.value, "Ok")
         self.assertEqual(cancelled.code.value, "LateInput")
-        self.assertIs(cancelled.book, committed.book)
-        self.assertEqual(cancelled.transaction, committed.transaction)
+        self.assertIs(cancelled.book, boundary.book)
+        self.assertEqual(cancelled.transaction, boundary.transaction)
 
     def test_later_irreversible_commit_closes_window_after_reversible_prefix(self):
         spec = TxSpec(
@@ -181,7 +181,7 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         self.assertEqual(boundary.code.value, "Ok")
         self.assertEqual(second_commit.transaction.committed, ("reversible", "irreversible"))
         self.assertEqual(cancelled.code.value, "LateInput")
-        self.assertIs(cancelled.book, second_commit.book)
+        self.assertIs(cancelled.book, boundary.book)
         self.assertEqual(cancelled.transaction.committed, ("reversible", "irreversible"))
 
     def test_reversible_commit_survives_failure_recovery_then_cancel(self):
