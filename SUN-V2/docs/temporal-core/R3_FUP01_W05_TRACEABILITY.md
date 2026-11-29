@@ -182,11 +182,21 @@ A inspeção direta de R2 e P-A confirmou que ambos definem Failed como status t
 - R2 reference files remain unchanged. No production Rust code was changed; local `cargo fmt`/`clippy` were NOT RUN because Cargo is unavailable.
 - **FUP-01 remains PARTIAL.** The new chain and four active statuses cover only the named fixtures/operations. Other all-operations lifecycle, malformed-book, `Failed`-status and candidate-local `Claimed`/absent-W gaps remain. W06 is UNKNOWN and W07 UNKNOWN/BLOCKED; no R4/R5 gate is promoted, and no production CHRONOS/V2 code is authorized.
 
-## 10. Latest W05 validation — existing-watermark close boundary (28/11/2026)
+## 10. Previous W05 validation — existing-watermark close boundary (28/11/2026)
 
 - Latest validated PR #1290 HEAD: `14099bd8c83cad2d96133f694d9bece828d43f1e`. CI #46206302100 [SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46206302100).
 - Added R2-T06 crosswalk for `close_watermark_rejects_deadline_equal_to_existing_watermark` and `close_watermark_rejects_scheduled_deadline_behind_existing_watermark`: P-A→R2 and P-D→P-A compare D=W=5 and D=4<W=5 while attempting W=6. Both paths require `InvalidInput`, unchanged state and no claimed events.
 - CI reports R3 Linux/Windows, independent R2 Linux, R2 Python Windows and canonical/replayable corpus byte-equivalence as PASS. Production/hardware-specific jobs are SKIPPED, not PASS.
 - Local R3 suite: 330/330 PASS; both new directed tests passed; `git diff --check` PASS. No R2 reference file or production Rust source changed.
 - The pre-existing broad R3 CI job also runs bundled W08/W09 matrix steps; their outputs are not claimed as FUP-05 or equivalence evidence. Those gates remain subject to their backlog criteria.
-- **FUP-01 remains PARTIAL.** The new cases cover only `close_watermark` for the named fixtures; all-operations equality parity, orphan/owner-mismatched book validation and other lifecycle/structural gaps remain. W06 is UNKNOWN and W07 UNKNOWN/BLOCKED; no R4/R5 gate is promoted and no production CHRONOS/V2 code is authorized.
+- At that validation snapshot, **FUP-01 remained PARTIAL**: the new cases covered only `close_watermark` for the named fixtures; all-operations equality parity, orphan/owner-mismatched book validation and other lifecycle/structural gaps remained. W06 was UNKNOWN and W07 UNKNOWN/BLOCKED; no R4/R5 gate was promoted and no production CHRONOS/V2 code was authorized.
+
+## 11. Latest W05 validation — cancellation arbitration integrity (28/11/2026)
+
+- Validated PR #1290 HEAD: `4526b6d0cd87d4f17e73721f488b4be6aab32308`; CI #46206862987 [SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46206862987).
+- R2-T06 `test_arbitration_rejects_orphan_and_owner_mismatched_cancellations` is now crosswalked: P-A→R2 and P-D→P-A cover owner mismatch, orphan cancellation and `CancelPending` without a matching cancellation request. Each must return `InvalidInput`, preserve the full input state and claim no event.
+- P-D's disposable validator now enforces the inverse relation between `CancelPending` events and pending cancellation requests. P-A and `verification/r2_reference/` remain unchanged; no production Rust code was changed.
+- CI: 7 checks PASS and 16 SKIPPED, with 0 failures and 0 pending. R3 Linux/Windows, R2 independent Linux, R2 Python Windows, canonical/replayable corpus byte-equivalence, Rust quality and impact classification PASS. Hardware/product jobs are SKIPPED, not PASS.
+- Local validation: P-A 56/56, P-D/P-A differential 37/37, full R3 suite 331/331, and `git diff --check` PASS.
+- Bundled W08/W09 steps in the pre-existing R3 job are not used as FUP-05 or equivalence evidence; their backlog criteria remain unchanged.
+- **FUP-01 remains PARTIAL.** This closes only the named cancellation-integrity crosswalk; other applicable R2-T06/T15, lifecycle and structural cases remain. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED. No R4/R5 gate is promoted and no production CHRONOS/V2 code is authorized.
