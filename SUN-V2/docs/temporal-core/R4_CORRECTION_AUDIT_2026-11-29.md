@@ -262,7 +262,7 @@ A distinção normativa é:
 
 **Limite de compatibilidade:** R2 permanece byte-a-byte inalterado e conserva seu comportamento anterior como referência histórica. Como R2 e R3 compartilhavam a interpretação operacional antiga, a comparação diferencial R2/R3 não será usada como oráculo normativo para este caso específico. A validação deverá incluir vetores independentes derivados desta disposição, sem modificar R2.
 
-**Status do finding:** decisão normativa DISPÕE a ambiguidade, mas R4-010 permanece **OPEN — IMPLEMENTATION ALIGNMENT / TEST EVIDENCE PENDING** até que o protótipo descartável R3 e seus testes reflitam esta semântica, incluindo COMMIT false/true, prefixo preservado, cancelamento tardio, retry, falha/recovery e snapshot/restore. Nenhuma alteração de produção é autorizada.
+**Status do finding:** decisão normativa DISPÕE a ambiguidade, mas R4-010 permanece **OPEN — CI / INDEPENDENT REVIEW PENDING**. O alinhamento candidate-local e os testes discriminantes foram implementados na branch `fix/r4-010-r3-reversible-commit-20261129`; ainda não há resultado CI vinculado ao HEAD desta branch. A cobertura inclui COMMIT false/true, prefixo preservado, cancelamento tardio, retry/recovery e snapshot/restore. Nenhuma alteração de produção é autorizada.
 
 ### 6.4 Complemento de cobertura — PR #1333
 
@@ -535,3 +535,8 @@ Os dois vetores foram acrescentados na PR #1335, SHA ac5927a3094e7bb5d201e673b31
 - PERF-01: benchmarks sintéticos não demonstram performance do runtime Rust.
 
 Nenhum item desta seção promove R4. A revisão do Gemini é uma fonte independente útil de perguntas, mas seu próprio relatório reconhece ausência de SHA e execução; não substitui a revisão formal final.
+
+
+### 6.5 Implementação candidate-local posterior à autorização
+
+A branch `fix/r4-010-r3-reversible-commit-20261129` atualiza somente o protótipo descartável `r3_transaction_core.py` e `test_r4_adversarial_characterization.py`. `cancel()` passa a verificar os marcadores SAMPLE e COMMIT aplicados que estejam explicitamente classificados como irreversíveis. A transição para CANCELLED preserva os ledgers existentes. Foram adicionados testes para COMMIT reversível, irreversível, prefixo misto, falha/recovery e snapshot/restore. **Status de execução: NOT RUN neste ambiente; aguarda CI vinculada ao SHA da PR de implementação.**
