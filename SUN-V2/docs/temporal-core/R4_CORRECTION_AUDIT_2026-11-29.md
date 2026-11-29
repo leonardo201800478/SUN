@@ -454,7 +454,23 @@ O próprio relatório declara:
 
 A Library também contém um segundo PDF, “Crie essa resposta em um markdown.pdf”, de 11 páginas, com uma versão relacionada do parecer. Ele declara que nenhum arquivo do repositório foi lido diretamente e acrescenta R4-ENV-000 e R4-GOV-001. Ambos os PDFs foram confrontados; o de 13 páginas é a fonte primária para os findings detalhados R4-010/R4-011/R4-012.
 
-O relatório não declara ter inspecionado o SHA atual 90a631fe244e104adeeab3811b6bb36c3d2990ed. A diferença entre e25c297 e 90a631f contém a consolidação documental do dossiê; as correções de R3 #1322, #1325, #1326 e #1328 já estavam integradas na baseline c9dd091 que antecede 90a631f, mas são posteriores à fotografia Gemini em e25c297.
+O relatório não declara ter inspecionado o SHA atual 90a631fe244e104adeeab3811b6bb36c3d2990ed. O compare real do GitHub confirma que e25c297...c9dd091 está 11 commits à frente (sem commits de divergência), e c9dd091...90a631f acrescenta apenas o dossiê R4 (#1331). Portanto, o pacote Gemini é anterior às correções/testes seguintes:
+
+| Commit | PR | Mudança posterior à fotografia Gemini |
+|---|---:|---|
+| 645cf221b079b8c793f8dace6f0f22bd8ddef634 | #1319 | Plano de correção R4-010/R4-011 |
+| 184404a1dcb5e9ab766a4e9c5004a0a21999b74e | #1321 | Status obrigatório de quality gate |
+| 666228445fd6751afb7e2c2080e896ae4de47b33 | #1322 | Correção S10 no protótipo R3 |
+| 00386ba250866176372ae473002d5a0b9e06700e | #1323 | Mapeamento de cobertura residual S10 |
+| dba4f6758171d16f6fd50add766c4ce2121d4d60 | #1324 | Caracterização S8/S9, snapshots parciais e descritores simultâneos |
+| ff0407edc0c76171f52313863c7c16790a80c7b5 | #1325 | Caracterização do preflight global dos 13 mutadores |
+| bc6c00a2ef0e6d62938c72b54448428609d81840 | #1326 | Atomicidade das rejeições negativas dos 13 mutadores |
+| 1ee7fe2a8556b1a7bd0405d98227aa794c528fa4 | #1327 | Consolidação documental da evidência de atomicidade |
+| 9931ffc98dda79c3de27d2738adad91c80572980 | #1328 | Round-trip válido parcial P-D/P-E |
+| d58d28a548502b80237f8c6e6344fcf6f1b95d07 | #1329 | Consolidação documental de snapshots/resíduos |
+| c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8 | #1330 | Reclassificação documental de atomicidade negativa e preflight |
+
+O commit 90a631fe244e104adeeab3811b6bb36c3d2990ed (#1331) acrescenta o dossiê de revisão independente. Assim, S10 foi encontrado no estado anterior e corrigido depois; #1324–#1328 adicionaram caracterizações que não existiam no ZIP Gemini.
 
 ### 14.2 Matriz de confronto por finding
 
