@@ -1,11 +1,11 @@
 # CHRONOS R4 — revisão adversarial
 
-**Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance  
-**Estado:** **IN PROGRESS — NOT APPROVED**  
-**Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente  
-**Main auditada:** `49892986eb2794e5b3c3f65ff11a39c4f317be7f`  
-**HEAD do código R3 medido:** `e10fb58a8304bf449001ec74e1997a21077ed13d`  
-**Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`  
+- **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
+- **Estado:** **IN PROGRESS — NOT APPROVED**
+- **Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente
+- **Main auditada:** `49892986eb2794e5b3c3f65ff11a39c4f317be7f`
+- **HEAD do código R3 medido:** `e10fb58a8304bf449001ec74e1997a21077ed13d`
+- **Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data:** 29/11/2026
 
 > Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão independente exigida pelo FUP-06. Não deve ser tratada como aprovação formal de R4.
@@ -42,6 +42,14 @@ A consulta aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e
 
 **Ação necessária:** solicitar revisão independente do pacote e do HEAD exato desta PR. Se o serviço Codex continuar indisponível, o estado permanece BLOCKED até revisão humana independente. Não converter comentário técnico do autor em aprovação.
 
+### 2.2 R4-002 — consistência documental
+
+Foram sincronizados:
+- `R3_PD_PE_PROGRESS.md`: mantém os cortes históricos, identifica CI #11222 como histórico e aponta R3_CLOSEOUT/CI #46217265563 como estado vigente;
+- `R3_FOLLOWUP_BACKLOG.md`: status R3 READY FOR R4, FUP-05 atualizado para 40 pontos e limitações, FUP-06 em andamento e FUP-07 bloqueado.
+
+A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação permanece explicitamente registrada.
+
 ### 2.3 R4-010 — cancelamento depende do marcador de irreversibilidade
 
 **Evidência normativa:** R1 §7.3 afirma que o cancelamento só é vedado depois do primeiro efeito marcado como irreversível. O mesmo contrato distingue marcadores de amostragem e commit e mantém o atributo `irreversible` em cada `TxMarker`.
@@ -60,13 +68,6 @@ A consulta aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e
 3. Solicitar decisão formal sobre o contrato/oráculo e registrar a revisão/versão normativa aplicável antes de alterar R2 ou promover W08.
 4. Até a resolução, W08 cancelamento/irreversibilidade não pode ser descrito como integralmente conforme a R1; manter o finding P1 aberto.
 
-### 2.2 R4-002 — consistência documental
-
-Foram sincronizados:
-- `R3_PD_PE_PROGRESS.md`: mantém os cortes históricos, identifica CI #11222 como histórico e aponta R3_CLOSEOUT/CI #46217265563 como estado vigente;
-- `R3_FOLLOWUP_BACKLOG.md`: status R3 READY FOR R4, FUP-05 atualizado para 40 pontos e limitações, FUP-06 em andamento e FUP-07 bloqueado.
-
-A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação permanece explicitamente registrada.
 
 ## 3. Checagem dos contratos normativos
 
@@ -96,10 +97,10 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ## 4. Checagem dos benchmarks
 
-**CI:** #46217265563 — SUCCESS no HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`.  
-**Matriz:** 40 pontos por plataforma; 30 amostras por ponto.  
-**Windows CPU-time:** `SKIPPED_COARSE_RESOLUTION`.  
-**Linux CPU-time:** MEASURED.
+- **CI:** #46217265563 — SUCCESS no HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`.
+- **Matriz:** 40 pontos por plataforma; 30 amostras por ponto.
+- **Windows CPU-time:** `SKIPPED_COARSE_RESOLUTION`.
+- **Linux CPU-time:** MEASURED.
 
 Interpretação permitida:
 - comparar somente operações com fixture e saída equivalentes;
