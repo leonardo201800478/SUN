@@ -62,14 +62,15 @@ O revisor independente deve:
 - `SUN-V2/benchmarks/r3/r3_transaction_core.py`, `_validate_book()`
 - `SUN-V2/benchmarks/r3/r3_candidate_snapshots.py`, `_validate_candidate()`, `capture()`, `_decode_artifact()`, `restore()`
 - `SUN-V2/benchmarks/r3/test_r3_candidate_snapshots.py`
-- R1 §§16.7, 16.8 e 16.10
+- `SUN-V2/benchmarks/r3/test_r4_adversarial_characterization.py`
+- R1 §§7.2–7.4, 16.7, 16.8 e 16.10
 
 **Finding da baseline, corrigido no protótipo R3 pela PR #1303:** `_validate_book()` agora valida as relações cruzadas de WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED antes de capture/restore. A suíte negativa verifica:
-- WAITING com `wait_source` definido;
-- READY com `ready_marker` válido e correspondente à fronteira pendente;
-- FAILED com diagnóstico de falha preservado;
-- COMPLETED com todos os marcadores e orçamentos de duração/TW satisfeitos;
-- consistência de estados terminais com efeitos parciais e ledgers.
+- WAITING sem `wait_source` é rejeitado;
+- READY sem `ready_marker` ou apontando para marcador já concluído é rejeitado;
+- FAILED sem diagnóstico é rejeitado;
+- COMPLETED com marcadores/duração/TW pendentes é rejeitado;
+- CANCELLED com efeito irreversível e CREATED com progresso/efeitos prematuros são rejeitados.
 
 **Perguntas ao revisor:**
 1. Quais invariantes cruzadas são exigidas diretamente por R1 e quais são decisões internas do protótipo?
@@ -110,7 +111,7 @@ R4 só pode ser fechado após a revisão independente formal, tratamento dos blo
 
 ## 6. Vetores de reprodução adversarial e resultados observados
 
-Os vetores abaixo foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
+Os casos T1–T5 e S1–S7 foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows. S8–S9 permanecem vetores propostos, ainda NOT RUN. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
 
 ### 6.1 R4-010 — COMMIT, flag `irreversible` e cancelamento
 
@@ -128,7 +129,7 @@ Use os módulos `r3_transaction_core.py` e `verification/r2_reference/transactio
 
 ### 6.2 R4-011 — coerência cruzada de estado e ledgers
 
-Construa um `TransactionBook` válido e derive variantes imutáveis com `dataclasses.replace`. Para cada variante, passe pelo caminho público de `capture()` e, se um artefato for produzido, por `restore()`. Faça também o teste de validação direta para separar rejeição na captura de rejeição no restore.
+Construa um `TransactionBook` válido e derive variantes imutáveis com `dataclasses.replace`. S1–S7 foram passados pelos caminhos públicos de `capture()` e `restore()`; S8–S9 ainda precisam de execução pelo revisor. Faça também o teste de validação direta para separar rejeição na captura de rejeição no restore.
 
 | Caso | Mutação isolada | Invariante a verificar |
 |---|---|---|
@@ -139,8 +140,8 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 | S5 | `state=COMPLETED` com marcador pendente | COMPLETED exige todos os marcadores realizados. |
 | S6 | `state=COMPLETED` com `base_consumed < duration_base` | COMPLETED exige duração base integral. |
 | S7 | `state=COMPLETED` com TW automático ou externo abaixo do orçamento | COMPLETED exige ambos os orçamentos satisfeitos. |
-| S8 | `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Estado terminal não deve reter uma fronteira ativa/fonte de espera, se essa condição for normativa. |
-| S9 | Estado não terminal com `failure` residual | A semântica do diagnóstico após recuperação explícita deve ser definida; não presumir que o histórico de falha deva ser apagado. |
+| S8 | **NOT RUN** — `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Estado terminal não deve reter uma fronteira ativa/fonte de espera, se essa condição for normativa. |
+| S9 | **NOT RUN** — estado não terminal com `failure` residual | A semântica do diagnóstico após recuperação explícita deve ser definida; não presumir que o histórico de falha deva ser apagado. |
 
 **Atomicidade do restore:** para cada artefato inválido, confirme que o estado ativo permanece byte/valor-equivalente, `restored_state` permanece ausente e nenhum replay parcial é aplicado. Um digest recalculado não deve transformar um estado semanticamente inválido em válido.
 
@@ -151,7 +152,7 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 **R4-010 — CI #11490/#11491:**
 - T1: COMMIT false é aceito pelo descritor — FACT.
 - T2: após `commit_effect`, `cancel` retorna `LateInput`; o livro/ledger não é mutado — FACT.
-- T3: SAMPLE false é amostrado e o cancelamento retorna OK; o resultado amostrado permanece no ledger — FACT.
+- T3: SAMPLE false é amostrado e o cancelamento retorna OK — FACT.
 - T4: SAMPLE true é amostrado e o cancelamento retorna `LateInput`, sem mutação — FACT.
 - T5: COMMIT true é comprometido e o cancelamento retorna `LateInput`, sem mutação — FACT.
 - R2 e P-A também bloqueiam cancelamento após qualquer commit registrado. A flag é consultada para amostras, mas não para commits — FACT de implementação compartilhada.
