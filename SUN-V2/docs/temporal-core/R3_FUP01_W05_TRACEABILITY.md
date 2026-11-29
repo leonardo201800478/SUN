@@ -2,8 +2,8 @@
 
 **Status:** PARTIAL — traceability consolidation, not a gate approval
 **R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
-**P-A/W05 evidence:** PR #1290 latest validated HEAD `4b05025d8a2ebc0b21052eccdada0f305154a696`, CI #46186912606 SUCCESS. Previous validated HEAD `3f0bd208cacf6a135be0905b579a88de1903ce2b`, CI #46186515697 SUCCESS.
-**CI:** https://github.com/leonardo201800478/SUN/actions/runs/46186912606
+**P-A/W05 evidence:** PR #1290 latest validated HEAD `f08302fefd2a27aca8759cba0b72a1d74684ed15`, CI #46204453045 SUCCESS. R2 remains the approved baseline.
+**CI:** https://github.com/leonardo201800478/SUN/actions/runs/46204453045
 **Scope:** W05 generation replacement, deadline publication/cancellation, arbitration, watermark interaction and generation fencing.
 
 ## 1. Interpretation
@@ -41,7 +41,7 @@ R2 `test_atomicity.py` contains ten cross-subsystem cases. The following are rel
 | `test_missing_participant_blocks_before_partial_late_frontier` | P-A: `test_cancel_blocks_when_declared_participant_is_missing`; P-D: `test_p_d_w05_incomplete_participants_and_watermark_mismatch_match_p_a` | **Partial/direct for result class.** Full cross-subsystem state/frontier comparison is not established as byte-for-byte R2 differential. |
 | `test_invalid_clock_conversion_is_indeterminate_before_late_input` | None in W05 | **Out of scope.** This R2 atomicity case exercises replay input acceptance, not deadline cancellation. |
 | `test_retrograde_advance_and_internal_regression_have_distinct_results` | P-D: `test_p_d_w05_safe_horizon_regression_matches_p_a_taxonomy` | **Partial.** Safe-horizon regression is covered; general Advance is outside the W05 deadline slice. |
-| `test_closed_watermark_rejects_equal_deadline_even_with_microstep` | P-A: `test_publication_at_closed_watermark_is_late` (uses `microstep=True`); P-D: `test_p_d_w05_same_instant_microstep_order_and_budget_match_p_a` | **Direct for the combined closed-W/equal-D publication rejection and explicit microstep precondition.** |
+| `test_closed_watermark_rejects_equal_deadline_even_with_microstep` | P-A: `test_publication_at_closed_watermark_is_late` (uses `microstep=True`); P-D: `test_p_d_w05_closed_watermark_rejects_equal_deadline_even_with_microstep` | **Direct** for the combined closed-W/equal-D rejection with explicit microstep; P-D checks `LateInput`, non-mutation and normalized P-A/P-D state parity. Added on PR #1290 HEAD `f08302f`; CI #46204453045 SUCCESS. |
 | `test_owner_progress_equal_deadline_without_microstep_is_indeterminate_on_open_cut` | P-A: `test_publication_at_owner_progress_requires_microstep` | **Direct for result class;** verify exact open-cut fixture shape before asserting full-state equivalence. |
 | `test_cancel_after_irreversible_commit_is_late_without_rollback` | None in W05 | **Out of scope.** Transaction/irreversible-effect behavior belongs to transaction/ledger work, not deadline replacement. |
 | `test_unknown_ack_window_has_no_snapshot_artifact_and_no_mutation` | None in W05 | **Out of scope.** Snapshot/IRQ acknowledge boundary (W09/T11), handled with FUP-04 limits. |
@@ -71,7 +71,7 @@ R2 `test_resource.py` (10 cases) covers ResourceLedger capacity, reservation ret
 ## 5. Smallest next actions
 
 1. Add discriminating W05 tests only for absent T06 cases that belong to W05's observable contract; do not duplicate generic malformed-state tests without a W05-specific reason.
-2. Add exact R2-T15 cross-checks for invalid conversion precedence and the combined closed-watermark/microstep boundary if P-A supports the same state shape.
+2. Add an exact R2-T15 cross-check for publication validation precedence against retrograde time; the combined closed-watermark/microstep boundary is now covered in PR #1290.
 3. Keep out-of-scope T15 cases under W08/W09/replay; do not expand W05 to absorb them.
 4. Re-run Linux and Windows R3, R2 independent/Python, mutation checks and corpus byte-equivalence on the exact resulting SHA.
 5. Keep FUP-01 PARTIAL until applicable gaps are covered or explicitly justified as non-comparable.
@@ -164,3 +164,12 @@ A inspeção direta de R2 e P-A confirmou que ambos definem Failed como status t
 - Esta correção **não** transforma `claim_next()` em claim lógico R2/P-A. O cenário sem W continua candidate-local e não comparável; não foi adicionada alegação de paridade diferencial.
 - Código: HEAD `cd2d0e69ee8f01bc74003d7e1989f1eb9b6bd323`. CI #46194227810 está **IN PROGRESS** no momento deste registro; resultados Linux, Windows, corpus e mutation checks ainda não devem ser marcados PASS.
 - FUP-01 permanece PARTIAL; nenhum gate é promovido.
+
+
+### FUP-01 — closed-watermark/equal-deadline microstep differential (28/11/2026)
+
+- Added in PR #1290: `test_p_d_w05_closed_watermark_rejects_equal_deadline_even_with_microstep`. The fixture closes W at 10, publishes D=10 with an explicit microstep, and requires `LateInput`, no mutation and normalized state parity with P-A.
+- This replaces the prior P-D crosswalk to the open-watermark same-instant microstep test for R2-T15 `test_closed_watermark_rejects_equal_deadline_even_with_microstep`; the R2 reference package was not changed.
+- Validated PR #1290 HEAD `f08302fefd2a27aca8759cba0b72a1d74684ed15`, CI #46204453045 [SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46204453045): R2/R3 Linux and Windows jobs passed; canonical and replayable corpora were byte-identical across platforms; R2 mutation checks passed. Local suites: R3 324/324, R2 256/256, R2 atomicity 10/10.
+- Jobs outside the Python/R2/R3 scope were SKIPPED where reported; they are not counted as PASS. Rust quality/clippy was not run locally because Cargo is unavailable.
+- **FUP-01 remains PARTIAL.** The W05 matrix still has gaps, including publication validation precedence against retrograde time, preconstructed active-generation invariants and non-comparable lifecycle/structural cases. No R4/R5 approval or production-code authorization is implied.
