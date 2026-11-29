@@ -4,8 +4,8 @@
 - **Estado:** **IN PROGRESS — NOT APPROVED**
 - **Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
-- **HEAD R3 com correção W09 e testes:** `129c8d17d5518159fdcd6a0b774b6714b1fe604a`
-- **CI de validação:** #11481 — SUCCESS (R3 409/409 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
+- **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
+- **CI de validação:** #11490 — SUCCESS (R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
 - **HEAD do código R3 medido:** `e10fb58a8304bf449001ec74e1997a21077ed13d`
 - **Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data:** 29/11/2026
@@ -37,7 +37,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
-| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **CORRIGIDO NO PROTÓTIPO R3 — REVISÃO INDEPENDENTE PENDENTE** | `_validate_book()` agora valida coerência cruzada de `TxState` e ledgers antes de capture/restore: WAITING exige fonte, READY exige a próxima fronteira pendente no instante correto, FAILED exige diagnóstico, COMPLETED exige marcadores/duração/TW completos, CREATED não pode conter progresso/efeitos e CANCELLED não pode conter efeito irreversível. Testes negativos exercitam capture e restore com envelope canônico e digest válido, verificando rejeição e preservação do estado ativo. CI #11481 SUCCESS em Linux/Windows. A correção é limitada ao protótipo descartável; não prova snapshot integral de máquina SMS nem equivalência integral com R2. |
+| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **CORRIGIDO NO PROTÓTIPO R3 — REVISÃO INDEPENDENTE PENDENTE** | `_validate_book()` agora valida coerência cruzada de `TxState` e ledgers antes de capture/restore: WAITING exige fonte, READY exige a próxima fronteira pendente no instante correto, FAILED exige diagnóstico, COMPLETED exige marcadores/duração/TW completos, CREATED não pode conter progresso/efeitos e CANCELLED não pode conter efeito irreversível. Testes negativos exercitam capture e restore com envelope canônico e digest válido, verificando rejeição e preservação do estado ativo. CI #11490 SUCCESS em Linux/Windows (R3 410/410 por plataforma). A correção é limitada ao protótipo descartável; não prova snapshot integral de máquina SMS nem equivalência integral com R2. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -61,6 +61,8 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 **Classificação:** FACT quanto à aceitação do descritor e ao comportamento comum R2/P-A/R3; UNKNOWN quanto à interpretação normativa do campo do protótipo. R1 §7.3 não especifica se todo COMMIT é implicitamente irreversível ou se a flag também deveria controlar o cancelamento após commit. Não inferir reversibilidade física nem alterar R2.
 
+**Evidência de teste:** CI #11490 SUCCESS, com o teste discriminante `COMMIT + irreversible=false` e controles `COMMIT true`/`SAMPLE false|true` executados na suíte R3 (410/410 Linux e Windows). O resultado confirma o comportamento atual, não resolve a semântica normativa.
+
 **Tratamento obrigatório:**
 1. Manter R2 imutável e preservar o comportamento atual de cancelamento após COMMIT enquanto a decisão estiver aberta.
 2. Obter decisão normativa explícita: COMMIT é irreversível por definição no contrato de operação, tornando `irreversible=false` contraditório; ou existem commits reversíveis e o contrato precisa definir o efeito de cancelamento sem rollback.
@@ -78,7 +80,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 - A restauração rejeitada preserva o estado ativo e não publica `restored_state`.
 - Foram corrigidos os fixtures de projeção TransactionBook→R2: o caso COMPLETED agora inclui marcador amostrado, duração-base e budgets completos, em vez de usar um registro terminal incoerente.
 
-**Evidência CI:** #11481 SUCCESS; suíte R3 409/409 em Linux e 409/409 em Windows; referência R2 independente SUCCESS e R2 Python Windows SUCCESS; equivalência byte a byte dos corpora canônico, replayável e W05 SUCCESS.
+**Evidência CI:** #11490 SUCCESS; suíte R3 410/410 em Linux e 410/410 em Windows; referência R2 independente SUCCESS e R2 Python Windows SUCCESS; equivalência byte a byte dos corpora canônico, replayável e W05 SUCCESS.
 
 **Disposição:** R4-011 está corrigido no escopo do TransactionBook candidate-local R3. A revisão independente ainda precisa confirmar que as invariantes implementadas refletem corretamente R1 e que nenhum caso suportado foi rejeitado indevidamente. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
 
