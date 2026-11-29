@@ -231,17 +231,17 @@ Nenhuma alteração em R1, R2, protótipos ou produção foi realizada por este 
 | 6 | Restore P-D com ledger inválido | `test_pd_and_pe_restore_reject_invalid_ledger_atomically` (subteste P-D) | **PASS** — rejeição sem substituir estado ativo |
 | 7 | Restore P-E com ledger inválido | Mesmo teste #6 (subteste P-E) | **PASS** — rejeição sem substituir estado ativo |
 | 8 | Capture com ledger inválido | `test_pd_and_pe_capture_reject_the_same_invalid_ledger` | **PASS** — P-D/P-E retornam INVALID_INPUT sem artefato |
-| 9 | Falha de validação sem mutação parcial | Testes #4, #6, #7 e #8 | **PARCIAL** — atomicidade provada para recovery/capture/restore S10; não cobre todos os mutadores do TransactionBook |
-| 10 | Falha de recovery preserva livro, diagnóstico e ledger | `test_recovery_rejects_invalid_book_without_mutation` | **PARCIAL** — verifica identidade do livro, FAILED, progresso e COMMIT; não compara todos os campos/diagnóstico por igualdade integral |
+| 9 | Falha de validação sem mutação parcial | PR #1326: rejeições negativas dos 13 mutadores; PR #1325: caracterização com irmão inválido | **PASS** — atomicidade candidate-local dos caminhos negativos exercitados nos 13 mutadores; a matriz de irmão inválido é uma observação separada, não uma exigência normativa presumida |
+| 10 | Falha de recovery preserva livro, diagnóstico e ledger | `test_recovery_rejects_invalid_book_without_mutation`; PR #1326 `test_recover_non_failed_rejection_preserves_book` | **PASS** — recovery S10 retorna o mesmo objeto imutável (`is`), preservando integralmente todos os campos; rejeição fora de FAILED também verifica identidade e igualdade integral |
 | 11 | Marco pendente igual ao progresso salvo | `test_equal_progress_boundary_is_valid` | **PASS** — igualdade aceita sem regressão |
 | 12 | Marco posterior após predecessor realizado | `test_valid_ordered_prefix_recovers_and_commits_exactly_once` | **PASS** — sequência SAMPLE@1 → COMMIT@2 |
 | 13 | Retry de efeito já aplicado | Mesmo teste #12 | **PASS** — retry de COMMIT é idempotente e não duplica ledger |
 | 14 | Snapshot após aplicação parcial válida preserva prefixo/sufixo | PR #1324 `test_valid_partial_sample_snapshot_round_trip_p_d_and_p_e`; PR #1328 `test_pd_valid_partial_ledger_round_trip_preserves_state`, `test_pe_valid_partial_ledger_round_trip_preserves_state` | **PASS** — round-trip válido P-D/P-E demonstrado; PR #1328 reforça assertions de identidade, geração, progresso, ledgers, estado e cursor |
 | 15 | Restore preserva identidade, progresso e ledgers | PR #1324 compara estado restaurado integral ao original; PR #1328 verifica explicitamente identity/generation, `progress_common`, `sampled`, `committed`, `state` e `input_cursor` | **PASS** — preservação candidate-local demonstrada em P-D e P-E; não implica snapshot integral da máquina SMS |
 | 16 | Marcadores simultâneos sem causalidade conhecida | PR #1324 `test_equal_time_marker_ledger_accepts_both_descriptor_permutations` | **PASS** — ambas as permutações dos descritores são aceitas; não infere precedência física nem resolve ordenação de efeitos |
-| 17 | Atomicidade entre operações negativas | Testes #4, #6–#8 e #3 | **PARCIAL** — cobre recovery, capture, restore e reach_next_marker; não percorre todas as operações públicas mutadoras sobre livro semanticamente inválido |
+| 17 | Atomicidade entre operações negativas | PR #1326: matriz de 13 mutadores; PR #1325: matriz de preflight global | **PASS** — rejeições negativas exercitadas nos 13 mutadores retornam o mesmo TransactionBook e preservam igualdade integral; mutação aceita com irmão inválido é questão separada de preflight global |
 
-**Resultado histórico desta revisão:** após incorporar PR #1324 e PR #1328, as linhas #14 e #15 passam a PASS para round-trip candidate-local válido, e #16 passa a PASS para aceitação das duas permutações dos descritores. A matriz atualizada fica com 14 linhas PASS (#1–#8, #11–#16), 3 PARCIAIS (#9, #10, #17) e nenhuma AUSENTE. As 11 linhas PASS correspondem a 8 métodos de teste/discriminantes distintos: #1/#2 compartilham o mesmo fixture, #6/#7 são subtestes P-D/P-E do mesmo método e #12/#13 compartilham o teste de recovery/retry. A contagem por linha não deve ser interpretada como 17 testes independentes.
+**Resultado após PRs #1324, #1325, #1326 e #1328:** as 17 linhas da matriz têm cobertura candidate-local PASS para os cenários discriminantes efetivamente executados. Isso não significa 17 testes independentes, cobertura exaustiva de todo o espaço de estados, aprovação normativa ou prova de hardware. #1/#2 compartilham fixture; #6/#7 são subtestes P-D/P-E; #12/#13 compartilham teste de recovery/retry. #9/#10/#17 são sustentadas pela matriz negativa de 13 mutadores da PR #1326, com a identidade do objeto tornando a verificação de recovery S10 mais forte que a comparação de campos selecionados.
 
 ### 10.2 S8/S9 — caracterização integrada; disposição normativa pendente
 
@@ -356,3 +356,44 @@ A PR #1328 adiciona uma suíte mais discriminante e explícita para #14/#15:
 A cobertura candidate-local de #14, #15 e #16 passa a PASS; S8/S9 têm caracterização explícita. Permanecem como trabalho aberto a atomicidade abrangente (#9/#10/#17), a disposição normativa S8/S9, a revisão independente formal do pacote R4 e a resolução dos outros findings.
 
 **Issue #1311 permanece OPEN/P1. R4-011 não está fechado. R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED. R1/R2 e código de produção CHRONOS/V2 não foram alterados.**
+
+
+---
+
+## 10.6 Addendum pós-PR #1329 — reclassificação da atomicidade candidate-local (2026-11-29)
+
+**Baseline documental:** merge da PR #1329, `d58d28a548502b80237f8c6e6344fcf6f1b95d07`.
+**Evidências de teste preservadas:**
+- PR #1325, HEAD `e9312fec0049a9e14c116a8728909888e8f49a60`, merge `ff0407edc0c76171f52313863c7c16790a80c7b5`: matriz dos 13 mutadores com TransactionBook contendo irmão deliberadamente inválido.
+- PR #1326, HEAD `d1bb472089a1bec89ccea83dabb82239c19ed6ca`, merge `bc6c00a2ef0e6d62938c72b54448428609d81840`: atomicidade de rejeições negativas nos 13 mutadores; CI #11570 / run `46296142381` SUCCESS.
+- PR #1329: correção documental e consolidação da rastreabilidade, CI #11577 / run `46296880342` SUCCESS no SHA documental anterior à presente atualização; esta nova PR terá sua própria CI.
+
+### Correção da classificação #9/#10/#17
+
+A leitura conjunta das PRs #1325 e #1326 permite separar duas propriedades que a redação anterior misturava:
+
+1. **Atomicidade de rejeição:** quando um mutador rejeita uma operação, o resultado deve preservar o TransactionBook de entrada.
+2. **Preflight global:** se um livro contém uma transação irmã inválida, um mutador que poderia alterar uma transação-alvo válida deve rejeitar a operação ou pode operar localmente preservando a irmã inválida?
+
+A PR #1326 cobre a primeira propriedade nos 13 mutadores: cada rejeição exercitada verifica código esperado, identidade do objeto retornado e igualdade integral do conteúdo. Para `recover()` sobre o livro S10 inválido, `test_recovery_rejects_invalid_book_without_mutation` já verifica `result.book is book`; como o TransactionBook é imutável, isso preserva o livro completo, não apenas os campos FAILED/progresso/COMMIT citados na descrição antiga.
+
+A PR #1325 caracteriza separadamente a segunda propriedade em uma matriz dos 13 mutadores. Observa preflight global em `submit`, `reach_next_marker` e `recover`; os outros dez podem modificar a transação-alvo e preservar a transação irmã inválida. Essa é uma **OBSERVATION** do protótipo R3. Não prova, por si só, que R1 exige preflight global para todo mutador.
+
+### Reclassificação
+
+- **#9 — PASS:** atomicidade candidate-local das rejeições negativas exercitadas nos 13 mutadores.
+- **#10 — PASS:** recovery inválido S10 preserva a identidade integral do livro; recovery fora de FAILED também tem igualdade integral exercitada.
+- **#17 — PASS:** a matriz de rejeições negativas percorre os 13 mutadores e verifica identidade/igualdade integral.
+- **Preflight global:** comportamento caracterizado nos 13 mutadores, mas **NEEDS FORMAL DISPOSITION** quanto à exigência normativa. Não deve ser contado como falha de atomicidade de rejeição.
+
+Com isso, a matriz de 17 cenários tem cobertura candidate-local PASS para os discriminantes executados. A classificação PASS não significa exaustividade de todas as combinações/valores, prova formal, validação de hardware ou disposição normativa do preflight global.
+
+### Resíduos ainda abertos
+
+1. Disposição normativa de S8/S9, especialmente `failure` residual em estado não terminal e retenção do diagnóstico após recovery.
+2. Disposição normativa sobre preflight global em mutadores com transação irmã inválida.
+3. Revisão independente formal do pacote R4 no SHA exato; Codex não concluiu revisão devido limite de uso.
+4. R4-010 / issue #1318: semântica de COMMIT e irreversibilidade ainda não deliberada.
+5. R4-001: bloqueador de revisão independente permanece sem resolução.
+
+**Issue #1311 continua OPEN/P1 até as disposições formais e revisão independente. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED. Nenhuma alteração em R1/R2, protótipos ou produção foi feita.**
