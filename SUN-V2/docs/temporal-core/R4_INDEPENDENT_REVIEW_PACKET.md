@@ -237,3 +237,26 @@ Este suplemento adiciona um caso técnico posterior ao alvo de revisão base. N�
 5. A mesma validação deve ser exercitada no caminho P-E, dado que TransactionBook é compartilhado?
 
 Não modificar R1/R2 nem aplicar correção ao protótipo antes da disposição do gate. Não promover a evidência candidate-local para alegação física SMS.
+
+
+## 9. Suplemento de evidência — R4-010 COMMIT flag
+
+**Artefato:** PR [#1313](https://github.com/leonardo201800478/SUN/pull/1313)  
+**SHA:** `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`  
+**Teste:** `test_commit_irreversible_flag_does_not_change_cancel_after_commit`  
+**CI #46281476530:** SUCCESS; R3 411/411 Linux e Windows; R2 independente 256/256 Linux; R2 Python Windows 256/256; corpus replayável/W05 Linux/Windows equivalence SUCCESS; Rust quality/unit regression SUCCESS. Hardware/runtime SKIPPED.
+
+O teste compara COMMIT com `irreversible=False` e `True`. Depois de aplicar o COMMIT, ambos os modelos retornam `LateInput` no cancelamento, preservam o livro e mantêm o ledger committed. A flag não altera a cancelabilidade do COMMIT aplicado.
+
+**Classificação:** OBSERVATION do comportamento R2/P-A; Opção A permanece INFERENCE candidata. R1 §16.7.5 trata do primeiro efeito irreversível, mas não define o campo Python nem declara literalmente que todo COMMIT é intrinsecamente irreversível. O revisor deve decidir se a Opção A é a interpretação normativa correta ou se R1 precisa de outra formulação. Nenhuma alteração foi feita em R1/R2/protótipos.
+
+## 10. Suplemento de evidência — subclasses numéricas P-A/R2
+
+**Artefato:** PR [#1312](https://github.com/leonardo201800478/SUN/pull/1312)  
+**SHA:** `3b370f8dd7dcf33ad7f67d1160916e5d5381eaa2`  
+**Teste:** `test_r4_pa_numeric_subclass_discriminants.py`  
+**CI #46281206904:** SUCCESS; R3 414/414 Linux/Windows; R2 independente 256/256 Linux; R2 Python Windows 256/256; corpus replayável/W05 Linux/Windows equivalence SUCCESS; Rust quality/unit regression SUCCESS. Hardware/runtime SKIPPED.
+
+P-A microsteps exige tipo exato `int`/`Fraction`; R2 microstep aceita subclasses via `isinstance` (com exclusão de bool). Os dois lados aceitam os tipos builtin e divergem somente para subclasses de int/Fraction.
+
+**Classificação:** OBSERVATION de divergência de representação Python, P2/triagem. R1 não especifica subclasses Python como parte do domínio de entrada; não há violação normativa demonstrada. A revisão deve decidir se o limite de entrada dos modelos Python é estrito ou polimórfico. R2 permanece imutável.
