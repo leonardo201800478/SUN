@@ -1051,6 +1051,32 @@ class CandidateDifferentialTests(unittest.TestCase):
                 self.assertEqual(pd.state, AgendaState())
                 self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
 
+    def test_p_d_w05_invalid_owner_precedes_retrograde_time_classification_matches_p_a(self):
+        names = frozenset(("cpu",))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(10), Fraction(100)),), names
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(10), Fraction(100)),), names
+        )
+        pa_before = ADeadlineBook()
+        pd_before = AgendaState()
+
+        pa = p_a_publish_deadline(
+            pa_before, pa_context, owner="", identity="invalid-owner-retrograde",
+            generation=0, at_common=Fraction(0), effect_id="effect",
+        )
+        pd = p_d_publish_with_context(
+            pd_before, pd_context, owner="", identity="invalid-owner-retrograde",
+            generation=0, at_common=Fraction(0), effect_id="effect",
+        )
+
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_before)
+        self.assertEqual(pd.state, pd_before)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
 
     def test_p_d_w05_generation_must_increase_after_terminal_cancellation(self):
         names = frozenset(("cpu", "vdp"))

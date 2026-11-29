@@ -218,6 +218,18 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
         self.assertEqual(result.book, self.empty)
 
+    def test_invalid_owner_precedes_retrograde_time_classification_matches_r2(self):
+        context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(10), Fraction(100)),),
+            frozenset({"cpu"}),
+        )
+        result = self.publish(
+            context=context, owner="", identity="invalid-owner-retrograde",
+            generation=0, at_common=Fraction(0), effect_id="effect",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, self.empty)
+
     def test_publication_at_owner_progress_requires_microstep(self):
         context = ADeadlineContext(
             (AParticipant("cpu", Fraction(5), Fraction(20)),),
