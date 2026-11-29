@@ -34,7 +34,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-007 | P1 | W06/W07 | **UNKNOWN / BLOCKED PRESERVADO** | Não foi encontrada evidência física nova para fase W06 ou relação W07 B/C. Os controles são sintéticos. Não promover a PASS, não inferir fase, precedência elétrica ou microtiming. |
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
-| R4-010 | P1 | W08 / cancelamento e irreversibilidade | **OPEN — DIVERGÊNCIA NORMATIVA** | `cancel()` em R2 e R3 rejeita qualquer transação com `committed` não vazio, sem consultar `TxMarker.irreversible`. R1 §7.3 condiciona `LateInput` ao primeiro efeito marcado como irreversível. Um COMMIT declarado `irreversible=false` é aceito pelo descritor, mas ainda bloqueia cancelamento. Como R3 diferencia contra o mesmo comportamento de R2, o teste diferencial não detecta a divergência. R2 permanece imutável; não corrigir silenciosamente o oráculo nesta rodada. |
+| R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` documenta COMMIT como efeito irreversível e `cancel()` em R2/R3 bloqueia qualquer transação com commit registrado. R1 §16.7 exige que o cancelamento pare após o primeiro efeito irreversível, mas não define o campo `TxMarker.irreversible` nem se todo COMMIT é necessariamente irreversível. O contrato entre tipo de marcador, flag e cancelamento não está fechado; diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 sem decisão normativa. |
 | R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **OPEN — RESTORE ACEITA ESTADOS INCOERENTES** | `_validate_book()` verifica tipos e unicidade, mas não valida a coerência entre estado de controle e ledgers. Exemplos aceitos pela validação chamada em capture/restore: `WAITING` sem `wait_source`, `READY` sem `ready_marker`, `FAILED` sem erro e `COMPLETED` com marcadores ou budgets pendentes. Isso permite que um envelope candidate-local válido em checksum/schema restaure um estado que viola R1 §§7.2–7.4. |
 
 ### 2.1 R4-001 — bloqueio formal
@@ -51,23 +51,24 @@ Foram sincronizados:
 
 A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação permanece explicitamente registrada.
 
-### 2.3 R4-010 — cancelamento depende do marcador de irreversibilidade
+### 2.3 R4-010 — semântica de irreversibilidade do COMMIT não está fechada
 
-**Evidência normativa:** R1 §7.3 afirma que o cancelamento só é vedado depois do primeiro efeito marcado como irreversível. O mesmo contrato distingue marcadores de amostragem e commit e mantém o atributo `irreversible` em cada `TxMarker`.
+**Evidência normativa:** R1 §16.7 exige cancelamento somente antes do primeiro efeito irreversível e preservação dos efeitos já comprometidos. O contrato não define um campo normativo `TxMarker.irreversible`; esse campo pertence ao protótipo R3.
 
 **Evidência de implementação (main auditada):**
-- `SUN-V2/benchmarks/r3/r3_transaction_core.py::cancel` calcula `irreversible_sample`, mas a condição seguinte é `if tx.committed or irreversible_sample`. Qualquer commit bloqueia o cancelamento, inclusive quando o marcador correspondente declara `irreversible=False`.
-- `SUN-V2/verification/r2_reference/transaction_reference.py::cancel` usa a mesma condição `if tx.committed or irreversible_sample`. Portanto, o oráculo R2 e o candidato R3 compartilham a mesma decisão.
-- `_validate_spec` aceita marcadores `COMMIT` com `irreversible=False`; não há validação que torne esse estado impossível.
+- `r3_transaction_core.py::_validate_spec` aceita `MarkerKind.COMMIT` com `irreversible=False`.
+- `commit_effect()` documenta o COMMIT como aplicação de um efeito irreversível; `cancel()` em R2 e R3 bloqueia quando `tx.committed` não está vazio. O R2 e R3 compartilham a mesma regra.
+- Não há validação que torne impossível a combinação `COMMIT + irreversible=False`, apesar da documentação operacional que classifica o commit como irreversível.
 - Os testes diferenciais atuais podem passar porque comparam duas implementações com o mesmo comportamento. A cobertura reportada para W08 não demonstra o caso discriminante de commit reversível seguido de cancelamento.
 
-**Classificação:** FACT quanto às condições de código acima; divergência normativa quanto ao resultado exigido. Para um descritor válido com commit concluído apenas em marcador `irreversible=False`, R1 §7.3 não autoriza classificar o cancelamento como `LateInput` por esse commit isoladamente. A decisão observada é mais restritiva que o contrato aprovado.
+**Classificação:** FACT quanto às condições de código; UNKNOWN quanto à interpretação normativa da flag. Não há base suficiente para afirmar que R1 exige permitir cancelamento após um COMMIT com `irreversible=False`, pois R1 não define essa flag e o próprio `commit_effect()` descreve COMMIT como efeito irreversível. O problema demonstrado é uma combinação de descritor aceito e semântica operacional não explicitada.
 
 **Tratamento obrigatório nesta rodada:**
-1. Manter R2 imutável; não alterar o oráculo para fazer o diferencial passar.
-2. Adicionar um caso discriminante ao pacote de revisão: COMMIT reversível concluído, seguido de cancelamento antes de qualquer efeito irreversível.
-3. Solicitar decisão formal sobre o contrato/oráculo e registrar a revisão/versão normativa aplicável antes de alterar R2 ou promover W08.
-4. Até a resolução, W08 cancelamento/irreversibilidade não pode ser descrito como integralmente conforme a R1; manter o finding P1 aberto.
+1. Manter R2 imutável; não alterar o oráculo por inferência.
+2. Solicitar decisão normativa explícita: todo `COMMIT` é irreversível por definição ou `irreversible=false` é um estado válido? Se válido, qual operação/efeito permite reversão sem rollback fictício?
+3. Tornar `_validate_spec()` coerente com a decisão: rejeitar descritores contraditórios ou definir a semântica operacional da flag e do cancelamento.
+4. Adicionar testes discriminantes para `COMMIT + irreversible=false`, além de `SAMPLE` irreversível/não irreversível e cancelamento antes/depois do marco.
+5. Até a resolução, não declarar fechada a semântica W08 de cancelamento/irreversibilidade.
 
 
 ### 2.4 R4-011 — invariantes de estado não são fechadas no restore W09
@@ -94,7 +95,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ### Exactly-once — R1 §§7.2–7.4
 
-- **R4-010:** o diferencial W08 não cobre commit concluído com `irreversible=false` seguido de cancelamento. R2 e R3 atualmente retornam `LateInput` para qualquer commit; essa condição conflita com o critério de irreversibilidade de R1 §7.3. O caso permanece aberto e R2 não deve ser alterado silenciosamente.
+- **R4-010:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto `commit_effect()` e `cancel()` tratam commit como irreversível. R1 §16.7 não define essa flag; a relação entre marcador, irreversibilidade e cancelamento exige decisão normativa e teste discriminante.
 
 - SAMPLE e COMMIT são marcadores independentes e monotônicos.
 - Retry não deve repetir amostragem nem efeito irreversível.
@@ -147,7 +148,7 @@ R4 só pode ser aprovado quando:
 - R4-002 foi corrigido documentalmente nesta branch.
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
-- R4-010 permanece P1 aberto: o comportamento compartilhado por R2/R3 em cancelamento após commit reversível diverge do critério de R1 §7.3.
+- R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada.
 - R4-011 permanece P1 aberto: o restore W09 pode aceitar estados de TransactionBook que não satisfazem as condições normativas de R1 §§7.2–7.4.
 - R4-001 continua BLOCKER até revisão independente formal.
 - Nenhum candidato foi selecionado.
