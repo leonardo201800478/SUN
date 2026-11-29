@@ -177,6 +177,85 @@ class CommitThenSampleOrderTests(unittest.TestCase):
         self.assertEqual(completed.transaction.committed, ("commit",))
         self.assertEqual(completed.transaction.sampled, (("sample", "0xA5"),))
 
+    def test_commit_false_with_pending_suffix_sample_blocks_cancel_in_current_models(self):
+        """Characterize T-R4-010-DISC-01 without selecting its normative outcome."""
+        identity = "tx-commit-false-pending-suffix"
+        r2_spec = R2TransactionSpec(
+            identity=identity,
+            generation=0,
+            origin="cpu",
+            destination="vdp",
+            operation="write",
+            profile="SMS-NTSC",
+            payload="commit-false-with-suffix",
+            admitted_at=Fraction(0),
+            start_at=Fraction(0),
+            duration_base=Fraction(0),
+            automatic_tws=0,
+            external_tws=0,
+            markers=(
+                R2Marker("sample-before", R2MarkerKind.SAMPLE, Fraction(1), False),
+                R2Marker("commit", R2MarkerKind.COMMIT, Fraction(2), False),
+                R2Marker("sample-after", R2MarkerKind.SAMPLE, Fraction(3), False),
+            ),
+        )
+        r3_spec = TxSpec(
+            identity=identity,
+            generation=0,
+            origin="cpu",
+            destination="vdp",
+            operation="write",
+            profile="SMS-NTSC",
+            payload="commit-false-with-suffix",
+            admitted_at=Fraction(0),
+            start_at=Fraction(0),
+            duration_base=Fraction(0),
+            automatic_tws=0,
+            external_tws=0,
+            markers=(
+                TxMarker("sample-before", R3MarkerKind.SAMPLE, Fraction(1), False),
+                TxMarker("commit", R3MarkerKind.COMMIT, Fraction(2), False),
+                TxMarker("sample-after", R3MarkerKind.SAMPLE, Fraction(3), False),
+            ),
+        )
+        r2_book = R2TransactionBook()
+        r3_book = R3TransactionBook()
+        r2_admitted = r2_submit(r2_book, r2_spec)
+        r3_admitted = r3_submit(r3_book, r3_spec)
+        self.assertEqual(r2_admitted.code.value, r3_admitted.code.value)
+        self.assertEqual(canonical_book(r2_admitted.book), canonical_book(r3_admitted.book))
+        r2_book, r3_book = r2_admitted.book, r3_admitted.book
+
+        def apply_pair(r2_operation, r3_operation, *args):
+            nonlocal r2_book, r3_book
+            r2_result = r2_operation(r2_book, *args)
+            r3_result = r3_operation(r3_book, *args)
+            self.assertEqual(r2_result.code.value, r3_result.code.value)
+            self.assertEqual(canonical_book(r2_result.book), canonical_book(r3_result.book))
+            self.assertEqual(
+                canonical_transaction(r2_result.transaction),
+                canonical_transaction(r3_result.transaction),
+            )
+            r2_book, r3_book = r2_result.book, r3_result.book
+            return r2_result
+
+        apply_pair(r2_start, r3_start, identity)
+        apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(1))
+        apply_pair(r2_sample_marker, r3_sample_marker, identity, "sample-before", "0x11")
+        apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(2))
+        committed = apply_pair(r2_commit_effect, r3_commit_effect, identity, "commit")
+        self.assertEqual(committed.transaction.committed, ("commit",))
+
+        # The suffix SAMPLE@3 remains pending because current cancel() is blocked.
+        before_cancel_r2, before_cancel_r3 = r2_book, r3_book
+        cancelled = apply_pair(r2_cancel, r3_cancel, identity)
+        self.assertEqual(cancelled.code.value, "LateInput")
+        self.assertIs(r2_book, before_cancel_r2)
+        self.assertIs(r3_book, before_cancel_r3)
+        self.assertEqual(cancelled.transaction.sampled, (("sample-before", "0x11"),))
+        self.assertEqual(cancelled.transaction.committed, ("commit",))
+        self.assertEqual(cancelled.transaction.state.value, "InProgress")
+
     def test_current_models_allow_cancel_before_commit_application_for_both_flags(self):
         """Characterize current behavior only; this does not decide R4-010 semantics."""
         for irreversible in (False, True):
