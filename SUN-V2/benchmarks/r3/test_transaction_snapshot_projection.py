@@ -46,7 +46,15 @@ def candidate_book():
         Transaction(spec, TxState.IN_PROGRESS, Fraction(1)),
         Transaction(spec, TxState.WAITING, Fraction(1), wait_source="external"),
         Transaction(spec, TxState.READY, Fraction(2), ready_marker="sample-next"),
-        Transaction(spec, TxState.COMPLETED, Fraction(5)),
+        Transaction(
+            spec,
+            TxState.COMPLETED,
+            Fraction(5),
+            base_consumed=Fraction(5),
+            automatic_tw_consumed=2,
+            external_tw_consumed=3,
+            sampled=(("sample-next", "sampled-value"),),
+        ),
         Transaction(spec, TxState.CANCELLED, Fraction(1)),
         Transaction(spec, TxState.FAILED, Fraction(2), failure="device fault"),
     )
@@ -70,8 +78,13 @@ def candidate_book():
             ),
             state=item.state,
             progress_common=item.progress_common,
+            base_consumed=item.base_consumed,
+            automatic_tw_consumed=item.automatic_tw_consumed,
+            external_tw_consumed=item.external_tw_consumed,
             ready_marker=item.ready_marker,
             wait_source=item.wait_source,
+            sampled=item.sampled,
+            committed=item.committed,
             failure=item.failure,
         )
         for index, item in enumerate(records)
