@@ -267,6 +267,31 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
 
+    def test_close_watermark_rejects_scheduled_deadline_at_or_behind_existing_watermark_matches_r2(self):
+        for label, deadline in (
+            ("equal", Fraction(5)),
+            ("retrograde", Fraction(4)),
+        ):
+            with self.subTest(boundary=label):
+                identity = f"w05-closed-existing-{label}"
+                book = ADeadlineBook(
+                    deadlines=(
+                        ADeadline(
+                            "cpu", identity, 1, deadline, f"effect:{identity}",
+                            status=ADeadlineStatus.SCHEDULED,
+                        ),
+                    ),
+                    watermark_common=Fraction(5),
+                )
+                actual = close_watermark(book, Fraction(6))
+                expected = r2_close_watermark(
+                    to_r2_book(book), Fraction(6)
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                self.assertEqual(actual.book, book)
+                self.assertEqual(actual.claimed, ())
+
     def test_duplicate_generation_is_invalid_without_mutation(self):
         first = self.publish(
             owner="cpu", identity="irq", generation=0,

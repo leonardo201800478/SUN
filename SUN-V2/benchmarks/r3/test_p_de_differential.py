@@ -2211,5 +2211,44 @@ class CandidateDifferentialTests(unittest.TestCase):
 
 
 
+    def test_p_d_w05_close_watermark_rejects_scheduled_deadline_at_or_behind_existing_watermark_matches_p_a(self):
+        for label, deadline in (
+            ("equal", Fraction(5)),
+            ("retrograde", Fraction(4)),
+        ):
+            with self.subTest(boundary=label):
+                identity = f"w05-closed-existing-{label}"
+                pa_before = ADeadlineBook(
+                    deadlines=(
+                        ADeadline(
+                            "cpu", identity, 1, deadline, f"effect:{identity}",
+                            status=ADeadlineStatus.SCHEDULED,
+                        ),
+                    ),
+                    watermark_common=Fraction(5),
+                )
+                pd_event = AgendaEvent(
+                    identity, 1, "cpu", deadline, f"effect:{identity}",
+                    EventStatus.SCHEDULED,
+                )
+                pd_before = AgendaState(
+                    heap=((deadline, identity, 1),),
+                    events=(pd_event,),
+                    watermark_common=Fraction(5),
+                )
+                pa = p_a_close_watermark(pa_before, Fraction(6))
+                pd = p_d_close_watermark(pd_before, Fraction(6))
+                self.assertEqual(pa.code.value, "InvalidInput")
+                self.assertEqual(pd.code, AgendaCode.INVALID_INPUT)
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, pa_before)
+                self.assertEqual(pd.state, pd_before)
+                self.assertEqual(pa.claimed, ())
+                self.assertEqual(pd.claimed, ())
+                self.assertEqual(
+                    _p_a_w05_state(pa.book), _p_d_w05_state(pd.state)
+                )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
