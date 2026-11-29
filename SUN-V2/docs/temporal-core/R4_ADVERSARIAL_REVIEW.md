@@ -35,6 +35,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / cancelamento e irreversibilidade | **OPEN — DIVERGÊNCIA NORMATIVA** | `cancel()` em R2 e R3 rejeita qualquer transação com `committed` não vazio, sem consultar `TxMarker.irreversible`. R1 §7.3 condiciona `LateInput` ao primeiro efeito marcado como irreversível. Um COMMIT declarado `irreversible=false` é aceito pelo descritor, mas ainda bloqueia cancelamento. Como R3 diferencia contra o mesmo comportamento de R2, o teste diferencial não detecta a divergência. R2 permanece imutável; não corrigir silenciosamente o oráculo nesta rodada. |
+| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **OPEN — RESTORE ACEITA ESTADOS INCOERENTES** | `_validate_book()` verifica tipos e unicidade, mas não valida a coerência entre estado de controle e ledgers. Exemplos aceitos pela validação chamada em capture/restore: `WAITING` sem `wait_source`, `READY` sem `ready_marker`, `FAILED` sem erro e `COMPLETED` com marcadores ou budgets pendentes. Isso permite que um envelope candidate-local válido em checksum/schema restaure um estado que viola R1 §§7.2–7.4. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -69,6 +70,18 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 4. Até a resolução, W08 cancelamento/irreversibilidade não pode ser descrito como integralmente conforme a R1; manter o finding P1 aberto.
 
 
+### 2.4 R4-011 — invariantes de estado não são fechadas no restore W09
+
+**Evidência de implementação (main auditada):**
+- `r3_candidate_snapshots._validate_candidate()` delega a validação do ledger para `r3_transaction_core._validate_book()` durante captura e decodificação/restauração.
+- `_validate_book()` verifica tipos, identidades, marcadores conhecidos, contadores e unicidade, mas não impõe a relação entre `TxState` e os campos de controle/ledgers.
+- Casos concretos aceitos pela validação atual: `WAITING` com `wait_source=None`; `READY` com `ready_marker=None`; `FAILED` com `failure=None`; `COMPLETED` sem todos os marcadores ou sem consumir toda a duração/TW.
+- R1 §7.2 define as condições de entrada/saída dos estados; R1 §7.4 exige que restore preserve fonte WAIT, próxima fronteira, marcadores e estado terminal. A validação atual não comprova essas condições.
+
+**Impacto:** o digest e a canonicalização demonstram integridade/forma do envelope, não validade semântica do estado. Um payload com checksum recalculado e estrutura válida pode passar por `_decode_artifact()` e ser restaurado apesar da incoerência do ledger. Isso reduz a garantia de W09 para integridade estrutural parcial, não restore semântico completo do TransactionBook.
+
+**Tratamento:** manter o finding P1 aberto; adicionar testes negativos para cada relação estado/ledger; fortalecer a validação antes de declarar W09 candidate-local semanticamente fechado. R2 permanece imutável e não deve ser ajustado por analogia.
+
 ## 3. Checagem dos contratos normativos
 
 ### Identidade e geração — R1 §7
@@ -89,6 +102,8 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 - Os testes R3 cobrem o lifecycle lógico selecionado, mas não estabelecem timing físico do barramento ou integração com um dispositivo SMS.
 
 ### Snapshot e replay — R1 §7.4 e W09
+
+- **R4-011:** a validação W09 do `TransactionBook` não fecha invariantes cruzadas de `TxState` e ledgers; envelopes com WAITING/READY/FAILED/COMPLETED incoerentes podem passar pela validação atual. W09 permanece P1 aberto até testes negativos e validação semântica.
 
 - Snapshot candidate-local não equivale a snapshot completo da máquina.
 - Cortes não serializáveis/ambíguos não podem gerar artefato parcial.
@@ -133,6 +148,7 @@ R4 só pode ser aprovado quando:
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
 - R4-010 permanece P1 aberto: o comportamento compartilhado por R2/R3 em cancelamento após commit reversível diverge do critério de R1 §7.3.
+- R4-011 permanece P1 aberto: o restore W09 pode aceitar estados de TransactionBook que não satisfazem as condições normativas de R1 §§7.2–7.4.
 - R4-001 continua BLOCKER até revisão independente formal.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
