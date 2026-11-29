@@ -243,6 +243,10 @@ def _validate_book(book: object) -> str | None:
             or any(
                 boundary_by_id[identity].effect_marker_identity not in completed
                 or applied_at < boundary_by_id[identity].at_common
+                or any(
+                    marker.identity not in completed and marker.at_common <= applied_at
+                    for marker in tx.spec.markers
+                )
                 for identity, applied_at in tx.applied_irreversibility_boundaries
             )
         ):
@@ -573,6 +577,9 @@ def complete(book: TransactionBook, identity: str) -> TxResult:
 
 def cancel(book: TransactionBook, identity: str) -> TxResult:
     """Cancel the pending suffix unless an explicit irreversibility boundary was applied."""
+    invalid = _validate_book(book)
+    if invalid is not None:
+        return _result(TxCode.INVARIANT_VIOLATION, book, detail=f"invalid transaction book: {invalid}")
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
