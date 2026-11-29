@@ -168,3 +168,36 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 **Reprodutibilidade:** CI #11490 SUCCESS no SHA `74773e797dc066c6eaaca11d78800aca7930c5d5`; CI #11491 SUCCESS no SHA `191581e1fd2d217112d509134d7a69bb7ea948bd`. PR #1303 integrou a correção no merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`; PR #1304 sincronizou a documentação no merge `d0281a1368b87ea3b603db1049908b7ad3355206`.
 
 O parecer independente ainda deve registrar SHA efetivamente revisado, comandos/testes reproduzidos, resultados, mutações, limitações e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN.
+
+
+## 7. Suplemento adversarial — R4-012 / W09 canonicalização racional
+
+Este suplemento amplia a revisão sem alterar o alvo técnico imutável da seção 1. O revisor deve tratar R4-012 como artefato candidate-local suplementar e registrar separadamente o SHA revisado de cada objeto.
+
+**Artefato técnico suplementar:**
+- PR: https://github.com/leonardo201800478/SUN/pull/1309
+- Branch: `research/r4-012-canonical-snapshot-encoding`
+- SHA exato testado: `a6e8a30bce666c132b74c14226cafc861e1e7faa`
+- Teste: `SUN-V2/benchmarks/r3/test_r4_012_canonical_snapshot_encoding.py`
+- Nota: `SUN-V2/docs/temporal-core/R4_012_CANONICAL_SNAPSHOT_ENCODING.md`
+- CI #46235656852: SUCCESS no SHA acima; R3 isolado Linux/Windows, P-A/P-D/P-E benchmark emitters, equivalência de corpora, R2 independente, R2 Python Windows, documentação e Rust quality/unit regression passaram. Hardware/runtime e workspace foram SKIPPED, não PASS.
+
+**Finding candidato:** o encoder produz `Fraction` reduzida, mas o decoder aceita pares equivalentes não reduzidos, por exemplo `[2,4]`, desde que o JSON permaneça canônico e o SHA-256 seja recalculado. A caracterização observa aceitação por P-D e P-E, em `restore()` e `replay_from_snapshot()`, e bytes diferentes entre o payload aceito e a reserialização canônica do estado restaurado.
+
+**Perguntas discriminantes ao revisor:**
+1. O formato W09 candidate-local promete canonicalização única do estado tipado, ou apenas canonicalização sintática do JSON?
+2. A aceitação de `[2,4]` quando o encoder emite `[1,2]` viola alguma garantia documentada do formato? Identificar a fonte exata; não inferir requisito de R1.
+3. O comportamento pode produzir divergência observável de estado, cursor, replay ou determinismo, ou limita-se a múltiplas codificações do mesmo valor racional?
+4. A severidade P2 é adequada? Justificar impacto, pré-condições e mitigação.
+5. A correção mais robusta é rejeitar pares não reduzidos ou reserializar o estado tipado e exigir igualdade byte a byte? Considerar todos os tipos compostos e atomicidade.
+6. O finding continua válido em P-D/P-E e nos dois pontos de entrada no SHA informado? Reproduzir sem modificar R1/R2 ou o protótipo durante a revisão.
+
+**Classificação e limites atuais:**
+- FACT: decoder aceita numerador/denominador inteiros e denominador positivo, construindo `Fraction` normalizada.
+- OBSERVATION: teste reproduz aceitação do payload alternativo com digest recalculado e igualdade semântica do estado.
+- INFERENCE: se W09 exigir uma única representação por estado, a aceitação viola a canonicalização do artefato.
+- UNKNOWN: R1 não prescreve o formato JSON candidate-local; não declarar violação normativa, física, de autenticação ou de integridade SHA-256.
+- Disposição: R4-012 P2/OPEN, aguardando refutação/revisão independente.
+
+**Registro exigido:** SHA do artefato R3 efetivamente reproduzido, candidato, método de mutação, caminho de entrada, digest, comparação de bytes, estado/cursor antes e depois, resultado e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN. Não alterar R1/R2 para resolver a ambiguidade.
+
