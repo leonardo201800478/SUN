@@ -3,7 +3,7 @@
 **Baseline integrada:** PR #1284, squash merge `98cd9e258ae463e32397a119d4d4e6a007346c22`
 **HEAD validado da baseline:** `1ffa7c74f5d9116c58a8889694989c8e00dec993`
 **CI baseline:** [#11226 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46157842567)
-**Estado vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** FUP-01..FUP-05 têm escopo/evidência integrados, mas permanecem PARTIAL onde indicado; essas lacunas são entradas explícitas da revisão R4, não PASS implícito. **FUP-06/R4 está EM ANDAMENTO**, aguardando revisão independente formal no SHA exato. FUP-07/R5 permanece BLOQUEADO até R4. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Estado vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED. R4 IN PROGRESS — NOT APPROVED.** A auditoria preliminar foi integrada pela PR #1299 (merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`; CI #11469 SUCCESS somente para documentação). R4-001/BLOCKER (revisão independente), R4-010/P1 (semântica COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) permanecem abertos. FUP-01..FUP-05 mantêm PARTIAL/não comparável onde indicado. **FUP-06/R4 continua em andamento**; FUP-07/R5 permanece BLOQUEADO. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 > **Nota de precedência:** os status e contagens nas seções iniciais deste backlog são snapshots históricos da abertura do follow-up. Para o estado atual e as métricas CI #46217265563, prevalece [R3_CLOSEOUT.md](R3_CLOSEOUT.md).
 
@@ -106,19 +106,22 @@ Critério de saída: artefatos pareados reproduzíveis, saída equivalente em ca
 
 ### FUP-06 — Revisão adversarial independente / R4
 
-**Estado:** PENDENTE.
+**Estado:** IN PROGRESS — NOT APPROVED. A auditoria preliminar foi publicada pela PR #1299, integrada em 29/11/2026 no merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`. CI #11469 validou classificação de impacto e higiene documental; jobs de runtime permaneceram SKIPPED.
 
-A tentativa anterior de `@codex review` foi bloqueada pelo limite de uso do serviço; não existe aprovação formal independente registrada para o HEAD integrado.
+**Findings ainda abertos (ver `R4_ADVERSARIAL_REVIEW.md`):**
+- **R4-001 / BLOCKER:** ausência de revisão independente formal no HEAD exato. A tentativa `@codex review` foi bloqueada por limite de uso; não houve aprovação.
+- **R4-010 / P1:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto `commit_effect()`/ `cancel()` tratam COMMIT como irreversível. R1 §16.7 não define essa flag do protótipo; é necessária decisão normativa e teste discriminante. R2 permanece imutável.
+- **R4-011 / P1:** `_validate_book()` não valida coerência cruzada TxState↔ledgers antes de capture/restore; exemplos incluem WAITING sem fonte, READY sem marcador, FAILED sem erro e COMPLETED com marcadores/budgets pendentes.
 
 Escopo mínimo:
 - W05: admissão, cancelamento, watermark, eventos obsoletos, dispatcher atrasado, gerações e microsteps.
-- W08: identidade/generation, capacity, retries, WAIT, exatamente-uma-vez, efeitos parciais, recovery e causalidade end-to-end.
-- W09: integridade, compatibilidade, snapshots de cortes parciais, replay, cursor e atomicidade.
+- W08: identidade/generation, capacity, retries, WAIT, exactly-once, efeitos parciais, recovery, irreversibilidade e causalidade end-to-end.
+- W09: integridade, compatibilidade, snapshots de cortes parciais, replay, cursor, atomicidade e invariantes semânticas do ledger.
 - W06/W07: tratamento explícito das exceções UNKNOWN, sem inferência física.
 - Performance, recursos, complexidade e riscos de estado inválido/forjado.
 - Verificar rastreabilidade e limites do experimento.
 
-Critério de saída: revisão independente formal no SHA exato, achados classificados e todos os blockers corrigidos ou explicitamente aceitos pelo responsável.
+Critério de saída: revisão independente formal no SHA exato, achados classificados e todos os blockers corrigidos ou explicitamente aceitos pelo responsável. CI documental não substitui revisão nem testes de runtime.
 
 ### FUP-07 — R5: decisão arquitetural e plano de integração
 

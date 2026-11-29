@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW** no closeout de 29/11/2026 (main SHA `133acdc37949c8cdd1f9ffbbc0b90bbd95ccfb15`), decisão **NO CANDIDATE SELECTED**; R4 PENDENTE; R5 PENDENTE. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER, R4-010/P1 e R4-011/P1 permanecem abertos. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -124,8 +124,8 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4:** revisar contratos, modelo, protótipos, evidências, riscos, desempenho e UNKNOWNs; resolver blockers.
-- **R5:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração.
+- **R4 — IN PROGRESS / NOT APPROVED:** revisão preliminar registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e publicada pela PR #1299. R4-001/BLOCKER (revisão independente), R4-010/P1 (semântica de COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) continuam abertos. CI #11469 cobriu somente documentação; jobs de runtime foram SKIPPED.
+- **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
 
@@ -283,9 +283,13 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
-- CHRONOS híbrido mínimo está documentado como proposta.
-- Nenhum código de produção V2 foi iniciado.
-- A V1 oferece componentes e auditorias como fonte de conhecimento, mas não será dependência do V2.
-- R0 aprovado no escopo documental; nenhuma implementação de produção autorizada.
+- CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
+- R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
+- R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
+- R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
+- R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
+- R4-011/P1: fechar invariantes de estado/ledgers do TransactionBook antes de aceitar restore.
+- Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
+- A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** otimizar P-D (heap/índices e validação local) e P-E (índices por domínio/relação e fechamento causal), sem relaxar contratos. Integrar W05 ao P-D e W08/W09 ao P-E; repetir testes diferenciais e benchmark pareado; depois revisão adversarial R4 e decisão R5. Não alterar R1/R2/P-A congelado nem promover código a produção antes de R5.
+**Próxima ação:** resolver/decidir R4-010 e R4-011 com casos discriminantes, obter revisão independente formal e então emitir closeout R4. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
