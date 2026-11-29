@@ -217,6 +217,19 @@ def _validate_book(book: object) -> str | None:
             if marker.identity not in completed
         ]
 
+        # The ledger may complete only a causally ordered prefix. Markers at
+        # the same common instant remain unordered unless another contract
+        # supplies a causal edge; do not infer precedence from tuple order.
+        first_pending = pending_markers[0] if pending_markers else None
+        if first_pending is not None and first_pending.at_common < tx.progress_common:
+            return "pending marker precedes saved transaction progress"
+        if first_pending is not None and any(
+            marker.identity in completed
+            and marker.at_common > first_pending.at_common
+            for marker in tx.spec.markers
+        ):
+            return "completed marker skips an earlier pending causal predecessor"
+
         if tx.state is TxState.WAITING:
             if tx.wait_source is None or tx.ready_marker is not None:
                 return "Waiting transaction requires a wait source and no ready frontier"
@@ -347,6 +360,12 @@ def release_waiting(book: TransactionBook, identity: str, source: str) -> TxResu
 
 def reach_next_marker(book: TransactionBook, identity: str, at_common: Fraction) -> TxResult:
     """Reach only the next declared sample/commit marker."""
+    invalid = _validate_book(book)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book,
+            detail=f"invalid transaction book: {invalid}",
+        )
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
@@ -500,6 +519,12 @@ def fail(book: TransactionBook, identity: str, error: str) -> TxResult:
 
 def recover(book: TransactionBook, identity: str) -> TxResult:
     """Resume Failed only by an explicit recovery transition."""
+    invalid = _validate_book(book)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book,
+            detail=f"invalid transaction book: {invalid}",
+        )
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
