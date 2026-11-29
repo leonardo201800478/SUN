@@ -117,9 +117,12 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         started = start(admitted.book, spec.identity)
         reached = reach_next_marker(started.book, spec.identity, Fraction(1))
         committed = commit_effect(reached.book, spec.identity, "commit")
-        cancelled = cancel(committed.book, spec.identity)
+        retried = commit_effect(committed.book, spec.identity, "commit")
+        cancelled = cancel(retried.book, spec.identity)
 
         self.assertEqual(committed.code.value, "Ok")
+        self.assertIs(retried.book, committed.book)
+        self.assertEqual(retried.transaction.committed, ("commit",))
         self.assertEqual(committed.transaction.committed, ("commit",))
         self.assertEqual(cancelled.code.value, "Ok")
         self.assertEqual(cancelled.transaction.state, TxState.CANCELLED)
