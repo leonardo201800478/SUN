@@ -36,7 +36,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-007 | P1 | W06/W07 | **UNKNOWN / BLOCKED PRESERVADO** | Não foi encontrada evidência física nova para fase W06 ou relação W07 B/C. Os controles são sintéticos. Não promover a PASS, não inferir fase, precedência elétrica ou microtiming. |
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
-| R4-010 | P1 | W08 / semântica de irreversibilidade | **CORRIGIDO NO PROTÓTIPO R3 — MAPEAMENTO DE MODELO PENDENTE DE REVISÃO INDEPENDENTE** | R1 §7.3 permite cancelamento até o primeiro efeito classificado como irreversível pelo contrato da operação; não declara todo COMMIT automaticamente irreversível. O R3 agora define `TxMarker.irreversible` como a codificação candidate-local dessa classificação para SAMPLE e COMMIT. `cancel()` consulta os marcadores efetivamente aplicados: COMMIT/SAMPLE false permite cancelamento preservando o ledger (sem rollback); true retorna LateInput. Testes discriminantes cobrem os quatro casos. Isso é uma decisão de representação do protótipo, não um campo literal de R1 nem prova de reversibilidade física. R2 permanece imutável. |
+| R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
 | R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **CORRIGIDO NO PROTÓTIPO R3 — REVISÃO INDEPENDENTE PENDENTE** | `_validate_book()` agora valida coerência cruzada de `TxState` e ledgers antes de capture/restore: WAITING exige fonte, READY exige a próxima fronteira pendente no instante correto, FAILED exige diagnóstico, COMPLETED exige marcadores/duração/TW completos, CREATED não pode conter progresso/efeitos e CANCELLED não pode conter efeito irreversível. Testes negativos exercitam capture e restore com envelope canônico e digest válido, verificando rejeição e preservação do estado ativo. CI #11481 SUCCESS em Linux/Windows. A correção é limitada ao protótipo descartável; não prova snapshot integral de máquina SMS nem equivalência integral com R2. |
 
 ### 2.1 R4-001 — bloqueio formal
@@ -53,21 +53,19 @@ Foram sincronizados:
 
 A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação permanece explicitamente registrada.
 
-### 2.3 R4-010 — classificação de irreversibilidade do COMMIT
+### 2.3 R4-010 — semântica de irreversibilidade do COMMIT não está fechada
 
-**Evidência normativa:** R1 §7.3 define cancelamento permitido somente antes do primeiro efeito marcado como irreversível pelo contrato da operação. O texto também explicita que uma amostragem só encerra a janela de cancelamento quando a operação a classifica como irreversível. R1 não define o campo de protótipo `TxMarker.irreversible`, nem declara todo marcador COMMIT automaticamente irreversível.
+**Evidência normativa:** R1 §7.3 exige cancelamento somente antes do primeiro efeito irreversível e preservação dos efeitos já comprometidos. O contrato não define um campo normativo `TxMarker.irreversible`; esse campo pertence ao protótipo R3. R1 também diz que amostragem só encerra a janela de cancelamento quando o contrato da operação a classifica como irreversível.
 
-**Decisão de representação no protótipo R3:** `TxMarker.irreversible` codifica a classificação de irreversibilidade definida pelo contrato da operação, independentemente de o marco ser SAMPLE ou COMMIT. O campo é uma representação candidate-local; não é um registrador ou atributo físico do SMS.
+**Evidência de implementação:** `r3_transaction_core.py::_validate_spec` aceita `MarkerKind.COMMIT` com `irreversible=False`. `commit_effect()` aplica o efeito no marco e registra o commit; `cancel()` bloqueia quando `tx.committed` não está vazio. O oráculo R2 e o candidato P-A usam a mesma regra: qualquer commit registrado bloqueia cancelamento; a flag `irreversible` é consultada para amostras, não para o ledger de commits. Portanto, os testes diferenciais podem passar porque compartilham a mesma interpretação.
 
-**Correção implementada:**
-- `commit_effect()` aplica e registra o efeito exatamente uma vez; a irreversibilidade é determinada pelo marcador, não pelo nome COMMIT.
-- `cancel()` consulta os marcadores SAMPLE e COMMIT já aplicados. Se nenhum estiver marcado irreversível, permite cancelamento e preserva os efeitos já comprometidos; não simula rollback.
-- Se qualquer marcador aplicado estiver marcado irreversível, o cancelamento retorna LateInput sem mutação.
-- Testes discriminantes cobrem COMMIT false/true e SAMPLE false/true. Um round-trip W09 adicional confirma que CANCELLED pode preservar um COMMIT reversível.
+**Classificação:** FACT quanto à aceitação do descritor e ao comportamento comum R2/P-A/R3; UNKNOWN quanto à interpretação normativa do campo do protótipo. R1 §7.3 não especifica se todo COMMIT é implicitamente irreversível ou se a flag também deveria controlar o cancelamento após commit. Não inferir reversibilidade física nem alterar R2.
 
-**Classificação:** FACT quanto ao comportamento observado/implementado; INFERENCE quanto ao mapeamento do campo R3 para a classificação do contrato da operação em R1 §7.3. A revisão independente deve validar essa representação e verificar que nenhum cenário suportado exige semântica adicional. A correção não altera R2 e não afirma que um efeito de hardware SMS seja fisicamente reversível.
-
-**Disposição:** correção candidate-local implementada; R4-010 permanece sujeita à revisão independente formal. R2 continua imutável.
+**Tratamento obrigatório:**
+1. Manter R2 imutável e preservar o comportamento atual de cancelamento após COMMIT enquanto a decisão estiver aberta.
+2. Obter decisão normativa explícita: COMMIT é irreversível por definição no contrato de operação, tornando `irreversible=false` contraditório; ou existem commits reversíveis e o contrato precisa definir o efeito de cancelamento sem rollback.
+3. Depois da decisão, alinhar validação e testes de R3 sem inventar semântica de hardware.
+4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão/revisão independente.
 
 
 ### 2.4 R4-011 — invariantes cruzadas do TransactionBook
@@ -96,7 +94,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ### Exactly-once — R1 §§7.2–7.4
 
-- **R4-010:** corrigido no protótipo R3: `TxMarker.irreversible` representa a classificação do contrato de operação para SAMPLE e COMMIT; cancelamento após marcadores false preserva o ledger sem rollback, enquanto marcadores true bloqueiam como LateInput. R1 §7.3 sustenta o critério de irreversibilidade, mas não define esse campo candidate-local. O mapeamento permanece sujeito à revisão independente.
+- **R4-010:** `_validate_spec()` aceita `COMMIT + irreversible=false`, mas R2 e P-A bloqueiam cancelamento após qualquer commit registrado. R1 §7.3 não define o campo de protótipo nem esclarece se COMMIT é implicitamente irreversível. A ambiguidade compartilhada permanece OPEN; não alterar R2 nem inventar comportamento alternativo.
 
 - SAMPLE e COMMIT são marcadores independentes e monotônicos.
 - Retry não deve repetir amostragem nem efeito irreversível.
@@ -149,7 +147,7 @@ R4 só pode ser aprovado quando:
 - R4-002 foi corrigido documentalmente nesta branch.
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
-- R4-010 foi corrigido no protótipo R3 com mapeamento explícito de `TxMarker.irreversible` para o contrato de operação de R1 §7.3; a decisão de representação permanece sujeita à revisão independente.
+- R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
 - R4-011 foi corrigido no protótipo descartável R3 (PR #1303, CI #11481 SUCCESS); permanece sujeito à revisão independente e limitado ao escopo candidate-local.
 - R4-001 continua BLOCKER até revisão independente formal.
 - Nenhum candidato foi selecionado.
