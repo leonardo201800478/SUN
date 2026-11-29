@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from p_d_discrete_agenda import AgendaState
@@ -20,6 +21,7 @@ from r3_transaction_core import (
     reach_next_marker,
     start,
     submit,
+    _validate_book,
 )
 
 
@@ -93,6 +95,19 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         self.assertEqual(blocked.code, TxCode.BLOCKED)
         self.assertIn("pending marker", blocked.detail)
         self.assertIs(blocked.book, book)
+
+    def test_validator_rejects_forged_boundary_crossing_pending_marker(self):
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+        tx = book.transactions[0]
+        forged = replace(
+            tx,
+            applied_irreversibility_boundaries=(("boundary", Fraction(2)),),
+        )
+        self.assertIn(
+            "invalid applied irreversibility ledger",
+            _validate_book(TransactionBook((forged,))),
+        )
 
     def test_snapshot_roundtrip_preserves_applied_boundary(self):
         book = committed_book()
