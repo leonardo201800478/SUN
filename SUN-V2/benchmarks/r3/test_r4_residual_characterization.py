@@ -46,8 +46,8 @@ def make_spec(identity: str = "tx-r4-residual", *, simultaneous: bool = False) -
         automatic_tws=0,
         external_tws=0,
         markers=(
-            TxMarker("sample", MarkerKind.SAMPLE, Fraction(1), False),
-            TxMarker("commit", MarkerKind.COMMIT, commit_at, True),
+            TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
+            TxMarker("commit", MarkerKind.COMMIT, commit_at),
         ),
     )
 
