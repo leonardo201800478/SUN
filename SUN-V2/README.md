@@ -77,3 +77,29 @@ A estrutura poderá evoluir por ADR. Não criar abstrações ou crates antecipad
 ## Regra de independência
 
 O workspace V2 não deve adicionar dependências de path para crates do legado. Se uma ideia for reutilizada, sua origem deve ser registrada, criticada e reimplementada com testes próprios.
+
+
+---
+
+## Addendum de status — 29/11/2026 (após PR #1322)
+
+Este addendum atualiza o snapshot de status acima, sem apagar o histórico das auditorias anteriores. Baseline documental observada nesta rodada: main em 90a631fe244e104adeeab3811b6bb36c3d2990ed.
+
+- R0: APROVADO.
+- R1: APROVADO, v0.3.18; conteúdo normativo preservado.
+- R2: APROVADO; referência independente não alterada.
+- R3: READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.
+- R4: IN PROGRESS — NOT APPROVED.
+- R5: BLOCKED.
+
+**Atualização de R4-011/S10:** a regressão histórica do ledger/progresso descrita pela PR #1306 foi corrigida no protótipo R3 pela PR #1322. CI #11560 / run 46291210349, SHA de teste 54075ed0973bcee3bac6e894947903412d2e18e9: R2/R3 Linux/Windows e corpora aplicáveis PASS. A fronteira pending.at_common == progress_common continua válida; pending.at_common < progress_common é rejeitada. Portanto, não descrever S10 como ainda reproduzindo no R3 atual.
+
+R4-011 permanece OPEN para disposições formais de S8/S9 e preflight global; isso não reabre a correção S10 nem converte caracterização em requisito normativo.
+
+- R4-001/BLOCKER: revisão independente formal no SHA final ainda ausente.
+- R4-010/P1: COMMIT false é aceito, mas cancelamento pós-COMMIT aplicado é bloqueado; sem decisão A/B/C.
+- R4-012/P2: limite candidate-local de snapshot é rastreado na issue #1336; disposição formal pendente.
+- W06 permanece UNKNOWN; W07 UNKNOWN/BLOCKED.
+- Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+
+PRs de testes #1333, #1334 e #1335 continuam em branches separadas e não devem ser tratadas como integradas à main até merge explícito. Seus resultados de CI são vinculados aos SHAs próprios.
