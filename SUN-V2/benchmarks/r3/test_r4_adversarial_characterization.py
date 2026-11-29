@@ -19,12 +19,14 @@ from r3_candidate_snapshots import (
     restore,
 )
 from r3_transaction_core import (
+    IrreversibilityBoundary,
     MarkerKind,
     Transaction,
     TransactionBook,
     TxMarker,
     TxSpec,
     TxState,
+    apply_irreversibility_boundary,
     cancel,
     commit_effect,
     fail,
@@ -36,8 +38,9 @@ from r3_transaction_core import (
 )
 
 
-def make_spec(identity: str, marker: TxMarker, *, duration=0, automatic=0, external=0):
+def make_spec(identity: str, marker: TxMarker, *, duration=0, automatic=0, external=0, irreversible=False):
     """Build a minimal exact-time transaction descriptor for one marker."""
+    boundaries = (IrreversibilityBoundary("boundary", marker.identity, marker.at_common + 1),) if irreversible else ()
     return TxSpec(
         identity=identity,
         generation=0,
@@ -52,6 +55,7 @@ def make_spec(identity: str, marker: TxMarker, *, duration=0, automatic=0, exter
         automatic_tws=automatic,
         external_tws=external,
         markers=(marker,),
+        irreversibility_boundaries=boundaries,
     )
 
 
@@ -72,8 +76,9 @@ def snapshot_state(
     """Create a structurally valid candidate with one selected transaction state."""
     markers = (
         TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
-        TxMarker("commit", MarkerKind.COMMIT, Fraction(2), commit_irreversible),
+        TxMarker("commit", MarkerKind.COMMIT, Fraction(2)),
     )
+    boundaries = (IrreversibilityBoundary("commit-boundary", "commit", Fraction(3)),) if commit_irreversible else ()
     spec = TxSpec(
         "tx-state",
         0,
@@ -88,6 +93,7 @@ def snapshot_state(
         1,
         1,
         markers,
+        boundaries,
     )
     transaction = Transaction(
         spec=spec,
@@ -100,6 +106,7 @@ def snapshot_state(
         wait_source=wait_source,
         sampled=sampled,
         committed=committed,
+        applied_irreversibility_boundaries=(("commit-boundary", Fraction(3)),) if commit_irreversible and "commit" in committed else (),
         failure=failure,
     )
     return AgendaState(transactions=TransactionBook((transaction,)))
@@ -133,15 +140,18 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
     def test_commit_true_blocks_cancel_without_mutation(self):
         spec = make_spec(
             "tx-commit-irreversible",
-            TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True),
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(1)),
+            irreversible=True,
         )
         admitted = submit(TransactionBook(), spec)
         started = start(admitted.book, spec.identity)
         reached = reach_next_marker(started.book, spec.identity, Fraction(1))
         committed = commit_effect(reached.book, spec.identity, "commit")
-        cancelled = cancel(committed.book, spec.identity)
+        boundary = apply_irreversibility_boundary(committed.book, spec.identity, "boundary", Fraction(2))
+        cancelled = cancel(boundary.book, spec.identity)
 
         self.assertEqual(committed.code.value, "Ok")
+        self.assertEqual(boundary.code.value, "Ok")
         self.assertEqual(cancelled.code.value, "LateInput")
         self.assertIs(cancelled.book, committed.book)
         self.assertEqual(cancelled.transaction, committed.transaction)
@@ -152,9 +162,10 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
             0, "cpu", "vdp", "write", "SMS-NTSC", "fixture",
             Fraction(0), Fraction(0), Fraction(3), 0, 0,
             (
-                TxMarker("reversible", MarkerKind.COMMIT, Fraction(1), False),
-                TxMarker("irreversible", MarkerKind.COMMIT, Fraction(2), True),
+                TxMarker("reversible", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("irreversible", MarkerKind.COMMIT, Fraction(2)),
             ),
+            (IrreversibilityBoundary("commit-boundary", "irreversible", Fraction(3)),),
         )
         admitted = submit(TransactionBook(), spec)
         started = start(admitted.book, spec.identity)
@@ -162,10 +173,12 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         first_commit = commit_effect(first_frontier.book, spec.identity, "reversible")
         second_frontier = reach_next_marker(first_commit.book, spec.identity, Fraction(2))
         second_commit = commit_effect(second_frontier.book, spec.identity, "irreversible")
-        cancelled = cancel(second_commit.book, spec.identity)
+        boundary = apply_irreversibility_boundary(second_commit.book, spec.identity, "commit-boundary", Fraction(3))
+        cancelled = cancel(boundary.book, spec.identity)
 
         self.assertEqual(first_commit.code.value, "Ok")
         self.assertEqual(second_commit.code.value, "Ok")
+        self.assertEqual(boundary.code.value, "Ok")
         self.assertEqual(second_commit.transaction.committed, ("reversible", "irreversible"))
         self.assertEqual(cancelled.code.value, "LateInput")
         self.assertIs(cancelled.book, second_commit.book)
@@ -197,13 +210,19 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         for irreversible in (False, True):
             spec = make_spec(
                 f"tx-sample-{irreversible}",
-                TxMarker("sample", MarkerKind.SAMPLE, Fraction(1), irreversible),
+                TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
+                irreversible=irreversible,
             )
             admitted = submit(TransactionBook(), spec)
             started = start(admitted.book, spec.identity)
             reached = reach_next_marker(started.book, spec.identity, Fraction(1))
             sampled = sample_marker(reached.book, spec.identity, "sample", "0x5A")
-            cancelled = cancel(sampled.book, spec.identity)
+            boundary_book = sampled.book
+            if irreversible:
+                boundary = apply_irreversibility_boundary(sampled.book, spec.identity, "boundary", Fraction(2))
+                self.assertEqual(boundary.code.value, "Ok")
+                boundary_book = boundary.book
+            cancelled = cancel(boundary_book, spec.identity)
             self.assertEqual(sampled.code.value, "Ok")
             outcomes[irreversible] = cancelled.code.value
             if not irreversible:
