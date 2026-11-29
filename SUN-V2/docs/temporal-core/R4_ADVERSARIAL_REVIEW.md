@@ -157,3 +157,42 @@ R4 só pode ser aprovado quando:
 - Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
 
 **Próxima ação:** revisão independente desta PR. Após o parecer, corrigir os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
+
+## 7. Atualização de evidências posteriores — 29/11/2026
+
+Esta seção complementa a auditoria preliminar. Ela não substitui revisão independente, não altera R1/R2/protótipos e não promove R4/R5.
+
+### 7.1 R4-010 — análise documental suplementar
+
+- PR #1308, branch `docs/r4-010-commit-semantics-review`, SHA analisado: `3f27ea6c15663297effca9ebe2e20b6b11d5075d`.
+- CI #46234425142: SUCCESS para change impact, documentação e Rust quality/unit regression; testes de hardware/runtime SKIPPED por ser alteração documental.
+- A Opção A (COMMIT aplicado fecha cancelamento; `irreversible` efetiva para SAMPLE) é INFERENCE proposta para apreciação, não decisão normativa.
+- R4-010/P1 permanece OPEN até decisão explícita e revisão independente. Não alterar R1/R2 nem permitir rollback fictício.
+
+### 7.2 R4-011 — S8/S9 suplementares
+
+- PR #1306, branch `research/r4-010-011-s8-s9-discriminants`, SHA testado: `325e12833d3575bb53746557e97de24a22942a92`.
+- CI #46233738063: SUCCESS; R3 413/413 Linux e Windows; R2 independente 256/256; R2 Python Windows 256/256; equivalência de corpora e Rust quality/unit regression PASS.
+- S8: CANCELLED com `ready_marker` ou `wait_source` residual é rejeitado atomicamente em capture/restore no P-D. Classificar como invariante candidate-local/UNKNOWN até confirmar suporte normativo; R1 não nomeia esses campos.
+- S9: FAILED→IN_PROGRESS por recovery explícito preserva diagnóstico histórico, prefixo committed e contador de recovery; capture/restore preserva o estado recuperado.
+- Estes testes não provam snapshot integral SMS nem autorizam alteração dos protótipos durante R4.
+
+### 7.3 R4-012 — W09 rational canonicalization
+
+- PR #1309, branch `research/r4-012-canonical-snapshot-encoding`, SHA testado: `a6e8a30bce666c132b74c14226cafc861e1e7faa`.
+- CI #46235656852: SUCCESS; R3 isolado Linux/Windows, emissores P-A/P-D/P-E, corpora canônicos/replayáveis/W05, equivalência Linux/Windows, R2 independente, R2 Python Windows, documentação e Rust quality/unit regression PASS. Hardware/runtime e workspace SKIPPED.
+- A caracterização altera `[n,d]` para `[2n,2d]`, mantém JSON canônico e recalcula SHA-256. P-D/P-E aceitam o artefato em `restore()` e `replay_from_snapshot()`; o estado racional normalizado é igual, mas os bytes de reserialização diferem.
+- Classificação: FACT de comportamento do decoder conforme teste; OBSERVATION de aceitação e diferença de bytes; INFERENCE de violação caso W09 exija codificação única do estado tipado; UNKNOWN quanto a obrigação normativa, pois R1 não define o JSON candidate-local.
+- R4-012/P2 permanece OPEN. SHA-256 não autentica origem; não caracterizar como falha de segurança/autenticação ou defeito físico.
+
+### 7.4 Proposta consolidada e governança
+
+- PR #1307, SHA documental `5b3fd065ca1a384e196e10a9ed734235face790e`, CI #46271597292 SUCCESS para classificação de impacto, higiene documental e Rust quality/unit regression. Jobs R2/R3, hardware/runtime e workspace SKIPPED.
+- A proposta híbrida é recomendação para deliberação futura, não seleção de candidato nem aprovação R5.
+- Pareceres de IA, CIs e comentários técnicos não equivalem a review formal independente APPROVED. R4-001/BLOCKER continua aberto até decisão de governança e tratamento explícito dos riscos residuais.
+
+### 7.5 Disposição atual
+
+**R4: IN PROGRESS — NOT APPROVED. R5: BLOCKED. NO CANDIDATE SELECTED.**
+
+R4-001 permanece BLOCKER; R4-010/P1, R4-011/P1 e R4-012/P2 aguardam disposição independente. Jobs SKIPPED permanecem NOT RUN. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
