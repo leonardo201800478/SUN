@@ -38,9 +38,9 @@ from r3_transaction_core import (
 )
 
 
-def make_spec(identity: str, marker: TxMarker, *, duration=0, automatic=0, external=0, irreversible=False):
+def make_spec(identity: str, marker: TxMarker, *, duration=0, automatic=0, external=0, boundary_declared=False):
     """Build a minimal exact-time transaction descriptor for one marker."""
-    boundaries = (IrreversibilityBoundary("boundary", marker.identity, marker.at_common + 1),) if irreversible else ()
+    boundaries = (IrreversibilityBoundary("boundary", marker.identity, marker.at_common + 1),) if boundary_declared else ()
     return TxSpec(
         identity=identity,
         generation=0,
@@ -68,7 +68,7 @@ def snapshot_state(
     committed=(),
     failure=None,
     progress_common=Fraction(0),
-    commit_irreversible=True,
+    boundary_declared=True,
     base_consumed=Fraction(0),
     automatic_tw_consumed=0,
     external_tw_consumed=0,
@@ -78,7 +78,7 @@ def snapshot_state(
         TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
         TxMarker("commit", MarkerKind.COMMIT, Fraction(2)),
     )
-    boundaries = (IrreversibilityBoundary("commit-boundary", "commit", Fraction(3)),) if commit_irreversible else ()
+    boundaries = (IrreversibilityBoundary("commit-boundary", "commit", Fraction(3)),) if boundary_declared else ()
     spec = TxSpec(
         "tx-state",
         0,
@@ -106,7 +106,7 @@ def snapshot_state(
         wait_source=wait_source,
         sampled=sampled,
         committed=committed,
-        applied_irreversibility_boundaries=(("commit-boundary", Fraction(3)),) if commit_irreversible and "commit" in committed else (),
+        applied_irreversibility_boundaries=(("commit-boundary", Fraction(3)),) if boundary_declared and "commit" in committed else (),
         failure=failure,
     )
     return AgendaState(transactions=TransactionBook((transaction,)))
@@ -117,7 +117,7 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         """An applied reversible COMMIT is retained while its pending suffix is cancelled."""
         spec = make_spec(
             "tx-commit-reversible",
-            TxMarker("commit", MarkerKind.COMMIT, Fraction(1), False),
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(1)),
             duration=2,
         )
         admitted = submit(TransactionBook(), spec)
@@ -137,11 +137,11 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         self.assertEqual(cancelled.book.transactions[0].committed, ("commit",))
         self.assertEqual(cancelled.book.transactions[0].state, TxState.CANCELLED)
 
-    def test_commit_true_blocks_cancel_without_mutation(self):
+    def test_explicit_commit_boundary_blocks_cancel_without_mutation(self):
         spec = make_spec(
             "tx-commit-irreversible",
             TxMarker("commit", MarkerKind.COMMIT, Fraction(1)),
-            irreversible=True,
+            boundary_declared=True,
         )
         admitted = submit(TransactionBook(), spec)
         started = start(admitted.book, spec.identity)
@@ -187,7 +187,7 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
     def test_reversible_commit_survives_failure_recovery_then_cancel(self):
         spec = make_spec(
             "tx-recovery-prefix",
-            TxMarker("commit", MarkerKind.COMMIT, Fraction(1), False),
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(1)),
             duration=2,
         )
         admitted = submit(TransactionBook(), spec)
@@ -204,14 +204,14 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
         self.assertEqual(cancelled.transaction.committed, ("commit",))
         self.assertEqual(cancelled.transaction.recoveries, 1)
 
-    def test_sample_irreversible_flag_changes_cancel_result(self):
+    def test_explicit_sample_boundary_changes_cancel_result(self):
         """R1 §7.3: sampling closes the window only when marked irreversible."""
         outcomes = {}
         for irreversible in (False, True):
             spec = make_spec(
                 f"tx-sample-{irreversible}",
                 TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
-                irreversible=irreversible,
+                boundary_declared=irreversible,
             )
             admitted = submit(TransactionBook(), spec)
             started = start(admitted.book, spec.identity)
@@ -237,7 +237,7 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
             sampled=(("sample", "0x5A"),),
             committed=("commit",),
             progress_common=Fraction(2),
-            commit_irreversible=False,
+            boundary_declared=False,
         )
         captured = capture(
             "P-D", state, profile="SMS-NTSC",
