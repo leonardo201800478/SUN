@@ -64,6 +64,7 @@ def snapshot_state(
     committed=(),
     failure=None,
     progress_common=Fraction(0),
+    commit_irreversible=True,
     base_consumed=Fraction(0),
     automatic_tw_consumed=0,
     external_tw_consumed=0,
@@ -71,7 +72,7 @@ def snapshot_state(
     """Create a structurally valid candidate with one selected transaction state."""
     markers = (
         TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
-        TxMarker("commit", MarkerKind.COMMIT, Fraction(2), True),
+        TxMarker("commit", MarkerKind.COMMIT, Fraction(2), commit_irreversible),
     )
     spec = TxSpec(
         "tx-state",
@@ -214,6 +215,7 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
             sampled=(("sample", "0x5A"),),
             committed=("commit",),
             progress_common=Fraction(2),
+            commit_irreversible=False,
         )
         captured = capture(
             "P-D", state, profile="SMS-NTSC",
