@@ -111,7 +111,7 @@ R4 só pode ser fechado após a revisão independente formal, tratamento dos blo
 
 ## 6. Vetores de reprodução adversarial e resultados observados
 
-Os casos T1–T5 e S1–S4/S5–S7 foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows; S5–S7 são cobertos por um único teste COMPLETED combinado. S8–S9 permanecem vetores propostos, ainda NOT RUN. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
+Os casos T1–T5 e S1–S4/S5–S7 foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows; S5–S7 são cobertos por um único teste COMPLETED combinado. S8/S9 receberam testes adicionais pela PR #1306: CI #46233738063 SUCCESS no SHA `325e12833d3575bb53746557e97de24a22942a92`, R3 413/413 Linux e Windows, com os três casos S8/S9 aprovados nas duas plataformas. Esses resultados são observações candidate-local, não decisão normativa nem evidência física. O código R2 permaneceu imutável.
 
 ### 6.1 R4-010 — COMMIT, flag `irreversible` e cancelamento
 
@@ -125,11 +125,11 @@ Use os módulos `r3_transaction_core.py` e `verification/r2_reference/transactio
 | T4 | `SAMPLE + irreversible=True`; amostrar e cancelar | O cancelamento é bloqueado após o primeiro SAMPLE marcado irreversível? |
 | T5 | `COMMIT + irreversible=True`; commit e cancelamento | Controle positivo para o caminho de commit irreversível. |
 
-**Registro obrigatório:** resultado de validação, estado antes/depois, código de retorno do cancelamento, efeito/ledger preservado e diferença R2/R3. Não basta o diferencial passar: R2 e R3 podem compartilhar a mesma interpretação. O parecer deve decidir explicitamente se COMMIT é sempre irreversível e, portanto, a flag deve ser removida/derivada ou a combinação falsa rejeitada; ou se COMMIT reversível existe, com definição de cancelamento/compensação que não simule rollback.
+**Registro obrigatório:** resultado de validação, estado antes/depois, código de retorno do cancelamento, efeito/ledger preservado e diferença R2/R3. Não basta o diferencial passar: R2 e R3 podem compartilhar a mesma interpretação. O parecer deve decidir explicitamente se COMMIT aplicado é sempre irreversível para fins de cancelamento ou se existe COMMIT reversível com semântica normativa própria. A nota [R4_010_COMMIT_SEMANTICS_DECISION.md](R4_010_COMMIT_SEMANTICS_DECISION.md) apresenta opções A/B/C; a Opção A é recomendada como INFERENCE, não como decisão já aprovada.
 
 ### 6.2 R4-011 — coerência cruzada de estado e ledgers
 
-Construa um `TransactionBook` válido e derive variantes imutáveis com `dataclasses.replace`. S1–S7 foram passados pelos caminhos públicos de `capture()` e `restore()`; S8–S9 ainda precisam de execução pelo revisor. Faça também o teste de validação direta para separar rejeição na captura de rejeição no restore.
+Construa um `TransactionBook` válido e derive variantes imutáveis com `dataclasses.replace`. S1–S9 têm execução de CI em caminhos públicos de `capture()` e `restore()`; o revisor deve reproduzir independentemente e classificar quais invariantes são normativas e quais são candidate-local. Faça também validação direta para separar rejeição na captura de rejeição no restore.
 
 | Caso | Mutação isolada | Invariante a verificar |
 |---|---|---|
@@ -140,8 +140,8 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 | S5 | `state=COMPLETED` com marcador pendente | COMPLETED exige todos os marcadores realizados. |
 | S6 | **COBERTO JUNTO COM S5** — `base_consumed < duration_base` | COMPLETED exige duração base integral. |
 | S7 | **COBERTO JUNTO COM S5** — TW automático/externo abaixo do orçamento | COMPLETED exige ambos os orçamentos satisfeitos. |
-| S8 | **NOT RUN** — `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Estado terminal não deve reter uma fronteira ativa/fonte de espera, se essa condição for normativa. |
-| S9 | **NOT RUN** — estado não terminal com `failure` residual | A semântica do diagnóstico após recuperação explícita deve ser definida; não presumir que o histórico de falha deva ser apagado. |
+| S8 | **CI PASS #46233738063** — `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Capture/restore rejeitam atomicamente no P-D candidate-local. R1 não prescreve nominalmente a limpeza desses campos; classificar como invariante de representação/UNKNOWN até revisão. |
+| S9 | **CI PASS #46233738063** — estado não terminal com `failure` residual após recovery explícito | Recovery FAILED→IN_PROGRESS preserva failure histórico, committed prefix e contador; capture/restore preservam o estado. Não apagar diagnóstico histórico. |
 
 **Atomicidade do restore:** para cada artefato inválido, confirme que o estado ativo permanece byte/valor-equivalente, `restored_state` permanece ausente e nenhum replay parcial é aplicado. Um digest recalculado não deve transformar um estado semanticamente inválido em válido.
 
@@ -158,9 +158,12 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 - R2 e P-A também bloqueiam cancelamento após qualquer commit registrado. A flag é consultada para amostras, mas não para commits — FACT de implementação compartilhada.
 - Interpretação normativa sobre COMMIT false e alcance da flag — UNKNOWN; permanece R4-010/P1 OPEN.
 
-**R4-011 — CI #11490/#11491:**
+**R4-011 — CI #11490/#11491 e CI adicional #46233738063:**
 - S1–S4 e S5–S7 (um único caso COMPLETED combinado) foram executados como testes negativos. Capture rejeita os estados incoerentes; restore rejeita payload canônico com SHA-256 recalculado e preserva o estado ativo — FACT de implementação/teste.
-- A correspondência exata de cada invariante com R1 §§7.2–7.4 e a ausência de falsos positivos permanecem sujeitas à revisão independente.
+- S8a/S8b: CANCELLED com ready frontier residual ou WAIT source residual é rejeitado em capture e restore sem mutação parcial — FACT candidate-local no P-D.
+- S9: recovery explícito de FAILED para IN_PROGRESS preserva o diagnóstico histórico, o commit já aplicado e o contador de recovery; capture/restore preserva esse estado — FACT candidate-local.
+- CI #46233738063 executou R3 413/413 em Linux e Windows; os três testes adicionais passaram em ambas as plataformas. R2 independente 256/256 e R2 Python Windows 256/256; os demais resultados estão no run.
+- A correspondência normativa de S8 e a ausência de falsos positivos permanecem sujeitas à revisão independente. S9 tem suporte direto em R1 §7.2 para recuperação explícita e preservação do ledger parcial.
 
 **Reprodutibilidade:** CI #11490 SUCCESS no SHA `74773e797dc066c6eaaca11d78800aca7930c5d5`; CI #11491 SUCCESS no SHA `191581e1fd2d217112d509134d7a69bb7ea948bd`. PR #1303 integrou a correção no merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`; PR #1304 sincronizou a documentação no merge `d0281a1368b87ea3b603db1049908b7ad3355206`.
 
