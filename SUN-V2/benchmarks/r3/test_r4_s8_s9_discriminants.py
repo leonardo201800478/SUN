@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 
 from r3_candidate_snapshots import (
     SnapshotArtifact,
@@ -18,7 +19,7 @@ from r3_candidate_snapshots import (
     capture,
     restore,
 )
-from r3_transaction_core import TxCode, TxState, recover
+from r3_transaction_core import TransactionBook, TxCode, TxState, recover
 from test_r4_adversarial_characterization import snapshot_state
 
 
@@ -66,7 +67,18 @@ class R4S8S9Discriminants(unittest.TestCase):
         failed = snapshot_state(
             TxState.FAILED,
             failure="transient transport failure",
+            sampled=(("sample", "0x5A"),),
             committed=("commit",),
+            base_consumed=Fraction(2),
+            automatic_tw_consumed=1,
+            external_tw_consumed=1,
+        )
+        failed_tx = replace(
+            failed.transactions.transactions[0],
+            progress_common=Fraction(2),
+        )
+        failed = replace(
+            failed, transactions=TransactionBook((failed_tx,))
         )
         result = recover(failed.transactions, "tx-state")
 
