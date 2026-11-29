@@ -1,8 +1,8 @@
 # CHRONOS R4 — matriz de reprodução e disposição dos findings
 
-**Data:** 29/11/2026  
-**Baseline main consultada:** `24154793dbc940c6be0c47b696f422e51e11e896`  
-**Gate:** R4 IN PROGRESS — NOT APPROVED  
+**Data:** 29/11/2026
+**Baseline main consultada:** `24154793dbc940c6be0c47b696f422e51e11e896`
+**Gate:** R4 IN PROGRESS — NOT APPROVED
 **R5:** BLOCKED — NO CANDIDATE SELECTED
 
 > Esta matriz registra inspeção direta dos contratos, protótipos descartáveis, testes e execuções GitHub Actions. FACT descreve texto/código/log efetivamente inspecionado; OBSERVATION descreve comportamento reproduzido em teste; INFERENCE é interpretação; UNKNOWN identifica semântica ou evidência não estabelecida. CI verde não transforma hipótese em contrato e jobs SKIPPED permanecem NOT RUN.
