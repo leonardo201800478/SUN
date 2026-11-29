@@ -6,7 +6,7 @@
 
 - **Repositório:** `leonardo201800478/SUN`
 - **Branch de referência:** `main`
-- **Commit exato a revisar:** `0278ce58ecabeadd5d9166c1c646442f21d24a67`
+- **Commit exato a revisar:** `fd5e949be3e24bd859592f78968b55719a2e6ac0`
 - **Estado do gate:** R4 IN PROGRESS — NOT APPROVED
 - **R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
 - **R5:** BLOCKED
@@ -103,3 +103,46 @@ O parecer independente deve declarar explicitamente:
 - recomendação final: APPROVE R4, REQUEST CHANGES ou BLOCKED, com razões.
 
 R4 só pode ser fechado após a revisão independente formal, tratamento dos blockers e registro de decisão para cada finding P1. R5 continua bloqueado até closeout R4 aprovado. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+
+
+## 6. Vetores de reprodução adversarial (preparação; não executados nesta atualização)
+
+Os vetores abaixo tornam os findings R4-010/R4-011 discriminantes. São instruções para o revisor reproduzir no SHA da seção 1; não são resultados de execução nem uma decisão normativa. O código R2 deve permanecer imutável.
+
+### 6.1 R4-010 — COMMIT, flag `irreversible` e cancelamento
+
+Use os módulos `r3_transaction_core.py` e `verification/r2_reference/transaction_reference.py`.
+
+| Caso | Descritor/estado | Pergunta discriminante |
+|---|---|---|
+| T1 | `COMMIT + irreversible=False`, antes do marco | O descritor é aceito? Se sim, qual semântica foi atribuída à flag? |
+| T2 | T1; alcançar o marco, executar `commit_effect` e depois `cancel` | O cancelamento é bloqueado apesar da flag falsa? O efeito é considerado irreversível pelo contrato ou apenas pelo nome da operação? |
+| T3 | `SAMPLE + irreversible=False`; amostrar e cancelar | A amostragem é observacional ou constitui efeito irreversível neste perfil? |
+| T4 | `SAMPLE + irreversible=True`; amostrar e cancelar | O cancelamento é bloqueado após o primeiro SAMPLE marcado irreversível? |
+| T5 | `COMMIT + irreversible=True`; commit e cancelamento | Controle positivo para o caminho de commit irreversível. |
+
+**Registro obrigatório:** resultado de validação, estado antes/depois, código de retorno do cancelamento, efeito/ledger preservado e diferença R2/R3. Não basta o diferencial passar: R2 e R3 podem compartilhar a mesma interpretação. O parecer deve decidir explicitamente se COMMIT é sempre irreversível e, portanto, a flag deve ser removida/derivada ou a combinação falsa rejeitada; ou se COMMIT reversível existe, com definição de cancelamento/compensação que não simule rollback.
+
+### 6.2 R4-011 — coerência cruzada de estado e ledgers
+
+Construa um `TransactionBook` válido e derive variantes imutáveis com `dataclasses.replace`. Para cada variante, passe pelo caminho público de `capture()` e, se um artefato for produzido, por `restore()`. Faça também o teste de validação direta para separar rejeição na captura de rejeição no restore.
+
+| Caso | Mutação isolada | Invariante a verificar |
+|---|---|---|
+| S1 | `state=WAITING, wait_source=None` | WAITING exige fonte identificada e preservada. |
+| S2 | `state=READY, ready_marker=None` | READY exige fronteira atual identificada. |
+| S3 | `state=READY, ready_marker` apontando para marcador já concluído ou não sendo o próximo pendente | READY deve apontar para o próximo marco ainda não realizado. |
+| S4 | `state=FAILED, failure=None` | FAILED preserva diagnóstico de falha. |
+| S5 | `state=COMPLETED` com marcador pendente | COMPLETED exige todos os marcadores realizados. |
+| S6 | `state=COMPLETED` com `base_consumed < duration_base` | COMPLETED exige duração base integral. |
+| S7 | `state=COMPLETED` com TW automático ou externo abaixo do orçamento | COMPLETED exige ambos os orçamentos satisfeitos. |
+| S8 | `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Estado terminal não deve reter uma fronteira ativa/fonte de espera, se essa condição for normativa. |
+| S9 | Estado não terminal com `failure` residual | A semântica do diagnóstico após recuperação explícita deve ser definida; não presumir que o histórico de falha deva ser apagado. |
+
+**Atomicidade do restore:** para cada artefato inválido, confirme que o estado ativo permanece byte/valor-equivalente, `restored_state` permanece ausente e nenhum replay parcial é aplicado. Um digest recalculado não deve transformar um estado semanticamente inválido em válido.
+
+**Classificação:** separar invariantes diretamente exigidos por R1 §§7.2–7.4 dos invariantes adicionais de representação do protótipo. Se R1 não determinar uma condição, registrar como decisão de modelo/UNKNOWN, não como violação normativa.
+
+### 6.3 Resultado esperado do relatório independente
+
+Para cada vetor, registrar: SHA exato, comando/teste, resultado observado, resultado esperado segundo R1 ou segundo decisão de modelo explicitamente identificada, código de retorno, mutação (ou ausência dela) e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN. Nenhum vetor deve ser descrito como executado até haver log reproduzível anexado ao parecer.
