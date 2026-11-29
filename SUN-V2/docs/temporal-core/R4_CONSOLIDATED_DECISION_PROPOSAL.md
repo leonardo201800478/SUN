@@ -94,10 +94,10 @@ Esta é uma proposta para revisão, não alteração aprovada de R1. R2 permanec
 
 ### 3.2 R4-011 — S8 e S9
 
-- S8: `CANCELLED` com `ready_marker` ou `wait_source` residual deve ser rejeitado; o validador atual já o rejeita pela regra geral de fronteira ativa incompatível com estados fora de WAITING/READY. A PR #1306 adiciona casos dirigidos para capture e restore.
+- S8: o validador candidato rejeita `CANCELLED` com `ready_marker` ou `wait_source` residual, e a PR #1306 exercita capture/restore. A rejeição é coerente com a ausência de fronteira/WAIT ativo em estado terminal, mas R1 não prescreve nominalmente a limpeza desses campos opcionais; classificar como invariante de representação candidate-local, não como violação física/normativa confirmada sem parecer independente.
 - S9: estado não terminal com `failure` residual **não é, por si só, inválido**. R1 §7.2 permite recuperação explícita de FAILED, preservando erro histórico e ledger parcial. A PR #1306 testa recuperação explícita, contador de recovery, efeito comprometido e round-trip de snapshot.
 
-Não adicionar regra que apague `failure` após recuperação. Distinguir estado operacional atual de diagnóstico histórico.
+Não adicionar regra que apague `failure` após recuperação. Distinguir estado operacional atual de diagnóstico histórico. S9 tem suporte normativo explícito para recuperação e preservação do ledger; S8 continua sujeito à confirmação de que `ready_marker`/`wait_source` são fronteiras ativas, e não campos históricos.
 
 ## 4. Comparação P-A / P-D / P-E
 
