@@ -193,7 +193,7 @@ class R4S10CorrectionTests(unittest.TestCase):
                     candidate, "SMS-NTSC", version, 0,
                     payload, hashlib.sha256(payload).hexdigest(),
                 )
-                active = type(state)()
+                active = AgendaState() if candidate == "P-D" else SyncState((), ())
                 restored = restore(
                     active,
                     artifact,
