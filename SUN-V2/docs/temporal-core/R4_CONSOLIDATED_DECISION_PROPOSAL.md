@@ -1,12 +1,12 @@
 # CHRONOS R4 — proposta consolidada de arquitetura e transição para R5
 
-**Estado:** PROPOSTA PARA REVISÃO INDEPENDENTE — NÃO É CLOSEOUT NEM APROVAÇÃO R4/R5  
-**Data:** 29/11/2026  
-**Repositório:** `leonardo201800478/SUN`  
-**Main consultada:** `24154793dbc940c6be0c47b696f422e51e11e896`  
-**Alvo técnico da revisão independente:** `d0281a1368b87ea3b603db1049908b7ad3355206`  
-**R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED  
-**R4:** IN PROGRESS — NOT APPROVED  
+**Estado:** PROPOSTA PARA REVISÃO INDEPENDENTE — NÃO É CLOSEOUT NEM APROVAÇÃO R4/R5
+**Data:** 29/11/2026
+**Repositório:** `leonardo201800478/SUN`
+**Main consultada:** `24154793dbc940c6be0c47b696f422e51e11e896`
+**Alvo técnico da revisão independente:** `d0281a1368b87ea3b603db1049908b7ad3355206`
+**R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
+**R4:** IN PROGRESS — NOT APPROVED
 **R5:** BLOCKED
 
 > Este documento consolida uma recomendação técnica para apreciação no R5. Não substitui a revisão independente exigida por R4-001, não resolve silenciosamente R1/R2 e não autoriza código de produção CHRONOS/V2.
