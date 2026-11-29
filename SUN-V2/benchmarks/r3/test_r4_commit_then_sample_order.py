@@ -141,4 +141,36 @@ class CommitThenSampleOrderTests(unittest.TestCase):
             r3_book = r3_result.book
             return r2_result, r3_result
 
-        apply(r2_submit, r3_submit, r2_spec if False else r3_spec)  # replaced below
+        r2_admitted = r2_submit(r2_book, r2_spec)
+        r3_admitted = r3_submit(r3_book, r3_spec)
+        self.assertEqual(r2_admitted.code.value, r3_admitted.code.value)
+        self.assertEqual(canonical_book(r2_admitted.book), canonical_book(r3_admitted.book))
+        r2_book = r2_admitted.book
+        r3_book = r3_admitted.book
+
+        apply(r2_start, r3_start, identity)
+        apply(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(1))
+        committed, _ = apply(r2_commit_effect, r3_commit_effect, identity, "commit")
+        self.assertEqual(committed.transaction.committed, ("commit",))
+
+        # Retry the applied COMMIT: the ledger must not gain a duplicate.
+        retried_commit, _ = apply(r2_commit_effect, r3_commit_effect, identity, "commit")
+        self.assertEqual(retried_commit.transaction.committed, ("commit",))
+
+        apply(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(2))
+        sampled, _ = apply(
+            r2_sample_marker, r3_sample_marker, identity, "sample", "0xA5"
+        )
+        self.assertEqual(sampled.transaction.sampled, (("sample", "0xA5"),))
+
+        # A repeated SAMPLE returns the first captured value without re-sampling.
+        retried_sample, _ = apply(
+            r2_sample_marker, r3_sample_marker, identity, "sample", "0x5A"
+        )
+        self.assertEqual(retried_sample.value, "0xA5")
+        self.assertEqual(retried_sample.transaction.sampled, (("sample", "0xA5"),))
+
+        completed, _ = apply(r2_complete, r3_complete, identity)
+        self.assertEqual(completed.transaction.state.value, "Completed")
+        self.assertEqual(completed.transaction.committed, ("commit",))
+        self.assertEqual(completed.transaction.sampled, (("sample", "0xA5"),))
