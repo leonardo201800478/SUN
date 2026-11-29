@@ -6,7 +6,7 @@
 
 - **Repositório:** `leonardo201800478/SUN`
 - **Branch de referência:** `main`
-- **Commit exato a revisar:** `fd5e949be3e24bd859592f78968b55719a2e6ac0`
+- **Commit exato a revisar:** `d0281a1368b87ea3b603db1049908b7ad3355206`
 - **Estado do gate:** R4 IN PROGRESS — NOT APPROVED
 - **R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
 - **R5:** BLOCKED
@@ -16,7 +16,7 @@
 - **Modelo independente:** [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), testes e closeout R2
 - **Fechamento R3:** [R3_CLOSEOUT.md](R3_CLOSEOUT.md), matrizes W05/W03-W04/W08/W09, protótipos e CI #46217265563
 
-O revisor deve trabalhar sobre o commit exato acima. Se `main` avançar antes do início, registrar o novo SHA e confirmar que o diff posterior é documental e não altera os objetos técnicos revisados. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
+O revisor deve trabalhar sobre o commit exato acima. Esse alvo inclui a correção candidate-local R4-011 integrada pela PR #1303 e a sincronização documental pela PR #1304. Se `main` avançar antes do início, registrar o novo SHA e confirmar que o diff posterior é documental e não altera os objetos técnicos revisados. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
 
 ## 2. Independência e método
 
@@ -38,22 +38,23 @@ O revisor independente deve:
 **Arquivos:**
 - `SUN-V2/benchmarks/r3/r3_transaction_core.py`
 - `SUN-V2/verification/r2_reference/transaction_reference.py`
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`, §16.7
+- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`, §7.3
 
-**Observação a verificar:**
-- `TxMarker` possui o campo `irreversible`.
-- `_validate_spec()` aceita `MarkerKind.COMMIT` com `irreversible=False`.
-- `commit_effect()` documenta COMMIT como aplicação de efeito irreversível.
-- `cancel()` bloqueia cancelamento quando existe qualquer identidade em `tx.committed`; o teste diferencial R2/R3 não detecta a semântica compartilhada.
+**Evidência executada na baseline e mantida no alvo:**
+- `TxMarker` possui o campo `irreversible`; `_validate_spec()` aceita `MarkerKind.COMMIT` com `irreversible=False`.
+- O teste discriminante confirma que COMMIT false é aceito, mas `commit_effect()` seguido de `cancel()` retorna `LateInput` e preserva o livro sem mutação.
+- COMMIT true também bloqueia cancelamento. SAMPLE false permite cancelamento após a amostragem; SAMPLE true retorna `LateInput`.
+- R2 e P-A também bloqueiam cancelamento após qualquer commit registrado; a flag é consultada para amostras, não para o ledger de commits. O diferencial R2/R3 não revela essa semântica compartilhada.
+- CI #11490 executou os testes em Linux e Windows (410/410 por plataforma); CI #11491 repetiu a suíte no HEAD final do pacote, também SUCCESS.
 
 **Perguntas ao revisor:**
-1. O tipo `COMMIT` é, por definição, sempre irreversível no contrato R1 §16.7?
+1. O tipo `COMMIT` é, por definição, sempre irreversível no contrato R1 §7.3?
 2. Se sim, `COMMIT + irreversible=false` deve ser rejeitado como descritor inválido?
 3. Se não, qual semântica permite essa combinação sem representar rollback fictício e como o cancelamento deve tratá-la?
 4. O atributo `irreversible` deve ser restrito a SAMPLE, generalizado a efeitos, ou removido/renomeado do modelo?
 5. Quais casos de teste distinguem COMMIT irreversível, SAMPLE irreversível, SAMPLE observacional e cancelamento antes/depois do primeiro efeito irreversível?
 
-**Limite:** R1 não define nominalmente o campo Python `TxMarker.irreversible`. Não presumir uma resposta normativa que o texto não contém. R2 permanece imutável até decisão explícita e versionada.
+**Limite:** R1 §7.3 não define nominalmente o campo Python `TxMarker.irreversible` nem esclarece se todo COMMIT é implicitamente irreversível. A semântica permanece UNKNOWN; não alterar R2 nem promover o comportamento candidato por inferência.
 
 ### R4-011 — invariantes semânticas do TransactionBook no snapshot/restore (P1)
 
@@ -63,7 +64,7 @@ O revisor independente deve:
 - `SUN-V2/benchmarks/r3/test_r3_candidate_snapshots.py`
 - R1 §§16.7, 16.8 e 16.10
 
-**Observação a verificar:** `_validate_book()` valida tipos, identidades e ledgers locais, mas não fecha relações entre `TxState` e os campos de controle. A revisão preliminar identificou que a validação atual não exige, por exemplo:
+**Finding da baseline, corrigido no protótipo R3 pela PR #1303:** `_validate_book()` agora valida as relações cruzadas de WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED antes de capture/restore. A suíte negativa verifica:
 - WAITING com `wait_source` definido;
 - READY com `ready_marker` válido e correspondente à fronteira pendente;
 - FAILED com diagnóstico de falha preservado;
@@ -77,6 +78,8 @@ O revisor independente deve:
 4. Como validar que READY aponta para o próximo marcador ainda não realizado?
 5. Quais testes negativos cobrem estados forjados com checksum SHA-256 recalculado?
 6. O conjunto de validações é suficiente para capture e restore, sem confundir integridade de bytes com validade semântica?
+
+**Evidência:** CI #11490 e #11491 SUCCESS; R3 410/410 Linux e 410/410 Windows; R2 independente e R2 Python Windows SUCCESS; corpora canônico/replayável/W05 byte-idênticos. Para cada estado inválido, `capture()` retorna `INVALID_INPUT`; um envelope canônico forjado com SHA-256 recalculado é rejeitado por `restore()` como incompatível, preservando o estado ativo e deixando `restored_state` ausente. A correção permanece candidate-local; não prova snapshot integral SMS nem equivalência completa com R2.
 
 **Limite:** snapshot W09 é candidate-local, não snapshot de máquina SMS. Não exigir que este protótipo serialize CPU/IRQ/VDP/PSG que não fazem parte dos estados P-D/P-E.
 
@@ -105,9 +108,9 @@ O parecer independente deve declarar explicitamente:
 R4 só pode ser fechado após a revisão independente formal, tratamento dos blockers e registro de decisão para cada finding P1. R5 continua bloqueado até closeout R4 aprovado. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
 
 
-## 6. Vetores de reprodução adversarial (preparação; não executados nesta atualização)
+## 6. Vetores de reprodução adversarial e resultados observados
 
-Os vetores abaixo tornam os findings R4-010/R4-011 discriminantes. São instruções para o revisor reproduzir no SHA da seção 1; não são resultados de execução nem uma decisão normativa. O código R2 deve permanecer imutável.
+Os vetores abaixo foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
 
 ### 6.1 R4-010 — COMMIT, flag `irreversible` e cancelamento
 
@@ -143,6 +146,21 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 
 **Classificação:** separar invariantes diretamente exigidos por R1 §§7.2–7.4 dos invariantes adicionais de representação do protótipo. Se R1 não determinar uma condição, registrar como decisão de modelo/UNKNOWN, não como violação normativa.
 
-### 6.3 Resultado esperado do relatório independente
+### 6.3 Resultados observados e classificação
 
-Para cada vetor, registrar: SHA exato, comando/teste, resultado observado, resultado esperado segundo R1 ou segundo decisão de modelo explicitamente identificada, código de retorno, mutação (ou ausência dela) e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN. Nenhum vetor deve ser descrito como executado até haver log reproduzível anexado ao parecer.
+**R4-010 — CI #11490/#11491:**
+- T1: COMMIT false é aceito pelo descritor — FACT.
+- T2: após `commit_effect`, `cancel` retorna `LateInput`; o livro/ledger não é mutado — FACT.
+- T3: SAMPLE false é amostrado e o cancelamento retorna OK; o resultado amostrado permanece no ledger — FACT.
+- T4: SAMPLE true é amostrado e o cancelamento retorna `LateInput`, sem mutação — FACT.
+- T5: COMMIT true é comprometido e o cancelamento retorna `LateInput`, sem mutação — FACT.
+- R2 e P-A também bloqueiam cancelamento após qualquer commit registrado. A flag é consultada para amostras, mas não para commits — FACT de implementação compartilhada.
+- Interpretação normativa sobre COMMIT false e alcance da flag — UNKNOWN; permanece R4-010/P1 OPEN.
+
+**R4-011 — CI #11490/#11491:**
+- S1–S7 foram executados como testes negativos. Capture rejeita os estados incoerentes; restore rejeita payload canônico com SHA-256 recalculado e preserva o estado ativo — FACT de implementação/teste.
+- A correspondência exata de cada invariante com R1 §§7.2–7.4 e a ausência de falsos positivos permanecem sujeitas à revisão independente.
+
+**Reprodutibilidade:** CI #11490 SUCCESS no SHA `74773e797dc066c6eaaca11d78800aca7930c5d5`; CI #11491 SUCCESS no SHA `191581e1fd2d217112d509134d7a69bb7ea948bd`. PR #1303 integrou a correção no merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`; PR #1304 sincronizou a documentação no merge `d0281a1368b87ea3b603db1049908b7ad3355206`.
+
+O parecer independente ainda deve registrar SHA efetivamente revisado, comandos/testes reproduzidos, resultados, mutações, limitações e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN.
