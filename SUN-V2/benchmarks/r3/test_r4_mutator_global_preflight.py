@@ -44,7 +44,7 @@ class R4MutatorGlobalPreflightTests(unittest.TestCase):
     def test_public_mutator_global_book_preflight_matrix(self):
         """Distinguish preflight rejection from target-local mutation."""
         sample = TxMarker("sample", MarkerKind.SAMPLE, Fraction(0))
-        commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(0), True)
+        commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(0))
 
         scenarios = (
             ("submit", lambda: (
