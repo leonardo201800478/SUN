@@ -37,7 +37,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
-| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **CORRIGIDO NO PROTÓTIPO R3 — REVISÃO INDEPENDENTE PENDENTE** | `_validate_book()` agora valida coerência cruzada de `TxState` e ledgers antes de capture/restore: WAITING exige fonte, READY exige a próxima fronteira pendente no instante correto, FAILED exige diagnóstico, COMPLETED exige marcadores/duração/TW completos, CREATED não pode conter progresso/efeitos e CANCELLED não pode conter efeito irreversível. Testes negativos exercitam capture e restore com envelope canônico e digest válido, verificando rejeição e preservação do estado ativo. CI #11490 SUCCESS em Linux/Windows (R3 410/410 por plataforma). A correção é limitada ao protótipo descartável; não prova snapshot integral de máquina SMS nem equivalência integral com R2. |
+| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **PARCIALMENTE CORRIGIDO — RESÍDUO S10 OPEN; REVISÃO INDEPENDENTE PENDENTE** | PR #1303 corrigiu invariantes cruzadas de `TxState` e ledgers (WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED) no protótipo descartável. A reprodução posterior S10, registrada na PR #1306 e CI #46282428349 (417/417 R3 Linux/Windows), demonstrou uma insuficiência residual: `_validate_book()` não rejeita ledger fora da sequência obrigatória; `recover()` não valida o livro antes de FAILED → IN_PROGRESS; `reach_next_marker()` pode reduzir `progress_common`. P-D, P-E e recovery direto aceitam o estado inválido. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. R4-011 permanece P1/OPEN até disposição formal, correção autorizada e revisão independente. Nenhuma evidência de hardware SMS é alegada. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -69,6 +69,21 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 3. Depois da decisão, alinhar validação e testes de R3 sem inventar semântica de hardware.
 4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão/revisão independente.
 
+
+### 2.5 R4-011 — insuficiência residual S10 (2026-11-29)
+
+A reprodução ampliada da PR #1306 (HEAD `e92ee69def4177e5f9e5786c9d5a539227883948`, CI #46282428349 SUCCESS) encontrou uma lacuna que não era coberta pela correção da PR #1303:
+
+- `_validate_book()` não valida a ordem dos efeitos aplicados em relação aos predecessores obrigatórios nem rejeita primeiro marco pendente anterior a `progress_common`.
+- `recover()` não executa a validação completa do TransactionBook antes de FAILED → IN_PROGRESS.
+- `reach_next_marker()` pode selecionar um marco pendente atrás do progresso salvo e reduzi-lo.
+- O mesmo ledger inválido é aceito pelos caminhos P-D e P-E de capture/restore e por recovery direto.
+
+Reprodução: cronograma `SAMPLE@1 → COMMIT@2`, ledger com COMMIT aplicado e SAMPLE pendente, `progress_common=2`. Capture/restore e recovery aceitam o estado; retomada seleciona SAMPLE@1 e grava progresso 1.
+
+A violação é candidate-local e confronta R1 §§7.3, 7.4, 7.6 e 16.7.2/4/7. A simultaneidade sem relação causal/fase explícita permanece UNKNOWN; não inferir precedência pela posição no tuple/lista.
+
+**Disposição atual:** R4-011 permanece P1/OPEN como insuficiência residual S10. A auditoria completa, matriz de 17 testes e correção mínima proposta estão em [R4_011_S10_RESIDUAL_AUDIT.md](R4_011_S10_RESIDUAL_AUDIT.md). Não alterar R1/R2 nem protótipos antes da disposição formal de R4; não há autorização para código de produção antes de R5.
 
 ### 2.4 R4-011 — invariantes cruzadas do TransactionBook
 
@@ -150,7 +165,7 @@ R4 só pode ser aprovado quando:
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
 - R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
-- R4-011 foi corrigido no protótipo descartável R3 (PR #1303, CI #11481 SUCCESS); permanece sujeito à revisão independente e limitado ao escopo candidate-local.
+- R4-011 teve correção parcial de invariantes cruzadas no protótipo descartável R3 (PR #1303), mas a reprodução posterior S10 demonstrou insuficiência residual P1/OPEN em ledger ordering, recovery e monotonicidade do progresso; ver `R4_011_S10_RESIDUAL_AUDIT.md`. A correção residual não está autorizada até disposição formal de R4.
 - R4-001 continua BLOCKER até revisão independente formal.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
