@@ -201,7 +201,7 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         )
 
     def test_commit_effect_rejections_preserve_book(self):
-        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True)
+        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1))
         tx = Transaction(
             make_spec("ready", markers=(marker,)),
             state=TxState.READY,
