@@ -185,13 +185,22 @@ R1 não define nominalmente o campo Python `TxMarker.irreversible` nem afirma li
 | Retry do mesmo SAMPLE | retorna o valor previamente amostrado sem nova amostragem | FACT de implementação |
 | Falha parcial/recovery | ledger aplicado é preservado; recovery é explícito e a retomada usa marcadores pendentes | FACT de implementação nos testes pertinentes |
 
-PR #1313:
+Testes R3 originais em `SUN-V2/benchmarks/r3/test_r4_adversarial_characterization.py`:
+
+- `test_commit_false_is_accepted_but_commit_effect_blocks_cancel`.
+- `test_commit_true_blocks_cancel`.
+- `test_sample_irreversible_flag_changes_cancel_result`.
+- CI #11490 e #11491: R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS. Os jobs de runtime/hardware não aplicáveis foram SKIPPED.
+
+Complemento diferencial PR #1313, arquivo `test_p_a_transactions.py`:
 
 - Teste: `test_commit_irreversible_flag_does_not_change_cancel_after_commit`.
 - SHA: `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`.
 - CI #46281476530: SUCCESS.
 - R3: 411/411 Linux e Windows; R2: 256/256 Linux e Windows; corpora equivalentes; Rust quality/unit regression SUCCESS.
 - Hardware/runtime e frame pacing: SKIPPED.
+
+O cancelamento de COMMIT false/true antes da aplicação foi confirmado por inspeção do fluxo de `cancel()` (nenhum commit registrado e nenhuma amostra irreversível); não foi localizado um teste discriminante separado que isole esse instante pré-aplicação.
 
 O diferencial R2/R3 não resolve a ambiguidade porque os dois modelos compartilham a mesma interpretação operacional.
 
@@ -236,7 +245,7 @@ Testes PR #1324:
 - `test_cancelled_with_residual_ready_marker_is_rejected`
 - `test_cancelled_with_residual_wait_source_is_rejected`
 
-O validador R3 rejeita CANCELLED com `ready_marker` ou `wait_source` residual. Isso é FACT de implementação/teste.
+O validador R3 rejeita CANCELLED com `ready_marker` ou `wait_source` residual. Isso é FACT de implementação/teste. Os dois testes chamam `_validate_book()` diretamente; não demonstram, por si sós, capture/restore público de um estado S8 forjado.
 
 R1 §§7.2 e 7.4 definem CANCELLED como terminal e proíbem reativar a transação/generation. Não especificam nominalmente esses dois campos internos do protótipo nem dizem expressamente que devem ser zerados.
 
@@ -249,7 +258,7 @@ Testes PR #1324:
 - `test_nonterminal_failure_diagnostic_is_currently_accepted`
 - `test_recovery_preserves_historical_failure_diagnostic`
 
-O validador aceita `failure` residual em IN_PROGRESS e recovery FAILED → IN_PROGRESS preserva o diagnóstico. Isso é FACT de implementação/teste.
+O validador aceita `failure` residual em IN_PROGRESS e recovery FAILED → IN_PROGRESS preserva o diagnóstico. Isso é FACT de implementação/teste. O teste de aceitação chama `_validate_book()` diretamente; o teste de retenção executa `recover()` diretamente. Eles não estabelecem, por si sós, o comportamento de snapshot/restore para todas as combinações S9.
 
 R1 §7.4 exige preservar erro/motivo em snapshot de Falha e recuperar explicitamente somente marcos pendentes. Não exige expressamente limpar o diagnóstico após recovery, nem define se o campo representa erro ativo ou histórico.
 
