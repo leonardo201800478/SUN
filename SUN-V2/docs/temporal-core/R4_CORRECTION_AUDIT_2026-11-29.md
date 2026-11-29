@@ -132,6 +132,43 @@ PR #1326:
 
 A evidência cobre os caminhos negativos explicitamente exercitados. Não prova todas as combinações de argumentos/estados e não equivale a prova formal geral.
 
+### 4.2 Helpers privados e relações de chamada
+
+Inventário de funções top-level em r3_transaction_core.py (blob c6032a51e4d6c14340bc108bd16d66e8179ad064):
+
+| Helper privado | Responsabilidade | Relação com mutadores |
+|---|---|---|
+| _exact | Aceita int/Fraction exatos; rejeita float e bool | Usado por _validate_spec, _validate_book, reach_next_marker e consumo de duração |
+| _validate_spec | Valida tipo do descritor, identidade, payload, geração, tempos, budgets e coleção/ordem dos marcadores | Chamado por submit e por _validate_book |
+| _validate_book | Valida TransactionBook, unicidade, descritores, ledgers, lifecycle, prefixo causal e monotonicidade | Chamado por submit, reach_next_marker, recover e capture/restore via r3_candidate_snapshots |
+| _find | Busca transação pela identidade estável | Usado pelos mutadores que operam sobre transação existente |
+| _store | Cria novo TransactionBook substituindo somente a transação-alvo | Caminhos positivos que alteram uma transação; preserva os demais registros |
+| _result | Constrói TxResult imutável | Todos os mutadores e caminhos de rejeição |
+| _completed_markers | União de IDs SAMPLE e COMMIT já aplicados | Usado por complete; a validação do livro constrói conjunto equivalente para invariantes |
+
+Não há outros helpers top-level além desses e dos 13 mutadores. Tipos/classes auxiliares são TxState, TxCode, MarkerKind, TxMarker, TxSpec, Transaction, TransactionBook e TxResult.
+
+A relação de preflight global é deliberadamente assimétrica:
+- submit chama _validate_book antes de _validate_spec;
+- reach_next_marker chama _validate_book antes de procurar/alcançar a fronteira;
+- recover chama _validate_book antes da transição FAILED → IN_PROGRESS;
+- capture/restore usam a validação do livro no módulo de snapshots;
+- os outros dez mutadores fazem lookup e validações locais, sem _validate_book universal.
+
+Essa assimetria é FACT de implementação; não é, por si só, requisito de R1.
+
+### 4.3 Independência das fixtures e duplicação
+
+Inspeção de test_r4_mutator_failure_atomicity.py:
+- 13 métodos de teste distintos, um para cada mutador público; nenhum nome de teste duplicado.
+- Não existe setUp compartilhado nem fixture global de TransactionBook.
+- Cada método constrói seus próprios objetos Transaction/TransactionBook localmente.
+- Alguns métodos agrupam mais de um caminho negativo dentro do mesmo teste (por exemplo submit, start, release_waiting, sample_marker, consume_tw, cancel e fail). Em alguns desses casos o segundo caminho reutiliza o mesmo livro após a primeira rejeição; o helper verifica identidade e igualdade integral após cada chamada, portanto o estado não foi alterado entre os cenários.
+- Os testes não são 13 processos isolados nem uma prova combinatória completa; são 13 métodos separados com cenários negativos selecionados.
+- Não foi identificada duplicação literal de métodos de teste. Há sobreposição intencional entre a atomicidade por mutador (#1326) e caracterizações específicas de invariantes (#1324/#1322), mas elas verificam propriedades diferentes.
+
+**Limite importante:** a evidência de identidade é sobre o objeto TransactionBook retornado (result.book is before), além de igualdade integral (result.book == before). O helper não afirma identidade de cada objeto Transaction interno em todos os caminhos.
+
 ## 5. Preflight global — matriz independente da atomicidade
 
 Teste: `test_public_mutator_global_book_preflight_matrix` em `test_r4_mutator_global_preflight.py`.
