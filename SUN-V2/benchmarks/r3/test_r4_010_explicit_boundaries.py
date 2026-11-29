@@ -1,0 +1,118 @@
+"""R4-010 explicit irreversibility-boundary tests for the disposable R3 model."""
+from __future__ import annotations
+
+import unittest
+from fractions import Fraction
+
+from p_d_discrete_agenda import AgendaState
+from r3_candidate_snapshots import SnapshotCode, capture, restore
+from r3_transaction_core import (
+    IrreversibilityBoundary,
+    MarkerKind,
+    TransactionBook,
+    TxCode,
+    TxMarker,
+    TxSpec,
+    TxState,
+    apply_irreversibility_boundary,
+    cancel,
+    commit_effect,
+    reach_next_marker,
+    start,
+    submit,
+)
+
+
+def spec(identity="tx-boundary", *, later_marker=False):
+    markers = (TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),)
+    if later_marker:
+        markers += (TxMarker("later", MarkerKind.SAMPLE, Fraction(2)),)
+    return TxSpec(
+        identity, 0, "cpu", "vdp", "write", "SMS-NTSC", "payload",
+        Fraction(0), Fraction(0), Fraction(3), 0, 0, markers,
+        (IrreversibilityBoundary("boundary", "effect", Fraction(2)),),
+    )
+
+
+def committed_book(descriptor=None):
+    descriptor = descriptor or spec()
+    admitted = submit(TransactionBook(), descriptor)
+    started = start(admitted.book, descriptor.identity)
+    reached = reach_next_marker(started.book, descriptor.identity, Fraction(1))
+    return commit_effect(reached.book, descriptor.identity, "effect").book
+
+
+class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
+    def test_applied_effect_remains_cancellable_before_boundary(self):
+        book = committed_book()
+        result = cancel(book, "tx-boundary")
+        self.assertEqual(result.code, TxCode.OK)
+        self.assertEqual(result.transaction.state, TxState.CANCELLED)
+        self.assertEqual(result.transaction.committed, ("effect",))
+        self.assertEqual(result.transaction.applied_irreversibility_boundaries, ())
+
+    def test_boundary_is_separate_exact_ledger_and_blocks_cancel(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        self.assertEqual(applied.code, TxCode.OK)
+        self.assertEqual(applied.transaction.committed, ("effect",))
+        self.assertEqual(
+            applied.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+        retried = apply_irreversibility_boundary(
+            applied.book, "tx-boundary", "boundary", Fraction(2)
+        )
+        self.assertEqual(retried.code, TxCode.OK)
+        self.assertEqual(retried.book, applied.book)
+        cancelled = cancel(applied.book, "tx-boundary")
+        self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
+        self.assertIs(cancelled.book, applied.book)
+
+    def test_boundary_cannot_precede_effect_or_be_unknown(self):
+        book = committed_book()
+        early = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(3, 2)
+        )
+        unknown = apply_irreversibility_boundary(
+            book, "tx-boundary", "missing", Fraction(2)
+        )
+        self.assertEqual(early.code, TxCode.BLOCKED)
+        self.assertEqual(unknown.code, TxCode.INVALID_INPUT)
+        self.assertIs(early.book, book)
+        self.assertIs(unknown.book, book)
+
+    def test_pending_marker_at_boundary_blocks_without_insertion_precedence(self):
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+        blocked = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIn("pending marker", blocked.detail)
+        self.assertIs(blocked.book, book)
+
+    def test_snapshot_roundtrip_preserves_applied_boundary(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        state = AgendaState(transactions=applied.book)
+        captured = capture(
+            "P-D", state, profile="SMS-NTSC",
+            model_version="P-D-R3-W09-1", input_cursor=1,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            AgendaState(), captured.artifact,
+            expected_candidate="P-D", expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state, state)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
