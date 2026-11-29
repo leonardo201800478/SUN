@@ -243,7 +243,7 @@ def _validate_book(book: object) -> str | None:
             or any(identity not in boundary_by_id for identity in applied_ids)
             or any(
                 boundary_by_id[identity].effect_marker_identity not in completed
-                or applied_at < boundary_by_id[identity].at_common
+                or applied_at != boundary_by_id[identity].at_common
                 or applied_at > tx.progress_common
                 or any(
                     marker.identity not in completed and marker.at_common <= applied_at
@@ -503,8 +503,10 @@ def apply_irreversibility_boundary(
         return _result(TxCode.INVALID_INPUT, book, tx, detail="boundary retry changed application time")
     if tx.state is not TxState.IN_PROGRESS:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="boundary requires InProgress")
-    if at_common < tx.progress_common or at_common < boundary.at_common:
-        return _result(TxCode.BLOCKED, book, tx, detail="irreversibility boundary not reached")
+    if at_common != boundary.at_common:
+        return _result(TxCode.BLOCKED, book, tx, detail="irreversibility boundary must be applied at its declared instant")
+    if at_common < tx.progress_common:
+        return _result(TxCode.BLOCKED, book, tx, detail="irreversibility boundary is behind transaction progress")
     completed = _completed_markers(tx)
     if boundary.effect_marker_identity not in completed:
         return _result(TxCode.BLOCKED, book, tx, detail="target effect has not been applied")
