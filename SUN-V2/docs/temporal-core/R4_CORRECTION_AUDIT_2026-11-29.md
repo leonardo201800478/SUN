@@ -269,7 +269,7 @@ Testes PR #1324:
 - `test_cancelled_with_residual_ready_marker_is_rejected`
 - `test_cancelled_with_residual_wait_source_is_rejected`
 
-A PR [#1334](https://github.com/leonardo201800478/SUN/pull/1334) acrescenta testes de capture/restore para os dois resíduos usando envelope canônico com checksum válido. No momento desta atualização, CI #11591 / run `46301909196` ainda está em execução; não contabilizar como PASS até o resultado final.
+A PR [#1334](https://github.com/leonardo201800478/SUN/pull/1334) acrescenta testes de capture/restore para os dois resíduos usando envelope canônico com checksum válido. CI #11591 / run `46301909196`, SHA `65827fb2cb417cdcc896f4f0fa53c2f07aa54928`: R2 independente Linux 256/256 PASS; R2 Python Windows 256/256 PASS; R3 Linux 444/444 PASS; R3 Windows 444/444 PASS; corpora canônico/replayável/W05 byte-identical PASS; Rust quality/unit regression PASS. Jobs de hardware/runtime SKIPPED. Isso amplia a evidência de snapshot candidate-local, mas não decide a exigência normativa de R1 para os campos internos.
 
 O validador R3 rejeita CANCELLED com `ready_marker` ou `wait_source` residual. Isso é FACT de implementação/teste. Os dois testes chamam `_validate_book()` diretamente; não demonstram, por si sós, capture/restore público de um estado S8 forjado.
 
@@ -360,6 +360,8 @@ Isso não prova que a ordem de execução dos efeitos simultâneos seja independ
 | PR #1326 / atomicidade | `d1bb472089a1bec89ccea83dabb82239c19ed6ca` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Caminhos negativos exercitados, não exaustividade |
 | PR #1328 / snapshots | `8d557133413776f0ceb2706943b9a94e35ee1b71` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Snapshot parcial candidate-local |
 | PR #1331 / dossiê | `90a631fe244e104adeeab3811b6bb36c3d2990ed` | Documentation patch hygiene, impact classification e Rust quality PASS | R2/R3, Rust workspace e hardware/runtime SKIPPED |
+| PR #1333 / ordem COMMIT→SAMPLE | `069ff9e9004d7b90b48009ea735fe60bf0c4bb9f` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
+| PR #1334 / S8 capture/restore | `65827fb2cb417cdcc896f4f0fa53c2f07aa54928` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 
 **Regra de SHA:** os PASS de PRs anteriores pertencem aos SHAs de teste indicados. Não são transferidos como PASS para `90a631f`. No SHA atual `90a631f`, o workflow do dossiê executou checks documentais e o status obrigatório Rust quality; R2/R3 e hardware foram SKIPPED. O status agregado Rust não prova execução CHRONOS.
 
