@@ -20,6 +20,12 @@ from itertools import combinations
 
 import p_a_transactions as p_a_tx
 import r3_transaction_core as r3_tx
+import r3_candidate_snapshots as r3_snapshots
+import r3_resource_ledger as r3_resource
+
+REFERENCE_PATH = Path(__file__).resolve().parents[2] / "verification" / "r2_reference"
+sys.path.insert(0, str(REFERENCE_PATH))
+import resource_reference as r2_resource
 from pathlib import Path
 
 from benchmark_statistics import (
@@ -560,6 +566,253 @@ def run_w08_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict:
     }
 
 
+
+def _canonical_resource_ledger(ledger):
+    """Normalize the independent R2 and R3 resource ledger records."""
+    return tuple(
+        getattr(ledger, name) for name in ledger.__dataclass_fields__
+    )
+
+
+def _run_resource_ledger(module):
+    """Run the comparable standalone reserve/commit/fail/recover ledger path."""
+    ledger = module.ResourceLedger(8)
+    trace = []
+    operations = (
+        (module.reserve, ("bench-resource", 4, ("effect-a", "effect-b", "effect-c"))),
+        (module.commit_effect, ("effect-a",)),
+        (module.fail, ("synthetic failure",)),
+        (module.recover, ()),
+    )
+    for operation, args in operations:
+        result = operation(ledger, *args)
+        if result.code.value != "Ok":
+            raise RuntimeError(
+                f"W08 resource ledger failed: {result.code.value} {result.detail}"
+            )
+        ledger = result.ledger
+        trace.append((result.code.value, _canonical_resource_ledger(ledger)))
+    return tuple(trace)
+
+
+def run_w08_resource_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict:
+    """Compare the R3 abstract resource ledger against its independent R2 oracle."""
+    r2_operation = lambda: _run_resource_ledger(r2_resource)
+    r3_operation = lambda: _run_resource_ledger(r3_resource)
+    expected = r2_operation()
+    if r3_operation() != expected:
+        raise RuntimeError("W08 R3/R2 ResourceLedger outputs differ")
+    for _ in range(warmup):
+        if r2_operation() != expected or r3_operation() != expected:
+            raise RuntimeError("W08 ResourceLedger warm-up output mismatch")
+
+    operations = {"r2": r2_operation, "r3": r3_operation}
+    samples = {f"{name}_wall_ns": [] for name in operations}
+    cpu_samples = {f"{name}_cpu_ns": [] for name in operations}
+    ordered = tuple(operations.items())
+    for index in range(repeats):
+        sequence = ordered if index % 2 == 0 else tuple(reversed(ordered))
+        for name, operation in sequence:
+            wall, cpu, output = _measure(operation, cpu_enabled)
+            if output != expected:
+                raise RuntimeError(f"{name} ResourceLedger output changed during timed sample")
+            samples[f"{name}_wall_ns"].append(wall)
+            if cpu_enabled:
+                cpu_samples[f"{name}_cpu_ns"].append(cpu)
+    peaks = {
+        name: _allocation_probe(operation, expected)
+        for name, operation in operations.items()
+    }
+    return {
+        "family": "W08 standalone ResourceLedger vs R2",
+        "comparison_scope": "abstract reserve, commit, fail and recover operations; transaction/resource bridge composition and IncomparableRecovery are excluded",
+        "sample_count": repeats,
+        **{
+            name: {
+                "samples_wall_ns": samples[f"{name}_wall_ns"],
+                "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
+                "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
+                "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
+                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+            }
+            for name in operations
+        },
+        "operation_count": len(expected),
+        "output_digest": repr(expected),
+        "equivalent_output": True,
+    }
+
+
+def _w09_snapshot_operation(candidate, state, event, apply_operation):
+    """Build capture, restore and one-event replay callables for one candidate."""
+    profile = "SMS-NTSC"
+    version = "r3-candidate-snapshot-v1"
+    cursor = 10
+    captured = r3_snapshots.capture(
+        candidate, state, profile=profile, model_version=version,
+        input_cursor=cursor,
+    )
+    if captured.code is not r3_snapshots.SnapshotCode.OK or captured.artifact is None:
+        raise RuntimeError(f"{candidate} W09 capture failed: {captured.detail}")
+    artifact = captured.artifact
+
+    def capture_operation():
+        result = r3_snapshots.capture(
+            candidate, state, profile=profile, model_version=version,
+            input_cursor=cursor,
+        )
+        if result.code is not r3_snapshots.SnapshotCode.OK or result.artifact is None:
+            raise RuntimeError(f"{candidate} W09 capture failed: {result.detail}")
+        return result.artifact.payload, result.artifact.digest
+
+    def restore_operation():
+        result = r3_snapshots.restore(
+            state, artifact, expected_candidate=candidate,
+            expected_profile=profile, expected_version=version,
+        )
+        if result.code is not r3_snapshots.SnapshotCode.OK:
+            raise RuntimeError(f"{candidate} W09 restore failed: {result.detail}")
+        return result.restored_state
+
+    def replay_operation():
+        result = r3_snapshots.replay_from_snapshot(
+            artifact, (event,), expected_candidate=candidate,
+            expected_profile=profile, expected_version=version,
+            apply=apply_operation,
+        )
+        if result.code is not r3_snapshots.SnapshotCode.OK:
+            raise RuntimeError(f"{candidate} W09 replay failed: {result.detail}")
+        return result.state, result.input_cursor
+
+    return capture_operation, restore_operation, replay_operation
+
+
+def run_w09_candidate_point(
+    candidate: str, state, event, apply_operation,
+    warmup: int, repeats: int, cpu_enabled: bool,
+) -> dict:
+    """Measure candidate-local snapshot/restore/replay without cross-model claims."""
+    capture_operation, restore_operation, replay_operation = _w09_snapshot_operation(
+        candidate, state, event, apply_operation
+    )
+    operations = {
+        "capture": capture_operation,
+        "restore": restore_operation,
+        "replay": replay_operation,
+    }
+    expected = {name: operation() for name, operation in operations.items()}
+    if expected["restore"] != state:
+        raise RuntimeError(f"{candidate} W09 snapshot round-trip changed candidate state")
+    for _ in range(warmup):
+        for name, operation in operations.items():
+            if operation() != expected[name]:
+                raise RuntimeError(f"{candidate} W09 {name} warm-up output mismatch")
+
+    samples = {f"{name}_wall_ns": [] for name in operations}
+    cpu_samples = {f"{name}_cpu_ns": [] for name in operations}
+    for index in range(repeats):
+        ordered = tuple(operations.items())
+        shift = index % len(ordered)
+        for name, operation in ordered[shift:] + ordered[:shift]:
+            wall, cpu, output = _measure(operation, cpu_enabled)
+            if output != expected[name]:
+                raise RuntimeError(f"{candidate} W09 {name} output changed during timed sample")
+            samples[f"{name}_wall_ns"].append(wall)
+            if cpu_enabled:
+                cpu_samples[f"{name}_cpu_ns"].append(cpu)
+
+    peaks = {
+        name: _allocation_probe(operation, expected[name])
+        for name, operation in operations.items()
+    }
+    return {
+        "family": "W09 candidate-local snapshot/restore/replay",
+        "candidate": candidate,
+        "comparison_scope": "within-candidate integrity, round-trip and one accepted replay event only; no P-D/P-E cross-candidate or full R2 machine equivalence claim",
+        "cross_candidate_comparable": False,
+        "sample_count": repeats,
+        **{
+            name: {
+                "samples_wall_ns": samples[f"{name}_wall_ns"],
+                "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
+                "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
+                "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
+                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+            }
+            for name in operations
+        },
+        "replay_events": 1,
+        "deterministic_within_candidate": True,
+        "output_digest": repr(expected),
+    }
+
+
+def run_w09_points(warmup: int, repeats: int, cpu_enabled: bool) -> list[dict]:
+    """Build representative P-D/P-E candidate fixtures and measure W09 locally."""
+    _, _, pd_state, pd_target = _build_deadline_pair(4, 32, "dense")
+    pd_event = r3_snapshots.make_replay_event(
+        11, "publish", {
+            "identity": "w09-replay-pd",
+            "generation": 0,
+            "owner": "cpu",
+            "at_numerator": int((pd_target + 1).numerator),
+            "at_denominator": int((pd_target + 1).denominator),
+            "effect_id": "w09-replay-effect",
+        },
+    )
+
+    def apply_pd(state, operation, arguments):
+        if operation != "publish":
+            raise ValueError("unsupported P-D replay operation")
+        result = p_d_publish(
+            state,
+            identity=arguments["identity"],
+            generation=arguments["generation"],
+            owner=arguments["owner"],
+            at_common=Fraction(
+                arguments["at_numerator"], arguments["at_denominator"]
+            ),
+            effect_id=arguments["effect_id"],
+        )
+        if result.code is not AgendaCode.ACCEPTED:
+            raise RuntimeError(f"P-D replay publish failed: {result.code.value}")
+        return result.state
+
+    _, pe_state, requested, pe_target = _build_causal_pair(
+        4, 8, "frequent_observation"
+    )
+    pe_event = r3_snapshots.make_replay_event(
+        11, "synchronize", {
+            "requested_domains": list(requested),
+            "target_numerator": int((pe_target + 1).numerator),
+            "target_denominator": int((pe_target + 1).denominator),
+        },
+    )
+
+    def apply_pe(state, operation, arguments):
+        if operation != "synchronize":
+            raise ValueError("unsupported P-E replay operation")
+        result = p_e_synchronize(
+            state,
+            requested_domains=tuple(arguments["requested_domains"]),
+            target_common=Fraction(
+                arguments["target_numerator"], arguments["target_denominator"]
+            ),
+        )
+        if result.code.value not in {"Reached", "StoppedAt"}:
+            raise RuntimeError(f"P-E replay synchronize failed: {result.code.value}")
+        return result.state
+
+    return [
+        run_w09_candidate_point(
+            "P-D", pd_state, pd_event, apply_pd, warmup, repeats, cpu_enabled
+        ),
+        run_w09_candidate_point(
+            "P-E", pe_state, pe_event, apply_pe, warmup, repeats, cpu_enabled
+        ),
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--domains", default="1,4,16")
@@ -605,6 +858,8 @@ def main() -> int:
             ))
 
     points.append(run_w08_point(args.warmup, args.repeats, cpu_enabled))
+    points.append(run_w08_resource_point(args.warmup, args.repeats, cpu_enabled))
+    points.extend(run_w09_points(args.warmup, args.repeats, cpu_enabled))
 
     report = {
         "schema": "sun.chronos.r3.pd-pe-paired-benchmark.v1",
@@ -628,8 +883,8 @@ def main() -> int:
             "synthetic Python measurements only; not native Rust runtime or SMS hardware",
             "P-D currently measures W01/W02 heap claim order, not cancellation admission/arbitration or full watermark participant contracts",
             "P-E currently measures W03/W04 causal closure; W06/W07 are conformance tests, not timing benchmarks",
-            "W08 timing covers the shared TransactionBook lifecycle only; the separate ResourceLedger bridge capacity/recovery path is not included and IncomparableRecovery is excluded",
-            "W09 candidate-local snapshot/restore/replay is implemented and integrity-tested, but is not yet timed here; partial projection does not establish equivalence to the full R2 machine snapshot/replay model",
+            "W08 timing covers shared TransactionBook lifecycle and standalone abstract ResourceLedger operations; the transaction/resource bridge composition and IncomparableRecovery are excluded",
+            "W09 capture/restore/replay timings are candidate-local diagnostics; partial projection does not establish equivalence between P-D, P-E or the full R2 machine snapshot/replay model",
             "wall-time is comparable only within the same runner and execution; coarse Windows CPU clock is not measured",
         ],
     }
@@ -641,6 +896,7 @@ def main() -> int:
         "p_d_points": sum(item["family"].startswith("P-D") for item in points),
         "p_e_points": sum(item["family"].startswith("P-E") for item in points),
         "w08_points": sum(item["family"].startswith("W08") for item in points),
+        "w09_points": sum(item["family"].startswith("W09") for item in points),
         "cpu_time_status": report["cpu_time_status"],
         "output": str(args.output),
     }, sort_keys=True))
