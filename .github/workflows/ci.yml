@@ -1161,6 +1161,21 @@ jobs:
           PYTHONHASHSEED: "0"
         run: |
           python emit_p_a_trace_corpus.py --output "$RUNNER_TEMP/r3-p-a-trace-linux.json" --replayable-output "$RUNNER_TEMP/r3-p-a-replayable-linux.json"
+      - name: Emit W05 watermark crosswalk corpus
+        working-directory: SUN-V2/benchmarks/r3
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONHASHSEED: "0"
+        run: |
+          python emit_w05_crosswalk_corpus.py --output "$RUNNER_TEMP/r3-w05-crosswalk-linux.json"
+      - name: Upload W05 watermark crosswalk corpus
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronos-r3-w05-crosswalk-linux-${{ github.run_id }}
+          path: ${{ runner.temp }}/r3-w05-crosswalk-linux.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload canonical P-A trace corpus
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1337,6 +1352,24 @@ jobs:
         run: |
           python emit_p_a_trace_corpus.py --output "$env:R3_TRACE_RESULT_PATH" --replayable-output "$env:R3_REPLAYABLE_RESULT_PATH"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Emit W05 watermark crosswalk corpus
+        working-directory: SUN-V2/benchmarks/r3
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONHASHSEED: "0"
+          R3_W05_RESULT_PATH: ${{ runner.temp }}/r3-w05-crosswalk-windows.json
+        shell: pwsh
+        run: |
+          python emit_w05_crosswalk_corpus.py --output "$env:R3_W05_RESULT_PATH"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload W05 watermark crosswalk corpus
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronos-r3-w05-crosswalk-windows-${{ github.run_id }}
+          path: ${{ runner.temp }}/r3-w05-crosswalk-windows.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload canonical P-A trace corpus
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1499,7 +1532,7 @@ jobs:
           retention-days: 30
 
   r3-corpus-equivalence:
-    name: CHRONOS R3 canonical and replayable corpus Linux/Windows equivalence
+    name: CHRONOS R3 canonical, replayable and W05 corpus Linux/Windows equivalence
     needs:
       - changes
       - r3-prototype-tests
@@ -1538,6 +1571,34 @@ jobs:
             exit 1
           }
           echo "PASS: canonical R3 corpus is byte-identical across platforms."
+
+      - name: Download Linux W05 crosswalk corpus
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: chronos-r3-w05-crosswalk-linux-${{ github.run_id }}
+          path: ${{ runner.temp }}/r3-corpus/w05-linux
+      - name: Download Windows W05 crosswalk corpus
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: chronos-r3-w05-crosswalk-windows-${{ github.run_id }}
+          path: ${{ runner.temp }}/r3-corpus/w05-windows
+      - name: Require byte-identical W05 crosswalk corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          linux_file="${{ runner.temp }}/r3-corpus/w05-linux/r3-w05-crosswalk-linux.json"
+          windows_file="${{ runner.temp }}/r3-corpus/w05-windows/r3-w05-crosswalk-windows.json"
+          test -s "$linux_file"
+          test -s "$windows_file"
+          linux_sha="$(sha256sum "$linux_file" | cut -d ' ' -f 1)"
+          windows_sha="$(sha256sum "$windows_file" | cut -d ' ' -f 1)"
+          printf 'W05 Linux SHA-256: %s\nW05 Windows SHA-256: %s\n' "$linux_sha" "$windows_sha"
+          cmp --silent "$linux_file" "$windows_file" || {
+            echo "W05 crosswalk corpus differs between Linux and Windows."
+            diff -u "$linux_file" "$windows_file" || true
+            exit 1
+          }
+          echo "PASS: W05 crosswalk corpus is byte-identical across platforms."
 
       - name: Download Linux replayable fixture corpus
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
