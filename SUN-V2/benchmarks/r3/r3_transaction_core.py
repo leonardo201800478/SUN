@@ -221,14 +221,14 @@ def _validate_book(book: object) -> str | None:
         # the same common instant remain unordered unless another contract
         # supplies a causal edge; do not infer precedence from tuple order.
         first_pending = pending_markers[0] if pending_markers else None
-        if first_pending is not None and first_pending.at_common < tx.progress_common:
-            return "pending marker precedes saved transaction progress"
         if first_pending is not None and any(
             marker.identity in completed
             and marker.at_common > first_pending.at_common
             for marker in tx.spec.markers
         ):
             return "completed marker skips an earlier pending causal predecessor"
+        if first_pending is not None and first_pending.at_common < tx.progress_common:
+            return "pending marker precedes saved transaction progress"
 
         if tx.state is TxState.WAITING:
             if tx.wait_source is None or tx.ready_marker is not None:
