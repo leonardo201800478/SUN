@@ -255,7 +255,10 @@ def _validate_book(book: object) -> str | None:
             irreversible_sample = any(
                 marker_by_id[identity].irreversible for identity, _ in tx.sampled
             )
-            if tx.committed or irreversible_sample:
+            irreversible_commit = any(
+                marker_by_id[identity].irreversible for identity in tx.committed
+            )
+            if irreversible_sample or irreversible_commit:
                 return "Cancelled transaction contains an irreversible effect"
     return None
 
@@ -390,7 +393,7 @@ def sample_marker(book: TransactionBook, identity: str, marker_id: str, sampled_
 
 
 def commit_effect(book: TransactionBook, identity: str, marker_id: str) -> TxResult:
-    """Apply a named irreversible effect once at its reached boundary."""
+    """Apply a named effect once; its marker carries the irreversibility classification."""
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
@@ -473,7 +476,8 @@ def cancel(book: TransactionBook, identity: str) -> TxResult:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
     marker_by_id = {marker.identity: marker for marker in tx.spec.markers}
     irreversible_sample = any(marker_by_id[key].irreversible for key, _ in tx.sampled)
-    if tx.committed or irreversible_sample:
+    irreversible_commit = any(marker_by_id[key].irreversible for key in tx.committed)
+    if irreversible_sample or irreversible_commit:
         return _result(TxCode.LATE_INPUT, book, tx, detail="irreversible effect already applied")
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="terminal state cannot be cancelled")
