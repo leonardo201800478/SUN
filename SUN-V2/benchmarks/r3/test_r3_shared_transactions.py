@@ -264,7 +264,7 @@ class SharedTransactionCoreTests(unittest.TestCase):
                 self.assertEqual(resumed.transaction.state.value, "InProgress")
                 self.assertIsNone(resumed.transaction.wait_source)
 
-    def test_w08_failure_recovery_and_irreversible_cancellation(self):
+    def test_w08_failure_recovery_and_exactly_once_commit(self):
         pa_spec, r3_spec = make_pair_spec(
             "tx-fail",
             markers=(PAMarker("commit", PAMarkerKind.COMMIT, Fraction(1)),),
@@ -280,23 +280,9 @@ class SharedTransactionCoreTests(unittest.TestCase):
         self.apply(pa_commit_effect, commit_effect, "tx-fail", "commit")
         self.apply(pa_complete, complete, "tx-fail")
 
-        cancel_markers = (PAMarker("sample", PAMarkerKind.SAMPLE, Fraction(1), True),)
-        pa_cancel_spec, r3_cancel_spec = make_pair_spec(
-            "tx-cancel", markers=cancel_markers, duration=0, automatic=0, external=0
-        )
-        self.apply(pa_submit, submit, pa_cancel_spec, r3_args=(r3_cancel_spec,))
-        self.apply(pa_start, start, "tx-cancel")
-        self.apply(pa_cancel, cancel, "tx-cancel")
+        # Irreversibility is now an R3-owned explicit boundary descriptor;
+        # it is intentionally excluded from this legacy P-A/R2 differential.
 
-        pa_late_spec, r3_late_spec = make_pair_spec(
-            "tx-late", markers=cancel_markers, duration=0, automatic=0, external=0
-        )
-        self.apply(pa_submit, submit, pa_late_spec, r3_args=(r3_late_spec,))
-        self.apply(pa_start, start, "tx-late")
-        self.apply(pa_reach_next_marker, reach_next_marker, "tx-late", Fraction(1))
-        self.apply(pa_sample_marker, sample_marker, "tx-late", "sample", "irreversible-read")
-        late = self.apply(pa_cancel, cancel, "tx-late")
-        self.assertEqual(late.code.value, "LateInput")
 
 
 if __name__ == "__main__":
