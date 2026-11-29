@@ -130,3 +130,47 @@ O revisor deve responder cada item com **PASS / FAIL / BLOCKED / NOT RUN**, evid
 ## 7. Estado final deste pacote
 
 Este pacote é **preparação para revisão**, não revisão independente concluída. R4-001 continua BLOCKER; R4-010 e R4-011 continuam P1/OPEN; R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED. Nenhuma semântica normativa foi escolhida e nenhuma alteração em R1, R2, protótipos ou produção é autorizada por este documento.
+ 
+
+---
+
+## Addendum — atualização após auditoria corretiva e confronto Gemini (29/11/2026)
+
+Este dossiê permanece um pacote de revisão, não uma aprovação de R4. A baseline documental de referência c9dd091 continua sendo a baseline comparativa declarada; a main observada na auditoria corretiva foi 90a631fe244e104adeeab3811b6bb36c3d2990ed.
+
+### Atualização de estado
+
+- R0: APROVADO.
+- R1: APROVADO, v0.3.18; conteúdo normativo inalterado.
+- R2: APROVADO; referência independente imutável.
+- R3: READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.
+- R4: IN PROGRESS — NOT APPROVED.
+- R5: BLOCKED.
+
+### Correções/evidências após a baseline deste dossiê
+
+- PR #1322 corrigiu S10 no protótipo R3. CI #11560 / run 46291210349, SHA de teste 54075ed0973bcee3bac6e894947903412d2e18e9: R2/R3 Linux/Windows e corpora aplicáveis PASS. A regressão de progresso 2→1 não deve ser tratada como reproduzível no R3 atual.
+- PR #1325 caracteriza preflight global em três mutadores e ausência nos outros dez; não é requisito normativo R1 demonstrado.
+- PR #1326 prova atomicidade candidate-local nos caminhos negativos exercitados dos 13 mutadores.
+- PR #1328 reforça round-trip parcial válido P-D/P-E.
+- PR #1333 adiciona COMMIT→SAMPLE, falha parcial/recovery e T-R4-010-DISC-01; CI #11606 SUCCESS no SHA 57547ef5ed6b360556a6ec7c4a3a29303cd138e4 (R2 256/256 Linux/Windows, R3 446/446 Linux/Windows, corpora equivalentes, Rust quality PASS).
+- PR #1334 acrescenta capture/restore de resíduos S8; CI #11591 SUCCESS.
+- PR #1335 acrescenta vetores Gemini de capture antes de FAILED e seleção simultânea após recovery; CI #11598 SUCCESS (R2 256/256 Linux/Windows, R3 444/444 Linux/Windows, corpora equivalentes, Rust quality PASS).
+- PR #1337 sincroniza snapshots de governança após S10; CI #11603 docs hygiene, impact classification e Rust quality PASS.
+- Issue #1336 rastreia R4-012 como limite de snapshot candidate-local que aguarda disposição.
+
+### Relatório Gemini
+
+O relatório original de 13 páginas foi localizado como “Pronto audite tudo.pdf”. Ele analisou SUN-main.zip sem SHA exato, registrou último SHA conhecido e25c29727acf14fab4ffefa55fd18f8eb6140c23 e testes NOT RUN. Uma segunda versão relacionada de 11 páginas foi também confrontada. A matriz integral está em R4_CORRECTION_AUDIT_2026-11-29.md, seção 14.
+
+### Disposições ainda ausentes
+
+- R4-001: revisão independente formal vinculada ao SHA candidato final.
+- R4-010 / issue #1318: decisão formal A/B/C ou alternativa fundamentada para COMMIT/irreversibilidade.
+- R4-011 / issue #1311: disposições S8/S9 e preflight global; S10 está corrigido no R3.
+- R4-012 / issue #1336: aceitar formalmente snapshot candidate-local como limite R4 ou definir critério adicional em fase apropriada.
+- R4-GOV-001: PR #1337 ainda não integrada; a árvore SUN-V2 em main SHA 90a631f não contém .rs, Cargo.toml, src/ ou native/, apenas docs/benchmarks/tests/verification.
+
+As PRs #1332/#1333/#1334/#1335/#1337 permanecem em branches separadas e Draft na última consulta. Não transferir seus resultados para main até merge. Nenhuma alteração em R1/R2 ou código de produção foi feita.
+
+**R4 permanece IN PROGRESS — NOT APPROVED. R5 permanece BLOCKED.**
