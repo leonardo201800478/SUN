@@ -311,10 +311,10 @@ A evidência reduz a lacuna de cobertura da atomicidade negativa dos mutadores, 
 
 ## 10.5 Addendum pós-PR #1328 — fechamento de cobertura válida de snapshots e reauditoria dos resíduos (2026-11-29)
 
-**PR:** #1328 — `test(chronos-r3): cover valid partial snapshot round trips`  
-**Branch:** `test/r3-valid-partial-snapshot-roundtrip`  
-**SHA validado:** `8d557133413776f0ceb2706943b9a94e35ee1b71`  
-**Merge squash:** `9931ffc98dda79c3de27d2738adad91c80572980`  
+**PR:** #1328 — `test(chronos-r3): cover valid partial snapshot round trips`
+**Branch:** `test/r3-valid-partial-snapshot-roundtrip`
+**SHA validado:** `8d557133413776f0ceb2706943b9a94e35ee1b71`
+**Merge squash:** `9931ffc98dda79c3de27d2738adad91c80572980`
 **CI:** workflow #11574 / run `46296490321` — SUCCESS.
 
 ### Evidência de CI no SHA exato
