@@ -1,0 +1,118 @@
+# CHRONOS R4 — revisão adversarial
+
+**Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance  
+**Estado:** **IN PROGRESS — NOT APPROVED**  
+**Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente  
+**Main auditada:** `49892986eb2794e5b3c3f65ff11a39c4f317be7f`  
+**HEAD do código R3 medido:** `e10fb58a8304bf449001ec74e1997a21077ed13d`  
+**Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`  
+**Data:** 29/11/2026
+
+> Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão independente exigida pelo FUP-06. Não deve ser tratada como aprovação formal de R4.
+
+## 1. Escopo e método
+
+A revisão confrontou:
+- R1 v0.3.18 aprovado, especialmente §§7.1–7.4 (identidade, geração, lifecycle, sample/commit, restore e cortes suportados);
+- R2 aprovado e imutável, incluindo TransactionBook, ResourceLedger, atomicidade, snapshot/replay e resultados de erro;
+- R3 closeout, matrizes de rastreabilidade W05/W03-W04/W08/W09, backlog, progresso P-D/P-E e código dos protótipos descartáveis;
+- CI #46217265563 e o benchmark pareado associado;
+- histórico de reviews e threads das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e #1298.
+
+A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame pacing. Os jobs CI marcados SKIPPED permanecem NOT RUN.
+
+## 2. Findings
+
+| ID | Severidade | Área | Estado | Conclusão adversarial |
+|---|---|---|---|---|
+| R4-001 | BLOCKER | Independência da revisão | **OPEN** | Não há review APPROVED independente no HEAD integrado. Os reviews registrados nas PRs de fechamento são COMMENTED; receipts Codex anteriores também são COMMENTED e vinculados a commits anteriores. O FUP-06 registra tentativa bloqueada por limite de uso. Esta auto-revisão não satisfaz o requisito. |
+| R4-002 | P1 | Governança documental | **CORRIGIDO NESTA PR** | O topo do backlog e a seção final de progresso ainda diziam R3 IN PROGRESS e descreviam W05/W08/W09 como não medidos, apesar do closeout e CI #46217265563. A documentação histórica foi preservada, mas explicitamente marcada como supersedida; os status atuais foram sincronizados. |
+| R4-003 | P1 | W05 / watermark | **OPEN — ESCOPO PARCIAL EXPLÍCITO** | A matriz R2→P-A→P-D contém linhas PARTIAL, ABSENT e NOT COMPARABLE. O benchmark cobre somente basic `close_watermark`; não cobre a arbitragem completa de cancelamentos, todo contexto de participantes, `claim_next()` sem watermark ou `schedule_microstep`. O closeout não pode ser interpretado como equivalência integral W05. |
+| R4-004 | P1 | W08 / TransactionBook | **PASS COM LIMITES** | R1 §7 define identidade estável e geração no descritor; retry com mesmo ID e descritor divergente é InvalidInput. Não há base normativa para tratar geração de transação como mecanismo de substituição de deadline. A decisão de não inventar capacidade/eviction do TransactionBook está documentada. A ponte de recursos é fixture-supplied, um transaction/reservation, e não é integração causal end-to-end com barramento SMS. |
+| R4-005 | P1 | W08 / ResourceLedger | **PASS COM LIMITE SEMÂNTICO** | Capacity/amount são unidades abstratas fornecidas pelo cenário. Não representam bytes, ciclos, slots ou limite físico SMS. Reserva/commit/falha são cobertos para o subconjunto modelado; TransactionBook recovery e ResourceLedger recovery têm resultados diferentes e permanecem `IncomparableRecovery`. A ponte não os executa como uma operação equivalente. |
+| R4-006 | P1 | W09 / snapshot e replay | **OPEN — NÃO EQUIVALENTE AO R2** | P-D/P-E possuem envelopes candidate-local com integridade, validação de metadados, restore e replay atômico. Não há equivalência semântica integral P-D/P-E→P-A/R2 nem snapshot de máquina SMS (CPU/IRQ/VDP/PSG). `cross_candidate_comparable=false` é obrigatório para as métricas locais. |
+| R4-007 | P1 | W06/W07 | **UNKNOWN / BLOCKED PRESERVADO** | Não foi encontrada evidência física nova para fase W06 ou relação W07 B/C. Os controles são sintéticos. Não promover a PASS, não inferir fase, precedência elétrica ou microtiming. |
+| R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
+| R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
+
+### 2.1 R4-001 — bloqueio formal
+
+A consulta aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e #1298 não encontrou estado `APPROVED`. Há reviews `COMMENTED` do autor e receipts automatizados Codex em commits anteriores. O backlog FUP-06 já registra que a revisão independente não foi concluída por limite de uso.
+
+**Ação necessária:** solicitar revisão independente do pacote e do HEAD exato desta PR. Se o serviço Codex continuar indisponível, o estado permanece BLOCKED até revisão humana independente. Não converter comentário técnico do autor em aprovação.
+
+### 2.2 R4-002 — consistência documental
+
+Foram sincronizados:
+- `R3_PD_PE_PROGRESS.md`: mantém os cortes históricos, identifica CI #11222 como histórico e aponta R3_CLOSEOUT/CI #46217265563 como estado vigente;
+- `R3_FOLLOWUP_BACKLOG.md`: status R3 READY FOR R4, FUP-05 atualizado para 40 pontos e limitações, FUP-06 em andamento e FUP-07 bloqueado.
+
+A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação permanece explicitamente registrada.
+
+## 3. Checagem dos contratos normativos
+
+### Identidade e geração — R1 §7
+
+- A identidade estável identifica a requisição; geração integra o descritor.
+- Repetição do mesmo ID e descritor idêntico é idempotente.
+- Mesmo ID com descritor divergente é InvalidInput antes de mutação.
+- A substituição de geração em W05 (deadlines) não pode ser transportada por analogia para W08 (transações).
+- A implementação R3 preserva essa distinção; nenhuma evidência autoriza semântica de supersession de transação.
+
+### Exactly-once — R1 §§7.2–7.4
+
+- SAMPLE e COMMIT são marcadores independentes e monotônicos.
+- Retry não deve repetir amostragem nem efeito irreversível.
+- Falha parcial preserva prefixo aplicado e sufixo pendente; recuperação exige comando explícito.
+- Os testes R3 cobrem o lifecycle lógico selecionado, mas não estabelecem timing físico do barramento ou integração com um dispositivo SMS.
+
+### Snapshot e replay — R1 §7.4 e W09
+
+- Snapshot candidate-local não equivale a snapshot completo da máquina.
+- Cortes não serializáveis/ambíguos não podem gerar artefato parcial.
+- Digest SHA-256 valida integridade do payload, não autenticidade nem equivalência semântica entre modelos.
+- A evidência atual cobre P-D/P-E isoladamente; a equivalência integral contra R2 continua não estabelecida.
+
+## 4. Checagem dos benchmarks
+
+**CI:** #46217265563 — SUCCESS no HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`.  
+**Matriz:** 40 pontos por plataforma; 30 amostras por ponto.  
+**Windows CPU-time:** `SKIPPED_COARSE_RESOLUTION`.  
+**Linux CPU-time:** MEASURED.
+
+Interpretação permitida:
+- comparar somente operações com fixture e saída equivalentes;
+- ler W09 apenas dentro de cada candidato;
+- excluir a bridge/recovery W08 da comparação;
+- manter resultados como OBSERVATION de protótipos Python sintéticos.
+
+Interpretação proibida:
+- selecionar P-A/P-D/P-E globalmente por esses números;
+- declarar ganho de Rust, frame pacing, input-to-photon ou 60 FPS;
+- extrapolar para clock, WAIT ou microtiming físico SMS.
+
+**Decisão de candidato:** NO CANDIDATE SELECTED.
+
+## 5. Critérios de saída R4
+
+R4 só pode ser aprovado quando:
+1. Uma revisão independente formal for registrada no SHA exato do pacote.
+2. Findings BLOCKER/P1 forem corrigidos ou tiverem aceitação explícita e rastreável do responsável, sem reclassificar UNKNOWN como PASS.
+3. As matrizes W05/W08/W09 continuarem distinguindo cobertura direta, parcial, ausente e não comparável.
+4. O oráculo R2 permanecer imutável e independente.
+5. Benchmarks mantiverem protocolo, fixtures, quantis e limitações; nenhuma conclusão de hardware/performance nativa for extrapolada.
+6. O closeout R4 e a decisão de gate forem publicados em PR, com CI e SHA exatos.
+
+## 6. Disposição desta rodada
+
+**R4: IN PROGRESS — NOT APPROVED.**
+
+- R4-002 foi corrigido documentalmente nesta branch.
+- R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
+- R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
+- R4-001 continua BLOCKER até revisão independente formal.
+- Nenhum candidato foi selecionado.
+- R5 não foi iniciado nem aprovado.
+- Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
+
+**Próxima ação:** revisão independente desta PR. Após o parecer, corrigir os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
