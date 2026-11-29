@@ -21,8 +21,10 @@ from transaction_reference import (  # noqa: E402
     TransactionBook as R2TransactionBook,
     TransactionSpec as R2TransactionSpec,
     cancel as r2_cancel,
+    fail as r2_fail,
     commit_effect as r2_commit_effect,
     complete as r2_complete,
+    recover as r2_recover,
     reach_next_marker as r2_reach_next_marker,
     sample_marker as r2_sample_marker,
     start as r2_start,
@@ -34,8 +36,10 @@ from r3_transaction_core import (  # noqa: E402
     TxMarker,
     TxSpec,
     cancel as r3_cancel,
+    fail as r3_fail,
     commit_effect as r3_commit_effect,
     complete as r3_complete,
+    recover as r3_recover,
     reach_next_marker as r3_reach_next_marker,
     sample_marker as r3_sample_marker,
     start as r3_start,
@@ -173,6 +177,91 @@ class CommitThenSampleOrderTests(unittest.TestCase):
         self.assertEqual(retried_sample.transaction.sampled, (("sample", "0xA5"),))
 
         completed, _ = apply(r2_complete, r3_complete, identity)
+        self.assertEqual(completed.transaction.state.value, "Completed")
+        self.assertEqual(completed.transaction.committed, ("commit",))
+        self.assertEqual(completed.transaction.sampled, (("sample", "0xA5"),))
+
+    def test_commit_then_sample_partial_failure_recovers_exactly_once(self):
+        """Preserve an applied COMMIT prefix while recovering the pending SAMPLE suffix."""
+        identity = "tx-commit-then-sample-recovery"
+        r2_spec = R2TransactionSpec(
+            identity=identity,
+            generation=0,
+            origin="cpu",
+            destination="vdp",
+            operation="write",
+            profile="SMS-NTSC",
+            payload="commit-prefix-recovery",
+            admitted_at=Fraction(0),
+            start_at=Fraction(0),
+            duration_base=Fraction(0),
+            automatic_tws=0,
+            external_tws=0,
+            markers=(
+                R2Marker("commit", R2MarkerKind.COMMIT, Fraction(1), False),
+                R2Marker("sample", R2MarkerKind.SAMPLE, Fraction(2), False),
+            ),
+        )
+        r3_spec = TxSpec(
+            identity=identity,
+            generation=0,
+            origin="cpu",
+            destination="vdp",
+            operation="write",
+            profile="SMS-NTSC",
+            payload="commit-prefix-recovery",
+            admitted_at=Fraction(0),
+            start_at=Fraction(0),
+            duration_base=Fraction(0),
+            automatic_tws=0,
+            external_tws=0,
+            markers=(
+                TxMarker("commit", R3MarkerKind.COMMIT, Fraction(1), False),
+                TxMarker("sample", R3MarkerKind.SAMPLE, Fraction(2), False),
+            ),
+        )
+        r2_book = R2TransactionBook()
+        r3_book = R3TransactionBook()
+        r2_admitted = r2_submit(r2_book, r2_spec)
+        r3_admitted = r3_submit(r3_book, r3_spec)
+        self.assertEqual(r2_admitted.code.value, r3_admitted.code.value)
+        self.assertEqual(canonical_book(r2_admitted.book), canonical_book(r3_admitted.book))
+        r2_book, r3_book = r2_admitted.book, r3_admitted.book
+
+        def apply_pair(r2_operation, r3_operation, *args):
+            nonlocal r2_book, r3_book
+            r2_result = r2_operation(r2_book, *args)
+            r3_result = r3_operation(r3_book, *args)
+            self.assertEqual(r2_result.code.value, r3_result.code.value)
+            self.assertEqual(canonical_book(r2_result.book), canonical_book(r3_result.book))
+            self.assertEqual(
+                canonical_transaction(r2_result.transaction),
+                canonical_transaction(r3_result.transaction),
+            )
+            r2_book, r3_book = r2_result.book, r3_result.book
+            return r2_result
+
+        apply_pair(r2_start, r3_start, identity)
+        apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(1))
+        committed = apply_pair(r2_commit_effect, r3_commit_effect, identity, "commit")
+        self.assertEqual(committed.transaction.committed, ("commit",))
+
+        failed = apply_pair(r2_fail, r3_fail, identity, "transient failure")
+        self.assertEqual(failed.transaction.state.value, "Failed")
+        self.assertEqual(failed.transaction.committed, ("commit",))
+
+        resumed = apply_pair(r2_recover, r3_recover, identity)
+        self.assertEqual(resumed.transaction.state.value, "InProgress")
+        self.assertEqual(resumed.transaction.committed, ("commit",))
+
+        # Retrying the applied prefix must not duplicate it after recovery.
+        retried = apply_pair(r2_commit_effect, r3_commit_effect, identity, "commit")
+        self.assertEqual(retried.transaction.committed, ("commit",))
+
+        apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(2))
+        sampled = apply_pair(r2_sample_marker, r3_sample_marker, identity, "sample", "0xA5")
+        self.assertEqual(sampled.transaction.sampled, (("sample", "0xA5"),))
+        completed = apply_pair(r2_complete, r3_complete, identity)
         self.assertEqual(completed.transaction.state.value, "Completed")
         self.assertEqual(completed.transaction.committed, ("commit",))
         self.assertEqual(completed.transaction.sampled, (("sample", "0xA5"),))
