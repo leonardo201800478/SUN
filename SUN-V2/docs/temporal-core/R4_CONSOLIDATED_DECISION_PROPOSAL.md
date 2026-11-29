@@ -204,9 +204,9 @@ R2 permanece imutável. Testes Python R3 não provam implementação Rust ou equ
 | R3 W09 | `b25a3245fbcba56a0f7ec376b555d243041df087` | #46216498666 | CI SUCCESS; projeções limitadas |
 | R3 benchmarks | `e10fb58a8304bf449001ec74e1997a21077ed13d` | #46217265563 | CI SUCCESS; 40 pontos/plataforma |
 | R4-011 original | PR #1303 / merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f` | #11491 | 410/410 R3 Linux/Windows conforme closeout |
-| R4 S8/S9 adicional | `325e12833d3575bb53746557e97de24a22942a92` | #46233738063 | R3 test step PASS Linux/Windows; execução global da pipeline ainda em andamento no momento desta proposta |
+| R4 S8/S9 adicional | `325e12833d3575bb53746557e97de24a22942a92` | #46233738063 | **SUCCESS**; R3 413/413 Linux e Windows; R2 independente 256/256 Linux e Windows; R2 Python Windows 256/256; P-A emitter 211/211 por OS; W05 emitter 7/7 por OS; equivalência de corpora e Rust quality/unit regression PASS |
 
-Para CI #46233738063, o job R2 independente Linux concluiu SUCCESS; R2 Python Windows e jobs R3 Windows ainda estavam em andamento na última consulta. Jobs de hardware/runtime Rust, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing foram SKIPPED. Não contar SKIPPED como PASS.
+CI #46233738063 concluiu SUCCESS no HEAD `325e12833d3575bb53746557e97de24a22942a92`. Logs confirmam R3 413/413 testes em Linux e Windows, incluindo os três casos S8/S9; P-A corpus emitter 211/211 por OS; W05 emitter 7/7 por OS; R2 independente 256/256 e mutation checks PASS; R2 Python Windows 256/256; equivalência canônica/replayável/W05 Linux/Windows PASS; Rust quality/unit regression PASS. Jobs de hardware/runtime Rust workspace, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing foram SKIPPED. Não contar SKIPPED como PASS.
 
 ## 8. Revisão independente — blocker não satisfeito
 
@@ -262,7 +262,7 @@ R4-001 permanece BLOCKER.
 
 ## 10. Plano de transição para R5
 
-1. Concluir a CI #46233738063 e registrar resultados exatos de S8/S9.
+1. **Concluído:** CI #46233738063 confirmou S8a/S8b/S9 em Linux e Windows; registrar os resultados vinculados ao SHA exato.
 2. Incorporar os resultados de S8/S9 ao crosswalk e classificar S8 como inválido e S9 como válido após recovery explícito, se os testes confirmarem o comportamento.
 3. Obter revisão independente formal no SHA técnico `d0281a1368b87ea3b603db1049908b7ad3355206`, com comparação documental até `24154793dbc940c6be0c47b696f422e51e11e896`.
 4. Obter decisão do revisor sobre R4-010 e confirmação da correção R4-011.
