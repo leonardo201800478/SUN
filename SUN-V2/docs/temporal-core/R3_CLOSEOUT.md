@@ -8,6 +8,8 @@
 
 ## 1. Decisão executiva
 
+**Precedência dos gates satisfeita:** R0 aprovado em 24/11/2026; R1 v0.3.18 aprovado pela PR #1281; R2 aprovado e merged pela PR #1283. Assim, a sequência obrigatória R1 → R2 → R3 foi respeitada antes da recomendação de transição para R4.
+
 O pacote R3 pode avançar para a revisão adversarial R4 porque:
 
 1. Os casos comparáveis atualmente implementados têm testes diferenciais contra P-A e/ou R2, com fixtures determinísticos e verificações de estado/erro.

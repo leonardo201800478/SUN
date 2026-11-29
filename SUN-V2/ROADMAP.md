@@ -3,10 +3,10 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283, SHA 18b4352e16cf6ab275c4923a30acc3124754a1b0); R3 EM ANDAMENTO. P-A fechado somente como baseline experimental, com W06/W07 UNKNOWN aceitos como exceções P-A/R2. P-D/P-E têm primeira fatia implementada e diferencial funcional PASS, mas a matriz CI #11145 mostra custo acima de P-A (Linux: median p50 ratio P-D 6,44×, P-E 1,31×; Windows 7,08× e 1,38×). Não selecionar candidato antes de otimizar e validar o restante W05/W08/W09.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW** no closeout de 29/11/2026 (main SHA `133acdc37949c8cdd1f9ffbbc0b90bbd95ccfb15`), decisão **NO CANDIDATE SELECTED**; R4 PENDENTE; R5 PENDENTE. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
-**Status:** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 (digest `ab5e146eda37e8292159cc5440beca615c5b511383e3807b24adbacbb490056b`) e replayável 25/134 (digest `6189653bb3aa18fc5805f7dd1ae9708ea31b349d03da7ea9fcc906350cbcfbb6`), equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN, com divergência P-A/R2 preservada. PR #1284 aberta/pronta para revisão, sem review formal; 14 jobs SKIPPED. P-A não fechado; P-D/P-E NOT RUN; R4/R5 pendentes; produção bloqueada até R5.
+**Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 
 **Branch de trabalho:** `architecture/sun-v2-foundation`
 
@@ -109,7 +109,7 @@ Entregas:
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
-**Status:** P-A fechado somente como baseline experimental, com W06/W07 UNKNOWN aceitos como exceções P-A/R2. P-D/P-E têm primeira fatia implementada e diferencial funcional PASS, mas a matriz CI #11145 mostra custo acima de P-A (Linux: median p50 ratio P-D 6,44×, P-E 1,31×; Windows 7,08× e 1,38×). Não selecionar candidato antes de otimizar e validar o restante W05/W08/W09.
+**Status:** pacote R3 concluído e registrado em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md). **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** W05/W03-W04/W08/W09 têm comparação funcional e custo para os subconjuntos suportados; diferenças, ausências e não comparabilidades permanecem explícitas. W06 UNKNOWN; W07 UNKNOWN/BLOCKED. Benchmarks são Python sintético, não validam Rust nativo, hardware SMS ou frame pacing.
 
 Entregas:
 - comparar P-A, P-D e P-E sob semântica, cenários e cargas equivalentes;
@@ -120,7 +120,7 @@ Entregas:
 
 Protótipos R3 são descartáveis: não são a primeira fatia integrada, não viram código de produção e não autorizam integração permanente de CPU/VDP/PSG.
 
-**Gate R3:** comparação reproduzível e decisão técnica sustentada por evidência, custo e limitações.
+**Gate R3:** pacote de comparação reproduzível, com lacunas classificadas e custo/limitações documentados. Fechado como READY FOR R4 ADVERSARIAL REVIEW; decisão NO CANDIDATE SELECTED. R4 ainda deve tentar refutar as evidências e classificações.
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
