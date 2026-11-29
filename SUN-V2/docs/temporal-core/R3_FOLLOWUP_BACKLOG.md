@@ -3,7 +3,9 @@
 **Baseline integrada:** PR #1284, squash merge `98cd9e258ae463e32397a119d4d4e6a007346c22`
 **HEAD validado da baseline:** `1ffa7c74f5d9116c58a8889694989c8e00dec993`
 **CI baseline:** [#11226 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46157842567)
-**Estado:** R3 IN PROGRESS. Este backlog não aprova R3, R4 ou R5 e não autoriza código de produção CHRONOS/V2 antes de R5.
+**Estado vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** FUP-01..FUP-05 têm escopo/evidência integrados, mas permanecem PARTIAL onde indicado; essas lacunas são entradas explícitas da revisão R4, não PASS implícito. **FUP-06/R4 está EM ANDAMENTO**, aguardando revisão independente formal no SHA exato. FUP-07/R5 permanece BLOQUEADO até R4. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+> **Nota de precedência:** os status e contagens nas seções iniciais deste backlog são snapshots históricos da abertura do follow-up. Para o estado atual e as métricas CI #46217265563, prevalece [R3_CLOSEOUT.md](R3_CLOSEOUT.md).
 
 ## Objetivo da continuação
 
@@ -84,21 +86,23 @@ Critério de saída: equivalência P-A/P-D/P-E nos cortes suportados, replay det
 
 ### FUP-05 — Matriz de performance completa e comparável
 
-**Estado:** PARCIAL.
+**Estado:** PARCIAL — matriz ampliada integrada pela PR #1297; cobertura de custo ainda é parcial e não seleciona candidato.
 
-- A matriz atual mede 36 pontos por OS, mas cobre P-D W01/W02 e P-E W03/W04.
-- W05, W08 e W09 não são cronometrados separadamente.
-- CPU-time Windows continua SKIPPED_COARSE_RESOLUTION.
-- Não usar os números Python como evidência de desempenho Rust, frame pacing ou 60 FPS.
+**Evidência vigente:** CI #46217265563, HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`, SUCCESS em Linux e Windows. São **40 pontos por plataforma**, 30 amostras por ponto:
+- 18 pontos P-D/P-A para W05 basic `close_watermark`;
+- 18 pontos P-E/P-A para W03/W04;
+- 1 ponto W08 TransactionBook P-A/P-D/P-E;
+- 1 ponto W08 ResourceLedger R3/R2 standalone;
+- 2 pontos W09 capture/restore/replay candidate-local (P-D e P-E).
 
-Trabalho:
-- Só medir operações depois de equivalência funcional.
-- Adicionar W05, W08 e W09 como matrizes separadas, incluindo custo de snapshot/restore/replay e recursos.
-- Manter construção de fixtures/serialização fora da região cronometrada quando apropriado.
-- Reportar p50/p95/p99, pior ponto, custo CPU quando resolução permitir, e outputs equivalentes.
-- Não misturar throughput headless com frame pacing.
+**Limites que mantêm FUP-05 PARTIAL:**
+- W05 mede somente o caminho básico comparável de `close_watermark`; não mede a matriz integral de cancelamento, contexto de participantes ou operações sem contraparte.
+- W08 não cronometra a composição bridge/capacity/recovery, pois `IncomparableRecovery` não pode ser normalizado como operação equivalente.
+- W09 é candidate-local (`cross_candidate_comparable=false`); não compara semanticamente P-D/P-E/R2.
+- CPU-time Windows permanece `SKIPPED_COARSE_RESOLUTION`; usar somente wall-time dentro daquele runner.
+- Todos os resultados são Python sintético; não demonstram Rust nativo, hardware SMS, frame pacing, input-to-photon ou 60 FPS.
 
-Critério de saída: artefatos pareados reproduzíveis e relatório de limitações por plataforma.
+Critério de saída: artefatos pareados reproduzíveis, saída equivalente em cada ponto comparável e limitações explícitas. A matriz atual atende ao escopo parcial descrito, mas não sustenta seleção global de P-A/P-D/P-E. Consulte R3_CLOSEOUT.md para quantis e valores detalhados.
 
 ### FUP-06 — Revisão adversarial independente / R4
 
