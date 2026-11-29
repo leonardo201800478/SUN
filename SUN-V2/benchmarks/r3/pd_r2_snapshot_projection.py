@@ -39,6 +39,7 @@ _STATUS_MAP = {
     EventStatus.CANCELLED: DeadlineState.CANCELLED,
     EventStatus.SUPERSEDED: DeadlineState.SUPERSEDED,
     EventStatus.CLAIMED: DeadlineState.CLAIMED,
+    EventStatus.DISPATCHED: DeadlineState.DISPATCHED,
     EventStatus.COMPLETED: DeadlineState.COMPLETED,
 }
 
