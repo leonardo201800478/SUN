@@ -1,5 +1,8 @@
 # SUN V2 — progresso dos candidatos P-D/P-E (R3)
 
+> **Disposição vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** Este arquivo é o histórico técnico dos candidatos; para a decisão de gate e benchmark mais recente, prevalece [R3_CLOSEOUT.md](R3_CLOSEOUT.md), baseado no código integrado pela PR #1297 / CI #46217265563. Os trechos históricos abaixo que declaram R3 IN PROGRESS ou dizem que W05/W08/W09 ainda não foram medidos descrevem cortes anteriores e não o estado atual. FUP-06/R4 permanece em andamento, sem aprovação independente formal no HEAD integrado.
+
+
 **Data:** 2026-11-28
 **Baseline P-A:** congelada em `466f789bc9bfc73c7d6388f31b3f9142b48acf78`
 **HEAD validado:** `9feec831eb3c99294d8077aedfda46a896306dc4`
@@ -276,13 +279,14 @@ All 36/36 paired outputs per OS were equivalent. Worst p50: P-D dense agenda, 4 
 
 The timing matrix still measures P-D W01/W02 and P-E W03/W04. It does not time W05, W08 transaction lifecycle or W09 snapshot/replay. These are **OBSERVATION** for synthetic Python only, not Rust performance, physical SMS timing, GUI frame pacing or a 60 FPS claim.
 
-### 6. Remaining R3 gates and review
+### 6. Status do corte CI #11222 — histórico técnico, supersedido no gate
 
-- P-E/P-A differential scope remains W03/W04; W06/W07 conformance remains synthetic and does not resolve physical phase or B/C.
-- W06 physical phase remains **UNKNOWN**. W07 physical B/C remains **UNKNOWN/BLOCKED**.
-- W09 candidate-local snapshots pass their current tests, but full P-D/P-E to P-A/R2 snapshot equivalence remains open.
-- W08 transaction capacity, same-identity generation replacement and end-to-end bus coupling remain open.
-- No formal independent GitHub review approval is recorded. The prior `@codex review` request was blocked by the Codex code-review usage limit; independent adversarial review remains pending.
-- R3 remains **IN PROGRESS**. R4/R5 are not approved. No production CHRONOS/V2 implementation is authorized before R5.
+- P-E/P-A diferencial permanece no escopo W03/W04; W06/W07 têm apenas controles sintéticos, sem resolver fase física ou B/C.
+- W06 físico permanece **UNKNOWN**. W07 físico permanece **UNKNOWN/BLOCKED**.
+- W09 possui snapshot/restore/replay candidate-local para P-D/P-E, mas equivalência semântica integral contra P-A/R2 continua **NOT ESTABLISHED**.
+- W08 usa TransactionBook sem limite de quantidade; o orçamento do ResourceLedger é separado e abstrato. A ponte não é integração causal end-to-end com barramento SMS.
+- No corte daquele documento, não havia aprovação formal independente. A revisão adversarial independente é o FUP-06/R4.
+- As medições de custo daquele corte (CI #11221) cobriam 36 pontos W01/W02 e W03/W04; foram supersedidas pela matriz ampliada da PR #1297 / CI #46217265563, registrada em R3_CLOSEOUT.md.
+- **Estado atual do gate:** R3 READY FOR R4 ADVERSARIAL REVIEW; R4 em andamento; R5 pendente. Nenhum código de produção CHRONOS/V2 antes de R5.
 
-**Next technical work:** complete the remaining W05 edge-case differential audit, decide how W09 candidate extensions can be compared without mutating the immutable R2 oracle, review W08 resource/generation boundaries, then obtain independent adversarial review. Do not close R3 while these reference-equivalence and review gaps remain.
+**Limite:** esta seção preserva a fotografia histórica do HEAD `8bc73d4888203a1866d58e3a44cf0a9854f0f7c9` / CI #11222. Não substitui o closeout vigente e não transforma os gaps de W06/W07 ou W09 em PASS.
