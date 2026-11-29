@@ -29,7 +29,7 @@ from r3_transaction_core import (
 )
 
 
-SCHEMA = "sun-r3-candidate-snapshot-v1"
+SCHEMA = "sun-r3-candidate-snapshot-v2"
 _CANDIDATES = ("P-D", "P-E")
 
 
