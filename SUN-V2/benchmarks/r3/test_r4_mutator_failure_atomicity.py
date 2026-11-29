@@ -7,6 +7,7 @@ preflight requirements or alter R1/R2.
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from r3_transaction_core import (
@@ -296,10 +297,10 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1))
         boundary = IrreversibilityBoundary("commit-boundary", "commit", Fraction(2))
         committed = Transaction(
-            make_spec("committed", markers=(marker,)) .__class__(**{
-                **make_spec("committed", markers=(marker,)).__dict__,
-                "irreversibility_boundaries": (boundary,),
-            }),
+            replace(
+                make_spec("committed", markers=(marker,)),
+                irreversibility_boundaries=(boundary,),
+            ),
             state=TxState.IN_PROGRESS,
             committed=("commit",),
             applied_irreversibility_boundaries=(("commit-boundary", Fraction(2)),),
