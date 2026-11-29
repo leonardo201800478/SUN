@@ -24,8 +24,8 @@ from p_e_sync_on_demand import (
     SyncPhaseBasis, SyncState, SyncTransition, _validate as _validate_pe,
 )
 from r3_transaction_core import (
-    MarkerKind, Transaction, TransactionBook, TxMarker, TxSpec, TxState,
-    _validate_book,
+    IrreversibilityBoundary, MarkerKind, Transaction, TransactionBook,
+    TxMarker, TxSpec, TxState, _validate_book,
 )
 
 
@@ -78,7 +78,8 @@ _RECORD_TYPES = {
     for item in (
         AgendaCancellation, AgendaConstraint, AgendaEvent, AgendaPhaseBasis,
         AgendaState, SyncConstraint, SyncDomain, SyncPhaseBasis, SyncState,
-        SyncTransition, Transaction, TransactionBook, TxMarker, TxSpec,
+        SyncTransition, IrreversibilityBoundary, Transaction, TransactionBook,
+        TxMarker, TxSpec,
     )
 }
 _ENUM_TYPES = {
