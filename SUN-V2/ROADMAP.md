@@ -293,3 +293,15 @@ Estado atual:
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
 **Próxima ação:** obter revisão independente formal no SHA exato; decidir R4-010; submeter a correção R4-011 à validação do revisor e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
+
+## Atualização de status e evidências R4 — 29/11/2026
+
+O status acima é complementado pelos artefatos posteriores, sem modificar os gates ou contratos aprovados:
+
+- R4-010/P1 permanece OPEN; PR #1308 é análise não normativa da semântica COMMIT/irreversibilidade, CI #46234425142 SUCCESS no SHA `3f27ea6c15663297effca9ebe2e20b6b11d5075d`.
+- R4-011/P1: PR #1306 acrescenta S8/S9 à caracterização candidate-local; CI #46233738063 SUCCESS no SHA `325e12833d3575bb53746557e97de24a22942a92`, R3 413/413 Linux e Windows e R2 independente 256/256. Revisão independente continua pendente.
+- R4-012/P2: PR #1309 caracteriza W09 rational canonicalization em P-D/P-E, `restore()` e `replay_from_snapshot()`; CI #46235656852 SUCCESS no SHA `a6e8a30bce666c132b74c14226cafc861e1e7faa`. O finding é candidate-local e não estabelece violação R1.
+- PR #1307 contém proposta consolidada e pacote independente; CI #46271597292 SUCCESS no SHA `5b3fd065ca1a384e196e10a9ed734235face790e`, com jobs R2/R3, hardware/runtime e workspace SKIPPED.
+- R4-001/BLOCKER permanece aberto: revisão por IA, pareceres automatizados, comentários e CI não são equivalentes a review formal independente APPROVED nem à decisão de governança exigida.
+
+**Não houve promoção de gate:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum candidato selecionado; nenhum código de produção CHRONOS/V2 antes de R5.
