@@ -185,3 +185,26 @@ Até essa decisão, R4-001 permanece BLOCKER.
 - R5: BLOCKED.
 - NO CANDIDATE SELECTED.
 - Nenhum código de produção CHRONOS/V2 autorizado antes de R5.
+
+
+### 5.3 Subclasses numéricas — divergência P-A/R2 em microsteps
+
+**FACT — validadores inspecionados no HEAD `main`:**
+- `benchmarks/r3/p_a_microsteps.py::_exact` exige `type(value) is int or type(value) is Fraction`.
+- `verification/r2_reference/microstep_reference.py::_exact` aceita `isinstance(value, (int, Fraction))`, excluindo `bool`.
+- Para valores builtin `int` e `Fraction`, ambos aceitam.
+- Para subclasses de `int` e `Fraction`, P-A rejeita e R2 aceita.
+- A inspeção dos validadores adjacentes mostrou `p_a_instruction_catchup`/R2 temporal usando `isinstance`, e causal P-A/R2 usando tipos exatos; deadline P-A/R2 também usam `isinstance`. A divergência de política detectada e testada é localizada em microsteps.
+
+**OBSERVATION — teste executado:**
+- PR [#1312](https://github.com/leonardo201800478/SUN/pull/1312), SHA `3b370f8dd7dcf33ad7f67d1160916e5d5381eaa2`.
+- CI #46281206904: **SUCCESS**.
+- R3 descartável: 414/414 Linux e 414/414 Windows; os quatro testes discriminantes passaram em ambas as plataformas.
+- R2 independente: 256/256 Linux; R2 Python Windows: 256/256.
+- Corpus canônico/replayável/W05 Linux/Windows equivalence: SUCCESS.
+- Rust quality/unit regression: SUCCESS.
+- Subsistemas SMS/hardware/runtime, frame pacing e workspace: SKIPPED.
+
+**Limite normativo:** R1 especifica coordenadas temporais exatas e proíbe float/bool como verdade temporal nos modelos de referência, mas não define subclasses Python como parte do domínio de entrada. Portanto, esta diferença é uma divergência de aceitação na fronteira de representação entre P-A e R2, não uma violação R1 demonstrada. Classificação P2/triagem; nenhuma implementação foi alterada.
+
+**Disposição:** manter R2 imutável; decidir em revisão de interface se o contrato de representação dos modelos Python exige tipos builtin estritos ou admite subclasses numéricas. Não usar este finding para selecionar candidato ou bloquear R5 isoladamente.
