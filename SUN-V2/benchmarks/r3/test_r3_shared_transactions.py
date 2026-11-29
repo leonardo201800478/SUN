@@ -78,7 +78,7 @@ def make_pair_spec(identity="tx-main", *, payload="payload", markers=None,
         identity, 0, "cpu", "vdp", "write", "SMS-NTSC", payload,
         Fraction(0), Fraction(0), Fraction(duration), automatic, external,
         tuple(
-            TxMarker(item.identity, MarkerKind(item.kind.value), item.at_common, item.irreversible)
+            TxMarker(item.identity, MarkerKind(item.kind.value), item.at_common)
             for item in marker_items
         ),
     )
@@ -94,7 +94,7 @@ def canonical(tx):
         spec.operation, spec.profile, spec.payload, spec.admitted_at,
         spec.start_at, spec.duration_base, spec.automatic_tws,
         spec.external_tws,
-        tuple((m.identity, m.kind.value, m.at_common, m.irreversible) for m in spec.markers),
+        tuple((m.identity, m.kind.value, m.at_common) for m in spec.markers),
         tx.state.value, tx.progress_common, tx.base_consumed,
         tx.automatic_tw_consumed, tx.external_tw_consumed,
         tx.ready_marker, tx.wait_source, tx.sampled, tx.committed,
@@ -191,7 +191,7 @@ class SharedTransactionCoreTests(unittest.TestCase):
             tuple(
                 R2Marker(
                     item.identity, R2MarkerKind(item.kind.value),
-                    item.at_common, item.irreversible,
+                    item.at_common,
                 )
                 for item in pa_spec.markers
             ),
