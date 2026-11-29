@@ -17,6 +17,9 @@ import time
 import tracemalloc
 from fractions import Fraction
 from itertools import combinations
+
+import p_a_transactions as p_a_tx
+import r3_transaction_core as r3_tx
 from pathlib import Path
 
 from benchmark_statistics import (
@@ -45,6 +48,7 @@ from p_d_discrete_agenda import (
     AgendaConstraint,
     AgendaState,
     PairRelation as DPairRelation,
+    apply_transaction as p_d_apply_transaction,
     close_watermark as p_d_close_watermark,
     publish as p_d_publish,
 )
@@ -54,6 +58,7 @@ from p_e_sync_on_demand import (
     SyncConstraint,
     SyncState,
     SyncTransition,
+    apply_transaction as p_e_apply_transaction,
     synchronize as p_e_synchronize,
 )
 
@@ -217,7 +222,8 @@ def run_p_d_point(domains: int, count: int, density: str,
     peak_a = _allocation_probe(p_a_operation, expected)
     peak_d = _allocation_probe(p_d_operation, expected)
     return {
-        "family": "P-D W01/W02 deadline watermark close",
+        "family": "P-D W01/W02/W05 basic watermark close",
+        "comparison_scope": "P-A/P-D basic atomic close_watermark path only; participant-context checks, cancellation arbitration, claim_next without watermark and schedule_microstep are excluded",
         "parameters": {"domains": domains, "deadlines": count, "density": density},
         "sample_count": repeats,
         "p_a": {
@@ -403,6 +409,157 @@ def run_p_e_point(fan_in: int, scale: int, kind: str,
     }
 
 
+
+def _canonical_transaction(tx):
+    """Normalize P-A and shared R3 transaction records for differential timing."""
+    if tx is None:
+        return None
+    spec = tx.spec
+    return (
+        spec.identity, spec.generation, spec.origin, spec.destination,
+        spec.operation, spec.profile, spec.payload, spec.admitted_at,
+        spec.start_at, spec.duration_base, spec.automatic_tws,
+        spec.external_tws,
+        tuple(
+            (marker.identity, marker.kind.value, marker.at_common, marker.irreversible)
+            for marker in spec.markers
+        ),
+        tx.state.value, tx.progress_common, tx.base_consumed,
+        tx.automatic_tw_consumed, tx.external_tw_consumed,
+        tx.ready_marker, tx.wait_source, tx.sampled, tx.committed,
+        tx.failure, tx.recoveries,
+    )
+
+
+def _w08_transaction_spec():
+    """Build equivalent P-A and R3 specs outside all timed regions."""
+    pa_markers = (
+        p_a_tx.PAMarker("sample", p_a_tx.PAMarkerKind.SAMPLE, Fraction(1)),
+        p_a_tx.PAMarker("commit", p_a_tx.PAMarkerKind.COMMIT, Fraction(2), True),
+    )
+    r3_markers = (
+        r3_tx.TxMarker("sample", r3_tx.MarkerKind.SAMPLE, Fraction(1)),
+        r3_tx.TxMarker("commit", r3_tx.MarkerKind.COMMIT, Fraction(2), True),
+    )
+    common = (
+        "bench-w08", 0, "cpu", "vdp", "write", "SMS-NTSC", "payload",
+        Fraction(0), Fraction(0), Fraction(2), 2, 1,
+    )
+    return (
+        p_a_tx.PATransactionSpec(*common, pa_markers),
+        r3_tx.TxSpec(*common, r3_markers),
+    )
+
+
+def _w08_operations(module, spec):
+    """Return one deterministic lifecycle with WAIT, TW, SAMPLE and COMMIT."""
+    identity = "bench-w08"
+    return (
+        (module.submit, (spec,), {}),
+        (module.start, (identity,), {}),
+        (module.enter_waiting, (identity, "dependency"), {}),
+        (module.release_waiting, (identity, "dependency"), {}),
+        (module.consume_base_time, (identity, Fraction(1)), {}),
+        (module.consume_tw, (identity,), {"automatic": True}),
+        (module.consume_tw, (identity,), {"automatic": False}),
+        (module.reach_next_marker, (identity, Fraction(1)), {}),
+        (module.sample_marker, (identity, "sample", "sampled-value"), {}),
+        (module.reach_next_marker, (identity, Fraction(2)), {}),
+        (module.commit_effect, (identity, "commit"), {}),
+        (module.consume_base_time, (identity, Fraction(1)), {}),
+        (module.consume_tw, (identity,), {"automatic": True}),
+        (module.complete, (identity,), {}),
+    )
+
+
+def _run_p_a_w08(spec):
+    """Execute the P-A transaction reference path and capture every operation result."""
+    book = p_a_tx.PATransactionBook()
+    trace = []
+    for operation, args, kwargs in _w08_operations(p_a_tx, spec):
+        result = operation(book, *args, **kwargs)
+        if result.code.value != "Ok":
+            raise RuntimeError(f"P-A W08 lifecycle failed: {result.code.value} {result.detail}")
+        book = result.book
+        trace.append((
+            result.code.value, _canonical_transaction(result.transaction), result.value
+        ))
+    return tuple(trace)
+
+
+def _run_r3_w08(initial_state, apply_transaction, spec):
+    """Execute the shared R3 transaction path inside one P-D or P-E candidate."""
+    state = initial_state
+    trace = []
+    for operation, args, kwargs in _w08_operations(r3_tx, spec):
+        state, result = apply_transaction(state, operation, *args, **kwargs)
+        if result.code.value != "Ok":
+            raise RuntimeError(f"R3 W08 lifecycle failed: {result.code.value} {result.detail}")
+        trace.append((
+            result.code.value, _canonical_transaction(result.transaction), result.value
+        ))
+    return tuple(trace)
+
+
+def run_w08_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict:
+    """Compare the shared W08 transaction lifecycle across P-A, P-D and P-E."""
+    pa_spec, r3_spec = _w08_transaction_spec()
+    p_a_operation = lambda: _run_p_a_w08(pa_spec)
+    p_d_operation = lambda: _run_r3_w08(
+        AgendaState(), p_d_apply_transaction, r3_spec
+    )
+    p_e_operation = lambda: _run_r3_w08(
+        SyncState((SyncDomain("cpu", Fraction(0), Fraction(100)),), ()),
+        p_e_apply_transaction, r3_spec,
+    )
+
+    expected = p_a_operation()
+    if p_d_operation() != expected or p_e_operation() != expected:
+        raise RuntimeError("W08 P-A/P-D/P-E transaction lifecycle outputs differ")
+    for _ in range(warmup):
+        if p_a_operation() != expected or p_d_operation() != expected or p_e_operation() != expected:
+            raise RuntimeError("W08 P-A/P-D/P-E warm-up output mismatch")
+
+    operations = {
+        "p_a": p_a_operation, "p_d": p_d_operation, "p_e": p_e_operation
+    }
+    samples = {f"{name}_wall_ns": [] for name in operations}
+    cpu_samples = {f"{name}_cpu_ns": [] for name in operations}
+    ordered = tuple(operations.items())
+    for index in range(repeats):
+        rotated = ordered[index % len(ordered):] + ordered[:index % len(ordered)]
+        for name, operation in rotated:
+            wall, cpu, output = _measure(operation, cpu_enabled)
+            if output != expected:
+                raise RuntimeError(f"{name} W08 output changed during timed sample")
+            samples[f"{name}_wall_ns"].append(wall)
+            if cpu_enabled:
+                cpu_samples[f"{name}_cpu_ns"].append(cpu)
+
+    peaks = {
+        name: _allocation_probe(operation, expected)
+        for name, operation in operations.items()
+    }
+    return {
+        "family": "W08 shared TransactionBook lifecycle",
+        "comparison_scope": "P-A/P-D/P-E submit, start, WAIT/release, base-time, automatic/external TW, SAMPLE, COMMIT and complete; ResourceLedger bridge capacity/recovery is excluded",
+        "sample_count": repeats,
+        **{
+            name: {
+                "samples_wall_ns": samples[f"{name}_wall_ns"],
+                "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
+                "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
+                "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
+                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+            }
+            for name in operations
+        },
+        "operation_count": len(expected),
+        "output_digest": repr(expected),
+        "equivalent_output": True,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--domains", default="1,4,16")
@@ -447,6 +604,8 @@ def main() -> int:
                 args.warmup, args.repeats, cpu_enabled,
             ))
 
+    points.append(run_w08_point(args.warmup, args.repeats, cpu_enabled))
+
     report = {
         "schema": "sun.chronos.r3.pd-pe-paired-benchmark.v1",
         "status": "SYNTHETIC_EXPERIMENT",
@@ -469,8 +628,8 @@ def main() -> int:
             "synthetic Python measurements only; not native Rust runtime or SMS hardware",
             "P-D currently measures W01/W02 heap claim order, not cancellation admission/arbitration or full watermark participant contracts",
             "P-E currently measures W03/W04 causal closure; W06/W07 are conformance tests, not timing benchmarks",
-            "W08 TransactionBook is carried by P-D/P-E state and covered by differential lifecycle tests; this timing matrix does not measure W08 operations",
-            "W09 snapshot/restore/replay is not yet implemented for P-D/P-E candidate state; current W09 fixtures validate P-A against R2",
+            "W08 timing covers the shared TransactionBook lifecycle only; the separate ResourceLedger bridge capacity/recovery path is not included and IncomparableRecovery is excluded",
+            "W09 candidate-local snapshot/restore/replay is implemented and integrity-tested, but is not yet timed here; partial projection does not establish equivalence to the full R2 machine snapshot/replay model",
             "wall-time is comparable only within the same runner and execution; coarse Windows CPU clock is not measured",
         ],
     }
@@ -481,6 +640,7 @@ def main() -> int:
         "points": len(points),
         "p_d_points": sum(item["family"].startswith("P-D") for item in points),
         "p_e_points": sum(item["family"].startswith("P-E") for item in points),
+        "w08_points": sum(item["family"].startswith("W08") for item in points),
         "cpu_time_status": report["cpu_time_status"],
         "output": str(args.output),
     }, sort_keys=True))
