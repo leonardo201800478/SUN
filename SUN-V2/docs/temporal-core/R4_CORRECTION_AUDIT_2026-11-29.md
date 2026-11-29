@@ -19,7 +19,7 @@ A auditoria do estado atual confirma:
 4. A PR #1325 caracteriza preflight global em apenas três mutadores: `submit`, `reach_next_marker` e `recover`. Nos outros dez, o mutador pode alterar a transação-alvo enquanto preserva uma irmã inválida.
 5. R4-011/S10 foi corrigido no protótipo R3 pela PR #1322. A fronteira `pending.at_common == progress_common` permanece válida; somente `pending.at_common < progress_common` é rejeitada.
 6. S8 e S9 têm caracterização explícita, mas não disposição normativa formal.
-7. R4-010 permanece ambíguo: COMMIT false é aceito, mas qualquer COMMIT aplicado bloqueia cancelamento, independentemente da flag.
+7. R4-010 recebeu disposição normativa explícita do responsável em 2026-11-29: alternativa C, separando aplicação do efeito (COMMIT) da irreversibilidade. O efeito aplicado permanece no ledger; a flag de irreversibilidade determina se ele fecha a janela de cancelamento. A implementação R3 ainda precisa ser alinhada e testada.
 8. R2 permanece byte-a-byte inalterado em relação à baseline documental `c9dd091`; R1 conserva o conteúdo normativo v0.3.18 aprovado.
 9. Não há revisão independente formal APPROVED vinculada ao SHA candidato.
 10. A árvore recursiva SUN-V2 no SHA 90a631f contém 156 entradas, somente em docs/benchmarks/tests/verification e arquivos de governança; não há .rs, Cargo.toml, src/ ou native/ sob SUN-V2. Não há código de produção V2 nessa árvore. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED.
@@ -244,34 +244,25 @@ O cancelamento de COMMIT false/true antes da aplicação foi confirmado por insp
 
 O diferencial R2/R3 não resolve a ambiguidade porque os dois modelos compartilham a mesma interpretação operacional.
 
-### 6.3 Alternativas para disposição formal
+### 6.3 Disposição normativa autorizada — alternativa C
 
-Nenhuma alternativa é selecionada por esta auditoria.
+**Decisão:** em 2026-11-29, o responsável pelo projeto autorizou explicitamente a alternativa **C — separar aplicação do efeito e irreversibilidade**. A decisão é registrada em [R4_010_DISPOSITION_2026-11-29.md](R4_010_DISPOSITION_2026-11-29.md).
 
-**A — COMMIT aplicado é intrinsecamente não cancelável (recomendação técnica para deliberação).**
+A distinção normativa é:
 
-- Interpretar COMMIT como aplicação de efeito que fecha a janela de cancelamento.
-- Rejeitar `COMMIT + irreversible=False` no descritor, ou tornar a propriedade derivada/não configurável.
-- Manter a flag relevante para SAMPLE quando a operação assim declarar.
-- Após COMMIT aplicado, cancel() retorna LateInput.
-- Vantagem: semântica direta, alinhada ao nome COMMIT, exactly-once e ausência de rollback.
-- Risco: essa equivalência não está escrita literalmente em R1; exige disposição formal, não pode ser promovida a FACT.
+1. **COMMIT aplicado** registra que o efeito identificado foi aplicado exatamente uma vez. O ledger de commits é monotônico e deve ser preservado em retry, falha, recuperação, cancelamento e snapshot/restore.
+2. **Irreversibilidade** é uma propriedade explícita do contrato do efeito/operação. Não é inferida apenas da existência de um registro COMMIT.
+3. Um COMMIT aplicado com `irreversible=true` cruza a fronteira de irreversibilidade e fecha a janela de cancelamento. Um cancelamento posterior é rejeitado como `LateInput`, sem mutar a transação ou o ledger.
+4. Um COMMIT aplicado com `irreversible=false` não fecha, por si só, a janela. Se nenhum outro efeito irreversível tiver sido aplicado, o cancelamento pode encerrar o sufixo ainda pendente, preservando integralmente o prefixo de efeitos já aplicados e seus resultados.
+5. Cancelamento não desfaz efeitos aplicados. Não existe rollback implícito, fictício ou por truncamento do ledger. Se uma operação exigir desfazer um efeito reversível, deverá declarar e executar uma compensação explícita, identificada e exatamente uma vez; a compensação também declara sua própria irreversibilidade.
+6. A mesma distinção entre valor amostrado/aplicado e irreversibilidade permanece válida para SAMPLE: o resultado amostrado é preservado; a flag contratual determina se a amostragem fecha a janela de cancelamento.
+7. A semântica de estado terminal, snapshot/restore e recovery deve preservar o prefixo aplicado e identificar o sufixo cancelado. Não se pode reexecutar nem apagar o prefixo ao recuperar ou restaurar.
 
-**B — COMMIT aplicado pode ser cancelável.**
+**Fundamentação:** esta leitura aplica diretamente R1 §§7.3 e 16.7: cancelamento depende do primeiro efeito que o contrato da operação marca como irreversível; efeitos aplicados devem ser preservados e rollback fictício após a fronteira irreversível é proibido. A decisão não altera o texto aprovado de R1 v0.3.18.
 
-- A flag deve governar o cancelamento também para COMMIT.
-- Após COMMIT false, cancelamento poderia encerrar somente o trabalho ainda pendente, preservando o efeito já aplicado e seu ledger.
-- Nenhum efeito é desfeito; não há rollback nem compensação implícita.
-- A disposição teria de definir estado terminal, snapshot/restore, preservação do prefixo aplicado, sufixo pendente e comportamento de recovery.
-- Risco: a semântica de CANCELLED com efeitos já aplicados precisaria ser especificada sem ambiguidade.
+**Limite de compatibilidade:** R2 permanece byte-a-byte inalterado e conserva seu comportamento anterior como referência histórica. Como R2 e R3 compartilhavam a interpretação operacional antiga, a comparação diferencial R2/R3 não será usada como oráculo normativo para este caso específico. A validação deverá incluir vetores independentes derivados desta disposição, sem modificar R2.
 
-**C — separar aplicação e irreversibilidade.**
-
-- Só adotar se A/B forem insuficientes para os contratos reais.
-- Exigiria descritores distintos e uma semântica explícita para o instante de aplicação e para a fronteira de cancelamento.
-- Risco: aumentar o modelo sem necessidade e ampliar a superfície de inconsistência.
-
-**Recomendação:** levar A à deliberação como opção mais simples e conservadora, mas não implementar nem registrar como decisão normativa até autorização explícita do responsável.
+**Status do finding:** decisão normativa DISPÕE a ambiguidade, mas R4-010 permanece **OPEN — IMPLEMENTATION ALIGNMENT / TEST EVIDENCE PENDING** até que o protótipo descartável R3 e seus testes reflitam esta semântica, incluindo COMMIT false/true, prefixo preservado, cancelamento tardio, retry, falha/recovery e snapshot/restore. Nenhuma alteração de produção é autorizada.
 
 ### 6.4 Complemento de cobertura — PR #1333
 
@@ -295,7 +286,7 @@ A mesma PR acrescentou `test_current_models_allow_cancel_before_commit_applicati
 - Rust quality/unit regression: PASS.
 - Jobs de runtime/hardware, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing: SKIPPED.
 
-O teste adiciona cobertura da ordem COMMIT → SAMPLE nos protótipos e no oráculo independente, mas não altera a semântica de cancelamento após COMMIT aplicado. R4-010 permanece OPEN.
+O teste adiciona cobertura da ordem COMMIT → SAMPLE nos protótipos e no oráculo independente, mas não altera a semântica de cancelamento após COMMIT aplicado. A disposição C foi autorizada posteriormente; R4-010 permanece OPEN até o alinhamento do R3 e a evidência discriminante especificada em 6.3.
 
 ## 7. R4-011 — lifecycle S8/S9 e resíduos normativos
 
@@ -478,7 +469,7 @@ O commit 90a631fe244e104adeeab3811b6bb36c3d2990ed (#1331) acrescenta o dossiê d
 |---|---|---|---|---|
 | R4-ENV-000 — acesso do revisor | O segundo PDF declara que o ambiente Gemini não tinha acesso a GitHub, filesystem ou runtime | Nesta sessão, GitHub foi acessado e CI/arquivos foram inspecionados; o bloqueio era específico do ambiente Gemini | FACT sobre a limitação daquele revisor; não é blocker do projeto nem do ambiente atual | Não importar o blocker ambiental para o estado atual; registrar a limitação de proveniência do PDF |
 | R4-001 — independência | A revisão preliminar interna não substitui revisão independente formal vinculada ao SHA final; o ZIP não tinha SHA | O Gemini declarou independência, mas não fixou SHA e não executou CI. O pacote atual ainda não tem parecer independente final aprovado no SHA candidato | CONFIRMADO como blocker de governança. O relatório Gemini é independente como autoria declarada, mas não satisfaz o requisito de SHA exato + evidência dinâmica | Solicitar revisão formal independente do SHA final, sem atribuir a esta auditoria a independência que ela não possui |
-| R4-010 — COMMIT | R2/R3 aceitam COMMIT false, mas bloqueiam cancelamento após qualquer COMMIT; o relatório chama isso de contradição com R1 §7.3 | R1 §7.3 condiciona a barreira ao primeiro efeito marcado irreversível pelo contrato da operação; não declara nominalmente que todo COMMIT é intrinsecamente irreversível. R2/R3 aceitam a flag false e cancel() bloqueia qualquer ledger COMMIT | FACT de implementação confirmado; a frase “violando R1” é mais forte do que o texto normativo permite. A tensão é real, mas a violação normativa ainda é UNKNOWN / NEEDS FORMAL DISPOSITION | Manter R4-010 OPEN; não selecionar A/B/C sem autorização |
+| R4-010 — COMMIT | R2/R3 aceitam COMMIT false, mas bloqueiam cancelamento após qualquer COMMIT | R1 §7.3 condiciona a barreira ao primeiro efeito marcado irreversível; não declara que todo COMMIT é intrinsecamente irreversível | FACT de implementação confirmado; a ambiguidade recebeu disposição C autorizada em 2026-11-29. R2 permanece intacto; R3 precisa alinhar-se à decisão | Atualizar apenas o protótipo descartável R3 e os testes independentes; manter R4-010 OPEN até validação |
 | R4-011 — S10 | Estado SAMPLE@1 pendente + COMMIT@2 aplicado + progresso 2 é aceito em capture/restore/recover; retomada reduz progresso 2→1 | Reproduzido historicamente em PR #1306, SHA e92ee69...; corrigido candidate-localmente em PR #1322. _validate_book() agora valida ledger/prefixo e progresso; recover() valida o livro; reach_next_marker() impede regressão. CI #11560 passou no SHA da PR #1322 | Finding S10 CONFIRMADO na fotografia Gemini e CORRIGIDO no R3 atual. Não é evidência de hardware físico | Preservar regressões; R4-011 permanece OPEN apenas para disposições restantes e revisão formal, não por S10 ainda reproduzir |
 | R4-012 — snapshot | P-D/P-E são snapshots candidate-local, não snapshot completo da máquina SMS; atomicidade/limites devem ser explicitados | O escopo de R3 e os documentos W09 já delimitam projeções/snapshots candidate-local. P-D/P-E parciais têm round-trip validado; S8 residual também tem capture/restore testado pela PR #1334 | FACT de limitação de escopo, não defeito de snapshot integral prometido. Não se pode alegar cobertura de VRAM/CRAM/Z80/PSG/YM2413 | Manter limite explícito no pacote R4; não ampliar escopo para snapshot SMS integral |
 | R4-GOV-001 — consistência documental de gates | O segundo PDF pede verificar README, PROJECT_INSTRUCTIONS, ROADMAP e backlog no SHA fixado | A auditoria encontrou snapshots de governança desatualizados que ainda descreviam S10 como reproduzindo no R3. A varredura recursiva da árvore SUN-V2 no SHA 90a631f encontrou 156 entradas em docs/benchmarks/tests/verification, sem .rs, Cargo.toml, src/ ou native/: FACT, nenhum código de produção V2 sob SUN-V2 nesse SHA. A PR #1337 contém addenda nos quatro documentos principais para sincronizar o status; CI #11603 validou higiene documental, classificação de impacto e Rust quality no SHA da PR. A PR continua aberta; main ainda mantém os textos históricos até merge | PARTIAL: ausência de código de produção V2 sob SUN-V2 PASS; sincronização documental ainda não integrada | Integrar PR #1337 após revisão e confirmar novamente no SHA final |
