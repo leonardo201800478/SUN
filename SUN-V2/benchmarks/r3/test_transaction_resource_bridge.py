@@ -65,8 +65,8 @@ def spec_with_sample():
         automatic_tws=0,
         external_tws=0,
         markers=(
-            TxMarker("sample-1", MarkerKind.SAMPLE, Fraction(1), True),
-            TxMarker("commit-1", MarkerKind.COMMIT, Fraction(2), True),
+            TxMarker("sample-1", MarkerKind.SAMPLE, Fraction(1)),
+            TxMarker("commit-1", MarkerKind.COMMIT, Fraction(2)),
             TxMarker("commit-2", MarkerKind.COMMIT, Fraction(3)),
         ),
     )
