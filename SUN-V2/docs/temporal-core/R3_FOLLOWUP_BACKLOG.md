@@ -617,18 +617,29 @@ Esta seção registra um caso concreto de periférico/VDP para orientar a fatia 
 - O novo documento é planejamento de validação, não execução: nenhum resultado de ROM foi produzido nesta atualização, nenhuma ROM/BIOS foi versionada e nenhum código de produção foi alterado.
 - HEAD atual da PR #1289: `e28cf27867733824e5ee9a136c112b8e86b26afd`; CI deste HEAD deve ser consultada separadamente. R3 permanece IN PROGRESS; R4/R5 pendentes.
 
-### Execução da sprint R3-CLOSE-01 — corte atualizado (29/11/2026)
+### Execução da sprint R3-CLOSE-01 — fechamento técnico (29/11/2026)
 
-**HEAD da main:** `3a81a33509f36b43047affa049e78250a292d2f2`.
+**HEAD de referência da main:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`.
 
-- **FUP-01 / PR #1296:** MERGED em `98ce0a446c9410fdbb5b7a52304d9cbac550e0d8`. CI #46213397812 SUCCESS no HEAD `ba4797bd098ee448e9dbc37acdee127256ad5417`: R3 Linux/Windows, R2 independente, equivalência byte a byte dos corpora canônico/replayável/W05 e Actionlint PASS. Casos sem contraparte permanecem explicitamente não comparáveis. FUP-01 PARCIAL.
-- **FUP-02 / PR #1291:** MERGED em `5092f8251be46a94d0399314e30d95c9e19614d9`. CI #46216226765 SUCCESS no HEAD sincronizado `0f6fe0fac67e897a081fa7a04ceac703c53d1a7f`: R3 Linux/Windows, R2 independente, R2 Python Windows, corpus equivalence e Rust quality/unit regression PASS. W06 UNKNOWN e W07 UNKNOWN/BLOCKED. FUP-02 PARCIAL.
-- **FUP-03 / PR #1292:** MERGED em `7d119f227f7139d7f72ed80288c9c5a480f77060`. CI #46216682288 SUCCESS no HEAD sincronizado `88faa47f556981e94fcbcc5b87b262082f355c8e`: R3 Linux/Windows, R2 independente, R2 Python Windows, corpus equivalence e Rust quality/unit regression PASS. Generation é parte do descritor estável; retry divergente é rejeitado sem mutação.
-- **FUP-03 / PR #1293:** MERGED em `3a81a33509f36b43047affa049e78250a292d2f2`. CI #46216858194 SUCCESS no HEAD sincronizado `262bcb8b2276e39241ee454ecdd4f4714dd7eda3`: R3 Linux/Windows, R2 independente, R2 Python Windows, corpus equivalence e Rust quality/unit regression PASS. ResourceLedger é orçamento abstrato do cenário; ponte limita-se a uma transação/reserva e mantém `IncomparableRecovery`. FUP-03 PARCIAL.
-- **FUP-04 / PR #1294:** MERGED em `5ab992bb1427d3c1e2e7d3aed6e6f0a8cd9b1fec`. CI #46216498666 SUCCESS no HEAD corrigido `b25a3245fbcba56a0f7ec376b555d243041df087`: R3 Linux/Windows, R2 independente, R2 Python Windows, corpus equivalence e Rust quality/unit regression PASS. Projeção P-D→R2, auditoria de envelope P-E e integridade de replay são limitadas; não representam snapshot completo de máquina SMS. FUP-04 PARCIAL.
-- **FUP-05 / PR #1297:** benchmark pareado W08 adicionado no HEAD `b4b05b26924b7357ccf53aa5578786813b352bd2`; CI #46217050926 em execução no corte. Mede P-A/P-D/P-E para submit, start, WAIT/release, base-time, automatic/external TW, SAMPLE, COMMIT e complete. O benchmark valida a trilha completa e mantém ResourceLedger capacity/recovery fora da comparação.
-- **W05:** a matriz atual inclui o caminho básico comparável de `close_watermark`; isso não cobre arbitration de cancelamentos, contexto de participantes, claim_next sem watermark ou schedule_microstep. Esses casos não devem ser extrapolados.
-- **W09:** capture/restore/replay candidato-local está validado funcionalmente, mas ainda não tem matriz de custo. Projeção parcial não estabelece equivalência com o snapshot/replay completo R2; qualquer métrica deve permanecer candidate-local e NÃO COMPARÁVEL entre modelos quando não houver correspondência semântica.
-- **Limitações de medição:** CPU-time Windows continua `SKIPPED_COARSE_RESOLUTION`; números Python são sintéticos e não evidenciam desempenho Rust, hardware SMS, frame pacing ou 60 FPS.
+#### Integrações e CI
 
-**Disposição:** R3 continua IN PROGRESS / NOT READY FOR CLOSEOUT. FUP-01..FUP-04 têm fatias integradas com lacunas explicitamente classificadas; FUP-05 ainda precisa concluir W08/W09 e consolidar relatório pareado. FUP-06/R4 e FUP-07/R5 permanecem pendentes. Nenhum código de produção CHRONOS/V2 foi integrado ou autorizado antes de R5.
+- **FUP-01 / PR #1296:** MERGED em `98ce0a446c9410fdbb5b7a52304d9cbac550e0d8`. CI #46213397812 SUCCESS no HEAD `ba4797bd098ee448e9dbc37acdee127256ad5417`: R3 Linux/Windows, R2 independente, corpora canônico/replayável/W05 byte a byte e Actionlint PASS.
+- **FUP-02 / PR #1291:** MERGED em `5092f8251be46a94d0399314e30d95c9e19614d9`. CI #46216226765 SUCCESS no HEAD sincronizado `0f6fe0fac67e897a081fa7a04ceac703c53d1a7f`: R3 Linux/Windows, R2 independente, R2 Python Windows, corpus equivalence e Rust quality/unit regression PASS.
+- **FUP-03 / PR #1292:** MERGED em `7d119f227f7139d7f72ed80288c9c5a480f77060`. CI #46216682288 SUCCESS no HEAD `88faa47f556981e94fcbcc5b87b262082f355c8e`. Generation integra o descritor estável; retry divergente é InvalidInput sem mutação.
+- **FUP-03 / PR #1293:** MERGED em `3a81a33509f36b43047affa049e78250a292d2f2`. CI #46216858194 SUCCESS no HEAD `262bcb8b2276e39241ee454ecdd4f4714dd7eda3`. ResourceLedger abstrato e ponte transacional integrados; IncomparableRecovery permanece explícito.
+- **FUP-04 / PR #1294:** MERGED em `5ab992bb1427d3c1e2e7d3aed6e6f0a8cd9b1fec`. CI #46216498666 SUCCESS no HEAD corrigido `b25a3245fbcba56a0f7ec376b555d243041df087`. Projeções P-D→R2 e auditorias P-E integradas com escopo limitado.
+- **FUP-05 / PR #1297:** MERGED em `c159ac1a22171b6e67aa03d170809b1f75171b8c`. CI #46217265563 SUCCESS no HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`: testes R3 Linux/Windows, R2 independente, R2 Python Windows, corpus e Rust quality/unit regression PASS. Benchmark pareado em 40 pontos por plataforma, 30 amostras por ponto; Linux CPU-time MEASURED, Windows SKIPPED_COARSE_RESOLUTION.
+
+#### Disposição dos FUPs
+
+- **FUP-01 — W05:** todas as operações comparáveis estão mapeadas. Failed ausente em P-D, claim_next candidate-local sem watermark e schedule_microstep sem contraparte permanecem NOT COMPARABLE. O benchmark W05 mede somente o caminho básico de close_watermark; não mede arbitragem de cancelamento nem todos os contratos de contexto de participantes.
+- **FUP-02 — W03/W04:** casos comparáveis P-E/P-A/R2 têm cobertura diferencial. Não inferir equivalência tripla por transitividade. W06 permanece UNKNOWN e W07 UNKNOWN/BLOCKED, sem inventar fases físicas ou microtiming.
+- **FUP-03 — W08:** generation e lifecycle compartilhado têm cobertura diferencial; ResourceLedger e ponte têm comparação independente com R2. Capacidade é orçamento abstrato do cenário, não bytes/ciclos/transações físicas. A divergência de recovery permanece IncomparableRecovery; política de capacidade/eviction física não foi inventada.
+- **FUP-04 — W09:** projeção de watermark/deadline, envelope e fronteira de replay têm testes. CancelPending, múltiplas gerações e campos/estados ausentes continuam não projetáveis. Não há snapshot integral de máquina SMS nem equivalência completa com replay R2.
+- **FUP-05 — benchmarks:** W05 basic close, W08 TransactionBook P-A/P-D/P-E, W08 ResourceLedger R3/R2 e W09 candidate-local capture/restore/replay agora têm métricas separadas. W09 tem `cross_candidate_comparable=false`; seus números não selecionam entre P-D/P-E/R2. O benchmark W08 bridge capacity/recovery é excluído por IncomparableRecovery.
+
+#### Decisão
+
+**R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** As diferenças e ausências conhecidas estão classificadas, os casos comparáveis têm evidência funcional e a matriz de custo está disponível com limites explícitos. Não há base para escolher P-A/P-D/P-E globalmente a partir de benchmarks Python sintéticos. R3 não equivale a R4 aprovado nem a R5 arquitetural.
+
+**Próximo gate:** FUP-06 / R4 adversarial review. FUP-07 / R5 permanece futuro. Nenhum código de produção CHRONOS/V2 foi integrado antes de R5.
