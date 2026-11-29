@@ -17,6 +17,7 @@ import time
 import tracemalloc
 from fractions import Fraction
 from itertools import combinations
+from pathlib import Path
 
 import p_a_transactions as p_a_tx
 import r3_transaction_core as r3_tx
@@ -26,8 +27,6 @@ import r3_resource_ledger as r3_resource
 REFERENCE_PATH = Path(__file__).resolve().parents[2] / "verification" / "r2_reference"
 sys.path.insert(0, str(REFERENCE_PATH))
 import resource_reference as r2_resource
-from pathlib import Path
-
 from benchmark_statistics import (
     MAX_CPU_CLOCK_RESOLUTION_NS,
     QUANTILE_ESTIMATOR,
