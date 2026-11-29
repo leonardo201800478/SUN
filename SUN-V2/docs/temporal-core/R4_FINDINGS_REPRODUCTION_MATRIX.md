@@ -85,9 +85,11 @@ O código atual constrói `completed` como união dos IDs sampled/committed e ca
 
 Além disso, `reach_next_marker()` verifica se o instante solicitado retrocede em relação ao progresso atual e se o instante solicitado alcançou o próximo marcador. Não verifica explicitamente se o próximo marcador pendente está atrás do progresso já registrado. Se um artefato inválido desse tipo for aceito e recuperado, há risco de o progresso ser rebaixado para o instante do marcador anterior.
 
-Foi acrescentado S10 como teste de caracterização na branch `research/r4-010-011-s8-s9-discriminants`: cria ledger FAILED com SAMPLE@1 pendente e COMMIT@2 aplicado, tenta capture/restore, executa recovery e tenta alcançar SAMPLE@1. O teste registra se o estado é aceito e se o progresso regressa. **A validação CI desse novo caso ainda está pendente** no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48` (CI #46279648294).
+Foi acrescentado S10 como teste de caracterização na branch `research/r4-010-011-s8-s9-discriminants`: cria ledger FAILED com SAMPLE@1 pendente e COMMIT@2 aplicado, executa capture/restore, recovery e tenta alcançar SAMPLE@1. **OBSERVATION reproduzida:** o artefato é aceito, a recuperação é aceita e `reach_next_marker()` rebaixa `progress_common` de 2 para 1.
 
-Se confirmado, classificar como extensão P1 de R4-011: restore precisa rejeitar ledgers fora de ordem e a operação de retomada precisa impedir `pending_marker.at_common < progress_common`. A correção deverá ser isolada após a disposição do gate, sem modificar R1/R2/protótipos durante esta revisão.
+CI #46279648294 concluiu SUCCESS no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48`: R3 415/415 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; Rust quality/unit regression SUCCESS. Jobs de hardware/runtime/workspace SKIPPED.
+
+Classificar como extensão P1 de R4-011, agora reproduzida: o restore aceita ledger fora de ordem e a retomada permite `pending_marker.at_common < progress_common`. A correção proposta deve validar prefixo ordenado dos marcadores e rejeitar fronteira pendente anterior ao progresso, sem rollback e sem alterar R1/R2/protótipos durante R4.
 
 ### 3.3 Disposição
 
@@ -174,7 +176,7 @@ Até essa decisão, R4-001 permanece BLOCKER.
 
 - R4-001: BLOCKER / OPEN.
 - R4-010: P1 / OPEN — Opção A é INFERENCE candidata.
-- R4-011: P1 / OPEN — S8/S9 caracterizados; S10 em validação.
+- R4-011: P1 / OPEN — S8/S9 e S10 caracterizados; S10 reproduz regressão de progresso.
 - R4-012: P2 / OPEN — comportamento de canonicalização reproduzido.
 - Leads P-A de tipos/comutatividade: triagem, sem mudança de código.
 - R4: IN PROGRESS — NOT APPROVED.
