@@ -212,11 +212,11 @@ Nenhuma alteração em R1, R2, protótipos ou produção foi realizada por este 
 
 ## 10. Addendum pós-PR #1322 — rastreabilidade da matriz residual (2026-11-29)
 
-**SHA de referência:** `666228445fd6751afb7e2c2080e896ae4de47b33` (main, após integração da correção S10 pela PR #1322).  
-**Código R3:** `SUN-V2/benchmarks/r3/r3_transaction_core.py`, blob `c6032a51e4d6c14340bc108bd16d66e8179ad064`.  
-**Teste de correção:** `SUN-V2/benchmarks/r3/test_r4_s10_correction.py`, blob `0b8d3c54fb3b77c2191b1f356fd90d33e009227f`.  
-**Caracterização:** `SUN-V2/benchmarks/r3/test_r4_adversarial_characterization.py`, blob `c03c1dea500030dc90ba93350e2631a63298f195`.  
-**CI:** workflow #11560, validado no HEAD de PR #1322 antes do merge; R2 reference Windows PASS, R3 Linux/Windows PASS, corpora canônico/replayável/W05 equivalentes entre plataformas e status obrigatório `Rust quality and unit regression` SUCCESS. Jobs não aplicáveis foram SKIPPED.  
+**SHA de referência:** `666228445fd6751afb7e2c2080e896ae4de47b33` (main, após integração da correção S10 pela PR #1322).
+**Código R3:** `SUN-V2/benchmarks/r3/r3_transaction_core.py`, blob `c6032a51e4d6c14340bc108bd16d66e8179ad064`.
+**Teste de correção:** `SUN-V2/benchmarks/r3/test_r4_s10_correction.py`, blob `0b8d3c54fb3b77c2191b1f356fd90d33e009227f`.
+**Caracterização:** `SUN-V2/benchmarks/r3/test_r4_adversarial_characterization.py`, blob `c03c1dea500030dc90ba93350e2631a63298f195`.
+**CI:** workflow #11560, validado no HEAD de PR #1322 antes do merge; R2 reference Windows PASS, R3 Linux/Windows PASS, corpora canônico/replayável/W05 equivalentes entre plataformas e status obrigatório `Rust quality and unit regression` SUCCESS. Jobs não aplicáveis foram SKIPPED.
 **Escopo:** esta seção é uma auditoria de rastreabilidade dos testes já integrados. Não altera código, contratos, oráculo ou gate.
 
 ### 10.1 Cobertura verificável dos 17 cenários
@@ -241,7 +241,7 @@ Nenhuma alteração em R1, R2, protótipos ou produção foi realizada por este 
 | 16 | Marcadores simultâneos sem causalidade conhecida | `test_same_instant_markers_do_not_gain_insertion_order_precedence` | **PARCIAL** — valida aceitação do ledger empatado em uma permutação; não testa permutação invertida nem resolução/resultado sem precedência |
 | 17 | Atomicidade entre operações negativas | Testes #4, #6–#8 e #3 | **PARCIAL** — cobre recovery, capture, restore e reach_next_marker; não percorre todas as operações públicas mutadoras sobre livro semanticamente inválido |
 
-**Resultado da matriz:** 7 cenários PASS independentes (#1/#2 compartilham um único discriminante; #3, #4, #5, #6, #7, #8, #11, #12 e #13 conforme as linhas acima), 4 PARCIAIS (#9, #10, #15, #16, #17) e 1 AUSENTE (#14), considerando que os casos #1/#2 e #6/#7 são cobertos por testes parametrizados/compostos. A contagem por linha não deve ser interpretada como 17 testes independentes.
+**Resultado da matriz:** 11 linhas classificadas PASS (#1–#8, #11–#13), 5 PARCIAIS (#9, #10, #15–#17) e 1 AUSENTE (#14). As 11 linhas PASS correspondem a 8 métodos de teste/discriminantes distintos: #1/#2 compartilham o mesmo fixture, #6/#7 são subtestes P-D/P-E do mesmo método e #12/#13 compartilham o teste de recovery/retry. A contagem por linha não deve ser interpretada como 17 testes independentes.
 
 ### 10.2 S8/S9 — regressões históricas ainda não demonstradas
 
