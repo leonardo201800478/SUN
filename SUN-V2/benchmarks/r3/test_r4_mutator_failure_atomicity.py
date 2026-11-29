@@ -302,6 +302,7 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
                 irreversibility_boundaries=(boundary,),
             ),
             state=TxState.IN_PROGRESS,
+            progress_common=Fraction(2),
             committed=("commit",),
             applied_irreversibility_boundaries=(("commit-boundary", Fraction(2)),),
         )
