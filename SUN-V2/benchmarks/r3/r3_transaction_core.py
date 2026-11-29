@@ -229,6 +229,7 @@ def _validate_book(book: object) -> str | None:
             )
         ):
             return "invalid commit ledger"
+        completed = set(sampled_ids).union(tx.committed)
         if type(tx.applied_irreversibility_boundaries) is not tuple:
             return "invalid applied irreversibility ledger"
         boundary_by_id = {item.identity: item for item in tx.spec.irreversibility_boundaries}
@@ -263,7 +264,6 @@ def _validate_book(book: object) -> str | None:
             return "invalid failure descriptor"
 
         # Cross-field lifecycle invariants required by R1 §§7.2–7.4.
-        completed = set(sampled_ids).union(tx.committed)
         pending_markers = [
             marker for marker in tx.spec.markers
             if marker.identity not in completed
