@@ -6,11 +6,18 @@ expected failures until semantic state/ledger validation is implemented.
 """
 from __future__ import annotations
 
+import hashlib
 import unittest
 from fractions import Fraction
 
 from p_d_discrete_agenda import AgendaState
-from r3_candidate_snapshots import SnapshotCode, capture, restore
+from r3_candidate_snapshots import (
+    SnapshotArtifact,
+    SnapshotCode,
+    _canonical_payload,
+    capture,
+    restore,
+)
 from r3_transaction_core import (
     MarkerKind,
     Transaction,
@@ -144,11 +151,22 @@ class R4_011RestoreSemanticInvariantCharacterization(unittest.TestCase):
             model_version="P-D-R3-W09-1",
             input_cursor=0,
         )
-        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+
+        # Build a canonical, correctly checksummed envelope without calling
+        # capture(), so restore itself must reject semantic ledger corruption.
+        payload = _canonical_payload(
+            "P-D", "SMS-NTSC", "P-D-R3-W09-1", 0, state
+        )
+        artifact = SnapshotArtifact(
+            "P-D", "SMS-NTSC", "P-D-R3-W09-1", 0,
+            payload, hashlib.sha256(payload).hexdigest(),
+        )
         active = AgendaState()
         restored = restore(
             active,
-            captured.artifact,
+            artifact,
             expected_candidate="P-D",
             expected_profile="SMS-NTSC",
             expected_version="P-D-R3-W09-1",
@@ -157,15 +175,12 @@ class R4_011RestoreSemanticInvariantCharacterization(unittest.TestCase):
         self.assertIs(restored.active_state, active)
         self.assertIsNone(restored.restored_state)
 
-    @unittest.expectedFailure
     def test_waiting_without_wait_source_is_rejected(self):
         self.assert_restore_rejects(snapshot_state(TxState.WAITING))
 
-    @unittest.expectedFailure
     def test_ready_without_frontier_marker_is_rejected(self):
         self.assert_restore_rejects(snapshot_state(TxState.READY))
 
-    @unittest.expectedFailure
     def test_ready_marker_must_be_next_uncompleted_marker(self):
         self.assert_restore_rejects(
             snapshot_state(
@@ -175,13 +190,21 @@ class R4_011RestoreSemanticInvariantCharacterization(unittest.TestCase):
             )
         )
 
-    @unittest.expectedFailure
     def test_failed_without_failure_diagnostic_is_rejected(self):
         self.assert_restore_rejects(snapshot_state(TxState.FAILED))
 
-    @unittest.expectedFailure
     def test_completed_with_pending_markers_and_budgets_is_rejected(self):
         self.assert_restore_rejects(snapshot_state(TxState.COMPLETED))
+
+    def test_cancelled_with_irreversible_commit_is_rejected(self):
+        self.assert_restore_rejects(
+            snapshot_state(TxState.CANCELLED, committed=("commit",))
+        )
+
+    def test_created_with_cycle_progress_is_rejected(self):
+        self.assert_restore_rejects(
+            snapshot_state(TxState.CREATED, base_consumed=Fraction(1))
+        )
 
 
 if __name__ == "__main__":
