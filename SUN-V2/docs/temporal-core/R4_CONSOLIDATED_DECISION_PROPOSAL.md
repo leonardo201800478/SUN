@@ -116,7 +116,7 @@ Opções A/B/C, evidência linha a linha e matriz T1–T10 estão em [R4_010_COM
 - FACT de implementação: o encoder emite Fraction como par numerador/denominador normalizado. O decoder verifica lista de dois inteiros e denominador positivo, mas constrói Fraction(n, d) sem exigir representação reduzida.
 - FACT de implementação: _decode_artifact() valida o checksum e a serialização JSON canônica, mas não compara o payload original com a reserialização canônica do estado tipado.
 - OBSERVATION preliminar: o teste da PR #1309 transforma [n,d] em [2n,2d], recalcula SHA-256 e observa que restore() aceita o artefato e retorna o mesmo estado. Como replay_from_snapshot() usa o mesmo decoder, a PR amplia a caracterização para ambos os pontos de entrada e candidatos P-D/P-E.
-- LIMITAÇÃO: CI #46235028545 confirmou SUCCESS no SHA anterior 3a072ed46c48d833839d9ee96a86a2973ba2ca19 (R3 Linux/Windows, R2 independente, R2 Python Windows, corpora e Rust quality). O HEAD ampliado 0b16ae1ab3634843afd76a49edd057d37058fa06 aguarda CI própria; não declarar a ampliação como PASS antes do resultado.
+- LIMITAÇÃO: CI #46235028545 confirmou SUCCESS no SHA anterior 3a072ed46c48d833839d9ee96a86a2973ba2ca19 (R3 Linux/Windows, R2 independente, R2 Python Windows, corpora e Rust quality). A CI #46235587338 no HEAD 0b16ae1ab3634843afd76a49edd057d37058fa06 falhou no teste novo P-E por NameError (import ausente de Fraction); os demais resultados ainda não autorizam PASS da ampliação. O import foi corrigido no HEAD a6e8a30bce666c132b74c14226cafc861e1e7faa; aguardar a nova CI antes de classificar a cobertura ampliada como PASS.
 - INFERENCE: se o formato exige uma representação canônica única por estado, aceitar pares equivalentes não reduzidos viola essa propriedade candidate-local. Não é falha de autenticação nem evidência de divergência temporal.
 - UNKNOWN: R1 não prescreve o formato JSON candidate-local; não classificar como violação normativa ou física sem revisão.
 
@@ -313,7 +313,7 @@ Blockers remanescentes:
 - R4-001: revisão independente formal.
 - R4-010: decisão normativa explícita COMMIT/irreversibilidade.
 - R4-011: confirmação independente; S8/S9 têm CI #46233738063 SUCCESS, mas aguardam parecer independente.
-- R4-012: finding P2 candidate-local; a CI #46235028545 passou na versão inicial, mas a ampliação P-D/P-E + replay no HEAD 0b16ae1ab3634843afd76a49edd057d37058fa06 aguarda execução.
+- R4-012: finding P2 candidate-local; a CI #46235028545 passou na versão inicial, mas a ampliação P-D/P-E + replay falhou em #46235587338 por NameError no teste P-E (Fraction não importado); correção no HEAD a6e8a30bce666c132b74c14226cafc861e1e7faa aguarda nova CI.
 - Limites W05/W09 e UNKNOWN W06/W07 devem continuar explícitos e receber aceitação formal, sem alegação de equivalência não demonstrada.
 
 **Nenhum código de produção CHRONOS/V2 foi criado ou autorizado por esta proposta.**
