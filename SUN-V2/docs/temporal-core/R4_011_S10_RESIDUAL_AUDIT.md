@@ -236,29 +236,28 @@ Nenhuma alteração em R1, R2, protótipos ou produção foi realizada por este 
 | 11 | Marco pendente igual ao progresso salvo | `test_equal_progress_boundary_is_valid` | **PASS** — igualdade aceita sem regressão |
 | 12 | Marco posterior após predecessor realizado | `test_valid_ordered_prefix_recovers_and_commits_exactly_once` | **PASS** — sequência SAMPLE@1 → COMMIT@2 |
 | 13 | Retry de efeito já aplicado | Mesmo teste #12 | **PASS** — retry de COMMIT é idempotente e não duplica ledger |
-| 14 | Snapshot após aplicação parcial válida preserva prefixo/sufixo | Nenhum teste dedicado localizado na matriz S10 integrada | **AUSENTE** — falta round-trip válido P-D/P-E após SAMPLE aplicado e COMMIT pendente |
-| 15 | Restore preserva identidade, progresso e ledgers | Teste #6 rejeita artefato inválido; não há round-trip válido dedicado | **PARCIAL** — preservação do estado ativo em rejeição está coberta; preservação de identidade/progresso/ledgers em restore válido não está demonstrada aqui |
-| 16 | Marcadores simultâneos sem causalidade conhecida | `test_same_instant_markers_do_not_gain_insertion_order_precedence` | **PARCIAL** — valida aceitação do ledger empatado em uma permutação; não testa permutação invertida nem resolução/resultado sem precedência |
+| 14 | Snapshot após aplicação parcial válida preserva prefixo/sufixo | PR #1324 `test_valid_partial_sample_snapshot_round_trip_p_d_and_p_e`; PR #1328 `test_pd_valid_partial_ledger_round_trip_preserves_state`, `test_pe_valid_partial_ledger_round_trip_preserves_state` | **PASS** — round-trip válido P-D/P-E demonstrado; PR #1328 reforça assertions de identidade, geração, progresso, ledgers, estado e cursor |
+| 15 | Restore preserva identidade, progresso e ledgers | PR #1324 compara estado restaurado integral ao original; PR #1328 verifica explicitamente identity/generation, `progress_common`, `sampled`, `committed`, `state` e `input_cursor` | **PASS** — preservação candidate-local demonstrada em P-D e P-E; não implica snapshot integral da máquina SMS |
+| 16 | Marcadores simultâneos sem causalidade conhecida | PR #1324 `test_equal_time_marker_ledger_accepts_both_descriptor_permutations` | **PASS** — ambas as permutações dos descritores são aceitas; não infere precedência física nem resolve ordenação de efeitos |
 | 17 | Atomicidade entre operações negativas | Testes #4, #6–#8 e #3 | **PARCIAL** — cobre recovery, capture, restore e reach_next_marker; não percorre todas as operações públicas mutadoras sobre livro semanticamente inválido |
 
-**Resultado da matriz:** 11 linhas classificadas PASS (#1–#8, #11–#13), 5 PARCIAIS (#9, #10, #15–#17) e 1 AUSENTE (#14). As 11 linhas PASS correspondem a 8 métodos de teste/discriminantes distintos: #1/#2 compartilham o mesmo fixture, #6/#7 são subtestes P-D/P-E do mesmo método e #12/#13 compartilham o teste de recovery/retry. A contagem por linha não deve ser interpretada como 17 testes independentes.
+**Resultado histórico desta revisão:** após incorporar PR #1324 e PR #1328, as linhas #14 e #15 passam a PASS para round-trip candidate-local válido, e #16 passa a PASS para aceitação das duas permutações dos descritores. A matriz atualizada fica com 14 linhas PASS (#1–#8, #11–#16), 3 PARCIAIS (#9, #10, #17) e nenhuma AUSENTE. As 11 linhas PASS correspondem a 8 métodos de teste/discriminantes distintos: #1/#2 compartilham o mesmo fixture, #6/#7 são subtestes P-D/P-E do mesmo método e #12/#13 compartilham o teste de recovery/retry. A contagem por linha não deve ser interpretada como 17 testes independentes.
 
-### 10.2 S8/S9 — regressões históricas ainda não demonstradas
+### 10.2 S8/S9 — caracterização integrada; disposição normativa pendente
 
-A suíte atual `test_r4_adversarial_characterization.py` cobre estados inválidos WAITING, READY, FAILED, COMPLETED, CANCELLED com COMMIT irreversível e CREATED com progresso. Isso **não** cobre integralmente os vetores S8/S9 descritos na seção 6.2:
+PR #1324 adicionou testes explícitos no arquivo `SUN-V2/benchmarks/r3/test_r4_residual_characterization.py`:
 
-- **S8:** CANCELLED com `ready_marker` ou `wait_source` residual. O validador compartilhado parece rejeitar esses campos para estados diferentes de WAITING/READY, mas falta teste discriminante explícito para a combinação CANCELLED + fronteira/fonte residual.
-- **S9:** estado não terminal com `failure` residual. O validador permite `failure` não nulo fora de FAILED; `recover()` preserva o diagnóstico histórico ao mudar FAILED → IN_PROGRESS. Falta teste que fixe essa observação e a decisão de semântica do diagnóstico após recuperação. Não apagar o diagnóstico por inferência.
+- **S8:** `test_cancelled_with_residual_ready_marker_is_rejected` e `test_cancelled_with_residual_wait_source_is_rejected` verificam a rejeição de ambos os campos residuais em CANCELLED.
+- **S9:** `test_nonterminal_failure_diagnostic_is_currently_accepted` fixa a observação de que `failure` residual em IN_PROGRESS é aceito pelo validador; `test_recovery_preserves_historical_failure_diagnostic` confirma que FAILED → IN_PROGRESS preserva o diagnóstico histórico.
 
-Ambos permanecem **NOT COVERED / NEEDS DISPOSITION**. A presença de uma regra genérica no código não substitui teste adversarial do estado composto.
+Classificação: cobertura de caracterização candidate-local **PASS** para os quatro comportamentos exercitados. Isso não resolve a semântica normativa do diagnóstico após recovery nem determina se `failure` residual em estado não terminal deve ser permitido. S8/S9 deixam de ser lacunas de teste, mas continuam **NEEDS FORMAL DISPOSITION**.
 
 ### 10.3 Próxima fatia autorizável e limites
 
-1. Adicionar testes candidate-local para round-trip válido de snapshot parcial P-D/P-E (#14/#15), sem alterar R2 ou alegar snapshot integral SMS.
-2. Ampliar o teste de simultaneidade (#16) para ambas as permutações, verificando somente invariantes que não imponham precedência física inexistente; se a operação exigir ordem, manter o resultado UNKNOWN até existir relação causal declarada.
-3. Completar a matriz de atomicidade (#9/#10/#17) com preflight de operações públicas, primeiro caracterizando o comportamento atual e separando falha de validação de transição válida.
-4. Acrescentar testes de caracterização S8/S9; S9 deve preservar o diagnóstico histórico salvo disposição normativa diferente.
-5. Rodar CI Linux/Windows e R2 independente no SHA exato de cada alteração. Nenhum resultado anterior é transferido para SHA novo.
+1. Manter os testes de round-trip P-D/P-E (#14/#15), simultaneidade (#16) e S8/S9 como regressões candidate-local.
+2. Completar a matriz de atomicidade (#9/#10/#17) sem transformar caracterização em exigência normativa de preflight global antes da disposição formal.
+3. Obter disposição normativa explícita para `failure` residual em estado não terminal e preservação do diagnóstico após recovery.
+4. Rodar CI Linux/Windows e R2 independente no SHA exato de cada alteração. Nenhum resultado anterior é transferido para SHA novo.
 
 **Estado de governança preservado:** R4-011 continua P1/OPEN até a matriz residual e revisão independente formal. R4-010 permanece P1/OPEN. R4-001 permanece BLOCKER. R4 não aprovado; R5 bloqueado. R1 e R2 permanecem intocados; nenhum código de produção CHRONOS/V2 foi introduzido.
 
@@ -306,3 +305,54 @@ Foram exercitados, conforme aplicável, identidade ausente, argumento inválido,
 A evidência reduz a lacuna de cobertura da atomicidade negativa dos mutadores, mas não fecha R4-011. A semântica normativa de preflight global continua pendente de disposição R4; S8/S9, round-trip válido parcial P-D/P-E (#14/#15) e permutações simultâneas (#16) também permanecem com as lacunas já registradas.
 
 **R4-011 permanece P1/OPEN. R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED.**
+
+
+---
+
+## 10.5 Addendum pós-PR #1328 — fechamento de cobertura válida de snapshots e reauditoria dos resíduos (2026-11-29)
+
+**PR:** #1328 — `test(chronos-r3): cover valid partial snapshot round trips`  
+**Branch:** `test/r3-valid-partial-snapshot-roundtrip`  
+**SHA validado:** `8d557133413776f0ceb2706943b9a94e35ee1b71`  
+**Merge squash:** `9931ffc98dda79c3de27d2738adad91c80572980`  
+**CI:** workflow #11574 / run `46296490321` — SUCCESS.
+
+### Evidência de CI no SHA exato
+
+- CHRONOS R2 independent reference tests — Linux: SUCCESS.
+- CHRONOS R2 Python reference tests — Windows: SUCCESS.
+- CHRONOS R3 disposable prototype tests — Linux: SUCCESS.
+- CHRONOS R3 disposable prototype tests — Windows: SUCCESS.
+- Canonical, replayable e W05 corpus equivalence Linux/Windows: SUCCESS.
+- Required status `Rust quality and unit regression`: SUCCESS.
+- Jobs de runtime/hardware não aplicáveis: SKIPPED; não contabilizados como PASS.
+
+O PR estava OPEN, não Draft, com `mergeable=true`, base `main` em `1ee7fe2a8556b1a7bd0405d98227aa794c528fa4` e HEAD exato acima. Foi integrado por squash, sem bypass, com merge commit `9931ffc98dda79c3de27d2738adad91c80572980`.
+
+### Cobertura nova e relação com PR #1324
+
+A PR #1324 já havia introduzido:
+- round-trip válido parcial P-D/P-E em `test_valid_partial_sample_snapshot_round_trip_p_d_and_p_e`;
+- S8: rejeição de CANCELLED com `ready_marker` e com `wait_source` residual;
+- S9: aceitação observada de `failure` em estado não terminal e preservação do diagnóstico após recovery;
+- #16: ambas as permutações dos descritores de marcadores simultâneos aceitas, sem inferir precedência física.
+
+A PR #1328 adiciona uma suíte mais discriminante e explícita para #14/#15:
+- P-D: round-trip preserva identidade, geração, progresso 1, estado IN_PROGRESS, SAMPLE aplicado, COMMIT pendente e cursor 19;
+- P-E: os mesmos campos são preservados, com cursor 23;
+- continuação P-D: após restore, COMMIT pode ser aplicado sem repetir SAMPLE; o ledger final contém o SAMPLE original e o COMMIT aplicado.
+
+**Correção da auditoria anterior:** as classificações antigas de #14 AUSENTE, #15 PARCIAL, #16 PARCIAL e S8/S9 NOT COVERED estavam desatualizadas em relação ao conteúdo efetivamente integrado pela PR #1324. Este addendum e as linhas revisadas da matriz prevalecem sobre essas classificações antigas.
+
+### Limites
+
+- Evidência candidate-local de serialização e lifecycle nos modelos P-D/P-E; não é prova de snapshot integral de máquina SMS nem de comportamento físico.
+- Ambas as permutações de descritores simultâneos são aceitas; isso não define a ordem de execução de efeitos simultâneos.
+- S8/S9 têm testes de caracterização, mas a semântica normativa de `failure` residual e retenção do diagnóstico continua sem disposição formal.
+- #9/#10/#17 continuam PARCIAIS: a suíte de PR #1326 cobre rejeições negativas dos 13 mutadores, mas não prova todas as combinações nem decide preflight global em mutadores que aceitam uma operação sobre livro com irmão inválido.
+
+### Disposição atualizada
+
+A cobertura candidate-local de #14, #15 e #16 passa a PASS; S8/S9 têm caracterização explícita. Permanecem como trabalho aberto a atomicidade abrangente (#9/#10/#17), a disposição normativa S8/S9, a revisão independente formal do pacote R4 e a resolução dos outros findings.
+
+**Issue #1311 permanece OPEN/P1. R4-011 não está fechado. R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED. R1/R2 e código de produção CHRONOS/V2 não foram alterados.**
