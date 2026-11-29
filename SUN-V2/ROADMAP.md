@@ -293,3 +293,20 @@ Estado atual:
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
 **Próxima ação:** obter revisão independente formal no SHA exato; decidir R4-010; submeter a correção R4-011 à validação do revisor e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
+
+
+---
+
+## Addendum de status — 29/11/2026 (após PR #1322)
+
+Este addendum preserva o snapshot histórico do roadmap e registra o estado corrigido observado na main SHA 90a631fe244e104adeeab3811b6bb36c3d2990ed.
+
+- R0 APROVADO; R1 v0.3.18 APROVADO; R2 APROVADO.
+- R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.
+- R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED.
+
+A reprodução S10 da PR #1306 foi corrigida no protótipo R3 pela PR #1322, CI #11560 / run 46291210349, SHA de teste 54075ed0973bcee3bac6e894947903412d2e18e9. Não descrever mais a regressão 2→1 como comportamento atual do R3.
+
+R4-011 permanece OPEN para disposição de S8/S9 e preflight global; R4-010/P1 continua sem decisão normativa; R4-001/BLOCKER continua sem revisão independente formal no SHA final; R4-012/P2 está rastreado na issue #1336. W06/W07 continuam UNKNOWN/UNKNOWN-BLOCKED. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+As PRs #1333/#1334/#1335 contêm testes candidate-local em branches separadas e não estão integradas à main.
