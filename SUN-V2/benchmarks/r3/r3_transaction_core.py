@@ -217,7 +217,7 @@ def _validate_book(book: object) -> str | None:
 
         if tx.state is TxState.WAITING:
             if tx.wait_source is None or tx.ready_marker is not None:
-                return "Waiting requires one identified source and no ready frontier"
+                return "Waiting transaction requires a wait source and no ready frontier"
         elif tx.state is TxState.READY:
             if tx.wait_source is not None or tx.ready_marker is None:
                 return "Ready requires a frontier and cannot retain a wait source"
@@ -241,7 +241,7 @@ def _validate_book(book: object) -> str | None:
         if tx.state is TxState.FAILED and (
             type(tx.failure) is not str or not tx.failure.strip()
         ):
-            return "Failed transaction requires a non-empty diagnostic"
+            return "Failed transaction requires a non-empty error diagnostic"
 
         if tx.state is TxState.COMPLETED and (
             pending_markers
