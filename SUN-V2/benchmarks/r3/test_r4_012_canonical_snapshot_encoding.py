@@ -9,6 +9,15 @@ import hashlib
 import json
 import unittest
 
+from p_e_sync_on_demand import (
+    PairRelation as SyncPairRelation,
+    SyncCode,
+    SyncConstraint,
+    SyncDomain,
+    SyncState,
+    SyncTransition,
+    synchronize,
+)
 from r3_candidate_snapshots import (
     SnapshotArtifact,
     SnapshotCode,
@@ -47,6 +56,87 @@ def _replace_fraction_with_equivalent_non_reduced_pair(value) -> bool:
 
 
 class R4_012CanonicalSnapshotEncoding(unittest.TestCase):
+    def test_p_e_restore_and_replay_accept_non_reduced_fraction_encoding(self):
+        """The shared W09 decoder accepts equivalent non-reduced P-E rationals."""
+        initial = SyncState(
+            domains=(
+                SyncDomain("cpu", Fraction(0), Fraction(10)),
+                SyncDomain("vdp", Fraction(0), Fraction(10)),
+                SyncDomain("psg", Fraction(0), Fraction(10)),
+            ),
+            transitions=(
+                SyncTransition("cpu-write", "cpu", Fraction(2)),
+                SyncTransition("vdp-read", "vdp", Fraction(4), ("cpu-write",)),
+                SyncTransition("psg-a", "psg", Fraction(3)),
+                SyncTransition("psg-b", "psg", Fraction(3)),
+            ),
+            constraints=(
+                SyncConstraint("psg-a", "psg-b", SyncPairRelation.COMMUTATIVE),
+            ),
+        )
+        synchronized = synchronize(
+            initial, requested_domains=("cpu",), target_common=Fraction(2)
+        )
+        self.assertEqual(synchronized.code, SyncCode.REACHED)
+        state = synchronized.state
+        captured = capture(
+            "P-E",
+            state,
+            profile="SMS-NTSC",
+            model_version="P-E-R3-W09-1",
+            input_cursor=7,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertIsNotNone(captured.artifact)
+
+        envelope = json.loads(captured.artifact.payload.decode("utf-8"))
+        self.assertTrue(_replace_fraction_with_equivalent_non_reduced_pair(envelope))
+        payload = json.dumps(
+            envelope,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+        self.assertNotEqual(payload, captured.artifact.payload)
+        artifact = SnapshotArtifact(
+            candidate="P-E",
+            profile="SMS-NTSC",
+            model_version="P-E-R3-W09-1",
+            input_cursor=7,
+            payload=payload,
+            digest=hashlib.sha256(payload).hexdigest(),
+        )
+
+        restored = restore(
+            state,
+            artifact,
+            expected_candidate="P-E",
+            expected_profile="SMS-NTSC",
+            expected_version="P-E-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state, state)
+        self.assertNotEqual(
+            artifact.payload,
+            _canonical_payload(
+                "P-E", artifact.profile, artifact.model_version,
+                artifact.input_cursor, restored.restored_state,
+            ),
+        )
+
+        replayed = replay_from_snapshot(
+            artifact,
+            (),
+            expected_candidate="P-E",
+            expected_profile="SMS-NTSC",
+            expected_version="P-E-R3-W09-1",
+            apply=lambda current, operation, arguments: current,
+        )
+        self.assertEqual(replayed.code, SnapshotCode.OK)
+        self.assertEqual(replayed.state, state)
+        self.assertEqual(replayed.input_cursor, 7)
+
     def test_restore_accepts_non_reduced_fraction_encoding(self):
         """FACT: JSON-canonical payload with a non-reduced rational is restored."""
         state = pending_pd_state()
