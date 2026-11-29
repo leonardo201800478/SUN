@@ -245,7 +245,6 @@ def _validate_book(book: object) -> str | None:
             or any(
                 boundary_by_id[identity].effect_marker_identity not in completed
                 or applied_at < boundary_by_id[identity].at_common
-                or applied_at < tx.progress_common
                 for identity, applied_at in tx.applied_irreversibility_boundaries
             )
         ):
