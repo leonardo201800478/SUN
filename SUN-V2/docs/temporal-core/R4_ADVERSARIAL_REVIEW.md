@@ -196,3 +196,6 @@ Esta seção complementa a auditoria preliminar. Ela não substitui revisão ind
 **R4: IN PROGRESS — NOT APPROVED. R5: BLOCKED. NO CANDIDATE SELECTED.**
 
 R4-001 permanece BLOCKER; R4-010/P1, R4-011/P1 e R4-012/P2 aguardam disposição independente. Jobs SKIPPED permanecem NOT RUN. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
+## 8. Matriz suplementar de reprodução
+
+A inspeção dirigida posterior dos contratos, protótipos, testes e logs de CI está consolidada em [R4_FINDINGS_REPRODUCTION_MATRIX.md](R4_FINDINGS_REPRODUCTION_MATRIX.md). A matriz distingue FACT/OBSERVATION/INFERENCE/UNKNOWN, registra os SHAs/execuções exatos e mantém R4 não aprovado. Ela também registra o teste S9 ampliado e a caracterização S10 pendente de CI; não constitui closeout nem altera R1/R2.
