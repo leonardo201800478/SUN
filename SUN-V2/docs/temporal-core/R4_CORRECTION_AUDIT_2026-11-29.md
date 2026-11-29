@@ -361,7 +361,7 @@ Isso não prova que a ordem de execução dos efeitos simultâneos seja independ
 | PR #1328 / snapshots | `8d557133413776f0ceb2706943b9a94e35ee1b71` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Snapshot parcial candidate-local |
 | PR #1331 / dossiê | `90a631fe244e104adeeab3811b6bb36c3d2990ed` | Documentation patch hygiene, impact classification e Rust quality PASS | R2/R3, Rust workspace e hardware/runtime SKIPPED |
 | PR #1333 / ordem COMMIT→SAMPLE + T-R4-010-DISC-01 | `a706c9aef11437d43ff1f1fe3033a4a988c4a0c3` | CI #11596: R2 256/256 Linux/Windows; R3 445/445 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
-| PR #1335 / vetores residuais Gemini | `ac5927a3094e7bb5d201e673b315f0f819d740ca` | CI #11598 em execução; R2 Linux PASS, R3 Linux/Windows e R2 Windows ainda em execução na última consulta | Não atribuir PASS antes da conclusão; hardware/runtime SKIPPED |
+| PR #1335 / vetores residuais Gemini | `ac5927a3094e7bb5d201e673b315f0f819d740ca` | CI #11598: R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 | PR #1334 / S8 capture/restore | `65827fb2cb417cdcc896f4f0fa53c2f07aa54928` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 
 **Regra de SHA:** os PASS de PRs anteriores pertencem aos SHAs de teste indicados. Não são transferidos como PASS para `90a631f`. No SHA atual `90a631f`, o workflow do dossiê executou checks documentais e o status obrigatório Rust quality; R2/R3 e hardware foram SKIPPED. O status agregado Rust não prova execução CHRONOS.
@@ -375,6 +375,7 @@ Nenhum teste local foi executado nesta auditoria via clone de repositório. Os r
 | R4-001 — revisão independente formal | BLOCKER | Obter revisor independente que inspecione o SHA exato e publique review formal |
 | R4-010 — COMMIT/irreversibilidade | P1 / OPEN | Responsável deve deliberar A/B/C; nenhuma alteração até autorização |
 | R4-011 — S8/S9/preflight | P1 / OPEN | Responsável deve deliberar semântica dos campos residuais e preflight global |
+| R4-012 — snapshot candidate-local | P2 / OPEN — issue #1336 | Deliberar formalmente se o limite candidate-local é suficiente para R4 ou se há critério adicional de integração; não ampliar para snapshot SMS integral por inferência |
 | S10 — ledger/progresso | Correção integrada no R3; evidência CI no SHA da PR #1322 | Manter regressões e revalidar no SHA candidato exato de submissão |
 | Atomicidade negativa 13 mutadores | PASS candidate-local nos caminhos exercitados | Preservar escopo; não alegar exaustividade |
 | Preflight global | OBSERVATION; NEEDS FORMAL DISPOSITION | Não converter em requisito sem decisão |
@@ -383,7 +384,7 @@ Nenhum teste local foi executado nesta auditoria via clone de repositório. Os r
 
 ## 11. Critérios para próxima rodada
 
-1. Disponibilizar o relatório original do Gemini para confronto integral de afirmações e citações.
+1. O relatório original Gemini foi localizado e confrontado na seção 14; revisor independente deve refutar/confirmar as classificações contra o SHA final.
 2. Registrar a disposição formal de R4-010 (A/B/C ou alternativa justificada).
 3. Registrar a disposição formal de R4-011 para S8, S9 e preflight global.
 4. Se autorizado, abrir PRs separadas para testes/correções R3; não alterar R1/R2.
@@ -465,7 +466,7 @@ O relatório propõe também:
 
 A evidência atual prova que ambas as permutações de descritor simultâneo são aceitas e que a fronteira de igualdade é válida. Não prova ainda, de forma discriminante, que a execução após recovery de múltiplos marcadores independentes é invariável à permutação de inserção. Também não foi localizado um teste dedicado exatamente ao momento “mutação corrompida em memória antes de FAILED”.
 
-Os dois vetores foram acrescentados na PR #1335, SHA ac5927a3094e7bb5d201e673b315f0f819d740ca. No momento desta atualização, CI #11598 / run 46303274995 ainda está em execução nos jobs R3 Linux/Windows e R2 Python Windows; não contabilizar esses testes como PASS até a conclusão. O vetor de permutação foi escrito como OBSERVATION do comportamento de seleção candidate-local, não como exigência de igualdade de ordem nem como precedência física. Não introduzir ordenação física ou requisito de canonicalização sem disposição formal.
+Os dois vetores foram acrescentados na PR #1335, SHA ac5927a3094e7bb5d201e673b315f0f819d740ca. CI #11598 / run 46303274995 concluiu SUCCESS: R2 independente Linux 256/256; R2 Python Windows 256/256; R3 Linux 444/444; R3 Windows 444/444; corpora canônico/replayável/W05 equivalentes; Rust quality/unit regression SUCCESS. Jobs de hardware/runtime SKIPPED. O vetor de permutação foi escrito como OBSERVATION do comportamento de seleção candidate-local, não como exigência de igualdade de ordem nem como precedência física. Não introduzir ordenação física ou requisito de canonicalização sem disposição formal.
 
 ### 14.6 Estado consolidado do relatório Gemini
 
