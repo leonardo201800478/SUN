@@ -200,4 +200,3 @@ Este suplemento amplia a revisão sem alterar o alvo técnico imutável da seç�
 - Disposição: R4-012 P2/OPEN, aguardando refutação/revisão independente.
 
 **Registro exigido:** SHA do artefato R3 efetivamente reproduzido, candidato, método de mutação, caminho de entrada, digest, comparação de bytes, estado/cursor antes e depois, resultado e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN. Não alterar R1/R2 para resolver a ambiguidade.
-
