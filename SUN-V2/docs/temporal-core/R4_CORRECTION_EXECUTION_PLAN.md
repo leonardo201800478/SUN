@@ -117,3 +117,18 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 ## 8. Próxima ação autorizada
 
 Esta PR adiciona apenas o plano. Após a disposição formal e independente dos findings, abrir PRs separadas para (1) testes adversariais, (2) correção R3, e (3) sincronização documental. Não misturar decisão normativa, implementação e aprovação do gate no mesmo commit.
+
+
+---
+
+## Addendum — atualização de execução em 29/11/2026
+
+Este plano preserva a baseline histórica indicada no cabeçalho (`e25c297...`). O estado atual deve ser lido em conjunto com `R4_CORRECTION_AUDIT_2026-11-29.md`.
+
+- A correção S10 no protótipo R3 foi integrada posteriormente pela PR #1322. Ela impõe a monotonicidade explícita de R1 §16.7.4 e mantém `pending.at_common == progress_common` válido; somente `pending.at_common < progress_common` é rejeitado.
+- CI #11560 / run `46291210349`, SHA de teste `54075ed0973bcee3bac6e894947903412d2e18e9`: R2 Linux/Windows, R3 Linux/Windows e corpora aplicáveis PASS; jobs de runtime/hardware e Rust workspace SKIPPED.
+- A issue #1311 continua OPEN por S8/S9/preflight. A issue #1318 continua OPEN por R4-010. Nenhuma dessas disposições normativas foi tomada por este addendum.
+- O histórico acessível não contém disposição formal específica anterior ao merge da PR #1322 que explique a exceção à regra de aguardar disposição formal. A auditoria corretiva registra essa lacuna de governança; não presume autorização externa ao GitHub.
+- Nenhuma alteração em R1/R2, nenhum código de produção CHRONOS/V2 e nenhuma promoção de gate ocorreram.
+
+O plano original não foi reescrito; este addendum apenas sincroniza o estado posterior e preserva a rastreabilidade histórica.
