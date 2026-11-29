@@ -199,3 +199,12 @@ R4-001 permanece BLOCKER; R4-010/P1, R4-011/P1 e R4-012/P2 aguardam disposição
 ## 8. Matriz suplementar de reprodução
 
 A inspeção dirigida posterior dos contratos, protótipos, testes e logs de CI está consolidada em [R4_FINDINGS_REPRODUCTION_MATRIX.md](R4_FINDINGS_REPRODUCTION_MATRIX.md). A matriz distingue FACT/OBSERVATION/INFERENCE/UNKNOWN, registra os SHAs/execuções exatos e mantém R4 não aprovado. Ela também registra o teste S9 ampliado e a caracterização S10 pendente de CI; não constitui closeout nem altera R1/R2.
+
+
+### 7.6 R4-011 — S10 reproduzido
+
+A caracterização S10 foi adicionada à PR #1306 sem alteração do protótipo. Um ledger FAILED com SAMPLE@1 pendente e COMMIT@2 aplicado é aceito em capture/restore; após recovery explícito, `reach_next_marker()` aceita o SAMPLE@1 e reduz o progresso de 2 para 1.
+
+**CI #46279648294 SUCCESS** no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48`: R3 415/415 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; Rust quality/unit regression SUCCESS. Hardware/runtime/workspace SKIPPED.
+
+Este é um finding candidate-local reproduzido e amplia R4-011/P1. A correção mínima proposta é validar que o ledger aplicado respeita a ordem/prefixo do descritor e que a próxima fronteira pendente não está atrás do progresso. Nenhuma correção foi aplicada ao protótipo nesta fase.
