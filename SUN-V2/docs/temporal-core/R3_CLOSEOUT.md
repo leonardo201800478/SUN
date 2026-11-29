@@ -1,9 +1,9 @@
 # CHRONOS R3 — Closeout técnico
 
-**Status proposto:** READY FOR R4 ADVERSARIAL REVIEW  
-**Decisão de seleção:** NO CANDIDATE SELECTED  
-**Main de referência:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`  
-**Data de corte:** 29/11/2026  
+**Status proposto:** READY FOR R4 ADVERSARIAL REVIEW
+**Decisão de seleção:** NO CANDIDATE SELECTED
+**Main de referência:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
+**Data de corte:** 29/11/2026
 **Escopo:** protótipos descartáveis Python P-A/P-D/P-E e oráculo independente R2. Este documento não aprova R4/R5 nem autoriza código de produção.
 
 ## 1. Decisão executiva
