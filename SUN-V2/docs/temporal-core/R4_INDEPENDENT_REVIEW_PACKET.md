@@ -214,7 +214,7 @@ A matriz completa de confronto está em R4_CORRECTION_AUDIT_2026-11-29.md, seç�
 - PR #1328: round-trip parcial P-D/P-E reforçado.
 - PR #1333: caracterização COMMIT→SAMPLE, cancelamento pré-aplicação e vetor T-R4-010-DISC-01. A revisão deve verificar o SHA final e CI da última atualização.
 - PR #1334: capture/restore de resíduos S8 em P-D/P-E, CI #11591 SUCCESS.
-- PR #1335: vetores adicionais Gemini para capture de livro corrompido em IN_PROGRESS e observação de seleção de fronteira simultânea após recovery. A revisão deve verificar o SHA final e CI.
+- PR #1335: vetores adicionais Gemini para capture de livro corrompido em IN_PROGRESS e observação de seleção de fronteira simultânea após recovery; CI #11598 SUCCESS no SHA ac5927a3094e7bb5d201e673b315f0f819d740ca (R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora equivalentes; Rust quality PASS; hardware/runtime SKIPPED).
 
 ### Correção de interpretação R4-010
 
@@ -231,4 +231,4 @@ Antes da revisão formal:
 4. executar/revalidar as suítes no SHA exato;
 5. solicitar parecer de revisor sem autoria do trabalho, com review formal vinculada ao SHA.
 
-O pacote permanece material de revisão. R4 NOT APPROVED; R5 BLOCKED.
+A issue #1336 rastreia R4-012 como limite de snapshot candidate-local que aguarda disposição formal. O pacote permanece material de revisão. R4 NOT APPROVED; R5 BLOCKED.
