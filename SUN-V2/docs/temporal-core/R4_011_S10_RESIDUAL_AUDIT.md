@@ -261,3 +261,48 @@ Ambos permanecem **NOT COVERED / NEEDS DISPOSITION**. A presença de uma regra g
 5. Rodar CI Linux/Windows e R2 independente no SHA exato de cada alteração. Nenhum resultado anterior é transferido para SHA novo.
 
 **Estado de governança preservado:** R4-011 continua P1/OPEN até a matriz residual e revisão independente formal. R4-010 permanece P1/OPEN. R4-001 permanece BLOCKER. R4 não aprovado; R5 bloqueado. R1 e R2 permanecem intocados; nenhum código de produção CHRONOS/V2 foi introduzido.
+
+
+### 10.4 Addendum pós-PR #1326 — atomicidade dos caminhos negativos (2026-11-29)
+
+**PR:** #1326 — `test(chronos-r3): characterize mutator failure atomicity` (merged normalmente).
+**SHA testado:** `d1bb472089a1bec89ccea83dabb82239c19ed6ca`.
+**Merge squash:** `bc6c00a2ef0e6d62938c72b54448428609d81840`.
+**CI:** workflow #11570 / run `46296142381` — SUCCESS.
+
+Jobs aplicáveis:
+- CHRONOS R2 independent reference tests (Linux): SUCCESS.
+- CHRONOS R2 Python reference tests (Windows): SUCCESS.
+- CHRONOS R3 disposable prototype tests (Linux): SUCCESS.
+- CHRONOS R3 disposable prototype tests (Windows): SUCCESS.
+- Canonical, replayable e W05 corpora Linux/Windows: byte-identical, SUCCESS.
+- Status obrigatório `Rust quality and unit regression`: SUCCESS.
+
+Jobs de runtime/hardware não aplicáveis foram SKIPPED; não contam como PASS e não fornecem evidência de hardware SMS.
+
+#### Cobertura acrescentada
+
+Arquivo: `SUN-V2/benchmarks/r3/test_r4_mutator_failure_atomicity.py`.
+
+A suíte percorre os 13 mutadores públicos (`submit`, `start`, `enter_waiting`, `release_waiting`, `reach_next_marker`, `sample_marker`, `commit_effect`, `consume_base_time`, `consume_tw`, `complete`, `cancel`, `fail`, `recover`) com cenários negativos adequados a cada operação. As rejeições exercitadas verificam simultaneamente:
+
+1. código de resultado esperado;
+2. identidade do objeto `TransactionBook` retornado igual à entrada;
+3. igualdade integral do conteúdo retornado com o livro original.
+
+Foram exercitados, conforme aplicável, identidade ausente, argumento inválido, transição/estado inválido, orçamento esgotado, cancelamento tardio, conclusão bloqueada e recovery fora de FAILED.
+
+**Classificação:** FACT de implementação/teste para os caminhos negativos efetivamente executados. Isso demonstra atomicidade local desses rejeitados no protótipo R3 imutável; não demonstra todas as combinações possíveis nem transforma os testes em prova formal geral.
+
+#### Limites que permanecem
+
+- O teste não estabelece que todo mutador deva validar globalmente transações irmãs inválidas. A matriz global de PR #1325 permanece uma observação separada: `submit`, `reach_next_marker` e `recover` fazem preflight global; os outros dez podem modificar o alvo válido preservando o irmão inválido.
+- A atomicidade dos caminhos negativos não resolve o comportamento de operações aceitas em livros globalmente inválidos.
+- Não foram alterados R1, R2, o core de transações, protótipos ou código de produção.
+- A revisão Codex não foi concluída por limite de uso; não há aprovação independente decorrente dela.
+
+#### Disposição atualizada
+
+A evidência reduz a lacuna de cobertura da atomicidade negativa dos mutadores, mas não fecha R4-011. A semântica normativa de preflight global continua pendente de disposição R4; S8/S9, round-trip válido parcial P-D/P-E (#14/#15) e permutações simultâneas (#16) também permanecem com as lacunas já registradas.
+
+**R4-011 permanece P1/OPEN. R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED.**
