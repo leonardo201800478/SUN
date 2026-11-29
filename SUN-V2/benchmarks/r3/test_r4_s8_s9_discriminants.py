@@ -20,6 +20,7 @@ from r3_candidate_snapshots import (
     restore,
 )
 from p_d_discrete_agenda import AgendaState
+from p_e_sync_on_demand import SyncState
 from r3_transaction_core import (
     MarkerKind, TransactionBook, TxCode, TxMarker, TxSpec, TxState,
     commit_effect, fail, reach_next_marker, recover, start, submit,
@@ -264,6 +265,70 @@ class R4S8S9Discriminants(unittest.TestCase):
             resumed.transaction.progress_common,
             restored_tx.progress_common,
         )
+
+
+    def test_s10_p_e_snapshot_path_accepts_the_same_out_of_order_ledger(self):
+        """OBSERVATION: P-E shares the validator and accepts the S10 ledger too."""
+        state = snapshot_state(
+            TxState.FAILED,
+            failure="forged failure after out-of-order commit",
+            committed=("commit",),
+        )
+        failed_tx = replace(
+            state.transactions.transactions[0],
+            progress_common=Fraction(2),
+        )
+        invalid_book = TransactionBook((failed_tx,))
+        sync_state = SyncState((), (), transactions=invalid_book)
+
+        captured = capture(
+            "P-E",
+            sync_state,
+            profile="SMS-NTSC",
+            model_version="P-E-R3-W09-1",
+            input_cursor=0,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertIsNotNone(captured.artifact)
+
+        restored = restore(
+            SyncState((), ()),
+            captured.artifact,
+            expected_candidate="P-E",
+            expected_profile="SMS-NTSC",
+            expected_version="P-E-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertIsNotNone(restored.restored_state)
+        restored_tx = restored.restored_state.transactions.transactions[0]
+        self.assertEqual(restored_tx.progress_common, Fraction(2))
+        self.assertEqual(restored_tx.sampled, ())
+        self.assertEqual(restored_tx.committed, ("commit",))
+
+    def test_s10_direct_recovery_accepts_invalid_ledger_and_allows_progress_regression(self):
+        """OBSERVATION: recovery bypasses book validation before resuming the ledger."""
+        state = snapshot_state(
+            TxState.FAILED,
+            failure="forged failure after out-of-order commit",
+            committed=("commit",),
+        )
+        failed_tx = replace(
+            state.transactions.transactions[0],
+            progress_common=Fraction(2),
+        )
+        invalid_book = TransactionBook((failed_tx,))
+
+        recovered = recover(invalid_book, "tx-state")
+        self.assertEqual(recovered.code, TxCode.OK)
+        self.assertEqual(recovered.transaction.state, TxState.IN_PROGRESS)
+        self.assertEqual(invalid_book.transactions[0].state, TxState.FAILED)
+        self.assertEqual(invalid_book.transactions[0].progress_common, Fraction(2))
+
+        resumed = reach_next_marker(recovered.book, "tx-state", Fraction(2))
+        self.assertEqual(resumed.code, TxCode.OK)
+        self.assertEqual(resumed.transaction.ready_marker, "sample")
+        self.assertEqual(resumed.transaction.progress_common, Fraction(1))
+        self.assertEqual(recovered.book.transactions[0].progress_common, Fraction(2))
 
 
 if __name__ == "__main__":
