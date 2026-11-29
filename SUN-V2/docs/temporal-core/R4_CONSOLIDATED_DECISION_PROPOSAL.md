@@ -293,10 +293,11 @@ R4-001 permanece BLOCKER.
 
 ## 10. Plano de transição para R5
 
-1. **Concluído:** CI #46233738063 confirmou S8a/S8b/S9 em Linux e Windows; registrar os resultados vinculados ao SHA exato.
-2. Incorporar os resultados de S8/S9 ao crosswalk e classificar S8 como inválido e S9 como válido após recovery explícito, se os testes confirmarem o comportamento.
-3. Obter revisão independente formal no SHA técnico `d0281a1368b87ea3b603db1049908b7ad3355206`, com comparação documental até `24154793dbc940c6be0c47b696f422e51e11e896`.
-4. Obter decisão do revisor sobre R4-010 e confirmação da correção R4-011.
+1. **Concluído:** CI #46233738063 confirmou S8a/S8b/S9 em Linux e Windows; CI #46279433851 confirmou o S9 ampliado com prefixo committed e sufixo pending atravessando recovery e snapshot/restore.
+2. **Novo finding R4-011/S10 reproduzido:** CI #46279648294 no SHA `b26484f5ac613d6789c5209b384f61ad3c11af48` aceitou R3 415/415 Linux/Windows e demonstrou restore de ledger fora de ordem seguido de regressão de progresso 2→1 em `reach_next_marker()`. O caso contraria R1 §16.7.4; a correção candidate-local não foi aplicada.
+3. Incorporar S8/S9/S10 ao crosswalk; manter S8 como invariante candidate-local, S9 como recuperação válida e S10 como finding P1 aberto até correção/revalidação.
+4. Obter revisão independente formal no SHA técnico `d0281a1368b87ea3b603db1049908b7ad3355206`, com comparação documental até `24154793dbc940c6be0c47b696f422e51e11e896` e o suplemento S10 em SHA separado.
+5. Obter decisão do revisor sobre R4-010 e disposição explícita do R4-011/S10.
 5. Registrar aceitação explícita ou resolução dos limites P1/PARTIAL sem converter UNKNOWN em PASS.
 6. Publicar closeout R4 e ADRs em PR, com CI e SHA exatos.
 7. Somente após aprovação formal de R4, iniciar R5.
@@ -314,7 +315,7 @@ R4-001 permanece BLOCKER.
 Blockers remanescentes:
 - R4-001: revisão independente formal.
 - R4-010: decisão normativa explícita COMMIT/irreversibilidade.
-- R4-011: confirmação independente; S8/S9 têm CI #46233738063 SUCCESS, mas aguardam parecer independente.
+- R4-011: S8/S9 têm CI #46233738063 SUCCESS; S9 ampliado tem CI #46279433851 SUCCESS; S10 tem CI #46279648294 SUCCESS e reproduz restore de ledger fora de ordem com regressão de progresso 2→1, contrário a R1 §16.7.4. R4-011 permanece P1/OPEN até correção e revisão/disposição independente.
 - R4-012: finding P2 candidate-local; a ampliação P-D/P-E + restore/replay passou na CI #46235656852 no HEAD `a6e8a30bce666c132b74c14226cafc861e1e7faa`. A falha intermediária #46235587338 foi um NameError no teste P-E e foi corrigida. Revisão independente pendente.
 - Limites W05/W09 e UNKNOWN W06/W07 devem continuar explícitos e receber aceitação formal, sem alegação de equivalência não demonstrada.
 
