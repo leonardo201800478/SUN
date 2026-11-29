@@ -1,10 +1,10 @@
 # R4 — auditoria corretiva e consolidação de evidências (29/11/2026)
 
-**Status:** auditoria documental candidate-local; NÃO é aprovação de R4  
-**SHA de código auditado:** `90a631fe244e104adeeab3811b6bb36c3d2990ed`  
-**Baseline comparativa:** `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8`  
-**Branch desta documentação:** `docs/r4-corrective-audit-20261129`  
-**Escopo:** R1 v0.3.18, referência R2, protótipo R3, testes/CI e findings R4-010/R4-011.  
+**Status:** auditoria documental candidate-local; NÃO é aprovação de R4
+**SHA de código auditado:** `90a631fe244e104adeeab3811b6bb36c3d2990ed`
+**Baseline comparativa:** `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8`
+**Branch desta documentação:** `docs/r4-corrective-audit-20261129`
+**Escopo:** R1 v0.3.18, referência R2, protótipo R3, testes/CI e findings R4-010/R4-011.
 **Limite:** nenhuma alteração em R1/R2, nenhum código de produção e nenhuma decisão normativa é introduzida por este documento.
 
 ---
@@ -85,10 +85,10 @@ R2 e R3 continuam implementações separadas. R2 não importa R3 como oráculo. 
 
 ## 4. Inventário real dos 13 mutadores públicos
 
-Implementação: `SUN-V2/benchmarks/r3/r3_transaction_core.py`  
+Implementação: `SUN-V2/benchmarks/r3/r3_transaction_core.py`
 Blob atual: `c6032a51e4d6c14340bc108bd16d66e8179ad064`
 
-Teste: `SUN-V2/benchmarks/r3/test_r4_mutator_failure_atomicity.py`  
+Teste: `SUN-V2/benchmarks/r3/test_r4_mutator_failure_atomicity.py`
 Blob atual: `d214e44487985b4f12ff3a950dd6e61133ab4cac`
 
 O helper `assert_rejected_unchanged()` verifica, em cada caminho negativo exercitado:
@@ -131,7 +131,7 @@ A evidência cobre os caminhos negativos explicitamente exercitados. Não prova 
 
 ## 5. Preflight global — matriz independente da atomicidade
 
-Teste: `test_public_mutator_global_book_preflight_matrix` em `test_r4_mutator_global_preflight.py`.  
+Teste: `test_public_mutator_global_book_preflight_matrix` em `test_r4_mutator_global_preflight.py`.
 PR #1325: HEAD `e9312fec0049a9e14c116a8728909888e8f49a60`; CI #11568 / run `46294405510` SUCCESS.
 
 Cenário: TransactionBook contém uma transação-alvo válida e uma transação irmã CANCELLED deliberadamente inválida, com `ready_marker` residual.
@@ -158,7 +158,7 @@ Atomicidade de rejeição e preflight global são propriedades diferentes. A pri
 
 ## 6. R4-010 — COMMIT e irreversibilidade
 
-**Issue:** [#1318](https://github.com/leonardo201800478/SUN/issues/1318)  
+**Issue:** [#1318](https://github.com/leonardo201800478/SUN/issues/1318)
 **Estado:** P1 / OPEN.
 
 ### 6.1 Texto normativo relevante
@@ -226,7 +226,7 @@ Nenhuma alternativa é selecionada por esta auditoria.
 
 ## 7. R4-011 — lifecycle S8/S9 e resíduos normativos
 
-**Issue:** [#1311](https://github.com/leonardo201800478/SUN/issues/1311)  
+**Issue:** [#1311](https://github.com/leonardo201800478/SUN/issues/1311)
 **Estado:** P1 / OPEN.
 
 ### 7.1 S8 — CANCELLED com campos residuais
