@@ -2,13 +2,14 @@
 
 **Finalidade:** fornecer a um revisor independente o escopo, os artefatos e as perguntas discriminantes da revisão adversarial R4. Este pacote não é uma aprovação e não substitui o parecer do revisor.
 
-## 1. Alvo imutável da revisão
+## 1. Alvo de revisão e fixação do SHA
 
 - **Repositório:** `leonardo201800478/SUN`
 - **Branch de referência:** `main`
-- **HEAD de main para revisão:** `bcf5330e1e10a320883411edb05a62ee02a4292a` (após PRs #1314 e #1315).
+- **Último HEAD de main verificado:** `33c76459e8fe91951c7d4bdde3c45fbe925cd25c` (após PRs #1314, #1315 e #1316).
 - **Auditoria residual S10:** integrada pela PR #1314, merge SHA `ea068848baa179088573cb5dd127d4deb0841211`.
-- **Sincronização dos documentos de entrada:** PR #1315, merge SHA `bcf5330e1e10a320883411edb05a62ee02a4292a`.
+- **Sincronização README/ROADMAP:** PR #1315, merge SHA `bcf5330e1e10a320883411edb05a62ee02a4292a`.
+- **Sincronização das instruções e pacote R4:** PR #1316, merge SHA `33c76459e8fe91951c7d4bdde3c45fbe925cd25c`.
 - **Estado do gate:** R4 IN PROGRESS — NOT APPROVED
 - **R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
 - **R5:** BLOCKED
@@ -18,7 +19,7 @@
 - **Modelo independente:** [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), testes e closeout R2
 - **Fechamento R3:** [R3_CLOSEOUT.md](R3_CLOSEOUT.md), matrizes W05/W03-W04/W08/W09, protótipos e CI #46217265563
 
-O revisor deve trabalhar sobre o HEAD exato de `main` indicado acima. Esse HEAD contém a baseline técnica, a caracterização S10 da PR #1306 e a auditoria documental integrada pela PR #1314, além da sincronização de README/ROADMAP pela PR #1315. A baseline inclui a correção parcial candidate-local R4-011 da PR #1303 e a sincronização documental anterior pela PR #1304. Se `main` avançar antes do início, registrar o novo SHA e confirmar se o diff posterior altera objetos técnicos. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
+Antes de iniciar a revisão, o revisor deve resolver a referência `main`, registrar o SHA exato observado e comparar com o último HEAD verificado acima. Esse HEAD contém a baseline técnica, a caracterização S10 da PR #1306, a auditoria integrada pela PR #1314 e as sincronizações documentais das PRs #1315/#1316. A baseline inclui a correção parcial candidate-local R4-011 da PR #1303 e a sincronização documental anterior pela PR #1304. Se `main` avançar, inspecionar o diff desde o SHA indicado e atualizar o alvo de revisão; a aprovação deve estar vinculada ao SHA exato efetivamente revisado, nunca apenas ao nome da branch.
 
 ## 2. Independência e método
 
