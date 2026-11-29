@@ -40,7 +40,6 @@ class TxMarker:
     identity: str
     kind: MarkerKind
     at_common: Fraction
-    irreversible: bool = False
 
 
 @dataclass(frozen=True)
@@ -142,7 +141,6 @@ def _validate_spec(spec: object) -> str | None:
             or not isinstance(marker.kind, MarkerKind)
             or not _exact(marker.at_common)
             or marker.at_common < previous
-            or type(marker.irreversible) is not bool
         ):
             return "invalid marker descriptor or order"
         identities.add(marker.identity)
