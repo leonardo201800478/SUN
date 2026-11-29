@@ -97,7 +97,7 @@ A violação é candidate-local e confronta R1 §§7.3, 7.4, 7.6 e 16.7.2/4/7. A
 
 **Evidência CI:** #11490 SUCCESS; suíte R3 410/410 em Linux e 410/410 em Windows; referência R2 independente SUCCESS e R2 Python Windows SUCCESS; equivalência byte a byte dos corpora canônico, replayável e W05 SUCCESS.
 
-**Disposição:** R4-011 está corrigido no escopo do TransactionBook candidate-local R3. A revisão independente ainda precisa confirmar que as invariantes implementadas refletem corretamente R1 e que nenhum caso suportado foi rejeitado indevidamente. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
+**Disposição histórica da correção parcial PR #1303:** as invariantes cruzadas de estado/ledger descritas acima foram implementadas no protótipo candidate-local R3. A reprodução S10 posterior (PR #1306; CI #46282428349) demonstrou insuficiência residual em ledger ordering, recovery e monotonicidade do progresso; portanto, essa correção não fecha R4-011. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
 
 ## 3. Checagem dos contratos normativos
 
@@ -120,7 +120,7 @@ A violação é candidate-local e confronta R1 §§7.3, 7.4, 7.6 e 16.7.2/4/7. A
 
 ### Snapshot e replay — R1 §7.4 e W09
 
-- **R4-011:** corrigido no protótipo candidate-local R3 (PR #1303, CI #11481 SUCCESS): validação cruzada de WAITING/READY/FAILED/COMPLETED/CREATED/CANCELLED e testes de rejeição em capture/restore com digest válido. Revisão independente ainda pendente; não equivale a snapshot completo SMS nem a equivalência integral com R2.
+- **R4-011:** correção parcial no protótipo candidate-local R3 (PR #1303, CI #11481); S10 posterior (PR #1306, CI #46282428349) comprova resíduo P1/OPEN em ledger ordering, `recover()` e monotonicidade do progresso. A auditoria residual foi integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Revisão independente ainda pendente; não equivale a snapshot completo SMS nem a equivalência integral com R2.
 
 - Snapshot candidate-local não equivale a snapshot completo da máquina.
 - Cortes não serializáveis/ambíguos não podem gerar artefato parcial.
