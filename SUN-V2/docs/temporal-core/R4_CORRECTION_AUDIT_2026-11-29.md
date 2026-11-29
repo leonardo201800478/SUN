@@ -1,0 +1,355 @@
+# R4 — auditoria corretiva e consolidação de evidências (29/11/2026)
+
+**Status:** auditoria documental candidate-local; NÃO é aprovação de R4  
+**SHA de código auditado:** `90a631fe244e104adeeab3811b6bb36c3d2990ed`  
+**Baseline comparativa:** `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8`  
+**Branch desta documentação:** `docs/r4-corrective-audit-20261129`  
+**Escopo:** R1 v0.3.18, referência R2, protótipo R3, testes/CI e findings R4-010/R4-011.  
+**Limite:** nenhuma alteração em R1/R2, nenhum código de produção e nenhuma decisão normativa é introduzida por este documento.
+
+---
+
+## 1. Resultado executivo
+
+A auditoria do estado atual confirma:
+
+1. `main` está em `90a631fe244e104adeeab3811b6bb36c3d2990ed`. O compare com `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8` mostra exatamente um commit à frente, somente com a adição de `R4_INDEPENDENT_REVIEW_DOSSIER.md`.
+2. O protótipo R3 atual contém os 13 mutadores públicos listados na seção 4. Os nomes alternativos atribuídos ao Gemini não aparecem como funções públicas nem como aliases nesse módulo.
+3. A PR #1326 comprova atomicidade candidate-local dos caminhos negativos exercitados nos 13 mutadores. Isso não comprova preflight global.
+4. A PR #1325 caracteriza preflight global em apenas três mutadores: `submit`, `reach_next_marker` e `recover`. Nos outros dez, o mutador pode alterar a transação-alvo enquanto preserva uma irmã inválida.
+5. R4-011/S10 foi corrigido no protótipo R3 pela PR #1322. A fronteira `pending.at_common == progress_common` permanece válida; somente `pending.at_common < progress_common` é rejeitada.
+6. S8 e S9 têm caracterização explícita, mas não disposição normativa formal.
+7. R4-010 permanece ambíguo: COMMIT false é aceito, mas qualquer COMMIT aplicado bloqueia cancelamento, independentemente da flag.
+8. R2 permanece byte-a-byte inalterado em relação à baseline documental `c9dd091`; R1 conserva o conteúdo normativo v0.3.18 aprovado.
+9. Não há revisão independente formal APPROVED vinculada ao SHA candidato.
+10. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED.
+
+## 2. Baseline, proveniência e limites da auditoria Gemini
+
+### 2.1 SHA efetivo
+
+O histórico recente do GitHub identifica `90a631fe244e104adeeab3811b6bb36c3d2990ed` como HEAD de `main`.
+
+Compare `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8...90a631fe244e104adeeab3811b6bb36c3d2990ed`:
+
+- Status: `ahead`
+- `ahead_by=1`, `behind_by=0`
+- Um arquivo alterado: adição de `SUN-V2/docs/temporal-core/R4_INDEPENDENT_REVIEW_DOSSIER.md`
+- Nenhum arquivo R1, R2, R3 ou produção foi alterado nesse intervalo.
+
+### 2.2 Relatório original do Gemini
+
+O arquivo original de 13 páginas não foi localizado entre os anexos disponíveis nesta conversa nem como arquivo acessível no repositório durante esta auditoria. O registro reproduzido no comentário da issue #1311 informa que o documento externo, intitulado “REVISÃO TÉCNICA INDEPENDENTE — SUN V2 / CHRONOS — GATE R4”, teria inspecionado estaticamente `SUN-main.zip`, mas declarou SHA exato UNKNOWN e testes/CI NOT RUN.
+
+Consequência:
+
+- Não é possível afirmar que houve confronto integral, página por página, com o relatório original.
+- A comparação de nomes de mutadores nesta auditoria usa o inventário real de `r3_transaction_core.py` e os nomes alternativos fornecidos no escopo de trabalho.
+- A classificação completa de cada afirmação original do Gemini permanece BLOCKED até que o relatório seja disponibilizado.
+- O relatório externo, tal como descrito no registro da issue, é uma inspeção estática sem SHA fixado e sem execução de testes; não satisfaz R4-001.
+
+Referência de proveniência: [issue #1311](https://github.com/leonardo201800478/SUN/issues/1311), comentário de confronto com auditoria externa.
+
+### 2.3 Matriz de confronto disponível
+
+| Afirmação / tema atribuído ao relatório | Evidência atual no repositório | Divergência / classificação | Ação |
+|---|---|---|---|
+| Inventário usa nomes como `arm_sample`, `sample_effect`, `arm_commit`, `suspend_wait`, `resolve_wait`, `retry`, `close`, `finalize` | O módulo atual expõe os 13 nomes listados na seção 4; esses nomes alternativos não aparecem como funções públicas ou aliases no módulo | FACT de inventário atual; correspondência semântica dos nomes do Gemini UNKNOWN sem o relatório original | Usar o inventário real e não inventar equivalências |
+| R4-011/S10 é um defeito de ledger/progresso | Reprodução histórica PR #1306; correção integrada pela PR #1322 e testes atuais | S10 estava confirmado na baseline histórica e foi corrigido no R3 atual | Manter evidência histórica e validar o SHA exato de submissão |
+| COMMIT false deveria ser rejeitado ou permitir cancelamento | R1 §§7.3/16.7; R2/R3 aceitam false e bloqueiam cancelamento após commit aplicado | Ambiguidade normativa real; nenhuma alternativa aprovada | Manter R4-010 OPEN e solicitar disposição formal |
+| Todos os mutadores precisam fazer preflight global | PR #1325 caracteriza apenas o comportamento atual; R1 não define preflight global do TransactionBook | OBSERVATION, não violação normativa demonstrada | Não converter caracterização em requisito |
+| Atomicidade negativa não existe nos 13 mutadores | PR #1326 testa rejeições nos 13 e exige identidade/igualdade integral | A afirmação seria incompatível com a evidência candidate-local atual para os caminhos exercitados | Usar matriz rastreável; não declarar exaustividade |
+| S8/S9 são violações inequívocas | PR #1324 caracteriza ambos; R1 não especifica diretamente os campos internos `ready_marker`, `wait_source` e a semântica de retenção do campo `failure` | FACT de comportamento; disposição normativa UNKNOWN | Manter R4-011 OPEN |
+| Snapshot P-D/P-E não preserva prefixo/sufixo parcial | PR #1328 testa round-trip válido SAMPLE aplicado / COMMIT pendente | Cobertura candidate-local atual PASS para os campos explicitamente comparados | Não promover a snapshot integral SMS |
+| Marcadores simultâneos têm precedência por inserção | PR #1324 aceita ambas as permutações dos descritores; o teste não prova ordem física | UNKNOWN; aceitação de ledger não é evidência de precedência | Não inferir ordem causal |
+
+## 3. R1 e R2 — integridade dos oráculos
+
+### 3.1 R1
+
+O arquivo atual de R1 contém o status administrativo de aprovação e o registro formal da seção 21. Comparando o corpo normativo com o conteúdo aprovado identificado pelo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, após excluir o cabeçalho administrativo de status e o apêndice de aprovação, o conteúdo normativo é idêntico.
+
+- Versão normativa: v0.3.18.
+- Estado: APROVADO.
+- Nenhuma alteração semântica em R1 foi realizada nesta auditoria.
+
+### 3.2 R2
+
+Arquivo: `SUN-V2/verification/r2_reference/transaction_reference.py`.
+
+- Blob SHA em `main`: `c3d535b9757f625d2911c2a240b071edb2079d42`.
+- Blob SHA na baseline `c9dd091`: `c3d535b9757f625d2911c2a240b071edb2079d42`.
+- Resultado: byte/blob idêntico entre a baseline e o HEAD auditado.
+
+R2 e R3 continuam implementações separadas. R2 não importa R3 como oráculo. Nenhuma alteração em R2 é proposta.
+
+## 4. Inventário real dos 13 mutadores públicos
+
+Implementação: `SUN-V2/benchmarks/r3/r3_transaction_core.py`  
+Blob atual: `c6032a51e4d6c14340bc108bd16d66e8179ad064`
+
+Teste: `SUN-V2/benchmarks/r3/test_r4_mutator_failure_atomicity.py`  
+Blob atual: `d214e44487985b4f12ff3a950dd6e61133ab4cac`
+
+O helper `assert_rejected_unchanged()` verifica, em cada caminho negativo exercitado:
+
+1. código de resultado esperado;
+2. identidade do objeto: `result.book is before`;
+3. igualdade integral: `result.book == before`.
+
+| Mutador público | Implementação | Teste negativo individual | Cenário negativo exercitado | Identidade | Igualdade integral | CI |
+|---|---|---|---|---|---|---|
+| `submit` | `def submit` | `test_submit_rejections_preserve_book` | descritor com tempo inválido; reutilização de ID com descritor divergente | PASS | PASS | PASS #11570 |
+| `start` | `def start` | `test_start_rejections_preserve_book` | identidade ausente; transição a partir de estado terminal | PASS | PASS | PASS #11570 |
+| `enter_waiting` | `def enter_waiting` | `test_enter_waiting_rejections_preserve_book` | fonte WAIT inválida; estado diferente de IN_PROGRESS | PASS | PASS | PASS #11570 |
+| `release_waiting` | `def release_waiting` | `test_release_waiting_rejections_preserve_book` | identidade ausente / estado ou fonte incompatível | PASS | PASS | PASS #11570 |
+| `reach_next_marker` | `def reach_next_marker` | `test_reach_next_marker_rejections_preserve_book` | livro inválido, identidade ausente ou fronteira/estado inválido nos cenários exercitados | PASS | PASS | PASS #11570 |
+| `sample_marker` | `def sample_marker` | `test_sample_marker_rejections_preserve_book` | marcador inexistente/tipo incorreto/valor inválido ou fronteira não alcançada | PASS | PASS | PASS #11570 |
+| `commit_effect` | `def commit_effect` | `test_commit_effect_rejections_preserve_book` | marcador COMMIT inválido ou não alcançado | PASS | PASS | PASS #11570 |
+| `consume_base_time` | `def consume_base_time` | `test_consume_base_time_rejections_preserve_book` | duração inválida, excesso de orçamento ou estado inválido | PASS | PASS | PASS #11570 |
+| `consume_tw` | `def consume_tw` | `test_consume_tw_rejections_preserve_book` | identidade ausente, fonte inválida ou orçamento TW esgotado | PASS | PASS | PASS #11570 |
+| `complete` | `def complete` | `test_complete_blocked_and_invalid_rejections_preserve_book` | conclusão bloqueada por trabalho pendente; identidade ausente | PASS | PASS | PASS #11570 |
+| `cancel` | `def cancel` | `test_cancel_late_and_terminal_rejections_preserve_book` | cancelamento após commit irreversível; estado terminal | PASS | PASS | PASS #11570 |
+| `fail` | `def fail` | `test_fail_invalid_and_terminal_rejections_preserve_book` | diagnóstico vazio, identidade ausente, transição terminal | PASS | PASS | PASS #11570 |
+| `recover` | `def recover` | `test_recover_non_failed_rejection_preserves_book` | recovery fora de FAILED; identidade ausente | PASS | PASS | PASS #11570 |
+
+### 4.1 CI e limite da cobertura
+
+PR #1326:
+
+- SHA de teste: `d1bb472089a1bec89ccea83dabb82239c19ed6ca`.
+- CI #11570 / run `46296142381`: SUCCESS.
+- R2 independente Linux: SUCCESS.
+- R2 Python Windows: SUCCESS.
+- R3 Linux: SUCCESS.
+- R3 Windows: SUCCESS.
+- Equivalência dos corpora canônico, replayável e W05 Linux/Windows: SUCCESS.
+- Status obrigatório Rust quality and unit regression: SUCCESS.
+- Jobs de runtime/hardware, VDP, PSG, YM2413, CPAL, Slint/WGPU, SDL3 e frame pacing: SKIPPED, não PASS.
+
+A evidência cobre os caminhos negativos explicitamente exercitados. Não prova todas as combinações de argumentos/estados e não equivale a prova formal geral.
+
+## 5. Preflight global — matriz independente da atomicidade
+
+Teste: `test_public_mutator_global_book_preflight_matrix` em `test_r4_mutator_global_preflight.py`.  
+PR #1325: HEAD `e9312fec0049a9e14c116a8728909888e8f49a60`; CI #11568 / run `46294405510` SUCCESS.
+
+Cenário: TransactionBook contém uma transação-alvo válida e uma transação irmã CANCELLED deliberadamente inválida, com `ready_marker` residual.
+
+| Mutador | Resultado observado no alvo válido com irmã inválida | Preflight global observado | Exigência R1 |
+|---|---|---|---|
+| `submit` | InvalidInput; não admite novo pedido | Sim | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `start` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `enter_waiting` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `release_waiting` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `reach_next_marker` | InvariantViolation | Sim | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `sample_marker` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `commit_effect` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `consume_base_time` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `consume_tw` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `complete` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `cancel` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `fail` | OK; altera o alvo | Não | UNKNOWN / NEEDS FORMAL DISPOSITION |
+| `recover` | InvariantViolation | Sim | UNKNOWN / NEEDS FORMAL DISPOSITION |
+
+**Conclusão normativa:** R1 define comportamento de transações, identidade, ledgers, efeitos e retomada; não define explicitamente uma estrutura global chamada TransactionBook nem exige que todo mutador faça preflight de todas as transações irmãs antes de operar localmente. Portanto, não há base suficiente para classificar a ausência de preflight global nos dez mutadores como violação de R1.
+
+Atomicidade de rejeição e preflight global são propriedades diferentes. A primeira tem evidência candidate-local PASS nos caminhos negativos exercitados dos 13 mutadores. A segunda permanece NEEDS FORMAL DISPOSITION.
+
+## 6. R4-010 — COMMIT e irreversibilidade
+
+**Issue:** [#1318](https://github.com/leonardo201800478/SUN/issues/1318)  
+**Estado:** P1 / OPEN.
+
+### 6.1 Texto normativo relevante
+
+R1 §7.3 define marcadores SAMPLE e COMMIT como registros monotônicos e exige que o cancelamento só seja permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação. Também diz que SAMPLE só fecha a janela de cancelamento quando o contrato da operação classifica a amostragem como irreversível.
+
+R1 §16.7 exige identidade e exactly-once para SAMPLE/COMMIT, retomada pelo primeiro marco não realizado, preservação de efeitos aplicados e proibição de rollback fictício após o primeiro efeito irreversível.
+
+R1 não define nominalmente o campo Python `TxMarker.irreversible` nem afirma literalmente que todo marcador COMMIT é intrinsecamente irreversível.
+
+### 6.2 Comportamento observado
+
+`_validate_spec()` aceita COMMIT com `irreversible=False` e também com `True`. `commit_effect()` registra o efeito no ledger. `cancel()` verifica se `tx.committed` não está vazio, sem consultar a flag do marcador COMMIT. A flag é consultada para SAMPLE.
+
+| Caso | R2/R3 observado | Classificação |
+|---|---|---|
+| COMMIT false antes da aplicação | descritor aceito; cancelamento antes de aplicar o efeito permanece permitido | FACT de implementação |
+| COMMIT true antes da aplicação | descritor aceito; cancelamento antes de aplicar o efeito permanece permitido | FACT de implementação |
+| COMMIT false após aplicação | cancel() retorna LateInput; ledger preservado | FACT de implementação |
+| COMMIT true após aplicação | cancel() retorna LateInput; ledger preservado | FACT de implementação |
+| SAMPLE false após aplicação | cancel() retorna OK no discriminante executado | FACT de implementação |
+| SAMPLE true após aplicação | cancel() retorna LateInput; livro preservado | FACT de implementação |
+| Retry do mesmo COMMIT | retorna OK sem adicionar o mesmo ID novamente | FACT de implementação |
+| Retry do mesmo SAMPLE | retorna o valor previamente amostrado sem nova amostragem | FACT de implementação |
+| Falha parcial/recovery | ledger aplicado é preservado; recovery é explícito e a retomada usa marcadores pendentes | FACT de implementação nos testes pertinentes |
+
+PR #1313:
+
+- Teste: `test_commit_irreversible_flag_does_not_change_cancel_after_commit`.
+- SHA: `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`.
+- CI #46281476530: SUCCESS.
+- R3: 411/411 Linux e Windows; R2: 256/256 Linux e Windows; corpora equivalentes; Rust quality/unit regression SUCCESS.
+- Hardware/runtime e frame pacing: SKIPPED.
+
+O diferencial R2/R3 não resolve a ambiguidade porque os dois modelos compartilham a mesma interpretação operacional.
+
+### 6.3 Alternativas para disposição formal
+
+Nenhuma alternativa é selecionada por esta auditoria.
+
+**A — COMMIT aplicado é intrinsecamente não cancelável (recomendação técnica para deliberação).**
+
+- Interpretar COMMIT como aplicação de efeito que fecha a janela de cancelamento.
+- Rejeitar `COMMIT + irreversible=False` no descritor, ou tornar a propriedade derivada/não configurável.
+- Manter a flag relevante para SAMPLE quando a operação assim declarar.
+- Após COMMIT aplicado, cancel() retorna LateInput.
+- Vantagem: semântica direta, alinhada ao nome COMMIT, exactly-once e ausência de rollback.
+- Risco: essa equivalência não está escrita literalmente em R1; exige disposição formal, não pode ser promovida a FACT.
+
+**B — COMMIT aplicado pode ser cancelável.**
+
+- A flag deve governar o cancelamento também para COMMIT.
+- Após COMMIT false, cancelamento poderia encerrar somente o trabalho ainda pendente, preservando o efeito já aplicado e seu ledger.
+- Nenhum efeito é desfeito; não há rollback nem compensação implícita.
+- A disposição teria de definir estado terminal, snapshot/restore, preservação do prefixo aplicado, sufixo pendente e comportamento de recovery.
+- Risco: a semântica de CANCELLED com efeitos já aplicados precisaria ser especificada sem ambiguidade.
+
+**C — separar aplicação e irreversibilidade.**
+
+- Só adotar se A/B forem insuficientes para os contratos reais.
+- Exigiria descritores distintos e uma semântica explícita para o instante de aplicação e para a fronteira de cancelamento.
+- Risco: aumentar o modelo sem necessidade e ampliar a superfície de inconsistência.
+
+**Recomendação:** levar A à deliberação como opção mais simples e conservadora, mas não implementar nem registrar como decisão normativa até autorização explícita do responsável.
+
+## 7. R4-011 — lifecycle S8/S9 e resíduos normativos
+
+**Issue:** [#1311](https://github.com/leonardo201800478/SUN/issues/1311)  
+**Estado:** P1 / OPEN.
+
+### 7.1 S8 — CANCELLED com campos residuais
+
+Testes PR #1324:
+
+- `test_cancelled_with_residual_ready_marker_is_rejected`
+- `test_cancelled_with_residual_wait_source_is_rejected`
+
+O validador R3 rejeita CANCELLED com `ready_marker` ou `wait_source` residual. Isso é FACT de implementação/teste.
+
+R1 §§7.2 e 7.4 definem CANCELLED como terminal e proíbem reativar a transação/generation. Não especificam nominalmente esses dois campos internos do protótipo nem dizem expressamente que devem ser zerados.
+
+**Disposição:** manter a rejeição como invariante candidate-local coerente com a ausência de fronteira ativa/WAIT em estado terminal; a exigência normativa específica de limpar esses campos é UNKNOWN e precisa de confirmação formal.
+
+### 7.2 S9 — diagnóstico de falha residual
+
+Testes PR #1324:
+
+- `test_nonterminal_failure_diagnostic_is_currently_accepted`
+- `test_recovery_preserves_historical_failure_diagnostic`
+
+O validador aceita `failure` residual em IN_PROGRESS e recovery FAILED → IN_PROGRESS preserva o diagnóstico. Isso é FACT de implementação/teste.
+
+R1 §7.4 exige preservar erro/motivo em snapshot de Falha e recuperar explicitamente somente marcos pendentes. Não exige expressamente limpar o diagnóstico após recovery, nem define se o campo representa erro ativo ou histórico.
+
+**Disposição:** a retenção histórica é defensável para auditoria e preservação de diagnóstico, mas o campo único `failure` tem semântica ambígua. É necessário decidir se ele significa “falha corrente” (que poderia ser limpo ao recuperar) ou “último diagnóstico” (que deve permanecer). Não alterar o protótipo até disposição formal.
+
+## 8. Snapshots P-D/P-E, prefixo/sufixo e causalidade
+
+PR #1328:
+
+- SHA de teste: `8d557133413776f0ceb2706943b9a94e35ee1b71`.
+- Merge: `9931ffc98dda79c3de27d2738adad91c80572980`.
+- CI #11574 / run `46296490321`: SUCCESS.
+
+Testes:
+
+- `test_pd_valid_partial_ledger_round_trip_preserves_state`
+- `test_pe_valid_partial_ledger_round_trip_preserves_state`
+- `test_pending_commit_remains_executable_after_restore`
+
+Evidência candidate-local:
+
+| Campo | P-D | P-E |
+|---|---|---|
+| Identidade/geração | preservadas | preservadas |
+| Progresso | 1 | 1 |
+| Estado | IN_PROGRESS | IN_PROGRESS |
+| Prefixo SAMPLE | aplicado e preservado | aplicado e preservado |
+| Sufixo COMMIT | pendente | pendente |
+| Cursor de entrada | 19 | 23 |
+| Continuação após restore | COMMIT aplicado sem repetir SAMPLE | round-trip preserva o sufixo pendente; continuação não é reivindicada além do teste executado |
+
+Limites: snapshot candidate-local dos modelos P-D/P-E; não é snapshot integral da máquina SMS, CPU, IRQ, VDP ou PSG.
+
+### 8.1 S10 e monotonicidade
+
+PR #1322:
+
+- SHA de teste: `54075ed0973bcee3bac6e894947903412d2e18e9`.
+- Merge: `666228445fd6751afb7e2c2080e896ae4de47b33`.
+- CI #11560 / run `46291210349`: SUCCESS.
+- R2 independente e R2 Python Windows: SUCCESS.
+- R3 Linux e Windows: SUCCESS.
+- Equivalência dos corpora canônico/replayável/W05: SUCCESS.
+- Rust quality/unit regression: SUCCESS.
+- Jobs de runtime/hardware e Rust workspace: SKIPPED.
+
+A correção R3:
+- valida a ordem causal do ledger aplicado;
+- rejeita o primeiro marco pendente quando `pending.at_common < progress_common`;
+- valida o TransactionBook antes de recovery;
+- impede regressão em `reach_next_marker()`;
+- mantém `pending.at_common == progress_common` como fronteira válida.
+
+Teste `test_equal_progress_boundary_is_valid` comprova a igualdade. Testes S10 também cobrem rejeição do ledger fora de ordem, recovery inválido, exactly-once, P-D/P-E e empate sem precedência inferida.
+
+### 8.2 Marcadores simultâneos
+
+PR #1324 inclui `test_equal_time_marker_ledger_accepts_both_descriptor_permutations`: ambas as permutações de ledger são aceitas.
+
+Isso não prova que a ordem de execução dos efeitos simultâneos seja independente da ordem do descritor. O método `reach_next_marker()` seleciona o primeiro marcador pendente na sequência declarada do descritor. Sem uma relação causal explícita, não se deve promover essa seleção a precedência física.
+
+**Estado:** UNKNOWN para a precedência de efeitos simultâneos sem relação causal declarada. A cobertura atual prova aceitação das permutações testadas, não causalidade física. Não adicionar ordenação elétrica ou microtiming por inferência.
+
+## 9. CI — estados e limites por SHA
+
+| Evidência | SHA exato de teste | Resultado aplicável | Limites |
+|---|---|---|---|
+| PR #1313 / R4-010 | `ca08ae3cec538a87d3a90d3fcdebaf20783e5106` | R3 Linux/Windows, R2 Linux/Windows, corpora e Rust quality PASS | Hardware/runtime SKIPPED |
+| PR #1322 / S10 | `54075ed0973bcee3bac6e894947903412d2e18e9` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Hardware/runtime e Rust workspace SKIPPED |
+| PR #1325 / preflight | `e9312fec0049a9e14c116a8728909888e8f49a60` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Caracterização, não requisito normativo |
+| PR #1326 / atomicidade | `d1bb472089a1bec89ccea83dabb82239c19ed6ca` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Caminhos negativos exercitados, não exaustividade |
+| PR #1328 / snapshots | `8d557133413776f0ceb2706943b9a94e35ee1b71` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Snapshot parcial candidate-local |
+| PR #1331 / dossiê | `90a631fe244e104adeeab3811b6bb36c3d2990ed` | Documentation patch hygiene, impact classification e Rust quality PASS | R2/R3, Rust workspace e hardware/runtime SKIPPED |
+
+**Regra de SHA:** os PASS de PRs anteriores pertencem aos SHAs de teste indicados. Não são transferidos como PASS para `90a631f`. No SHA atual `90a631f`, o workflow do dossiê executou checks documentais e o status obrigatório Rust quality; R2/R3 e hardware foram SKIPPED. O status agregado Rust não prova execução CHRONOS.
+
+Nenhum teste local foi executado nesta auditoria via clone de repositório. Os resultados acima são estados de GitHub Actions verificados nos runs identificados.
+
+## 10. Findings e disposições pendentes
+
+| Finding | Estado após auditoria | Próxima ação |
+|---|---|---|
+| R4-001 — revisão independente formal | BLOCKER | Obter revisor independente que inspecione o SHA exato e publique review formal |
+| R4-010 — COMMIT/irreversibilidade | P1 / OPEN | Responsável deve deliberar A/B/C; nenhuma alteração até autorização |
+| R4-011 — S8/S9/preflight | P1 / OPEN | Responsável deve deliberar semântica dos campos residuais e preflight global |
+| S10 — ledger/progresso | Correção integrada no R3; evidência CI no SHA da PR #1322 | Manter regressões e revalidar no SHA candidato exato de submissão |
+| Atomicidade negativa 13 mutadores | PASS candidate-local nos caminhos exercitados | Preservar escopo; não alegar exaustividade |
+| Preflight global | OBSERVATION; NEEDS FORMAL DISPOSITION | Não converter em requisito sem decisão |
+| P-D/P-E parcial válido | PASS candidate-local nos campos/casos testados | Não alegar snapshot integral |
+| Simultaneidade sem causalidade | UNKNOWN | Não inferir precedência por posição/inserção |
+
+## 11. Critérios para próxima rodada
+
+1. Disponibilizar o relatório original do Gemini para confronto integral de afirmações e citações.
+2. Registrar a disposição formal de R4-010 (A/B/C ou alternativa justificada).
+3. Registrar a disposição formal de R4-011 para S8, S9 e preflight global.
+4. Se autorizado, abrir PRs separadas para testes/correções R3; não alterar R1/R2.
+5. Executar R2 Linux, R2 Python Windows, R3 Linux/Windows, corpora e quality no SHA exato candidato.
+6. Distinguir SKIPPED/NOT RUN de PASS em cada job.
+7. Solicitar revisão independente formal no SHA final.
+8. Somente após aprovação explícita de R4 iniciar R5.
+
+**Conclusão:** a evidência atual é significativamente mais completa do que a inspeção estática externa sem SHA e sem testes, mas ainda não permite aprovação R4. R4-010, R4-011 e R4-001 permanecem abertos/bloqueantes. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
