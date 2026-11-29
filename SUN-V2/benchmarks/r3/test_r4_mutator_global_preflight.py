@@ -185,9 +185,18 @@ class R4MutatorGlobalPreflightTests(unittest.TestCase):
                 original, invoke, expected_code = build()
                 result = invoke(original)
                 self.assertEqual(result.code, expected_code)
-                self.assertEqual(original.transactions[1], invalid_sibling())
+                if name == "submit":
+                    self.assertEqual(original.transactions, (invalid_sibling(),))
+                else:
+                    self.assertEqual(original.transactions[1], invalid_sibling())
+
                 if expected_code is TxCode.OK:
                     self.assertNotEqual(result.book, original)
-                    self.assertEqual(result.book.transactions[1], original.transactions[1])
+                    if name != "submit":
+                        self.assertEqual(result.book.transactions[1], original.transactions[1])
                 else:
                     self.assertEqual(result.book, original)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
