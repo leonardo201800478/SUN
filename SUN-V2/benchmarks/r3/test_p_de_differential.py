@@ -467,6 +467,45 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(pd.code.value, pa.code.value)
         self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
 
+    def test_p_d_w05_closed_watermark_rejects_equal_deadline_even_with_microstep(self):
+        names = frozenset(("cpu", "vdp"))
+        watermark = Fraction(10)
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(0), Fraction(100)),
+                AParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            names,
+            watermark_common=watermark,
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            names,
+            watermark,
+        )
+        pa_before = ADeadlineBook(watermark_common=watermark)
+        pd_before = AgendaState(watermark_common=watermark)
+
+        pa = p_a_publish_deadline(
+            pa_before, pa_context, owner="cpu", identity="w05-closed-w-equality",
+            generation=0, at_common=watermark, effect_id="effect",
+            microstep=True, microstep_level=1,
+        )
+        pd = p_d_publish_with_context(
+            pd_before, pd_context, owner="cpu", identity="w05-closed-w-equality",
+            generation=0, at_common=watermark, effect_id="effect",
+            microstep=1,
+        )
+
+        self.assertEqual(pa.code.value, "LateInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_before)
+        self.assertEqual(pd.state, pd_before)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
     def test_p_d_w05_same_instant_microstep_order_and_budget_match_p_a(self):
         names = frozenset(("cpu", "vdp"))
         pa_context = ADeadlineContext(
