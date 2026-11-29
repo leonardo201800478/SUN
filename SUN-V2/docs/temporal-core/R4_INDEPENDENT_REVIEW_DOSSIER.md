@@ -130,7 +130,7 @@ O revisor deve responder cada item com **PASS / FAIL / BLOCKED / NOT RUN**, evid
 ## 7. Estado final deste pacote
 
 Este pacote é **preparação para revisão**, não revisão independente concluída. R4-001 continua BLOCKER; R4-010 e R4-011 continuam P1/OPEN; R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED. Nenhuma semântica normativa foi escolhida e nenhuma alteração em R1, R2, protótipos ou produção é autorizada por este documento.
- 
+
 
 ---
 
