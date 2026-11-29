@@ -6,7 +6,9 @@
 
 - **Repositório:** `leonardo201800478/SUN`
 - **Branch de referência:** `main`
-- **Commit exato a revisar:** `d0281a1368b87ea3b603db1049908b7ad3355206`
+- **Baseline técnica atual em main:** `24154793dbc940c6be0c47b696f422e51e11e896`
+- **Complemento documental em revisão:** PR #1314, branch `docs/r4-011-s10-residual-audit`; inclui auditoria residual S10 e atualização deste pacote/revisão adversarial.
+- **SHA da auditoria S10:** `611a7b2c6ed70962911a7edb80b6de7e029e84e3` (documentação apenas; verificar HEAD da PR antes do parecer).
 - **Estado do gate:** R4 IN PROGRESS — NOT APPROVED
 - **R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
 - **R5:** BLOCKED
@@ -16,7 +18,7 @@
 - **Modelo independente:** [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), testes e closeout R2
 - **Fechamento R3:** [R3_CLOSEOUT.md](R3_CLOSEOUT.md), matrizes W05/W03-W04/W08/W09, protótipos e CI #46217265563
 
-O revisor deve trabalhar sobre o commit exato acima. Esse alvo inclui a correção candidate-local R4-011 integrada pela PR #1303 e a sincronização documental pela PR #1304. Se `main` avançar antes do início, registrar o novo SHA e confirmar que o diff posterior é documental e não altera os objetos técnicos revisados. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
+O revisor deve trabalhar sobre a baseline técnica indicada e também inspecionar o complemento documental da PR #1314. A baseline inclui a correção candidate-local R4-011 integrada pela PR #1303 e a sincronização documental pela PR #1304; o complemento registra a reprodução residual S10. Se `main` avançar antes do início, registrar o novo SHA e confirmar se o diff posterior altera objetos técnicos. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
 
 ## 2. Independência e método
 
@@ -55,6 +57,30 @@ O revisor independente deve:
 5. Quais casos de teste distinguem COMMIT irreversível, SAMPLE irreversível, SAMPLE observacional e cancelamento antes/depois do primeiro efeito irreversível?
 
 **Limite:** R1 §7.3 não define nominalmente o campo Python `TxMarker.irreversible` nem esclarece se todo COMMIT é implicitamente irreversível. A semântica permanece UNKNOWN; não alterar R2 nem promover o comportamento candidato por inferência.
+
+### R4-011/S10 — ledger ordering, recovery e monotonicidade (P1 residual)
+
+**Reprodução posterior à correção da PR #1303:**
+- Cronograma: `SAMPLE@1 → COMMIT@2`.
+- Ledger inconsistente: COMMIT aplicado, SAMPLE pendente; `progress_common=2`.
+- P-D capture/restore aceita o estado e mantém o ledger inconsistente.
+- P-E capture/restore aceita o mesmo estado pelo validador compartilhado.
+- Recovery direto aceita FAILED → IN_PROGRESS sem validar o TransactionBook.
+- `reach_next_marker()` seleciona SAMPLE@1 e reduz o progresso de 2 para 1.
+
+**Evidência:** PR #1306, HEAD `e92ee69def4177e5f9e5786c9d5a539227883948`; CI #46282428349 SUCCESS, R3 417/417 Linux e Windows; R2 independente 256/256 Linux e R2 Python Windows sem falhas/erros. Hardware/runtime e integrações foram SKIPPED, não PASS.
+
+**Perguntas adicionais ao revisor:**
+1. `_validate_book()` rejeita qualquer marco aplicado com predecessor obrigatório anterior ainda pendente?
+2. O primeiro marco pendente é consistente com o progresso salvo, inclusive fronteira igual permitida?
+3. `recover()` valida atomicamente o livro antes de FAILED → IN_PROGRESS e preserva diagnóstico, identidade, committed prefix e pending suffix?
+4. `reach_next_marker()` rejeita `pending_marker.at_common < progress_common`, preservando `==`?
+5. P-D, P-E e recovery direto compartilham a mesma regra de validação, sem caminhos divergentes?
+6. Empates temporais sem relação causal/fase explícita permanecem UNKNOWN, sem precedência inferida pela posição em lista?
+
+**Disposição provisória:** R4-011 permanece P1/OPEN como insuficiência residual S10 até decisão formal, correção autorizada e revisão independente. Não alterar R1/R2 nem protótipos durante R4 sem disposição formal. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+**Artefato detalhado:** `R4_011_S10_RESIDUAL_AUDIT.md`.
 
 ### R4-011 — invariantes semânticas do TransactionBook no snapshot/restore (P1)
 
