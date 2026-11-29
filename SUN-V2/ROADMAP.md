@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 foi corrigido no protótipo R3 pela PR #1303 (merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`), CI #11491 SUCCESS (410/410 R3 Linux/Windows), sujeito à revisão independente formal. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 posterior (PR #1306; CI #46282428349) reproduz ledger fora de ordem, recovery sem validação prévia e regressão de `progress_common`; auditoria integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Permanece OPEN até correção autorizada e revisão independente. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -288,7 +288,7 @@ Estado atual:
 - R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
 - R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
 - R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
-- R4-011/P1: correção das invariantes de estado/ledgers do TransactionBook integrada no protótipo R3 pela PR #1303; revisão independente deve confirmar aderência a R1 e cobertura de restore.
+- R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão independente.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
