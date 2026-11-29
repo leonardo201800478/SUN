@@ -279,6 +279,51 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(result.book, first.book)
 
+    def test_preconstructed_older_active_generation_rejected_on_close_and_dispatch_matches_r2(self):
+        cases = (
+            ("scheduled", ADeadlineStatus.SCHEDULED, None, False),
+            ("cancel-pending", ADeadlineStatus.CANCEL_PENDING, None, True),
+            ("claimed", ADeadlineStatus.CLAIMED, Fraction(5), False),
+            ("dispatched", ADeadlineStatus.DISPATCHED, Fraction(5), False),
+        )
+        for label, status, watermark, has_pending_cancel in cases:
+            with self.subTest(status=label):
+                pending = (
+                    (ACancellation("cpu", "evt", 1, Fraction(4)),)
+                    if has_pending_cancel else ()
+                )
+                book = ADeadlineBook(
+                    deadlines=(
+                        ADeadline(
+                            "cpu", "evt", 1, Fraction(5), "effect:evt:1",
+                            status=status,
+                        ),
+                        ADeadline("cpu", "evt", 2, Fraction(6), "effect:evt:2"),
+                    ),
+                    pending_cancellations=pending,
+                    watermark_common=watermark,
+                )
+                operations = (
+                    (
+                        "close",
+                        close_watermark(book, Fraction(6)),
+                        r2_close_watermark(to_r2_book(book), Fraction(6)),
+                    ),
+                    (
+                        "dispatch",
+                        dispatch_deadline(book, identity="evt", generation=1),
+                        r2_dispatch_deadline(
+                            to_r2_book(book), identity="evt", generation=1
+                        ),
+                    ),
+                )
+                for operation, actual, expected in operations:
+                    with self.subTest(operation=operation):
+                        self.compare(actual, expected)
+                        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                        self.assertEqual(actual.book, book)
+                        self.assertEqual(actual.claimed, ())
+
     def test_successor_publication_is_rejected_while_prior_generation_is_scheduled(self):
         first = self.publish(
             owner="cpu", identity="irq", generation=0,

@@ -17,6 +17,7 @@ from p_a_causal_sync import (
     synchronize as p_a_synchronize,
 )
 from p_a_deadline_lifecycle import (
+    ACancellation,
     ADeadlineBook,
     ADeadlineCode,
     ADeadlineContext,
@@ -33,6 +34,7 @@ from p_a_deadline_lifecycle import (
 from p_a_instruction_catchup import AObligation, AParticipant
 
 from p_d_discrete_agenda import (
+    AgendaCancellation,
     AgendaCode,
     AgendaConstraint,
     AgendaContext,
@@ -2051,6 +2053,71 @@ class CandidateDifferentialTests(unittest.TestCase):
                             f"{operation}: {result.detail}",
                         )
                         self.assertEqual(result.state, state)
+
+    def test_p_d_w05_preconstructed_older_active_generation_rejected_on_close_and_dispatch_matches_p_a(self):
+        cases = (
+            ("scheduled", ADeadlineStatus.SCHEDULED, EventStatus.SCHEDULED, None, False),
+            ("cancel-pending", ADeadlineStatus.CANCEL_PENDING, EventStatus.CANCEL_PENDING, None, True),
+            ("claimed", ADeadlineStatus.CLAIMED, EventStatus.CLAIMED, Fraction(5), False),
+            ("dispatched", ADeadlineStatus.DISPATCHED, EventStatus.DISPATCHED, Fraction(5), False),
+        )
+        for label, pa_status, pd_status, watermark, has_pending_cancel in cases:
+            with self.subTest(status=label):
+                pa_pending = (
+                    (ACancellation("cpu", "evt", 1, Fraction(4)),)
+                    if has_pending_cancel else ()
+                )
+                pd_pending = (
+                    (AgendaCancellation("evt", 1, "cpu", Fraction(4)),)
+                    if has_pending_cancel else ()
+                )
+                pa_old = ADeadline(
+                    "cpu", "evt", 1, Fraction(5), "effect:evt:1",
+                    status=pa_status,
+                )
+                pd_old = AgendaEvent(
+                    "evt", 1, "cpu", Fraction(5), "effect:evt:1", pd_status,
+                )
+                pa_new = ADeadline("cpu", "evt", 2, Fraction(6), "effect:evt:2")
+                pd_new = AgendaEvent("evt", 2, "cpu", Fraction(6), "effect:evt:2")
+                pa_before = ADeadlineBook(
+                    deadlines=(pa_old, pa_new),
+                    pending_cancellations=pa_pending,
+                    watermark_common=watermark,
+                )
+                scheduled = [(Fraction(6), "evt", 2)]
+                if pd_status is EventStatus.SCHEDULED:
+                    scheduled.append((Fraction(5), "evt", 1))
+                pd_before = AgendaState(
+                    heap=tuple(sorted(scheduled)),
+                    events=(pd_old, pd_new),
+                    watermark_common=watermark,
+                    pending_cancellations=pd_pending,
+                )
+
+                pa_operations = (
+                    ("close", p_a_close_watermark(pa_before, Fraction(6))),
+                    ("dispatch", p_a_dispatch_deadline(
+                        pa_before, identity="evt", generation=1
+                    )),
+                )
+                pd_operations = (
+                    ("close", p_d_close_watermark(pd_before, Fraction(6))),
+                    ("dispatch", p_d_dispatch_event(
+                        pd_before, "evt", 1
+                    )),
+                )
+                for (operation, pa), (_, pd) in zip(pa_operations, pd_operations):
+                    with self.subTest(operation=operation):
+                        self.assertEqual(pa.code.value, "InvalidInput")
+                        self.assertEqual(pd.code.value, pa.code.value)
+                        self.assertEqual(pa.book, pa_before)
+                        self.assertEqual(pd.state, pd_before)
+                        self.assertEqual(pa.claimed, ())
+                        self.assertEqual(pd.claimed, ())
+                        self.assertEqual(
+                            _p_a_w05_state(pa.book), _p_d_w05_state(pd.state)
+                        )
 
 
 
