@@ -200,3 +200,40 @@ Este suplemento amplia a revisão sem alterar o alvo técnico imutável da seç�
 - Disposição: R4-012 P2/OPEN, aguardando refutação/revisão independente.
 
 **Registro exigido:** SHA do artefato R3 efetivamente reproduzido, candidato, método de mutação, caminho de entrada, digest, comparação de bytes, estado/cursor antes e depois, resultado e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN. Não alterar R1/R2 para resolver a ambiguidade.
+
+
+## 8. Suplemento adversarial — R4-011 / S10 ordem do ledger e progresso
+
+Este suplemento adiciona um caso técnico posterior ao alvo de revisão base. Não substitui nem altera os SHAs anteriores; o revisor deve registrar o alvo suplementar separadamente.
+
+**Artefato técnico suplementar:**
+- PR: https://github.com/leonardo201800478/SUN/pull/1306
+- Branch: `research/r4-010-011-s8-s9-discriminants`
+- SHA exato testado: `b26484f5ac613d6789c5209b384f61ad3c11af48`
+- Teste: `SUN-V2/benchmarks/r3/test_r4_s8_s9_discriminants.py::test_s10_characterizes_out_of_order_commit_ledger_regressing_progress_after_restore`
+- CI #46279648294: SUCCESS; R3 415/415 Linux e 415/415 Windows; R2 independente e R2 Python Windows SUCCESS; Rust quality/unit regression SUCCESS. Hardware/runtime/workspace SKIPPED.
+
+**Comportamento reproduzido:**
+1. O descritor declara SAMPLE@1 seguido de COMMIT@2.
+2. O artefato FAILED contém COMMIT@2 no ledger committed e SAMPLE@1 pendente.
+3. Capture e restore P-D aceitam o estado.
+4. Recovery explícito retorna a transação a IN_PROGRESS.
+5. `reach_next_marker()` aceita alcançar SAMPLE@1 com progresso anterior em 2 e reduz `progress_common` para 1.
+
+**Contrato normativo aplicável — FACT:** R1 §16.7.4 determina que retomada começa no primeiro marco ainda não realizado e não pode repetir nem omitir marcos/efeitos; §16.7.7 exige preservar exatamente os efeitos comprometidos e pendentes. O estado restaurado S10 viola a sequência ordenada declarada.
+
+**Classificação atual:**
+- FACT: o validador candidate-local não exige que o conjunto aplicado seja um prefixo da sequência ordenada de marcadores.
+- OBSERVATION: CI #46279648294 reproduz aceitação do artefato, recovery e regressão de progresso 2→1 em Linux/Windows.
+- INFERENCE: a ausência de validação do prefixo e de guarda `pending_marker.at_common >= progress_common` permite que um snapshot inválido viole R1 §16.7.4.
+- Severidade: extensão P1 de R4-011.
+- Disposição: OPEN; nenhuma correção foi aplicada ao protótipo durante R4.
+
+**Perguntas ao revisor:**
+1. A validação do ledger deve exigir que SAMPLE/COMMIT aplicados formem prefixo da sequência declarada, considerando que a retomada normativa começa no primeiro marco pendente?
+2. A restauração deve rejeitar estado em que o primeiro marco pendente tenha instante anterior ao progresso salvo?
+3. Há algum estado válido de operação que permita SAMPLE@1 permanecer pendente depois de COMMIT@2 ter sido aplicado? Se sim, identificar o trecho de R1 que o autoriza.
+4. A correção deve ser validada em capture, restore e transição de recovery, preservando atomicidade e ledger?
+5. A mesma validação deve ser exercitada no caminho P-E, dado que TransactionBook é compartilhado?
+
+Não modificar R1/R2 nem aplicar correção ao protótipo antes da disposição do gate. Não promover a evidência candidate-local para alegação física SMS.
