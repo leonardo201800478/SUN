@@ -62,6 +62,7 @@ from p_e_sync_on_demand import (
     SyncTransition,
     synchronize as p_e_synchronize,
 )
+from trace_fixture_support import record_property
 
 
 def _p_a_w05_state(book):
@@ -2179,6 +2180,257 @@ class CandidateDifferentialTests(unittest.TestCase):
                 )
                 self.assertEqual(result.state, state)
 
+
+
+    def test_p_d_w05_closed_watermark_invariant_matches_p_a_for_all_comparable_operations(self):
+        names = frozenset(("cpu", "vdp"))
+        for boundary, deadline_time in (
+            ("equal", Fraction(5)),
+            ("retrograde", Fraction(4)),
+        ):
+            with self.subTest(boundary=boundary):
+                identity = f"w05-all-operations-{boundary}"
+                pa_context = ADeadlineContext(
+                    participants=(
+                        AParticipant("cpu", Fraction(0), Fraction(100)),
+                        AParticipant("vdp", Fraction(0), Fraction(100)),
+                    ),
+                    expected_participants=names,
+                    watermark_common=Fraction(5),
+                )
+                pd_context = AgendaContext(
+                    participants=(
+                        AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                        AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+                    ),
+                    expected_participants=names,
+                    watermark_common=Fraction(5),
+                )
+                pa_before = ADeadlineBook(
+                    deadlines=(
+                        ADeadline(
+                            "cpu", identity, 1, deadline_time, "effect:old",
+                            status=ADeadlineStatus.SCHEDULED,
+                        ),
+                    ),
+                    watermark_common=Fraction(5),
+                )
+                pd_event = AgendaEvent(
+                    identity, 1, "cpu", deadline_time, "effect:old",
+                    EventStatus.SCHEDULED,
+                )
+                pd_before = AgendaState(
+                    heap=((deadline_time, identity, 1),),
+                    events=(pd_event,),
+                    watermark_common=Fraction(5),
+                )
+                operations = (
+                    ("publish", p_a_publish_deadline(
+                        pa_before, pa_context, owner="cpu", identity="new",
+                        generation=1, at_common=Fraction(10), effect_id="effect:new",
+                    ), p_d_publish_with_context(
+                        pd_before, pd_context, owner="cpu", identity="new",
+                        generation=1, at_common=Fraction(10), effect_id="effect:new",
+                    )),
+                    ("cancel", p_a_cancel_deadline(
+                        pa_before, pa_context, owner="cpu", identity=identity,
+                        generation=1, at_common=Fraction(6),
+                    ), p_d_request_cancel(
+                        pd_before, pd_context, owner="cpu", identity=identity,
+                        generation=1, at_common=Fraction(6),
+                    )),
+                    ("arbitrate", p_a_arbitrate_cancellations(pa_before),
+                     p_d_arbitrate_cancellations(pd_before)),
+                    ("close_watermark", p_a_close_watermark(
+                        pa_before, Fraction(6),
+                    ), p_d_close_watermark(pd_before, Fraction(6), pd_context)),
+                    ("dispatch", p_a_dispatch_deadline(
+                        pa_before, identity=identity, generation=1,
+                    ), p_d_dispatch_event(pd_before, identity, 1)),
+                    ("complete", p_a_complete_deadline(
+                        pa_before, identity=identity, generation=1,
+                    ), p_d_complete(pd_before, identity, 1)),
+                    ("replace", p_a_replace_deadline(
+                        pa_before, pa_context, owner="cpu", identity=identity,
+                        generation=1, cancel_at=Fraction(6), new_generation=2,
+                        new_at_common=Fraction(7), new_effect_id="effect:new",
+                    ), p_d_replace_with_context(
+                        pd_before, pd_context, owner="cpu", identity=identity,
+                        generation=1, cancel_at=Fraction(6), new_generation=2,
+                        new_at_common=Fraction(7), new_effect_id="effect:new",
+                    )),
+                )
+                for operation, pa, pd in operations:
+                    with self.subTest(operation=operation):
+                        self.assertEqual(pa.code.value, "InvalidInput")
+                        self.assertEqual(pd.code.value, pa.code.value)
+                        self.assertEqual(pa.book, pa_before)
+                        self.assertEqual(pd.state, pd_before)
+                        self.assertEqual(pa.claimed, ())
+                        self.assertEqual(pd.claimed, ())
+                        self.assertIsNone(pd.event)
+                        self.assertEqual(
+                            _p_a_w05_state(pa.book), _p_d_w05_state(pd.state)
+                        )
+                        record_property(
+                            f"{self.id()}:{boundary}", operation,
+                            (pa.code.value, pa.claimed, _p_a_w05_state(pa.book)),
+                            (pd.code.value, pd.claimed, _p_d_w05_state(pd.state)),
+                        )
+
+    def test_p_d_w05_processed_watermark_invariant_matches_p_a_on_all_operations(self):
+        names = frozenset(("cpu",))
+        for status in (
+            EventStatus.CLAIMED,
+            EventStatus.DISPATCHED,
+            EventStatus.COMPLETED,
+        ):
+            for watermark in (None, Fraction(9)):
+                if status is EventStatus.CLAIMED and watermark is None:
+                    # Candidate-local claim without W has no R2/P-A equivalent.
+                    continue
+                with self.subTest(status=status, watermark=watermark):
+                    identity = "w05-processed-watermark"
+                    pa_context = ADeadlineContext(
+                        (AParticipant("cpu", Fraction(0), Fraction(100)),),
+                        names,
+                        watermark_common=watermark,
+                    )
+                    pd_context = AgendaContext(
+                        (AgendaParticipant("cpu", Fraction(0), Fraction(100)),),
+                        names,
+                        watermark_common=watermark,
+                    )
+                    pa_before = ADeadlineBook(
+                        deadlines=(
+                            ADeadline(
+                                "cpu", identity, 1, Fraction(10), "effect",
+                                status=ADeadlineStatus(status.value),
+                            ),
+                        ),
+                        watermark_common=watermark,
+                    )
+                    pd_before = AgendaState(
+                        events=(AgendaEvent(
+                            identity, 1, "cpu", Fraction(10), "effect", status,
+                        ),),
+                        watermark_common=watermark,
+                    )
+                    operations = (
+                        ("publish", p_a_publish_deadline(
+                            pa_before, pa_context, owner="cpu", identity="new",
+                            generation=1, at_common=Fraction(20), effect_id="new-effect",
+                        ), p_d_publish_with_context(
+                            pd_before, pd_context, owner="cpu", identity="new",
+                            generation=1, at_common=Fraction(20), effect_id="new-effect",
+                        )),
+                        ("cancel", p_a_cancel_deadline(
+                            pa_before, pa_context, owner="cpu", identity=identity,
+                            generation=1, at_common=Fraction(5),
+                        ), p_d_request_cancel(
+                            pd_before, pd_context, owner="cpu", identity=identity,
+                            generation=1, at_common=Fraction(5),
+                        )),
+                        ("arbitrate", p_a_arbitrate_cancellations(pa_before),
+                         p_d_arbitrate_cancellations(pd_before)),
+                        ("close_watermark", p_a_close_watermark(
+                            pa_before, Fraction(20),
+                        ), p_d_close_watermark(pd_before, Fraction(20), pd_context)),
+                        ("dispatch", p_a_dispatch_deadline(
+                            pa_before, identity=identity, generation=1,
+                        ), p_d_dispatch_event(pd_before, identity, 1)),
+                        ("complete", p_a_complete_deadline(
+                            pa_before, identity=identity, generation=1,
+                        ), p_d_complete(pd_before, identity, 1)),
+                        ("replace", p_a_replace_deadline(
+                            pa_before, pa_context, owner="cpu", identity=identity,
+                            generation=1, cancel_at=Fraction(5), new_generation=2,
+                            new_at_common=Fraction(20), new_effect_id="new-effect",
+                        ), p_d_replace_with_context(
+                            pd_before, pd_context, owner="cpu", identity=identity,
+                            generation=1, cancel_at=Fraction(5), new_generation=2,
+                            new_at_common=Fraction(20), new_effect_id="new-effect",
+                        )),
+                    )
+                    for operation, pa, pd in operations:
+                        with self.subTest(operation=operation):
+                            self.assertEqual(pa.code.value, "InvariantViolation")
+                            self.assertEqual(pd.code.value, pa.code.value)
+                            self.assertEqual(pa.book, pa_before)
+                            self.assertEqual(pd.state, pd_before)
+                            self.assertEqual(pa.claimed, ())
+                            self.assertEqual(pd.claimed, ())
+                            self.assertIsNone(pd.event)
+                            self.assertEqual(
+                                _p_a_w05_state(pa.book), _p_d_w05_state(pd.state)
+                            )
+                            record_property(
+                                f"{self.id()}:{status.value}:{watermark}",
+                                operation,
+                                (pa.code.value, pa.claimed, _p_a_w05_state(pa.book)),
+                                (pd.code.value, pd.claimed, _p_d_w05_state(pd.state)),
+                            )
+
+    def test_p_d_w05_replacement_rolls_back_if_successor_is_at_closed_watermark(self):
+        names = frozenset(("cpu", "vdp"))
+        watermark = Fraction(5)
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(0), Fraction(100)),
+                AParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            names,
+            watermark_common=watermark,
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            names,
+            watermark,
+        )
+        identity = "w05-replacement-publish-at-watermark"
+        pa_before = ADeadlineBook(
+            deadlines=(
+                ADeadline(
+                    "cpu", identity, 1, Fraction(10), "effect:old",
+                    status=ADeadlineStatus.SCHEDULED,
+                ),
+            ),
+            watermark_common=watermark,
+        )
+        pd_event = AgendaEvent(
+            identity, 1, "cpu", Fraction(10), "effect:old", EventStatus.SCHEDULED,
+        )
+        pd_before = AgendaState(
+            heap=((Fraction(10), identity, 1),),
+            events=(pd_event,),
+            watermark_common=watermark,
+        )
+        pa = p_a_replace_deadline(
+            pa_before, pa_context, owner="cpu", identity=identity,
+            generation=1, cancel_at=Fraction(6), new_generation=2,
+            new_at_common=watermark, new_effect_id="effect:new",
+        )
+        pd = p_d_replace_with_context(
+            pd_before, pd_context, owner="cpu", identity=identity,
+            generation=1, cancel_at=Fraction(6), new_generation=2,
+            new_at_common=watermark, new_effect_id="effect:new",
+        )
+        self.assertEqual(pa.code.value, "LateInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_before)
+        self.assertEqual(pd.state, pd_before)
+        self.assertEqual(pa.claimed, ())
+        self.assertEqual(pd.claimed, ())
+        self.assertIsNone(pd.event)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+        record_property(
+            self.id(), "replacement-publish-at-watermark",
+            (pa.code.value, pa.claimed, _p_a_w05_state(pa.book)),
+            (pd.code.value, pd.claimed, _p_d_w05_state(pd.state)),
+        )
 
 
     def test_p_d_w05_non_agenda_state_is_rejected_without_dereference(self):

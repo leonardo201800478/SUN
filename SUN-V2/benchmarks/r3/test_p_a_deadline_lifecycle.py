@@ -29,7 +29,7 @@ from p_a_deadline_lifecycle import (
     replace_deadline,
 )
 from chronos_reference import ClockDomain, Obligation, make_state
-from trace_fixture_support import record_differential
+from trace_fixture_support import record_differential, record_property
 from deadline_reference import (
     Cancellation as R2Cancellation,
     Deadline as R2Deadline,
@@ -288,9 +288,190 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     to_r2_book(book), Fraction(6)
                 )
                 self.compare(actual, expected)
+                record_property(
+                    f"{self.id()}:{label}", "close_watermark",
+                    (actual.code.value, actual.claimed, canonical_book(actual.book)),
+                    (expected.code.value, expected.claimed, canonical_book(expected.book)),
+                )
                 self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
                 self.assertEqual(actual.book, book)
                 self.assertEqual(actual.claimed, ())
+
+    def test_scheduled_watermark_invariant_matches_r2_for_all_comparable_operations(self):
+        names = frozenset({"cpu", "vdp"})
+        for boundary, deadline_time in (
+            ("equal", Fraction(5)),
+            ("retrograde", Fraction(4)),
+        ):
+            with self.subTest(boundary=boundary):
+                context = ADeadlineContext(
+                    participants=(
+                        AParticipant("cpu", Fraction(0), Fraction(100)),
+                        AParticipant("vdp", Fraction(0), Fraction(100)),
+                    ),
+                    expected_participants=names,
+                    watermark_common=Fraction(5),
+                )
+                identity = f"w05-all-operations-{boundary}"
+                book = ADeadlineBook(
+                    deadlines=(
+                        ADeadline(
+                            "cpu", identity, 1, deadline_time, "effect:old",
+                            status=ADeadlineStatus.SCHEDULED,
+                        ),
+                    ),
+                    watermark_common=Fraction(5),
+                )
+                r2_book = to_r2_book(book)
+                r2_context = to_r2_context(context)
+                operations = (
+                    ("publish", lambda: publish_deadline(
+                        book, context, owner="cpu", identity="new", generation=1,
+                        at_common=Fraction(10), effect_id="effect:new",
+                    ), lambda: r2_publish_deadline(
+                        r2_book, r2_context, owner="cpu", identity="new", generation=1,
+                        at_common=Fraction(10), effect_id="effect:new",
+                    )),
+                    ("cancel", lambda: cancel_deadline(
+                        book, context, owner="cpu", identity=identity, generation=1,
+                        at_common=Fraction(6),
+                    ), lambda: r2_cancel_deadline(
+                        r2_book, r2_context, owner="cpu", identity=identity,
+                        generation=1, at_common=Fraction(6),
+                    )),
+                    ("arbitrate", lambda: arbitrate_cancellations(book),
+                     lambda: r2_arbitrate_cancellations(r2_book)),
+                    ("close_watermark", lambda: close_watermark(book, Fraction(6)),
+                     lambda: r2_close_watermark(r2_book, Fraction(6))),
+                    ("dispatch", lambda: dispatch_deadline(
+                        book, identity=identity, generation=1,
+                    ), lambda: r2_dispatch_deadline(
+                        r2_book, identity=identity, generation=1,
+                    )),
+                    ("complete", lambda: complete_deadline(
+                        book, identity=identity, generation=1,
+                    ), lambda: r2_complete_deadline(
+                        r2_book, identity=identity, generation=1,
+                    )),
+                    ("replace", lambda: replace_deadline(
+                        book, context, owner="cpu", identity=identity, generation=1,
+                        cancel_at=Fraction(6), new_generation=2,
+                        new_at_common=Fraction(7), new_effect_id="effect:new",
+                    ), lambda: r2_replace_deadline(
+                        r2_book, r2_context, owner="cpu", identity=identity,
+                        generation=1, cancel_at=Fraction(6), new_generation=2,
+                        new_at_common=Fraction(7), new_effect_id="effect:new",
+                    )),
+                )
+                for operation, actual_call, expected_call in operations:
+                    with self.subTest(operation=operation):
+                        actual, expected = actual_call(), expected_call()
+                        self.compare(actual, expected)
+                        record_property(
+                            f"{self.id()}:{boundary}", operation,
+                            (actual.code.value, actual.claimed, canonical_book(actual.book)),
+                            (expected.code.value, expected.claimed, canonical_book(expected.book)),
+                        )
+                        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                        self.assertEqual(actual.book, book)
+                        self.assertEqual(actual.claimed, ())
+                        self.assertEqual(expected.book, r2_book)
+                        self.assertEqual(expected.claimed, ())
+
+    def test_processed_watermark_invariant_matches_r2_for_dispatch_and_completion(self):
+        names = frozenset({"cpu", "vdp"})
+        for status in (
+            ADeadlineStatus.CLAIMED,
+            ADeadlineStatus.DISPATCHED,
+            ADeadlineStatus.COMPLETED,
+            ADeadlineStatus.FAILED,
+        ):
+            for watermark in (None, Fraction(9)):
+                with self.subTest(status=status, watermark=watermark):
+                    identity = "w05-processed-watermark"
+                    book = ADeadlineBook(
+                        deadlines=(
+                            ADeadline(
+                                "cpu", identity, 1, Fraction(10), "effect",
+                                status=status,
+                            ),
+                        ),
+                        watermark_common=watermark,
+                    )
+                    context = ADeadlineContext(
+                        participants=(
+                            AParticipant("cpu", Fraction(0), Fraction(100)),
+                            AParticipant("vdp", Fraction(0), Fraction(100)),
+                        ),
+                        expected_participants=names,
+                        watermark_common=watermark,
+                    )
+                    r2_book = to_r2_book(book)
+                    for operation, actual, expected in (
+                        (
+                            "dispatch",
+                            dispatch_deadline(book, identity=identity, generation=1),
+                            r2_dispatch_deadline(r2_book, identity=identity, generation=1),
+                        ),
+                        (
+                            "complete",
+                            complete_deadline(book, identity=identity, generation=1),
+                            r2_complete_deadline(r2_book, identity=identity, generation=1),
+                        ),
+                    ):
+                        with self.subTest(operation=operation):
+                            self.compare(actual, expected)
+                            record_property(
+                                f"{self.id()}:{status.value}:{watermark}", operation,
+                                (actual.code.value, actual.claimed, canonical_book(actual.book)),
+                                (expected.code.value, expected.claimed, canonical_book(expected.book)),
+                            )
+                            self.assertEqual(
+                                actual.code, ADeadlineCode.INVARIANT_VIOLATION
+                            )
+                            self.assertEqual(actual.book, book)
+                            self.assertEqual(actual.claimed, ())
+
+    def test_replacement_rolls_back_when_successor_is_at_closed_watermark_matches_r2(self):
+        names = frozenset({"cpu", "vdp"})
+        context = ADeadlineContext(
+            participants=(
+                AParticipant("cpu", Fraction(0), Fraction(100)),
+                AParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            expected_participants=names,
+            watermark_common=Fraction(5),
+        )
+        identity = "w05-replacement-publish-at-watermark"
+        book = ADeadlineBook(
+            deadlines=(
+                ADeadline(
+                    "cpu", identity, 1, Fraction(10), "effect:old",
+                    status=ADeadlineStatus.SCHEDULED,
+                ),
+            ),
+            watermark_common=Fraction(5),
+        )
+        actual = replace_deadline(
+            book, context, owner="cpu", identity=identity, generation=1,
+            cancel_at=Fraction(6), new_generation=2, new_at_common=Fraction(5),
+            new_effect_id="effect:new",
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(book), to_r2_context(context), owner="cpu",
+            identity=identity, generation=1, cancel_at=Fraction(6),
+            new_generation=2, new_at_common=Fraction(5),
+            new_effect_id="effect:new",
+        )
+        self.compare(actual, expected)
+        record_property(
+            self.id(), "replacement-publish-at-watermark",
+            (actual.code.value, actual.claimed, canonical_book(actual.book)),
+            (expected.code.value, expected.claimed, canonical_book(expected.book)),
+        )
+        self.assertEqual(actual.code, ADeadlineCode.LATE_INPUT)
+        self.assertEqual(actual.book, book)
+        self.assertEqual(actual.claimed, ())
 
     def test_duplicate_generation_is_invalid_without_mutation(self):
         first = self.publish(
