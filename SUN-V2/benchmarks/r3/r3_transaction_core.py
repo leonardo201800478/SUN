@@ -35,6 +35,8 @@ class MarkerKind(str, Enum):
 
 @dataclass(frozen=True)
 class TxMarker:
+    """R3 marker; irreversible encodes the operation contract's cancel boundary for either kind."""
+
     identity: str
     kind: MarkerKind
     at_common: Fraction
