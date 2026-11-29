@@ -1,8 +1,8 @@
 # R4 — pacote de revisão adversarial independente
 
-**Status:** MATERIAL DE REVISÃO — NÃO É APROVAÇÃO DE R4  
-**Baseline de referência:** `main` em `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8`  
-**Data de consolidação:** 2026-11-29  
+**Status:** MATERIAL DE REVISÃO — NÃO É APROVAÇÃO DE R4
+**Baseline de referência:** `main` em `c9dd0919be61b86607cdaa6d09e5bcf490f2aaa8`
+**Data de consolidação:** 2026-11-29
 **Escopo:** evidências candidate-local R3, contratos R1 aprovados e modelo independente R2; sem alteração de R1/R2, protótipos ou produção.
 
 > Este documento organiza a revisão. Não escolhe semântica normativa, não declara findings encerrados e não autoriza correções. Cada conclusão deve ser vinculada ao SHA exato efetivamente revisado.
