@@ -397,15 +397,15 @@ Com isso, a matriz de 17 cenários tem cobertura candidate-local PASS para os di
 5. R4-001: bloqueador de revisão independente permanece sem resolução.
 
 **Issue #1311 continua OPEN/P1 até as disposições formais e revisão independente. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED. Nenhuma alteração em R1/R2, protótipos ou produção foi feita.**
- 
+
 
 ---
 
 ## 10.7 Addendum pós-PR #1322 — S10 corrigido no protótipo R3 (29/11/2026)
 
-**Baseline atual de main observada:** 90a631fe244e104adeeab3811b6bb36c3d2990ed  
-**PR de correção:** #1322  
-**SHA de teste:** 54075ed0973bcee3bac6e894947903412d2e18e9  
+**Baseline atual de main observada:** 90a631fe244e104adeeab3811b6bb36c3d2990ed
+**PR de correção:** #1322
+**SHA de teste:** 54075ed0973bcee3bac6e894947903412d2e18e9
 **CI:** #11560 / run 46291210349 — SUCCESS.
 
 ### Correção observada
