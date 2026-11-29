@@ -35,6 +35,8 @@ class MarkerKind(str, Enum):
 
 @dataclass(frozen=True)
 class TxMarker:
+    """R3 marker; COMMIT cancellation semantics remain tracked by R4-010."""
+
     identity: str
     kind: MarkerKind
     at_common: Fraction
@@ -207,6 +209,56 @@ def _validate_book(book: object) -> str | None:
             return "invalid wait source"
         if tx.failure is not None and type(tx.failure) is not str:
             return "invalid failure descriptor"
+
+        # Cross-field lifecycle invariants required by R1 §§7.2–7.4.
+        completed = set(sampled_ids).union(tx.committed)
+        pending_markers = [
+            marker for marker in tx.spec.markers
+            if marker.identity not in completed
+        ]
+
+        if tx.state is TxState.WAITING:
+            if tx.wait_source is None or tx.ready_marker is not None:
+                return "Waiting transaction requires a wait source and no ready frontier"
+        elif tx.state is TxState.READY:
+            if tx.wait_source is not None or tx.ready_marker is None:
+                return "Ready requires a frontier and cannot retain a wait source"
+            if not pending_markers or pending_markers[0].identity != tx.ready_marker:
+                return "Ready frontier is not the next uncompleted marker"
+            if tx.progress_common != pending_markers[0].at_common:
+                return "Ready progress does not match its reached frontier"
+        elif tx.ready_marker is not None or tx.wait_source is not None:
+            return "non-Waiting/non-Ready state retains an active frontier or wait source"
+
+        if tx.state is TxState.CREATED and (
+            tx.progress_common != tx.spec.admitted_at
+            or tx.base_consumed != 0
+            or tx.automatic_tw_consumed != 0
+            or tx.external_tw_consumed != 0
+            or sampled_ids
+            or tx.committed
+        ):
+            return "Created transaction already contains cycle progress or effects"
+
+        if tx.state is TxState.FAILED and (
+            type(tx.failure) is not str or not tx.failure.strip()
+        ):
+            return "Failed transaction requires a non-empty error diagnostic"
+
+        if tx.state is TxState.COMPLETED and (
+            pending_markers
+            or tx.base_consumed != tx.spec.duration_base
+            or tx.automatic_tw_consumed != tx.spec.automatic_tws
+            or tx.external_tw_consumed != tx.spec.external_tws
+        ):
+            return "Completed transaction retains pending markers or time/TW budget"
+
+        if tx.state is TxState.CANCELLED:
+            irreversible_sample = any(
+                marker_by_id[identity].irreversible for identity, _ in tx.sampled
+            )
+            if tx.committed or irreversible_sample:
+                return "Cancelled transaction contains an irreversible effect"
     return None
 
 

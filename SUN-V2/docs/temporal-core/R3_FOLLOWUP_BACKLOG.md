@@ -3,7 +3,7 @@
 **Baseline integrada:** PR #1284, squash merge `98cd9e258ae463e32397a119d4d4e6a007346c22`
 **HEAD validado da baseline:** `1ffa7c74f5d9116c58a8889694989c8e00dec993`
 **CI baseline:** [#11226 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46157842567)
-**Estado vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED. R4 IN PROGRESS — NOT APPROVED.** A auditoria preliminar foi integrada pela PR #1299 (merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`; CI #11469 SUCCESS somente para documentação). R4-001/BLOCKER (revisão independente), R4-010/P1 (semântica COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) permanecem abertos. FUP-01..FUP-05 mantêm PARTIAL/não comparável onde indicado. **FUP-06/R4 continua em andamento**; FUP-07/R5 permanece BLOQUEADO. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Estado vigente (29/11/2026): R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED. R4 IN PROGRESS — NOT APPROVED.** A auditoria preliminar foi integrada pela PR #1299 (merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`; CI #11469 SUCCESS somente para documentação). R4-001/BLOCKER (revisão independente) e R4-010/P1 (semântica COMMIT/irreversibilidade) permanecem abertos. **R4-011 foi corrigido no protótipo descartável R3 pela PR #1303 (CI #11490 SUCCESS, 410/410 testes por plataforma); a confirmação independente ainda está pendente.** FUP-01..FUP-05 mantêm PARTIAL/não comparável onde indicado. **FUP-06/R4 continua em andamento**; FUP-07/R5 permanece BLOQUEADO. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 > **Nota de precedência:** os status e contagens nas seções iniciais deste backlog são snapshots históricos da abertura do follow-up. Para o estado atual e as métricas CI #46217265563, prevalece [R3_CLOSEOUT.md](R3_CLOSEOUT.md).
 
@@ -108,10 +108,10 @@ Critério de saída: artefatos pareados reproduzíveis, saída equivalente em ca
 
 **Estado:** IN PROGRESS — NOT APPROVED. A auditoria preliminar foi publicada pela PR #1299, integrada em 29/11/2026 no merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`. CI #11469 validou classificação de impacto e higiene documental; jobs de runtime permaneceram SKIPPED.
 
-**Findings ainda abertos (ver `R4_ADVERSARIAL_REVIEW.md`):**
+**Findings e disposições atuais (ver `R4_ADVERSARIAL_REVIEW.md`):**
 - **R4-001 / BLOCKER:** ausência de revisão independente formal no HEAD exato. A tentativa `@codex review` foi bloqueada por limite de uso; não houve aprovação.
-- **R4-010 / P1:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto `commit_effect()`/ `cancel()` tratam COMMIT como irreversível. R1 §16.7 não define essa flag do protótipo; é necessária decisão normativa e teste discriminante. R2 permanece imutável.
-- **R4-011 / P1:** `_validate_book()` não valida coerência cruzada TxState↔ledgers antes de capture/restore; exemplos incluem WAITING sem fonte, READY sem marcador, FAILED sem erro e COMPLETED com marcadores/budgets pendentes.
+- **R4-010 / P1:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto R2/P-A/R3 bloqueiam cancelamento após qualquer commit registrado; a flag é consultada para amostras. R1 §7.3 não define se COMMIT é implicitamente irreversível nem o alcance da flag. A ambiguidade compartilhada permanece OPEN; R2 permanece imutável.
+- **R4-011 / P1 — CORRIGIDO NO PROTÓTIPO R3, revisão independente pendente:** `_validate_book()` agora valida coerência cruzada TxState↔ledgers. CI #11490 SUCCESS em Linux/Windows (410 testes R3 por plataforma); testes negativos cobrem WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED, incluindo restore de payload com digest válido e preservação do estado ativo. A correção não altera R2 nem demonstra snapshot integral SMS.
 
 Escopo mínimo:
 - W05: admissão, cancelamento, watermark, eventos obsoletos, dispatcher atrasado, gerações e microsteps.

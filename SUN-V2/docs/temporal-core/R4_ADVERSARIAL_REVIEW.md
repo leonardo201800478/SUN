@@ -3,7 +3,9 @@
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
 - **Estado:** **IN PROGRESS — NOT APPROVED**
 - **Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente
-- **Main auditada:** `49892986eb2794e5b3c3f65ff11a39c4f317be7f`
+- **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
+- **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
+- **CI de validação:** #11490 — SUCCESS (R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
 - **HEAD do código R3 medido:** `e10fb58a8304bf449001ec74e1997a21077ed13d`
 - **Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data:** 29/11/2026
@@ -34,8 +36,8 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-007 | P1 | W06/W07 | **UNKNOWN / BLOCKED PRESERVADO** | Não foi encontrada evidência física nova para fase W06 ou relação W07 B/C. Os controles são sintéticos. Não promover a PASS, não inferir fase, precedência elétrica ou microtiming. |
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
-| R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` documenta COMMIT como efeito irreversível e `cancel()` em R2/R3 bloqueia qualquer transação com commit registrado. R1 §16.7 exige que o cancelamento pare após o primeiro efeito irreversível, mas não define o campo `TxMarker.irreversible` nem se todo COMMIT é necessariamente irreversível. O contrato entre tipo de marcador, flag e cancelamento não está fechado; diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 sem decisão normativa. |
-| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **OPEN — RESTORE ACEITA ESTADOS INCOERENTES** | `_validate_book()` verifica tipos e unicidade, mas não valida a coerência entre estado de controle e ledgers. Exemplos aceitos pela validação chamada em capture/restore: `WAITING` sem `wait_source`, `READY` sem `ready_marker`, `FAILED` sem erro e `COMPLETED` com marcadores ou budgets pendentes. Isso permite que um envelope candidate-local válido em checksum/schema restaure um estado que viola R1 §§7.2–7.4. |
+| R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
+| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **CORRIGIDO NO PROTÓTIPO R3 — REVISÃO INDEPENDENTE PENDENTE** | `_validate_book()` agora valida coerência cruzada de `TxState` e ledgers antes de capture/restore: WAITING exige fonte, READY exige a próxima fronteira pendente no instante correto, FAILED exige diagnóstico, COMPLETED exige marcadores/duração/TW completos, CREATED não pode conter progresso/efeitos e CANCELLED não pode conter efeito irreversível. Testes negativos exercitam capture e restore com envelope canônico e digest válido, verificando rejeição e preservação do estado ativo. CI #11490 SUCCESS em Linux/Windows (R3 410/410 por plataforma). A correção é limitada ao protótipo descartável; não prova snapshot integral de máquina SMS nem equivalência integral com R2. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -53,35 +55,34 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ### 2.3 R4-010 — semântica de irreversibilidade do COMMIT não está fechada
 
-**Evidência normativa:** R1 §16.7 exige cancelamento somente antes do primeiro efeito irreversível e preservação dos efeitos já comprometidos. O contrato não define um campo normativo `TxMarker.irreversible`; esse campo pertence ao protótipo R3.
+**Evidência normativa:** R1 §7.3 exige cancelamento somente antes do primeiro efeito irreversível e preservação dos efeitos já comprometidos. O contrato não define um campo normativo `TxMarker.irreversible`; esse campo pertence ao protótipo R3. R1 também diz que amostragem só encerra a janela de cancelamento quando o contrato da operação a classifica como irreversível.
 
-**Evidência de implementação (main auditada):**
-- `r3_transaction_core.py::_validate_spec` aceita `MarkerKind.COMMIT` com `irreversible=False`.
-- `commit_effect()` documenta o COMMIT como aplicação de um efeito irreversível; `cancel()` em R2 e R3 bloqueia quando `tx.committed` não está vazio. O R2 e R3 compartilham a mesma regra.
-- Não há validação que torne impossível a combinação `COMMIT + irreversible=False`, apesar da documentação operacional que classifica o commit como irreversível.
-- Os testes diferenciais atuais podem passar porque comparam duas implementações com o mesmo comportamento. A cobertura reportada para W08 não demonstra o caso discriminante de commit reversível seguido de cancelamento.
+**Evidência de implementação:** `r3_transaction_core.py::_validate_spec` aceita `MarkerKind.COMMIT` com `irreversible=False`. `commit_effect()` aplica o efeito no marco e registra o commit; `cancel()` bloqueia quando `tx.committed` não está vazio. O oráculo R2 e o candidato P-A usam a mesma regra: qualquer commit registrado bloqueia cancelamento; a flag `irreversible` é consultada para amostras, não para o ledger de commits. Portanto, os testes diferenciais podem passar porque compartilham a mesma interpretação.
 
-**Classificação:** FACT quanto às condições de código; UNKNOWN quanto à interpretação normativa da flag. Não há base suficiente para afirmar que R1 exige permitir cancelamento após um COMMIT com `irreversible=False`, pois R1 não define essa flag e o próprio `commit_effect()` descreve COMMIT como efeito irreversível. O problema demonstrado é uma combinação de descritor aceito e semântica operacional não explicitada.
+**Classificação:** FACT quanto à aceitação do descritor e ao comportamento comum R2/P-A/R3; UNKNOWN quanto à interpretação normativa do campo do protótipo. R1 §7.3 não especifica se todo COMMIT é implicitamente irreversível ou se a flag também deveria controlar o cancelamento após commit. Não inferir reversibilidade física nem alterar R2.
 
-**Tratamento obrigatório nesta rodada:**
-1. Manter R2 imutável; não alterar o oráculo por inferência.
-2. Solicitar decisão normativa explícita: todo `COMMIT` é irreversível por definição ou `irreversible=false` é um estado válido? Se válido, qual operação/efeito permite reversão sem rollback fictício?
-3. Tornar `_validate_spec()` coerente com a decisão: rejeitar descritores contraditórios ou definir a semântica operacional da flag e do cancelamento.
-4. Adicionar testes discriminantes para `COMMIT + irreversible=false`, além de `SAMPLE` irreversível/não irreversível e cancelamento antes/depois do marco.
-5. Até a resolução, não declarar fechada a semântica W08 de cancelamento/irreversibilidade.
+**Evidência de teste:** CI #11490 SUCCESS, com o teste discriminante `COMMIT + irreversible=false` e controles `COMMIT true`/`SAMPLE false|true` executados na suíte R3 (410/410 Linux e Windows). O resultado confirma o comportamento atual, não resolve a semântica normativa.
+
+**Tratamento obrigatório:**
+1. Manter R2 imutável e preservar o comportamento atual de cancelamento após COMMIT enquanto a decisão estiver aberta.
+2. Obter decisão normativa explícita: COMMIT é irreversível por definição no contrato de operação, tornando `irreversible=false` contraditório; ou existem commits reversíveis e o contrato precisa definir o efeito de cancelamento sem rollback.
+3. Depois da decisão, alinhar validação e testes de R3 sem inventar semântica de hardware.
+4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão/revisão independente.
 
 
-### 2.4 R4-011 — invariantes de estado não são fechadas no restore W09
+### 2.4 R4-011 — invariantes cruzadas do TransactionBook
 
-**Evidência de implementação (main auditada):**
-- `r3_candidate_snapshots._validate_candidate()` delega a validação do ledger para `r3_transaction_core._validate_book()` durante captura e decodificação/restauração.
-- `_validate_book()` verifica tipos, identidades, marcadores conhecidos, contadores e unicidade, mas não impõe a relação entre `TxState` e os campos de controle/ledgers.
-- Casos concretos aceitos pela validação atual: `WAITING` com `wait_source=None`; `READY` com `ready_marker=None`; `FAILED` com `failure=None`; `COMPLETED` sem todos os marcadores ou sem consumir toda a duração/TW.
-- R1 §7.2 define as condições de entrada/saída dos estados; R1 §7.4 exige que restore preserve fonte WAIT, próxima fronteira, marcadores e estado terminal. A validação atual não comprova essas condições.
+**Evidência da baseline:** na main-base `c90df09d7b649afc2f35f1826165647482b4c99e`, `_validate_book()` validava forma, tipos e unicidade, mas aceitava estados de controle incoerentes com os ledgers. A captura e a restauração candidate-local herdavam essa lacuna.
 
-**Impacto:** o digest e a canonicalização demonstram integridade/forma do envelope, não validade semântica do estado. Um payload com checksum recalculado e estrutura válida pode passar por `_decode_artifact()` e ser restaurado apesar da incoerência do ledger. Isso reduz a garantia de W09 para integridade estrutural parcial, não restore semântico completo do TransactionBook.
+**Correção no protótipo descartável (PR #1303, HEAD validado `129c8d17d5518159fdcd6a0b774b6714b1fe604a`):**
+- `_validate_book()` passou a impor as relações normativas de R1 §§7.2–7.4 para WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED.
+- Os testes verificam rejeição já em `capture()` e também em `restore()` usando payload canônico com SHA-256 recalculado, evitando que integridade de envelope seja confundida com validade semântica.
+- A restauração rejeitada preserva o estado ativo e não publica `restored_state`.
+- Foram corrigidos os fixtures de projeção TransactionBook→R2: o caso COMPLETED agora inclui marcador amostrado, duração-base e budgets completos, em vez de usar um registro terminal incoerente.
 
-**Tratamento:** manter o finding P1 aberto; adicionar testes negativos para cada relação estado/ledger; fortalecer a validação antes de declarar W09 candidate-local semanticamente fechado. R2 permanece imutável e não deve ser ajustado por analogia.
+**Evidência CI:** #11490 SUCCESS; suíte R3 410/410 em Linux e 410/410 em Windows; referência R2 independente SUCCESS e R2 Python Windows SUCCESS; equivalência byte a byte dos corpora canônico, replayável e W05 SUCCESS.
+
+**Disposição:** R4-011 está corrigido no escopo do TransactionBook candidate-local R3. A revisão independente ainda precisa confirmar que as invariantes implementadas refletem corretamente R1 e que nenhum caso suportado foi rejeitado indevidamente. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
 
 ## 3. Checagem dos contratos normativos
 
@@ -95,7 +96,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ### Exactly-once — R1 §§7.2–7.4
 
-- **R4-010:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto `commit_effect()` e `cancel()` tratam commit como irreversível. R1 §16.7 não define essa flag; a relação entre marcador, irreversibilidade e cancelamento exige decisão normativa e teste discriminante.
+- **R4-010:** `_validate_spec()` aceita `COMMIT + irreversible=false`, mas R2 e P-A bloqueiam cancelamento após qualquer commit registrado. R1 §7.3 não define o campo de protótipo nem esclarece se COMMIT é implicitamente irreversível. A ambiguidade compartilhada permanece OPEN; não alterar R2 nem inventar comportamento alternativo.
 
 - SAMPLE e COMMIT são marcadores independentes e monotônicos.
 - Retry não deve repetir amostragem nem efeito irreversível.
@@ -104,7 +105,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 
 ### Snapshot e replay — R1 §7.4 e W09
 
-- **R4-011:** a validação W09 do `TransactionBook` não fecha invariantes cruzadas de `TxState` e ledgers; envelopes com WAITING/READY/FAILED/COMPLETED incoerentes podem passar pela validação atual. W09 permanece P1 aberto até testes negativos e validação semântica.
+- **R4-011:** corrigido no protótipo candidate-local R3 (PR #1303, CI #11481 SUCCESS): validação cruzada de WAITING/READY/FAILED/COMPLETED/CREATED/CANCELLED e testes de rejeição em capture/restore com digest válido. Revisão independente ainda pendente; não equivale a snapshot completo SMS nem a equivalência integral com R2.
 
 - Snapshot candidate-local não equivale a snapshot completo da máquina.
 - Cortes não serializáveis/ambíguos não podem gerar artefato parcial.
@@ -148,8 +149,8 @@ R4 só pode ser aprovado quando:
 - R4-002 foi corrigido documentalmente nesta branch.
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
-- R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada.
-- R4-011 permanece P1 aberto: o restore W09 pode aceitar estados de TransactionBook que não satisfazem as condições normativas de R1 §§7.2–7.4.
+- R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
+- R4-011 foi corrigido no protótipo descartável R3 (PR #1303, CI #11481 SUCCESS); permanece sujeito à revisão independente e limitado ao escopo candidate-local.
 - R4-001 continua BLOCKER até revisão independente formal.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
