@@ -172,3 +172,19 @@ R4 só pode ser aprovado quando:
 - Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
 
 **Próxima ação:** revisão independente desta PR. Após o parecer, corrigir os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
+
+
+---
+
+## Addendum — atualização de evidências em 29/11/2026
+
+Este arquivo é uma fotografia histórica da auto-revisão no HEAD `74773e797dc066c6eaaca11d78800aca7930c5d5`, não o estado final do R4. Seu texto original foi preservado.
+
+- A conclusão histórica de que a correção residual S10 ainda não estava autorizada foi supersedida quanto ao comportamento candidate-local pela PR #1322, que corrigiu a monotonicidade do ledger/progresso no protótipo R3. A correção foi validada na PR #1322, SHA de teste `54075ed0973bcee3bac6e894947903412d2e18e9`, CI #11560 / run `46291210349` SUCCESS.
+- Essa correção implementa diretamente R1 §16.7.4 e não altera R1, R2 ou produção. Entretanto, a execução planificada anteriormente exigia disposição formal antes de correções R3; a issue #1311 não mostra uma disposição específica anterior ao merge. A lacuna de rastreabilidade de autorização permanece registrada na auditoria corretiva atual, sem presumir autorização externa ao GitHub.
+- R4-011 continua OPEN por S8/S9 e preflight global; o fechamento de S10 não fecha o finding inteiro.
+- R4-010 continua OPEN. Nenhuma alternativa de irreversibilidade foi selecionada.
+- R4-001 continua BLOCKER até revisão independente formal vinculada ao SHA exato.
+- R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED.
+
+Para a matriz atual e os limites de evidência, consultar `R4_CORRECTION_AUDIT_2026-11-29.md`. Este addendum não promove qualquer finding a PASS de gate.
