@@ -27,6 +27,8 @@ from r3_transaction_core import (
     TxState,
     cancel,
     commit_effect,
+    fail,
+    recover,
     reach_next_marker,
     sample_marker,
     start,
@@ -61,6 +63,7 @@ def snapshot_state(
     sampled=(),
     committed=(),
     failure=None,
+    progress_common=Fraction(0),
     base_consumed=Fraction(0),
     automatic_tw_consumed=0,
     external_tw_consumed=0,
@@ -88,7 +91,7 @@ def snapshot_state(
     transaction = Transaction(
         spec=spec,
         state=state,
-        progress_common=Fraction(0),
+        progress_common=progress_common,
         base_consumed=base_consumed,
         automatic_tw_consumed=automatic_tw_consumed,
         external_tw_consumed=external_tw_consumed,
@@ -102,15 +105,14 @@ def snapshot_state(
 
 
 class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
-    def test_commit_false_is_accepted_but_commit_effect_blocks_cancel(self):
-        """FACT: the flag is accepted; the COMMIT ledger independently blocks cancel."""
+    def test_commit_false_allows_cancel_and_preserves_applied_prefix(self):
+        """An applied reversible COMMIT is retained while its pending suffix is cancelled."""
         spec = make_spec(
-            "tx-commit-false",
+            "tx-commit-reversible",
             TxMarker("commit", MarkerKind.COMMIT, Fraction(1), False),
+            duration=2,
         )
         admitted = submit(TransactionBook(), spec)
-        self.assertEqual(admitted.code.value, "Ok")
-
         started = start(admitted.book, spec.identity)
         reached = reach_next_marker(started.book, spec.identity, Fraction(1))
         committed = commit_effect(reached.book, spec.identity, "commit")
@@ -118,10 +120,13 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
 
         self.assertEqual(committed.code.value, "Ok")
         self.assertEqual(committed.transaction.committed, ("commit",))
-        self.assertEqual(cancelled.code.value, "LateInput")
-        self.assertEqual(cancelled.book, committed.book)
+        self.assertEqual(cancelled.code.value, "Ok")
+        self.assertEqual(cancelled.transaction.state, TxState.CANCELLED)
+        self.assertEqual(cancelled.transaction.committed, ("commit",))
+        self.assertEqual(cancelled.book.transactions[0].committed, ("commit",))
+        self.assertEqual(cancelled.book.transactions[0].state, TxState.CANCELLED)
 
-    def test_commit_true_blocks_cancel(self):
+    def test_commit_true_blocks_cancel_without_mutation(self):
         spec = make_spec(
             "tx-commit-irreversible",
             TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True),
@@ -134,7 +139,53 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
 
         self.assertEqual(committed.code.value, "Ok")
         self.assertEqual(cancelled.code.value, "LateInput")
-        self.assertEqual(cancelled.book, committed.book)
+        self.assertIs(cancelled.book, committed.book)
+        self.assertEqual(cancelled.transaction, committed.transaction)
+
+    def test_later_irreversible_commit_closes_window_after_reversible_prefix(self):
+        spec = TxSpec(
+            "tx-mixed-commit",
+            0, "cpu", "vdp", "write", "SMS-NTSC", "fixture",
+            Fraction(0), Fraction(0), Fraction(3), 0, 0,
+            (
+                TxMarker("reversible", MarkerKind.COMMIT, Fraction(1), False),
+                TxMarker("irreversible", MarkerKind.COMMIT, Fraction(2), True),
+            ),
+        )
+        admitted = submit(TransactionBook(), spec)
+        started = start(admitted.book, spec.identity)
+        first_frontier = reach_next_marker(started.book, spec.identity, Fraction(1))
+        first_commit = commit_effect(first_frontier.book, spec.identity, "reversible")
+        second_frontier = reach_next_marker(first_commit.book, spec.identity, Fraction(2))
+        second_commit = commit_effect(second_frontier.book, spec.identity, "irreversible")
+        cancelled = cancel(second_commit.book, spec.identity)
+
+        self.assertEqual(first_commit.code.value, "Ok")
+        self.assertEqual(second_commit.code.value, "Ok")
+        self.assertEqual(second_commit.transaction.committed, ("reversible", "irreversible"))
+        self.assertEqual(cancelled.code.value, "LateInput")
+        self.assertIs(cancelled.book, second_commit.book)
+        self.assertEqual(cancelled.transaction.committed, ("reversible", "irreversible"))
+
+    def test_reversible_commit_survives_failure_recovery_then_cancel(self):
+        spec = make_spec(
+            "tx-recovery-prefix",
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(1), False),
+            duration=2,
+        )
+        admitted = submit(TransactionBook(), spec)
+        started = start(admitted.book, spec.identity)
+        reached = reach_next_marker(started.book, spec.identity, Fraction(1))
+        committed = commit_effect(reached.book, spec.identity, "commit")
+        failed = fail(committed.book, spec.identity, "fixture failure")
+        recovered = recover(failed.book, spec.identity)
+        cancelled = cancel(recovered.book, spec.identity)
+
+        self.assertEqual(failed.code.value, "Ok")
+        self.assertEqual(recovered.code.value, "Ok")
+        self.assertEqual(cancelled.code.value, "Ok")
+        self.assertEqual(cancelled.transaction.committed, ("commit",))
+        self.assertEqual(cancelled.transaction.recoveries, 1)
 
     def test_sample_irreversible_flag_changes_cancel_result(self):
         """R1 §7.3: sampling closes the window only when marked irreversible."""
@@ -151,10 +202,36 @@ class R4_010CommitIrreversibilityCharacterization(unittest.TestCase):
             cancelled = cancel(sampled.book, spec.identity)
             self.assertEqual(sampled.code.value, "Ok")
             outcomes[irreversible] = cancelled.code.value
+            if not irreversible:
+                self.assertEqual(cancelled.transaction.sampled, (("sample", "0x5A"),))
 
         self.assertEqual(outcomes[False], "Ok")
         self.assertEqual(outcomes[True], "LateInput")
 
+    def test_cancelled_snapshot_round_trips_reversible_commit_prefix(self):
+        state = snapshot_state(
+            TxState.CANCELLED,
+            sampled=(("sample", "0x5A"),),
+            committed=("commit",),
+            progress_common=Fraction(2),
+        )
+        captured = capture(
+            "P-D", state, profile="SMS-NTSC",
+            model_version="P-D-R3-W09-1", input_cursor=7,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertIsNotNone(captured.artifact)
+        active = AgendaState()
+        restored = restore(
+            active,
+            captured.artifact,
+            expected_candidate="P-D",
+            expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertIs(restored.active_state, active)
+        self.assertEqual(restored.restored_state, state)
 
 class R4_011RestoreSemanticInvariantCharacterization(unittest.TestCase):
     def assert_restore_rejects(self, state):
