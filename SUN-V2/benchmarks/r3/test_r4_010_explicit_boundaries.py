@@ -60,6 +60,7 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         )
         self.assertEqual(applied.code, TxCode.OK)
         self.assertEqual(applied.transaction.committed, ("effect",))
+        self.assertEqual(applied.transaction.progress_common, Fraction(2))
         self.assertEqual(
             applied.transaction.applied_irreversibility_boundaries,
             (("boundary", Fraction(2)),),
