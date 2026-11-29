@@ -208,5 +208,59 @@ class R4S8S9Discriminants(unittest.TestCase):
         )
 
 
+    def test_s10_characterizes_out_of_order_commit_ledger_regressing_progress_after_restore(self):
+        """OBSERVATION: a forged later COMMIT can leave an earlier marker pending."""
+        state = snapshot_state(
+            TxState.FAILED,
+            failure="forged failure after out-of-order commit",
+            committed=("commit",),
+        )
+        failed_tx = replace(
+            state.transactions.transactions[0],
+            progress_common=Fraction(2),
+        )
+        state = replace(
+            state, transactions=TransactionBook((failed_tx,))
+        )
+
+        captured = capture(
+            "P-D",
+            state,
+            profile="SMS-NTSC",
+            model_version="P-D-R3-W09-1",
+            input_cursor=0,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertIsNotNone(captured.artifact)
+
+        restored = restore(
+            AgendaState(),
+            captured.artifact,
+            expected_candidate="P-D",
+            expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        restored_book = restored.restored_state.transactions
+        restored_tx = restored_book.transactions[0]
+        self.assertEqual(restored_tx.progress_common, Fraction(2))
+        self.assertEqual(restored_tx.sampled, ())
+        self.assertEqual(restored_tx.committed, ("commit",))
+
+        # The declared schedule is SAMPLE@1 then COMMIT@2. Because the
+        # validator accepts the forged ledger, resume reaches SAMPLE@1 after
+        # progress has already advanced to 2, and the operation regresses it.
+        resumed = reach_next_marker(
+            restored_book, "tx-state", Fraction(2)
+        )
+        self.assertEqual(resumed.code, TxCode.OK)
+        self.assertEqual(resumed.transaction.ready_marker, "sample")
+        self.assertEqual(resumed.transaction.progress_common, Fraction(1))
+        self.assertLess(
+            resumed.transaction.progress_common,
+            restored_tx.progress_common,
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
