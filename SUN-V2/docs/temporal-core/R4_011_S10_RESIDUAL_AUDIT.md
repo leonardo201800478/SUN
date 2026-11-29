@@ -1,12 +1,12 @@
 # R4-011 / S10 — auditoria adversarial da correção residual
 
-**Projeto:** SUN V2 / CHRONOS R3 descartável  
-**Finding:** R4-011 — TransactionBook lifecycle, ledger ordering and restore  
-**Severidade proposta:** P1 permanece aberta até correção e revisão independente  
-**Status deste documento:** evidência e disposição técnica proposta; NÃO é aprovação de R4  
-**Baseline de reprodução:** PR #1306, commit `e92ee69def4177e5f9e5786c9d5a539227883948`  
-**CI de reprodução:** #46282428349 — SUCCESS  
-**Baseline de implementação inspecionada:** main após PR #1303/#1304; `r3_transaction_core.py` blob `2e5e8a8955f9b935c85a6603e8fcc5fea1adac0e`  
+**Projeto:** SUN V2 / CHRONOS R3 descartável
+**Finding:** R4-011 — TransactionBook lifecycle, ledger ordering and restore
+**Severidade proposta:** P1 permanece aberta até correção e revisão independente
+**Status deste documento:** evidência e disposição técnica proposta; NÃO é aprovação de R4
+**Baseline de reprodução:** PR #1306, commit `e92ee69def4177e5f9e5786c9d5a539227883948`
+**CI de reprodução:** #46282428349 — SUCCESS
+**Baseline de implementação inspecionada:** main após PR #1303/#1304; `r3_transaction_core.py` blob `2e5e8a8955f9b935c85a6603e8fcc5fea1adac0e`
 **R1 normativo:** v0.3.18 aprovado; publicação em main pela PR #1281, merge `88e105d6495f7f5105502e53666a7b0d29f77572`
 
 ---
