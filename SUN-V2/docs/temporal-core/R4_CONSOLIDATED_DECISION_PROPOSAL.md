@@ -50,7 +50,7 @@ A recomendação não seleciona ainda heap, vetor ordenado, timing wheel ou outr
 | `R3_PROTOTYPE_PLAN.md` | `f0c33ed7e9225aba66d746b1c0ca81c889e2d40c` | Hipóteses falsificáveis P-A/P-D/P-E |
 | `R3_FUP01_W05_TRACEABILITY.md` | consultado em `main` | Crosswalk W05 |
 | `R4_ADVERSARIAL_REVIEW.md` | `30d7b568199a224793a3c0f2ba71adf336ec9054` | Findings e auto-revisão |
-| `R4_INDEPENDENT_REVIEW_PACKET.md` | `6cfe5fb13611a687451c9b41b3572d596877d956` | Pacote e alvo de revisão |
+| `R4_INDEPENDENT_REVIEW_PACKET.md` | baseline em `main`: `6cfe5fb13611a687451c9b41b3572d596877d956`; suplemento na branch desta proposta: blob `a8f0288a3cc512a30f86770d448626a5864227d8` | Pacote, alvo imutável e suplemento R4-012/W09 |
 | `R3_FOLLOWUP_BACKLOG.md` | `20e325259141d187d28d2b6ce20cf2a59113c43a` | FUP-01..07 |
 
 ### 2.3 Estado dos gates
@@ -94,12 +94,13 @@ As PRs #1289, #1290–#1294, #1296–#1297 e #1299 estão merged. A PR #1295 per
 | R4-003 — W05 | **PARTIAL, limite explícito** | Crosswalk cobre sete operações P-D/P-A/R2 e fixtures nomeadas. `Failed`, claim candidate-local sem W, `schedule_microstep` sem contraparte e casos malformados não comparáveis permanecem fora da alegação de equivalência. |
 | R4-004 — TransactionBook | **ACEITO COM LIMITES** | Identidade estável, generation no descritor, retry idempotente e lifecycle lógico testado. Não equivale a barramento SMS end-to-end. |
 | R4-005 — ResourceLedger | **ACEITO COM LIMITE SEMÂNTICO** | Capacity é orçamento abstrato do cenário; recovery TransactionBook/ResourceLedger permanece `IncomparableRecovery`. |
-| R4-006 — W09 snapshot/replay | **PARTIAL / OPEN** | Projeções candidate-local não demonstram snapshot completo SMS nem equivalência integral P-D/P-E→R2. Finding adicional R4-012: decoder aceita racional equivalente não reduzido; caracterização ampliada P-D/P-E em restore/replay passou na CI #46235656852 no SHA `a6e8a30bce666c132b74c14226cafc861e1e7faa`. Finding candidate-local P2 permanece aberto para revisão independente. |
+| R4-006 — W09 snapshot/replay | **PARTIAL / OPEN** | Projeções candidate-local não demonstram snapshot completo SMS nem equivalência integral P-D/P-E→R2. Os limites de snapshot/replay permanecem explícitos e não são resolvidos pela caracterização separada de canonicalização R4-012. |
 | R4-007 — W06/W07 | **UNKNOWN / BLOCKED** | Sem evidência física de fase/ordem; preservar UNKNOWN e não inferir precedência. |
 | R4-008 — performance | **PASS NO ESCOPO SINTÉTICO** | CI #46217265563: 40 pontos/plataforma, 30 amostras/ponto; Windows CPU-time `SKIPPED_COARSE_RESOLUTION`. Não prova Rust, hardware ou 60 FPS. |
 | R4-009 — independência R2 | **PASS NA EVIDÊNCIA CI; revisão externa pendente** | R2 independente executado com sucesso nos jobs registrados; a revisão R4 independente ainda precisa inspecionar o desenho e a imutabilidade. |
 | R4-010 — COMMIT/irreversibilidade | **P1 / OPEN** | `COMMIT + irreversible=false` é aceito, mas cancelamento após commit retorna `LateInput`; R1 §7.3 não define o campo de protótipo nem resolve se COMMIT é sempre irreversível. |
 | R4-011 — invariantes TransactionBook | **CORRIGIDO NO PROTÓTIPO; revisão independente pendente** | Validação cruzada corrigida pela PR #1303/CI #11491; S8/S9 ganharam testes adicionais na PR #1306, CI #46233738063 SUCCESS (413/413 R3 Linux e Windows). Revisão independente permanece pendente. |
+| R4-012 — canonicalização racional W09 | **P2 / OPEN** | O decoder aceita pares racionais equivalentes não reduzidos, embora o encoder emita pares reduzidos. Caracterização P-D/P-E em `restore()` e `replay_from_snapshot()` passou na CI #46235656852 no SHA `a6e8a30bce666c132b74c14226cafc861e1e7faa`. Finding candidate-local; R1 não define o formato JSON. Revisão independente pendente. |
 
 ### 3.1 R4-010 — recomendação normativa para avaliação
 
@@ -111,6 +112,13 @@ FACT normativo: R1 §7.3 exige cancelamento somente antes do primeiro efeito cla
 
 Opções A/B/C, evidência linha a linha e matriz T1–T10 estão em [R4_010_COMMIT_SEMANTICS_DECISION.md](R4_010_COMMIT_SEMANTICS_DECISION.md). R1/R2 permanecem imutáveis; qualquer esclarecimento normativo exige revisão controlada após parecer independente.
 
+### 3.2 R4-011 — S8 e S9
+
+- S8: o validador candidato rejeita `CANCELLED` com `ready_marker` ou `wait_source` residual, e a PR #1306 exercita capture/restore. A rejeição é coerente com a ausência de fronteira/WAIT ativo em estado terminal, mas R1 não prescreve nominalmente a limpeza desses campos opcionais; classificar como invariante de representação candidate-local, não como violação física/normativa confirmada sem parecer independente.
+- S9: estado não terminal com `failure` residual **não é, por si só, inválido**. R1 §7.2 permite recuperação explícita de FAILED, preservando erro histórico e ledger parcial. A PR #1306 testa recuperação explícita, contador de recovery, efeito comprometido e round-trip de snapshot.
+
+Não adicionar regra que apague `failure` após recuperação. Distinguir estado operacional atual de diagnóstico histórico. S9 tem suporte normativo explícito para recuperação e preservação do ledger; S8 continua sujeito à confirmação de que `ready_marker`/`wait_source` são fronteiras ativas, e não campos históricos.
+
 ### 3.3 R4-012 — canonicalização de racionais W09
 
 - FACT de implementação: o encoder emite Fraction como par numerador/denominador normalizado. O decoder verifica lista de dois inteiros e denominador positivo, mas constrói Fraction(n, d) sem exigir representação reduzida.
@@ -121,12 +129,6 @@ Opções A/B/C, evidência linha a linha e matriz T1–T10 estão em [R4_010_COM
 - UNKNOWN: R1 não prescreve o formato JSON candidate-local; não classificar como violação normativa ou física sem revisão.
 
 **Disposição proposta:** R4-012 P2 / OPEN até revisão independente. A caracterização ampliada tem CI SUCCESS no SHA informado. Correção candidate-local recomendada: rejeitar frações não reduzidas ou comparar bytes originais com a reserialização canônica integral do estado. Não alterar R1/R2 ou o protótipo durante a caracterização.
-### 3.2 R4-011 — S8 e S9
-
-- S8: o validador candidato rejeita `CANCELLED` com `ready_marker` ou `wait_source` residual, e a PR #1306 exercita capture/restore. A rejeição é coerente com a ausência de fronteira/WAIT ativo em estado terminal, mas R1 não prescreve nominalmente a limpeza desses campos opcionais; classificar como invariante de representação candidate-local, não como violação física/normativa confirmada sem parecer independente.
-- S9: estado não terminal com `failure` residual **não é, por si só, inválido**. R1 §7.2 permite recuperação explícita de FAILED, preservando erro histórico e ledger parcial. A PR #1306 testa recuperação explícita, contador de recovery, efeito comprometido e round-trip de snapshot.
-
-Não adicionar regra que apague `failure` após recuperação. Distinguir estado operacional atual de diagnóstico histórico. S9 tem suporte normativo explícito para recuperação e preservação do ledger; S8 continua sujeito à confirmação de que `ready_marker`/`wait_source` são fronteiras ativas, e não campos históricos.
 
 ## 4. Comparação P-A / P-D / P-E
 
