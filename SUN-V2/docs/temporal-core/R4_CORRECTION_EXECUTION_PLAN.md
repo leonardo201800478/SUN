@@ -1,7 +1,7 @@
 # Plano de execução — correção R4-010 e R4-011
 
-**Baseline:** `main` em `e25c29727acf14fab4ffefa55fd18f8eb6140c23` (2026-11-29).  
-**Escopo:** somente CHRONOS R3 descartável, contratos já aprovados e evidências de revisão.  
+**Baseline:** `main` em `e25c29727acf14fab4ffefa55fd18f8eb6140c23` (2026-11-29).
+**Escopo:** somente CHRONOS R3 descartável, contratos já aprovados e evidências de revisão.
 **Estado:** plano de trabalho; NÃO é disposição formal dos findings, aprovação R4/R5 ou autorização para alterar R1/R2/protótipos enquanto R4 estiver sob revisão.
 
 ## 1. Objetivo e limites
