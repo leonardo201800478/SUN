@@ -109,6 +109,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             EventStatus.CANCELLED: DeadlineState.CANCELLED,
             EventStatus.SUPERSEDED: DeadlineState.SUPERSEDED,
             EventStatus.CLAIMED: DeadlineState.CLAIMED,
+            EventStatus.DISPATCHED: DeadlineState.DISPATCHED,
             EventStatus.COMPLETED: DeadlineState.COMPLETED,
         }
         for status in EventStatus:
@@ -132,7 +133,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                     pending_cancellations=pending_cancellations,
                     watermark_common=(
                         Fraction(9)
-                        if status in (EventStatus.CLAIMED, EventStatus.COMPLETED)
+                        if status in (EventStatus.CLAIMED, EventStatus.DISPATCHED, EventStatus.COMPLETED)
                         else base.watermark_common
                     ),
                 )
@@ -166,9 +167,9 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             watermark_common=Fraction(5),
         )
         result = project_pd_shared_state(state)
-        self.assertEqual(result.code, ProjectionCode.UNSUPPORTED)
+        self.assertEqual(result.code, ProjectionCode.INVALID_INPUT)
         self.assertIsNone(result.projection)
-        self.assertIn("out-of-watermark", result.detail)
+        self.assertIn("closed watermark", result.detail)
 
     def test_completed_state_without_closed_frontier_is_not_r2_comparable(self):
         for watermark in (None, Fraction(5)):
@@ -181,9 +182,9 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                     watermark_common=watermark,
                 )
                 result = project_pd_shared_state(state)
-                self.assertEqual(result.code, ProjectionCode.UNSUPPORTED)
+                self.assertEqual(result.code, ProjectionCode.INVALID_INPUT)
                 self.assertIsNone(result.projection)
-                self.assertIn("Claimed/Completed", result.detail)
+                self.assertIn("closed watermark", result.detail)
 
     def test_multiple_generations_for_one_identity_are_not_r2_projectable(self):
         state = AgendaState(
