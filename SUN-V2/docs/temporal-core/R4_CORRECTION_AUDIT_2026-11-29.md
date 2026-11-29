@@ -400,7 +400,7 @@ Isso não prova que a ordem de execução dos efeitos simultâneos seja independ
 | PR #1326 / atomicidade | `d1bb472089a1bec89ccea83dabb82239c19ed6ca` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Caminhos negativos exercitados, não exaustividade |
 | PR #1328 / snapshots | `8d557133413776f0ceb2706943b9a94e35ee1b71` | R2, R3 Linux/Windows, corpora e Rust quality PASS | Snapshot parcial candidate-local |
 | PR #1331 / dossiê | `90a631fe244e104adeeab3811b6bb36c3d2990ed` | Documentation patch hygiene, impact classification e Rust quality PASS | R2/R3, Rust workspace e hardware/runtime SKIPPED |
-| PR #1333 / ordem COMMIT→SAMPLE + T-R4-010-DISC-01 | `a706c9aef11437d43ff1f1fe3033a4a988c4a0c3` | CI #11596: R2 256/256 Linux/Windows; R3 445/445 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
+| PR #1333 / COMMIT→SAMPLE, recovery e T-R4-010-DISC-01 | `57547ef5ed6b360556a6ec7c4a3a29303cd138e4` | CI novo NOT RUN/NOT YET OBSERVED na última consulta; CI #11596 PASS pertence apenas ao SHA anterior `a706c9aef11437d43ff1f1fe3033a4a988c4a0c3` | Não transferir PASS anterior; aguardar R2/R3 Linux/Windows e corpora no SHA atual |
 | PR #1335 / vetores residuais Gemini | `ac5927a3094e7bb5d201e673b315f0f819d740ca` | CI #11598: R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 | PR #1334 / S8 capture/restore | `65827fb2cb417cdcc896f4f0fa53c2f07aa54928` | R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora canônico/replayável/W05 equivalentes; Rust quality PASS | Hardware/runtime SKIPPED |
 
@@ -427,7 +427,7 @@ Nenhum teste local foi executado nesta auditoria via clone de repositório. Os r
 1. O relatório original Gemini foi localizado e confrontado na seção 14; revisor independente deve refutar/confirmar as classificações contra o SHA final.
 2. Registrar a disposição formal de R4-010 (A/B/C ou alternativa justificada).
 3. Registrar a disposição formal de R4-011 para S8, S9 e preflight global.
-4. Se autorizado, abrir PRs separadas para testes/correções R3; não alterar R1/R2.
+4. Revisar as PRs de testes R3 já abertas (#1333, #1334, #1335) e a PR documental de sincronização (#1337); não alterar R1/R2.
 5. Executar R2 Linux, R2 Python Windows, R3 Linux/Windows, corpora e quality no SHA exato candidato.
 6. Distinguir SKIPPED/NOT RUN de PASS em cada job.
 7. Solicitar revisão independente formal no SHA final.
@@ -498,7 +498,7 @@ A PR #1333 agora inclui um teste candidate-local com esse vetor, comparando R2 e
 - o estado permanece IN_PROGRESS;
 - o cancelamento atual retorna LateInput e não altera o livro.
 
-Esse teste caracteriza o comportamento existente, não declara qual resultado é normativamente correto. CI #11596 / run 46303132690 concluiu SUCCESS no SHA a706c9aef11437d43ff1f1fe3033a4a988c4a0c3: R2 independente Linux 256/256; R2 Python Windows 256/256; R3 Linux 445/445; R3 Windows 445/445; corpora canônico/replayável/W05 equivalentes entre plataformas; Rust quality/unit regression SUCCESS. Jobs de runtime/hardware SKIPPED. Esses resultados pertencem exclusivamente ao SHA informado.
+Esse teste caracteriza o comportamento existente, não declara qual resultado é normativamente correto. CI #11596 / run 46303132690 concluiu SUCCESS no SHA anterior a706c9aef11437d43ff1f1fe3033a4a988c4a0c3: R2 independente Linux 256/256; R2 Python Windows 256/256; R3 Linux 445/445; R3 Windows 445/445; corpora canônico/replayável/W05 equivalentes entre plataformas; Rust quality/unit regression SUCCESS. Jobs de runtime/hardware SKIPPED. Posteriormente, a PR #1333 foi atualizada para o SHA 57547ef5ed6b360556a6ec7c4a3a29303cd138e4 e acrescentou test_commit_then_sample_partial_failure_recovers_exactly_once, cobrindo COMMIT-prefixo, falha, recovery, retry e SAMPLE-sufixo. Na última consulta, não havia run de CI observado para esse novo SHA; os PASS anteriores não são transferidos.
 
 ### 14.5 Testes adicionais S10 propostos pelo Gemini
 
