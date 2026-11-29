@@ -1,8 +1,8 @@
 """R4 adversarial characterization for disposable R3 W08/W09 prototypes.
 
-These tests do not define new normative behavior and do not modify R2.
-R4-010 tests record current observable asymmetry. R4-011 tests enforce the
-state/ledger invariants now checked by the disposable R3 validator.
+R4-010 tests enforce the authorized 2026-11-29 disposition C in the disposable
+R3 prototype; R4-011 tests enforce candidate-local state/ledger invariants.
+The independent R2 reference remains unchanged.
 """
 from __future__ import annotations
 
