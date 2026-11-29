@@ -26,7 +26,6 @@ on:
 
 permissions:
   contents: read
-  statuses: write
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -1632,6 +1631,8 @@ jobs:
 
   quality-gate:
     name: Rust quality and unit regression
+    permissions:
+      statuses: write
     needs:
       - changes
       - r2-reference
