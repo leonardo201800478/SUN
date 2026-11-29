@@ -108,7 +108,7 @@ Critério de saída: artefatos pareados reproduzíveis, saída equivalente em ca
 
 **Estado:** IN PROGRESS — NOT APPROVED. A auditoria preliminar foi publicada pela PR #1299, integrada em 29/11/2026 no merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`. CI #11469 validou classificação de impacto e higiene documental; jobs de runtime permaneceram SKIPPED.
 
-**Findings ainda abertos (ver `R4_ADVERSARIAL_REVIEW.md`):**
+**Findings e disposições atuais (ver `R4_ADVERSARIAL_REVIEW.md`):**
 - **R4-001 / BLOCKER:** ausência de revisão independente formal no HEAD exato. A tentativa `@codex review` foi bloqueada por limite de uso; não houve aprovação.
 - **R4-010 / P1:** `_validate_spec()` aceita `COMMIT + irreversible=false`, enquanto `commit_effect()`/ `cancel()` tratam COMMIT como irreversível. R1 §16.7 não define essa flag do protótipo; é necessária decisão normativa e teste discriminante. R2 permanece imutável.
 - **R4-011 / P1 — CORRIGIDO NO PROTÓTIPO R3, revisão independente pendente:** `_validate_book()` agora valida coerência cruzada TxState↔ledgers. CI #11481 SUCCESS em Linux/Windows (409 testes R3 por plataforma); testes negativos cobrem WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED, incluindo restore de payload com digest válido e preservação do estado ativo. A correção não altera R2 nem demonstra snapshot integral SMS.
