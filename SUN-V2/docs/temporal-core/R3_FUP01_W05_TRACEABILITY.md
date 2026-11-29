@@ -3,7 +3,7 @@
 **Status:** PARTIAL — traceability consolidation, not a gate approval
 **R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
 **P-A/W05 evidence:** PR #1290 latest validated HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS. Prior incremental validations: CI #46205127658 on `d3b803bb262c095b1ba2e74ddd80fe6713224e19`; CI #46205458818 on `b38f329854419c111c27dd8baeb069236d8b9df9`. R2 remains the approved baseline.
-**Latest CI:** https://github.com/leonardo201800478/SUN/actions/runs/46206302100
+**Latest CI:** W05 all-operations candidate on PR #1296, CI [#46213397812 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); see Section 12 for platform results and artifact hashes.
 **Scope:** W05 generation replacement, deadline publication/cancellation, arbitration, watermark interaction and generation fencing.
 
 ## 1. Interpretation
@@ -14,6 +14,7 @@
 - **Out of scope:** belongs to another contract/subsystem and must not be forced into W05.
 - P-D differential tests compare P-D with P-A, not independently with R2. Only explicitly named P-A `matches_r2` tests are direct P-A/R2 comparison points.
 - Synthetic phase metadata and commutativity labels are not physical evidence. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED.
+- Section 12 supersedes earlier partial assessments only for the named all-operations watermark fixtures; other R2-T06/R2-T15 gaps and non-comparable cases remain as classified.
 
 ## 2. R2-T06 — 80 test methods
 
@@ -200,3 +201,35 @@ A inspeção direta de R2 e P-A confirmou que ambos definem Failed como status t
 - Local validation: P-A 56/56, P-D/P-A differential 37/37, full R3 suite 331/331, and `git diff --check` PASS.
 - Bundled W08/W09 steps in the pre-existing R3 job are not used as FUP-05 or equivalence evidence; their backlog criteria remain unchanged.
 - **FUP-01 remains PARTIAL.** This closes only the named cancellation-integrity crosswalk; other applicable R2-T06/T15, lifecycle and structural cases remain. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED. No R4/R5 gate is promoted and no production CHRONOS/V2 code is authorized.
+
+
+## 12. W05 all-operations watermark crosswalk — CI validated (28/11/2026)
+
+This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the common observable contract and deliberately excludes candidate-local or unrepresented states.
+
+### R2-T06 cases
+
+| R2 reference case | P-A ↔ R2 crosswalk | P-D ↔ P-A crosswalk | Classification and boundary |
+|---|---|---|---|
+| `test_scheduled_deadline_behind_closed_watermark_is_rejected_by_all_operations` | `test_scheduled_watermark_invariant_matches_r2_for_all_comparable_operations` and `test_close_watermark_rejects_scheduled_deadline_at_or_behind_existing_watermark_matches_r2`; preconstructed `Scheduled` event at D=W=5 and D=4<W=5, with an attempted close to W=6. | `test_p_d_w05_closed_watermark_invariant_matches_p_a_for_all_comparable_operations`; same two deadline boundaries and seven shared operations: contextual publish, cancel request, arbitration, close W, dispatch, completion and contextual replacement. | **Direct for the seven shared operations and these fixtures:** both edges require `InvalidInput`, unchanged state and no claimed effects; P-A/P-D canonical state projections match. R2 `schedule_microstep` has no direct P-D equivalent and remains reference-only, so the full eight-operation R2 case is not claimed as covered. |
+| `test_claimed_and_processed_deadlines_require_closed_watermark` | `test_processed_watermark_invariant_matches_r2_for_dispatch_and_completion`; preconstructed `Claimed`, `Dispatched`, `Completed` and `Failed` at D=10 with W absent and W=9; dispatch and completion compare directly with R2. | `test_p_d_w05_processed_watermark_invariant_matches_p_a_on_all_operations`; seven shared operations for `Claimed` at W=9 and `Dispatched`/`Completed` at W absent or W=9, D=10. | **Direct only for represented state/condition pairs:** P-A/R2 require `InvariantViolation` and no mutation; P-D/P-A require the same for `Claimed` with W=9 and `Dispatched`/`Completed` with W absent or W=9. P-D has no `Failed` status. `Claimed` with W absent is excluded from parity because `claim_next()` is candidate-local; it is not the R2 logical claim. |
+| Generation replacement with a successor at the closed watermark (replacement atomicity subset) | `test_replacement_rolls_back_when_successor_is_at_closed_watermark_matches_r2`; existing generation at D=10/W=5, replacement generation at D=5. | `test_p_d_w05_replacement_rolls_back_if_successor_is_at_closed_watermark`; identical W/D fixture and contextual replacement. | **Direct for this fixture:** both return `LateInput`, preserve the entire input state and claim no event. This does not establish all replacement descriptor-precedence or generation-fencing cases. |
+
+### R2-T15 cases applicable to W05
+
+| R2-T15 reference case | W05 correspondence | Assessment / limit |
+|---|---|---|
+| `test_closed_watermark_rejects_equal_deadline_even_with_microstep` | Existing P-A/R2 `test_publication_at_closed_watermark_is_late` and P-D/P-A `test_p_d_w05_closed_watermark_rejects_equal_deadline_even_with_microstep`. | **Direct for the exact explicit-microstep publication fixture.** The new all-operations D=W/D<W cases above use preconstructed `Scheduled` state and do not claim explicit-microstep parity for every operation. |
+| `test_invalid_deadline_descriptor_precedes_retrograde_time_classification` | Existing P-A/R2 `test_invalid_owner_precedes_retrograde_time_classification_matches_r2` and P-D/P-A `test_p_d_w05_invalid_owner_precedes_retrograde_time_classification_matches_p_a`. | **Direct for blank owner versus retrograde time only;** not all malformed descriptor classes. |
+| `test_missing_participant_blocks_before_partial_late_frontier` | Existing P-A missing-participant cancellation case and P-D/P-A incomplete-participant/watermark mismatch case. | **Partial:** related result classes are covered, but full state/frontier parity is not established as a byte-for-byte R2 differential. |
+| `test_owner_progress_equal_deadline_without_microstep_is_indeterminate_on_open_cut` | Existing P-A `test_publication_at_owner_progress_requires_microstep`. | **Direct for result class only;** retain the fixture-shape limitation recorded in row 45. |
+| T15 invalid replay conversion, irreversible commit, snapshot/IRQ acknowledge, incompatible restore and same-frontier retry cases | No new W05 crosswalk. | **Out of scope** for W05 as classified in rows 42 and 46–49; retain under replay, W08 or W09/T11. |
+
+### Candidate validation status
+
+- Implementation branch: `research/chronos-r3-fup01-w05-watermark-all-ops`, candidate SHA `ba4797bd098ee448e9dbc37acdee127256ad5417`; CI [#46213397812 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46213397812). Independent R2 Linux, R2 Python Windows, R3 Linux and R3 Windows jobs passed; the W05 corpus equivalence gate also passed.
+- W05 CI artifacts: Linux `r3-w05-crosswalk-linux.json` and Windows `r3-w05-crosswalk-windows.json` each contain 55,519 bytes and have identical SHA-256 `6bacc7e58ab01c2ffb57c1bca9dfb6bb7a54d5933f40c486605ab94fc4d7fbbf`; downloaded artifacts were also compared with `cmp` (**PASS**). Both identify `git_head=ba4797bd098ee448e9dbc37acdee127256ad5417`, 7 emitter tests, 116 cuts (33 differential P-A/R2 and 83 deterministic-property), 87 fixtures, and trace digest `6ab6e5118e8aeaf74186d361b1bd4b75bc8c156cf014c5e9fc494acdbc66c3fb`.
+- Local Linux: R3 suite 337/337 PASS. Two local W05 emissions were byte-identical; this is same-OS repeatability and is separate from the now-passing Linux/Windows CI equivalence above.
+- Clean-worktree R2 reference runner: 256/256 PASS; R2 source remains unchanged. The P-A canonical/replayable emitter also passed locally (211 selected tests); existing W06/W07 replay divergences remain declared and unresolved.
+- Hardware/production-specific and unrelated conditional jobs reported by this workflow were SKIPPED, not PASS; they are outside this disposable Python crosswalk's evidence. No production code was changed.
+- FUP-01 remains **PARTIAL**. `Failed` is not represented in P-D, unwatermarked candidate-local `Claimed` is not comparable, R2 `schedule_microstep` lacks a P-D equivalent, and remaining malformed-state/descriptor cases are not closed by this crosswalk. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED. No R4/R5 gate or production CHRONOS/V2 implementation is implied.
