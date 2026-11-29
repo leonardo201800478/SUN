@@ -14,6 +14,8 @@ O encoder `_encode_value()` serializa `Fraction` como `{"$fraction":[numerator, 
 
 O decoder `_decode_value()` valida que o par seja uma lista de dois inteiros e que o denominador seja positivo, mas constrói `Fraction(pair[0], pair[1])` sem exigir `gcd(abs(numerator), denominator) == 1`.
 
+O método `_decode_artifact()` é compartilhado por `restore()` e `replay_from_snapshot()`. Portanto, a mesma representação alternativa é aceita nos dois pontos de entrada. O teste discriminante cobre ambos.
+
 O método `_decode_artifact()` verifica:
 1. digest SHA-256;
 2. forma JSON e serialização JSON canônica (ordem de chaves/separadores);
@@ -59,7 +61,7 @@ Não modificar R1, R2 ou o contrato normativo durante R4. Qualquer alteração d
 5. Recalcular o SHA-256.
 6. Executar `restore()`.
 
-**Resultado observado no código atual:** `restore()` aceita o artefato e produz estado semanticamente igual; a reserialização do estado restaurado pelo encoder produz bytes diferentes do payload aceito.
+**Resultado observado no código atual:** `restore()` e `replay_from_snapshot()` aceitam o artefato; ambos produzem o estado semanticamente igual ao original. A reserialização pelo encoder produz bytes diferentes do payload aceito.
 
 ## 6. Disposição
 
