@@ -66,6 +66,25 @@ A recomendação não seleciona ainda heap, vetor ordenado, timing wheel ou outr
 
 Nenhuma implementação de produção CHRONOS/V2 está autorizada.
 
+## 2.4 Reconciliação das frentes paralelas de prototipagem
+
+A auditoria de branches FUP-01..FUP-05 confirmou que os arquivos representativos das branches de pesquisa possuem blobs idênticos aos arquivos atuais em `main`. As branches continuam divergentes no histórico por squash merge e não devem ser reintegradas.
+
+| Frente | Branch de pesquisa | PR integrada | Evidência de integração |
+|---|---|---:|---|
+| W05 / deadlines | `research/chronos-r3-fup01-w05-watermark-all-ops` | #1296 | emitter e testes P-A/P-D com blobs idênticos em `main` |
+| P-E / W03-W04 | `research/chronos-r3-fup02-pe-differential` | #1291 | matriz diferencial com blob idêntico em `main` |
+| W08 / generation | `research/chronos-r3-fup03-w08-generation-contract` | #1292 | merge SHA `7d119f2` |
+| W08 / ResourceLedger | `research/chronos-r3-fup03-resource-ledger` | #1293 | ResourceLedger e bridge com blobs idênticos em `main` |
+| W09 / projeções snapshot | `research/chronos-r3-fup04-pd-r2-projection` | #1294 | projeções P-D/P-E e replay audit com blobs idênticos em `main` |
+| FUP-05 / benchmarks | `research/chronos-r3-fup05-benchmarks` | #1297 | benchmark pareado com blob idêntico em `main` |
+| Fechamento R3 | `research/chronos-r3-follow-up` | #1289 | pacote documental integrado |
+| Auditoria R4 | `research/chronos-r4-adversarial-audit` | #1299 | revisão preliminar integrada |
+
+As PRs #1290–#1297, #1289 e #1299 estão merged. Os commits exclusivos que ainda aparecem ao comparar branches são consequência do histórico não linear/squash e da evolução posterior da `main`; não constituem automaticamente trabalho novo. A versão de `r3_transaction_core.py` na branch antiga de ResourceLedger, por exemplo, antecede a correção R4-011 e não deve substituir a versão atual.
+
+**Conclusão operacional:** não fazer cherry-pick, merge ou cópia dessas branches. O trabalho paralelo já integrado está disponível na `main`; as branches são trilha histórica para auditoria. A continuidade permitida é adicionar casos discriminantes sem alterar protótipos concorrentes.
+
 ## 3. Findings consolidados
 
 | Finding | Estado recomendado | Evidência/disposição |
@@ -88,9 +107,9 @@ FACT de implementação: R2/P-A/R3 bloqueiam cancelamento após qualquer commit 
 
 FACT normativo: R1 §7.3 exige cancelamento somente antes do primeiro efeito classificado como irreversível pelo contrato da operação; efeitos comprometidos são exactly-once e não podem ser repetidos. R1 não define o campo Python `TxMarker.irreversible`.
 
-**Proposta conservadora para decisão normativa:** tratar COMMIT como irreversível por padrão no contrato da operação e rejeitar `COMMIT + irreversible=false` como descritor inválido, salvo se uma classe explícita de efeito reversível e sua semântica de cancelamento forem definidas formalmente em R1. Não permitir rollback presumido, compensação inventada ou cancelamento que deixe efeitos parciais sem semântica declarada.
+**Interpretação candidata recomendada para avaliação independente:** COMMIT aplicado fecha a janela de cancelamento porque representa a aplicação de um efeito exactly-once que não é desfeito por cancelamento; a flag `irreversible` tem semântica efetiva para SAMPLE, enquanto seu valor em COMMIT é redundante no modelo legado. Isso é INFERENCE compatível com R2/P-A/R3, não FACT literal de R1. Não rejeitar `COMMIT + irreversible=false` sem antes resolver que o R2 aprovado usa exatamente esse default nos testes de commit.
 
-Esta é uma proposta para revisão, não alteração aprovada de R1. R2 permanece imutável até decisão formal.
+Opções A/B/C, evidência linha a linha e matriz T1–T10 estão em [R4_010_COMMIT_SEMANTICS_DECISION.md](R4_010_COMMIT_SEMANTICS_DECISION.md). R1/R2 permanecem imutáveis; qualquer esclarecimento normativo exige revisão controlada após parecer independente.
 
 ### 3.2 R4-011 — S8 e S9
 
@@ -252,7 +271,7 @@ R4-001 permanece BLOCKER.
 
 **Estado:** NÃO PRONTO PARA APROVAÇÃO.
 
-**Proposta para revisão:** COMMIT é irreversível por padrão e `COMMIT + irreversible=false` deve ser rejeitado, salvo se R1 definir formalmente efeito reversível e cancelamento após commit sem rollback fictício. R2 não pode ser alterado oportunisticamente; eventual mudança exige processo formal de revisão normativa.
+**Proposta para revisão:** avaliar a Opção A da nota [R4_010_COMMIT_SEMANTICS_DECISION.md](R4_010_COMMIT_SEMANTICS_DECISION.md): COMMIT aplicado fecha o cancelamento; `irreversible` governa SAMPLE, e seu valor em COMMIT é redundante no modelo legado. A proposta é INFERENCE, não decisão normativa aprovada. R1/R2 não podem ser alterados oportunisticamente; qualquer esclarecimento exige processo formal de revisão normativa.
 
 ### ADR-R5-006 — Snapshot/replay e UNKNOWN
 
