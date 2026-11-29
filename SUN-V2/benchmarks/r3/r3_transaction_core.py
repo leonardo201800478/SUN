@@ -244,6 +244,7 @@ def _validate_book(book: object) -> str | None:
             or any(
                 boundary_by_id[identity].effect_marker_identity not in completed
                 or applied_at < boundary_by_id[identity].at_common
+                or applied_at > tx.progress_common
                 or any(
                     marker.identity not in completed and marker.at_common <= applied_at
                     for marker in tx.spec.markers
@@ -512,6 +513,7 @@ def apply_irreversibility_boundary(
         return _result(TxCode.BLOCKED, book, tx, detail="pending marker at or before boundary; resolve causal frontier first")
     updated = replace(
         tx,
+        progress_common=Fraction(at_common),
         applied_irreversibility_boundaries=tx.applied_irreversibility_boundaries + ((boundary_id, Fraction(at_common)),),
     )
     new_book = _store(book, updated)
