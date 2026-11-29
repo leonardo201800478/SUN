@@ -94,12 +94,12 @@ As PRs #1289, #1290–#1294, #1296–#1297 e #1299 estão merged. A PR #1295 per
 | R4-003 — W05 | **PARTIAL, limite explícito** | Crosswalk cobre sete operações P-D/P-A/R2 e fixtures nomeadas. `Failed`, claim candidate-local sem W, `schedule_microstep` sem contraparte e casos malformados não comparáveis permanecem fora da alegação de equivalência. |
 | R4-004 — TransactionBook | **ACEITO COM LIMITES** | Identidade estável, generation no descritor, retry idempotente e lifecycle lógico testado. Não equivale a barramento SMS end-to-end. |
 | R4-005 — ResourceLedger | **ACEITO COM LIMITE SEMÂNTICO** | Capacity é orçamento abstrato do cenário; recovery TransactionBook/ResourceLedger permanece `IncomparableRecovery`. |
-| R4-006 — W09 snapshot/replay | **PARTIAL / OPEN** | Projeções candidate-local não demonstram snapshot completo SMS nem equivalência integral P-D/P-E→R2. Finding adicional R4-012: decoder aceita racional equivalente não reduzido; caracterização P-D/P-E em restore/replay aguarda CI do HEAD ampliado. |
+| R4-006 — W09 snapshot/replay | **PARTIAL / OPEN** | Projeções candidate-local não demonstram snapshot completo SMS nem equivalência integral P-D/P-E→R2. Finding adicional R4-012: decoder aceita racional equivalente não reduzido; caracterização ampliada P-D/P-E em restore/replay passou na CI #46235656852 no SHA `a6e8a30bce666c132b74c14226cafc861e1e7faa`. Finding candidate-local P2 permanece aberto para revisão independente. |
 | R4-007 — W06/W07 | **UNKNOWN / BLOCKED** | Sem evidência física de fase/ordem; preservar UNKNOWN e não inferir precedência. |
 | R4-008 — performance | **PASS NO ESCOPO SINTÉTICO** | CI #46217265563: 40 pontos/plataforma, 30 amostras/ponto; Windows CPU-time `SKIPPED_COARSE_RESOLUTION`. Não prova Rust, hardware ou 60 FPS. |
 | R4-009 — independência R2 | **PASS NA EVIDÊNCIA CI; revisão externa pendente** | R2 independente executado com sucesso nos jobs registrados; a revisão R4 independente ainda precisa inspecionar o desenho e a imutabilidade. |
 | R4-010 — COMMIT/irreversibilidade | **P1 / OPEN** | `COMMIT + irreversible=false` é aceito, mas cancelamento após commit retorna `LateInput`; R1 §7.3 não define o campo de protótipo nem resolve se COMMIT é sempre irreversível. |
-| R4-011 — invariantes TransactionBook | **CORRIGIDO NO PROTÓTIPO; revisão independente pendente** | Validação cruzada corrigida pela PR #1303/CI #11491; S8/S9 ganharam testes adicionais na PR #1306, ainda sujeitos à CI completa e revisão. |
+| R4-011 — invariantes TransactionBook | **CORRIGIDO NO PROTÓTIPO; revisão independente pendente** | Validação cruzada corrigida pela PR #1303/CI #11491; S8/S9 ganharam testes adicionais na PR #1306, CI #46233738063 SUCCESS (413/413 R3 Linux e Windows). Revisão independente permanece pendente. |
 
 ### 3.1 R4-010 — recomendação normativa para avaliação
 
@@ -116,11 +116,11 @@ Opções A/B/C, evidência linha a linha e matriz T1–T10 estão em [R4_010_COM
 - FACT de implementação: o encoder emite Fraction como par numerador/denominador normalizado. O decoder verifica lista de dois inteiros e denominador positivo, mas constrói Fraction(n, d) sem exigir representação reduzida.
 - FACT de implementação: _decode_artifact() valida o checksum e a serialização JSON canônica, mas não compara o payload original com a reserialização canônica do estado tipado.
 - OBSERVATION preliminar: o teste da PR #1309 transforma [n,d] em [2n,2d], recalcula SHA-256 e observa que restore() aceita o artefato e retorna o mesmo estado. Como replay_from_snapshot() usa o mesmo decoder, a PR amplia a caracterização para ambos os pontos de entrada e candidatos P-D/P-E.
-- LIMITAÇÃO: CI #46235028545 confirmou SUCCESS no SHA anterior 3a072ed46c48d833839d9ee96a86a2973ba2ca19 (R3 Linux/Windows, R2 independente, R2 Python Windows, corpora e Rust quality). A CI #46235587338 no HEAD 0b16ae1ab3634843afd76a49edd057d37058fa06 falhou no teste novo P-E por NameError (import ausente de Fraction); os demais resultados ainda não autorizam PASS da ampliação. O import foi corrigido no HEAD a6e8a30bce666c132b74c14226cafc861e1e7faa; aguardar a nova CI antes de classificar a cobertura ampliada como PASS.
+- CI #46235028545 confirmou SUCCESS no SHA inicial `3a072ed46c48d833839d9ee96a86a2973ba2ca19`. A CI intermediária #46235587338 falhou exclusivamente no teste P-E por `NameError` (import ausente de `Fraction`) no SHA `0b16ae1ab3634843afd76a49edd057d37058fa06`; o import foi corrigido. A CI #46235656852 concluiu com SUCCESS no HEAD ampliado `a6e8a30bce666c132b74c14226cafc861e1e7faa`: testes R3 isolados Linux/Windows, emissores P-A/P-D/P-E, equivalência dos corpora Linux/Windows, R2 independente, R2 Python Windows, documentação e Rust quality/unit regression passaram. Hardware/runtime e workspace foram SKIPPED, não PASS.
 - INFERENCE: se o formato exige uma representação canônica única por estado, aceitar pares equivalentes não reduzidos viola essa propriedade candidate-local. Não é falha de autenticação nem evidência de divergência temporal.
 - UNKNOWN: R1 não prescreve o formato JSON candidate-local; não classificar como violação normativa ou física sem revisão.
 
-**Disposição proposta:** R4-012 P2 / OPEN até CI e revisão independente. Correção candidate-local recomendada: rejeitar frações não reduzidas ou comparar bytes originais com a reserialização canônica integral do estado. Não alterar R1/R2 ou o protótipo durante a caracterização.
+**Disposição proposta:** R4-012 P2 / OPEN até revisão independente. A caracterização ampliada tem CI SUCCESS no SHA informado. Correção candidate-local recomendada: rejeitar frações não reduzidas ou comparar bytes originais com a reserialização canônica integral do estado. Não alterar R1/R2 ou o protótipo durante a caracterização.
 ### 3.2 R4-011 — S8 e S9
 
 - S8: o validador candidato rejeita `CANCELLED` com `ready_marker` ou `wait_source` residual, e a PR #1306 exercita capture/restore. A rejeição é coerente com a ausência de fronteira/WAIT ativo em estado terminal, mas R1 não prescreve nominalmente a limpeza desses campos opcionais; classificar como invariante de representação candidate-local, não como violação física/normativa confirmada sem parecer independente.
@@ -313,7 +313,7 @@ Blockers remanescentes:
 - R4-001: revisão independente formal.
 - R4-010: decisão normativa explícita COMMIT/irreversibilidade.
 - R4-011: confirmação independente; S8/S9 têm CI #46233738063 SUCCESS, mas aguardam parecer independente.
-- R4-012: finding P2 candidate-local; a CI #46235028545 passou na versão inicial, mas a ampliação P-D/P-E + replay falhou em #46235587338 por NameError no teste P-E (Fraction não importado); correção no HEAD a6e8a30bce666c132b74c14226cafc861e1e7faa aguarda nova CI.
+- R4-012: finding P2 candidate-local; a ampliação P-D/P-E + restore/replay passou na CI #46235656852 no HEAD `a6e8a30bce666c132b74c14226cafc861e1e7faa`. A falha intermediária #46235587338 foi um NameError no teste P-E e foi corrigida. Revisão independente pendente.
 - Limites W05/W09 e UNKNOWN W06/W07 devem continuar explícitos e receber aceitação formal, sem alegação de equivalência não demonstrada.
 
 **Nenhum código de produção CHRONOS/V2 foi criado ou autorizado por esta proposta.**
