@@ -305,6 +305,8 @@ PR #1322:
 - Rust quality/unit regression: SUCCESS.
 - Jobs de runtime/hardware e Rust workspace: SKIPPED.
 
+**Proveniência/governança:** o `R4_CORRECTION_EXECUTION_PLAN.md` registra que correções R3 deveriam aguardar disposição formal independente. A PR #1322, porém, integrou a correção S10 enquanto R4-011 continuava OPEN. A issue #1311 registra o merge e a validação, mas não contém uma disposição formal anterior específica autorizando essa exceção. Isso não invalida tecnicamente a correção — ela implementa diretamente R1 §16.7.4 e não altera R1/R2 —, mas deixa uma lacuna de rastreabilidade de governança. Registrar explicitamente se a autoridade considerou a regra R1 suficiente para autorizar a correção candidate-local, ou se houve autorização separada fora do histórico GitHub. Não presumir nenhuma das duas hipóteses.
+
 A correção R3:
 - valida a ordem causal do ledger aplicado;
 - rejeita o primeiro marco pendente quando `pending.at_common < progress_common`;
