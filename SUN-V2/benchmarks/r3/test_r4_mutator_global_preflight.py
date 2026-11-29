@@ -1,0 +1,202 @@
+"""Candidate-local global-book preflight characterization for R3 mutators.
+
+This matrix records current disposable-model behavior only. It does not assert
+that every mutator normatively must validate the entire book; that contract
+question remains for R4 disposition.
+"""
+from __future__ import annotations
+
+import unittest
+from fractions import Fraction
+
+from r3_transaction_core import (
+    MarkerKind, Transaction, TransactionBook, TxCode, TxMarker, TxSpec,
+    TxState, cancel, commit_effect, complete, consume_base_time, consume_tw,
+    enter_waiting, fail, reach_next_marker, recover, release_waiting,
+    sample_marker, start, submit,
+)
+
+
+def make_spec(identity: str, *, markers=(), duration=0, automatic_tws=0,
+              external_tws=0) -> TxSpec:
+    """Create a minimal exact descriptor for one mutator scenario."""
+    return TxSpec(
+        identity=identity, generation=0, origin="cpu", destination="vdp",
+        operation="write", profile="SMS-NTSC", payload="matrix",
+        admitted_at=Fraction(0), start_at=Fraction(0),
+        duration_base=Fraction(duration), automatic_tws=automatic_tws,
+        external_tws=external_tws, markers=tuple(markers),
+    )
+
+
+def invalid_sibling() -> Transaction:
+    """Return a locally invalid CANCELLED record with a residual frontier."""
+    spec = make_spec(
+        "invalid-sibling",
+        markers=(TxMarker("sample", MarkerKind.SAMPLE, Fraction(0)),),
+    )
+    return Transaction(
+        spec=spec, state=TxState.CANCELLED, ready_marker="sample",
+    )
+
+
+class R4MutatorGlobalPreflightTests(unittest.TestCase):
+    def test_public_mutator_global_book_preflight_matrix(self):
+        """Distinguish preflight rejection from target-local mutation."""
+        sample = TxMarker("sample", MarkerKind.SAMPLE, Fraction(0))
+        commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(0), True)
+
+        scenarios = (
+            ("submit", lambda: (
+                TransactionBook((invalid_sibling(),)),
+                lambda book: submit(book, make_spec("new-request")),
+                TxCode.INVALID_INPUT,
+            )),
+            ("start", lambda: (
+                TransactionBook((
+                    Transaction(make_spec("target-start")),
+                    invalid_sibling(),
+                )),
+                lambda book: start(book, "target-start"),
+                TxCode.OK,
+            )),
+            ("enter_waiting", lambda: (
+                TransactionBook((
+                    Transaction(make_spec("target-enter"), state=TxState.IN_PROGRESS),
+                    invalid_sibling(),
+                )),
+                lambda book: enter_waiting(book, "target-enter", "external"),
+                TxCode.OK,
+            )),
+            ("release_waiting", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-release"), state=TxState.WAITING,
+                        wait_source="external",
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: release_waiting(book, "target-release", "external"),
+                TxCode.OK,
+            )),
+            ("reach_next_marker", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-reach", markers=(sample,)),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: reach_next_marker(book, "target-reach", Fraction(0)),
+                TxCode.INVARIANT_VIOLATION,
+            )),
+            ("sample_marker", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-sample", markers=(sample,)),
+                        state=TxState.READY, ready_marker="sample",
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: sample_marker(book, "target-sample", "sample", "0x5A"),
+                TxCode.OK,
+            )),
+            ("commit_effect", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-commit", markers=(commit,)),
+                        state=TxState.READY, ready_marker="commit",
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: commit_effect(book, "target-commit", "commit"),
+                TxCode.OK,
+            )),
+            ("consume_base_time", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-base", duration=1),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: consume_base_time(book, "target-base", Fraction(1)),
+                TxCode.OK,
+            )),
+            ("consume_tw", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-tw", automatic_tws=1),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: consume_tw(book, "target-tw", automatic=True),
+                TxCode.OK,
+            )),
+            ("complete", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-complete"),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: complete(book, "target-complete"),
+                TxCode.OK,
+            )),
+            ("cancel", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-cancel"),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: cancel(book, "target-cancel"),
+                TxCode.OK,
+            )),
+            ("fail", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-fail"),
+                        state=TxState.IN_PROGRESS,
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: fail(book, "target-fail", "fixture failure"),
+                TxCode.OK,
+            )),
+            ("recover", lambda: (
+                TransactionBook((
+                    Transaction(
+                        make_spec("target-recover"),
+                        state=TxState.FAILED, failure="fixture failure",
+                    ),
+                    invalid_sibling(),
+                )),
+                lambda book: recover(book, "target-recover"),
+                TxCode.INVARIANT_VIOLATION,
+            )),
+        )
+
+        for name, build in scenarios:
+            with self.subTest(mutator=name):
+                original, invoke, expected_code = build()
+                result = invoke(original)
+                self.assertEqual(result.code, expected_code)
+                if name == "submit":
+                    self.assertEqual(original.transactions, (invalid_sibling(),))
+                else:
+                    self.assertEqual(original.transactions[1], invalid_sibling())
+
+                if expected_code is TxCode.OK:
+                    self.assertNotEqual(result.book, original)
+                    if name != "submit":
+                        self.assertEqual(result.book.transactions[1], original.transactions[1])
+                else:
+                    self.assertEqual(result.book, original)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
