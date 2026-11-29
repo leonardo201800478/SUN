@@ -236,8 +236,15 @@ class CommitThenSampleOrderTests(unittest.TestCase):
                 r3_book = r3_result.book
                 return r2_result
 
-            admitted = apply_pair(r2_submit, r3_submit, r2_spec, r3_spec)
-            self.assertEqual(admitted.code.value, "Ok")
+            r2_admitted = r2_submit(r2_book, r2_spec)
+            r3_admitted = r3_submit(r3_book, r3_spec)
+            self.assertEqual(r2_admitted.code.value, r3_admitted.code.value)
+            self.assertEqual(
+                canonical_book(r2_admitted.book), canonical_book(r3_admitted.book)
+            )
+            r2_book = r2_admitted.book
+            r3_book = r3_admitted.book
+            self.assertEqual(r2_admitted.code.value, "Ok")
             apply_pair(r2_start, r3_start, identity)
             apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(1))
             cancelled = apply_pair(r2_cancel, r3_cancel, identity)
