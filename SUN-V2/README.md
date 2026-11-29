@@ -53,6 +53,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Boundaries observáveis do VDP SMS](docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md) — granularidade temporal, limites conhecidos, testes e prioridades por impacto em jogos.
 
 ## Documentos do Temporal Core
+- [R4 — matriz de reprodução dos findings](docs/temporal-core/R4_FINDINGS_REPRODUCTION_MATRIX.md) — inspeção direta de R1/R2/R3, testes S8–S10, W09, CIs, leads Gemini e governança R4-001.
 
 - [Proposta arquitetural do híbrido mínimo](docs/temporal-core/CHRONOS_MINIMAL_HYBRID_SPEC.md) — responsabilidades, mecanismos, invariantes, prototipagem e gates.
 - [Avaliação arquitetural](docs/temporal-core/CHRONOS_ARCHITECTURE_EVALUATION.md) — comparação dos modelos e análise técnica.
