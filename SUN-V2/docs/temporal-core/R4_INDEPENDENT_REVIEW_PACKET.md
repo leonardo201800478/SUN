@@ -215,6 +215,7 @@ A matriz completa de confronto está em R4_CORRECTION_AUDIT_2026-11-29.md, seç�
 - PR #1333: caracterização COMMIT→SAMPLE, cancelamento pré-aplicação e vetor T-R4-010-DISC-01. A revisão deve verificar o SHA final e CI da última atualização.
 - PR #1334: capture/restore de resíduos S8 em P-D/P-E, CI #11591 SUCCESS.
 - PR #1335: vetores adicionais Gemini para capture de livro corrompido em IN_PROGRESS e observação de seleção de fronteira simultânea após recovery; CI #11598 SUCCESS no SHA ac5927a3094e7bb5d201e673b315f0f819d740ca (R2 256/256 Linux/Windows; R3 444/444 Linux/Windows; corpora equivalentes; Rust quality PASS; hardware/runtime SKIPPED).
+- PR #1337: addenda de governança nos quatro documentos principais para corrigir status S10 obsoleto; CI #11603 SUCCESS em docs hygiene, impact classification e Rust quality; PR permanece aberta.
 
 ### Correção de interpretação R4-010
 
@@ -222,7 +223,7 @@ R1 §7.3 não declara literalmente que todo COMMIT é intrinsecamente irreversí
 
 ### Fixação do candidato
 
-O HEAD de main verificado durante esta atualização é 90a631fe244e104adeeab3811b6bb36c3d2990ed. As PRs #1332, #1333, #1334 e #1335 estão em branches separadas e ainda não integradas. Não usar o SHA acima como candidato final se qualquer uma delas for integrada.
+O HEAD de main verificado durante esta atualização é 90a631fe244e104adeeab3811b6bb36c3d2990ed. As PRs #1332, #1333, #1334, #1335 e #1337 estão em branches separadas e ainda não integradas. Não usar o SHA acima como candidato final se qualquer uma delas for integrada.
 
 Antes da revisão formal:
 1. resolver o HEAD de main depois da integração/rejeição das PRs documentais e de testes;
