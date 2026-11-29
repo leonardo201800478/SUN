@@ -166,3 +166,18 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
 **Regra de precedência:** quando instruções antigas da V1, textos de roadmap desktop R1–R5 ou documentos históricos divergirem desta governança V2 e dos gates vigentes em `SUN-V2/`, seguir a governança V2 aprovada mais recente. Não reinterpretar documento em rascunho como decisão aprovada.
+
+
+---
+
+## Addendum de status — 29/11/2026 (após PR #1322)
+
+Este addendum atualiza o snapshot de status sem apagar o histórico. Baseline observada: main SHA 90a631fe244e104adeeab3811b6bb36c3d2990ed.
+
+R0/R1/R2 permanecem aprovados; R3 permanece READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED; R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED.
+
+A PR #1322 corrigiu no protótipo descartável R3 a reprodução S10 que antes permitia regressão de progress_common. CI #11560 / run 46291210349 passou no SHA 54075ed0973bcee3bac6e894947903412d2e18e9. A igualdade pending.at_common == progress_common permanece válida; somente pending.at_common < progress_common é rejeitada.
+
+R4-011 continua OPEN por S8/S9 e preflight global ainda sem disposição formal. R4-001 continua BLOCKER; R4-010 continua P1/OPEN sem decisão normativa; R4-012 está rastreado na issue #1336. Não alterar R1/R2, não inferir precedência física e não criar código de produção antes de R5.
+
+PRs #1333/#1334/#1335 são testes candidate-local em branches separadas, ainda não integradas.
