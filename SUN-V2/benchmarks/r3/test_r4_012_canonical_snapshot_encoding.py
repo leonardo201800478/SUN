@@ -14,6 +14,7 @@ from r3_candidate_snapshots import (
     SnapshotCode,
     _canonical_payload,
     capture,
+    replay_from_snapshot,
     restore,
 )
 from test_r3_candidate_snapshots import pending_pd_state
@@ -99,6 +100,18 @@ class R4_012CanonicalSnapshotEncoding(unittest.TestCase):
             restored.restored_state,
         )
         self.assertNotEqual(noncanonical_artifact.payload, normalized_payload)
+
+        replayed = replay_from_snapshot(
+            noncanonical_artifact,
+            (),
+            expected_candidate="P-D",
+            expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+            apply=lambda current, operation, arguments: current,
+        )
+        self.assertEqual(replayed.code, SnapshotCode.OK)
+        self.assertEqual(replayed.state, state)
+        self.assertEqual(replayed.input_cursor, 3)
 
 
 if __name__ == "__main__":
