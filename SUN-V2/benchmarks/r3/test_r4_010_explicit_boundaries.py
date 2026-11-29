@@ -87,6 +87,15 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         self.assertIs(early.book, book)
         self.assertIs(unknown.book, book)
 
+    def test_boundary_cannot_be_applied_after_its_declared_instant(self):
+        book = committed_book()
+        late = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(3)
+        )
+        self.assertEqual(late.code, TxCode.BLOCKED)
+        self.assertIn("declared instant", late.detail)
+        self.assertIs(late.book, book)
+
     def test_pending_marker_at_boundary_blocks_without_insertion_precedence(self):
         descriptor = spec(later_marker=True)
         book = committed_book(descriptor)
