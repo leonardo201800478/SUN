@@ -1,0 +1,162 @@
+# CHRONOS R3 — Closeout técnico
+
+**Status proposto:** READY FOR R4 ADVERSARIAL REVIEW
+**Decisão de seleção:** NO CANDIDATE SELECTED
+**Main de referência:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
+**Data de corte:** 29/11/2026
+**Escopo:** protótipos descartáveis Python P-A/P-D/P-E e oráculo independente R2. Este documento não aprova R4/R5 nem autoriza código de produção.
+
+## 1. Decisão executiva
+
+O pacote R3 pode avançar para a revisão adversarial R4 porque:
+
+1. Os casos comparáveis atualmente implementados têm testes diferenciais contra P-A e/ou R2, com fixtures determinísticos e verificações de estado/erro.
+2. Diferenças, ausência de contraparte e limites de projeção estão classificados explicitamente; não foi criada paridade por inferência ou transitividade.
+3. As fatias W05, W03/W04, W08 e W09 foram integradas por PR e passaram pela CI no HEAD correspondente.
+4. A matriz de benchmark foi ampliada para os subconjuntos comparáveis W05/W08 e para diagnósticos W09 candidate-local, com resultados e limitações registrados abaixo.
+
+**Não selecionar P-A, P-D ou P-E.** Os benchmarks são Python sintético, não representam o runtime Rust nem hardware SMS, e W09 não é comparável entre candidatos. As medições não suportam uma decisão global de performance.
+
+READY FOR R4 significa que o conjunto de evidências R3 está organizado para contestação adversarial. Não significa R3 aprovado por R4, aprovação arquitetural R5 ou equivalência de hardware.
+
+## 2. Evidência integrada
+
+| Frente | PR integrada | Merge SHA | CI no HEAD validado |
+|---|---:|---|---|
+| W05 crosswalk | [#1296](https://github.com/leonardo201800478/SUN/pull/1296) | `98ce0a446c9410fdbb5b7a52304d9cbac550e0d8` | #46213397812 SUCCESS |
+| W03/W04 diferencial | [#1291](https://github.com/leonardo201800478/SUN/pull/1291) | `5092f8251be46a94d0399314e30d95c9e19614d9` | #46216226765 SUCCESS |
+| W08 generation | [#1292](https://github.com/leonardo201800478/SUN/pull/1292) | `7d119f227f7139d7f72ed80288c9c5a480f77060` | #46216682288 SUCCESS |
+| W08 ResourceLedger/bridge | [#1293](https://github.com/leonardo201800478/SUN/pull/1293) | `3a81a33509f36b43047affa049e78250a292d2f2` | #46216858194 SUCCESS |
+| W09 projections/audits | [#1294](https://github.com/leonardo201800478/SUN/pull/1294) | `5ab992bb1427d3c1e2e7d3aed6e6f0a8cd9b1fec` | #46216498666 SUCCESS |
+| W05/W08/W09 benchmarks | [#1297](https://github.com/leonardo201800478/SUN/pull/1297) | `c159ac1a22171b6e67aa03d170809b1f75171b8c` | #46217265563 SUCCESS |
+
+Para as PRs acima, os resultados são vinculados aos SHAs de HEAD registrados nos respectivos relatórios de CI. Testes de hardware/produção que aparecem como SKIPPED não são contados como PASS.
+
+## 3. Matriz de equivalência e lacunas
+
+### W05 — watermark e deadline lifecycle
+
+- O crosswalk de sete operações identifica os casos comparáveis entre R2/P-A e P-D, incluindo as relações D=W e D<W.
+- `Failed` não é representado em P-D; não declarar equivalência.
+- `claim_next()` candidate-local sem watermark não tem contraparte direta no contrato R2.
+- `schedule_microstep` não tem contraparte direta no P-D/R2 crosswalk.
+- O benchmark mede somente o caminho básico comparável de `close_watermark`; não mede toda a arbitragem de cancelamento nem as verificações completas de contexto dos participantes.
+
+### W03/W04 — sincronização causal
+
+- A cobertura diferencial P-E/P-A/R2 foi ampliada para os casos comparáveis, inclusive closure transitiva de dependências em grupos simultâneos.
+- Preservar a diferença entre R2 `Blocked` e P-E `InvalidInput` quando o contrato não é equivalente.
+- Não inferir equivalência tripla por transitividade.
+
+### W06/W07 — limites físicos e microsteps
+
+- W06 permanece **UNKNOWN**.
+- W07 permanece **UNKNOWN/BLOCKED**.
+- Não foram inferidas fases físicas, precedência por ordem de inserção, microtiming ou equivalência de `schedule_microstep` sem evidência.
+- Nenhum benchmark é usado para converter UNKNOWN em PASS.
+
+### W08 — transações e recursos
+
+- `generation` integra o descritor estável da transação; retry com a mesma identidade e geração divergente é rejeitado como `InvalidInput`, sem mutação, nos modelos cobertos.
+- A trilha compartilhada TransactionBook cobre submit/start, WAIT/release, base-time, TW automático/externo, SAMPLE, COMMIT e complete.
+- ResourceLedger compara operações abstratas de reserve/commit/fail/recover com R2.
+- A capacidade é orçamento abstrato fornecido pelo cenário, não bytes, ciclos, slots físicos ou limite de transações do hardware.
+- A diferença de recuperação entre TransactionBook e ResourceLedger é `IncomparableRecovery`; não escolher silenciosamente uma semântica e não medir esse caminho como se fosse equivalente.
+
+### W09 — snapshots e replay
+
+- Projeções tipadas limitam-se a campos de watermark/deadline com correspondência demonstrada.
+- CancelPending, múltiplas gerações e campos/estados ausentes permanecem não projetáveis ou não comparáveis.
+- Auditoria de envelope P-E e validação da fronteira de replay não equivalem a snapshot completo de máquina.
+- Não há prova de snapshot/restore integral de CPU, VDP, PSG, IRQs, barramentos ou estado de máquina SMS.
+
+## 4. Benchmark R3 — resultados sintéticos
+
+**Proveniência:** CI #46217265563, HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`, schema `sun.chronos.r3.pd-pe-paired-benchmark.v1`, status `SYNTHETIC_EXPERIMENT`. Artefatos: `chronos-r3-pd-pe-linux-46217265563` e `chronos-r3-pd-pe-windows-46217265563`. Foram gerados 40 pontos por plataforma, com 30 amostras por ponto.
+
+### 4.1 W05 básico e W03/W04
+
+| Plataforma | P-D/P-A mediana das razões p50 | P-D/P-A pior razão p50 | P-E/P-A mediana das razões p50 | P-E/P-A pior razão p50 |
+|---|---:|---:|---:|---:|
+| Linux | 0,820x | 1,396x | 0,847x | 1,153x |
+| Windows | 0,820x | 1,295x | 0,871x | 1,166x |
+
+As razões agregam 18 pontos P-D e 18 pontos P-E. A matriz mostra variabilidade por fixture: alguns pontos são mais lentos que P-A. O resultado não demonstra superioridade global nem cobre as operações W05 não comparáveis.
+
+### 4.2 W08 — TransactionBook lifecycle
+
+Valores em microssegundos (µs), p50/p95/p99.
+
+| Plataforma | Modelo | p50 | p95 | p99 |
+|---|---|---:|---:|---:|
+| Linux | P-A | 183,989 | 199,892 | 202,629 |
+| Linux | P-D | 404,490 | 422,084 | 428,782 |
+| Linux | P-E | 436,204 | 463,655 | 509,650 |
+| Windows | P-A | 127,700 | 160,835 | 169,861 |
+| Windows | P-D | 269,100 | 312,455 | 318,065 |
+| Windows | P-E | 289,100 | 341,600 | 438,686 |
+
+Neste fixture único, o caminho compartilhado P-D/P-E custa aproximadamente 2,1–2,4x o P-A. É um sinal para R4 investigar validação/cópias/overhead do wrapper, não uma decisão de arquitetura: o workload é sintético e cobre uma trilha específica.
+
+### 4.3 W08 — ResourceLedger standalone vs R2
+
+Valores em microssegundos (µs), p50/p95/p99.
+
+| Plataforma | Modelo | p50 | p95 | p99 |
+|---|---|---:|---:|---:|
+| Linux | R2 | 48,505 | 52,040 | 54,041 |
+| Linux | R3 | 46,737 | 60,923 | 75,143 |
+| Windows | R2 | 30,550 | 34,045 | 59,182 |
+| Windows | R3 | 29,300 | 31,175 | 31,613 |
+
+A comparação é somente do ledger standalone e das operações equivalentes. Não inclui a composição transaction/resource nem `IncomparableRecovery`. A dispersão p95/p99 impede conclusão de superioridade com esta amostra.
+
+### 4.4 W09 — capture/restore/replay candidate-local
+
+Valores em milissegundos (ms), p50/p95/p99. Cada candidato tem fixture e replay próprios; `cross_candidate_comparable=false`.
+
+| Plataforma | Candidato | Operação | p50 | p95 | p99 |
+|---|---|---|---:|---:|---:|
+| Linux | P-D | capture | 0,895 | 0,909 | 0,913 |
+| Linux | P-D | restore | 1,472 | 1,486 | 1,499 |
+| Linux | P-D | replay | 1,649 | 1,679 | 1,685 |
+| Linux | P-E | capture | 0,723 | 0,736 | 0,816 |
+| Linux | P-E | restore | 1,455 | 1,470 | 1,475 |
+| Linux | P-E | replay | 1,690 | 1,757 | 1,790 |
+| Windows | P-D | capture | 0,695 | 0,703 | 0,708 |
+| Windows | P-D | restore | 1,175 | 1,195 | 1,235 |
+| Windows | P-D | replay | 1,332 | 1,350 | 1,386 |
+| Windows | P-E | capture | 0,565 | 0,880 | 0,892 |
+| Windows | P-E | restore | 1,157 | 1,757 | 1,778 |
+| Windows | P-E | replay | 1,346 | 2,037 | 2,044 |
+
+Estes números medem integridade/round-trip/replay de um evento dentro de cada candidato. Não comparar P-D com P-E nem com R2: as projeções e modelos de snapshot não são semanticamente equivalentes.
+
+### 4.5 Limites da medição
+
+- CPU-time Linux: MEASURED.
+- CPU-time Windows: `SKIPPED_COARSE_RESOLUTION`; apenas wall-time é utilizável.
+- Os benchmarks são Python 3.14 sintéticos, não Rust nativo.
+- Não medem clocks físicos SMS, Z80/VDP/PSG reais, input-to-photon, VSync, frame pacing, underruns ou 60 FPS.
+- Não extrapolar os resultados para hardware ou para cargas de jogo.
+
+## 5. Disposição final do gate R3
+
+**Recomendação:** aceitar o pacote R3 como **READY FOR R4 ADVERSARIAL REVIEW**, com decisão **NO CANDIDATE SELECTED**.
+
+O R4 deve tentar refutar:
+1. a classificação de cada caso comparável/parcial/ausente/não comparável;
+2. a independência e imutabilidade do oráculo R2;
+3. a ausência de mutação em erros e retries divergentes;
+4. os limites da composição W08 e a classificação `IncomparableRecovery`;
+5. os limites de projeção W09 e a ausência de equivalência de máquina;
+6. a interpretação estatística dos benchmarks e a ausência de conclusão de performance global.
+
+**Não fazer:** promover W06/W07 a PASS, inferir timing físico, selecionar candidato por benchmark Python, tratar SKIPPED como PASS, ou implementar código de produção CHRONOS/V2 antes de R5.
+
+## 6. Próximo gate
+
+- **R4:** revisão adversarial de contratos, oráculo, protótipos, matriz de evidências, benchmarks, riscos e performance.
+- **R5:** aprovação arquitetural final, ADRs e plano de integração.
+
+Este closeout não aprova R4 nem R5 e não inicia integração de produção.
