@@ -1,11 +1,11 @@
 # R4-010 — decisão de semântica COMMIT / irreversibilidade
 
-**Estado:** NOTA DE DECISÃO PARA REVISÃO INDEPENDENTE — NÃO NORMATIVA  
-**Data:** 29/11/2026  
-**Base consultada:** `main` em `24154793dbc940c6be0c47b696f422e51e11e896`  
-**R1 aprovado:** v0.3.18, conteúdo aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`  
-**R2:** aprovado e imutável durante R4  
-**Finding:** R4-010 / P1 / OPEN  
+**Estado:** NOTA DE DECISÃO PARA REVISÃO INDEPENDENTE — NÃO NORMATIVA
+**Data:** 29/11/2026
+**Base consultada:** `main` em `24154793dbc940c6be0c47b696f422e51e11e896`
+**R1 aprovado:** v0.3.18, conteúdo aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`
+**R2:** aprovado e imutável durante R4
+**Finding:** R4-010 / P1 / OPEN
 **Produção CHRONOS/V2:** NÃO AUTORIZADA
 
 > Esta nota não altera R1, R2 ou os protótipos. Organiza a evidência e apresenta uma interpretação candidata para o revisor independente. Não fecha R4-010.
