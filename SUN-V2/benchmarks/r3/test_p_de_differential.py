@@ -1239,9 +1239,16 @@ class CandidateDifferentialTests(unittest.TestCase):
                 replace(pd_pending.state.pending_cancellations[0], owner="vdp"),
             ),
         )
+        missing_request_pa = replace(
+            pa_pending.book, pending_cancellations=(),
+        )
+        missing_request_pd = replace(
+            pd_pending.state, pending_cancellations=(),
+        )
         cases = (
             ("orphan cancellation", orphan_pa, orphan_pd),
             ("owner mismatch", owner_mismatch_pa, owner_mismatch_pd),
+            ("missing cancellation request", missing_request_pa, missing_request_pd),
         )
         for label, pa_book, pd_state in cases:
             with self.subTest(case=label):

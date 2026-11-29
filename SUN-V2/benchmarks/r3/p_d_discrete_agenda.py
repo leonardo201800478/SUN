@@ -437,6 +437,12 @@ def _validate(state: object) -> str | None:
             )
         ):
             return "pending cancellation and event record disagree"
+    if any(
+        event.status is EventStatus.CANCEL_PENDING
+        and (event.identity, event.generation) not in pending_keys
+        for event in state.events
+    ):
+        return "cancel-pending event has no matching cancellation request"
     processed_statuses = (
         EventStatus.DISPATCHED,
         EventStatus.COMPLETED,

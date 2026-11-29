@@ -1097,6 +1097,48 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertEqual(actual.code, ADeadlineCode.LATE_INPUT)
         self.assertEqual(actual.book, pending_book)
 
+    def test_arbitration_rejects_orphan_owner_mismatch_and_missing_request_like_r2(self):
+        first = self.publish(
+            owner="cpu", identity="evt", generation=1,
+            at_common=Fraction(10), effect_id="effect",
+        )
+        admitted = cancel_deadline(
+            first.book, self.context, owner="cpu", identity="evt",
+            generation=1, at_common=Fraction(4),
+        )
+        expected_admitted = r2_cancel_deadline(
+            to_r2_book(first.book), to_r2_context(self.context),
+            owner="cpu", identity="evt", generation=1,
+            at_common=Fraction(4),
+        )
+        self.compare(admitted, expected_admitted)
+        self.assertEqual(admitted.code, ADeadlineCode.ACCEPTED)
+
+        wrong_owner = replace(
+            admitted.book,
+            pending_cancellations=(
+                replace(admitted.book.pending_cancellations[0], owner="vdp"),
+            ),
+        )
+        orphan = ADeadlineBook(pending_cancellations=(ACancellation(
+            owner="cpu", identity="missing", generation=1,
+            at_common=Fraction(4),
+        ),))
+        missing_request = replace(admitted.book, pending_cancellations=())
+        cases = (
+            ("owner mismatch", wrong_owner),
+            ("orphan cancellation", orphan),
+            ("missing cancellation request", missing_request),
+        )
+        for label, inconsistent in cases:
+            with self.subTest(case=label):
+                actual = arbitrate_cancellations(inconsistent)
+                expected = r2_arbitrate_cancellations(to_r2_book(inconsistent))
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                self.assertEqual(actual.book, inconsistent)
+                self.assertEqual(actual.claimed, ())
+
     def test_cancel_after_closed_watermark_does_not_suppress_claim_like_r2(self):
         first = self.publish(
             owner="cpu", identity="closed-before-cancel", generation=0,
