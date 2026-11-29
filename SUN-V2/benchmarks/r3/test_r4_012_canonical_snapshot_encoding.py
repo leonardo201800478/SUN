@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unittest
+from fractions import Fraction
 
 from p_e_sync_on_demand import (
     PairRelation as SyncPairRelation,
