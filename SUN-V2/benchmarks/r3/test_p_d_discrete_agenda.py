@@ -18,6 +18,7 @@ from p_d_discrete_agenda import (
     claim_next,
     close_watermark,
     complete,
+    dispatch_event,
     publish,
     publish_with_context,
     request_cancel,
@@ -139,16 +140,25 @@ class DiscreteAgendaTests(unittest.TestCase):
         self.assertEqual(replacement.code, AgendaCode.BLOCKED)
         self.assertIs(replacement.state, claimed.state)
 
-    def test_completion_is_exactly_once(self):
+    def test_completion_requires_dispatch_and_is_exactly_once(self):
         state = publish(
             AgendaState(), identity="event", generation=0, owner="cpu",
             at_common=Fraction(5), effect_id="effect",
         ).state
-        claimed = claim_next(state, Fraction(5))
-        done = complete(claimed.state, "event", 0)
-        self.assertEqual(done.code, AgendaCode.COMPLETED)
+        claimed = close_watermark(state, Fraction(5))
+        self.assertEqual(claimed.code, AgendaCode.ACCEPTED)
+        premature = complete(claimed.state, "event", 0)
+        self.assertEqual(premature.code, AgendaCode.INVALID_INPUT)
+        self.assertIs(premature.state, claimed.state)
+
+        dispatched = dispatch_event(claimed.state, "event", 0)
+        self.assertEqual(dispatched.code, AgendaCode.ACCEPTED)
+        self.assertEqual(dispatched.event.status, EventStatus.DISPATCHED)
+        done = complete(dispatched.state, "event", 0)
+        self.assertEqual(done.code, AgendaCode.ACCEPTED)
+        self.assertEqual(done.event.status, EventStatus.COMPLETED)
         retry = complete(done.state, "event", 0)
-        self.assertEqual(retry.code, AgendaCode.BLOCKED)
+        self.assertEqual(retry.code, AgendaCode.INVALID_INPUT)
         self.assertIs(retry.state, done.state)
 
     def test_capacity_exhaustion_is_atomic(self):
@@ -237,15 +247,64 @@ class DiscreteAgendaTests(unittest.TestCase):
         )
         first = claim_next(state, Fraction(5))
         self.assertEqual(first.event.identity, "a")
-        done = complete(first.state, "a", 0)
         with_child = publish(
-            done.state, identity="c", generation=0, owner="psg",
+            first.state, identity="c", generation=0, owner="psg",
             at_common=Fraction(5), effect_id="ec", microstep=1,
         ).state
         result = claim_next(with_child, Fraction(5))
         self.assertEqual(result.code, AgendaCode.INDETERMINATE)
         self.assertIs(result.state, with_child)
 
+
+    def test_watermark_close_rejects_target_behind_candidate_local_claim_atomically(self):
+        scheduled = publish(
+            AgendaState(), identity="claimed", generation=0, owner="cpu",
+            at_common=Fraction(10), effect_id="effect",
+        ).state
+        claimed = claim_next(scheduled, Fraction(10))
+        self.assertEqual(claimed.code, AgendaCode.CLAIMED)
+        self.assertIsNone(claimed.state.watermark_common)
+
+        result = close_watermark(claimed.state, Fraction(5))
+
+        self.assertEqual(result.code, AgendaCode.INVARIANT_VIOLATION)
+        self.assertIs(result.state, claimed.state)
+        self.assertIsNone(result.state.watermark_common)
+        self.assertEqual(
+            next(item for item in result.state.events if item.identity == "claimed").status,
+            EventStatus.CLAIMED,
+        )
+
+    def test_candidate_claim_beyond_closed_watermark_blocks_until_frontier_advances(self):
+        state = publish(
+            AgendaState(), identity="future", generation=0, owner="cpu",
+            at_common=Fraction(10), effect_id="effect",
+        ).state
+        closed = close_watermark(state, Fraction(5))
+        self.assertEqual(closed.code, AgendaCode.ACCEPTED)
+        self.assertEqual(closed.state.watermark_common, Fraction(5))
+
+        candidate = claim_next(closed.state, Fraction(10))
+        self.assertEqual(candidate.code, AgendaCode.BLOCKED)
+        self.assertIs(candidate.state, closed.state)
+        self.assertEqual(
+            next(item for item in candidate.state.events if item.identity == "future").status,
+            EventStatus.SCHEDULED,
+        )
+
+        advanced = close_watermark(candidate.state, Fraction(10))
+        self.assertEqual(advanced.code, AgendaCode.ACCEPTED)
+        self.assertEqual(advanced.state.watermark_common, Fraction(10))
+        claimed = next(item for item in advanced.state.events if item.identity == "future")
+        self.assertEqual(claimed.status, EventStatus.CLAIMED)
+        dispatched = dispatch_event(advanced.state, "future", 0)
+        self.assertEqual(dispatched.code, AgendaCode.ACCEPTED)
+        completed = complete(dispatched.state, "future", 0)
+        self.assertEqual(completed.code, AgendaCode.ACCEPTED)
+        self.assertEqual(
+            next(item for item in completed.state.events if item.identity == "future").status,
+            EventStatus.COMPLETED,
+        )
 
     def test_watermark_close_claims_all_due_events_atomically(self):
         state = AgendaState()
@@ -325,6 +384,22 @@ class DiscreteAgendaTests(unittest.TestCase):
             owner="cpu", at_common=Fraction(5), effect_id="e", microstep=1,
         )
         self.assertEqual(accepted.code, AgendaCode.ACCEPTED)
+
+    def test_context_publication_rejects_non_integer_microstep_at_frontier(self):
+        context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(5), Fraction(20)),),
+            frozenset(("cpu",)),
+        )
+        initial = AgendaState()
+        for microstep in (False, 0.0):
+            with self.subTest(microstep=microstep):
+                result = publish_with_context(
+                    initial, context, identity="bad-microstep", generation=0,
+                    owner="cpu", at_common=Fraction(5), effect_id="effect",
+                    microstep=microstep,
+                )
+                self.assertEqual(result.code, AgendaCode.INVALID_INPUT)
+                self.assertIs(result.state, initial)
 
     def test_predeadline_cancellation_blocks_watermark_until_arbitrated(self):
         context = AgendaContext(
