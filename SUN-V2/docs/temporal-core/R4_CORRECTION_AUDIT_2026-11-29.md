@@ -392,3 +392,91 @@ Nenhum teste local foi executado nesta auditoria via clone de repositório. Os r
 8. Somente após aprovação explícita de R4 iniciar R5.
 
 **Conclusão:** a evidência atual é significativamente mais completa do que a inspeção estática externa sem SHA e sem testes, mas ainda não permite aprovação R4. R4-010, R4-011 e R4-001 permanecem abertos/bloqueantes. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+
+
+## 14. Confronto integral com o relatório original do Gemini
+
+### 14.1 Proveniência do artefato externo
+
+O relatório original foi localizado na Library do usuário como **“Pronto audite tudo.pdf”**, PDF de 13 páginas, intitulado “REVISÃO TÉCNICA INDEPENDENTE — SUN V2 / CHRONOS — GATE R4”, datado de 29/11/2026.
+
+O próprio relatório declara:
+- artefato analisado: SUN-main.zip, 1.006 entradas e 17.216.943 bytes descompactados;
+- SHA exato do ZIP: UNKNOWN, porque o arquivo não contém .git;
+- último SHA conhecido nos documentos: e25c29727acf14fab4ffefa55fd18f8eb6140c23;
+- testes e benchmarks: NOT RUN;
+- ausência de acesso remoto ao GitHub Actions e de interpretador Python/Rust.
+
+A Library também contém um segundo PDF, “Crie essa resposta em um markdown.pdf”, com uma versão alternativa/derivada do mesmo parecer e limitações de acesso ainda mais fortes. Para o confronto primário desta auditoria, a fonte usada é “Pronto audite tudo.pdf”.
+
+O relatório não declara ter inspecionado o SHA atual 90a631fe244e104adeeab3811b6bb36c3d2990ed. A diferença entre e25c297 e 90a631f contém a consolidação documental do dossiê; as correções de R3 #1322, #1325, #1326 e #1328 já estavam integradas na baseline c9dd091 que antecede 90a631f, mas são posteriores à fotografia Gemini em e25c297.
+
+### 14.2 Matriz de confronto por finding
+
+| Finding Gemini | Afirmação do relatório | Evidência atual no GitHub | Divergência / classificação | Ação |
+|---|---|---|---|---|
+| R4-001 — independência | A revisão preliminar interna não substitui revisão independente formal vinculada ao SHA final; o ZIP não tinha SHA | O Gemini declarou independência, mas não fixou SHA e não executou CI. O pacote atual ainda não tem parecer independente final aprovado no SHA candidato | CONFIRMADO como blocker de governança. O relatório Gemini é independente como autoria declarada, mas não satisfaz o requisito de SHA exato + evidência dinâmica | Solicitar revisão formal independente do SHA final, sem atribuir a esta auditoria a independência que ela não possui |
+| R4-010 — COMMIT | R2/R3 aceitam COMMIT false, mas bloqueiam cancelamento após qualquer COMMIT; o relatório chama isso de contradição com R1 §7.3 | R1 §7.3 condiciona a barreira ao primeiro efeito marcado irreversível pelo contrato da operação; não declara nominalmente que todo COMMIT é intrinsecamente irreversível. R2/R3 aceitam a flag false e cancel() bloqueia qualquer ledger COMMIT | FACT de implementação confirmado; a frase “violando R1” é mais forte do que o texto normativo permite. A tensão é real, mas a violação normativa ainda é UNKNOWN / NEEDS FORMAL DISPOSITION | Manter R4-010 OPEN; não selecionar A/B/C sem autorização |
+| R4-011 — S10 | Estado SAMPLE@1 pendente + COMMIT@2 aplicado + progresso 2 é aceito em capture/restore/recover; retomada reduz progresso 2→1 | Reproduzido historicamente em PR #1306, SHA e92ee69...; corrigido candidate-localmente em PR #1322. _validate_book() agora valida ledger/prefixo e progresso; recover() valida o livro; reach_next_marker() impede regressão. CI #11560 passou no SHA da PR #1322 | Finding S10 CONFIRMADO na fotografia Gemini e CORRIGIDO no R3 atual. Não é evidência de hardware físico | Preservar regressões; R4-011 permanece OPEN apenas para disposições restantes e revisão formal, não por S10 ainda reproduzir |
+| R4-012 — snapshot | P-D/P-E são snapshots candidate-local, não snapshot completo da máquina SMS; atomicidade/limites devem ser explicitados | O escopo de R3 e os documentos W09 já delimitam projeções/snapshots candidate-local. P-D/P-E parciais têm round-trip validado; S8 residual também tem capture/restore testado pela PR #1334 | FACT de limitação de escopo, não defeito de snapshot integral prometido. Não se pode alegar cobertura de VRAM/CRAM/Z80/PSG/YM2413 | Manter limite explícito no pacote R4; não ampliar escopo para snapshot SMS integral |
+| W05 | Benchmarks exercitam principalmente fechamento básico de watermark e não provam rajadas de cancelamento, gerações tardias e todas as operações | R3_FOLLOWUP_BACKLOG.md registra FUP-01 como PARCIAL; a matriz atual cobre operações comparáveis selecionadas, mantendo cenários não comparáveis e limites de benchmark | OBSERVATION válida sobre benchmark; não demonstra por si só violação de R1 nem invalida os testes diferenciais existentes | Preservar FUP-01/PARTIAL e delimitar métricas de benchmark; não declarar equivalência exaustiva |
+| W03/W04 | Ordem de inserção em estruturas/iteradores pode criar precedência em empates sem aresta causal | FUP-02 registra cobertura diferencial para casos comparáveis e mantém W06 UNKNOWN/W07 UNKNOWN-BLOCKED. Teste de permutação de descritores R4 aceita ambas as permutações, mas não prova igualdade de execução física | Risco metodológico válido; não há evidência suficiente de precedência física nem prova de que todos os caminhos sejam invariantes à inserção | Manter UNKNOWN quando não houver relação causal declarada; não impor ordenação por conveniência |
+| W08 | Bridge transacional usa fixtures abstratas, não integração end-to-end com barramento/WAIT físico SMS | FUP-03 e R3_FUP03_W08_BOUNDARY_AUDIT.md delimitam TransactionBook/ResourceLedger/bridge como modelos abstratos; integração física de barramento não foi demonstrada | FACT de limitação de escopo. Não é defeito do modelo candidate-local se o escopo declarado for respeitado | Não alegar validação de barramento físico; preservar como limitação |
+| W09 | Snapshot/replay é projeção candidate-local, não serialização completa SMS | Projeções P-D/P-E e testes W09 cobrem estados de candidatos, não máquina integral | FACT de limitação de escopo, alinhada ao desenho R3 | Manter a distinção candidate-local vs. máquina SMS completa |
+| W06/W07 | Fase/microtiming e precedência elétrica simultânea continuam sem evidência física | Documentação de discrepâncias e backlog continuam com W06 UNKNOWN e W07 UNKNOWN/BLOCKED | CONFIRMADO como incerteza aberta; não transformar em fato por inferência de software | Preservar UNKNOWN/BLOCKED e exigir evidência física antes de qualquer conclusão |
+| PERF-01 | Benchmarks Python headless não provam 60 FPS Rust, frame pacing ou input-to-photon | Backlog/benchmark R3 documentam protótipos Python sintéticos e métricas não comparáveis ao runtime Rust/GUI | CONFIRMADO como limite metodológico | Não usar benchmarks R3 para aprovar performance de runtime; medir após implementação autorizada e integrada |
+
+### 14.3 Correção do confronto de R4-010 com o texto literal de R1
+
+A inspeção direta de R1 v0.3.18 mostra que §7.3:
+- descreve SAMPLE e COMMIT como ledgers monotônicos independentes;
+- define cancelamento antes do primeiro efeito que o contrato da operação marque como irreversível;
+- afirma que SAMPLE só fecha a janela de cancelamento quando o contrato da operação o classifica como irreversível.
+
+O texto não declara literalmente que todo COMMIT seja intrinsecamente irreversível, nem define o campo de implementação irreversible como um atributo normativo obrigatório de COMMIT.
+
+Assim:
+- FACT: o validador aceita COMMIT false;
+- FACT: cancel() bloqueia após qualquer COMMIT aplicado;
+- FACT: SAMPLE false e true têm resultados diferentes no cancelamento;
+- UNKNOWN: se COMMIT false deve ser inválido, ou se deve permitir cancelamento apenas do sufixo ainda pendente preservando o efeito já aplicado.
+
+A auditoria Gemini identificou corretamente a assimetria, mas sua classificação de “violação de R1 §7.3” precisa ser rebaixada para tensão normativa a deliberar, não violação já provada.
+
+### 14.4 Teste discriminante adicional proposto pelo Gemini
+
+O relatório propõe T-R4-010-DISC-01: SAMPLE@1 → COMMIT@2(irreversible=False) → SAMPLE@3, aplicar COMMIT@2 e chamar cancel() antes do SAMPLE@3.
+
+A PR #1333 agora inclui um teste candidate-local com esse vetor, comparando R2 e R3 e verificando:
+- o SAMPLE prefixo permanece no ledger;
+- o COMMIT false permanece aplicado;
+- o SAMPLE sufixo permanece pendente;
+- o estado permanece IN_PROGRESS;
+- o cancelamento atual retorna LateInput e não altera o livro.
+
+Esse teste caracteriza o comportamento existente, não declara qual resultado é normativamente correto. A execução do CI para o novo HEAD deve ser registrada separadamente; o resultado anterior da PR #1333 não é transferido para este commit.
+
+### 14.5 Testes adicionais S10 propostos pelo Gemini
+
+O relatório propõe também:
+1. múltiplos marcos pendentes simultâneos em at_common == progress_common após recovery, com permutação de inserção;
+2. capture() imediatamente após mutação corrompida em memória, antes de FAILED.
+
+A evidência atual prova que ambas as permutações de descritor simultâneo são aceitas e que a fronteira de igualdade é válida. Não prova ainda, de forma discriminante, que a execução após recovery de múltiplos marcadores independentes é invariável à permutação de inserção. Também não foi localizado um teste dedicado exatamente ao momento “mutação corrompida em memória antes de FAILED”.
+
+Esses dois vetores ficam como lacunas de cobertura adversarial NOT RUN, não como violações normativas demonstradas. Não introduzir ordenação física ou requisito de canonicalização sem disposição formal.
+
+### 14.6 Estado consolidado do relatório Gemini
+
+- R4-001: permanece BLOCKER.
+- R4-010: assimetria reproduzida; disposição normativa pendente.
+- R4-011/S10: corrigido candidate-localmente no R3; restante de S8/S9/preflight aguarda disposição.
+- R4-012: limitação de escopo candidate-local documentada, não falha de snapshot integral.
+- W05: FUP-01 PARTIAL; benchmark limitado.
+- W03/W04: FUP-02 com limites e UNKNOWN mantidos.
+- W08: FUP-03 abstrato; sem integração física end-to-end.
+- W09: FUP-04 candidate-local; não máquina SMS completa.
+- W06/W07: UNKNOWN / BLOCKED.
+- PERF-01: benchmarks sintéticos não demonstram performance do runtime Rust.
+
+Nenhum item desta seção promove R4. A revisão do Gemini é uma fonte independente útil de perguntas, mas seu próprio relatório reconhece ausência de SHA e execução; não substitui a revisão formal final.
