@@ -6,9 +6,9 @@
 
 - **Repositório:** `leonardo201800478/SUN`
 - **Branch de referência:** `main`
-- **Baseline técnica atual em main:** `24154793dbc940c6be0c47b696f422e51e11e896`
-- **Complemento documental em revisão:** PR #1314, branch `docs/r4-011-s10-residual-audit`; inclui auditoria residual S10 e atualização deste pacote/revisão adversarial.
-- **SHA da auditoria S10:** `611a7b2c6ed70962911a7edb80b6de7e029e84e3` (documentação apenas; verificar HEAD da PR antes do parecer).
+- **HEAD de main para revisão:** `bcf5330e1e10a320883411edb05a62ee02a4292a` (após PRs #1314 e #1315).
+- **Auditoria residual S10:** integrada pela PR #1314, merge SHA `ea068848baa179088573cb5dd127d4deb0841211`.
+- **Sincronização dos documentos de entrada:** PR #1315, merge SHA `bcf5330e1e10a320883411edb05a62ee02a4292a`.
 - **Estado do gate:** R4 IN PROGRESS — NOT APPROVED
 - **R3:** READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED
 - **R5:** BLOCKED
@@ -18,7 +18,7 @@
 - **Modelo independente:** [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), testes e closeout R2
 - **Fechamento R3:** [R3_CLOSEOUT.md](R3_CLOSEOUT.md), matrizes W05/W03-W04/W08/W09, protótipos e CI #46217265563
 
-O revisor deve trabalhar sobre a baseline técnica indicada e também inspecionar o complemento documental da PR #1314. A baseline inclui a correção candidate-local R4-011 integrada pela PR #1303 e a sincronização documental pela PR #1304; o complemento registra a reprodução residual S10. Se `main` avançar antes do início, registrar o novo SHA e confirmar se o diff posterior altera objetos técnicos. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
+O revisor deve trabalhar sobre o HEAD exato de `main` indicado acima. Esse HEAD contém a baseline técnica, a caracterização S10 da PR #1306 e a auditoria documental integrada pela PR #1314, além da sincronização de README/ROADMAP pela PR #1315. A baseline inclui a correção parcial candidate-local R4-011 da PR #1303 e a sincronização documental anterior pela PR #1304. Se `main` avançar antes do início, registrar o novo SHA e confirmar se o diff posterior altera objetos técnicos. Não emitir aprovação para SHA diferente do efetivamente inspecionado.
 
 ## 2. Independência e método
 
