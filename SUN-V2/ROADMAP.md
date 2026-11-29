@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER, R4-010/P1 e R4-011/P1 permanecem abertos. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 foi corrigido no protótipo R3 pela PR #1303 (merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`), CI #11491 SUCCESS (410/410 R3 Linux/Windows), sujeito à revisão independente formal. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -288,8 +288,8 @@ Estado atual:
 - R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
 - R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
 - R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
-- R4-011/P1: fechar invariantes de estado/ledgers do TransactionBook antes de aceitar restore.
+- R4-011/P1: correção das invariantes de estado/ledgers do TransactionBook integrada no protótipo R3 pela PR #1303; revisão independente deve confirmar aderência a R1 e cobertura de restore.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** resolver/decidir R4-010 e R4-011 com casos discriminantes, obter revisão independente formal e então emitir closeout R4. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
+**Próxima ação:** obter revisão independente formal no SHA exato; decidir R4-010; submeter a correção R4-011 à validação do revisor e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
