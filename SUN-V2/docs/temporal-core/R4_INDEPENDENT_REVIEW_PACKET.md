@@ -111,7 +111,7 @@ R4 só pode ser fechado após a revisão independente formal, tratamento dos blo
 
 ## 6. Vetores de reprodução adversarial e resultados observados
 
-Os casos T1–T5 e S1–S7 foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows. S8–S9 permanecem vetores propostos, ainda NOT RUN. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
+Os casos T1–T5 e S1–S4/S5–S7 foram executados nos protótipos descartáveis R3 pela CI #11490/#11491 em Linux e Windows; S5–S7 são cobertos por um único teste COMPLETED combinado. S8–S9 permanecem vetores propostos, ainda NOT RUN. Os resultados são observações de implementação, não uma decisão normativa nem evidência física. O código R2 permaneceu imutável.
 
 ### 6.1 R4-010 — COMMIT, flag `irreversible` e cancelamento
 
@@ -138,8 +138,8 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 | S3 | `state=READY, ready_marker` apontando para marcador já concluído ou não sendo o próximo pendente | READY deve apontar para o próximo marco ainda não realizado. |
 | S4 | `state=FAILED, failure=None` | FAILED preserva diagnóstico de falha. |
 | S5 | `state=COMPLETED` com marcador pendente | COMPLETED exige todos os marcadores realizados. |
-| S6 | `state=COMPLETED` com `base_consumed < duration_base` | COMPLETED exige duração base integral. |
-| S7 | `state=COMPLETED` com TW automático ou externo abaixo do orçamento | COMPLETED exige ambos os orçamentos satisfeitos. |
+| S6 | **COBERTO JUNTO COM S5** — `base_consumed < duration_base` | COMPLETED exige duração base integral. |
+| S7 | **COBERTO JUNTO COM S5** — TW automático/externo abaixo do orçamento | COMPLETED exige ambos os orçamentos satisfeitos. |
 | S8 | **NOT RUN** — `state=CANCELLED` com `ready_marker` ou `wait_source` residual | Estado terminal não deve reter uma fronteira ativa/fonte de espera, se essa condição for normativa. |
 | S9 | **NOT RUN** — estado não terminal com `failure` residual | A semântica do diagnóstico após recuperação explícita deve ser definida; não presumir que o histórico de falha deva ser apagado. |
 
@@ -159,7 +159,7 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 - Interpretação normativa sobre COMMIT false e alcance da flag — UNKNOWN; permanece R4-010/P1 OPEN.
 
 **R4-011 — CI #11490/#11491:**
-- S1–S7 foram executados como testes negativos. Capture rejeita os estados incoerentes; restore rejeita payload canônico com SHA-256 recalculado e preserva o estado ativo — FACT de implementação/teste.
+- S1–S4 e S5–S7 (um único caso COMPLETED combinado) foram executados como testes negativos. Capture rejeita os estados incoerentes; restore rejeita payload canônico com SHA-256 recalculado e preserva o estado ativo — FACT de implementação/teste.
 - A correspondência exata de cada invariante com R1 §§7.2–7.4 e a ausência de falsos positivos permanecem sujeitas à revisão independente.
 
 **Reprodutibilidade:** CI #11490 SUCCESS no SHA `74773e797dc066c6eaaca11d78800aca7930c5d5`; CI #11491 SUCCESS no SHA `191581e1fd2d217112d509134d7a69bb7ea948bd`. PR #1303 integrou a correção no merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`; PR #1304 sincronizou a documentação no merge `d0281a1368b87ea3b603db1049908b7ad3355206`.
