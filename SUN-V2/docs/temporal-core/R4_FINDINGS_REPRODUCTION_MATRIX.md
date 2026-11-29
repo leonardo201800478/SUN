@@ -46,7 +46,21 @@ Inspeção de `verification/r2_reference/transaction_reference.py`, `benchmarks/
 
 A CI #46233738063 no SHA `325e12833d3575bb53746557e97de24a22942a92` executou R3 413/413 Linux e Windows e R2 independente 256/256. A CI #46235656852 no SHA `a6e8a30bce666c132b74c14226cafc861e1e7faa` executou R3 412/412 Linux e Windows e R2 256/256 em Linux e Windows. Os testes confirmam o comportamento atual, não que seja a única interpretação normativa possível.
 
-### 2.3 Disposição
+### 2.3 Discriminante adicional de COMMIT flag — OBSERVATION
+
+A PR [#1313](https://github.com/leonardo201800478/SUN/pull/1313) adicionou `test_commit_irreversible_flag_does_not_change_cancel_after_commit` ao harness P-A/R2. O teste executa COMMIT com `irreversible=False` e `True`, aplica o efeito e tenta cancelar. Nos dois casos, P-A e R2 retornam `LateInput`, preservam o livro e mantêm o ledger committed.
+
+CI #46281476530 SUCCESS no SHA `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`:
+- R3 descartável: 411/411 Linux e 411/411 Windows; o novo discriminante passou em ambos.
+- R2 independente: 256/256 Linux.
+- R2 Python Windows: 256/256.
+- Corpus canônico/replayável/W05 Linux/Windows equivalence: SUCCESS.
+- Rust quality/unit regression: SUCCESS.
+- Hardware/runtime, subsistemas SMS e frame pacing: SKIPPED.
+
+O teste fortalece a OBSERVATION de que a flag não altera a cancelabilidade após COMMIT aplicado. Ele não transforma a Opção A em FACT normativo. R1 §16.7.5 fala no primeiro efeito irreversível, mas não define o campo Python nem declara literalmente que todo COMMIT é intrinsecamente irreversível.
+
+### 2.4 Disposição
 
 **R4-010 permanece P1 / OPEN.**
 
