@@ -81,7 +81,7 @@ A auditoria de branches FUP-01..FUP-05 confirmou que os arquivos representativos
 | Fechamento R3 | `research/chronos-r3-follow-up` | #1289 | pacote documental integrado |
 | Auditoria R4 | `research/chronos-r4-adversarial-audit` | #1299 | revisão preliminar integrada |
 
-As PRs #1290–#1297, #1289 e #1299 estão merged. Os commits exclusivos que ainda aparecem ao comparar branches são consequência do histórico não linear/squash e da evolução posterior da `main`; não constituem automaticamente trabalho novo. A versão de `r3_transaction_core.py` na branch antiga de ResourceLedger, por exemplo, antecede a correção R4-011 e não deve substituir a versão atual.
+As PRs #1289, #1290–#1294, #1296–#1297 e #1299 estão merged. A PR #1295 permanece aberta e trata de documentação de funcionalidades cross-system, não da integração dos protótipos CHRONOS R3. Os commits exclusivos que ainda aparecem ao comparar branches são consequência do histórico não linear/squash e da evolução posterior da `main`; não constituem automaticamente trabalho novo. A versão de `r3_transaction_core.py` na branch antiga de ResourceLedger, por exemplo, antecede a correção R4-011 e não deve substituir a versão atual.
 
 **Conclusão operacional:** não fazer cherry-pick, merge ou cópia dessas branches. O trabalho paralelo já integrado está disponível na `main`; as branches são trilha histórica para auditoria. A continuidade permitida é adicionar casos discriminantes sem alterar protótipos concorrentes.
 
