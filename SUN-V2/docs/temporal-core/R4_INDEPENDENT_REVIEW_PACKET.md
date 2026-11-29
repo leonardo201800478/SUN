@@ -192,3 +192,43 @@ Construa um `TransactionBook` válido e derive variantes imutáveis com `datacla
 **Reprodutibilidade:** CI #11490 SUCCESS no SHA `74773e797dc066c6eaaca11d78800aca7930c5d5`; CI #11491 SUCCESS no SHA `191581e1fd2d217112d509134d7a69bb7ea948bd`. PR #1303 integrou a correção no merge `a637c0b6c7fb7af3be14b8155f845abdbb52421f`; PR #1304 sincronizou a documentação no merge `d0281a1368b87ea3b603db1049908b7ad3355206`.
 
 O parecer independente ainda deve registrar SHA efetivamente revisado, comandos/testes reproduzidos, resultados, mutações, limitações e classificação FACT/OBSERVATION/INFERENCE/UNKNOWN.
+
+
+---
+
+## Addendum — atualização após confronto do relatório Gemini (29/11/2026)
+
+### Relatório externo localizado
+
+O relatório original foi localizado na Library como “Pronto audite tudo.pdf” (13 páginas; 29/11/2026). Ele declara inspeção estática de SUN-main.zip, SHA exato UNKNOWN, último SHA conhecido e25c29727acf14fab4ffefa55fd18f8eb6140c23 e todos os testes/benchmarks NOT RUN.
+
+O relatório é uma fonte independente de perguntas e observações, mas não satisfaz sozinho R4-001: não identifica o SHA completo do conteúdo inspecionado e não possui execução dinâmica.
+
+A matriz completa de confronto está em R4_CORRECTION_AUDIT_2026-11-29.md, seção 14. O revisor deve reavaliar cada finding contra o conteúdo atual, não copiar o status do ZIP antigo.
+
+### Correções/evidências posteriores à fotografia Gemini
+
+- PR #1322: S10 corrigido no protótipo R3; a regressão histórica progress_common 2 -> 1 não deve ser tratada como ainda reproduzível no HEAD atual.
+- PR #1325: matriz de preflight global dos 13 mutadores; observação de implementação, não requisito R1 presumido.
+- PR #1326: atomicidade candidate-local nos caminhos negativos exercitados dos 13 mutadores.
+- PR #1328: round-trip parcial P-D/P-E reforçado.
+- PR #1333: caracterização COMMIT→SAMPLE, cancelamento pré-aplicação e vetor T-R4-010-DISC-01. A revisão deve verificar o SHA final e CI da última atualização.
+- PR #1334: capture/restore de resíduos S8 em P-D/P-E, CI #11591 SUCCESS.
+- PR #1335: vetores adicionais Gemini para capture de livro corrompido em IN_PROGRESS e observação de seleção de fronteira simultânea após recovery. A revisão deve verificar o SHA final e CI.
+
+### Correção de interpretação R4-010
+
+R1 §7.3 não declara literalmente que todo COMMIT é intrinsecamente irreversível. Define a barreira de cancelamento pelo primeiro efeito que o contrato da operação classifica como irreversível e especifica a condição para SAMPLE. Portanto, a assimetria R2/R3 é FACT, mas a classificação de violação normativa ainda exige disposição formal. Nenhuma alternativa A/B/C foi selecionada.
+
+### Fixação do candidato
+
+O HEAD de main verificado durante esta atualização é 90a631fe244e104adeeab3811b6bb36c3d2990ed. As PRs #1332, #1333, #1334 e #1335 estão em branches separadas e ainda não integradas. Não usar o SHA acima como candidato final se qualquer uma delas for integrada.
+
+Antes da revisão formal:
+1. resolver o HEAD de main depois da integração/rejeição das PRs documentais e de testes;
+2. registrar o SHA completo;
+3. comparar todos os arquivos do pacote e os diffs desde a baseline;
+4. executar/revalidar as suítes no SHA exato;
+5. solicitar parecer de revisor sem autoria do trabalho, com review formal vinculada ao SHA.
+
+O pacote permanece material de revisão. R4 NOT APPROVED; R5 BLOCKED.
