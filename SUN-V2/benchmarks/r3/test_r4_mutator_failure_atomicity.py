@@ -10,6 +10,7 @@ import unittest
 from fractions import Fraction
 
 from r3_transaction_core import (
+    IrreversibilityBoundary,
     MarkerKind,
     Transaction,
     TransactionBook,
@@ -292,11 +293,16 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         )
 
     def test_cancel_late_and_terminal_rejections_preserve_book(self):
-        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True)
+        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1))
+        boundary = IrreversibilityBoundary("commit-boundary", "commit", Fraction(2))
         committed = Transaction(
-            make_spec("committed", markers=(marker,)),
+            make_spec("committed", markers=(marker,)) .__class__(**{
+                **make_spec("committed", markers=(marker,)).__dict__,
+                "irreversibility_boundaries": (boundary,),
+            }),
             state=TxState.IN_PROGRESS,
             committed=("commit",),
+            applied_irreversibility_boundaries=(("commit-boundary", Fraction(2)),),
         )
         book = TransactionBook((committed,))
         assert_rejected_unchanged(
