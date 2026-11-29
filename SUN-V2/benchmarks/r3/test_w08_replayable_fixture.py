@@ -86,12 +86,12 @@ def _spec_data(spec):
         "duration_base": spec.duration_base,
         "automatic_tws": spec.automatic_tws,
         "external_tws": spec.external_tws,
+        "irreversibility_boundaries": list(spec.irreversibility_boundaries),
         "markers": [
             {
                 "identity": item.identity,
                 "kind": item.kind.value,
                 "at_common": item.at_common,
-                "irreversible": item.irreversible,
             }
             for item in spec.markers
         ],
