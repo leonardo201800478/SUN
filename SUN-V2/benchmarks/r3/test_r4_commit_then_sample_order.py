@@ -20,6 +20,7 @@ from transaction_reference import (  # noqa: E402
     MarkerKind as R2MarkerKind,
     TransactionBook as R2TransactionBook,
     TransactionSpec as R2TransactionSpec,
+    cancel as r2_cancel,
     commit_effect as r2_commit_effect,
     complete as r2_complete,
     reach_next_marker as r2_reach_next_marker,
@@ -32,6 +33,7 @@ from r3_transaction_core import (  # noqa: E402
     TransactionBook as R3TransactionBook,
     TxMarker,
     TxSpec,
+    cancel as r3_cancel,
     commit_effect as r3_commit_effect,
     complete as r3_complete,
     reach_next_marker as r3_reach_next_marker,
@@ -174,3 +176,74 @@ class CommitThenSampleOrderTests(unittest.TestCase):
         self.assertEqual(completed.transaction.state.value, "Completed")
         self.assertEqual(completed.transaction.committed, ("commit",))
         self.assertEqual(completed.transaction.sampled, (("sample", "0xA5"),))
+
+    def test_current_models_allow_cancel_before_commit_application_for_both_flags(self):
+        """Characterize current behavior only; this does not decide R4-010 semantics."""
+        for irreversible in (False, True):
+            identity = f"tx-cancel-before-commit-{irreversible}"
+            r2_spec = R2TransactionSpec(
+                identity=identity,
+                generation=0,
+                origin="cpu",
+                destination="vdp",
+                operation="write",
+                profile="SMS-NTSC",
+                payload="pending-commit",
+                admitted_at=Fraction(0),
+                start_at=Fraction(0),
+                duration_base=Fraction(0),
+                automatic_tws=0,
+                external_tws=0,
+                markers=(
+                    R2Marker(
+                        "commit", R2MarkerKind.COMMIT, Fraction(1), irreversible
+                    ),
+                ),
+            )
+            r3_spec = TxSpec(
+                identity=identity,
+                generation=0,
+                origin="cpu",
+                destination="vdp",
+                operation="write",
+                profile="SMS-NTSC",
+                payload="pending-commit",
+                admitted_at=Fraction(0),
+                start_at=Fraction(0),
+                duration_base=Fraction(0),
+                automatic_tws=0,
+                external_tws=0,
+                markers=(
+                    TxMarker("commit", R3MarkerKind.COMMIT, Fraction(1), irreversible),
+                ),
+            )
+            r2_book = R2TransactionBook()
+            r3_book = R3TransactionBook()
+
+            def apply_pair(r2_operation, r3_operation, *args):
+                nonlocal r2_book, r3_book
+                r2_result = r2_operation(r2_book, *args)
+                r3_result = r3_operation(r3_book, *args)
+                self.assertEqual(r2_result.code.value, r3_result.code.value)
+                self.assertEqual(
+                    canonical_book(r2_result.book), canonical_book(r3_result.book)
+                )
+                self.assertEqual(
+                    canonical_transaction(r2_result.transaction),
+                    canonical_transaction(r3_result.transaction),
+                )
+                r2_book = r2_result.book
+                r3_book = r3_result.book
+                return r2_result
+
+            admitted = apply_pair(r2_submit, r3_submit, r2_spec, r3_spec)
+            self.assertEqual(admitted.code.value, "Ok")
+            apply_pair(r2_start, r3_start, identity)
+            apply_pair(r2_reach_next_marker, r3_reach_next_marker, identity, Fraction(1))
+            cancelled = apply_pair(r2_cancel, r3_cancel, identity)
+
+            self.assertEqual(cancelled.code.value, "Ok")
+            self.assertEqual(cancelled.transaction.state.value, "Cancelled")
+            self.assertEqual(cancelled.transaction.committed, ())
+            self.assertIsNone(cancelled.transaction.ready_marker)
+
