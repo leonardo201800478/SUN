@@ -577,12 +577,12 @@ def complete(book: TransactionBook, identity: str) -> TxResult:
 
 def cancel(book: TransactionBook, identity: str) -> TxResult:
     """Cancel the pending suffix unless an explicit irreversibility boundary was applied."""
-    invalid = _validate_book(book)
-    if invalid is not None:
-        return _result(TxCode.INVARIANT_VIOLATION, book, detail=f"invalid transaction book: {invalid}")
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_book(TransactionBook((tx,)))
+    if invalid is not None:
+        return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail=f"invalid transaction record: {invalid}")
     if tx.applied_irreversibility_boundaries:
         return _result(TxCode.LATE_INPUT, book, tx, detail="irreversibility boundary already applied")
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
