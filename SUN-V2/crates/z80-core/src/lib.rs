@@ -89,6 +89,7 @@ pub enum Z80Error {
     UnexpectedInput,
     MissingWaitSample,
     MissingOpcodeSample,
+    MissingMemorySample,
     WrongTransactionId { expected: u64, received: u64 },
     WaitCounterOverflow,
     UnsupportedOpcode { opcode: u8, address: u16 },
@@ -405,7 +406,7 @@ impl Z80 {
                 if input.wait_asserted.is_some() || input.opcode_sample.is_some() {
                     return Err(Z80Error::UnexpectedInput);
                 }
-                let sample = input.memory_sample.ok_or(Z80Error::MissingOpcodeSample)?;
+                let sample = input.memory_sample.ok_or(Z80Error::MissingMemorySample)?;
                 if sample.transaction_id != read.transaction_id {
                     return Err(Z80Error::WrongTransactionId {
                         expected: read.transaction_id,
@@ -691,6 +692,37 @@ mod tests {
         let restored = Z80::restore(cpu.snapshot()).unwrap();
         assert_eq!(restored.snapshot(), cpu.snapshot());
         restored.next_action().unwrap();
+    }
+
+    #[test]
+    fn memory_read_sample_is_required_and_identity_checked_atomically() {
+        let mut cpu = Z80::new(Z80Registers { pc: 0x4000, ..Z80Registers::default() });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(t1) = cpu.next_action().unwrap() else { panic!("expected T1"); };
+        let read_id = t1.transaction_id;
+        cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_memory_read_tstate(wait(false)).unwrap();
+
+        let before = cpu.snapshot();
+        assert_eq!(
+            cpu.complete_memory_read_tstate(Z80TStateInput::default()),
+            Err(Z80Error::MissingMemorySample)
+        );
+        assert_eq!(cpu.snapshot(), before);
+        assert_eq!(
+            cpu.complete_memory_read_tstate(memory(read_id + 1, 0x55)),
+            Err(Z80Error::WrongTransactionId { expected: read_id, received: read_id + 1 })
+        );
+        assert_eq!(cpu.snapshot(), before);
+
+        cpu.complete_memory_read_tstate(memory(read_id, 0x55)).unwrap();
+        assert_eq!(cpu.registers().a, 0x55);
+        assert_eq!(cpu.registers().pc, 0x4002);
     }
 
     #[test]
