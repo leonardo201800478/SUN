@@ -11,10 +11,17 @@ pub struct MachineTime(u128);
 
 impl MachineTime {
     pub const ZERO: Self = Self(0);
-    pub const fn from_ticks(ticks: u128) -> Self { Self(ticks) }
-    pub const fn ticks(self) -> u128 { self.0 }
+    pub const fn from_ticks(ticks: u128) -> Self {
+        Self(ticks)
+    }
+    pub const fn ticks(self) -> u128 {
+        self.0
+    }
     pub const fn checked_add(self, ticks: u128) -> Option<Self> {
-        match self.0.checked_add(ticks) { Some(v) => Some(Self(v)), None => None }
+        match self.0.checked_add(ticks) {
+            Some(v) => Some(Self(v)),
+            None => None,
+        }
     }
     pub const fn checked_duration_since(self, earlier: Self) -> Option<u128> {
         self.0.checked_sub(earlier.0)
@@ -30,13 +37,29 @@ pub struct RationalInstant {
 
 impl RationalInstant {
     fn new(whole: MachineTime, numerator: u64, denominator: u64) -> Self {
-        if numerator == 0 { return Self { whole, numerator: 0, denominator: 1 }; }
+        if numerator == 0 {
+            return Self {
+                whole,
+                numerator: 0,
+                denominator: 1,
+            };
+        }
         let gcd = gcd_u64(numerator, denominator);
-        Self { whole, numerator: numerator / gcd, denominator: denominator / gcd }
+        Self {
+            whole,
+            numerator: numerator / gcd,
+            denominator: denominator / gcd,
+        }
     }
-    pub const fn whole_ticks(self) -> MachineTime { self.whole }
-    pub const fn fractional_numerator(self) -> u64 { self.numerator }
-    pub const fn fractional_denominator(self) -> u64 { self.denominator }
+    pub const fn whole_ticks(self) -> MachineTime {
+        self.whole
+    }
+    pub const fn fractional_numerator(self) -> u64 {
+        self.numerator
+    }
+    pub const fn fractional_denominator(self) -> u64 {
+        self.denominator
+    }
 }
 
 impl Ord for RationalInstant {
@@ -48,27 +71,47 @@ impl Ord for RationalInstant {
     }
 }
 impl PartialOrd for RationalInstant {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 const fn gcd_u64(mut a: u64, mut b: u64) -> u64 {
-    while b != 0 { let r = a % b; a = b; b = r; }
+    while b != 0 {
+        let r = a % b;
+        a = b;
+        b = r;
+    }
     a
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ClockRatio { numerator: u64, denominator: u64 }
+pub struct ClockRatio {
+    numerator: u64,
+    denominator: u64,
+}
 
 impl ClockRatio {
     /// Construct a positive reduced ratio: local cycles per common master tick.
     pub const fn new(numerator: u64, denominator: u64) -> Result<Self, ClockError> {
-        if numerator == 0 { return Err(ClockError::ZeroClockNumerator); }
-        if denominator == 0 { return Err(ClockError::ZeroClockDenominator); }
+        if numerator == 0 {
+            return Err(ClockError::ZeroClockNumerator);
+        }
+        if denominator == 0 {
+            return Err(ClockError::ZeroClockDenominator);
+        }
         let gcd = gcd_u64(numerator, denominator);
-        Ok(Self { numerator: numerator / gcd, denominator: denominator / gcd })
+        Ok(Self {
+            numerator: numerator / gcd,
+            denominator: denominator / gcd,
+        })
     }
-    pub const fn numerator(self) -> u64 { self.numerator }
-    pub const fn denominator(self) -> u64 { self.denominator }
+    pub const fn numerator(self) -> u64 {
+        self.numerator
+    }
+    pub const fn denominator(self) -> u64 {
+        self.denominator
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,6 +144,7 @@ impl std::error::Error for ClockError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockDomainSnapshot {
+    pub ratio: ClockRatio,
     pub time: MachineTime,
     pub total_cycles: u128,
     pub phase: u128,
@@ -117,8 +161,12 @@ pub struct ClockDomainAdvance {
     next: ClockDomainSnapshot,
 }
 impl ClockDomainAdvance {
-    pub const fn elapsed_cycles(self) -> u128 { self.elapsed_cycles }
-    pub const fn snapshot(self) -> ClockDomainSnapshot { self.next }
+    pub const fn elapsed_cycles(self) -> u128 {
+        self.elapsed_cycles
+    }
+    pub const fn snapshot(self) -> ClockDomainSnapshot {
+        self.next
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,30 +178,51 @@ pub struct ClockDomain {
 impl ClockDomain {
     /// Start a domain at a profile timestamp with zero cycles and phase.
     pub const fn new(ratio: ClockRatio, start: MachineTime) -> Self {
-        Self { ratio, state: ClockDomainSnapshot {
-            time: start, total_cycles: 0, phase: 0,
-            registration_start: start, initial_phase: 0,
-        }}
+        Self {
+            ratio,
+            state: ClockDomainSnapshot {
+                ratio,
+                time: start,
+                total_cycles: 0,
+                phase: 0,
+                registration_start: start,
+                initial_phase: 0,
+            },
+        }
     }
 
     /// Start a domain with an explicit rational remainder.
     pub const fn with_phase(
-        ratio: ClockRatio, start: MachineTime, phase: u128,
+        ratio: ClockRatio,
+        start: MachineTime,
+        phase: u128,
     ) -> Result<Self, ClockError> {
-        if phase >= ratio.denominator as u128 { return Err(ClockError::PhaseOutOfRange); }
-        Ok(Self { ratio, state: ClockDomainSnapshot {
-            time: start, total_cycles: 0, phase,
-            registration_start: start, initial_phase: phase,
-        }})
+        if phase >= ratio.denominator as u128 {
+            return Err(ClockError::PhaseOutOfRange);
+        }
+        Ok(Self {
+            ratio,
+            state: ClockDomainSnapshot {
+                ratio,
+                time: start,
+                total_cycles: 0,
+                phase,
+                registration_start: start,
+                initial_phase: phase,
+            },
+        })
     }
 
     /// Restore only if counters and remainder match the complete exact history.
-    pub fn restore(ratio: ClockRatio, state: ClockDomainSnapshot) -> Result<Self, ClockError> {
+    pub fn restore(state: ClockDomainSnapshot) -> Result<Self, ClockError> {
+        let ratio = state.ratio;
         let den = u128::from(ratio.denominator);
         if state.phase >= den || state.initial_phase >= den {
             return Err(ClockError::PhaseOutOfRange);
         }
-        let elapsed = state.time.checked_duration_since(state.registration_start)
+        let elapsed = state
+            .time
+            .checked_duration_since(state.registration_start)
             .ok_or(ClockError::InvalidClockHistory)?;
         let (cycles, phase) = convert_elapsed(elapsed, ratio, state.initial_phase)?;
         if cycles != state.total_cycles || phase != state.phase {
@@ -162,24 +231,46 @@ impl ClockDomain {
         Ok(Self { ratio, state })
     }
 
-    pub const fn ratio(&self) -> ClockRatio { self.ratio }
-    pub const fn current_time(&self) -> MachineTime { self.state.time }
-    pub const fn total_cycles(&self) -> u128 { self.state.total_cycles }
-    pub const fn phase(&self) -> u128 { self.state.phase }
-    pub const fn snapshot(&self) -> ClockDomainSnapshot { self.state }
+    pub const fn ratio(&self) -> ClockRatio {
+        self.ratio
+    }
+    pub const fn current_time(&self) -> MachineTime {
+        self.state.time
+    }
+    pub const fn total_cycles(&self) -> u128 {
+        self.state.total_cycles
+    }
+    pub const fn phase(&self) -> u128 {
+        self.state.phase
+    }
+    pub const fn snapshot(&self) -> ClockDomainSnapshot {
+        self.state
+    }
 
     /// Prepare an exact advance without mutating this domain.
-    pub fn preview_advance_to(&self, target: MachineTime) -> Result<ClockDomainAdvance, ClockError> {
-        let elapsed = target.checked_duration_since(self.state.time)
+    pub fn preview_advance_to(
+        &self,
+        target: MachineTime,
+    ) -> Result<ClockDomainAdvance, ClockError> {
+        let elapsed = target
+            .checked_duration_since(self.state.time)
             .ok_or(ClockError::TimeWentBackwards)?;
         let (delta_cycles, phase) = convert_elapsed(elapsed, self.ratio, self.state.phase)?;
-        let total_cycles = self.state.total_cycles.checked_add(delta_cycles)
+        let total_cycles = self
+            .state
+            .total_cycles
+            .checked_add(delta_cycles)
             .ok_or(ClockError::ArithmeticOverflow)?;
         Ok(ClockDomainAdvance {
             source_ratio: self.ratio,
             source: self.state,
             elapsed_cycles: delta_cycles,
-            next: ClockDomainSnapshot { time: target, total_cycles, phase, ..self.state },
+            next: ClockDomainSnapshot {
+                time: target,
+                total_cycles,
+                phase,
+                ..self.state
+            },
         })
     }
 
@@ -200,49 +291,71 @@ impl ClockDomain {
 
     /// Exact common-time coordinate of a future local edge; never rounds to a tick.
     pub fn edge_time_after(&self, index: u128) -> Result<RationalInstant, ClockError> {
-        if index == 0 { return Err(ClockError::ZeroEdgeIndex); }
+        if index == 0 {
+            return Err(ClockError::ZeroEdgeIndex);
+        }
         let n = u128::from(self.ratio.numerator);
         let d = u128::from(self.ratio.denominator);
         let q = index / n;
         let r = index % n;
         let scaled = r.checked_mul(d).ok_or(ClockError::ArithmeticOverflow)?;
-        let base = q.checked_mul(d)
+        let base = q
+            .checked_mul(d)
             .and_then(|v| v.checked_add(scaled / n))
             .ok_or(ClockError::ArithmeticOverflow)?;
         let rem = scaled % n;
         let (whole_offset, fractional) = if rem >= self.state.phase {
             (base, rem - self.state.phase)
         } else {
-            (base.checked_sub(1).ok_or(ClockError::ArithmeticOverflow)?,
-             n + rem - self.state.phase)
+            (
+                base.checked_sub(1).ok_or(ClockError::ArithmeticOverflow)?,
+                n + rem - self.state.phase,
+            )
         };
-        let whole = self.state.time.checked_add(whole_offset)
+        let whole = self
+            .state
+            .time
+            .checked_add(whole_offset)
             .ok_or(ClockError::ArithmeticOverflow)?;
         let fractional = u64::try_from(fractional).map_err(|_| ClockError::ArithmeticOverflow)?;
-        Ok(RationalInstant::new(whole, fractional, self.ratio.numerator))
+        Ok(RationalInstant::new(
+            whole,
+            fractional,
+            self.ratio.numerator,
+        ))
     }
 }
 
 /// Convert elapsed common ticks into local cycles, preserving the exact remainder.
 fn convert_elapsed(
-    elapsed: u128, ratio: ClockRatio, phase: u128,
+    elapsed: u128,
+    ratio: ClockRatio,
+    phase: u128,
 ) -> Result<(u128, u128), ClockError> {
     let den = u128::from(ratio.denominator);
-    if phase >= den { return Err(ClockError::PhaseOutOfRange); }
+    if phase >= den {
+        return Err(ClockError::PhaseOutOfRange);
+    }
     let num = u128::from(ratio.numerator);
     let q = elapsed / den;
     let r = elapsed % den;
-    let tail = r.checked_mul(num).and_then(|v| v.checked_add(phase))
+    let tail = r
+        .checked_mul(num)
+        .and_then(|v| v.checked_add(phase))
         .ok_or(ClockError::ArithmeticOverflow)?;
     let whole = q.checked_mul(num).ok_or(ClockError::ArithmeticOverflow)?;
-    let cycles = whole.checked_add(tail / den).ok_or(ClockError::ArithmeticOverflow)?;
+    let cycles = whole
+        .checked_add(tail / den)
+        .ok_or(ClockError::ArithmeticOverflow)?;
     Ok((cycles, tail % den))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn ratio(n: u64, d: u64) -> ClockRatio { ClockRatio::new(n, d).unwrap() }
+    fn ratio(n: u64, d: u64) -> ClockRatio {
+        ClockRatio::new(n, d).unwrap()
+    }
 
     #[test]
     fn ratio_is_reduced_and_zero_components_are_rejected() {
@@ -286,12 +399,40 @@ mod tests {
         let a = fast.edge_time_after(1).unwrap();
         let b = fast.edge_time_after(2).unwrap();
         let c = fast.edge_time_after(3).unwrap();
-        assert_eq!((a.whole_ticks().ticks(), a.fractional_numerator(), a.fractional_denominator()), (0, 2, 3));
-        assert_eq!((b.whole_ticks().ticks(), b.fractional_numerator(), b.fractional_denominator()), (1, 1, 3));
-        assert_eq!((c.whole_ticks().ticks(), c.fractional_numerator(), c.fractional_denominator()), (2, 0, 1));
+        assert_eq!(
+            (
+                a.whole_ticks().ticks(),
+                a.fractional_numerator(),
+                a.fractional_denominator()
+            ),
+            (0, 2, 3)
+        );
+        assert_eq!(
+            (
+                b.whole_ticks().ticks(),
+                b.fractional_numerator(),
+                b.fractional_denominator()
+            ),
+            (1, 1, 3)
+        );
+        assert_eq!(
+            (
+                c.whole_ticks().ticks(),
+                c.fractional_numerator(),
+                c.fractional_denominator()
+            ),
+            (2, 0, 1)
+        );
         let slow = ClockDomain::new(ratio(2, 3), MachineTime::ZERO);
         let edge = slow.edge_time_after(1).unwrap();
-        assert_eq!((edge.whole_ticks().ticks(), edge.fractional_numerator(), edge.fractional_denominator()), (1, 1, 2));
+        assert_eq!(
+            (
+                edge.whole_ticks().ticks(),
+                edge.fractional_numerator(),
+                edge.fractional_denominator()
+            ),
+            (1, 1, 2)
+        );
         assert!(a < edge);
         assert!(fast.edge_time_after(3).unwrap() < slow.edge_time_after(2).unwrap());
     }
@@ -301,47 +442,73 @@ mod tests {
         let mut domain = ClockDomain::with_phase(ratio(2, 3), MachineTime::ZERO, 1).unwrap();
         assert_eq!(domain.edge_time_after(1).unwrap().whole_ticks().ticks(), 1);
         assert_eq!(domain.advance_to(MachineTime::from_ticks(1)), Ok(1));
-        assert_eq!(ClockDomain::with_phase(ratio(2, 3), MachineTime::ZERO, 3),
-            Err(ClockError::PhaseOutOfRange));
+        assert_eq!(
+            ClockDomain::with_phase(ratio(2, 3), MachineTime::ZERO, 3),
+            Err(ClockError::PhaseOutOfRange)
+        );
     }
 
     #[test]
     fn preview_is_non_mutating_and_stale_commit_is_rejected() {
         let mut domain = ClockDomain::new(ratio(1, 1), MachineTime::ZERO);
-        let preview = domain.preview_advance_to(MachineTime::from_ticks(10)).unwrap();
+        let preview = domain
+            .preview_advance_to(MachineTime::from_ticks(10))
+            .unwrap();
         assert_eq!(domain.total_cycles(), 0);
         domain.advance_to(MachineTime::from_ticks(5)).unwrap();
-        assert_eq!(domain.commit_advance(preview), Err(ClockError::StalePreview));
+        assert_eq!(
+            domain.commit_advance(preview),
+            Err(ClockError::StalePreview)
+        );
     }
 
     #[test]
     fn backward_advance_is_rejected_atomically() {
         let mut domain = ClockDomain::new(ratio(1, 1), MachineTime::from_ticks(8));
         let before = domain.snapshot();
-        assert_eq!(domain.advance_to(MachineTime::from_ticks(7)), Err(ClockError::TimeWentBackwards));
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(7)),
+            Err(ClockError::TimeWentBackwards)
+        );
         assert_eq!(domain.snapshot(), before);
     }
 
     #[test]
     fn restore_validates_conversion_history() {
-        let mut domain = ClockDomain::with_phase(ratio(5, 7), MachineTime::from_ticks(11), 2).unwrap();
+        let mut domain =
+            ClockDomain::with_phase(ratio(5, 7), MachineTime::from_ticks(11), 2).unwrap();
         domain.advance_to(MachineTime::from_ticks(101)).unwrap();
         let state = domain.snapshot();
-        assert_eq!(ClockDomain::restore(ratio(5, 7), state).unwrap().snapshot(), state);
+        assert_eq!(ClockDomain::restore(state).unwrap().snapshot(), state);
         let mut invalid = state;
         invalid.total_cycles += 1;
-        assert_eq!(ClockDomain::restore(ratio(5, 7), invalid), Err(ClockError::InvalidClockHistory));
+        assert_eq!(
+            ClockDomain::restore(invalid),
+            Err(ClockError::InvalidClockHistory)
+        );
+
+        let mut wrong_ratio = state;
+        wrong_ratio.ratio = ratio(7, 11);
+        assert_eq!(
+            ClockDomain::restore(wrong_ratio),
+            Err(ClockError::InvalidClockHistory)
+        );
     }
 
     #[test]
     fn overflow_and_zero_edge_are_explicit_and_atomic() {
         let mut domain = ClockDomain::new(ratio(2, 1), MachineTime::ZERO);
         let before = domain.snapshot();
-        assert_eq!(domain.advance_to(MachineTime::from_ticks(u128::MAX)),
-            Err(ClockError::ArithmeticOverflow));
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(u128::MAX)),
+            Err(ClockError::ArithmeticOverflow)
+        );
         assert_eq!(domain.snapshot(), before);
         assert_eq!(domain.edge_time_after(0), Err(ClockError::ZeroEdgeIndex));
         let huge = ClockDomain::new(ratio(1, u64::MAX), MachineTime::ZERO);
-        assert_eq!(huge.edge_time_after(u128::MAX), Err(ClockError::ArithmeticOverflow));
+        assert_eq!(
+            huge.edge_time_after(u128::MAX),
+            Err(ClockError::ArithmeticOverflow)
+        );
     }
 }
