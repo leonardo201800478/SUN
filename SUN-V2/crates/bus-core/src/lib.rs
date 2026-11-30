@@ -32,23 +32,43 @@ pub enum BusBoundary {
     MemoryReadT3,
     MemoryWriteWrDeassert,
     IoReadT3Inference,
-    IoWritePeripheralEdge,
     InterruptSampleInstructionEnd,
-    InterruptAckVectorCapture,
     DeviceSpecific(u16),
     Unresolved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceClass {
+    Fact,
+    Inference,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SamplePlan {
     pub marker_id: u8,
     pub boundary: BusBoundary,
+    pub evidence: EvidenceClass,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommitPlan {
     pub marker_id: u8,
     pub boundary: BusBoundary,
+    pub evidence: EvidenceClass,
+}
+
+fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bool {
+    match boundary {
+        BusBoundary::M1OpcodeT3
+        | BusBoundary::MemoryWriteWrDeassert
+        | BusBoundary::InterruptSampleInstructionEnd => evidence == EvidenceClass::Fact,
+        BusBoundary::MemoryReadT3 | BusBoundary::IoReadT3Inference => {
+            evidence == EvidenceClass::Inference
+        }
+        BusBoundary::DeviceSpecific(_) => evidence != EvidenceClass::Unknown,
+        BusBoundary::Unresolved => false,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +104,7 @@ impl TransactionDescriptor {
 
         let mut samples = [None; MAX_MARKERS];
         for (index, plan) in sample_plans.iter().copied().enumerate() {
-            if plan.boundary == BusBoundary::Unresolved
+            if !boundary_evidence_valid(plan.boundary, plan.evidence)
                 || sample_plans[..index]
                     .iter()
                     .any(|previous| previous.marker_id == plan.marker_id)
@@ -96,7 +116,7 @@ impl TransactionDescriptor {
 
         let mut commits = [None; MAX_MARKERS];
         for (index, plan) in commit_plans.iter().copied().enumerate() {
-            if plan.boundary == BusBoundary::Unresolved
+            if !boundary_evidence_valid(plan.boundary, plan.evidence)
                 || commit_plans[..index]
                     .iter()
                     .any(|previous| previous.marker_id == plan.marker_id)
@@ -128,6 +148,7 @@ impl TransactionDescriptor {
             &[SamplePlan {
                 marker_id: 0,
                 boundary: BusBoundary::M1OpcodeT3,
+                evidence: EvidenceClass::Fact,
             }],
             &[],
             false,
@@ -143,6 +164,7 @@ impl TransactionDescriptor {
             &[SamplePlan {
                 marker_id: 0,
                 boundary: BusBoundary::MemoryReadT3,
+                evidence: EvidenceClass::Inference,
             }],
             &[],
             false,
@@ -163,6 +185,7 @@ impl TransactionDescriptor {
             &[CommitPlan {
                 marker_id: 0,
                 boundary: BusBoundary::MemoryWriteWrDeassert,
+                evidence: EvidenceClass::Fact,
             }],
             false,
         )
@@ -228,7 +251,7 @@ impl TransactionDescriptor {
                 let Some(plan) = self.sample_plans[index] else {
                     return false;
                 };
-                if plan.boundary == BusBoundary::Unresolved
+                if !boundary_evidence_valid(plan.boundary, plan.evidence)
                     || self.sample_plans[..index]
                         .iter()
                         .flatten()
@@ -244,7 +267,7 @@ impl TransactionDescriptor {
                 let Some(plan) = self.commit_plans[index] else {
                     return false;
                 };
-                if plan.boundary == BusBoundary::Unresolved
+                if !boundary_evidence_valid(plan.boundary, plan.evidence)
                     || self.commit_plans[..index]
                         .iter()
                         .flatten()
@@ -358,6 +381,7 @@ pub enum TransactionError {
     SnapshotIncompatible,
 }
 
+#[derive(Debug)]
 pub enum CommitError<E> {
     Transaction(TransactionError),
     Effect(E),
@@ -421,6 +445,7 @@ impl PendingBusTransaction {
         match self.state {
             TransactionState::Created => {
                 self.state = TransactionState::InProgress;
+                self.refresh_state();
                 Ok(())
             }
             TransactionState::InProgress
@@ -739,6 +764,8 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         if last.sample_id.checked_add(1) != Some(snapshot.wait.sample_count)
             || last.asserted != snapshot.wait.asserted
             || last.source == WaitSource::AutomaticTw
+            || (last.sample_id == 0 && last.boundary != WaitBoundary::T2Falling)
+            || (last.sample_id > 0 && last.boundary != WaitBoundary::TwFalling)
         {
             return false;
         }
@@ -797,9 +824,9 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusBoundary, BusOperation, CommitError, CommitPlan, PendingBusTransaction, SamplePlan,
-        TransactionDescriptor, TransactionError, TransactionKey, TransactionState, WaitBoundary,
-        WaitSource,
+        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass,
+        PendingBusTransaction, SamplePlan, TransactionDescriptor, TransactionError,
+        TransactionKey, TransactionState, WaitBoundary, WaitSource,
     };
     use std::cell::Cell;
 
@@ -1025,6 +1052,7 @@ mod tests {
             &[SamplePlan {
                 marker_id: 0,
                 boundary: BusBoundary::Unresolved,
+                evidence: EvidenceClass::Unknown,
             }],
             &[],
             false,
@@ -1040,10 +1068,12 @@ mod tests {
                 SamplePlan {
                     marker_id: 0,
                     boundary: BusBoundary::MemoryReadT3,
+                    evidence: EvidenceClass::Inference,
                 },
                 SamplePlan {
                     marker_id: 0,
                     boundary: BusBoundary::DeviceSpecific(1),
+                    evidence: EvidenceClass::Fact,
                 },
             ],
             &[],
@@ -1078,6 +1108,7 @@ mod tests {
             &[CommitPlan {
                 marker_id: 3,
                 boundary: BusBoundary::MemoryWriteWrDeassert,
+                evidence: EvidenceClass::Fact,
             }],
             false,
         )
