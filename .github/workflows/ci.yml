@@ -93,6 +93,7 @@ jobs:
             rust:
               - 'native/**/*.rs'
               - 'rust/**/*.rs'
+              - 'SUN-V2/crates/**/*.rs'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - '.cargo/**'
@@ -251,6 +252,12 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy workspace
         run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
+      - name: Format isolated SUN V2 workspace
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+      - name: Clippy isolated SUN V2 workspace
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
+      - name: Test isolated SUN V2 workspace
+        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
       - name: Workspace unit and integration tests
         run: cargo test --release --workspace --locked
       - name: Compile LLVM ThinLTO candidate profile
