@@ -46,6 +46,14 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
 - CHRONOS: proposta de híbrido mínimo com avanço limitado, sincronização sob demanda e agenda seletiva de deadlines autônomos. A proposta não é aprovação de implementação.
 
+## Escopo de plataformas e controles
+
+O objetivo de produto do SUN é chegar ao **Sega 32X**, contemplando SMS, SG-1000, Game Gear, Mega Drive/Genesis, Sega CD e 32X. **Saturn não integra o escopo comprometido**; poderá ser avaliado somente ao final do projeto, se os resultados justificarem.
+
+Na primeira etapa de modelagem, a baseline V1 será consultada para acelerar o entendimento e a cobertura de **SMS, SG-1000 e Game Gear**, sem dependência de runtime, cópia automática ou transferência cega de decisões. SMS permanece a prioridade de estabilização; SG-1000 e GG serão generalizações subsequentes, respeitando os gates e as evidências de cada perfil. Mega Drive, Sega CD e 32X são fases previstas do projeto, não plataformas descartadas.
+
+A camada de entrada/host deverá considerar controles digitais e analógicos, rumble/haptics, giroscópio e acelerômetro, além de detecção de capacidades, USB/Bluetooth, hot-plug, perfis e remapeamento. Esses recursos são capacidades de dispositivos/host: não devem ser simulados como hardware de um console quando o hardware original não os possui. A amostragem de entrada deverá produzir registros determinísticos, com timestamps e reprodução verificável; nenhum dispositivo de entrada, efeito háptico ou sensor poderá comandar o tempo virtual.
+
 ## Roadmap e decisões
 
 - [Roadmap SUN V2](ROADMAP.md) — fases, prioridades, primeira fatia vertical mínima, critérios de validação e política de uso da V1.
