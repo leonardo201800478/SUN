@@ -1,7 +1,8 @@
 # CHRONOS R4 — matriz de reprodução e disposição dos findings
 
-**Data:** 29/11/2026
-**Baseline main consultada:** `24154793dbc940c6be0c47b696f422e51e11e896`
+**Data:** 30/11/2026
+**Base main do candidato:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`
+**HEAD do candidato antes desta atualização documental/teste:** `a17f56645293ef20867f38876c9f476696c369a0`
 **Gate:** R4 IN PROGRESS — NOT APPROVED
 **R5:** BLOCKED — NO CANDIDATE SELECTED
 
@@ -11,10 +12,10 @@
 
 | Finding | Severidade | Evidência atual | Disposição |
 |---|---:|---|---|
-| R4-001 — governança/revisão independente | BLOCKER | Três pareceres de IA; nenhum review formal independente APPROVED | OPEN — exige decisão explícita do responsável |
-| R4-010 — COMMIT/irreversibilidade | P1 | R1 §7.3, R2/P-A/R3 e testes discriminantes | OPEN — Opção A é INFERENCE candidata, não decisão |
-| R4-011 — invariantes TransactionBook | P1 | Correção-base #1303; S8/S9 testados; S10 em caracterização | OPEN — S10 pode revelar regressão temporal após restore |
-| R4-012 — canonicalização W09 | P2 | Decoder, testes P-D/P-E de restore/replay e CI | OPEN — finding candidate-local reproduzido |
+| R4-001 — governança/revisão independente | P1 | Relatório Gemini recebido e triado para SHA histórico `2fbfdb...`; follow-up do candidato atual ainda não executado | OPEN — revisão externa do SHA candidato e aceitação do gate pendentes |
+| R4-010 — COMMIT/irreversibilidade | P1 | Alternativa C autorizada; `IrreversibilityBoundary` e testes candidate-local | IMPLEMENTADO NO CANDIDATO; revisão externa e aceitação do gate pendentes |
+| R4-011 — invariantes TransactionBook | P1 | S10 corrigido; S8/S9, preflight global/target-local e atomicidade cobertos no candidato | IMPLEMENTADO/DISPOSTO NO CANDIDATO; revisão externa e aceitação do gate pendentes |
+| R4-012 — canonicalização W09 | P2 | Frações não reduzidas e estado semântico inválido rejeitados; atomicidade restore/replay; escopo candidate-local disposto | CORRIGIDO NO CANDIDATO; revisão externa e aceitação do gate pendentes |
 | P-A — tipos numéricos exatos | P2 / triagem | Validadores P-A/R2 têm políticas diferentes em dois domínios | INVESTIGAR — sem impacto de gameplay demonstrado |
 | P-A — comutatividade | P2 / triagem | Causal sync usa flags por evento; microsteps usa relação por par | UNKNOWN quanto ao alcance normativo da flag |
 
@@ -256,3 +257,25 @@ Este addendum supersede os status históricos acima quando divergirem do estado 
 O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidato, testes, artefatos e CI; validar cada disposição; tentar falsificar as propriedades; classificar cada resultado PASS/FAIL/BLOCKED/NOT RUN; manter W06 UNKNOWN, W07 UNKNOWN/BLOCKED e hardware/runtime SKIPPED; e publicar review formal no GitHub para o SHA exato. Esta auditoria/documentação não é a revisão independente.
 
 **Estado:** R4-001 continua BLOCKER até parecer independente formal. R4 NOT APPROVED; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido.
+
+---
+
+## 9. Addendum — mitigação do risco common-mode (ADV-R4-03), 30/11/2026
+
+O finding ADV-R4-03 do relatório Gemini não demonstrou cópia de código nem um defeito específico em R2. Ele identificou um risco metodológico real: R2 e R3 podem compartilhar uma interpretação incorreta do mesmo contrato R1 e, por isso, um teste diferencial pode passar sem detectar a ambiguidade.
+
+Para reduzir essa dependência, foi acrescentada a suíte `benchmarks/r3/test_r4_03_r1_axiomatic_invariants.py`. Ela **não importa R2 nem P-A** e verifica diretamente resultados esperados derivados de R1 v0.3.18 e da disposição autorizada R4-010/C:
+
+1. retry de admissão com ID/descritor idênticos é idempotente; reutilização divergente é InvalidInput sem mutação;
+2. SAMPLE captura uma vez e retry retorna o valor originalmente amostrado;
+3. COMMIT registra o efeito uma única vez;
+4. falha/recovery preserva o prefixo committed e retoma apenas o sufixo pendente;
+5. progresso não pode regredir;
+6. cancelamento antes da fronteira preserva efeitos aplicados e encerra somente o sufixo;
+7. cancelamento após fronteira explicitamente aplicada retorna LateInput sem mutação.
+
+**Classificação:** mitigação executável parcial do risco ADV-R4-03; não prova independência total do desenho de R2/R3, não substitui revisão externa e não altera R2. O revisor deve conferir os axiomas diretamente contra R1, tentar falsificar os testes e verificar se a própria suíte não codifica pressupostos além do contrato.
+
+**Validação:** a execução R3 Linux/Windows do SHA `a17f56645293ef20867f38876c9f476696c369a0` já concluiu a etapa de testes com SUCCESS; a CI #46416767288 ainda estava em andamento quanto aos demais jobs R2/artefatos. Este resultado não é o SHA final após esta atualização. A CI completa no novo HEAD é obrigatória.
+
+**Estado do risco:** PARTIALLY MITIGATED / REVIEW PENDING. R2 permanece imutável. R4 NOT APPROVED; R5 BLOCKED.
