@@ -545,12 +545,15 @@ def apply_irreversibility_boundary(
     book: TransactionBook, identity: str, boundary_id: str, at_common: Fraction
 ) -> TxResult:
     """Apply one declared boundary exactly once after its effect and causal predecessors."""
-    invalid = _validate_book(book)
-    if invalid is not None:
-        return _result(TxCode.INVARIANT_VIOLATION, book, detail=f"invalid transaction book: {invalid}")
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if not _exact(at_common):
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid boundary time")
     boundary = next((item for item in tx.spec.irreversibility_boundaries
