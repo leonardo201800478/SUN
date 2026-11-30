@@ -1,9 +1,9 @@
 # R5 — Dossiê de decisão arquitetural CHRONOS
 
-**Estado:** PROPOSTA EM PREPARAÇÃO — R5 NÃO APROVADO  
-**Data:** 2026-12-01  
-**Base:** `main` após PR #1361, merge SHA `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`  
-**Gate anterior:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS  
+**Estado:** PROPOSTA EM PREPARAÇÃO — R5 NÃO APROVADO
+**Data:** 2026-12-01
+**Base:** `main` após PR #1361, merge SHA `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
+**Gate anterior:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS
 **Decisão de implementação:** NO PRODUCTION CODE AUTHORIZED
 
 > Este documento inicia a deliberação R5. Ele não é closeout, não seleciona um protótipo R3 como implementação, não altera R1/R2 e não autoriza código de produção. A proposta precisa de decisão explícita do responsável.
