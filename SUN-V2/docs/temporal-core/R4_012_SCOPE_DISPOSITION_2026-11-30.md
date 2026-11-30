@@ -1,9 +1,9 @@
 # R4-012 — disposição do limite de escopo dos snapshots P-D/P-E
 
-**Data:** 2026-11-30  
-**Escopo da decisão:** evidência dos protótipos descartáveis R3 durante o gate R4  
-**Estado:** DISPOSIÇÃO DE ESCOPO REGISTRADA; sujeita à revisão adversarial independente do candidato consolidado  
-**R1/R2:** inalterados  
+**Data:** 2026-11-30
+**Escopo da decisão:** evidência dos protótipos descartáveis R3 durante o gate R4
+**Estado:** DISPOSIÇÃO DE ESCOPO REGISTRADA; sujeita à revisão adversarial independente do candidato consolidado
+**R1/R2:** inalterados
 **Produção CHRONOS/V2:** não autorizada
 
 ## 1. Decisão
@@ -53,3 +53,4 @@ Esta decisão não reduz nem satisfaz por antecipação o contrato de snapshot d
 - Disposição S8/S9/preflight: `R4_011_S10_RESIDUAL_AUDIT.md`.
 
 **Status:** a questão de escopo R4-012 está disposta para o gate R4 nos limites acima. R4-012 só pode ser encerrado após revisão independente do SHA consolidado e aceitação formal do parecer. R4 continua NOT APPROVED; R5 continua BLOCKED.
+
