@@ -25,3 +25,7 @@ O adaptador de barramento mantém a identidade `transaction_id` de cada operaç�
 - Não declara compatibilidade geral Z80/SMS, precisão elétrica, performance ou frame pacing.
 
 Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
+
+## Contrato do adaptador
+
+O próximo limite de integração está definido em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). A API atual que injeta WAIT/dados diretamente em Z80TStateInput é apenas harness da fatia; antes do barramento de produção, o ledger pendente, origem de WAIT, amostragem e commits devem pertencer ao adaptador/barramento.
