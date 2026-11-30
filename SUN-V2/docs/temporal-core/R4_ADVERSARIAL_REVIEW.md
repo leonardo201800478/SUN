@@ -256,7 +256,7 @@ A correção candidate-local consolidada:
 | R4-006 / W09 | OPEN COM LIMITE EXPLÍCITO | P-D/P-E candidate-local não são snapshot integral SMS nem equivalência integral P-D/P-E→R2. |
 | R4-007 / W06 | UNKNOWN | Não há base para inferir fase física. |
 | R4-007 / W07 | UNKNOWN / BLOCKED | Não há base para inferir relação física B/C. |
-| R4-GOV-001 | A VERIFICAR NO SHA FINAL | Sincronização entre PROJECT_INSTRUCTIONS, README, ROADMAP, R4 review, prompt Gemini, closeouts e status das PRs deve ser conferida no pacote final. |
+| R4-GOV-001 | CORRIGIDO DOCUMENTALMENTE NESTA PR; REVALIDAR NO SHA FINAL | README, PROJECT_INSTRUCTIONS, ROADMAP, R4 review e prompt Gemini foram sincronizados com o candidato #1353 e as diretrizes vigentes. A política VALIDATION_AND_EXTERNAL_REVIEW_POLICY já contém as regras de revisão externa, evidência sem hardware físico e compatibilidade futura. Conferir novamente o conjunto no SHA final publicado em main. |
 
 ### 7.6 Resultado da tentativa de revisão automatizada e estado de R4-001
 
