@@ -1141,19 +1141,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.10"
-      - name: Run isolated R3 prototype tests
+      - name: Run reproducible R4/R3 validation suite
         working-directory: SUN-V2/benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
           PYTHONHASHSEED: "0"
         run: |
           python --version
-          python -m unittest discover -s . -p 'test_*.py' -v
-          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-            echo "R3 prototype tests modified the worktree"
-            git status --short
-            exit 1
-          fi
+          python run_r4_validation.py --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --output "$RUNNER_TEMP/r4-validation-linux.json"
+      - name: Upload R4 validation report (Linux)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronos-r4-validation-linux
+          path: ${{ runner.temp }}/r4-validation-linux.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Emit canonical P-A fixture trace corpus
         working-directory: SUN-V2/benchmarks/r3
         env:
@@ -1326,7 +1329,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.10"
-      - name: Run isolated R3 prototype tests
+      - name: Run reproducible R4/R3 validation suite
         working-directory: SUN-V2/benchmarks/r3
         env:
           PYTHONDONTWRITEBYTECODE: "1"
@@ -1334,13 +1337,16 @@ jobs:
         shell: pwsh
         run: |
           python --version
-          python -m unittest discover -s . -p 'test_*.py' -v
+          python run_r4_validation.py --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --output "$env:RUNNER_TEMP/r4-validation-windows.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (git status --porcelain --untracked-files=all) {
-            Write-Error "R3 prototype tests modified the worktree"
-            git status --short
-            exit 1
-          }
+      - name: Upload R4 validation report (Windows)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronos-r4-validation-windows
+          path: ${{ runner.temp }}/r4-validation-windows.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Emit canonical P-A fixture trace corpus
         working-directory: SUN-V2/benchmarks/r3
         env:
