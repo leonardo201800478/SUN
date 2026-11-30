@@ -1,6 +1,7 @@
 """R4-010 explicit irreversibility-boundary tests for the disposable R3 model."""
 from __future__ import annotations
 
+import hashlib
 import unittest
 from dataclasses import replace
 from fractions import Fraction
@@ -17,6 +18,7 @@ from r3_candidate_snapshots import (
 from r3_transaction_core import (
     IrreversibilityBoundary,
     MarkerKind,
+    Transaction,
     TransactionBook,
     TxCode,
     TxMarker,
@@ -386,7 +388,7 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
                 )
                 artifact = SnapshotArtifact(
                     candidate, "SMS-NTSC", version, 0, payload,
-                    __import__("hashlib").sha256(payload).hexdigest(),
+                    hashlib.sha256(payload).hexdigest(),
                 )
                 restored = restore(
                     active, artifact, expected_candidate=candidate,
