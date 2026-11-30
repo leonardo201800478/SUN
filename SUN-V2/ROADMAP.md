@@ -125,7 +125,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — IN PROGRESS / NOT APPROVED:** auditoria preliminar e addendum de 30/11/2026 em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne R4-010/C, R4-011 e R4-012 em candidato R3 descartável, CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; não tratar esse SHA como publicado em `main` enquanto a PR não for integrada. R4-001/BLOCKER aguarda revisão Gemini; R4-010/011/012 OPEN até revisão/aceitação formal; W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
+- **R4 — IN PROGRESS / NOT APPROVED:** auditoria preliminar e addendum de 30/11/2026 em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne R4-010/C, R4-011 e R4-012 em candidato R3 descartável, CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; não tratar esse SHA como publicado em `main` enquanto a PR não for integrada. R4-001: relatório Gemini recebido e triado, aceitação pendente; R4-010/011/012 OPEN até reconciliação, CI, revisão de acompanhamento e aceitação formal; W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
 - **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
