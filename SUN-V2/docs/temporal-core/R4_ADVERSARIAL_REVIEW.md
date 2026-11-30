@@ -228,3 +228,17 @@ O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidat
 | R4-ENV-000 | **NÃO É BLOCKER DO PROJETO** | Limitação do ambiente do relatório externo Gemini | Preservar como limitação de proveniência |
 
 **Interpretação:** somente R4-001 é blocker incontornável neste momento. R4-003/006/007 são limitações explícitas que o revisor deve avaliar e o responsável deve aceitar ou mandar ampliar. Não converter PARTIAL/UNKNOWN/BLOCKED em PASS. R4 continua NOT APPROVED até o parecer independente e decisão formal do gate.
+
+
+### Addendum — novo mutador R4-010 sob a política target-local (2026-11-30)
+
+A implementação R4-010 adicionou o mutador público `apply_irreversibility_boundary()` depois da matriz histórica dos 13 mutadores. Portanto, o candidato consolidado tem agora 14 mutadores públicos: os três preflight globais autorizados (`submit`, `reach_next_marker`, `recover`) e **11 target-local** (os dez originais mais `apply_irreversibility_boundary`).
+
+A revisão do candidato encontrou que a nova operação ainda chamava `_validate_book()` globalmente. Isso contrariava a disposição R4-011. A implementação foi corrigida para localizar e validar apenas a transação-alvo com `_validate_transaction()`, usando `_find()`/`_store()` robustos e preservando irmãs inválidas.
+
+Novos testes cobrem para a fronteira de irreversibilidade:
+- alvo válido + irmã semanticamente inválida: operação executa e preserva a irmã;
+- alvo inválido + irmã válida: `InvariantViolation`, livro original preservado;
+- alvo válido + irmãs estruturalmente malformadas: operação executa sem exceção e preserva os objetos irmãos.
+
+A matriz histórica dos 13 mutadores permanece evidência dos 13 métodos originais; a operação nova recebe cobertura própria. A CI do SHA consolidado deve validar os 14 em conjunto.
