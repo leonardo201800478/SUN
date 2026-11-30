@@ -160,3 +160,13 @@ O trabalho foi consolidado em uma única branch candidata, derivada da implement
 - R4 permanece NOT APPROVED e R5 BLOCKED até revisão independente, resolução de findings e closeout formal.
 
 Este addendum substitui, para o estado atual, as classificações históricas de R4-010/011/012 nas seções anteriores, sem apagar a proveniência nem as limitações registradas.
+
+
+### Evidências complementares integradas ao candidato #1353
+
+- `test_r4_010_commit_then_sample_order.py`: execução candidate-local de COMMIT@1 → SAMPLE@2 e recuperação após falha, preservando o commit aplicado sem duplicação e mantendo `failure` como diagnóstico histórico.
+- `test_r4_gemini_residual_vectors.py`: captura P-D/P-E rejeita livro IN_PROGRESS com COMMIT aplicado antes de SAMPLE predecessor; o vetor de marcadores simultâneos registra OBSERVATION de seleção por ordem do descritor, sem inferir precedência física.
+- `test_r4_pa_numeric_subclass_discriminants.py`: subclass de int/Fraction é rejeitada por P-A e aceita por R2. Classificação: OBSERVATION de representação Python; R1 exige tempo exato, mas não define aceitação de subclasses. Não alterar R2 nem uniformizar por conveniência.
+- Os testes S8 por capture/restore estão no arquivo `test_r4_adversarial_characterization.py`; a disposição S8/S9/preflight está coberta também por `test_r4_011_disposition_policy.py`.
+
+Esses testes preservam o histórico das PRs #1333/#1334/#1335/#1312, mas foram adaptados ao descritor explícito de irreversibilidade da alternativa C. O candidato consolidado não reutiliza os antigos argumentos booleanos de `TxMarker`.
