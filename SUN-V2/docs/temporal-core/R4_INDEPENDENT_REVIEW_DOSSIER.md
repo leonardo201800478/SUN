@@ -170,3 +170,17 @@ Este addendum substitui, para o estado atual, as classificações históricas de
 - Os testes S8 por capture/restore estão no arquivo `test_r4_adversarial_characterization.py`; a disposição S8/S9/preflight está coberta também por `test_r4_011_disposition_policy.py`.
 
 Esses testes preservam o histórico das PRs #1333/#1334/#1335/#1312, mas foram adaptados ao descritor explícito de irreversibilidade da alternativa C. O candidato consolidado não reutiliza os antigos argumentos booleanos de `TxMarker`.
+
+
+### Addendum — novo mutador R4-010 sob a política target-local (2026-11-30)
+
+A implementação R4-010 adicionou o mutador público `apply_irreversibility_boundary()` depois da matriz histórica dos 13 mutadores. Portanto, o candidato consolidado tem agora 14 mutadores públicos: os três preflight globais autorizados (`submit`, `reach_next_marker`, `recover`) e **11 target-local** (os dez originais mais `apply_irreversibility_boundary`).
+
+A revisão do candidato encontrou que a nova operação ainda chamava `_validate_book()` globalmente. Isso contrariava a disposição R4-011. A implementação foi corrigida para localizar e validar apenas a transação-alvo com `_validate_transaction()`, usando `_find()`/`_store()` robustos e preservando irmãs inválidas.
+
+Novos testes cobrem para a fronteira de irreversibilidade:
+- alvo válido + irmã semanticamente inválida: operação executa e preserva a irmã;
+- alvo inválido + irmã válida: `InvariantViolation`, livro original preservado;
+- alvo válido + irmãs estruturalmente malformadas: operação executa sem exceção e preserva os objetos irmãos.
+
+A matriz histórica dos 13 mutadores permanece evidência dos 13 métodos originais; a operação nova recebe cobertura própria. A CI do SHA consolidado deve validar os 14 em conjunto.
