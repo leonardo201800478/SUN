@@ -207,6 +207,75 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
             _validate_book(TransactionBook((forged,))),
         )
 
+    def test_validator_rejects_duplicate_boundary_identity(self):
+        descriptor = TxSpec(
+            "tx-duplicate-boundary-id", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (
+                TxMarker("effect-a", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-b", MarkerKind.COMMIT, Fraction(2)),
+            ),
+            (
+                IrreversibilityBoundary("same-boundary", "effect-a", Fraction(3)),
+                IrreversibilityBoundary("same-boundary", "effect-b", Fraction(4)),
+            ),
+        )
+        self.assertIn("invalid irreversibility boundary descriptor", __import__(
+            "r3_transaction_core"
+        )._validate_spec(descriptor))
+
+    def test_validator_rejects_multiple_boundaries_for_one_effect(self):
+        descriptor = TxSpec(
+            "tx-multiple-boundaries-one-effect", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),),
+            (
+                IrreversibilityBoundary("boundary-a", "effect", Fraction(2)),
+                IrreversibilityBoundary("boundary-b", "effect", Fraction(3)),
+            ),
+        )
+        self.assertEqual(
+            __import__("r3_transaction_core")._validate_spec(descriptor),
+            "multiple irreversibility boundaries target one effect",
+        )
+
+    def test_distinct_boundaries_at_same_instant_are_valid_and_applicable(self):
+        descriptor = TxSpec(
+            "tx-simultaneous-boundaries", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(3),
+            0, 0,
+            (
+                TxMarker("effect-a", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-b", MarkerKind.COMMIT, Fraction(1)),
+            ),
+            (
+                IrreversibilityBoundary("boundary-a", "effect-a", Fraction(2)),
+                IrreversibilityBoundary("boundary-b", "effect-b", Fraction(2)),
+            ),
+        )
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        first_frontier = reach_next_marker(active.book, descriptor.identity, Fraction(1))
+        first_commit = commit_effect(first_frontier.book, descriptor.identity, "effect-a")
+        second_frontier = reach_next_marker(first_commit.book, descriptor.identity, Fraction(1))
+        second_commit = commit_effect(second_frontier.book, descriptor.identity, "effect-b")
+        first_boundary = apply_irreversibility_boundary(
+            second_commit.book, descriptor.identity, "boundary-a", Fraction(2)
+        )
+        second_boundary = apply_irreversibility_boundary(
+            first_boundary.book, descriptor.identity, "boundary-b", Fraction(2)
+        )
+
+        self.assertEqual(first_boundary.code, TxCode.OK)
+        self.assertEqual(second_boundary.code, TxCode.OK)
+        self.assertEqual(
+            second_boundary.transaction.applied_irreversibility_boundaries,
+            (("boundary-a", Fraction(2)), ("boundary-b", Fraction(2))),
+        )
+        self.assertIsNone(_validate_book(second_boundary.book))
+
     def test_snapshot_roundtrip_preserves_applied_boundary(self):
         book = committed_book()
         applied = apply_irreversibility_boundary(
