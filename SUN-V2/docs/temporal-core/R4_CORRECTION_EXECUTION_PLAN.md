@@ -2,7 +2,9 @@
 
 **Baseline:** `main` em `e25c29727acf14fab4ffefa55fd18f8eb6140c23` (2026-11-29).
 **Escopo:** somente CHRONOS R3 descartável, contratos já aprovados e evidências de revisão.
-**Estado:** plano de trabalho; NÃO é disposição formal dos findings, aprovação R4/R5 ou autorização para alterar R1/R2/protótipos enquanto R4 estiver sob revisão.
+**Estado:** plano histórico de execução. A correção candidate-local S10 descrita na seção 4 foi integrada pela PR #1322; os testes adicionais foram integrados pelas PRs #1324–#1329. Este plano não é disposição formal dos findings nem aprovação R4/R5. A seção 9 registra o estado posterior e prevalece em caso de divergência com as etapas originalmente propostas.
+
+> **Nota de precedência:** este documento foi escrito antes da integração da correção S10. Não interpretar as frases históricas “nenhuma correção” ou “correções candidatas após disposição” como descrição do código atual. R1/R2 permanecem imutáveis e nenhum código de produção CHRONOS/V2 foi autorizado.
 
 ## 1. Objetivo e limites
 
@@ -117,3 +119,20 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 ## 8. Próxima ação autorizada
 
 Esta PR adiciona apenas o plano. Após a disposição formal e independente dos findings, abrir PRs separadas para (1) testes adversariais, (2) correção R3, e (3) sincronização documental. Não misturar decisão normativa, implementação e aprovação do gate no mesmo commit.
+
+
+## 9. Addendum — estado após PRs #1322 e #1324–#1329 (2026-11-30)
+
+A correção S10 candidate-local deixou de ser apenas proposta: foi integrada na PR #1322, merge SHA `666228445fd6751afb7e2c2080e896ae4de47b33`, com CI #11560 SUCCESS. O código em `SUN-V2/benchmarks/r3/r3_transaction_core.py` valida o prefixo causal do ledger, rejeita predecessor pendente anterior ao progresso e valida o livro antes de `recover()` e `reach_next_marker()`.
+
+A cobertura posterior está distribuída em:
+- PR #1322: regressões S10, monotonicidade e recovery;
+- PR #1324: caracterização residual S8/S9, simultaneidade e round-trip parcial inicial;
+- PR #1325: caracterização do preflight global nos 13 mutadores;
+- PR #1326: atomicidade das rejeições negativas dos 13 mutadores;
+- PR #1328: round-trip parcial P-D/P-E mais discriminante;
+- PR #1329: reclassificação documental de atomicidade versus preflight global.
+
+**Estado técnico:** os cenários S10 executados e listados na matriz atual têm cobertura candidate-local PASS; isso não é prova formal, exaustividade nem evidência física. **R4-011 continua P1/OPEN** até decisão normativa sobre S8/S9 e sobre o alcance do preflight global, além da revisão externa Gemini no SHA completo. Não implementar nova semântica por inferência.
+
+**R4-010 permanece P1/OPEN** até decisão normativa sobre `COMMIT + irreversible=false`. R4-001 permanece BLOCKER até o relatório Gemini ser recebido e seus achados dispostos. R4 não aprovado; R5 bloqueado. Nenhuma alteração em R1/R2 nem código de produção CHRONOS/V2.
