@@ -144,6 +144,22 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         self.assertIs(early.book, book)
         self.assertIs(unknown.book, book)
 
+    def test_boundary_descriptor_must_be_strictly_after_target_effect(self):
+        """R4-010 §2.1: strict-after is the authorized candidate policy."""
+        original = spec()
+        for boundary_at in (Fraction(1, 2), Fraction(1)):
+            with self.subTest(boundary_at=boundary_at):
+                invalid = replace(
+                    original,
+                    irreversibility_boundaries=(
+                        IrreversibilityBoundary("boundary", "effect", boundary_at),
+                    ),
+                )
+                initial = TransactionBook()
+                result = submit(initial, invalid)
+                self.assertEqual(result.code, TxCode.INVALID_INPUT)
+                self.assertIs(result.book, initial)
+
     def test_boundary_cannot_be_applied_after_its_declared_instant(self):
         book = committed_book()
         late = apply_irreversibility_boundary(
