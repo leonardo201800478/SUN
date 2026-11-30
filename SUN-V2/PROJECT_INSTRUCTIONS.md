@@ -213,3 +213,17 @@ O responsável encerrou R4 como **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS*
 - Nenhum código de produção CHRONOS/V2 é autorizado antes da aprovação R5.
 
 Não solicitar nova revisão Gemini para repetir os findings já conhecidos. Reabrir R4 somente diante de evidência nova/material que altere a decisão ou revele defeito reproduzível.
+
+
+## Addendum de governança — início da deliberação R5 (2026-12-01)
+
+Após R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS, a deliberação documental R5 foi iniciada na branch `docs/r5-architecture-decision-proposal-20261201`.
+
+- Dossiê: `SUN-V2/docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md`.
+- ADR-0004: proposta de híbrido mínimo; status PROPOSED, não aceito.
+- ADR-0005: política semântica de tempo exato; status PROPOSED, codificação concreta ainda não decidida.
+- A proposta não declara P-F prototipado/medido nem seleciona P-A/P-D/P-E como implementação.
+- P-F ausente, representação numérica concreta, estrutura da agenda e restrições decorrentes de W05/W06/W07/W09 permanecem itens explícitos de deliberação.
+- **R5: IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED.**
+- **Produção CHRONOS/V2: BLOCKED** até aceite explícito dos ADRs, riscos, estratégia de validação e plano de integração e closeout formal R5.
+- Nenhum código de produção foi criado nesta etapa; somente documentação.
