@@ -44,7 +44,7 @@ Leia integralmente, quando existentes no SHA:
 7. `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`
 8. `SUN-V2/docs/temporal-core/R4_CORRECTION_EXECUTION_PLAN.md`
 9. `SUN-V2/docs/temporal-core/R4_011_S10_RESIDUAL_AUDIT.md`
-10. `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md)
+10. `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md`
 11. Todo o diretório `SUN-V2/verification/r2_reference/`.
 12. Os módulos `SUN-V2/benchmarks/r3/` relacionados a transações, snapshots, P-D/P-E e todos os `test_r4_*.py`.
 13. `SUN-V2/benchmarks/r3/run_r4_validation.py` e seu relatório JSON CI, se fornecido.
