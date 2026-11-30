@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 posterior (PR #1306; CI #46282428349) reproduz ledger fora de ordem, recovery sem validação prévia e regressão de `progress_common`; auditoria integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Permanece OPEN até correção autorizada e revisão independente. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 posterior (PR #1306; CI #46282428349) reproduz ledger fora de ordem, recovery sem validação prévia e regressão de `progress_common`; auditoria integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Permanece OPEN até correção autorizada e revisão externa Gemini do SHA final. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -94,7 +94,7 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1:** APROVADO. Critérios da seção 14 atendidos no conteúdo v0.3.18; revisão independente do SHA exato concluída sem major issues; aprovação explícita do responsável registrada na issue #1270. Nenhuma alteração posterior deste registro modifica a semântica normativa aprovada.
+**Gate R1:** APROVADO. Critérios da seção 14 atendidos no conteúdo v0.3.18; revisão externa registrada para o SHA exato, sem major issues, conforme o processo vigente à época; aprovação explícita do responsável registrada na issue #1270. Nenhuma alteração posterior deste registro modifica a semântica normativa aprovada.
 
 ### Fase 2 — modelo de referência independente (R2)
 
@@ -125,7 +125,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — IN PROGRESS / NOT APPROVED:** revisão preliminar registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e publicada pela PR #1299. R4-001/BLOCKER (revisão independente), R4-010/P1 (semântica de COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) continuam abertos. CI #11469 cobriu somente documentação; jobs de runtime foram SKIPPED.
+- **R4 — IN PROGRESS / NOT APPROVED:** revisão preliminar registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e publicada pela PR #1299. R4-001/BLOCKER (revisão Gemini pendente), R4-010/P1 (semântica de COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) continuam abertos. CI #11469 cobriu somente documentação; jobs de runtime foram SKIPPED.
 - **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
@@ -291,8 +291,8 @@ Estado atual:
 - R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
 - R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
 - R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
-- R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão independente.
+- R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão externa Gemini.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** obter revisão independente formal no SHA exato; decidir R4-010; submeter a correção R4-011 à validação do revisor e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
+**Próxima ação:** publicar o SHA candidato em `main`, gerar ZIP completo e obter revisão técnica externa do Gemini; decidir R4-010; submeter a correção R4-011 à validação externa e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
