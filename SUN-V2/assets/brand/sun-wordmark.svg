@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" role="img" aria-labelledby="title desc">
   <title id="title">SUN wordmark</title>
-  <desc id="desc">SUN wordmark with orbital symbol. Text is converted to vector paths by the consuming brand pipeline; this source uses a system sans-serif fallback.</desc>
+  <desc id="desc">SUN wordmark with orbital symbol. The SUN lettering remains text in this source and uses a system sans-serif fallback; release packaging should outline or embed it deterministically.</desc>
   <g transform="translate(8 8) scale(.56)">
     <g fill="none" stroke="#70caff" stroke-linecap="round" stroke-width="7">
       <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(-38 128 128)"/>
