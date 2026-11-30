@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">SUN — Strife Uranus Neptune</title>
+  <desc id="desc">Marca geométrica com três órbitas e um núcleo luminoso.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111b35"/>
+      <stop offset="1" stop-color="#080d1c"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f4f7ff"/>
+      <stop offset=".48" stop-color="#8fd7ff"/>
+      <stop offset="1" stop-color="#6687ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+  <g fill="none" stroke-linecap="round">
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(-38 128 128)" stroke="#70caff" stroke-width="5" opacity=".95"/>
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(38 128 128)" stroke="#9b8cff" stroke-width="5" opacity=".85"/>
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(90 128 128)" stroke="#6f9cff" stroke-width="4" opacity=".72"/>
+  </g>
+  <circle cx="128" cy="128" r="23" fill="url(#core)"/>
+  <circle cx="128" cy="128" r="8" fill="#fff" opacity=".92"/>
+  <circle cx="56" cy="80" r="7" fill="#8bdcff"/>
+  <circle cx="201" cy="82" r="6" fill="#a99bff"/>
+  <circle cx="128" cy="216" r="5" fill="#79aaff"/>
+</svg>
