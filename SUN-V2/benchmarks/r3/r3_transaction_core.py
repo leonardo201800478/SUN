@@ -260,6 +260,14 @@ def _validate_book(book: object) -> str | None:
             )
         ):
             return "invalid applied irreversibility ledger"
+        applied_boundary_ids = set(applied_ids)
+        if any(
+            boundary.identity not in applied_boundary_ids
+            and boundary.effect_marker_identity in completed
+            and boundary.at_common < tx.progress_common
+            for boundary in tx.spec.irreversibility_boundaries
+        ):
+            return "pending irreversibility boundary precedes saved transaction progress"
         if tx.ready_marker is not None and (
             type(tx.ready_marker) is not str or tx.ready_marker not in marker_by_id
         ):
@@ -478,6 +486,20 @@ def reach_next_marker(book: TransactionBook, identity: str, at_common: Fraction)
     pending = next((marker for marker in tx.spec.markers if marker.identity not in completed), None)
     if pending is None:
         return _result(TxCode.BLOCKED, book, tx, detail="no marker remains")
+    applied_boundary_ids = {
+        item[0] for item in tx.applied_irreversibility_boundaries
+    }
+    pending_boundary = next((
+        boundary for boundary in tx.spec.irreversibility_boundaries
+        if boundary.identity not in applied_boundary_ids
+        and boundary.effect_marker_identity in completed
+        and boundary.at_common < pending.at_common
+    ), None)
+    if pending_boundary is not None:
+        return _result(
+            TxCode.BLOCKED, book, tx,
+            detail="pending irreversibility boundary must be applied before advancing to the next marker",
+        )
     if at_common < pending.at_common:
         return _result(TxCode.BLOCKED, book, tx, detail="marker boundary not reached")
     updated = replace(
