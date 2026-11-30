@@ -552,3 +552,53 @@ A ausência de diff bruto e logs JSON dentro do ZIP foi confirmada como limitaç
 ### Estado dos gates após o aceite
 
 O aceite das disposições não equivale a aprovação de gate. **R4 permanece `IN PROGRESS — NOT APPROVED`; R5 permanece `BLOCKED`.** R4-001 exige registro/triagem completa do parecer e closeout formal; os critérios restantes de saída R4 devem ser verificados antes de qualquer decisão de aprovação. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
+
+
+---
+
+## 12. Closeout R4 — decisão do responsável (30/11/2026)
+
+**Decisão:** **R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS.** Este closeout substitui os estados históricos IN PROGRESS / NOT APPROVED registrados nas seções anteriores. A aprovação é uma decisão de gate do responsável, apoiada nas correções, testes, CI e parecer Gemini já recebidos; não é uma declaração de equivalência integral, validação física ou aprovação de produção.
+
+### 12.1 Decisão sobre a revisão externa (R4-001)
+
+O responsável decide **não solicitar uma nova rodada Gemini para o mesmo conjunto de findings**. A revisão recebida em 30/11/2026 foi CONDITIONAL e identificou limitações já documentadas. O responsável aceita encerrar R4 com base nesse parecer, nas correções posteriores integradas em main, no aceite formal de R4-010/C, R4-011 e R4-012 e na proveniência GitHub/CI registrada neste documento.
+
+- **R4-001: WAIVED BY PROJECT OWNER — ACCEPTED PROCESS LIMITATION.**
+- A revisão Gemini recebida não é reclassificada como APPROVED nem como revisão integral do merge SHA.
+- A ausência de uma segunda revisão do ZIP do SHA publicado é registrada como waiver explícito do responsável, não como finding tecnicamente resolvido nem como PASS.
+- Não abrir nova solicitação Gemini para repetir a revisão, salvo se surgir novo defeito reproduzível ou mudança material de escopo/código que exija nova análise.
+
+### 12.2 Disposição final dos findings
+
+| Finding | Disposição final R4 | Limite preservado |
+|---|---|---|
+| R4-001 | WAIVED BY OWNER | Sem segunda revisão Gemini do SHA publicado; parecer CONDITIONAL existente permanece com seu escopo/proveniência originais |
+| R4-002 | CLOSED — CORRECTED | Governança documental sincronizada |
+| R4-003 | CLOSED — PARTIAL, ACCEPTED LIMITATION | FUP-01/W05 continua PARTIAL; casos sem contraparte permanecem NOT REPRESENTED / NOT COMPARABLE |
+| R4-004 | CLOSED — PASS WITH LIMITS | TransactionBook não ganha semântica de eviction/substituição não definida |
+| R4-005 | CLOSED — PASS WITH LIMITS | ResourceLedger usa unidades abstratas e não representa capacidade física SMS |
+| R4-006 | CLOSED — ACCEPTED LIMITATION | P-D/P-E são snapshots candidate-local; não satisfazem isoladamente R1 C11 nem representam snapshot integral SMS |
+| R4-007 | CLOSED — UNKNOWN / BLOCKED ACCEPTED | W06 UNKNOWN e W07 UNKNOWN/BLOCKED; nenhuma fase física ou precedência foi inferida |
+| R4-008 | CLOSED — PASS WITH LIMITS | Performance medida apenas nos workloads sintéticos e comparáveis declarados; não prova Rust ou 60 FPS |
+| R4-009 | CLOSED — PASS WITH LIMITS | Evidência de execução R2 independente aceita dentro do escopo CI; não é certificação universal do oráculo |
+| R4-010 | CLOSED — OWNER ACCEPTED WITH LIMITS | Alternativa C e fronteira explícita candidate-local; empates causais no mesmo common coordinate permanecem fora do modelo |
+| R4-011 | CLOSED — OWNER ACCEPTED WITH LIMITS | S8/S9, preflight, mutadores target-local e S10 aceitos como evidência de protótipo R3 |
+| R4-012 | CLOSED — OWNER ACCEPTED WITH LIMITS | Canonicalização/restore/replay P-D/P-E candidate-local; sem snapshot integral da máquina |
+
+### 12.3 Condições e limites que permanecem verdadeiros
+
+- W05/FUP-01 permanece **PARTIAL**; não declarar equivalência integral R2↔P-D.
+- W06 permanece **UNKNOWN**; W07 permanece **UNKNOWN/BLOCKED**.
+- W09 P-D/P-E permanece **CANDIDATE-LOCAL**; snapshot integral SMS e satisfação de R1 C11 não foram demonstrados.
+- Eventos causalmente distintos no mesmo `at_common` continuam fora do modelo candidato; não inferir precedência física pela ordem de inserção.
+- Hardware físico, concorrência real, runtime Rust, subsistemas SMS e frame pacing de 60 FPS permanecem **NOT VALIDATED / NOT RUN**, conforme os jobs efetivamente executados.
+- R1 v0.3.18 e R2 aprovado permanecem imutáveis.
+- **NO CANDIDATE SELECTED** permanece. O closeout R4 não escolhe P-A/P-D/P-E nem aprova uma arquitetura final.
+- Nenhum código de produção CHRONOS/V2 é autorizado por este closeout.
+
+### 12.4 Transição para R5
+
+**R4 está encerrado. R5 permanece BLOCKED / NOT STARTED.** A próxima etapa é exclusivamente R5: deliberação arquitetural final, seleção explícita de candidato, ADRs e plano de integração, considerando os limites aceitos acima. Não reabrir R4 apenas para tentar converter UNKNOWN, PARTIAL ou NOT COMPARABLE em PASS; reabrir somente diante de evidência nova que altere materialmente a decisão.
+
+**Autoridade:** decisão explícita do responsável pelo projeto em 30/11/2026: “Se corrigiu finalize a R4, nao temos o que fazer, se mandar ele revisar vai apontar as mesmas brechas”.
