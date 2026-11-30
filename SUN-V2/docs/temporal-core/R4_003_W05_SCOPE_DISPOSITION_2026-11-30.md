@@ -1,9 +1,9 @@
 # R4-003 — disposição de escopo W05 / FUP-01
 
-**Data:** 30/11/2026  
-**Finding:** R4-003 / W05 — rastreabilidade R2-T06/T15 e comparabilidade P-A/P-D  
-**Estado:** DISPOSIÇÃO PROPOSTA — OWNER ACCEPTANCE PENDING  
-**R1/R2:** inalterados  
+**Data:** 30/11/2026
+**Finding:** R4-003 / W05 — rastreabilidade R2-T06/T15 e comparabilidade P-A/P-D
+**Estado:** DISPOSIÇÃO PROPOSTA — OWNER ACCEPTANCE PENDING
+**R1/R2:** inalterados
 **Produção CHRONOS/V2:** não autorizada
 
 ## 1. Pergunta a resolver
