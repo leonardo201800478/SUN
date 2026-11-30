@@ -30,7 +30,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 
 ### Autoridade temporal V2
 
-O **CHRONOS / Temporal Core** será a autoridade do tempo virtual e da coordenação causal no V2. A arquitetura candidata é o híbrido mínimo documentado em `SUN-V2/docs/temporal-core/`, ainda condicionada aos gates.
+O **CHRONOS / Temporal Core** é a autoridade do tempo virtual e da coordenação causal no V2. Em 30/11/2026, o responsável aceitou a arquitetura híbrida mínima registrada em ADR-0004: (1) avanço limitado até horizonte seguro; (2) sincronização sob demanda em observações/efeitos causais; (3) agenda seletiva de deadlines autônomos. O caminho causal começa serial; ownership de estado permanece nos dispositivos; host não controla tempo virtual. A composição será validada na primeira fatia vertical integrada, sem P-F descartável prévio. Codificação numérica concreta e estrutura da agenda dependem de prova/testes/benchmark. O início da produção continua condicionado ao closeout formal R5.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
 - Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos aprovados.
@@ -227,3 +227,16 @@ Após R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS, a deliberação document
 - **R5: IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED.**
 - **Produção CHRONOS/V2: BLOCKED** até aceite explícito dos ADRs, riscos, estratégia de validação e plano de integração e closeout formal R5.
 - Nenhum código de produção foi criado nesta etapa; somente documentação.
+
+
+## Addendum de decisão R5 — 30/11/2026
+
+O responsável aceitou explicitamente a arquitetura CHRONOS híbrida mínima e a política semântica de tempo exato (ADR-0004 e ADR-0005). Também aceitou a ausência de P-F prototipado/medido como risco residual: a composição será validada na primeira fatia vertical integrada, sem exigir experimento P-F descartável anterior.
+
+**Escopo aceito:** avanço limitado por horizonte seguro; sincronização sob demanda; agenda seletiva de deadlines autônomos; caminho causal serial inicialmente; ownership local dos dispositivos; CHRONOS como autoridade temporal comum; host sem autoridade temporal.
+
+**Pendências técnicas obrigatórias antes de congelar implementação:** prova de intervalo/overflow e conversões para a codificação numérica escolhida; testes de preservação de fase/resíduo, diferenciação contra R2 e serialização/restore/replay; benchmark direcionado para escolher estrutura física da agenda. A interface semântica da agenda deve preservar owner, identidade, generation, cancelamento e erros.
+
+**Limitações preservadas:** P-F NÃO PROTOTIPADO/NÃO MEDIDO; R3 NO CANDIDATE SELECTED; W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local; R4-001 WAIVED BY OWNER, não PASS; hardware/runtime Rust/frame pacing não validados. Não inventar precedência física nem promover SKIPPED/NOT RUN a PASS.
+
+**Autorização:** após o closeout formal R5, iniciar a primeira fatia vertical integrada SMS (Z80, barramento/memória, VDP e PSG). SG-1000 permanece posterior à estabilização do SMS. Nenhum código de produção foi iniciado por este registro.
