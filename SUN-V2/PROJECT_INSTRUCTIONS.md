@@ -221,7 +221,7 @@ A CI do candidato consolidado e o parecer independente devem ser vinculados ao S
 
 ## Registro de validação do candidato R3 consolidado — CI #46341490676
 
-**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`  
+**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`
 **Resultado:** SUCCESS — [GitHub Actions #46341490676](https://github.com/leonardo201800478/SUN/actions/runs/46341490676).
 
 - R3: 482 testes PASS em Linux e 482 em Windows.
