@@ -1,7 +1,7 @@
 # ADR-0005 — política de representação exata do tempo virtual
 
-- **Status:** PROPOSED — R5 OWNER DECISION REQUIRED.
-- **Data:** 2026-12-01.
+- **Status:** ACCEPTED BY OWNER — SEMANTIC POLICY; CONCRETE ENCODING OPEN.
+- **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS.
 - **Decisores:** responsável pelo projeto SUN V2.
 - **Gate:** R5; nenhum tipo/runtime de produção autorizado por este rascunho.
@@ -14,7 +14,7 @@ O oráculo R2 usa aritmética exata como modelo de referência, mas não determi
 
 ## Decisão proposta
 
-Congelar a **política semântica**, mantendo a codificação concreta sujeita a prova:
+Congelar a **política semântica**, aceita explicitamente pelo responsável em 30/11/2026, mantendo a codificação concreta sujeita a prova:
 
 1. Contadores locais inteiros por domínio de clock.
 2. Razões de conversão racionais exatas, definidas pelo perfil.
@@ -65,3 +65,12 @@ Não selecionar uma alternativa sem demonstrar:
 - `R2_CLOSEOUT.md`.
 - `CHRONOS_MINIMAL_HYBRID_SPEC.md` seção 12.
 - `R3_CLOSEOUT.md`.
+
+
+## Registro de decisão do responsável — 30/11/2026
+
+Ao aceitar a arquitetura híbrida mínima proposta, o responsável aceita a política semântica de tempo exato que a acompanha: contadores locais inteiros por domínio, razões racionais exatas por perfil, preservação de resíduo/fase, coordenada comum para comparações causais, aritmética checked, erros explícitos e ausência de ponto flutuante como verdade temporal.
+
+**Disposição:** ACCEPTED — SEMANTIC POLICY ONLY. Nenhuma escolha foi feita entre u64/u128, base comum, acumulador de resíduo ou outra codificação. O tipo concreto, os limites de sessão e a prova de overflow/conversão continuam obrigatórios antes de congelar a implementação. O plano pós-R5 deverá incluir experimento descartável de aritmética, propriedades, comparação diferencial com R2, serialização/restore/replay e benchmark.
+
+O aceite não altera R1 v0.3.18 nem R2 aprovado, não infere fase física entre chips e não converte UNKNOWN em FACT.
