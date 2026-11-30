@@ -78,7 +78,7 @@ Depois da aprovação R5, seguir as fases documentadas no roadmap V2: primeira f
 
 **Disposição R3 vigente:** o closeout integrado está em `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`. R3 está READY FOR R4 ADVERSARIAL REVIEW; NO CANDIDATE SELECTED. W06/W07 permanecem UNKNOWN/UNKNOWN-BLOCKED; as projeções W09 não representam snapshot completo de máquina; benchmarks Python não validam hardware ou frame pacing. A implementação de produção CHRONOS/V2 continua proibida até aprovação R5.
 
-**Disposição R4 vigente:** revisão preliminar em `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`, PR #1299 merged. R4 continua NOT APPROVED até revisão independente formal no HEAD exato e resolução/aceitação explícita de R4-001, R4-010 e R4-011. CI de documentação não equivale a validação de runtime. R5 permanece bloqueado.
+**Disposição R4 vigente:** revisão preliminar em `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`, PR #1299 merged. R4 continua NOT APPROVED até revisão externa Gemini no SHA exato publicado em `main` e resolução/aceitação explícita de R4-001, R4-010 e R4-011. CI de documentação não equivale a validação de runtime. R5 permanece bloqueado.
 
 ## 4. Z80, sistemas e escopo funcional
 
