@@ -189,3 +189,13 @@ Não usar dados de demonstração em build de produto. Fixtures de testes devem 
 - native/sega_desktop/README.md (host desktop existente, não GUI V2)
 - docs/ui/settings-screen-transfer.md (referência visual; não implementação)
 - docs/architecture/shared-debugger-mvp.md (referência de fronteira do debugger; não implementação V2)
+
+
+## 11. Wireframes iniciais
+
+Os primeiros wireframes de navegação da Biblioteca estão versionados como SVG:
+
+- [Biblioteca — Light](ui-mockups/library-light.svg)
+- [Biblioteca — Dark](ui-mockups/library-dark.svg)
+
+São referências estáticas de layout, não telas executáveis. Os textos “ROM local — exemplo visual” e “Nenhuma ROM indexada” representam estados de wireframe/empty state; não são dados de catálogo. Os próximos wireframes devem cobrir Shell/viewport e as telas de configurações antes de qualquer implementação Slint V2.
