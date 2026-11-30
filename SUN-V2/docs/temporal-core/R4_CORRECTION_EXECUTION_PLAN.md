@@ -2,7 +2,9 @@
 
 **Baseline:** `main` em `e25c29727acf14fab4ffefa55fd18f8eb6140c23` (2026-11-29).
 **Escopo:** somente CHRONOS R3 descartável, contratos já aprovados e evidências de revisão.
-**Estado:** plano de trabalho; NÃO é disposição formal dos findings, aprovação R4/R5 ou autorização para alterar R1/R2/protótipos enquanto R4 estiver sob revisão.
+**Estado:** plano histórico de execução. A correção candidate-local S10 descrita na seção 4 foi integrada pela PR #1322; os testes adicionais foram integrados pelas PRs #1324–#1329. Este plano não é disposição formal dos findings nem aprovação R4/R5. A seção 9 registra o estado posterior e prevalece em caso de divergência com as etapas originalmente propostas.
+
+> **Nota de precedência:** este documento foi escrito antes da integração da correção S10. Não interpretar as frases históricas “nenhuma correção” ou “correções candidatas após disposição” como descrição do código atual. R1/R2 permanecem imutáveis e nenhum código de produção CHRONOS/V2 foi autorizado.
 
 ## 1. Objetivo e limites
 
@@ -21,7 +23,7 @@ Invariantes:
 - Main SHA: `e25c29727acf14fab4ffefa55fd18f8eb6140c23`.
 - R4-011/S10: issue #1311; caracterização histórica em PR #1306, SHA `e92ee69def4177e5f9e5786c9d5a539227883948`, CI #46282428349 SUCCESS.
 - R4-010: análise semântica em PR #1308; teste discriminante COMMIT false/true em PR #1313, SHA `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`, CI #46281476530 SUCCESS.
-- Gemini: parecer consultivo; não substitui revisão formal no SHA exato nem evidência de execução.
+- Gemini: revisor técnico externo padrão quando a revisão for solicitada. Deve receber ZIP completo gerado a partir do SHA exato publicado em `main`; o relatório deve identificar esse SHA e o escopo analisado. O parecer não substitui CI, testes ou evidência de execução, nem aprova automaticamente o gate. Outras IAs podem complementar se houver créditos/tokens.
 - Arquivos de referência: R1 `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`; R2 `SUN-V2/verification/r2_reference/transaction_reference.py`; protótipo `SUN-V2/benchmarks/r3/r3_transaction_core.py`; testes R3 e caminhos P-D/P-E de snapshot.
 
 ## 3. Workstream R4-010 — semântica de COMMIT e irreversibilidade
@@ -33,7 +35,7 @@ Invariantes:
 4. R2 e R3 aceitam `COMMIT + irreversible=False`; após aplicar qualquer COMMIT, `cancel()` retorna `LateInput`. O comportamento é observado, mas sua correspondência normativa precisa ser deliberada.
 
 ### Decisão necessária antes de editar código
-A revisão independente deve escolher explicitamente uma alternativa ou propor uma terceira:
+A revisão externa Gemini deve analisar e recomendar explicitamente uma alternativa ou propor uma terceira:
 
 - **Alternativa A (recomendada para deliberação, ainda INFERENCE):** todo marcador COMMIT representa aplicação efetiva de um efeito não cancelável. O descritor deve rejeitar `COMMIT + irreversible=False` ou tornar a propriedade derivada/não configurável. Após qualquer COMMIT aplicado, cancelamento retorna `LateInput`. A flag permanece relevante para SAMPLE quando o contrato da operação classificar a amostragem como irreversível.
 - **Alternativa B:** COMMIT pode representar efeito aplicado mas cancelável. Nesse caso, o contrato deve definir precisamente o significado de cancelamento após esse COMMIT, preservação do efeito já aplicado, tratamento dos marcadores pendentes e ausência de rollback. A flag deve governar o comportamento de forma coerente.
@@ -84,7 +86,7 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 
 | Fase | Entrega | Gate de saída |
 |---|---|---|
-| P0 | Congelar baseline, inventariar testes e obter revisão independente | SHA e evidências fixados |
+| P0 | Congelar baseline, inventariar testes e preparar revisão externa Gemini | SHA e evidências fixados |
 | P1 | Disposição formal de R4-010 e R4-011 | Alternativas e invariantes aprovadas/rejeitadas com justificativa |
 | P2 | Implementação isolada em branch R3 descartável | Sem R1/R2/prod alterados |
 | P3 | Testes unitários/adversariais, P-D/P-E, S8/S9/S10 | Todos os casos aplicáveis PASS; nenhum SKIPPED contado como PASS |
@@ -103,12 +105,12 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 - [ ] P-D/P-E, S8/S9/S10 e testes de regressão passam em Linux e Windows.
 - [ ] R2 permanece byte-a-byte intocado.
 - [ ] Nenhum código de produção foi introduzido.
-- [ ] Revisor independente inspecionou o SHA exato e registrou decisão.
+- [ ] Gemini inspecionou o ZIP correspondente ao SHA exato publicado em `main`; relatório e disposição de achados foram registrados.
 - [ ] R4 só muda de estado por aprovação formal; R5 não é promovido implicitamente.
 
 ## 7. Riscos e bloqueios
 
-- **R4-001:** continua BLOCKER enquanto não existir revisão independente formal vinculada ao SHA exato.
+- **R4-001:** continua BLOCKER enquanto não existir revisão técnica externa Gemini vinculada ao SHA exato.
 - **R4-010:** não implementar A apenas porque R2/R3 já se comportam assim; a semântica deve ser aprovada.
 - **R4-011:** não generalizar prefixo total de ledger para marcadores simultâneos sem causalidade declarada.
 - **Snapshots:** P-D e P-E devem rejeitar antes de publicar estado restaurado; validar atomicidade de cada fronteira.
@@ -119,7 +121,26 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 Esta PR adiciona apenas o plano. Após a disposição formal e independente dos findings, abrir PRs separadas para (1) testes adversariais, (2) correção R3, e (3) sincronização documental. Não misturar decisão normativa, implementação e aprovação do gate no mesmo commit.
 
 
+## 9. Addendum — estado após PRs #1322 e #1324–#1329 (2026-11-30)
+
+A correção S10 candidate-local deixou de ser apenas proposta: foi integrada na PR #1322, merge SHA `666228445fd6751afb7e2c2080e896ae4de47b33`, com CI #11560 SUCCESS. O código em `SUN-V2/benchmarks/r3/r3_transaction_core.py` valida o prefixo causal do ledger, rejeita predecessor pendente anterior ao progresso e valida o livro antes de `recover()` e `reach_next_marker()`.
+
+A cobertura posterior está distribuída em:
+- PR #1322: regressões S10, monotonicidade e recovery;
+- PR #1324: caracterização residual S8/S9, simultaneidade e round-trip parcial inicial;
+- PR #1325: caracterização do preflight global nos 13 mutadores;
+- PR #1326: atomicidade das rejeições negativas dos 13 mutadores;
+- PR #1328: round-trip parcial P-D/P-E mais discriminante;
+- PR #1329: reclassificação documental de atomicidade versus preflight global.
+
+**Estado técnico:** os cenários S10 executados e listados na matriz atual têm cobertura candidate-local PASS; isso não é prova formal, exaustividade nem evidência física. **R4-011 continua P1/OPEN** até decisão normativa sobre S8/S9 e sobre o alcance do preflight global, além da revisão externa Gemini no SHA completo. Não implementar nova semântica por inferência.
+
+**R4-010 permanece P1/OPEN** até decisão normativa sobre `COMMIT + irreversible=false`. R4-001 permanece BLOCKER até o relatório Gemini ser recebido e seus achados dispostos. R4 não aprovado; R5 bloqueado. Nenhuma alteração em R1/R2 nem código de produção CHRONOS/V2.
+
+
 ---
+
+## Addendum técnico preservado do candidato consolidado PR #1353
 
 ## Addendum de consolidação R4 — 2026-11-30
 
@@ -155,23 +176,10 @@ O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidat
 
 ---
 
-## Registro de validação do candidato R3 consolidado — CI #46341490676
 
-**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`
-**Resultado:** SUCCESS — [GitHub Actions #46341490676](https://github.com/leonardo201800478/SUN/actions/runs/46341490676).
 
-- R3: 482 testes PASS em Linux e 482 em Windows.
-- P-A canonical/replayable corpus generation: 211 testes PASS em cada plataforma.
-- W05 crosswalk: 7 testes PASS em cada plataforma.
-- R2 independente Linux: 256 testes, 0 falhas, 0 erros, mutation_status PASS.
-- R2 Python Windows: 256 testes, 0 falhas, 0 erros, mutation_status PASS.
-- Canonical: 177 fixtures / 1.610 cuts; trace digest `fa81d7ad7a533fe88c2d17bdd8ccda77e960811297abaef5307381c880f2e32c`.
-- Replayable: 30 fixtures / 143 operações/cuts; corpus digest `ed039c1985d1a0d1dee518a33bfcbbefd3713368e040e113f4b8d856c255e215`.
-- W05: 87 fixtures / 116 cuts; trace digest `6ab6e5118e8aeaf74186d361b1bd4b75bc8c156cf014c5e9fc494acdbc66c3fb`.
-- Job de equivalência confirmou byte-identidade Linux/Windows: canonical file SHA-256 `1aa9f5c40eccb0ca09fe77f071fd9dd40b53e489df0f07b6996668b3800d74df`; replayable `43ea38fe2478721cb068197699de40a8cb0195f759569c8ea8a06bd890a80a34`; W05 `314f04672c8f741cd24f8b659c66275d42d30b1c337a05b94a732aef9c50fcc4`.
-- Change impact, documentation patch hygiene e Rust quality/unit-regression meta-gate: PASS.
-- W06–W09 funcionais PASS. CPU-time Windows `SKIPPED_COARSE_RESOLUTION`; não há comparação de performance cross-platform.
-- P-A/P-D/P-E são experimentos sintéticos candidate-local. Não validam hardware SMS, 60 FPS Rust, frame pacing ou input-to-photon.
-- Rust workspace regression, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e scheduler/frame-pacing de hardware foram SKIPPED por path applicability. SKIPPED não é PASS.
+---
 
-Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta posterior, inclusive documental, requer CI própria no novo SHA. R4-001 continua BLOCKER; R4 NOT APPROVED; R5 BLOCKED.
+## Nota de reconciliação da branch candidata — 30/11/2026
+
+A branch foi reconciliada com a `main` em `54b67c642d60f1b4896be5f2040dc38affb5ab97`, preservando o candidato R3 `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` como primeiro parent e incorporando as atualizações recentes de CI e governança como segundo parent. O relatório detalhado de CI #46341991551 valida exclusivamente o SHA candidato anterior `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; **não** valida este merge commit. Uma nova execução integral da CI no HEAD reconciliado é obrigatória. R4 permanece IN PROGRESS — NOT APPROVED; R4-001 permanece BLOCKER; R5 permanece BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido ou autorizado.

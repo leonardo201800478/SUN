@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 posterior (PR #1306; CI #46282428349) reproduz ledger fora de ordem, recovery sem validação prévia e regressão de `progress_common`; auditoria integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Permanece OPEN até correção autorizada e revisão independente. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED; R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED. A PR #1353 consolida R4-010/C, R4-011 e R4-012 em candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, CI #46341991551 SUCCESS (482/482 R3 Linux/Windows; R2 independente 256/256 Linux e Windows; corpora equivalentes). A PR ainda não está integrada em `main` no estado consultado. R4-001/BLOCKER aguarda revisão externa Gemini no SHA completo publicado em `main`; R4-010/011/012 permanecem OPEN até revisão e aceitação formal. R4-003/W05 PARTIAL; R4-006 snapshots candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -52,11 +52,12 @@ A diferença fundamental é a ordem de construção e o contrato de integração
 3. **Uma autoridade temporal.** Nenhum componente avança seu próprio relógio de máquina de forma independente.
 4. **Precisão proporcional.** Modelar detalhe temporal quando ele altera gameplay, interação observável ou resultado de teste; manter o restante atômico quando seguro.
 5. **Sem falsa completude.** “Compila”, “renderiza uma tela” e “emite áudio” não significam fidelidade temporal.
-6. **V1 como oráculo auxiliar, não verdade absoluta.** Divergências devem ser classificadas e confrontadas com documentação, testes independentes e, quando disponível, hardware.
-7. **Sem duplicação permanente.** Protótipos são descartáveis; cada componente terá uma única implementação ativa no V2 após aprovação.
-8. **Medição desde cedo.** Cada fatia terá custo de CPU, memória, eventos, sincronizações, alocações, áudio e frame time medidos.
-9. **Sem host no caminho causal.** Slint, WGPU, CPAL, VSync e o SO não comandam o tempo virtual.
-10. **Sem expansão prematura.** SMS fecha primeiro; SG-1000 será o segundo piloto de generalização.
+6. **Oráculos de emulação sob demanda.** BlastEm, ares, Gearsystem, Genesis Plus GX, PicoDrive e outras referências especializadas não serão executados como bateria rotineira nem tratados como verdade absoluta. Acioná-los quando houver impasse semântico/técnico, divergência difícil, bug ou incompatibilidade reproduzível em jogo; selecionar a implementação pertinente ao sistema/subsistema e registrar versão/commit e cenário. Divergências devem ser confrontadas com documentação, testes independentes e outras implementações quando necessário. Não há exigência de comparação com console físico.
+7. **Sem hardware físico como pré-requisito.** O projeto não dispõe de consoles, instrumentos de captura ou orçamento para medições físicas. A validação usará documentação, testes reproduzíveis, emuladores de referência acionados seletivamente e capturas públicas de áudio/vídeo/imagem quando disponíveis. Essa limitação deve ser explícita; não alegar precisão elétrica ou física que não foi medida.
+8. **Sem duplicação permanente.** Protótipos são descartáveis; cada componente terá uma única implementação ativa no V2 após aprovação.
+9. **Medição desde cedo.** Cada fatia terá custo de CPU, memória, eventos, sincronizações, alocações, áudio e frame time medidos.
+10. **Sem host no caminho causal.** Slint, WGPU, CPAL, VSync e o SO não comandam o tempo virtual.
+11. **Sem expansão prematura.** SMS fecha primeiro; SG-1000 será o segundo piloto de generalização.
 
 ## 4. Roadmap por fases
 
@@ -93,7 +94,7 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1:** APROVADO. Critérios da seção 14 atendidos no conteúdo v0.3.18; revisão independente do SHA exato concluída sem major issues; aprovação explícita do responsável registrada na issue #1270. Nenhuma alteração posterior deste registro modifica a semântica normativa aprovada.
+**Gate R1:** APROVADO. Critérios da seção 14 atendidos no conteúdo v0.3.18; revisão externa registrada para o SHA exato, sem major issues, conforme o processo vigente à época; aprovação explícita do responsável registrada na issue #1270. Nenhuma alteração posterior deste registro modifica a semântica normativa aprovada.
 
 ### Fase 2 — modelo de referência independente (R2)
 
@@ -124,7 +125,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — IN PROGRESS / NOT APPROVED:** revisão preliminar registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e publicada pela PR #1299. R4-001/BLOCKER (revisão independente), R4-010/P1 (semântica de COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) continuam abertos. CI #11469 cobriu somente documentação; jobs de runtime foram SKIPPED.
+- **R4 — IN PROGRESS / NOT APPROVED:** auditoria preliminar e addendum de 30/11/2026 em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne R4-010/C, R4-011 e R4-012 em candidato R3 descartável, CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; não tratar esse SHA como publicado em `main` enquanto a PR não for integrada. R4-001/BLOCKER aguarda revisão Gemini; R4-010/011/012 OPEN até revisão/aceitação formal; W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
 - **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
@@ -214,6 +215,8 @@ Somente após SMS estável:
 
 ## 5. Ordem prática de implementação após R5
 
+A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
+
 Antes de R5, o trabalho fica limitado aos gates R1 (contratos), R2 (modelo independente), R3 (protótipos descartáveis), R4 (revisão) e R5 (aprovação arquitetural). Não criar crates, componentes integrados ou fatia de produção durante esses gates.
 
 Após R5, a ordem da primeira fatia vertical será:
@@ -285,86 +288,13 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
-- R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
-- R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
-- R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
-- R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão independente.
+- R4 IN PROGRESS — NOT APPROVED; addendum de 30/11/2026 registra candidato consolidado PR #1353 e CI #46341991551.
+- R4-001/BLOCKER: revisão externa Gemini no ZIP completo do SHA exato publicado em `main` ainda pendente; a tentativa Codex falhou por limite de uso e não produziu parecer.
+- R4-010/P1: alternativa C autorizada; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local no candidato #1353.
+- R4-011/P1: S10 corrigido candidate-locally; S8/S9 e política de preflight (5 operações globais, 11 target-local) formalmente dispostas e incluídas no candidato #1353; revisão Gemini/aceitação formal pendentes.
+- R4-012/P2: canonicalização W09 corrigida no candidato #1353; snapshots P-D/P-E permanecem candidate-local, não snapshot integral SMS.
+- R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** obter revisão independente formal no SHA exato; decidir R4-010; submeter a correção R4-011 à validação do revisor e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
-
-
----
-
-## Addendum de status — 29/11/2026 (após PR #1322)
-
-Este addendum preserva o snapshot histórico do roadmap e registra o estado corrigido observado na main SHA 90a631fe244e104adeeab3811b6bb36c3d2990ed.
-
-- R0 APROVADO; R1 v0.3.18 APROVADO; R2 APROVADO.
-- R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.
-- R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED.
-
-A reprodução S10 da PR #1306 foi corrigida no protótipo R3 pela PR #1322, CI #11560 / run 46291210349, SHA de teste 54075ed0973bcee3bac6e894947903412d2e18e9. Não descrever mais a regressão 2→1 como comportamento atual do R3.
-
-R4-011 permanece OPEN para disposição de S8/S9 e preflight global; R4-010/P1 continua sem decisão normativa; R4-001/BLOCKER continua sem revisão independente formal no SHA final; R4-012/P2 está rastreado na issue #1336. W06/W07 continuam UNKNOWN/UNKNOWN-BLOCKED. Nenhum código de produção CHRONOS/V2 antes de R5.
-
-As PRs #1333/#1334/#1335 contêm testes candidate-local em branches separadas e não estão integradas à main.
-
-
----
-
-## Addendum de governança — candidato consolidado R4 (2026-11-30)
-
-Baseline documental da branch candidata `r4/consolidated-candidate-20261130`; PR de consolidação #1353. Este registro preserva os snapshots históricos acima e sincroniza o estado atual sem promover o gate.
-
-- **R0:** APROVADO.
-- **R1:** APROVADO, v0.3.18; contrato imutável nesta fase.
-- **R2:** APROVADO; referência independente imutável.
-- **R3:** candidato consolidado selecionado para revisão adversarial R4; protótipos continuam descartáveis.
-- **R4:** IN PROGRESS — NOT APPROVED.
-- **R5:** BLOCKED.
-
-### Findings/disposições atuais
-
-- **R4-001 — BLOCKER:** falta parecer independente formal vinculado ao SHA final do candidato consolidado #1353.
-- **R4-010 / issue #1318:** alternativa C autorizada em 2026-11-29; efeito SAMPLE/COMMIT e fronteira de irreversibilidade são descritores/ledgers distintos. Implementação candidate-local consolidada em #1353; revisão independente pendente.
-- **R4-011 / issue #1311:** disposição S8/S9/preflight autorizada em 2026-11-30. S8 limpa fronteiras WAIT/READY em CANCELLED; S9 preserva failure como diagnóstico histórico, com lifecycle governado por state; preflight global restrito a submit/reach_next_marker/recover/capture/restore, demais mutadores target-local. S10 histórico permanece corrigido pela PR #1322 e coberto por regressões.
-- **R4-012 / issue #1336:** P-D/P-E são snapshots candidate-local, não snapshot integral SMS. Canonicalização W09 e restore semântico têm testes no candidato #1353. Isso não satisfaz R1 C11 nem a validação end-to-end de snapshot de máquina, que permanece para integração posterior a R5.
-- **R4-GOV-001:** sincronização documental registrada por este addendum; confirmar novamente no SHA final e no closeout.
-- **R4-ENV-000:** limitação do ambiente do relatório externo Gemini, não blocker do projeto.
-
-### Incertezas e limites preservados
-
-- W06: UNKNOWN.
-- W07: UNKNOWN / BLOCKED.
-- Simultaneidade sem relação causal explícita: UNKNOWN; não inferir precedência física pela ordem do descritor.
-- P-A/P-D/P-E e benchmarks Python: evidência sintética/candidate-local; não demonstram hardware SMS, 60 FPS Rust, frame pacing ou input-to-photon.
-- Jobs CI SKIPPED/NOT RUN não são PASS.
-- Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2.
-
-A CI do candidato consolidado e o parecer independente devem ser vinculados ao SHA exato após a última alteração. Nenhum resultado de branch/PR anterior é transferido para esse SHA. Não marcar R4 aprovado, não liberar R5 e não iniciar produção antes do closeout formal.
-
-
----
-
-## Registro de validação do candidato R3 consolidado — CI #46341490676
-
-**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`
-**Resultado:** SUCCESS — [GitHub Actions #46341490676](https://github.com/leonardo201800478/SUN/actions/runs/46341490676).
-
-- R3: 482 testes PASS em Linux e 482 em Windows.
-- P-A canonical/replayable corpus generation: 211 testes PASS em cada plataforma.
-- W05 crosswalk: 7 testes PASS em cada plataforma.
-- R2 independente Linux: 256 testes, 0 falhas, 0 erros, mutation_status PASS.
-- R2 Python Windows: 256 testes, 0 falhas, 0 erros, mutation_status PASS.
-- Canonical: 177 fixtures / 1.610 cuts; trace digest `fa81d7ad7a533fe88c2d17bdd8ccda77e960811297abaef5307381c880f2e32c`.
-- Replayable: 30 fixtures / 143 operações/cuts; corpus digest `ed039c1985d1a0d1dee518a33bfcbbefd3713368e040e113f4b8d856c255e215`.
-- W05: 87 fixtures / 116 cuts; trace digest `6ab6e5118e8aeaf74186d361b1bd4b75bc8c156cf014c5e9fc494acdbc66c3fb`.
-- Job de equivalência confirmou byte-identidade Linux/Windows: canonical file SHA-256 `1aa9f5c40eccb0ca09fe77f071fd9dd40b53e489df0f07b6996668b3800d74df`; replayable `43ea38fe2478721cb068197699de40a8cb0195f759569c8ea8a06bd890a80a34`; W05 `314f04672c8f741cd24f8b659c66275d42d30b1c337a05b94a732aef9c50fcc4`.
-- Change impact, documentation patch hygiene e Rust quality/unit-regression meta-gate: PASS.
-- W06–W09 funcionais PASS. CPU-time Windows `SKIPPED_COARSE_RESOLUTION`; não há comparação de performance cross-platform.
-- P-A/P-D/P-E são experimentos sintéticos candidate-local. Não validam hardware SMS, 60 FPS Rust, frame pacing ou input-to-photon.
-- Rust workspace regression, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e scheduler/frame-pacing de hardware foram SKIPPED por path applicability. SKIPPED não é PASS.
-
-Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta posterior, inclusive documental, requer CI própria no novo SHA. R4-001 continua BLOCKER; R4 NOT APPROVED; R5 BLOCKED.
+**Próxima ação:** integrar o candidato consolidado após auto-revisão e validação final; publicar o SHA exato em `main`; gerar ZIP completo desse SHA; solicitar revisão Gemini; registrar e dispor cada finding; emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 e não promover código a produção antes de R5.
