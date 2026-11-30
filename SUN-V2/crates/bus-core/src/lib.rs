@@ -885,6 +885,10 @@ mod tests {
         assert_eq!(transaction.state(), TransactionState::Ready);
         transaction.complete().unwrap();
         assert_eq!(transaction.state(), TransactionState::Completed);
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A),
+            Ok(0x5A)
+        );
     }
 
     #[test]
@@ -927,6 +931,19 @@ mod tests {
         assert!(transaction.is_committed(0));
         assert_eq!(transaction.state(), TransactionState::Ready);
         transaction.complete().unwrap();
+        transaction
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(effects.get(), 1);
     }
 
     #[test]
