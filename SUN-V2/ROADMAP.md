@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED**; R4 **IN PROGRESS — NOT APPROVED** (auditoria preliminar integrada pela PR #1299, merge `6b4e3a5dbfc09527bc8f9594d0a24a228f68fc2f`); R5 BLOQUEADO. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 posterior (PR #1306; CI #46282428349) reproduz ledger fora de ordem, recovery sem validação prévia e regressão de `progress_common`; auditoria integrada pela PR #1314 (merge `ea068848baa179088573cb5dd127d4deb0841211`). Permanece OPEN até correção autorizada e revisão externa Gemini do SHA final. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED; R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED. A PR #1353 consolida R4-010/C, R4-011 e R4-012 em candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, CI #46341991551 SUCCESS (482/482 R3 Linux/Windows; R2 independente 256/256 Linux e Windows; corpora equivalentes). A PR ainda não está integrada em `main` no estado consultado. R4-001/BLOCKER aguarda revisão externa Gemini no SHA completo publicado em `main`; R4-010/011/012 permanecem OPEN até revisão e aceitação formal. R4-003/W05 PARTIAL; R4-006 snapshots candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -125,7 +125,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — IN PROGRESS / NOT APPROVED:** revisão preliminar registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e publicada pela PR #1299. R4-001/BLOCKER (revisão Gemini pendente), R4-010/P1 (semântica de COMMIT/irreversibilidade) e R4-011/P1 (invariantes TransactionBook no restore) continuam abertos. CI #11469 cobriu somente documentação; jobs de runtime foram SKIPPED.
+- **R4 — IN PROGRESS / NOT APPROVED:** auditoria preliminar e addendum de 30/11/2026 em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne R4-010/C, R4-011 e R4-012 em candidato R3 descartável, CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; não tratar esse SHA como publicado em `main` enquanto a PR não for integrada. R4-001/BLOCKER aguarda revisão Gemini; R4-010/011/012 OPEN até revisão/aceitação formal; W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
 - **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
@@ -288,11 +288,13 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
-- R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
-- R4-001/BLOCKER: revisão técnica externa Gemini no SHA exato publicado em `main` ainda pendente.
-- R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
-- R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão externa Gemini.
+- R4 IN PROGRESS — NOT APPROVED; addendum de 30/11/2026 registra candidato consolidado PR #1353 e CI #46341991551.
+- R4-001/BLOCKER: revisão externa Gemini no ZIP completo do SHA exato publicado em `main` ainda pendente; a tentativa Codex falhou por limite de uso e não produziu parecer.
+- R4-010/P1: alternativa C autorizada; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local no candidato #1353.
+- R4-011/P1: S10 corrigido candidate-locally; S8/S9 e política de preflight (5 operações globais, 11 target-local) formalmente dispostas e incluídas no candidato #1353; revisão Gemini/aceitação formal pendentes.
+- R4-012/P2: canonicalização W09 corrigida no candidato #1353; snapshots P-D/P-E permanecem candidate-local, não snapshot integral SMS.
+- R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** publicar o SHA candidato em `main`, gerar ZIP completo e obter revisão técnica externa do Gemini; decidir R4-010; submeter a correção R4-011 à validação externa e emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 sem decisão normativa; não promover código a produção antes de R5.
+**Próxima ação:** integrar o candidato consolidado após auto-revisão e validação final; publicar o SHA exato em `main`; gerar ZIP completo desse SHA; solicitar revisão Gemini; registrar e dispor cada finding; emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 e não promover código a produção antes de R5.
