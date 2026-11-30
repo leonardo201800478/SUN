@@ -1,7 +1,7 @@
 # SUN V2 — arquitetura de input, periféricos modernos e extensões opcionais
 
-**Status:** proposta técnica revisada — NÃO APROVADA como ADR ou autorização de implementação.  
-**Origem:** Parte II de `CHRONOS R4 Adversarial Review and Input_Enhanced Architecture Specification.md`, reinterpretada sob os contratos e as restrições vigentes do SUN V2.  
+**Status:** proposta técnica revisada — NÃO APROVADA como ADR ou autorização de implementação.
+**Origem:** Parte II de `CHRONOS R4 Adversarial Review and Input_Enhanced Architecture Specification.md`, reinterpretada sob os contratos e as restrições vigentes do SUN V2.
 **Escopo atual:** camada host/input para o SMS. Nenhum novo console será iniciado nesta frente. SG-1000 permanece posterior à estabilização do SMS; outros perfis dependem de suas próprias fases e gates.
 
 ## 1. Objetivo e limites
