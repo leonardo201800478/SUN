@@ -7,11 +7,11 @@
 - Repositório: https://github.com/leonardo201800478/SUN
 - PR: https://github.com/leonardo201800478/SUN/pull/1353
 - Branch: `r4/consolidated-candidate-20261130`
-- **SHA exato:** `3543b559b9dfb276b83d5eb9762796d8c439f31b`
-- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/3543b559b9dfb276b83d5eb9762796d8c439f31b.zip
+- **SHA exato:** `28b07ae0038c0fd6450d28e0d8ac3894bf8fdbc8`
+- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/28b07ae0038c0fd6450d28e0d8ac3894bf8fdbc8.zip
 - Base `main` verificada: `54b67c642d60f1b4896be5f2040dc38affb5ab97`
 - Comparação: 131 commits ahead / 0 behind.
-- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46417700648 — IN PROGRESS at prompt preparation; re-check the final conclusion before using this prompt.
+- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46418237083 — IN PROGRESS at prompt preparation; re-check the final conclusion before using this prompt.
 
 **Primeiro passo obrigatório:** confirme que o ZIP contém exatamente o SHA acima. Se não conseguir confirmar, declare BLOCKED e não substitua o alvo por outro commit. Informe o modelo/versão Gemini e a data da revisão, se disponíveis.
 
