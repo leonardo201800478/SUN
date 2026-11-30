@@ -219,9 +219,9 @@ impl TransactionDescriptor {
         self.sample_plans
             .iter()
             .enumerate()
-            .find_map(|(index, plan)| {
-                plan.filter(|plan| plan.marker_id == marker_id)
-                    .map(|plan| (index, plan))
+            .find_map(|(index, plan)| match plan {
+                Some(plan) if plan.marker_id == marker_id => Some((index, *plan)),
+                _ => None,
             })
     }
 
@@ -229,9 +229,9 @@ impl TransactionDescriptor {
         self.commit_plans
             .iter()
             .enumerate()
-            .find_map(|(index, plan)| {
-                plan.filter(|plan| plan.marker_id == marker_id)
-                    .map(|plan| (index, plan))
+            .find_map(|(index, plan)| match plan {
+                Some(plan) if plan.marker_id == marker_id => Some((index, *plan)),
+                _ => None,
             })
     }
 
@@ -472,7 +472,7 @@ impl PendingBusTransaction {
         }
         if !matches!(
             self.state,
-            TransactionState::InProgress | TransactionState::Waiting
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
         ) {
             return Err(TransactionError::InvalidState);
         }
@@ -529,7 +529,7 @@ impl PendingBusTransaction {
         self.validate_key(key)?;
         if !matches!(
             self.state,
-            TransactionState::InProgress | TransactionState::Waiting
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
         ) {
             return Err(TransactionError::InvalidState);
         }
