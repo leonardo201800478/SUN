@@ -1,10 +1,10 @@
 # R5 — Dossiê de decisão arquitetural CHRONOS
 
-**Estado:** DECISÃO ARQUITETURAL ACEITA PELO RESPONSÁVEL — CLOSEOUT R5 DOCUMENTAL EM CONSOLIDAÇÃO
+**Estado:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS
 **Data:** 2026-11-30
 **Base:** `main` após PR #1361, merge SHA `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
 **Gate anterior:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS
-**Decisão de implementação:** AUTORIZAÇÃO CONDICIONADA AO CLOSEOUT FORMAL R5 E AOS GATES DE IMPLEMENTAÇÃO
+**Decisão de implementação:** PRODUCTION IMPLEMENTATION AUTHORIZED FOR THE SMS VERTICAL SLICE, SUBJECT TO THE IMPLEMENTATION GATES IN THIS CLOSEOUT
 
 > Registro atualizado após decisão explícita do responsável em 30/11/2026. A arquitetura híbrida mínima e a política semântica de tempo exato foram aceitas. P-F continua não prototipado/não medido; nenhuma implementação R3 foi promovida. Este documento consolida a decisão e os limites para o closeout formal R5.
 
@@ -232,7 +232,7 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 - [x] ADR-0004 e ADR-0005 aceitos; plano de integração aprovado como sequência-alvo.
 - [x] Riscos residuais e estratégia de validação aceitos.
 
-**Status atual:** DECISÃO ARQUITETURAL R5 ACEITA PELO RESPONSÁVEL; closeout documental e sincronização dos registros em andamento. P-F segue NÃO PROTOTIPADO/NÃO MEDIDO. Nenhum resultado SKIPPED foi promovido a PASS.
+**Status final:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão explícita do responsável em 30/11/2026. A arquitetura e os ADRs estão aprovados. A implementação da primeira fatia vertical integrada SMS está autorizada, sujeita aos gates técnicos abaixo. P-F segue NÃO PROTOTIPADO/NÃO MEDIDO; nenhum resultado SKIPPED foi promovido a PASS.
 
 ## 10. Fontes internas de autoridade
 
@@ -257,6 +257,6 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 - W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 candidate-local e R4-001 WAIVED BY OWNER permanecem inalterados.
 - Snapshot integral SMS, validação de runtime Rust, hardware e frame pacing permanecem trabalho futuro; não há alegação de PASS.
 
-**Autorização resultante:** após o closeout documental R5 e sincronização dos documentos normativos, iniciar a primeira fatia vertical integrada SMS conforme etapas deste dossiê. A implementação deverá provar a codificação temporal concreta e escolher a estrutura de agenda por benchmark antes de congelá-las. Nenhum escopo SG-1000 antecipado.
+**Autorização resultante:** iniciar a primeira fatia vertical integrada SMS conforme etapas deste dossiê. A implementação deverá provar a codificação temporal concreta e escolher a estrutura de agenda por benchmark antes de congelá-las. Nenhum escopo SG-1000 antecipado.
 
 **Limite:** este aceite não autoriza marcar jobs SKIPPED/NOT RUN como PASS, não altera R1/R2/R4 e não afirma que a primeira fatia já foi implementada ou validada.
