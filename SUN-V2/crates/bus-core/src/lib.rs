@@ -499,6 +499,9 @@ impl PendingBusTransaction {
             if sample_id < previous.sample_id {
                 return Err(TransactionError::StaleWaitSample);
             }
+            if previous.source != source {
+                return Err(TransactionError::InvalidWaitSource);
+            }
             let expected = previous
                 .sample_id
                 .checked_add(1)
@@ -1024,18 +1027,48 @@ mod tests {
             Err(TransactionError::Blocked)
         );
 
+        assert_eq!(
+            transaction.record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
         transaction
             .record_wait_sample(
                 transaction_key,
                 1,
-                WaitSource::Fixture,
+                WaitSource::External,
                 WaitBoundary::TwFalling,
                 false,
             )
             .unwrap();
         assert_eq!(transaction.state(), TransactionState::InProgress);
         assert_eq!(transaction.wait_sample_count(), 2);
-        assert_eq!(transaction.last_wait_source(), Some(WaitSource::Fixture));
+        assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
+
+        let fixture_key = key(2);
+        let fixture_descriptor =
+            TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
+        let mut fixture_transaction =
+            PendingBusTransaction::new(fixture_descriptor).unwrap();
+        fixture_transaction.begin().unwrap();
+        fixture_transaction
+            .record_wait_sample(
+                fixture_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(
+            fixture_transaction.last_wait_source(),
+            Some(WaitSource::Fixture)
+        );
 
         transaction.record_automatic_tw(transaction_key, 0).unwrap();
         assert_eq!(transaction.automatic_tw_count(), 1);
