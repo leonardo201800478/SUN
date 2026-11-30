@@ -1,7 +1,7 @@
 # ADR-0004 — arquitetura-alvo CHRONOS como híbrido mínimo
 
-- **Status:** PROPOSED — R5 OWNER DECISION REQUIRED.
-- **Data:** 2026-12-01.
+- **Status:** ACCEPTED BY OWNER — R5 ARCHITECTURAL DECISION.
+- **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS / Sega Master System.
 - **Decisores:** responsável pelo projeto SUN V2.
 - **Gate:** R5; nenhuma implementação de produção autorizada por este rascunho.
@@ -16,7 +16,7 @@ A especificação CHRONOS já descreve uma hipótese de híbrido mínimo com tr�
 
 ## Decisão proposta
 
-Adotar como arquitetura-alvo o **híbrido mínimo F**, sujeito ao aceite explícito do responsável em R5:
+Adotar como arquitetura-alvo o **híbrido mínimo F**, aceito explicitamente pelo responsável em 30/11/2026:
 
 1. avanço limitado por horizonte seguro;
 2. sincronização sob demanda em pontos de observação/efeito causal;
@@ -98,3 +98,16 @@ Não selecionada como requisito arquitetural. Podem ser avaliadas como técnica 
 - `R3_CLOSEOUT.md`
 - `R4_ADVERSARIAL_REVIEW.md`
 - `ADR-0003-minimal-vertical-slice.md`
+
+
+## Registro de decisão do responsável — 30/11/2026
+
+O responsável respondeu: **“Sim, aceito a arquitetura hibrida mínima”**, aceitando também a condição deliberada: a composição será validada na primeira fatia vertical integrada, sem exigir um protótipo P-F descartável adicional antes de iniciar essa fatia.
+
+**Disposição:** ACCEPTED. A ausência de P-F prototipado/medido é risco residual aceito para a integração; não é evidência de desempenho, compatibilidade SMS ou superioridade sobre P-A/P-D/P-E. P-F continua marcado como NÃO PROTOTIPADO / NÃO MEDIDO.
+
+O aceite congela o modelo conceitual e suas fronteiras: (1) avanço limitado até horizonte seguro; (2) sincronização sob demanda em observações/efeitos causais; (3) agenda seletiva de deadlines autônomos. Caminho causal inicialmente serial; estado pertence aos dispositivos; CHRONOS coordena o tempo comum; host não tem autoridade temporal.
+
+A estrutura física da agenda e a codificação numérica concreta permanecem decisões de implementação condicionadas a prova, testes diferenciais e benchmark. O aceite desta ADR não inventa fatos físicos nem promove W05/W06/W07/W09: W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local. R4-001 permanece WAIVED BY OWNER, não PASS.
+
+Esta decisão aceita a arquitetura-alvo e o risco de composição; **não declara por si só o closeout R5 concluído**, nem autoriza ignorar os critérios de validação, os limites de perfil, os testes da fatia vertical ou as condições de qualidade antes de iniciar a implementação.
