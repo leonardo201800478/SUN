@@ -114,7 +114,7 @@ class R1AxiomaticTransactionTests(unittest.TestCase):
         self.assertEqual(retry.transaction.committed, ("commit",))
 
     def test_failure_recovery_preserves_prefix_and_resumes_only_pending_suffix(self):
-        """R1 §7.4/§16.7.4/§16.7.7: recovery preserves committed prefix."""
+        """R1 §7.4 and §16.7(4),(7): recovery preserves the committed prefix and resumes only pending markers."""
         descriptor = make_spec(
             "tx-recovery",
             (
@@ -154,7 +154,7 @@ class R1AxiomaticTransactionTests(unittest.TestCase):
         self.assertEqual(first_retry.transaction.committed, ("first", "second"))
 
     def test_progress_cannot_regress_after_a_marker_has_been_reached(self):
-        """R1 §16.7.4: continuation cannot move behind already recorded progress."""
+        """R1 C01/§16.12: an internal progress regression is InvariantViolation."""
         descriptor = make_spec(
             "tx-monotonic",
             (
