@@ -330,7 +330,7 @@ fn m1_pins(m1: M1State) -> M1Pins {
 
 #[cfg(test)]
 mod tests {
-    use super::{BusSample, M1Phase, Z80, Z80Action, Z80Error, Z80Registers, Z80TStateInput};
+    use super::{BusSample, M1Phase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Registers, Z80TStateInput};
 
     fn wait(asserted: bool) -> Z80TStateInput {
         Z80TStateInput { wait_asserted: Some(asserted), opcode_sample: None }
