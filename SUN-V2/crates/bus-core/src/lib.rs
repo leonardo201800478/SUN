@@ -690,6 +690,13 @@ impl PendingBusTransaction {
     }
 
     pub fn fail(&mut self, failure_code: u16) -> Result<(), TransactionError> {
+        if self.state == TransactionState::Failed {
+            return if self.failure_code == Some(failure_code) {
+                Ok(())
+            } else {
+                Err(TransactionError::InvalidState)
+            };
+        }
         if matches!(
             self.state,
             TransactionState::Completed | TransactionState::Cancelled
@@ -1156,6 +1163,20 @@ mod tests {
             false,
         );
         assert!(evidenced.is_ok());
+    }
+
+    #[test]
+    fn failure_state_is_preserved_and_same_failure_is_idempotent() {
+        let descriptor = TransactionDescriptor::memory_read(key(1), 0x8000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction.fail(0x21).unwrap();
+        transaction.fail(0x21).unwrap();
+        assert_eq!(transaction.failure_code(), Some(0x21));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        assert_eq!(transaction.fail(0x22), Err(TransactionError::InvalidState));
+        let restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        assert_eq!(restored.failure_code(), Some(0x21));
     }
 
     #[test]
