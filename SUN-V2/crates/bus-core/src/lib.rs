@@ -1051,10 +1051,8 @@ mod tests {
         assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
 
         let fixture_key = key(2);
-        let fixture_descriptor =
-            TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
-        let mut fixture_transaction =
-            PendingBusTransaction::new(fixture_descriptor).unwrap();
+        let fixture_descriptor = TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
+        let mut fixture_transaction = PendingBusTransaction::new(fixture_descriptor).unwrap();
         fixture_transaction.begin().unwrap();
         fixture_transaction
             .record_wait_sample(
