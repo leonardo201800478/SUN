@@ -7,11 +7,11 @@
 - Repositório: https://github.com/leonardo201800478/SUN
 - PR: https://github.com/leonardo201800478/SUN/pull/1353
 - Branch: `r4/consolidated-candidate-20261130`
-- **SHA exato:** `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`
-- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/74b8a5a05628aa5aff5cdc2e824d06c61b5967e2.zip
+- **SHA exato:** `259e6251c26196da86eafe45a857fb2a4ebdf5db`
+- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/259e6251c26196da86eafe45a857fb2a4ebdf5db.zip
 - Base `main` verificada: `54b67c642d60f1b4896be5f2040dc38affb5ab97`
-- Comparação: 127 commits ahead / 0 behind.
-- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46404293661 — SUCCESS.
+- Comparação: 131 commits ahead / 0 behind.
+- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46417245813 — IN PROGRESS at prompt preparation; re-check the final conclusion before using this prompt.
 
 **Primeiro passo obrigatório:** confirme que o ZIP contém exatamente o SHA acima. Se não conseguir confirmar, declare BLOCKED e não substitua o alvo por outro commit. Informe o modelo/versão Gemini e a data da revisão, se disponíveis.
 
@@ -103,7 +103,11 @@ Para run #46404293661, conferir artefatos e jobs no SHA exato:
 - Não declarar hardware, concorrência real, runtime CHRONOS Rust ou 60 FPS como validados.
 - Verifique que R1/R2 não foram alterados no candidato.
 
-## 9. Pendências de escopo que devem permanecer visíveis
+## 9. Mitigação adicional e pendências de escopo
+
+O candidato inclui `SUN-V2/benchmarks/r3/test_r4_03_r1_axiomatic_invariants.py`, com sete propriedades derivadas diretamente de R1 e sem imports R2/P-A, e `SUN-V2/docs/temporal-core/R4_003_W05_SCOPE_DISPOSITION_2026-11-30.md`, que mantém FUP-01 PARTIAL com as lacunas não comparáveis. Revise ambos e não trate a suíte axiomática como prova de independência total.
+
+### Pendências de escopo que devem permanecer visíveis
 
 - **R4-003/W05:** PARTIAL; as lacunas PARTIAL/ABSENT/NOT COMPARABLE não podem ser apagadas por sucesso da suíte.
 - **R4-006/W09:** candidate-local por disposição; não é snapshot integral SMS.
