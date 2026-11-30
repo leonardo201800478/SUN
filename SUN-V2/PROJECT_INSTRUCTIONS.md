@@ -30,7 +30,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 
 ### Autoridade temporal V2
 
-O **CHRONOS / Temporal Core** é a autoridade do tempo virtual e da coordenação causal no V2. Em 30/11/2026, o responsável aceitou a arquitetura híbrida mínima registrada em ADR-0004: (1) avanço limitado até horizonte seguro; (2) sincronização sob demanda em observações/efeitos causais; (3) agenda seletiva de deadlines autônomos. O caminho causal começa serial; ownership de estado permanece nos dispositivos; host não controla tempo virtual. A composição será validada na primeira fatia vertical integrada, sem P-F descartável prévio. Codificação numérica concreta e estrutura da agenda dependem de prova/testes/benchmark. O início da produção continua condicionado ao closeout formal R5.
+O **CHRONOS / Temporal Core** é a autoridade do tempo virtual e da coordenação causal no V2. Em 30/11/2026, o responsável aceitou a arquitetura híbrida mínima registrada em ADR-0004: (1) avanço limitado até horizonte seguro; (2) sincronização sob demanda em observações/efeitos causais; (3) agenda seletiva de deadlines autônomos. O caminho causal começa serial; ownership de estado permanece nos dispositivos; host não controla tempo virtual. A composição será validada na primeira fatia vertical integrada, sem P-F descartável prévio. Codificação numérica concreta e estrutura da agenda dependem de prova/testes/benchmark. R5 foi formalmente encerrado como CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS em 30/11/2026; a primeira fatia vertical integrada SMS está autorizada, respeitando os gates de implementação abaixo.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
 - Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos aprovados.
@@ -240,3 +240,22 @@ O responsável aceitou explicitamente a arquitetura CHRONOS híbrida mínima e a
 **Limitações preservadas:** P-F NÃO PROTOTIPADO/NÃO MEDIDO; R3 NO CANDIDATE SELECTED; W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local; R4-001 WAIVED BY OWNER, não PASS; hardware/runtime Rust/frame pacing não validados. Não inventar precedência física nem promover SKIPPED/NOT RUN a PASS.
 
 **Autorização:** após o closeout formal R5, iniciar a primeira fatia vertical integrada SMS (Z80, barramento/memória, VDP e PSG). SG-1000 permanece posterior à estabilização do SMS. Nenhum código de produção foi iniciado por este registro.
+
+
+## Closeout R5 — decisão do responsável (30/11/2026)
+
+**Estado:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS.
+
+O responsável aceitou a arquitetura CHRONOS híbrida mínima, a política semântica de tempo exato e a ausência de P-F prototipado/medido como risco residual. A composição será validada na primeira fatia vertical integrada SMS; não será exigido protótipo P-F descartável anterior.
+
+**Autorização:** iniciar a primeira fatia vertical integrada SMS (Z80 + barramento/memória + VDP + PSG), com CHRONOS como autoridade temporal. O caminho causal inicial é serial. O host permanece fora do controle do tempo virtual.
+
+**Gates técnicos que permanecem obrigatórios durante a implementação:**
+- provar intervalo máximo, overflow checked, conversões exatas e preservação de resto/fase para a codificação numérica escolhida;
+- comparar propriedades e traces com o modelo independente R2;
+- escolher a estrutura física da agenda por benchmark direcionado, mantendo a interface semântica independente dela;
+- validar transações suspensíveis, sample/commit exactly-once, WAIT, IRQ/NMI e snapshot/restore/replay nos cortes suportados;
+- medir desempenho A/B, p50/p95/p99, throughput headless e frame pacing separadamente;
+- manter W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 candidate-local e R4-001 WAIVED BY OWNER, não PASS.
+
+P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame pacing e snapshot integral SMS não estão validados por este closeout. SG-1000 permanece posterior à estabilização SMS. Nenhum resultado SKIPPED/NOT RUN pode ser contado como PASS.
