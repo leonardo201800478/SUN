@@ -97,7 +97,8 @@ impl TransactionDescriptor {
         if sample_plans.len() > MAX_MARKERS || commit_plans.len() > MAX_MARKERS {
             return Err(TransactionError::TooManyMarkers);
         }
-        let write_operation = matches!(operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
+        let write_operation =
+            matches!(operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
         if write_operation != write_data.is_some() {
             return Err(TransactionError::InvalidDescriptor);
         }
@@ -110,9 +111,7 @@ impl TransactionDescriptor {
             {
                 return Err(TransactionError::InvalidDescriptor);
             }
-            BusOperation::MemoryWrite | BusOperation::IoWrite
-                if commit_plans.is_empty() =>
-            {
+            BusOperation::MemoryWrite | BusOperation::IoWrite if commit_plans.is_empty() => {
                 return Err(TransactionError::InvalidDescriptor);
             }
             _ => {}
@@ -252,13 +251,13 @@ impl TransactionDescriptor {
     }
 
     fn plans_valid(&self) -> bool {
-        if self.sample_count as usize > MAX_MARKERS
-            || self.commit_count as usize > MAX_MARKERS
-        {
+        if self.sample_count as usize > MAX_MARKERS || self.commit_count as usize > MAX_MARKERS {
             return false;
         }
-        let write_operation =
-            matches!(self.operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
+        let write_operation = matches!(
+            self.operation,
+            BusOperation::MemoryWrite | BusOperation::IoWrite
+        );
         if write_operation != self.write_data.is_some() {
             return false;
         }
@@ -622,12 +621,12 @@ impl PendingBusTransaction {
         F: FnOnce() -> Result<(), E>,
     {
         self.validate_key(key).map_err(CommitError::Transaction)?;
-        let (index, plan) = self
-            .descriptor
-            .commit_plan(marker_id)
-            .ok_or(CommitError::Transaction(
-                TransactionError::UnknownCommitMarker,
-            ))?;
+        let (index, plan) =
+            self.descriptor
+                .commit_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownCommitMarker,
+                ))?;
         if plan.boundary != boundary {
             return Err(CommitError::Transaction(TransactionError::WrongBoundary));
         }
@@ -748,9 +747,7 @@ impl PendingBusTransaction {
     fn refresh_state(&mut self) {
         if matches!(
             self.state,
-            TransactionState::Completed
-                | TransactionState::Cancelled
-                | TransactionState::Failed
+            TransactionState::Completed | TransactionState::Cancelled | TransactionState::Failed
         ) {
             return;
         }
@@ -764,9 +761,16 @@ impl PendingBusTransaction {
     }
 
     fn all_markers_complete(&self) -> bool {
-        self.samples.iter().filter(|record| record.is_some()).count()
+        self.samples
+            .iter()
+            .filter(|record| record.is_some())
+            .count()
             == self.descriptor.sample_count as usize
-            && self.commits.iter().filter(|record| record.is_some()).count()
+            && self
+                .commits
+                .iter()
+                .filter(|record| record.is_some())
+                .count()
                 == self.descriptor.commit_count as usize
     }
 }
@@ -795,13 +799,19 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     }
 
     for index in 0..MAX_MARKERS {
-        match (snapshot.descriptor.sample_plans[index], snapshot.samples[index]) {
+        match (
+            snapshot.descriptor.sample_plans[index],
+            snapshot.samples[index],
+        ) {
             (Some(plan), Some(record))
                 if plan.marker_id == record.marker_id && plan.boundary == record.boundary => {}
             (Some(_), None) | (None, None) => {}
             _ => return false,
         }
-        match (snapshot.descriptor.commit_plans[index], snapshot.commits[index]) {
+        match (
+            snapshot.descriptor.commit_plans[index],
+            snapshot.commits[index],
+        ) {
             (Some(plan), Some(record))
                 if plan.marker_id == record.marker_id && plan.boundary == record.boundary => {}
             (Some(_), None) | (None, None) => {}
@@ -809,9 +819,17 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         }
     }
 
-    let samples_complete = snapshot.samples.iter().filter(|record| record.is_some()).count()
+    let samples_complete = snapshot
+        .samples
+        .iter()
+        .filter(|record| record.is_some())
+        .count()
         == snapshot.descriptor.sample_count as usize;
-    let commits_complete = snapshot.commits.iter().filter(|record| record.is_some()).count()
+    let commits_complete = snapshot
+        .commits
+        .iter()
+        .filter(|record| record.is_some())
+        .count()
         == snapshot.descriptor.commit_count as usize;
     let all_complete = samples_complete && commits_complete;
 
@@ -847,9 +865,9 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass,
-        PendingBusTransaction, SamplePlan, TransactionDescriptor, TransactionError,
-        TransactionKey, TransactionState, WaitBoundary, WaitSource,
+        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass, PendingBusTransaction,
+        SamplePlan, TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
+        WaitBoundary, WaitSource,
     };
     use std::cell::Cell;
 
