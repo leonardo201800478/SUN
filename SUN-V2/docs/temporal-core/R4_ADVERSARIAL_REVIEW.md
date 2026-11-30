@@ -2,7 +2,7 @@
 
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
 - **Estado:** **IN PROGRESS — NOT APPROVED**
-- **Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente
+- **Resultado desta rodada:** revisão adversarial preliminar concluída; revisão externa Gemini no SHA publicado em main pendente
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
 - **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
 - **CI de validação:** #11490 — SUCCESS (R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
@@ -27,7 +27,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 
 | ID | Severidade | Área | Estado | Conclusão adversarial |
 |---|---|---|---|---|
-| R4-001 | BLOCKER | Independência da revisão | **OPEN** | Não há review APPROVED independente no HEAD integrado. Os reviews registrados nas PRs de fechamento são COMMENTED; receipts Codex anteriores também são COMMENTED e vinculados a commits anteriores. O FUP-06 registra tentativa bloqueada por limite de uso. Esta auto-revisão não satisfaz o requisito. |
+| R4-001 | BLOCKER | Independência da revisão | **OPEN** | Ainda não há relatório de revisão externa Gemini vinculado ao SHA completo publicado em `main`. Os reviews registrados nas PRs de fechamento são COMMENTED; receipts Codex anteriores também são COMMENTED e vinculados a commits anteriores. A auto-revisão do autor não satisfaz o requisito. Não é exigida revisão humana; o revisor externo padrão é o Gemini. |
 | R4-002 | P1 | Governança documental | **CORRIGIDO NESTA PR** | O topo do backlog e a seção final de progresso ainda diziam R3 IN PROGRESS e descreviam W05/W08/W09 como não medidos, apesar do closeout e CI #46217265563. A documentação histórica foi preservada, mas explicitamente marcada como supersedida; os status atuais foram sincronizados. |
 | R4-003 | P1 | W05 / watermark | **OPEN — ESCOPO PARCIAL EXPLÍCITO** | A matriz R2→P-A→P-D contém linhas PARTIAL, ABSENT e NOT COMPARABLE. O benchmark cobre somente basic `close_watermark`; não cobre a arbitragem completa de cancelamentos, todo contexto de participantes, `claim_next()` sem watermark ou `schedule_microstep`. O closeout não pode ser interpretado como equivalência integral W05. |
 | R4-004 | P1 | W08 / TransactionBook | **PASS COM LIMITES** | R1 §7 define identidade estável e geração no descritor; retry com mesmo ID e descritor divergente é InvalidInput. Não há base normativa para tratar geração de transação como mecanismo de substituição de deadline. A decisão de não inventar capacidade/eviction do TransactionBook está documentada. A ponte de recursos é fixture-supplied, um transaction/reservation, e não é integração causal end-to-end com barramento SMS. |
@@ -43,7 +43,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 
 A consulta aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e #1298 não encontrou estado `APPROVED`. Há reviews `COMMENTED` do autor e receipts automatizados Codex em commits anteriores. O backlog FUP-06 já registra que a revisão independente não foi concluída por limite de uso.
 
-**Ação necessária:** solicitar revisão independente do pacote e do HEAD exato desta PR. Se o serviço Codex continuar indisponível, o estado permanece BLOCKED até revisão humana independente. Não converter comentário técnico do autor em aprovação.
+**Ação necessária:** integrar o pacote documental/código pertinente em `main` após CI e auto-revisão; gerar ZIP completo a partir do SHA publicado; enviar ao Gemini com escopo e critérios; registrar o relatório e analisar cada achado. Outras IAs podem complementar se houver créditos/tokens. R4-001 permanece BLOCKER até a revisão externa ser recebida e seus achados terem disposição documentada. Não exigir revisão humana e não converter parecer de IA automaticamente em aprovação do gate.
 
 ### 2.2 R4-002 — consistência documental
 
@@ -150,7 +150,7 @@ Interpretação proibida:
 ## 5. Critérios de saída R4
 
 R4 só pode ser aprovado quando:
-1. Uma revisão independente formal for registrada no SHA exato do pacote.
+1. Uma revisão externa Gemini for registrada no SHA exato do pacote.
 2. Findings BLOCKER/P1 forem corrigidos ou tiverem aceitação explícita e rastreável do responsável, sem reclassificar UNKNOWN como PASS.
 3. As matrizes W05/W08/W09 continuarem distinguindo cobertura direta, parcial, ausente e não comparável.
 4. O oráculo R2 permanecer imutável e independente.
