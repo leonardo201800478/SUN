@@ -102,6 +102,7 @@ jobs:
             other_rust:
               - 'native/**/*.rs'
               - 'rust/**/*.rs'
+              - 'SUN-V2/crates/**/*.rs'
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - '.cargo/**'
