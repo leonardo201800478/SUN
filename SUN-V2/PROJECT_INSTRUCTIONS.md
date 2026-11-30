@@ -169,3 +169,21 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
 **Regra de precedência:** quando instruções antigas da V1, textos de roadmap desktop R1–R5 ou documentos históricos divergirem desta governança V2 e dos gates vigentes em `SUN-V2/`, seguir a governança V2 aprovada mais recente. Não reinterpretar documento em rascunho como decisão aprovada.
+
+
+## Addendum de governança — publicação do candidato R4 (30/11/2026)
+
+A PR #1353 foi mesclada em `main` com autorização explícita do responsável do projeto.
+
+- PR: https://github.com/leonardo201800478/SUN/pull/1353
+- HEAD validado da PR: `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`
+- Merge commit publicado: `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`
+- CI pré-merge vinculada ao HEAD exato: #46420151895 — SUCCESS.
+- R3: 490/490 Linux e 490/490 Windows; R2 independente: 256/256 Linux; R2 Python: 256/256 Windows; corpora canônico/replayable/W05 equivalentes; hygiene, change-impact e Rust quality/unit regression PASS.
+- Jobs de runtime/hardware (CPAL, SDL3, WGPU, scheduler stress, SMS frame pacing, Z80, PSG, VDP, YM2413 e Rust workspace) foram SKIPPED/NOT RUN; não são PASS.
+
+A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da PR `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`, antes da publicação do merge commit. Seu veredito foi CONDITIONAL, não aprovação de R4/R5. Ela registra ADV-R4-03 parcialmente mitigado, FUP-01/W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, e itens ADV-R4-06/07 deferidos. A revisão não incluiu o diff bruto integral contra a base nem logs JSON completos da CI; baseou-se no snapshot, hashes e declarações de CI.
+
+**Obrigação ainda aberta:** a política da seção 6 exige revisão externa do ZIP completo do SHA exato publicado em `main`. Portanto, o relatório CONDITIONAL anterior não satisfaz R4-001 para o merge commit. O pacote de revisão deverá identificar o SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`, incluir o repositório completo e pedir revisão adversarial do diff/arquivos/evidências. ZIP de referência: https://github.com/leonardo201800478/SUN/archive/b4a3659a98cfd7efdae27e0f68591fca34f2fc40.zip
+
+**Estado normativo vigente após este addendum:** R4 IN PROGRESS — NOT APPROVED; R4-001 BLOCKER até review Gemini no SHA publicado; R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/011/012 aguardam aceitação formal após revisão do SHA publicado. R5 BLOCKED. Nenhum código de produção CHRONOS/V2 está autorizado. Este addendum prevalece sobre referências históricas anteriores a `d2425744`, `a00ef5e` e demais SHAs supersedidos.

@@ -298,3 +298,12 @@ Estado atual:
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
 **Próxima ação:** integrar o candidato consolidado após auto-revisão e validação final; publicar o SHA exato em `main`; gerar ZIP completo desse SHA; solicitar revisão Gemini; registrar e dispor cada finding; emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 e não promover código a produção antes de R5.
+
+
+## Addendum de status — PR #1353 publicada em main (30/11/2026)
+
+A PR #1353 foi mesclada com autorização explícita do responsável. O merge commit é `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`; o HEAD de conteúdo revisado e validado pela CI pré-merge é `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`. CI #46420151895: SUCCESS nos gates R2/R3, corpora, hygiene, change-impact e quality aplicáveis. Jobs de runtime/hardware SKIPPED/NOT RUN não contam como PASS.
+
+A revisão Gemini disponível avaliou o HEAD da PR `d2425744`, com veredito CONDITIONAL. Ela não foi executada contra o merge commit publicado e não substitui a revisão obrigatória do ZIP completo do SHA exato em `main`. O relatório identificou W05/FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e ADV-R4-03 parcialmente mitigado. O relatório também não continha diff bruto integral nem logs JSON completos de CI.
+
+**Próxima ação:** obter/revisar o ZIP completo do merge SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40` com Gemini; triagem e registro dos findings; aceitação explícita das disposições R4; somente então emitir closeout R4 e iniciar R5. Até lá: R4 NOT APPROVED; R5 BLOCKED; nenhuma implementação de produção CHRONOS/V2.

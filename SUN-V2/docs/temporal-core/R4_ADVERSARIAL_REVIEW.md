@@ -432,3 +432,50 @@ Esses resultados pertencem somente ao SHA d3934c0. Qualquer commit posterior req
 **Gate:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 **Prompt Gemini de acompanhamento:** [GEMINI_R4_FOLLOWUP_PROMPT.md](https://github.com/leonardo201800478/SUN/blob/docs/r4-gemini-triage-input-architecture-20261130/SUN-V2/benchmarks/r3/GEMINI_R4_FOLLOWUP_PROMPT.md). O prompt fixa o SHA/ZIP de revisão; se o HEAD da PR mudar, gerar novo prompt/ZIP e CI.
+
+---
+
+## 11. Addendum — publicação em main e revisão externa do SHA publicado (30/11/2026)
+
+### 11.1 Publicação e CI do candidato
+
+- PR #1353: https://github.com/leonardo201800478/SUN/pull/1353 — MERGED.
+- HEAD da PR: `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`.
+- Merge commit em `main`: `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`.
+- CI #46420151895 no HEAD da PR: SUCCESS — R3 490/490 Linux e Windows; R2 independente 256/256 Linux; R2 Python 256/256 Windows; corpora canônico/replayable/W05 equivalentes; hygiene, change-impact e Rust quality/unit regression PASS.
+- CPAL, SDL3, WGPU, scheduler stress, SMS frame pacing, Z80, PSG, VDP, YM2413 e Rust workspace: SKIPPED/NOT RUN, não PASS.
+
+### 11.2 Reavaliação do relatório Gemini de acompanhamento
+
+O relatório Gemini recebido em 30/11/2026 revisou o HEAD da PR `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`, não o merge commit publicado. Veredito: **CONDITIONAL**; não aprova R4 nem R5.
+
+Disposições reportadas:
+- ADV-R4-01: NOT REPRODUCED / resolvido no escopo R4-010/C.
+- ADV-R4-02: NOT REPRODUCED (símbolos citados ausentes).
+- ADV-R4-03: PARTIALLY CONFIRMED; mitigação parcial pelos sete axiomas R1; FUP-01/W05 permanece PARTIAL.
+- ADV-R4-04: NOT REPRODUCED; ResourceLedger separado.
+- ADV-R4-05: NOT REPRODUCED.
+- ADV-R4-06: DEFERRED pós-R5 (harness Python não valida Rust de produção).
+- ADV-R4-07: DEFERRED fora do escopo SMS atual.
+- R4-010/C, R4-011 e R4-012 foram avaliados favoravelmente como correções candidate-local, sujeitos à aceitação do responsável.
+- Limitação do modelo: a regra estrita `boundary.at_common > effect_marker.at_common` não representa eventos causais distintos no mesmo common coordinate; documentar como limitação do modelo candidato, sem inferir precedência física.
+- W05/FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+- P-D/P-E são snapshots candidate-local, não snapshot integral da máquina SMS e não satisfazem R1 C11.
+
+Limitação de proveniência do próprio review: o ZIP fornecido ao Gemini não continha diff bruto integral contra a base nem logs JSON completos da CI. O parecer usou snapshot de código, hashes e declarações de CI. Portanto, não promover o relatório a review completa do merge SHA.
+
+### 11.3 R4-001 permanece BLOCKER
+
+A política do projeto requer revisão Gemini sobre o ZIP completo do SHA exato publicado em `main`. Como o relatório acima avaliou o HEAD da PR antes do merge, é necessário repetir a revisão sobre:
+
+- SHA publicado: `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`.
+- ZIP: https://github.com/leonardo201800478/SUN/archive/b4a3659a98cfd7efdae27e0f68591fca34f2fc40.zip
+- Escopo: repositório integral, diff em relação à base de main anterior ao merge, R1/R2/R3, matriz R4, evidências, artefatos de CI, invariantes e limitações.
+
+O pacote/relatório deve preservar findings PASS/FAIL/BLOCKED/NOT RUN, severidade, caminho/linhas, reprodução, limitações e SHA. O review anterior não deve ser tratado como substituto.
+
+### 11.4 Estado do gate
+
+**R4 IN PROGRESS — NOT APPROVED. R5 BLOCKED. NO CANDIDATE SELECTED.**
+
+R4-003/W05 continua PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED. R4-010/011/012 continuam aguardando aceitação formal após review do SHA publicado. Nenhum código de produção CHRONOS/V2 foi introduzido ou autorizado.
