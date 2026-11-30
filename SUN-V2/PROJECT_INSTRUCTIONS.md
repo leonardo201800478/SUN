@@ -57,6 +57,19 @@ A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, inp
 
 Estruturas de referência, quando aplicáveis, incluem `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output`. A estrutura real do repositório prevalece; não criar crates duplicados.
 
+### CLI — interface de primeira classe
+
+A V2 deverá oferecer suporte completo a Command Line Interface (CLI), com cobertura de todas as funções públicas do emulador. A CLI é um host de primeira classe, ao lado da GUI, e deverá permitir configuração, validação, execução, automação, diagnóstico e benchmark sem dependência da interface gráfica.
+
+- O contrato normativo de produto está em [CLI_SPEC.md](docs/architecture/CLI_SPEC.md).
+- `sun --help` e a ajuda contextual de cada comando devem listar integralmente comandos, subcomandos, opções, aliases, valores aceitos, defaults, pré-condições, conflitos, exemplos e códigos de saída; a ajuda deve estar disponível em texto e JSON versionado, sem inicializar a emulação.
+- Cada função pública suportada na GUI deve possuir caminho CLI equivalente, ou justificativa documentada quando for inerentemente visual.
+- ROM, BIOS/firmware, perfil, configuração, fullscreen/windowed/headless, nome de sessão, seleção explícita de backends/APIs e benchmark devem ser configuráveis por linha de comando, sempre limitados às capabilities realmente implementadas.
+- Benchmark deverá aceitar nome, ROM/firmware, perfil, configuração, backends, duração monotônica de parede e/ou quantidade exata de frames, warm-up e relatório JSON/CSV. Tempo de parede nunca é relógio virtual; headless não comprova frame pacing.
+- GUI e CLI devem chamar os mesmos serviços coarse-grained do host/backend. A CLI não executa instruções, ciclos, scheduler ou lógica de hardware.
+- A especificação e documentação podem avançar antes de R5; parser/runtime/binário CLI e serviços de produção só após aprovação R5.
+- A cobertura CLI, os exemplos executáveis e a integridade de `--help` são critérios obrigatórios de aceite do produto.
+
 ## 3. Gates obrigatórios do SUN V2
 
 A ordem abaixo é mandatória. Não pular gates, antecipar protótipos nem declarar aprovação por compilação.
