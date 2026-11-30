@@ -289,7 +289,7 @@ Estado atual:
 - CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
 - R4 IN PROGRESS — NOT APPROVED; candidato consolidado PR #1353 HEAD `259e6251c26196da86eafe45a857fb2a4ebdf5db`, CI #46417245813 IN PROGRESS; branch 131 ahead / 0 behind da main 54b67c6; PR Draft/não mesclada.
-- R4-001: relatório Gemini recebido para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; triagem registrada, aceitação final pendente. A revisão do candidato #1353 precisa ocorrer após reconciliação/revalidação no SHA final.
+- R4-001: relatório Gemini recebido para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; triagem registrada, aceitação final pendente. A revisão do candidato #1353 precisa ocorrer após CI completa e revisão de acompanhamento no SHA final.
 - R4-010/P1: alternativa C autorizada; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local no candidato #1353.
 - R4-011/P1: S10 corrigido candidate-locally; S8/S9 e política de preflight (5 operações globais, 11 target-local) formalmente dispostas e incluídas no candidato #1353; revisão Gemini/aceitação formal pendentes.
 - R4-012/P2: canonicalização W09 corrigida no candidato #1353; snapshots P-D/P-E permanecem candidate-local, não snapshot integral SMS.
