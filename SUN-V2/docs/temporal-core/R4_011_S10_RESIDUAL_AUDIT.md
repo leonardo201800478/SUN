@@ -495,3 +495,8 @@ A source-level review of PR #1352 at HEAD `90d641ac680af452ad21654c4f969443c4384
 This is a candidate-local R3 correction only. It does not alter R1/R2 or production CHRONOS/V2 code. It does not establish physical SMS behavior.
 
 The correction requires a fresh full applicable CI run on its new exact HEAD. Until that run completes and the implementation receives independent review, R4-011 remains P1/OPEN, R4 remains NOT APPROVED, and R5 remains BLOCKED.
+
+
+### Follow-up test strengthening (2026-11-30)
+
+The negative target-local matrix now includes a valid sibling alongside each malformed target. Every one of the ten operations must reject with `InvariantViolation`, return the exact original immutable book, and preserve the valid sibling unchanged. This complements the opposite direction already covered by the positive matrix (valid target with invalid sibling). The new test-only delta requires its own CI on the resulting exact HEAD.
