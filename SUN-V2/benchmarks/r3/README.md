@@ -316,3 +316,32 @@ This status supersedes earlier statements in this README that P-D/P-E were NOT R
 - **Evidence limits:** W06 physical phase and W07 physical B/C remain UNKNOWN/BLOCKED. No SMS hardware behavior is inferred from synthetic fixtures.
 
 **Gate state:** R3 remains IN PROGRESS; R4 and R5 are not approved. Independent adversarial review is pending. No production CHRONOS/V2 code is authorized before R5.
+
+
+## Reproducible R4 validation
+
+Run from the repository root:
+
+```bash
+python SUN-V2/benchmarks/r3/run_r4_validation.py --expected-sha <full-git-sha>
+```
+
+The runner executes the complete disposable R3 unittest suite, including all
+`test_r4_*.py` regressions. It records the exact HEAD, Python/platform details,
+test count and result in a JSON report outside the worktree. It also hashes the
+approved R1 contract and every file under `SUN-V2/verification/r2_reference/`
+before and after execution, and requires a clean worktree.
+
+The GitHub Actions R3 Linux and Windows jobs invoke this same runner and publish
+`chronos-r4-validation-linux` / `chronos-r4-validation-windows` artifacts.
+The separate R2 Linux and Windows CI jobs remain authoritative for execution
+of the independent oracle suite.
+
+A PASS means only that the declared Python R3 suite passed and the protected
+files/worktree remained unchanged on that SHA. It does not resolve the R4-010
+normative COMMIT ambiguity, dispose every R4-011 semantic question, prove
+physical SMS timing, select a candidate, approve R4/R5, or authorize production
+CHRONOS/V2 code.
+
+The external review prompt is
+[`GEMINI_R4_REVIEW_PROMPT.md`](./GEMINI_R4_REVIEW_PROMPT.md).
