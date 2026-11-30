@@ -80,3 +80,7 @@ A estrutura poderá evoluir por ADR. Não criar abstrações ou crates antecipad
 ## Regra de independência
 
 O workspace V2 não deve adicionar dependências de path para crates do legado. Se uma ideia for reutilizada, sua origem deve ser registrada, criticada e reimplementada com testes próprios.
+
+## Interface desktop V2
+
+A especificação funcional das oito áreas da GUI, estados visuais, limites host/backend e sequência de construção está em [GUI_SCREEN_SPEC.md](docs/architecture/GUI_SCREEN_SPEC.md). É uma especificação inicial, não uma implementação nem aprovação de R5. A GUI V2 ainda não foi iniciada em código; a aplicação Slint existente em `native/sega_desktop` pertence à linha desktop anterior e é apenas referência.
