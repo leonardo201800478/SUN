@@ -37,7 +37,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
-| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **PARCIALMENTE CORRIGIDO — RESÍDUO S10 OPEN; REVISÃO GEMINI PENDENTE** | PR #1303 corrigiu invariantes cruzadas de `TxState` e ledgers (WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED) no protótipo descartável. A reprodução posterior S10, registrada na PR #1306 e CI #46282428349 (417/417 R3 Linux/Windows), demonstrou uma insuficiência residual: `_validate_book()` não rejeita ledger fora da sequência obrigatória; `recover()` não valida o livro antes de FAILED → IN_PROGRESS; `reach_next_marker()` pode reduzir `progress_common`. P-D, P-E e recovery direto aceitam o estado inválido. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. R4-011 permanece P1/OPEN até disposição formal, correção autorizada e revisão externa Gemini. Nenhuma evidência de hardware SMS é alegada. |
+| R4-011 | P1 | W09 / invariantes do TransactionBook | **CORREÇÃO S10 INTEGRADA; DISPOSIÇÃO SEMÂNTICA E GEMINI PENDENTES** | A falha S10 originalmente reproduzida na PR #1306 foi corrigida no protótipo descartável pela PR #1322 (merge `666228445fd6751afb7e2c2080e896ae4de47b33`, CI #11560 SUCCESS): validação do prefixo causal, rejeição de predecessor pendente atrás do progresso, preflight em `recover()` e `reach_next_marker()`, sem mutação/regressão. A matriz posterior foi ampliada pelas PRs #1324–#1329 (S8/S9, snapshots parciais, atomicidade negativa e preflight global). R4-011 permanece P1/OPEN para disposição normativa de S8/S9 e do preflight global, além da revisão Gemini; não porque o defeito S10 original permaneça sem correção. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. Evidência candidate-local não prova hardware SMS. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -70,20 +70,21 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão e vinculá-la ao relatório Gemini quando a revisão externa for realizada.
 
 
-### 2.5 R4-011 — insuficiência residual S10 (2026-11-29)
+### 2.5 R4-011 — S10: correção integrada e questões residuais
 
-A reprodução ampliada da PR #1306 (HEAD `e92ee69def4177e5f9e5786c9d5a539227883948`, CI #46282428349 SUCCESS) encontrou uma lacuna que não era coberta pela correção da PR #1303:
+A reprodução da PR #1306 (HEAD `e92ee69def4177e5f9e5786c9d5a539227883948`, CI #46282428349 SUCCESS) é a **caracterização histórica do defeito**, não o estado atual do código. Ela demonstrou que um ledger `SAMPLE@1 → COMMIT@2` podia registrar COMMIT antes do predecessor, permitir recovery inválido e regredir `progress_common`.
 
-- `_validate_book()` não valida a ordem dos efeitos aplicados em relação aos predecessores obrigatórios nem rejeita primeiro marco pendente anterior a `progress_common`.
-- `recover()` não executa a validação completa do TransactionBook antes de FAILED → IN_PROGRESS.
-- `reach_next_marker()` pode selecionar um marco pendente atrás do progresso salvo e reduzi-lo.
-- O mesmo ledger inválido é aceito pelos caminhos P-D e P-E de capture/restore e por recovery direto.
+**Correção integrada na main:** PR #1322, merge `666228445fd6751afb7e2c2080e896ae4de47b33`, CI #11560 SUCCESS. O protótipo descartável `r3_transaction_core.py` agora:
+- rejeita ledger em que um efeito posterior concluído salta predecessor causal ainda pendente;
+- rejeita primeiro marcador pendente estritamente anterior a `progress_common`, preservando a igualdade de fronteira;
+- valida o TransactionBook antes de `recover()` e `reach_next_marker()`;
+- retorna `InvariantViolation` sem substituir o livro inválido nem regredir o progresso.
 
-Reprodução: cronograma `SAMPLE@1 → COMMIT@2`, ledger com COMMIT aplicado e SAMPLE pendente, `progress_common=2`. Capture/restore e recovery aceitam o estado; retomada seleciona SAMPLE@1 e grava progresso 1.
+A evidência executável inclui `test_r4_s10_correction.py`, além dos testes de caracterização, atomicidade dos mutadores, snapshots P-D/P-E e S8/S9. PRs #1324–#1329 ampliaram a matriz; a rastreabilidade e as limitações estão no addendum do documento [R4_011_S10_RESIDUAL_AUDIT.md](R4_011_S10_RESIDUAL_AUDIT.md).
 
-A violação é candidate-local e confronta R1 §§7.3, 7.4, 7.6 e 16.7.2/4/7. A simultaneidade sem relação causal/fase explícita permanece UNKNOWN; não inferir precedência pela posição no tuple/lista.
+**O que ainda permanece aberto em R4-011:** (a) disposição normativa sobre `failure` residual em estado não terminal e retenção do diagnóstico após recovery (S8/S9); (b) se/onde preflight global de transações irmãs é exigido, sem presumir que R1 imponha validação global a todo mutador; (c) revisão adversarial externa do SHA completo. Esses itens não devem ser confundidos com a reprodução S10 original, cuja correção candidate-local já está integrada.
 
-**Disposição atual:** R4-011 permanece P1/OPEN como insuficiência residual S10. A auditoria completa, matriz de 17 testes e correção mínima proposta estão em [R4_011_S10_RESIDUAL_AUDIT.md](R4_011_S10_RESIDUAL_AUDIT.md). Não alterar R1/R2 nem protótipos antes da disposição formal de R4; não há autorização para código de produção antes de R5.
+A simultaneidade sem relação causal/fase explícita permanece UNKNOWN; não inferir precedência pela posição no tuple/lista. A evidência é de protótipo Python descartável: não prova snapshot integral da máquina SMS, microtiming físico nem equivalência integral P-D/P-E→R2. R1 e R2 permanecem imutáveis; produção continua bloqueada até R5.
 
 ### 2.4 R4-011 — invariantes cruzadas do TransactionBook
 
@@ -97,7 +98,7 @@ A violação é candidate-local e confronta R1 §§7.3, 7.4, 7.6 e 16.7.2/4/7. A
 
 **Evidência CI:** #11490 SUCCESS; suíte R3 410/410 em Linux e 410/410 em Windows; referência R2 independente SUCCESS e R2 Python Windows SUCCESS; equivalência byte a byte dos corpora canônico, replayável e W05 SUCCESS.
 
-**Disposição histórica da correção parcial PR #1303:** as invariantes cruzadas de estado/ledger descritas acima foram implementadas no protótipo candidate-local R3. A reprodução S10 posterior (PR #1306; CI #46282428349) demonstrou insuficiência residual em ledger ordering, recovery e monotonicidade do progresso; portanto, essa correção não fecha R4-011. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
+**Disposição histórica da PR #1303:** as invariantes cruzadas iniciais foram implementadas no protótipo R3, mas a caracterização S10 posterior revelou os resíduos descritos acima. A correção adicional desses resíduos foi integrada depois pela PR #1322; consultar a seção 2.5 e os addenda do `R4_011_S10_RESIDUAL_AUDIT.md`. Isso não estabelece snapshot completo de máquina SMS nem equivalência integral P-D/P-E→R2. R2 permanece imutável.
 
 ## 3. Checagem dos contratos normativos
 
@@ -165,7 +166,7 @@ R4 só pode ser aprovado quando:
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
 - R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
-- R4-011 teve correção parcial de invariantes cruzadas no protótipo descartável R3 (PR #1303), mas a reprodução posterior S10 demonstrou insuficiência residual P1/OPEN em ledger ordering, recovery e monotonicidade do progresso; ver `R4_011_S10_RESIDUAL_AUDIT.md`. A correção residual não está autorizada até disposição formal de R4.
+- R4-011: a falha S10 foi corrigida no protótipo descartável R3 pela PR #1322 e coberta por testes posteriores (#1324–#1329). O finding permanece P1/OPEN somente para disposição normativa dos resíduos S8/S9 e preflight global, além da revisão Gemini; ver seção 2.5 e `R4_011_S10_RESIDUAL_AUDIT.md`.
 - R4-001 continua BLOCKER até revisão externa Gemini do SHA exato publicado em `main` e disposição documentada dos achados.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
