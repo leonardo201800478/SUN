@@ -438,5 +438,33 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
                 self.assertEqual(applied.code, TxCode.OK)
 
 
+    def test_cancel_at_unresolved_boundary_instant_is_blocked_until_resolution(self):
+        """An exact-time tie does not silently order cancel before the boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        committed = committed_book(descriptor)
+        at_boundary = replace(
+            committed.transactions[0], progress_common=Fraction(2)
+        )
+        book = TransactionBook((at_boundary,))
+
+        blocked = cancel(book, descriptor.identity)
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIs(blocked.book, book)
+
+        applied = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(applied.code, TxCode.OK)
+        late = cancel(applied.book, descriptor.identity)
+        self.assertEqual(late.code, TxCode.LATE_INPUT)
+        self.assertIs(late.book, applied.book)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
