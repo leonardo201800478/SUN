@@ -125,7 +125,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — IN PROGRESS / NOT APPROVED:** auditoria preliminar e addendum de 30/11/2026 em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne R4-010/C, R4-011 e R4-012 em candidato R3 descartável, CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; não tratar esse SHA como publicado em `main` enquanto a PR não for integrada. R4-001/BLOCKER aguarda revisão Gemini; R4-010/011/012 OPEN até revisão/aceitação formal; W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
+- **R4 — CLOSED / APPROVED WITH ACCEPTED LIMITATIONS:** decisão formal do responsável registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. R4-001 foi dispensado pelo responsável (WAIVED BY OWNER; não PASS); R4-003/W05 foi encerrado como PARTIAL — ACCEPTED LIMITATION; R4-010/C, R4-011 e R4-012 foram aceitos com limites. W09 continua candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED. Não solicitar nova revisão Gemini para repetir findings já conhecidos; reabrir somente por evidência nova/material.
 - **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
 
 **Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
@@ -288,12 +288,12 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
-- R4 IN PROGRESS — NOT APPROVED; addendum de 30/11/2026 registra candidato consolidado PR #1353 e CI #46341991551.
-- R4-001/BLOCKER: revisão externa Gemini no ZIP completo do SHA exato publicado em `main` ainda pendente; a tentativa Codex falhou por limite de uso e não produziu parecer.
-- R4-010/P1: alternativa C autorizada; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local no candidato #1353.
-- R4-011/P1: S10 corrigido candidate-locally; S8/S9 e política de preflight (5 operações globais, 11 target-local) formalmente dispostas e incluídas no candidato #1353; revisão Gemini/aceitação formal pendentes.
-- R4-012/P2: canonicalização W09 corrigida no candidato #1353; snapshots P-D/P-E permanecem candidate-local, não snapshot integral SMS.
-- R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+- R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; decisão do responsável de 30/11/2026 dispensa nova revisão Gemini e aceita limitações registradas.
+- R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
+- R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
+- R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
+- R4-012/P2: CLOSED — canonicalização W09 e restore/replay aceitos com limites; P-D/P-E permanecem candidate-local, não snapshot integral SMS.
+- R4-003/W05 PARTIAL — ACCEPTED LIMITATION; R4-006 candidate-local aceito; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
@@ -315,4 +315,13 @@ O responsável aceitou formalmente, com limites, as disposições R4-010/C, R4-0
 
 O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; snapshots P-D/P-E permanecem candidate-local e não satisfazem R1 C11 isoladamente. Hardware, runtime Rust e frame pacing permanecem NOT VALIDATED.
 
-**Estado:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Produção CHRONOS/V2 continua proibida antes da aprovação explícita de R5.
+**Estado:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 BLOCKED / NOT STARTED; NO CANDIDATE SELECTED. Produção CHRONOS/V2 continua proibida antes da aprovação explícita de R5.
+
+
+---
+
+## Decisão de closeout R4 — 30/11/2026
+
+O responsável encerrou R4 como **APPROVED WITH ACCEPTED LIMITATIONS** e dispensou nova revisão Gemini para repetir os mesmos findings. R4-001 fica WAIVED BY OWNER (não PASS); R4-003 permanece PARTIAL — ACCEPTED LIMITATION; W06/W07 e W09 mantêm seus estados UNKNOWN/BLOCKED/candidate-local. A decisão não seleciona candidato, não altera R1/R2 e não autoriza produção.
+
+**R5:** BLOCKED / NOT STARTED. Exige seleção explícita do candidato, ADRs e plano de integração após deliberação arquitetural final.
