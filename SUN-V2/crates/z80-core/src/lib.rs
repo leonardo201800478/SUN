@@ -266,15 +266,18 @@ impl Z80 {
             Z80ExecutionSnapshot::M1(state) => {
                 let expected_r = (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
                 let expected_refresh = u16::from_be_bytes([snapshot.registers.i, expected_r]);
-                let opcode_valid = match state.phase {
-                    M1Phase::T1 | M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
+                let phase_valid = match state.phase {
+                    M1Phase::T1 | M1Phase::T2 => {
+                        state.opcode.is_none() && state.wait_tstates == 0
+                    }
+                    M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
                     M1Phase::T4 => state.opcode.is_some(),
                 };
                 if state.transaction_id >= snapshot.next_transaction_id
                     || state.address != snapshot.registers.pc
                     || state.refresh_after_m1 != expected_r
                     || state.refresh_address != expected_refresh
-                    || !opcode_valid
+                    || !phase_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
