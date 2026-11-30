@@ -1,8 +1,9 @@
-"""Candidate-local global-book preflight characterization for R3 mutators.
+"""R4-011 disposition matrix for whole-book preflight versus target-local mutators.
 
-This matrix records current disposable-model behavior only. It does not assert
-that every mutator normatively must validate the entire book; that contract
-question remains for R4 disposition.
+The authorized policy requires whole-book validation for submit,
+reach_next_marker and recover. Snapshot capture/restore also validate the
+whole book. Other mutators validate only their target transaction and preserve
+unrelated records, including an invalid sibling. Candidate-local R3 only.
 """
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ def invalid_sibling() -> Transaction:
 
 class R4MutatorGlobalPreflightTests(unittest.TestCase):
     def test_public_mutator_global_book_preflight_matrix(self):
-        """Distinguish preflight rejection from target-local mutation."""
+        """Verify the authorized preflight scope across all public mutators."""
         sample = TxMarker("sample", MarkerKind.SAMPLE, Fraction(0))
         commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(0))
 
@@ -196,6 +197,86 @@ class R4MutatorGlobalPreflightTests(unittest.TestCase):
                         self.assertEqual(result.book.transactions[1], original.transactions[1])
                 else:
                     self.assertEqual(result.book, original)
+
+
+    def test_target_local_mutators_reject_invalid_target_without_mutation(self):
+        """Every target-local mutator rejects a malformed target atomically."""
+        sample = TxMarker("sample", MarkerKind.SAMPLE, Fraction(1))
+        commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(2))
+        spec = make_spec(
+            "invalid-target",
+            markers=(sample, commit),
+            duration=1,
+            automatic_tws=1,
+            external_tws=1,
+        )
+        duplicate_sample_ledger = (("sample", "first"), ("sample", "duplicate"))
+
+        def target(state, **kwargs):
+            return Transaction(
+                spec,
+                state=state,
+                sampled=duplicate_sample_ledger,
+                **kwargs,
+            )
+
+        cases = (
+            ("start", target(TxState.IN_PROGRESS),
+             lambda book: start(book, "invalid-target")),
+            ("enter_waiting", target(TxState.IN_PROGRESS),
+             lambda book: enter_waiting(book, "invalid-target", "external")),
+            ("release_waiting", target(TxState.WAITING, wait_source="external"),
+             lambda book: release_waiting(book, "invalid-target", "external")),
+            ("sample_marker", target(
+                TxState.READY, progress_common=Fraction(2), ready_marker="commit"
+            ), lambda book: sample_marker(book, "invalid-target", "sample", "0x5A")),
+            ("commit_effect", target(
+                TxState.READY, progress_common=Fraction(2), ready_marker="commit"
+            ), lambda book: commit_effect(book, "invalid-target", "commit")),
+            ("consume_base_time", target(TxState.IN_PROGRESS),
+             lambda book: consume_base_time(book, "invalid-target", Fraction(0))),
+            ("consume_tw", target(TxState.IN_PROGRESS),
+             lambda book: consume_tw(book, "invalid-target", automatic=True)),
+            ("complete", target(TxState.IN_PROGRESS),
+             lambda book: complete(book, "invalid-target")),
+            ("cancel", target(TxState.IN_PROGRESS),
+             lambda book: cancel(book, "invalid-target")),
+            ("fail", target(TxState.IN_PROGRESS),
+             lambda book: fail(book, "invalid-target", "fixture failure")),
+        )
+
+        for name, invalid_target, invoke in cases:
+            with self.subTest(mutator=name):
+                valid_sibling = Transaction(make_spec("valid-sibling"))
+                original = TransactionBook((invalid_target, valid_sibling))
+                result = invoke(original)
+                self.assertEqual(result.code, TxCode.INVARIANT_VIOLATION)
+                self.assertIs(result.book, original)
+                self.assertEqual(result.book, original)
+                self.assertEqual(result.book.transactions[1], valid_sibling)
+
+
+    def test_target_local_lookup_and_store_preserve_structurally_invalid_siblings(self):
+        """Malformed unrelated records cannot crash or block a valid target mutation."""
+        target = Transaction(make_spec("target-with-invalid-siblings"))
+        non_transaction_sibling = object()
+        malformed_descriptor_sibling = Transaction(spec=object())
+        original = TransactionBook((
+            target,
+            non_transaction_sibling,
+            malformed_descriptor_sibling,
+        ))
+
+        result = start(original, "target-with-invalid-siblings")
+
+        self.assertEqual(result.code, TxCode.OK)
+        self.assertIsNot(result.book, original)
+        self.assertEqual(result.book.transactions[0].state, TxState.IN_PROGRESS)
+        self.assertIs(result.book.transactions[1], non_transaction_sibling)
+        self.assertIs(result.book.transactions[2], malformed_descriptor_sibling)
+        self.assertIs(original.transactions[0], target)
+        self.assertIs(original.transactions[1], non_transaction_sibling)
+        self.assertIs(original.transactions[2], malformed_descriptor_sibling)
 
 
 if __name__ == "__main__":
