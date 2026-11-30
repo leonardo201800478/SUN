@@ -62,7 +62,7 @@ NOP (0x00) continua suportado como instrução sem ciclo de operando.
 
 1. CI #46537611493 passou para a fatia e para a validação diferencial de relógio.
 2. O contrato do adaptador está documentado em [Z80_BUS_ADAPTER_CONTRACT.md](Z80_BUS_ADAPTER_CONTRACT.md); ainda não está implementado.
-3. Implementar ledger de transação de barramento e refatorar WAIT/amostra para o ownership do adaptador.
+3. O ledger isolado existe em sun-bus-core; integrar TransactionKey/observações e refatorar WAIT/amostra para o ownership do adaptador.
 4. Implementar escrita de memória com commit separado e exactly-once, usando a fronteira WR documentada e mantendo a borda interna de latch do destino como específica/UNKNOWN quando não comprovada.
 5. Implementar ciclos internos somente quando houver cenário discriminante; depois snapshot composto, HALT e IRQ/NMI.
 
