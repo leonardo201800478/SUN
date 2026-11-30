@@ -289,7 +289,7 @@ Estado atual:
 - CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
 - R4 IN PROGRESS — NOT APPROVED; PR #1299 integrada como auditoria preliminar.
-- R4-001/BLOCKER: revisão independente formal no HEAD exato ainda ausente.
+- R4-001/BLOCKER: revisão técnica externa Gemini no SHA exato publicado em `main` ainda pendente.
 - R4-010/P1: decidir normativamente a relação `COMMIT`/`irreversible` e alinhar validação/testes.
 - R4-011/P1: PR #1303 corrigiu parcialmente invariantes cruzadas; S10 (PR #1306/CI #46282428349) demonstra resíduo em ordem do ledger, `recover()` e monotonicidade de progresso. PR #1314 integrou a auditoria residual. Correção ainda não autorizada; manter OPEN até disposição formal e revisão externa Gemini.
 - Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
