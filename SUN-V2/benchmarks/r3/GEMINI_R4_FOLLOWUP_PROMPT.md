@@ -96,7 +96,7 @@ Verifique o estado final, inclusive:
 
 ## 8. CI e proveniência
 
-Para run #46404293661, conferir artefatos e jobs no SHA exato:
+Para run #46418539143, conferir artefatos e jobs no SHA exato:
 
 - Esperado PASS: R3 Linux/Windows, R2 independente Linux, R2 Python Windows, equivalência Linux/Windows dos corpora canônico/replayable/W05, change-impact, documentation hygiene e Rust quality/unit-regression meta-gate.
 - Esperado SKIPPED/NOT RUN: workflow validation, CPAL, YM2413, scheduler stress, WGPU POC, SDL3, SMS frame pacing, Rust workspace, Z80, PSG e VDP, se assim constarem nos jobs.
@@ -113,7 +113,7 @@ O candidato inclui `SUN-V2/benchmarks/r3/test_r4_03_r1_axiomatic_invariants.py`,
 - **R4-006/W09:** candidate-local por disposição; não é snapshot integral SMS.
 - **W06:** UNKNOWN.
 - **W07:** UNKNOWN/BLOCKED.
-- **R4-001:** esta revisão só satisfaz o acompanhamento se estiver vinculada ao SHA exato 74b8a5a e tiver método/evidência suficientes.
+- **R4-001:** esta revisão só satisfaz o acompanhamento se estiver vinculada ao SHA exato `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b` e tiver método/evidência suficientes.
 - R4-010/011/012 só podem ser recomendados para fechamento após revisão do candidato e aceitação formal do responsável.
 
 ## 10. Formato obrigatório do relatório
