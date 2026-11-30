@@ -80,7 +80,7 @@ Não selecionada como requisito arquitetural. Podem ser avaliadas como técnica 
 - A representação numérica concreta e a estrutura de agenda permanecem pendentes de prova/benchmark.
 - W06/W07 e fases físicas não resolvidas restringem os perfis suportados.
 
-## Condições para aceite R5
+## Condições de implementação e verificação pós-aceite
 
 1. Responsável aceita explicitamente a arquitetura-alvo e a lacuna de P-F, ou exige experimento adicional descartável antes da aprovação.
 2. ADR de representação temporal define política exata, limites e prova de overflow/conversão antes de congelar tipos.
