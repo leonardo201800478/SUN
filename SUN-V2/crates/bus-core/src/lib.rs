@@ -330,6 +330,31 @@ pub struct WaitSampleRecord {
     pub asserted: bool,
 }
 
+/// Immutable WAIT observation issued by the transaction ledger after validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitObservation {
+    pub key: TransactionKey,
+    pub sample_id: u32,
+    pub source: WaitSource,
+    pub boundary: WaitBoundary,
+    pub asserted: bool,
+}
+
+/// Immutable bus value issued after the declared sample marker is recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BusSample {
+    pub key: TransactionKey,
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub value: u64,
+}
+
+impl PartialEq<u64> for BusSample {
+    fn eq(&self, other: &u64) -> bool {
+        self.value == *other
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleRecord {
     pub marker_id: u8,
@@ -480,7 +505,7 @@ impl PendingBusTransaction {
         source: WaitSource,
         boundary: WaitBoundary,
         asserted: bool,
-    ) -> Result<(), TransactionError> {
+    ) -> Result<WaitObservation, TransactionError> {
         self.validate_key(key)?;
         if source == WaitSource::AutomaticTw {
             return Err(TransactionError::InvalidWaitSource);
@@ -492,7 +517,7 @@ impl PendingBusTransaction {
                     && previous.boundary == boundary
                     && previous.asserted == asserted
                 {
-                    return Ok(());
+                    return Ok(WaitObservation { key, sample_id, source, boundary, asserted });
                 }
                 return Err(TransactionError::ConflictingWaitSample);
             }
@@ -535,7 +560,7 @@ impl PendingBusTransaction {
         });
         self.wait.asserted = asserted;
         self.refresh_state();
-        Ok(())
+        Ok(WaitObservation { key, sample_id, source, boundary, asserted })
     }
 
     /// Record a CPU-generated automatic TW. This is not an external WAIT sample.
@@ -575,7 +600,7 @@ impl PendingBusTransaction {
         marker_id: u8,
         boundary: BusBoundary,
         value: u64,
-    ) -> Result<u64, TransactionError> {
+    ) -> Result<BusSample, TransactionError> {
         self.validate_key(key)?;
         let (index, plan) = self
             .descriptor
@@ -586,7 +611,7 @@ impl PendingBusTransaction {
         }
         if let Some(previous) = self.samples[index] {
             if previous.boundary == boundary && previous.value == value {
-                return Ok(previous.value);
+                return Ok(BusSample { key, marker_id, boundary, value: previous.value });
             }
             return Err(TransactionError::ConflictingSample);
         }
@@ -606,7 +631,7 @@ impl PendingBusTransaction {
             value,
         });
         self.refresh_state();
-        Ok(value)
+        Ok(BusSample { key, marker_id, boundary, value })
     }
 
     /// Apply a device effect and record its commit in the same caller-owned
