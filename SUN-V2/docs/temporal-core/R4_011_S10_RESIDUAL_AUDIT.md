@@ -500,3 +500,17 @@ The correction requires a fresh full applicable CI run on its new exact HEAD. Un
 ### Follow-up test strengthening (2026-11-30)
 
 The negative target-local matrix now includes a valid sibling alongside each malformed target. Every one of the ten operations must reject with `InvariantViolation`, return the exact original immutable book, and preserve the valid sibling unchanged. This complements the opposite direction already covered by the positive matrix (valid target with invalid sibling). The new test-only delta requires its own CI on the resulting exact HEAD.
+
+
+### Addendum — novo mutador R4-010 sob a política target-local (2026-11-30)
+
+A implementação R4-010 adicionou o mutador público `apply_irreversibility_boundary()` depois da matriz histórica dos 13 mutadores. Portanto, o candidato consolidado tem agora 14 mutadores públicos: os três preflight globais autorizados (`submit`, `reach_next_marker`, `recover`) e **11 target-local** (os dez originais mais `apply_irreversibility_boundary`).
+
+A revisão do candidato encontrou que a nova operação ainda chamava `_validate_book()` globalmente. Isso contrariava a disposição R4-011. A implementação foi corrigida para localizar e validar apenas a transação-alvo com `_validate_transaction()`, usando `_find()`/`_store()` robustos e preservando irmãs inválidas.
+
+Novos testes cobrem para a fronteira de irreversibilidade:
+- alvo válido + irmã semanticamente inválida: operação executa e preserva a irmã;
+- alvo inválido + irmã válida: `InvariantViolation`, livro original preservado;
+- alvo válido + irmãs estruturalmente malformadas: operação executa sem exceção e preserva os objetos irmãos.
+
+A matriz histórica dos 13 mutadores permanece evidência dos 13 métodos originais; a operação nova recebe cobertura própria. A CI do SHA consolidado deve validar os 14 em conjunto.
