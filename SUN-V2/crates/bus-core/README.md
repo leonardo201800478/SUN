@@ -16,7 +16,7 @@ Isolated transaction-lifecycle primitive for the V2 bus adapter.
 - Explicit lifecycle: Created, InProgress, Waiting, Ready, Completed, Cancelled, Failed.
 - Independent exactly-once sample and commit markers.
 - Idempotent retries for recorded samples/commits, including after transaction completion.
-- Separate external WAIT/fixture WAIT observations and CPU-generated automatic TW accounting.
+- Separate external WAIT/fixture WAIT observations and CPU-generated automatic TW accounting; the selected WAIT source remains stable within one transaction.
 - Snapshot/restore validation of transaction identity, markers, WAIT history, and control state.
 - Boundary evidence class is mandatory. UNKNOWN/Unresolved boundaries cannot be used to create a marker plan.
 
