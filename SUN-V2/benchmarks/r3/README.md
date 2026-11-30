@@ -330,7 +330,8 @@ The runner executes the complete disposable R3 unittest suite, including all
 `test_r4_*.py` regressions. It records the exact HEAD, Python/platform details,
 test count and result in a JSON report outside the worktree. It also hashes the
 approved R1 contract and every file under `SUN-V2/verification/r2_reference/`
-before and after execution, and requires a clean worktree.
+before and after execution, normalizing CRLF to LF so Linux and Windows
+reports can be compared, and requires a clean worktree.
 
 The GitHub Actions R3 Linux and Windows jobs invoke this same runner and publish
 `chronos-r4-validation-linux` / `chronos-r4-validation-windows` artifacts.
