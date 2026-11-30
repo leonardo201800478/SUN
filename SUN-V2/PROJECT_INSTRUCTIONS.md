@@ -187,3 +187,14 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 **Obrigação ainda aberta:** a política da seção 6 exige revisão externa do ZIP completo do SHA exato publicado em `main`. Portanto, o relatório CONDITIONAL anterior não satisfaz R4-001 para o merge commit. O pacote de revisão deverá identificar o SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`, incluir o repositório completo e pedir revisão adversarial do diff/arquivos/evidências. ZIP de referência: https://github.com/leonardo201800478/SUN/archive/b4a3659a98cfd7efdae27e0f68591fca34f2fc40.zip
 
 **Estado normativo vigente após este addendum:** R4 IN PROGRESS — NOT APPROVED; R4-001 BLOCKER até review Gemini no SHA publicado; R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/011/012 aguardam aceitação formal após revisão do SHA publicado. R5 BLOCKED. Nenhum código de produção CHRONOS/V2 está autorizado. Este addendum prevalece sobre referências históricas anteriores a `d2425744`, `a00ef5e` e demais SHAs supersedidos.
+
+
+## Addendum de governança — aceite Gemini de R4 (30/11/2026)
+
+O responsável aceitou formalmente, respondendo “prossiga”, as disposições R4-010/C, R4-011 e R4-012 **com limites** descritos no parecer Gemini de 30/11/2026 e em `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`.
+
+O aceite não aprova R4 ou R5. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; P-D/P-E permanecem snapshots candidate-local e não satisfazem isoladamente R1 C11. Eventos causais distintos no mesmo `at_common` permanecem fora do modelo candidato. Hardware físico, runtime Rust e frame pacing não foram validados.
+
+FINDING-R4-PUB-01 foi mitigado por manifesto de proveniência no dossiê R4, com compare do GitHub, patch da PR #1353, run #46420151895, SHA esperado e inventário de IDs/digests dos artefatos. Isso não transforma o ZIP em pacote autossuficiente nem promove resultados SKIPPED a PASS.
+
+**Estado vigente:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
