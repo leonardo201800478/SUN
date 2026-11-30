@@ -1,12 +1,12 @@
 # R5 — Dossiê de decisão arquitetural CHRONOS
 
-**Estado:** PROPOSTA EM PREPARAÇÃO — R5 NÃO APROVADO
-**Data:** 2026-12-01
+**Estado:** DECISÃO ARQUITETURAL ACEITA PELO RESPONSÁVEL — CLOSEOUT R5 DOCUMENTAL EM CONSOLIDAÇÃO
+**Data:** 2026-11-30
 **Base:** `main` após PR #1361, merge SHA `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
 **Gate anterior:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS
-**Decisão de implementação:** NO PRODUCTION CODE AUTHORIZED
+**Decisão de implementação:** AUTORIZAÇÃO CONDICIONADA AO CLOSEOUT FORMAL R5 E AOS GATES DE IMPLEMENTAÇÃO
 
-> Este documento inicia a deliberação R5. Ele não é closeout, não seleciona um protótipo R3 como implementação, não altera R1/R2 e não autoriza código de produção. A proposta precisa de decisão explícita do responsável.
+> Registro atualizado após decisão explícita do responsável em 30/11/2026. A arquitetura híbrida mínima e a política semântica de tempo exato foram aceitas. P-F continua não prototipado/não medido; nenhuma implementação R3 foi promovida. Este documento consolida a decisão e os limites para o closeout formal R5.
 
 ---
 
@@ -145,7 +145,7 @@ A agenda é seletiva. Heap, vetor ordenado, timing wheel, árvore ou agenda loca
 
 ## 5. Decisões que impedem aprovação imediata de R5
 
-1. **P-F não foi prototipado nem medido.** O modelo híbrido é uma recomendação conceitual, não um candidato de implementação validado. A deliberação deve decidir se aceita essa lacuna como risco residual para a primeira fatia integrada ou exige um experimento adicional descartável.
+1. **P-F não foi prototipado nem medido — risco aceito pelo responsável.** A primeira fatia vertical integrada validará a composição. Não será exigido experimento P-F descartável antes dela. Essa decisão não equivale a benchmark nem valida desempenho Rust/hardware SMS.
 2. **Representação numérica concreta ainda não foi selecionada.** A política exata está clara, mas largura/base/resíduo e limites de sessão precisam de prova.
 3. **Estrutura da agenda permanece aberta.** Pode ser uma decisão de implementação pós-R5 somente se o ADR aprovar uma interface semântica independente da estrutura e exigir benchmark antes do congelamento.
 4. **Fatos físicos W06/W07 permanecem UNKNOWN/BLOCKED.** Perfis/casos afetados devem ser explicitamente restritos; não podem ser resolvidos por prioridade de software.
@@ -221,18 +221,18 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 
 ## 9. Critérios para aprovar R5
 
-- [ ] Responsável aprova ou rejeita formalmente a arquitetura híbrida mínima proposta.
-- [ ] Decisão explícita sobre aceitar a ausência de P-F medido ou exigir experimento adicional.
-- [ ] Política de tempo exato e prova de representação/limites aprovadas.
-- [ ] Interface semântica de deadlines aprovada; estrutura de dados e critério de benchmark registrados.
-- [ ] Ownership CPU/bus/dispositivos/CHRONOS aprovado.
-- [ ] Serialização causal inicial e política de workers aprovada.
-- [ ] Limites W05/W06/W07/W09 e restrições de perfil aceitos sem promoção indevida.
-- [ ] Snapshot integral SMS atribuído a gate posterior com critérios verificáveis.
-- [ ] ADRs aceitos e plano de integração aprovado.
-- [ ] Riscos residuais e estratégia de validação aceitos.
+- [x] Responsável aceita formalmente a arquitetura híbrida mínima em 30/11/2026 (ADR-0004).
+- [x] Responsável aceita a ausência de P-F medido como risco residual; a composição será validada na primeira fatia vertical integrada (ADR-0004).
+- [x] Política semântica de tempo exato aprovada (ADR-0005); prova da codificação concreta permanece gate obrigatório antes de congelar tipos.
+- [x] Interface semântica/política seletiva de deadlines aceita; estrutura de dados permanece aberta e será escolhida por benchmark.
+- [x] Ownership CPU/bus/dispositivos/CHRONOS aprovado.
+- [x] Caminho causal serial inicial e política restritiva de workers aprovados.
+- [x] Limites W05/W06/W07/W09 e restrições de perfil aceitos sem promoção indevida.
+- [x] Snapshot integral SMS atribuído à integração posterior, com critérios verificáveis.
+- [x] ADR-0004 e ADR-0005 aceitos; plano de integração aprovado como sequência-alvo.
+- [x] Riscos residuais e estratégia de validação aceitos.
 
-**Status atual:** R5 IN PROGRESS — DECISION PREPARATION; NOT APPROVED. Implementação de produção continua bloqueada.
+**Status atual:** DECISÃO ARQUITETURAL R5 ACEITA PELO RESPONSÁVEL; closeout documental e sincronização dos registros em andamento. P-F segue NÃO PROTOTIPADO/NÃO MEDIDO. Nenhum resultado SKIPPED foi promovido a PASS.
 
 ## 10. Fontes internas de autoridade
 
@@ -243,3 +243,20 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 - `SUN-V2/docs/temporal-core/CHRONOS_MINIMAL_HYBRID_SPEC.md` — três mecanismos e fronteiras de responsabilidade.
 - `SUN-V2/docs/temporal-core/CHRONOS_ARCHITECTURE_EVALUATION.md` — modelos concorrentes e riscos.
 - `SUN-V2/docs/decisions/ADR-0003-minimal-vertical-slice.md` — estratégia de primeira fatia vertical.
+
+
+## 11. Registro formal do aceite do responsável — 30/11/2026
+
+**Declaração recebida:** “Sim, aceito a arquitetura hibrida mínima”.
+
+**Decisão registrada:**
+- Arquitetura CHRONOS aceita como híbrido mínimo com três mecanismos ortogonais: avanço limitado por horizonte seguro, sincronização sob demanda e agenda seletiva de deadlines autônomos.
+- Ausência de P-F descartável e medido aceita como risco residual; a composição será validada na primeira fatia vertical integrada.
+- Política semântica de tempo exato aceita; codificação concreta permanece sujeita a prova e benchmark.
+- Ownership, caminho causal serial inicial, restrições de host e estratégia de primeira fatia vertical aceitos.
+- W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 candidate-local e R4-001 WAIVED BY OWNER permanecem inalterados.
+- Snapshot integral SMS, validação de runtime Rust, hardware e frame pacing permanecem trabalho futuro; não há alegação de PASS.
+
+**Autorização resultante:** após o closeout documental R5 e sincronização dos documentos normativos, iniciar a primeira fatia vertical integrada SMS conforme etapas deste dossiê. A implementação deverá provar a codificação temporal concreta e escolher a estrutura de agenda por benchmark antes de congelá-las. Nenhum escopo SG-1000 antecipado.
+
+**Limite:** este aceite não autoriza marcar jobs SKIPPED/NOT RUN como PASS, não altera R1/R2/R4 e não afirma que a primeira fatia já foi implementada ou validada.
