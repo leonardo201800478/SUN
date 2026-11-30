@@ -10,7 +10,7 @@
 - **Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data:** 29/11/2026
 
-> Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão independente exigida pelo FUP-06. Não deve ser tratada como aprovação formal de R4.
+> Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão externa Gemini exigida pela política vigente. Não deve ser tratada como aprovação formal de R4.
 
 ## 1. Escopo e método
 
