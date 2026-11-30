@@ -84,3 +84,10 @@ The runner sets `sys.dont_write_bytecode` before test discovery. CI invokes it t
 ## Current independent review and documentary closeout (2026-11-25)
 
 The owner’s independent review was posted on PR #1283 at 2026-11-25 18:55 UTC against exact HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`. It reported no functional blocking finding and identified two P2 documentation issues: the stale R2 status header and stale closeout SHA/artifact attribution. The status header was corrected in commit `413a81d3bb6ec162e133a2ec78e9d78f05d0785b`; the closeout review/history and current evidence attribution were updated in subsequent commits. CI #10790 passed the exact reviewed code HEAD on Linux and Windows (256/256 each, mutation PASS, clean worktrees): https://github.com/leonardo201800478/SUN/actions/runs/45612059123. The README edit and later closeout edits are documentation-only follow-ups; their current branch HEAD still requires CI validation before merging. R2 owner approval is recorded in the conversation; do not begin production CHRONOS/V2 work before R5. R3, once the final documentation CI passes and PR #1283 merges, is limited to disposable prototypes and comparative benchmarks.
+
+
+## Rust candidate bridge vectors
+
+`clock_domain_vectors.py` generates `clock_domain_vectors.csv` from this independent oracle using `fractions.Fraction`. `test_candidate_clock_vectors.py` verifies that the committed fixture is exactly reproducible. The Rust `sun-chronos-time` integration test consumes the same CSV and checks candidate cycle counts, retained phase, future rational edge coordinates, and chunk invariance. The two tests remain separate: the Python oracle does not import production Rust code, and the Rust test does not reimplement the oracle formulas.
+
+The 96 vectors are candidate-comparison evidence, not a new R2 gate approval or proof of every supported profile/session bound.
