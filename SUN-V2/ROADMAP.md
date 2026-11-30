@@ -336,4 +336,3 @@ A CLI é uma entrega obrigatória do produto SUN V2, não uma conveniência post
 - Benchmark diferencia wall-clock de tempo virtual e frames exatos; não confunde headless com frame pacing.
 - Operação headless, relatórios, sinais, códigos de saída e compatibilidade testados.
 - Nenhuma operação CLI avança tempo virtual ou executa lógica de hardware no host.
-
