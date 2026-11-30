@@ -148,7 +148,7 @@ O trabalho foi consolidado em uma única branch candidata, derivada da implement
 
 - Branch: `r4/consolidated-candidate-20261130`.
 - Base: SHA `152a908855560abb69bda8a889122d95da7882fd` (HEAD validado da implementação R4-010/C).
-- A branch integra o helper target-local, validação dos dez mutadores, preservação estrutural de irmãos inválidos, matriz S8/S9/preflight, canonicalização W09 e testes de restore semântico.
+- A branch integra o helper target-local, validação dos 11 mutadores target-local (10 originais + apply_irreversibility_boundary), preservação estrutural de irmãos inválidos, matriz S8/S9/preflight, canonicalização W09 e testes de restore semântico.
 - **SHA final e CI:** serão registrados após o término da CI do PR consolidado; nenhum resultado de PR/branch anterior é transferido para esse SHA.
 
 ### Resíduos e limites
