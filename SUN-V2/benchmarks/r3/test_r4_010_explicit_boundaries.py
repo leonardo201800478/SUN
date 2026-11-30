@@ -399,5 +399,44 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
                 self.assertIsNone(restored.restored_state)
 
 
+    def test_snapshot_roundtrip_preserves_pending_boundary_at_exact_progress(self):
+        """A pending boundary at progress equality remains restorable and applicable."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        committed = committed_book(descriptor)
+        tx = replace(committed.transactions[0], progress_common=Fraction(2))
+        book = TransactionBook((tx,))
+        cases = (
+            ("P-D", AgendaState(transactions=book), "P-D-R3-W09-1", AgendaState()),
+            ("P-E", SyncState((), (), transactions=book), "P-E-R3-W09-1", SyncState((), ())),
+        )
+        for candidate, state, version, active in cases:
+            with self.subTest(candidate=candidate):
+                captured = capture(
+                    candidate, state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=4,
+                )
+                self.assertEqual(captured.code, SnapshotCode.OK)
+                restored = restore(
+                    active, captured.artifact, expected_candidate=candidate,
+                    expected_profile="SMS-NTSC", expected_version=version,
+                )
+                self.assertEqual(restored.code, SnapshotCode.OK)
+                self.assertEqual(
+                    restored.restored_state.transactions.transactions[0].progress_common,
+                    Fraction(2),
+                )
+                applied = apply_irreversibility_boundary(
+                    restored.restored_state.transactions,
+                    descriptor.identity, "boundary", Fraction(2),
+                )
+                self.assertEqual(applied.code, TxCode.OK)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
