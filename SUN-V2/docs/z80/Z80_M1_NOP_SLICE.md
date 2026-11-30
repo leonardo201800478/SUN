@@ -1,8 +1,8 @@
 # Z80 V2 — primeira fatia M1/NOP sob CHRONOS
 
-**Branch:** `feat/sun-v2-z80-chronos-m1-nop-20261201`  
-**Base de código:** HEAD da PR #1366, `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`  
-**Crate:** `SUN-V2/crates/z80-core`  
+**Branch:** `feat/sun-v2-z80-chronos-m1-nop-20261201`
+**Base de código:** HEAD da PR #1366, `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`
+**Crate:** `SUN-V2/crates/z80-core`
 **Status:** implementação inicial em branch dependente; ainda não integrada nem validada por CI.
 
 ## 1. Objetivo do corte
