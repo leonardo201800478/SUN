@@ -1,17 +1,27 @@
 # SUN V2 — Z80 Core
 
-Primeira fatia executável: M1 explícito e NOP, como participante temporal conduzido externamente.
+Primeira fatia executável: fetch M1, NOP e leitura imediata de memória para LD A,n, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
-O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate`. A CPU expõe a fase M1 atual por `next_action` e só progride após a concessão externa.
+O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate` ou `complete_memory_read_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
 
-O adaptador de barramento deve manter a identidade `transaction_id` durante o ciclo. WAIT é fornecido somente nos pontos indicados por `wait_sample`; o byte de opcode é fornecido somente no ponto `opcode_sample`. O crate não interpreta WAIT de fixture como sinal físico.
+O adaptador de barramento mantém a identidade `transaction_id` de cada operação. WAIT é fornecido somente nos pontos indicados por `wait_sample`; opcode e dado de memória são amostrados somente nos respectivos pontos T3. A CPU valida identidade e fase antes de aceitar a amostra. O crate não interpreta WAIT de fixture como sinal físico.
 
-## Escopo deliberadamente limitado
+## Escopo implementado
 
-- Implementado: fetch M1 T1/T2/Tw/T3/T4, refresh I:R, incremento de R, amostragem única do opcode e NOP.
-- Não implementado: demais opcodes, bus transactions gerais, IRQ/NMI, HALT, snapshots de máquina compostos, perfil físico SMS e coordenação/agenda CHRONOS.
-- Não declara compatibilidade geral Z80/SMS.
+- Fetch M1 T1/T2/Tw/T3/T4, refresh I:R' e incremento de R.
+- Opcode amostrado no ponto T3.
+- NOP (0x00).
+- LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e amostragem do imediato em T3.
+- Identidade estável por transação, WAIT suspensível e snapshot/restore da continuação M1/leitura.
+- Fronteira de instrução explícita após execução.
 
-Este é um corte de integração, não uma CPU completa. A próxima expansão depende de validação diferencial e da interface de barramento/coordenação.
+## Limitações
+
+- Não implementa escrita de memória, I/O, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
+- Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
+- Não declara compatibilidade geral Z80/SMS, precisão elétrica, performance ou frame pacing.
+
+Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
