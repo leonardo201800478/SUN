@@ -479,9 +479,13 @@ impl Z80 {
                     M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
                     M1Phase::T4 => state.opcode.is_some(),
                 };
+                let expected_next_transaction_id = state
+                    .operand_transaction_id
+                    .checked_add(1)
+                    .ok_or(Z80Error::InvalidSnapshot)?;
                 if state.transaction_id >= snapshot.next_transaction_id
                     || state.operand_transaction_id != state.transaction_id.checked_add(1).ok_or(Z80Error::InvalidSnapshot)?
-                    || state.operand_transaction_id >= snapshot.next_transaction_id
+                    || expected_next_transaction_id != snapshot.next_transaction_id
                     || state.address != snapshot.registers.pc
                     || state.refresh_after_m1 != expected_r
                     || state.refresh_address != expected_refresh
@@ -505,7 +509,7 @@ impl Z80 {
                     MemoryReadPhase::T1 | MemoryReadPhase::T2 => state.wait_tstates == 0,
                     MemoryReadPhase::Wait | MemoryReadPhase::T3 => true,
                 };
-                if state.transaction_id >= snapshot.next_transaction_id
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || state.address != snapshot.registers.pc
                     || !phase_valid
                     || state.purpose != MemoryReadPurpose::LoadAImmediate
