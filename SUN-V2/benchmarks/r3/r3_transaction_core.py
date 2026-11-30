@@ -694,6 +694,21 @@ def cancel(book: TransactionBook, identity: str) -> TxResult:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail=f"invalid transaction record: {invalid}")
     if tx.applied_irreversibility_boundaries:
         return _result(TxCode.LATE_INPUT, book, tx, detail="irreversibility boundary already applied")
+    completed = _completed_markers(tx)
+    applied_boundary_ids = {
+        item[0] for item in tx.applied_irreversibility_boundaries
+    }
+    boundary_at_current_frontier = any(
+        boundary.identity not in applied_boundary_ids
+        and boundary.effect_marker_identity in completed
+        and boundary.at_common <= tx.progress_common
+        for boundary in tx.spec.irreversibility_boundaries
+    )
+    if boundary_at_current_frontier:
+        return _result(
+            TxCode.BLOCKED, book, tx,
+            detail="irreversibility boundary at the current frontier must be resolved before cancellation",
+        )
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="terminal state cannot be cancelled")
     # Keep every applied SAMPLE/COMMIT in its ledger. Cancellation closes only
