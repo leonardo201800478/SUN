@@ -162,3 +162,55 @@ O R4 deve tentar refutar:
 - **R5:** aprovação arquitetural final, ADRs e plano de integração.
 
 Este closeout não aprova R4 nem R5 e não inicia integração de produção.
+
+
+---
+
+## Addendum de status — 29/11/2026 (após PR #1322)
+
+O closeout R3 original permanece como registro histórico da prontidão para R4. Este addendum sincroniza o estado posterior na baseline main SHA 90a631fe244e104adeeab3811b6bb36c3d2990ed.
+
+A correção S10 foi integrada ao protótipo descartável R3 pela PR #1322. CI #11560 / run 46291210349 passou no SHA 54075ed0973bcee3bac6e894947903412d2e18e9, com R2/R3 Linux/Windows e corpora aplicáveis PASS. A regressão histórica progress_common 2→1 não deve ser tratada como ainda reproduzível no R3 atual.
+
+Isso não promove R3 a R4 nem fecha R4-011 integralmente:
+- S8/S9 ainda exigem disposição normativa dos campos residuais/diagnóstico.
+- Preflight global permanece caracterização, não requisito R1 demonstrado.
+- R4-010 continua P1/OPEN.
+- R4-001 continua BLOCKER até revisão independente formal no SHA final.
+- R4-012/P2 está rastreado na issue #1336 como limite de snapshot candidate-local.
+
+R3 continua READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED. R4 continua IN PROGRESS — NOT APPROVED. R5 continua BLOCKED. Nenhum código de produção CHRONOS/V2 é autorizado.
+
+
+---
+
+## Addendum de governança — candidato consolidado R4 (2026-11-30)
+
+Baseline documental da branch candidata `r4/consolidated-candidate-20261130`; PR de consolidação #1353. Este registro preserva os snapshots históricos acima e sincroniza o estado atual sem promover o gate.
+
+- **R0:** APROVADO.
+- **R1:** APROVADO, v0.3.18; contrato imutável nesta fase.
+- **R2:** APROVADO; referência independente imutável.
+- **R3:** candidato consolidado selecionado para revisão adversarial R4; protótipos continuam descartáveis.
+- **R4:** IN PROGRESS — NOT APPROVED.
+- **R5:** BLOCKED.
+
+### Findings/disposições atuais
+
+- **R4-001 — BLOCKER:** falta parecer independente formal vinculado ao SHA final do candidato consolidado #1353.
+- **R4-010 / issue #1318:** alternativa C autorizada em 2026-11-29; efeito SAMPLE/COMMIT e fronteira de irreversibilidade são descritores/ledgers distintos. Implementação candidate-local consolidada em #1353; revisão independente pendente.
+- **R4-011 / issue #1311:** disposição S8/S9/preflight autorizada em 2026-11-30. S8 limpa fronteiras WAIT/READY em CANCELLED; S9 preserva failure como diagnóstico histórico, com lifecycle governado por state; preflight global restrito a submit/reach_next_marker/recover/capture/restore, demais mutadores target-local. S10 histórico permanece corrigido pela PR #1322 e coberto por regressões.
+- **R4-012 / issue #1336:** P-D/P-E são snapshots candidate-local, não snapshot integral SMS. Canonicalização W09 e restore semântico têm testes no candidato #1353. Isso não satisfaz R1 C11 nem a validação end-to-end de snapshot de máquina, que permanece para integração posterior a R5.
+- **R4-GOV-001:** sincronização documental registrada por este addendum; confirmar novamente no SHA final e no closeout.
+- **R4-ENV-000:** limitação do ambiente do relatório externo Gemini, não blocker do projeto.
+
+### Incertezas e limites preservados
+
+- W06: UNKNOWN.
+- W07: UNKNOWN / BLOCKED.
+- Simultaneidade sem relação causal explícita: UNKNOWN; não inferir precedência física pela ordem do descritor.
+- P-A/P-D/P-E e benchmarks Python: evidência sintética/candidate-local; não demonstram hardware SMS, 60 FPS Rust, frame pacing ou input-to-photon.
+- Jobs CI SKIPPED/NOT RUN não são PASS.
+- Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2.
+
+A CI do candidato consolidado e o parecer independente devem ser vinculados ao SHA exato após a última alteração. Nenhum resultado de branch/PR anterior é transferido para esse SHA. Não marcar R4 aprovado, não liberar R5 e não iniciar produção antes do closeout formal.
