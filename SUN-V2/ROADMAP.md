@@ -307,3 +307,19 @@ A PR #1353 foi mesclada com autorização explícita do responsável. O merge co
 A revisão Gemini disponível avaliou o HEAD da PR `d2425744`, com veredito CONDITIONAL. Ela não foi executada contra o merge commit publicado e não substitui a revisão obrigatória do ZIP completo do SHA exato em `main`. O relatório identificou W05/FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e ADV-R4-03 parcialmente mitigado. O relatório também não continha diff bruto integral nem logs JSON completos de CI.
 
 **Próxima ação:** obter/revisar o ZIP completo do merge SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40` com Gemini; triagem e registro dos findings; aceitação explícita das disposições R4; somente então emitir closeout R4 e iniciar R5. Até lá: R4 NOT APPROVED; R5 BLOCKED; nenhuma implementação de produção CHRONOS/V2.
+
+## Sobre, licenças e atualização opcional
+
+A primeira versão pública do SUN V2 deverá incluir uma área Sobre organizada e útil. O contrato está em [ABOUT_AND_UPDATER_SPEC.md](docs/architecture/ABOUT_AND_UPDATER_SPEC.md) e a tela GUI-09 em [GUI_SCREEN_SPEC.md](docs/architecture/GUI_SCREEN_SPEC.md).
+
+Entregas exigidas antes da distribuição pública:
+- identificação real de versão/build/commit/plataforma;
+- licença integral do SUN offline e identificação MIT conforme LICENSE raiz, separada das licenças de terceiros;
+- inventário de licenças/NOTICE das dependências efetivamente empacotadas;
+- links para repositório, README, documentação, roadmap, changelog, releases e suporte;
+- manual de usuário versionado, incluindo instalação, uso, configuração, CLI e solução de problemas;
+- verificação manual de releases oficiais do GitHub e opção de verificação automática desativada por padrão;
+- validação de plataforma, hash e assinatura conforme política de distribuição, confirmação explícita antes de instalar, preservação de dados e rollback.
+
+O updater é responsabilidade do host/distribuição, não do backend; falhas de rede nunca bloqueiam o emulador e nenhum dado de ROM/BIOS/saves/caminhos locais é transmitido. Antes de R5, somente documentação e pesquisa são permitidas; não implementar updater nem instalação de produção.
+
