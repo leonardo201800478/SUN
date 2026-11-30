@@ -7,11 +7,11 @@
 - Repositório: https://github.com/leonardo201800478/SUN
 - PR: https://github.com/leonardo201800478/SUN/pull/1353
 - Branch: `r4/consolidated-candidate-20261130`
-- **SHA exato:** `47f3a3cfcbb8bad1c591f0fbb1f8a6a471ed7db2`
-- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/47f3a3cfcbb8bad1c591f0fbb1f8a6a471ed7db2.zip
+- **SHA exato:** `0faab7daa632ca635f7ac0dbc0f25142e078724d`
+- **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/0faab7daa632ca635f7ac0dbc0f25142e078724d.zip
 - Base `main` verificada: `54b67c642d60f1b4896be5f2040dc38affb5ab97`
 - Comparação: 131 commits ahead / 0 behind.
-- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46419321151 — IN PROGRESS; re-check the final run and artifacts before using this prompt.
+- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46419529273 — IN PROGRESS; re-check the final run and artifacts before using this prompt.
 
 **Primeiro passo obrigatório:** confirme que o ZIP contém exatamente o SHA acima. Se não conseguir confirmar, declare BLOCKED e não substitua o alvo por outro commit. Informe o modelo/versão Gemini e a data da revisão, se disponíveis.
 
@@ -96,7 +96,7 @@ Verifique o estado final, inclusive:
 
 ## 8. CI e proveniência
 
-Para run #46419321151, conferir artefatos e jobs no SHA exato:
+Para run #46419529273, conferir artefatos e jobs no SHA exato:
 
 - Esperado PASS: R3 Linux/Windows, R2 independente Linux, R2 Python Windows, equivalência Linux/Windows dos corpora canônico/replayable/W05, change-impact, documentation hygiene e Rust quality/unit-regression meta-gate.
 - Esperado SKIPPED/NOT RUN: workflow validation, CPAL, YM2413, scheduler stress, WGPU POC, SDL3, SMS frame pacing, Rust workspace, Z80, PSG e VDP, se assim constarem nos jobs.
@@ -113,7 +113,7 @@ O candidato inclui `SUN-V2/benchmarks/r3/test_r4_03_r1_axiomatic_invariants.py`,
 - **R4-006/W09:** candidate-local por disposição; não é snapshot integral SMS.
 - **W06:** UNKNOWN.
 - **W07:** UNKNOWN/BLOCKED.
-- **R4-001:** esta revisão só satisfaz o acompanhamento se estiver vinculada ao SHA exato `47f3a3cfcbb8bad1c591f0fbb1f8a6a471ed7db2` e tiver método/evidência suficientes.
+- **R4-001:** esta revisão só satisfaz o acompanhamento se estiver vinculada ao SHA exato `0faab7daa632ca635f7ac0dbc0f25142e078724d` e tiver método/evidência suficientes.
 - R4-010/011/012 só podem ser recomendados para fechamento após revisão do candidato e aceitação formal do responsável.
 
 ## 10. Formato obrigatório do relatório
