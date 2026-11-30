@@ -120,11 +120,16 @@ A GUI renderiza snapshots imutáveis; não decodifica hardware nem avança ciclo
 
 ## 5. Sistema visual e responsividade
 
-- Linguagem visual: desktop técnico, limpa, com hierarquia consistente e foco no viewport.
+Diretriz atual: interface funcional, leve e organizada. Priorizar informação e operação; não adicionar cosméticos sem benefício operacional demonstrável.
+
+- Layout desktop enxuto, hierarquia clara e foco no conteúdo/viewport.
 - Temas Light e Dark com tokens semânticos equivalentes; não codificar cores isoladas por tela.
-- Espaçamento base: 4/8/12/16/24/32 px; raios: 6/10/16/22 px.
-- Tipografia: IBM Plex Sans com fallback do sistema, sujeita à disponibilidade/licença de empacotamento.
-- Navegação por teclado e controle remoto deve ter foco visível, ordem previsível e alvos adequados.
+- Evitar capas, screenshots, animações, gradientes, sombras, painéis redundantes, slogans, ícones decorativos e cartões quando uma lista simples resolver.
+- Usar ícones apenas quando melhorarem reconhecimento de ações; sempre acompanhar ações críticas com rótulos claros.
+- Listagens priorizam texto, ordenação previsível e busca; carregar imagens deve ser opcional e não fazer parte do fluxo inicial.
+- Espaçamento consistente e compacto; raios discretos, sem ornamentação excessiva.
+- Tipografia do sistema como padrão, evitando empacotar fontes extras sem necessidade comprovada.
+- Navegação por teclado deve ter foco visível, ordem previsível e alvos adequados.
 - Em janelas estreitas, navegação lateral pode recolher; controles não podem desaparecer sem alternativa acessível.
 - O viewport mantém proporção selecionada sem esticar pixels por padrão; escala inteira é preferência de apresentação quando couber.
 
