@@ -486,12 +486,6 @@ impl PendingBusTransaction {
         if source == WaitSource::AutomaticTw {
             return Err(TransactionError::InvalidWaitSource);
         }
-        if !matches!(
-            self.state,
-            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
-        ) {
-            return Err(TransactionError::InvalidState);
-        }
 
         if let Some(previous) = self.wait.last_sample {
             if sample_id == previous.sample_id {
@@ -519,6 +513,12 @@ impl PendingBusTransaction {
         } else if sample_id != 0 || boundary != WaitBoundary::T2Falling {
             return Err(TransactionError::InvalidWaitBoundary);
         }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
 
         self.wait.sample_count = self
             .wait
@@ -543,12 +543,6 @@ impl PendingBusTransaction {
         tw_index: u8,
     ) -> Result<(), TransactionError> {
         self.validate_key(key)?;
-        if !matches!(
-            self.state,
-            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
-        ) {
-            return Err(TransactionError::InvalidState);
-        }
         if tw_index < self.wait.automatic_tw_count {
             return if tw_index + 1 == self.wait.automatic_tw_count {
                 Ok(())
@@ -558,6 +552,12 @@ impl PendingBusTransaction {
         }
         if tw_index != self.wait.automatic_tw_count {
             return Err(TransactionError::OutOfOrderWaitSample);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
         }
         self.wait.automatic_tw_count = self
             .wait
@@ -575,15 +575,6 @@ impl PendingBusTransaction {
         value: u64,
     ) -> Result<u64, TransactionError> {
         self.validate_key(key)?;
-        if self.wait.asserted {
-            return Err(TransactionError::Blocked);
-        }
-        if !matches!(
-            self.state,
-            TransactionState::InProgress | TransactionState::Ready
-        ) {
-            return Err(TransactionError::InvalidState);
-        }
         let (index, plan) = self
             .descriptor
             .sample_plan(marker_id)
@@ -596,6 +587,15 @@ impl PendingBusTransaction {
                 return Ok(previous.value);
             }
             return Err(TransactionError::ConflictingSample);
+        }
+        if self.wait.asserted {
+            return Err(TransactionError::Blocked);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
         }
 
         self.samples[index] = Some(SampleRecord {
@@ -622,15 +622,6 @@ impl PendingBusTransaction {
         F: FnOnce() -> Result<(), E>,
     {
         self.validate_key(key).map_err(CommitError::Transaction)?;
-        if self.wait.asserted {
-            return Err(CommitError::Transaction(TransactionError::Blocked));
-        }
-        if !matches!(
-            self.state,
-            TransactionState::InProgress | TransactionState::Ready
-        ) {
-            return Err(CommitError::Transaction(TransactionError::InvalidState));
-        }
         let (index, plan) = self
             .descriptor
             .commit_plan(marker_id)
@@ -647,6 +638,15 @@ impl PendingBusTransaction {
             return Err(CommitError::Transaction(
                 TransactionError::ConflictingCommit,
             ));
+        }
+        if self.wait.asserted {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
 
         apply().map_err(CommitError::Effect)?;
