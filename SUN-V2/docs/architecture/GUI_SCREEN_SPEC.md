@@ -59,12 +59,12 @@ Estados: sem ROM, mostrar estado vazio; com ROM, mostrar título, perfil e regi�
 
 ### GUI-02 — Biblioteca de ROMs
 
-- Busca por nome e identificadores disponíveis.
-- Filtros por sistema, região e favoritos, gerados pelo catálogo de capacidades.
-- Lista de arquivos encontrados e painel de detalhes.
-- Ação de importar/adicionar diretório e reexaminar catálogo.
+- Lista textual simples, organizada alfabeticamente pelo nome reconhecido do jogo.
+- Busca direta pelo nome.
+- Ações essenciais: adicionar diretório, atualizar/reexaminar a lista e carregar o jogo selecionado.
+- Sem capas, screenshots, miniaturas, scraping, painéis decorativos ou metadados visuais nesta etapa.
 
-Metadados: caminho, tamanho, extensão, hash calculado, identidade reconhecida e resultado de validação. Metadados DAT/No-Intro só podem ser marcados como verificados quando houver correspondência e versão da base registrada. Boxart e screenshots são opcionais; falha de scraping não pode bloquear carregamento.
+A linha deve priorizar o nome do jogo. Caminho, extensão, tamanho, hash e resultado de validação podem ficar em detalhes secundários, sem poluir a listagem principal. Metadados DAT/No-Intro só podem ser marcados como verificados quando houver correspondência e versão da base registrada. A ausência de metadados não pode bloquear carregamento.
 
 Escopo inicial SMS apenas. SG-1000 e sistemas futuros não devem ser anunciados como operacionais. Não baixar ROMs, BIOS ou conteúdo protegido automaticamente.
 
@@ -193,9 +193,9 @@ Não usar dados de demonstração em build de produto. Fixtures de testes devem 
 
 ## 11. Wireframes iniciais
 
-Os primeiros wireframes de navegação da Biblioteca estão versionados como SVG:
+A Biblioteca foi deliberadamente simplificada para uma listagem textual, sem capas ou elementos cosméticos:
 
 - [Biblioteca — Light](ui-mockups/library-light.svg)
 - [Biblioteca — Dark](ui-mockups/library-dark.svg)
 
-São referências estáticas de layout, não telas executáveis. Os textos “ROM local — exemplo visual” e “Nenhuma ROM indexada” representam estados de wireframe/empty state; não são dados de catálogo. Os próximos wireframes devem cobrir Shell/viewport e as telas de configurações antes de qualquer implementação Slint V2.
+Os nomes de jogos exibidos nos SVGs são exemplos visuais e não representam ROMs detectadas. O layout prioriza busca, adição de diretório, atualização da lista e nomes em ordem alfabética. Não há scraping, capas, miniaturas ou dependência de serviços externos. São referências estáticas, não telas executáveis. Os próximos wireframes devem seguir a mesma diretriz: foco na função, baixo custo visual e ausência de elementos decorativos.
