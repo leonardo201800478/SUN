@@ -72,6 +72,8 @@ class Transaction:
     wait_source: str | None = None
     sampled: tuple[tuple[str, str], ...] = ()
     committed: tuple[str, ...] = ()
+    # Last-failure diagnostic retained as historical metadata after recovery;
+    # lifecycle is determined by state, not by presence of this field.
     failure: str | None = None
     recoveries: int = 0
 
@@ -299,7 +301,7 @@ def _completed_markers(tx: Transaction) -> set[str]:
 
 
 def submit(book: TransactionBook, spec: TxSpec) -> TxResult:
-    """Admit a request; exact retries are idempotent, divergent reuse is invalid."""
+    """Admit a request after whole-book preflight; exact retries are idempotent."""
     invalid = _validate_book(book)
     if invalid is not None:
         return _result(TxCode.INVALID_INPUT, book, detail=invalid)
@@ -359,7 +361,7 @@ def release_waiting(book: TransactionBook, identity: str, source: str) -> TxResu
 
 
 def reach_next_marker(book: TransactionBook, identity: str, at_common: Fraction) -> TxResult:
-    """Reach only the next declared sample/commit marker."""
+    """Preflight the whole book, then reach only the target's next marker."""
     invalid = _validate_book(book)
     if invalid is not None:
         return _result(
@@ -518,7 +520,7 @@ def fail(book: TransactionBook, identity: str, error: str) -> TxResult:
 
 
 def recover(book: TransactionBook, identity: str) -> TxResult:
-    """Resume Failed only by an explicit recovery transition."""
+    """Preflight the whole book; recover only FAILED target without replay."""
     invalid = _validate_book(book)
     if invalid is not None:
         return _result(
