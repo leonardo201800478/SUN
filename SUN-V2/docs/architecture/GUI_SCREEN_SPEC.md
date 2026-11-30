@@ -48,7 +48,7 @@ A navegação principal terá nove áreas, incluindo Sobre, mas a disponibilidad
 
 ### GUI-01 — Shell principal e viewport
 
-- Barra superior: identidade SUN, sistema/perfil ativo, ROM carregada e estado da sessão.
+- Barra superior: identidade SUN, sistema/perfil ativo, ROM carregada e estado da sessão. O menu da identidade oferece acesso à área Sobre (GUI-09), sem ocupar um item da navegação operacional.
 - Navegação lateral recolhível: Biblioteca, Firmware, Áudio, Vídeo, Controles, Save States e Debugger.
 - Área central: viewport de vídeo com proporção selecionável apenas entre modos suportados.
 - Barra inferior: ações de sessão e estado resumido.
