@@ -28,7 +28,7 @@ Decisão: iniciar pelo desenho funcional e pelos contratos de fronteira da GUI. 
 
 ## 3. Mapa de navegação
 
-A navegação principal terá oito áreas, mas a disponibilidade inicial será restrita às capacidades SMS realmente integradas:
+A navegação principal terá nove áreas, incluindo Sobre, mas a disponibilidade operacional será restrita às capacidades realmente integradas:
 
 | ID | Tela | Objetivo | Estado V2 |
 |---|---|---|---|
@@ -40,6 +40,7 @@ A navegação principal terá oito áreas, mas a disponibilidade inicial será r
 | GUI-06 | Controles | Mapear teclado/gamepad e visualizar estado de conexão | Não iniciada |
 | GUI-07 | Save States | Listar, salvar e restaurar snapshots completos suportados | Não iniciada |
 | GUI-08 | Debugger | Inspeção e comandos coarse-grained fornecidos pelo backend | Não iniciada |
+| GUI-09 | Sobre | Identidade, versão, licença, documentação, suporte e atualização opcional | Não iniciada |
 
 **Não iniciado** significa não implementado na árvore V2. A existência de recursos semelhantes na aplicação desktop anterior ou em documentos de referência não altera esse status.
 
@@ -117,6 +118,25 @@ Só oferecer Save State quando existir snapshot completo da máquina, incluindo 
 - Controles Pause/Continue/Step/Run sujeitos aos contratos do backend.
 
 A GUI renderiza snapshots imutáveis; não decodifica hardware nem avança ciclos. Step deve ser uma operação coarse-grained do backend e concluir a instrução sob a autoridade temporal vigente. Breakpoints só podem parar em fronteiras documentadas; não sugerir pausa em meio ciclo. Campos ausentes aparecem como “não disponível”, nunca com valores exemplificativos apresentados como reais. Exportação de diagnóstico exige consentimento aplicável e ação explícita do usuário.
+
+### GUI-09 — Sobre, licença, documentação e atualizações
+
+A tela Sobre será uma área funcional, enxuta e organizada, contendo:
+
+- **Identificação:** SUN — Strife Uranus Neptune, versão, canal, commit/build ID, data de build, sistema operacional e arquitetura, apenas quando os dados estiverem disponíveis.
+- **Licença do SUN:** identificação MIT, texto integral offline da licença incluída no pacote e link para o arquivo LICENSE do repositório. Preservar o aviso “Copyright (c) 2026 Sega Emulator contributors”.
+- **Licenças de terceiros:** inventário das dependências efetivamente incluídas no build, versões, identificadores SPDX e avisos/arquivos de licença. Não inferir licenças.
+- **Repositório e documentação:** links nomeados para repositório, README, documentação V2, instruções, roadmap, changelog, releases e issues/suporte.
+- **Manuais:** instalação, manual do usuário, configuração, CLI, solução de problemas e FAQ só aparecem quando publicados e compatíveis com a versão instalada. O manual do usuário V2 deverá existir antes da primeira distribuição pública.
+- **Atualizações:** ação manual para verificar release e preferência opcional para verificação automática, desativada por padrão. Mostrar versão instalada/disponível, canal, data e notas da release.
+
+A tela não pode declarar que a MIT cobre ROMs, BIOS, firmware, marcas, assets ou bibliotecas de terceiros. A licença do SUN e as licenças de terceiros devem ser separadas.
+
+O updater consulta exclusivamente GitHub Releases do repositório oficial. Não usar executáveis de branches, commits ou artifacts de Actions. Stable e prerelease são canais distintos; prerelease exige opção explícita. Selecionar asset por SO/arquitetura e validar manifesto, SHA-256 e assinatura conforme política de release. Checksum sozinho não autentica o publicador. Nunca instalar silenciosamente: exigir confirmação, staging, verificação antes da execução, preservação de saves/configurações e rollback. Falhas de rede não bloqueiam o emulador.
+
+A verificação automática permanece desligada por padrão, com frequência/endpoint/dados transmitidos informados. Não enviar ROMs, BIOS, caminhos locais, nomes de jogos, saves ou telemetria pessoal. A comunicação pode ser desabilitada integralmente.
+
+Updater é serviço do host/distribuição, fora do backend e do caminho causal. Não pode modificar estado da máquina, pausar/avançar CHRONOS nem interferir em áudio, vídeo ou input. A CLI poderá oferecer update check/download no futuro, sem instalação silenciosa.
 
 ## 5. Sistema visual e responsividade
 
@@ -217,4 +237,4 @@ Configurações de vídeo:
 - [Vídeo — Light](ui-mockups/video-settings-light.svg)
 - [Vídeo — Dark](ui-mockups/video-settings-dark.svg)
 
-Os wireframes de áudio e vídeo são referências de organização, não declaração de recursos implementados. YM2413/FM, HDR e VRR aparecem explicitamente como indisponíveis/não validados. Seletores e valores são exemplos de apresentação e só poderão ser habilitados quando as capabilities e serviços reais existirem. O Shell não presume sessão ativa nem jogo carregado. Todos os SVGs são referências estáticas, não telas executáveis.
+Os wireframes de áudio e vídeo são referências de organização, não declaração de recursos implementados. YM2413/FM, HDR e VRR aparecem explicitamente como indisponíveis/não validados. Seletores e valores são exemplos de apresentação e só poderão ser habilitados quando as capabilities e serviços reais existirem. O Shell não presume sessão ativa nem jogo carregado. Todos os SVGs são referências estáticas, não telas executáveis. A tela Sobre e o updater estão especificados documentalmente em [ABOUT_AND_UPDATER_SPEC.md](ABOUT_AND_UPDATER_SPEC.md); não estão implementados.
