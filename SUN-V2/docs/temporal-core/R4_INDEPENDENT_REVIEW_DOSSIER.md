@@ -130,3 +130,33 @@ O revisor deve responder cada item com **PASS / FAIL / BLOCKED / NOT RUN**, evid
 ## 7. Estado final deste pacote
 
 Este pacote é **preparação para revisão**, não revisão independente concluída. R4-001 continua BLOCKER; R4-010 e R4-011 continuam P1/OPEN; R4 permanece IN PROGRESS — NOT APPROVED; R5 permanece BLOCKED. Nenhuma semântica normativa foi escolhida e nenhuma alteração em R1, R2, protótipos ou produção é autorizada por este documento.
+
+
+---
+
+## 8. Addendum — candidato consolidado R4 (2026-11-30)
+
+O trabalho foi consolidado em uma única branch candidata, derivada da implementação R4-010/C e integrando as correções R4-011 e R4-012. A referência histórica acima continua útil para a proveniência, mas não descreve o estado atual das disposições.
+
+### Disposições registradas
+
+- **R4-010 / issue #1318:** alternativa C autorizada pelo responsável do projeto em 2026-11-29. O modelo R3 separa o efeito SAMPLE/COMMIT da fronteira explícita de irreversibilidade, com identidade e instante próprios; aplicação do efeito não implica, por si só, irreversibilidade.
+- **R4-011 / issue #1311:** disposição autorizada em 2026-11-30. S8 rejeita CANCELLED com fronteira WAIT/READY residual; S9 mantém `failure` como diagnóstico histórico enquanto `state` governa lifecycle; preflight global é restrito a `submit`, `reach_next_marker`, `recover`, `capture` e `restore`; demais mutadores validam apenas o alvo e preservam irmãos inválidos sem repará-los.
+- **R4-012 / issue #1336:** snapshots P-D/P-E aceitos em R4 somente como candidate-local. Isso não satisfaz R1 C11 nem prova snapshot integral SMS; o requisito end-to-end permanece para integração posterior a R5. Decoder rejeita racionais não reduzidos e restore semântico inválido de forma atômica.
+
+### Candidato consolidado
+
+- Branch: `r4/consolidated-candidate-20261130`.
+- Base: SHA `152a908855560abb69bda8a889122d95da7882fd` (HEAD validado da implementação R4-010/C).
+- A branch integra o helper target-local, validação dos dez mutadores, preservação estrutural de irmãos inválidos, matriz S8/S9/preflight, canonicalização W09 e testes de restore semântico.
+- **SHA final e CI:** serão registrados após o término da CI do PR consolidado; nenhum resultado de PR/branch anterior é transferido para esse SHA.
+
+### Resíduos e limites
+
+- R4-001 permanece BLOCKER até parecer independente formal no SHA consolidado exato.
+- W06 permanece UNKNOWN; W07 permanece UNKNOWN/BLOCKED. Nenhum comportamento físico ou desempenho é inferido.
+- Jobs de hardware/runtime SKIPPED não são PASS.
+- R1/R2 permanecem imutáveis; nenhum código de produção CHRONOS/V2 é alterado.
+- R4 permanece NOT APPROVED e R5 BLOCKED até revisão independente, resolução de findings e closeout formal.
+
+Este addendum substitui, para o estado atual, as classificações históricas de R4-010/011/012 nas seções anteriores, sem apagar a proveniência nem as limitações registradas.
