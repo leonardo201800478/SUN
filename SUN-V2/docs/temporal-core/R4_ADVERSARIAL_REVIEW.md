@@ -206,3 +206,25 @@ Este addendum supersede os status históricos acima quando divergirem do estado 
 O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidato, testes, artefatos e CI; validar cada disposição; tentar falsificar as propriedades; classificar cada resultado PASS/FAIL/BLOCKED/NOT RUN; manter W06 UNKNOWN, W07 UNKNOWN/BLOCKED e hardware/runtime SKIPPED; e publicar review formal no GitHub para o SHA exato. Esta auditoria/documentação não é a revisão independente.
 
 **Estado:** R4-001 continua BLOCKER até parecer independente formal. R4 NOT APPROVED; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido.
+
+
+### Matriz de status atualizada — candidato consolidado #1353 (2026-11-30)
+
+| Finding | Status atual | Evidência/disposição | Condição de saída |
+|---|---|---|---|
+| R4-001 | **BLOCKER / OPEN** | Não existe review APPROVED independente no SHA consolidado | Parecer externo formal no SHA exato |
+| R4-002 | **CORRIGIDO NO CANDIDATO** | README, PROJECT_INSTRUCTIONS, ROADMAP e R3_CLOSEOUT sincronizados por addenda | CI documental no SHA final e review |
+| R4-003 | **OPEN — PARTIAL SCOPE** | W05 permanece parcial; nenhum claim de equivalência integral | Revisor aceita explicitamente a limitação ou exige cobertura adicional |
+| R4-004 | **PASS COM LIMITES** | TransactionBook candidate-local; sem alegação de integração física | Revalidar diff e regressões no SHA final |
+| R4-005 | **PASS COM LIMITE SEMÂNTICO** | ResourceLedger usa unidades abstratas; recovery incomparável permanece declarado | Revalidar que nenhuma equivalência física foi inferida |
+| R4-006 | **DISPOSIÇÃO DE ESCOPO REGISTRADA; REVIEW PENDENTE** | P-D/P-E são candidate-local; não equivalem a R2 integral nem satisfazem R1 C11 de máquina | Revisor aceita a fronteira e mantém snapshot SMS integral como requisito futuro |
+| R4-007 | **UNKNOWN / BLOCKED PRESERVADO** | W06 UNKNOWN; W07 UNKNOWN/BLOCKED; empate sem causalidade não ganha precedência física | Manter UNKNOWN/BLOCKED; nenhuma promoção por inferência |
+| R4-008 | **PASS NO ESCOPO SINTÉTICO DECLARADO** | Benchmarks Python e limites de resolução documentados | Nenhum claim de Rust, 60 FPS ou frame pacing |
+| R4-009 | **PASS NA EVIDÊNCIA CI; REVIEW EXTERNO PENDENTE** | R2 executado independentemente e imutável; divergência de subclasses P-A/R2 registrada como OBSERVATION | Revisor verifica independência e classifica divergências |
+| R4-010 | **IMPLEMENTAÇÃO CANDIDATE-LOCAL; CI CONSOLIDADA PENDENTE** | Alternativa C autorizada; fronteira explícita separada do efeito; testes de ordem, retry, failure/recovery, ledger e snapshots | CI #1353 + review formal |
+| R4-011 | **IMPLEMENTAÇÃO CANDIDATE-LOCAL; CI CONSOLIDADA PENDENTE** | S8/S9/preflight dispostos; 10 mutadores target-local; irmãos inválidos preservados; S10 corrigido historicamente e coberto | CI #1353 + review formal |
+| R4-012 | **DISPOSIÇÃO DE ESCOPO + CORREÇÃO CANDIDATE-LOCAL; CI PENDENTE** | Canonicalização W09, restore semântico e limite candidate-local documentados | CI #1353 + review formal |
+| R4-GOV-001 | **CORRIGIDO NO CANDIDATO; CI PENDENTE** | Quatro documentos de governança sincronizados e addenda de findings incluídos | CI documental no SHA final e review |
+| R4-ENV-000 | **NÃO É BLOCKER DO PROJETO** | Limitação do ambiente do relatório externo Gemini | Preservar como limitação de proveniência |
+
+**Interpretação:** somente R4-001 é blocker incontornável neste momento. R4-003/006/007 são limitações explícitas que o revisor deve avaliar e o responsável deve aceitar ou mandar ampliar. Não converter PARTIAL/UNKNOWN/BLOCKED em PASS. R4 continua NOT APPROVED até o parecer independente e decisão formal do gate.
