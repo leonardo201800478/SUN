@@ -393,3 +393,42 @@ A fronteira pendente e o pedido de cancelamento podem observar o mesmo instante 
 ## Nota de reconciliação da branch candidata — 30/11/2026
 
 A branch foi reconciliada com a `main` em `54b67c642d60f1b4896be5f2040dc38affb5ab97`, preservando o candidato R3 `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` como primeiro parent e incorporando as atualizações recentes de CI e governança como segundo parent. O relatório detalhado de CI #46341991551 valida exclusivamente o SHA candidato anterior `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; **não** valida este merge commit. Uma nova execução integral da CI no HEAD reconciliado é obrigatória. R4 permanece IN PROGRESS — NOT APPROVED; R4-001 permanece BLOCKER; R5 permanece BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido ou autorizado.
+
+---
+
+## 10. Addendum — status atual do candidato e pendências externas (30/11/2026)
+
+### 10.1 SHA e CI validados
+
+- PR #1353: https://github.com/leonardo201800478/SUN/pull/1353 (Draft; não mesclada).
+- HEAD validado neste registro: `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`.
+- Base `main`: `54b67c642d60f1b4896be5f2040dc38affb5ab97`; comparação 134 ahead / 0 behind.
+- CI #46418539143 SUCCESS: R3 490/490 Linux e Windows; R2 independente 256/256 Linux; R2 Python Windows 256/256; corpora canônico/replayable/W05 equivalentes; hygiene, change-impact e Rust quality PASS.
+- Artefatos R4 Linux/Windows confirmam identidade exata de checkout, R1/R2 protegidos inalterados e worktree limpo.
+- SKIPPED, não PASS: Rust workspace, Z80, PSG, VDP, YM2413, SDL3, CPAL, WGPU, scheduler stress e SMS frame pacing. Hardware e produção CHRONOS: NOT RUN.
+
+Esses resultados pertencem somente ao SHA d3934c0. Qualquer commit posterior requer CI própria; a CI não aprova R4 nem seleciona candidato temporal.
+
+### 10.2 Disposição dos achados Gemini
+
+| Achado | Disposição | Pendência real |
+|---|---|---|
+| ADV-R4-01 | Mapeado para R4-010; alternativa C implementada candidate-locally | Revisão Gemini do HEAD final e aceitação do gate |
+| ADV-R4-02 | Não reproduzido: símbolos/funções citados ausentes no arquivo indicado | Fechado contra o alvo declarado; reabrir somente com reprodução concreta |
+| ADV-R4-03 | Mitigação parcial por sete axiomas R1 sem imports R2/P-A | Revisão adversarial da independência dos axiomas; não declarar risco eliminado |
+| ADV-R4-04 | Não reproduzido: ResourceLedger separado, sem transaction_id e fora do snapshot candidate-local | Fechado contra o modelo declarado |
+| ADV-R4-05 | Não reproduzido: expressão/tipo citados ausentes | Fechado contra o alvo declarado |
+| ADV-R4-06 | Harness Python descartável confirmado | Deferido pós-R5; não é blocker R4 |
+| ADV-R4-07 | Workloads sintéticos e escopo SMS confirmados | Deferido para fases futuras; não ampliar escopo atual |
+
+### 10.3 Pendências de R4 que não podem ser apagadas por CI
+
+1. **R4-001:** revisão Gemini de acompanhamento do HEAD final da PR #1353, com ZIP exato, inventário de arquivos, linhas, reprodução e classificação PASS/FAIL/BLOCKED/NOT RUN. O relatório original cobre apenas `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`.
+2. **R4-003/W05:** PARTIAL. A proposta `R4_003_W05_SCOPE_DISPOSITION_2026-11-30.md` mantém explicitamente Failed não representado, claim_next sem W, schedule_microstep sem contraparte e outros casos NOT COMPARABLE. Encerramento como PARTIAL — ACCEPTED LIMITATION exige revisão independente e aceitação explícita do responsável.
+3. **R4-006/W09:** snapshots P-D/P-E candidate-local; não são snapshot integral SMS nem satisfazem R1 C11.
+4. **R4-010/011/012:** correções/disposições candidate-local implementadas e CI PASS no SHA d3934c0; revisão independente do HEAD final e aceitação formal ainda pendentes.
+5. **W06:** UNKNOWN. **W07:** UNKNOWN/BLOCKED. Não inferir fase física, precedência ou microtiming sem evidência.
+
+**Gate:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+**Prompt Gemini de acompanhamento:** [GEMINI_R4_FOLLOWUP_PROMPT.md](https://github.com/leonardo201800478/SUN/blob/docs/r4-gemini-triage-input-architecture-20261130/SUN-V2/benchmarks/r3/GEMINI_R4_FOLLOWUP_PROMPT.md). O prompt fixa o SHA/ZIP de revisão; se o HEAD da PR mudar, gerar novo prompt/ZIP e CI.
