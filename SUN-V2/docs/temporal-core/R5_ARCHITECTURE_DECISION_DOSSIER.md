@@ -131,19 +131,19 @@ A agenda é seletiva. Heap, vetor ordenado, timing wheel, árvore ou agenda loca
 
 | Decisão | Proposta | Evidência/justificativa | Estado |
 |---|---|---|---|
-| Autoridade temporal | CHRONOS único para tempo comum e causalidade | R1 + R2; separação de ownership | PROPOSED |
-| Estado dos dispositivos | Ownership local por subsistema | R1 e arquitetura CHRONOS | PROPOSED |
-| Modelo de coordenação | Híbrido mínimo: avanço limitado + sync sob demanda + deadlines seletivos | Compatibilidade conceitual com requisitos; P-A/D/E investigam mecanismos isolados | PROPOSED; P-F não medido |
-| Caminho causal | Serial inicialmente | Evita ordem dependente do host; paralelismo não provado | PROPOSED |
-| Representação numérica | Inteiros por domínio + conversões racionais exatas/resíduo + coordenada comum | R1 exige exatidão e fase; largura/base ainda sem prova | POLICY PROPOSED; CODING OPEN |
+| Autoridade temporal | CHRONOS único para tempo comum e causalidade | R1 + R2; separação de ownership | ACCEPTED |
+| Estado dos dispositivos | Ownership local por subsistema | R1 e arquitetura CHRONOS | ACCEPTED |
+| Modelo de coordenação | Híbrido mínimo: avanço limitado + sync sob demanda + deadlines seletivos | Aceite do responsável; composição será validada na fatia integrada; P-F não medido | ACCEPTED; P-F NOT BUILT/MEASURED |
+| Caminho causal | Serial inicialmente | Evita ordem dependente do host; paralelismo não provado | ACCEPTED |
+| Representação numérica | Inteiros por domínio + conversões racionais exatas/resíduo + coordenada comum | Aceite ADR-0005; largura/base ainda sem prova | POLICY ACCEPTED; CODING OPEN |
 | Estrutura de agenda | Não fixada | R1 deixa aberta; benchmarks R3 não selecionam estrutura global | OPEN |
 | Eventos simultâneos | Sem precedência inventada em UNKNOWN | R1/R2-T06/T07 | CONTRACT FIXED; PROFILE FACTS OPEN |
-| Transações CPU/bus | Retomáveis, sample/commit exactly-once | R1; disposições R4-010/C e R4-011 | PROPOSED |
+| Transações CPU/bus | Retomáveis, sample/commit exactly-once | R1; disposições R4-010/C e R4-011 | ACCEPTED CONTRACT; IMPLEMENTATION GATED |
 | Snapshot | Máquina completa após R5, em cortes suportados | R1; R4 aceitou P-D/P-E apenas candidate-local | SCOPE FIXED; FORMAT OPEN |
-| Host | Sem autoridade temporal | R1 C11 e especificação | PROPOSED |
+| Host | Sem autoridade temporal | R1 C11 e especificação | ACCEPTED |
 | SMS/SG-1000 | SMS primeiro; SG-1000 após SMS estável | Governança de projeto | FIXED |
 
-## 5. Decisões que impedem aprovação imediata de R5
+## 5. Riscos e decisões adiadas para os gates de implementação
 
 1. **P-F não foi prototipado nem medido — risco aceito pelo responsável.** A primeira fatia vertical integrada validará a composição. Não será exigido experimento P-F descartável antes dela. Essa decisão não equivale a benchmark nem valida desempenho Rust/hardware SMS.
 2. **Representação numérica concreta ainda não foi selecionada.** A política exata está clara, mas largura/base/resíduo e limites de sessão precisam de prova.
@@ -151,7 +151,7 @@ A agenda é seletiva. Heap, vetor ordenado, timing wheel, árvore ou agenda loca
 4. **Fatos físicos W06/W07 permanecem UNKNOWN/BLOCKED.** Perfis/casos afetados devem ser explicitamente restritos; não podem ser resolvidos por prioridade de software.
 5. **Snapshot integral SMS ainda não existe.** Deve ser gate de integração posterior, sem alegação de suporte antes de implementado e testado.
 
-R5 só poderá ser aprovado se o responsável aceitar explicitamente os itens adiados e as restrições de perfil, ou determinar experimentos adicionais que os resolvam. Nenhum desses limites deve ser convertido em PASS.
+O responsável aceitou explicitamente os riscos e adiamentos acima como limitações de implementação. Eles não bloqueiam o início da primeira fatia integrada, mas bloqueiam o congelamento das decisões técnicas correspondentes e qualquer alegação de suporte/validação antes dos testes definidos. Nenhum desses limites pode ser convertido em PASS.
 
 ## 6. Plano de integração pós-R5
 
@@ -219,7 +219,7 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 | Host interferir no tempo | Clock virtual independente de CPAL/WGPU/VSync/SO |
 | Regressão de desempenho | Pausar features e atribuir custo antes de expandir |
 
-## 9. Critérios para aprovar R5
+## 9. Critérios de aprovação R5 — todos satisfeitos por decisão do responsável
 
 - [x] Responsável aceita formalmente a arquitetura híbrida mínima em 30/11/2026 (ADR-0004).
 - [x] Responsável aceita a ausência de P-F medido como risco residual; a composição será validada na primeira fatia vertical integrada (ADR-0004).
