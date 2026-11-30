@@ -307,3 +307,12 @@ A PR #1353 foi mesclada com autorização explícita do responsável. O merge co
 A revisão Gemini disponível avaliou o HEAD da PR `d2425744`, com veredito CONDITIONAL. Ela não foi executada contra o merge commit publicado e não substitui a revisão obrigatória do ZIP completo do SHA exato em `main`. O relatório identificou W05/FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e ADV-R4-03 parcialmente mitigado. O relatório também não continha diff bruto integral nem logs JSON completos de CI.
 
 **Próxima ação:** obter/revisar o ZIP completo do merge SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40` com Gemini; triagem e registro dos findings; aceitação explícita das disposições R4; somente então emitir closeout R4 e iniciar R5. Até lá: R4 NOT APPROVED; R5 BLOCKED; nenhuma implementação de produção CHRONOS/V2.
+
+
+### Addendum — aceite formal do parecer Gemini (30/11/2026)
+
+O responsável aceitou formalmente, com limites, as disposições R4-010/C, R4-011 e R4-012. O aceite e o manifesto de proveniência de CI/diff estão registrados em [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
+
+O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; snapshots P-D/P-E permanecem candidate-local e não satisfazem R1 C11 isoladamente. Hardware, runtime Rust e frame pacing permanecem NOT VALIDATED.
+
+**Estado:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Produção CHRONOS/V2 continua proibida antes da aprovação explícita de R5.
