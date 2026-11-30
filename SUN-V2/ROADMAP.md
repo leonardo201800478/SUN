@@ -52,11 +52,12 @@ A diferença fundamental é a ordem de construção e o contrato de integração
 3. **Uma autoridade temporal.** Nenhum componente avança seu próprio relógio de máquina de forma independente.
 4. **Precisão proporcional.** Modelar detalhe temporal quando ele altera gameplay, interação observável ou resultado de teste; manter o restante atômico quando seguro.
 5. **Sem falsa completude.** “Compila”, “renderiza uma tela” e “emite áudio” não significam fidelidade temporal.
-6. **V1 como oráculo auxiliar, não verdade absoluta.** Divergências devem ser classificadas e confrontadas com documentação, testes independentes e, quando disponível, hardware.
-7. **Sem duplicação permanente.** Protótipos são descartáveis; cada componente terá uma única implementação ativa no V2 após aprovação.
-8. **Medição desde cedo.** Cada fatia terá custo de CPU, memória, eventos, sincronizações, alocações, áudio e frame time medidos.
-9. **Sem host no caminho causal.** Slint, WGPU, CPAL, VSync e o SO não comandam o tempo virtual.
-10. **Sem expansão prematura.** SMS fecha primeiro; SG-1000 será o segundo piloto de generalização.
+6. **Oráculos de emulação sob demanda.** BlastEm, ares, Gearsystem, Genesis Plus GX, PicoDrive e outras referências especializadas não serão executados como bateria rotineira nem tratados como verdade absoluta. Acioná-los quando houver impasse semântico/técnico, divergência difícil, bug ou incompatibilidade reproduzível em jogo; selecionar a implementação pertinente ao sistema/subsistema e registrar versão/commit e cenário. Divergências devem ser confrontadas com documentação, testes independentes e outras implementações quando necessário. Não há exigência de comparação com console físico.
+7. **Sem hardware físico como pré-requisito.** O projeto não dispõe de consoles, instrumentos de captura ou orçamento para medições físicas. A validação usará documentação, testes reproduzíveis, emuladores de referência acionados seletivamente e capturas públicas de áudio/vídeo/imagem quando disponíveis. Essa limitação deve ser explícita; não alegar precisão elétrica ou física que não foi medida.
+8. **Sem duplicação permanente.** Protótipos são descartáveis; cada componente terá uma única implementação ativa no V2 após aprovação.
+9. **Medição desde cedo.** Cada fatia terá custo de CPU, memória, eventos, sincronizações, alocações, áudio e frame time medidos.
+10. **Sem host no caminho causal.** Slint, WGPU, CPAL, VSync e o SO não comandam o tempo virtual.
+11. **Sem expansão prematura.** SMS fecha primeiro; SG-1000 será o segundo piloto de generalização.
 
 ## 4. Roadmap por fases
 
@@ -213,6 +214,8 @@ Somente após SMS estável:
 - rejeitar abstrações que só existam para antecipar um console ainda não validado.
 
 ## 5. Ordem prática de implementação após R5
+
+A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
 
 Antes de R5, o trabalho fica limitado aos gates R1 (contratos), R2 (modelo independente), R3 (protótipos descartáveis), R4 (revisão) e R5 (aprovação arquitetural). Não criar crates, componentes integrados ou fatia de produção durante esses gates.
 
