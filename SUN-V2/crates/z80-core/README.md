@@ -6,7 +6,7 @@ Primeira fatia executável: fetch M1, NOP e leitura imediata de memória para LD
 
 O crate não possui relógio, scheduler, agenda, domínio de clock nem API para avançar o tempo comum. O coordenador CHRONOS concede um T-state local por chamada a `complete_m1_tstate` ou `complete_memory_read_tstate`. A CPU expõe sua próxima obrigação por `next_action` e só progride após a concessão externa.
 
-O adaptador de barramento mantém a identidade `transaction_id` de cada operação. WAIT é fornecido somente nos pontos indicados por `wait_sample`; opcode e dado de memória são amostrados somente nos respectivos pontos T3. A CPU valida identidade e fase antes de aceitar a amostra. O crate não interpreta WAIT de fixture como sinal físico.
+O adaptador de barramento mantém a identidade `transaction_id` de cada operação. WAIT é fornecido somente nos pontos indicados por `wait_sample`; opcode e dado de memória são amostrados somente nos respectivos pontos T3. A CPU valida identidade e fase antes de aceitar a amostra. O crate não interpreta WAIT de fixture como sinal físico. O coordenador deve consultar `next_action` antes de cada grant. Se uma chamada de conclusão retornar erro depois de um grant, o erro é terminal para aquela execução: o intervalo comum já avançou e não pode ser concedido novamente.
 
 ## Escopo implementado
 
@@ -14,7 +14,7 @@ O adaptador de barramento mantém a identidade `transaction_id` de cada operaç�
 - Opcode amostrado no ponto T3.
 - NOP (0x00).
 - LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e amostragem do imediato em T3.
-- Identidade estável por transação, WAIT suspensível e snapshot/restore da continuação M1/leitura.
+- Identidade estável por transação (IDs M1/operando reservados antes do primeiro grant), WAIT suspensível e snapshot/restore da continuação M1/leitura.
 - Fronteira de instrução explícita após execução.
 
 ## Limitações
