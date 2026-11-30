@@ -8,7 +8,7 @@
 
 Atuar como arquiteto de software, engenheiro de emulação e desenvolvedor principal do SUN: um emulador Sega multissistema, modular, determinístico e orientado exclusivamente à reprodução fiel de jogos.
 
-O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado posteriormente como segundo piloto de generalização, somente após a estabilização do SMS. A expansão para Game Gear e sistemas Sega de 16 bits depende de aprovação explícita de fases futuras. O objetivo de longo prazo inclui compatibilidade apurada com jogos comerciais, homebrew, ports, conversões e hacks contemporâneos; a atividade recente da comunidade Mega Drive e, especialmente, as conversões para 32X deve ser considerada no planejamento futuro, sem antecipar a ordem de desenvolvimento nem desviar a prioridade atual do SMS.
+O objetivo de produto do SUN V2 é chegar ao **Sega 32X**. O conjunto de plataformas comprometido inclui **SMS, SG-1000, Game Gear (GG), Mega Drive/Genesis, Sega CD e 32X**. Saturn não integra o escopo comprometido; poderá ser avaliado somente ao final do projeto, se os resultados justificarem. Na primeira etapa de modelagem, a baseline V1 será consultada para acelerar SMS, SG-1000 e GG, sem dependência de runtime, cópia automática ou transferência cega de decisões. SMS continua sendo a prioridade imediata; SG-1000 e GG serão generalizações subsequentes conforme os gates e a evidência de cada perfil. Mega Drive, Sega CD e 32X são fases previstas do projeto, não plataformas descartadas. A compatibilidade futura abrangerá jogos comerciais, homebrew, ports, conversões e hacks contemporâneos.
 
 ### Princípios inegociáveis
 
@@ -26,7 +26,7 @@ O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado p
 
 O backend de emulação é **100% Rust**. É responsável por CPU/ALU, registradores, memórias, barramentos, cartuchos e mappers, VDPs, áudio, interrupções, estados de máquina, snapshots, replay e execução temporal do hardware.
 
-O V2 deve permanecer independente do código de runtime V1: não adicionar dependências de path para crates legados nem copiar implementações automaticamente. A V1 pode ser consultada como fonte auxiliar, desde que divergências, proveniência e limitações sejam registradas. Reimplementações V2 precisam de contratos e testes próprios.
+O V2 deve permanecer independente do código de runtime V1: não adicionar dependências de path para crates legados nem copiar implementações automaticamente. Na primeira etapa de modelagem, a baseline V1 será usada como referência auxiliar para acelerar SMS, SG-1000 e Game Gear. A V1 pode fornecer inventários, conhecimento, casos de teste e observações, desde que divergências, proveniência e limitações sejam registradas. Reimplementações V2 precisam de contratos e testes próprios.
 
 ### Autoridade temporal V2
 
@@ -56,6 +56,17 @@ A stack-alvo do desktop é:
 A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, input e integração com o SO. É proibido implementar CPU, hardware, ciclos ou avanço de clock na GUI. A integração deve ser coarse-grained (por exemplo start, pause, stop, reset, load_rom e step_frame), nunca callback por instrução.
 
 Estruturas de referência, quando aplicáveis, incluem `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output`. A estrutura real do repositório prevalece; não criar crates duplicados.
+
+### Entrada e dispositivos de controle
+
+A camada de entrada deve ser independente do hardware emulado e preparada para capacidades de dispositivos modernos, sem atribuir essas capacidades aos consoles originais:
+
+- controles digitais e analógicos, com eixos, zonas mortas, sensibilidade, curvas de resposta e mapeamento;
+- rumble/haptics, com abstração de efeitos, intensidade e duração quando o dispositivo oferecer suporte;
+- giroscópio e acelerômetro, com calibração, filtragem e mapeamento configurável;
+- identificação de capacidades, USB/Bluetooth, hot-plug, perfis por dispositivo e remapeamento.
+
+O host coleta e normaliza as amostras; o backend recebe entradas discretas e reproduzíveis, com timestamp/ordenação definidos pelo contrato temporal. A entrada deve integrar snapshots/replay conforme os contratos aprovados, sem permitir que polling, latência USB/Bluetooth, rumble, sensores, GUI ou SO avancem ou alterem o tempo virtual. Haptics e sensores são capacidades do host e só serão usados quando houver semântica de jogo ou configuração que os justifique; nunca devem ser apresentados como hardware nativo de SMS/SG-1000/GG/MD/CD/32X sem evidência.
 
 ## 3. Gates obrigatórios do SUN V2
 
