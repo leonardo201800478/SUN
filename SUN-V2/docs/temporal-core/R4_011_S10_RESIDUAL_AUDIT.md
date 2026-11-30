@@ -474,3 +474,24 @@ A matriz de atomicidade negativa dos 13 mutadores permanece separada e não é s
 - CI aplicável Linux/Windows e revisão independente no SHA exato continuam obrigatórios.
 - R4-011 permanece **P1 / OPEN** até CI, revisão independente e aceitação formal.
 - R4 permanece **IN PROGRESS — NOT APPROVED**; R5 permanece **BLOCKED**.
+
+
+---
+
+## 12. Addendum — target-local mutator validation gap and correction (2026-11-30)
+
+A source-level review of PR #1352 at HEAD `90d641ac680af452ad21654c4f969443c43842ab` found that §11.3's target-local policy was only partially implemented: the public-mutator matrix proved that valid targets could proceed while preserving an invalid sibling, but the ten target-local mutators did not validate the target's complete local invariants before mutation.
+
+### Correction candidate
+
+- Added `_validate_transaction(tx)`, reusing the existing transaction invariant validator against a one-record TransactionBook. This validates the target's complete local state without inspecting unrelated siblings.
+- Added target validation before mutation/idempotent success in `start`, `enter_waiting`, `release_waiting`, `sample_marker`, `commit_effect`, `consume_base_time`, `consume_tw`, `complete`, `cancel` and `fail`.
+- Invalid targets return `InvariantViolation` and the original immutable TransactionBook without mutation.
+- The five global-preflight operations remain unchanged: `submit`, `reach_next_marker`, `recover`, snapshot `capture` and `restore`.
+- Extended `test_r4_mutator_global_preflight.py` with an invalid-target/valid-book case for each of the ten target-local mutators. Every case asserts `InvariantViolation`, object identity of the returned book, and full equality.
+
+### Limits and validation status
+
+This is a candidate-local R3 correction only. It does not alter R1/R2 or production CHRONOS/V2 code. It does not establish physical SMS behavior.
+
+The correction requires a fresh full applicable CI run on its new exact HEAD. Until that run completes and the implementation receives independent review, R4-011 remains P1/OPEN, R4 remains NOT APPROVED, and R5 remains BLOCKED.
