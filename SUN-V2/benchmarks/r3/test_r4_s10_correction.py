@@ -52,8 +52,8 @@ def make_spec(identity: str = "tx-s10") -> TxSpec:
         automatic_tws=0,
         external_tws=0,
         markers=(
-            TxMarker("sample", MarkerKind.SAMPLE, Fraction(1), False),
-            TxMarker("commit", MarkerKind.COMMIT, Fraction(2), True),
+            TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(2)),
         ),
     )
 
@@ -144,8 +144,8 @@ class R4S10CorrectionTests(unittest.TestCase):
         spec = replace(
             make_spec(),
             markers=(
-                TxMarker("sample", MarkerKind.SAMPLE, Fraction(1), False),
-                TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True),
+                TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
+                TxMarker("commit", MarkerKind.COMMIT, Fraction(1)),
             ),
         )
         tx = Transaction(

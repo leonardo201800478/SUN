@@ -1,0 +1,486 @@
+"""R4-010 explicit irreversibility-boundary tests for the disposable R3 model."""
+from __future__ import annotations
+
+import hashlib
+import unittest
+from dataclasses import replace
+from fractions import Fraction
+
+from p_d_discrete_agenda import AgendaState
+from p_e_sync_on_demand import SyncState
+from r3_candidate_snapshots import (
+    SnapshotArtifact,
+    SnapshotCode,
+    _canonical_payload,
+    capture,
+    restore,
+)
+from r3_transaction_core import (
+    IrreversibilityBoundary,
+    MarkerKind,
+    Transaction,
+    TransactionBook,
+    TxCode,
+    TxMarker,
+    TxSpec,
+    TxState,
+    apply_irreversibility_boundary,
+    cancel,
+    commit_effect,
+    fail,
+    reach_next_marker,
+    recover,
+    sample_marker,
+    start,
+    submit,
+    _validate_book,
+)
+
+
+def spec(identity="tx-boundary", *, later_marker=False):
+    markers = (TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),)
+    if later_marker:
+        markers += (TxMarker("later", MarkerKind.SAMPLE, Fraction(2)),)
+    return TxSpec(
+        identity, 0, "cpu", "vdp", "write", "SMS-NTSC", "payload",
+        Fraction(0), Fraction(0), Fraction(3), 0, 0, markers,
+        (IrreversibilityBoundary("boundary", "effect", Fraction(2)),),
+    )
+
+
+def committed_book(descriptor=None):
+    descriptor = descriptor or spec()
+    admitted = submit(TransactionBook(), descriptor)
+    started = start(admitted.book, descriptor.identity)
+    reached = reach_next_marker(started.book, descriptor.identity, Fraction(1))
+    return commit_effect(reached.book, descriptor.identity, "effect").book
+
+
+class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
+    def test_applied_effect_remains_cancellable_before_boundary(self):
+        book = committed_book()
+        result = cancel(book, "tx-boundary")
+        self.assertEqual(result.code, TxCode.OK)
+        self.assertEqual(result.transaction.state, TxState.CANCELLED)
+        self.assertEqual(result.transaction.committed, ("effect",))
+        self.assertEqual(result.transaction.applied_irreversibility_boundaries, ())
+
+    def test_boundary_is_separate_exact_ledger_and_blocks_cancel(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        self.assertEqual(applied.code, TxCode.OK)
+        self.assertEqual(applied.transaction.committed, ("effect",))
+        self.assertEqual(applied.transaction.progress_common, Fraction(2))
+        self.assertEqual(
+            applied.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+        retried = apply_irreversibility_boundary(
+            applied.book, "tx-boundary", "boundary", Fraction(2)
+        )
+        self.assertEqual(retried.code, TxCode.OK)
+        self.assertEqual(retried.book, applied.book)
+        cancelled = cancel(applied.book, "tx-boundary")
+        self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
+        self.assertIs(cancelled.book, applied.book)
+
+    def test_boundary_at_declared_instant_blocks_until_effect_is_applied(self):
+        descriptor = spec()
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        blocked = apply_irreversibility_boundary(
+            active.book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIn("target effect has not been applied", blocked.detail)
+        self.assertIs(blocked.book, active.book)
+
+    def test_divergent_retry_after_applied_boundary_is_rejected_atomically(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        divergent = apply_irreversibility_boundary(
+            applied.book, "tx-boundary", "boundary", Fraction(3)
+        )
+        self.assertEqual(divergent.code, TxCode.INVALID_INPUT)
+        self.assertIs(divergent.book, applied.book)
+        self.assertEqual(
+            divergent.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+
+    def test_failure_recovery_preserves_applied_boundary_and_cancel_remains_late(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        failed = fail(applied.book, "tx-boundary", "failure after boundary")
+        recovered = recover(failed.book, "tx-boundary")
+        cancelled = cancel(recovered.book, "tx-boundary")
+
+        self.assertEqual(failed.code, TxCode.OK)
+        self.assertEqual(recovered.code, TxCode.OK)
+        self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
+        self.assertEqual(
+            recovered.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+        self.assertEqual(recovered.transaction.committed, ("effect",))
+        self.assertIs(cancelled.book, recovered.book)
+
+    def test_boundary_cannot_precede_effect_or_be_unknown(self):
+        book = committed_book()
+        early = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(3, 2)
+        )
+        unknown = apply_irreversibility_boundary(
+            book, "tx-boundary", "missing", Fraction(2)
+        )
+        self.assertEqual(early.code, TxCode.BLOCKED)
+        self.assertEqual(unknown.code, TxCode.INVALID_INPUT)
+        self.assertIs(early.book, book)
+        self.assertIs(unknown.book, book)
+
+    def test_boundary_descriptor_must_be_strictly_after_target_effect(self):
+        """R4-010 §2.1: strict-after is the authorized candidate policy."""
+        original = spec()
+        for boundary_at in (Fraction(1, 2), Fraction(1)):
+            with self.subTest(boundary_at=boundary_at):
+                invalid = replace(
+                    original,
+                    irreversibility_boundaries=(
+                        IrreversibilityBoundary("boundary", "effect", boundary_at),
+                    ),
+                )
+                initial = TransactionBook()
+                result = submit(initial, invalid)
+                self.assertEqual(result.code, TxCode.INVALID_INPUT)
+                self.assertIs(result.book, initial)
+
+    def test_boundary_cannot_be_applied_after_its_declared_instant(self):
+        book = committed_book()
+        late = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(3)
+        )
+        self.assertEqual(late.code, TxCode.BLOCKED)
+        self.assertIn("declared instant", late.detail)
+        self.assertIs(late.book, book)
+
+    def test_pending_marker_at_boundary_blocks_without_insertion_precedence(self):
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+        blocked = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIn("pending marker", blocked.detail)
+        self.assertIs(blocked.book, book)
+
+    def test_validator_rejects_forged_boundary_crossing_pending_marker(self):
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+        tx = book.transactions[0]
+        forged = replace(
+            tx,
+            applied_irreversibility_boundaries=(("boundary", Fraction(2)),),
+        )
+        self.assertIn(
+            "invalid applied irreversibility ledger",
+            _validate_book(TransactionBook((forged,))),
+        )
+
+    def test_validator_rejects_regressive_multi_boundary_ledger(self):
+        descriptor = TxSpec(
+            "tx-multiple-boundaries", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (
+                TxMarker("effect-earlier", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-later", MarkerKind.COMMIT, Fraction(2)),
+            ),
+            (
+                IrreversibilityBoundary("boundary-earlier", "effect-earlier", Fraction(3)),
+                IrreversibilityBoundary("boundary-later", "effect-later", Fraction(4)),
+            ),
+        )
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        first = reach_next_marker(active.book, descriptor.identity, Fraction(1))
+        first_commit = commit_effect(first.book, descriptor.identity, "effect-earlier")
+        second = reach_next_marker(first_commit.book, descriptor.identity, Fraction(2))
+        second_commit = commit_effect(second.book, descriptor.identity, "effect-later")
+        first_boundary = apply_irreversibility_boundary(
+            second_commit.book, descriptor.identity, "boundary-earlier", Fraction(3)
+        )
+        second_boundary = apply_irreversibility_boundary(
+            first_boundary.book, descriptor.identity, "boundary-later", Fraction(4)
+        )
+        self.assertEqual(second_boundary.code, TxCode.OK)
+
+        transaction = second_boundary.book.transactions[0]
+        forged = replace(
+            transaction,
+            applied_irreversibility_boundaries=(
+                ("boundary-later", Fraction(4)),
+                ("boundary-earlier", Fraction(3)),
+            ),
+        )
+        self.assertIn(
+            "invalid applied irreversibility ledger",
+            _validate_book(TransactionBook((forged,))),
+        )
+
+    def test_validator_rejects_duplicate_boundary_identity(self):
+        descriptor = TxSpec(
+            "tx-duplicate-boundary-id", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (
+                TxMarker("effect-a", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-b", MarkerKind.COMMIT, Fraction(2)),
+            ),
+            (
+                IrreversibilityBoundary("same-boundary", "effect-a", Fraction(3)),
+                IrreversibilityBoundary("same-boundary", "effect-b", Fraction(4)),
+            ),
+        )
+        self.assertIn("invalid irreversibility boundary descriptor", __import__(
+            "r3_transaction_core"
+        )._validate_spec(descriptor))
+
+    def test_validator_rejects_multiple_boundaries_for_one_effect(self):
+        descriptor = TxSpec(
+            "tx-multiple-boundaries-one-effect", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),),
+            (
+                IrreversibilityBoundary("boundary-a", "effect", Fraction(2)),
+                IrreversibilityBoundary("boundary-b", "effect", Fraction(3)),
+            ),
+        )
+        self.assertEqual(
+            __import__("r3_transaction_core")._validate_spec(descriptor),
+            "multiple irreversibility boundaries target one effect",
+        )
+
+    def test_distinct_boundaries_at_same_instant_are_valid_and_applicable(self):
+        descriptor = TxSpec(
+            "tx-simultaneous-boundaries", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(3),
+            0, 0,
+            (
+                TxMarker("effect-a", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-b", MarkerKind.COMMIT, Fraction(1)),
+            ),
+            (
+                IrreversibilityBoundary("boundary-a", "effect-a", Fraction(2)),
+                IrreversibilityBoundary("boundary-b", "effect-b", Fraction(2)),
+            ),
+        )
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        first_frontier = reach_next_marker(active.book, descriptor.identity, Fraction(1))
+        first_commit = commit_effect(first_frontier.book, descriptor.identity, "effect-a")
+        second_frontier = reach_next_marker(first_commit.book, descriptor.identity, Fraction(1))
+        second_commit = commit_effect(second_frontier.book, descriptor.identity, "effect-b")
+        first_boundary = apply_irreversibility_boundary(
+            second_commit.book, descriptor.identity, "boundary-a", Fraction(2)
+        )
+        second_boundary = apply_irreversibility_boundary(
+            first_boundary.book, descriptor.identity, "boundary-b", Fraction(2)
+        )
+
+        self.assertEqual(first_boundary.code, TxCode.OK)
+        self.assertEqual(second_boundary.code, TxCode.OK)
+        self.assertEqual(
+            second_boundary.transaction.applied_irreversibility_boundaries,
+            (("boundary-a", Fraction(2)), ("boundary-b", Fraction(2))),
+        )
+        self.assertIsNone(_validate_book(second_boundary.book))
+
+    def test_snapshot_roundtrip_preserves_applied_boundary(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        state = AgendaState(transactions=applied.book)
+        captured = capture(
+            "P-D", state, profile="SMS-NTSC",
+            model_version="P-D-R3-W09-1", input_cursor=1,
+        )
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            AgendaState(), captured.artifact,
+            expected_candidate="P-D", expected_profile="SMS-NTSC",
+            expected_version="P-D-R3-W09-1",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state, state)
+
+
+    def test_reach_next_marker_cannot_skip_an_eligible_pending_boundary(self):
+        """A later marker cannot advance progress beyond an unapplied boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        book = committed_book(descriptor)
+
+        skipped = reach_next_marker(book, descriptor.identity, Fraction(3))
+        self.assertEqual(skipped.code, TxCode.BLOCKED)
+        self.assertIs(skipped.book, book)
+        self.assertEqual(skipped.transaction.progress_common, Fraction(1))
+
+        boundary = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(boundary.code, TxCode.OK)
+        reached = reach_next_marker(
+            boundary.book, descriptor.identity, Fraction(3)
+        )
+        self.assertEqual(reached.code, TxCode.OK)
+        self.assertEqual(reached.transaction.ready_marker, "later")
+
+    def test_marker_at_boundary_instant_remains_reachable_before_boundary_apply(self):
+        """Equality at the boundary instant is valid; no insertion precedence is inferred."""
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+
+        reached = reach_next_marker(book, descriptor.identity, Fraction(2))
+        self.assertEqual(reached.code, TxCode.OK)
+        self.assertEqual(reached.transaction.ready_marker, "later")
+        sampled = sample_marker(
+            reached.book, descriptor.identity, "later", "0x5A"
+        )
+        self.assertEqual(sampled.code, TxCode.OK)
+        boundary = apply_irreversibility_boundary(
+            sampled.book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(boundary.code, TxCode.OK)
+        self.assertEqual(
+            boundary.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+
+    def test_snapshot_capture_and_restore_reject_progress_past_pending_boundary(self):
+        """P-D/P-E must not persist or restore a skipped, still-pending boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        skipped = TransactionBook((
+            Transaction(
+                descriptor,
+                state=TxState.IN_PROGRESS,
+                progress_common=Fraction(3),
+                committed=("effect",),
+            ),
+        ))
+        cases = (
+            ("P-D", AgendaState(transactions=skipped), "P-D-R3-W09-1", AgendaState()),
+            ("P-E", SyncState((), (), transactions=skipped), "P-E-R3-W09-1", SyncState((), ())),
+        )
+        for candidate, state, version, active in cases:
+            with self.subTest(candidate=candidate):
+                captured = capture(
+                    candidate, state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=0,
+                )
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+
+                payload = _canonical_payload(
+                    candidate, "SMS-NTSC", version, 0, state
+                )
+                artifact = SnapshotArtifact(
+                    candidate, "SMS-NTSC", version, 0, payload,
+                    hashlib.sha256(payload).hexdigest(),
+                )
+                restored = restore(
+                    active, artifact, expected_candidate=candidate,
+                    expected_profile="SMS-NTSC", expected_version=version,
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertIs(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+
+    def test_snapshot_roundtrip_preserves_pending_boundary_at_exact_progress(self):
+        """A pending boundary at progress equality remains restorable and applicable."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        committed = committed_book(descriptor)
+        tx = replace(committed.transactions[0], progress_common=Fraction(2))
+        book = TransactionBook((tx,))
+        cases = (
+            ("P-D", AgendaState(transactions=book), "P-D-R3-W09-1", AgendaState()),
+            ("P-E", SyncState((), (), transactions=book), "P-E-R3-W09-1", SyncState((), ())),
+        )
+        for candidate, state, version, active in cases:
+            with self.subTest(candidate=candidate):
+                captured = capture(
+                    candidate, state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=4,
+                )
+                self.assertEqual(captured.code, SnapshotCode.OK)
+                restored = restore(
+                    active, captured.artifact, expected_candidate=candidate,
+                    expected_profile="SMS-NTSC", expected_version=version,
+                )
+                self.assertEqual(restored.code, SnapshotCode.OK)
+                self.assertEqual(
+                    restored.restored_state.transactions.transactions[0].progress_common,
+                    Fraction(2),
+                )
+                applied = apply_irreversibility_boundary(
+                    restored.restored_state.transactions,
+                    descriptor.identity, "boundary", Fraction(2),
+                )
+                self.assertEqual(applied.code, TxCode.OK)
+
+
+    def test_cancel_at_unresolved_boundary_instant_is_blocked_until_resolution(self):
+        """An exact-time tie does not silently order cancel before the boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        committed = committed_book(descriptor)
+        at_boundary = replace(
+            committed.transactions[0], progress_common=Fraction(2)
+        )
+        book = TransactionBook((at_boundary,))
+
+        blocked = cancel(book, descriptor.identity)
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIs(blocked.book, book)
+
+        applied = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(applied.code, TxCode.OK)
+        late = cancel(applied.book, descriptor.identity)
+        self.assertEqual(late.code, TxCode.LATE_INPUT)
+        self.assertIs(late.book, applied.book)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

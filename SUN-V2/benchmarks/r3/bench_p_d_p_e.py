@@ -426,7 +426,7 @@ def _canonical_transaction(tx):
         spec.start_at, spec.duration_base, spec.automatic_tws,
         spec.external_tws,
         tuple(
-            (marker.identity, marker.kind.value, marker.at_common, marker.irreversible)
+            (marker.identity, marker.kind.value, marker.at_common)
             for marker in spec.markers
         ),
         tx.state.value, tx.progress_common, tx.base_consumed,
@@ -444,7 +444,7 @@ def _w08_transaction_spec():
     )
     r3_markers = (
         r3_tx.TxMarker("sample", r3_tx.MarkerKind.SAMPLE, Fraction(1)),
-        r3_tx.TxMarker("commit", r3_tx.MarkerKind.COMMIT, Fraction(2), True),
+        r3_tx.TxMarker("commit", r3_tx.MarkerKind.COMMIT, Fraction(2)),
     )
     common = (
         "bench-w08", 0, "cpu", "vdp", "write", "SMS-NTSC", "payload",

@@ -39,7 +39,7 @@ def partial_transaction_book():
 
     markers = (
         TxMarker("sample-status", MarkerKind.SAMPLE, Fraction(1)),
-        TxMarker("commit-write", MarkerKind.COMMIT, Fraction(2), True),
+        TxMarker("commit-write", MarkerKind.COMMIT, Fraction(2)),
     )
     spec = TxSpec(
         "tx-snapshot", 3, "cpu", "vdp", "read", "SMS-NTSC", "payload",
@@ -94,7 +94,7 @@ def partial_transaction_book():
         Fraction(0), Fraction(0), Fraction(0), 0, 0,
         (
             TxMarker("sample-zero", MarkerKind.SAMPLE, Fraction(0)),
-            TxMarker("commit-zero", MarkerKind.COMMIT, Fraction(0), True),
+            TxMarker("commit-zero", MarkerKind.COMMIT, Fraction(0)),
         ),
     )
     book = accepted(submit(book, finished))

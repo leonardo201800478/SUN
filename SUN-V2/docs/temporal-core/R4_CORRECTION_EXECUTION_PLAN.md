@@ -136,3 +136,50 @@ A cobertura posterior está distribuída em:
 **Estado técnico:** os cenários S10 executados e listados na matriz atual têm cobertura candidate-local PASS; isso não é prova formal, exaustividade nem evidência física. **R4-011 continua P1/OPEN** até decisão normativa sobre S8/S9 e sobre o alcance do preflight global, além da revisão externa Gemini no SHA completo. Não implementar nova semântica por inferência.
 
 **R4-010 permanece P1/OPEN** até decisão normativa sobre `COMMIT + irreversible=false`. R4-001 permanece BLOCKER até o relatório Gemini ser recebido e seus achados dispostos. R4 não aprovado; R5 bloqueado. Nenhuma alteração em R1/R2 nem código de produção CHRONOS/V2.
+
+
+---
+
+## Addendum técnico preservado do candidato consolidado PR #1353
+
+## Addendum de consolidação R4 — 2026-11-30
+
+Este addendum supersede os status históricos acima quando divergirem do estado atual, preservando a proveniência e os limites originais.
+
+### Candidato único
+
+- PR: [#1353 — R4: consolidate CHRONOS candidate and dispositions 010–012](https://github.com/leonardo201800478/SUN/pull/1353)
+- Branch: `r4/consolidated-candidate-20261130`
+- Base: `152a908855560abb69bda8a889122d95da7882fd`, implementação R4-010/C previamente validada.
+- SHA final e CI: atualizar após a última alteração e execução integral no candidato consolidado. Resultados de PRs anteriores não são transferidos.
+
+### Disposições e correções consolidadas
+
+1. **R4-010 / issue #1318 — alternativa C autorizada em 2026-11-29:** aplicação exactly-once de SAMPLE/COMMIT é separada da fronteira explícita de irreversibilidade. O ledger de efeitos é preservado; cancelamento só é bloqueado após fronteira explicitamente aplicada. Sem rollback/compensação implícita.
+2. **R4-011 / issue #1311 — S8/S9/preflight autorizados em 2026-11-30:** CANCELLED não retém READY/WAIT residual; failure após recovery é diagnóstico histórico e state governa lifecycle; preflight global restrito a submit/reach_next_marker/recover/capture/restore; demais mutadores validam somente o alvo e preservam irmãos inválidos, inclusive estruturalmente malformados.
+3. **R4-012 / issue #1336 — escopo disposto em 2026-11-30:** P-D/P-E são snapshots candidate-local. Não satisfazem R1 C11 nem demonstram snapshot integral SMS. Essa validação end-to-end permanece requisito posterior a R5. Decoder W09 rejeita racionais não reduzidos; restore semântico inválido é rejeitado atomicamente.
+4. **R4-GOV-001:** README, PROJECT_INSTRUCTIONS, ROADMAP e R3_CLOSEOUT recebem addenda de status no candidato #1353. Revalidar no SHA final.
+
+### Evidência adicional preservada
+
+- Ordem COMMIT→SAMPLE e falha/recovery exactly-once: `test_r4_010_commit_then_sample_order.py`.
+- Vetores Gemini residuais: capture de livro corrompido antes de FAILED e observação de seleção por ordem do descritor em marcadores simultâneos. A segunda permanece OBSERVATION; não demonstra precedência física.
+- P-A numeric subclass: divergência de aceitação entre P-A e R2 é OBSERVATION de representação Python; R1 não especifica subclasses. R2 permanece imutável.
+- S8 capture/restore, S9, S10, atomicidade e matrizes de mutadores preservadas no candidato.
+
+### Critérios do parecer independente
+
+O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidato, testes, artefatos e CI; validar cada disposição; tentar falsificar as propriedades; classificar cada resultado PASS/FAIL/BLOCKED/NOT RUN; manter W06 UNKNOWN, W07 UNKNOWN/BLOCKED e hardware/runtime SKIPPED; e publicar review formal no GitHub para o SHA exato. Esta auditoria/documentação não é a revisão independente.
+
+**Estado:** R4-001 continua BLOCKER até parecer independente formal. R4 NOT APPROVED; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido.
+
+
+---
+
+
+
+---
+
+## Nota de reconciliação da branch candidata — 30/11/2026
+
+A branch foi reconciliada com a `main` em `54b67c642d60f1b4896be5f2040dc38affb5ab97`, preservando o candidato R3 `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` como primeiro parent e incorporando as atualizações recentes de CI e governança como segundo parent. O relatório detalhado de CI #46341991551 valida exclusivamente o SHA candidato anterior `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; **não** valida este merge commit. Uma nova execução integral da CI no HEAD reconciliado é obrigatória. R4 permanece IN PROGRESS — NOT APPROVED; R4-001 permanece BLOCKER; R5 permanece BLOCKED. Nenhum código de produção CHRONOS/V2 foi introduzido ou autorizado.

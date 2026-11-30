@@ -7,9 +7,11 @@ preflight requirements or alter R1/R2.
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from r3_transaction_core import (
+    IrreversibilityBoundary,
     MarkerKind,
     Transaction,
     TransactionBook,
@@ -178,6 +180,7 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         tx = Transaction(
             make_spec("ready", markers=(marker,)),
             state=TxState.READY,
+            progress_common=Fraction(1),
             ready_marker="sample",
         )
         book = TransactionBook((tx,))
@@ -201,10 +204,11 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         )
 
     def test_commit_effect_rejections_preserve_book(self):
-        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True)
+        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1))
         tx = Transaction(
             make_spec("ready", markers=(marker,)),
             state=TxState.READY,
+            progress_common=Fraction(1),
             ready_marker="commit",
         )
         book = TransactionBook((tx,))
@@ -292,11 +296,17 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         )
 
     def test_cancel_late_and_terminal_rejections_preserve_book(self):
-        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1), True)
+        marker = TxMarker("commit", MarkerKind.COMMIT, Fraction(1))
+        boundary = IrreversibilityBoundary("commit-boundary", "commit", Fraction(2))
         committed = Transaction(
-            make_spec("committed", markers=(marker,)),
+            replace(
+                make_spec("committed", markers=(marker,)),
+                irreversibility_boundaries=(boundary,),
+            ),
             state=TxState.IN_PROGRESS,
+            progress_common=Fraction(2),
             committed=("commit",),
+            applied_irreversibility_boundaries=(("commit-boundary", Fraction(2)),),
         )
         book = TransactionBook((committed,))
         assert_rejected_unchanged(

@@ -40,7 +40,15 @@ class TxMarker:
     identity: str
     kind: MarkerKind
     at_common: Fraction
-    irreversible: bool = False
+
+
+@dataclass(frozen=True)
+class IrreversibilityBoundary:
+    """Explicit R3 boundary, independent from the effect marker it classifies."""
+
+    identity: str
+    effect_marker_identity: str
+    at_common: Fraction
 
 
 @dataclass(frozen=True)
@@ -58,6 +66,7 @@ class TxSpec:
     automatic_tws: int
     external_tws: int
     markers: tuple[TxMarker, ...]
+    irreversibility_boundaries: tuple[IrreversibilityBoundary, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -72,6 +81,7 @@ class Transaction:
     wait_source: str | None = None
     sampled: tuple[tuple[str, str], ...] = ()
     committed: tuple[str, ...] = ()
+    applied_irreversibility_boundaries: tuple[tuple[str, Fraction], ...] = ()
     failure: str | None = None
     recoveries: int = 0
 
@@ -131,11 +141,31 @@ def _validate_spec(spec: object) -> str | None:
             or not isinstance(marker.kind, MarkerKind)
             or not _exact(marker.at_common)
             or marker.at_common < previous
-            or type(marker.irreversible) is not bool
         ):
             return "invalid marker descriptor or order"
         identities.add(marker.identity)
         previous = marker.at_common
+    if type(spec.irreversibility_boundaries) is not tuple:
+        return "invalid irreversibility boundary collection"
+    boundary_ids: set[str] = set()
+    for boundary in spec.irreversibility_boundaries:
+        target = next((item for item in spec.markers
+                       if item.identity == getattr(boundary, "effect_marker_identity", None)), None)
+        if (
+            not isinstance(boundary, IrreversibilityBoundary)
+            or type(boundary.identity) is not str
+            or not boundary.identity.strip()
+            or boundary.identity in identities
+            or boundary.identity in boundary_ids
+            or type(boundary.effect_marker_identity) is not str
+            or target is None
+            or not _exact(boundary.at_common)
+            or boundary.at_common <= target.at_common
+        ):
+            return "invalid irreversibility boundary descriptor"
+        boundary_ids.add(boundary.identity)
+    if len({item.effect_marker_identity for item in spec.irreversibility_boundaries}) != len(spec.irreversibility_boundaries):
+        return "multiple irreversibility boundaries target one effect"
     return None
 
 
@@ -199,6 +229,45 @@ def _validate_book(book: object) -> str | None:
             )
         ):
             return "invalid commit ledger"
+        completed = set(sampled_ids).union(tx.committed)
+        if type(tx.applied_irreversibility_boundaries) is not tuple:
+            return "invalid applied irreversibility ledger"
+        boundary_by_id = {item.identity: item for item in tx.spec.irreversibility_boundaries}
+        applied_ids = [item[0] for item in tx.applied_irreversibility_boundaries
+                       if type(item) is tuple and len(item) == 2]
+        if (
+            len(applied_ids) != len(tx.applied_irreversibility_boundaries)
+            or len(set(applied_ids)) != len(applied_ids)
+            or any(type(item[0]) is not str or not _exact(item[1])
+                   for item in tx.applied_irreversibility_boundaries)
+            or any(
+                current[1] < previous[1]
+                for previous, current in zip(
+                    tx.applied_irreversibility_boundaries,
+                    tx.applied_irreversibility_boundaries[1:],
+                )
+            )
+            or any(identity not in boundary_by_id for identity in applied_ids)
+            or any(
+                boundary_by_id[identity].effect_marker_identity not in completed
+                or applied_at != boundary_by_id[identity].at_common
+                or applied_at > tx.progress_common
+                or any(
+                    marker.identity not in completed and marker.at_common <= applied_at
+                    for marker in tx.spec.markers
+                )
+                for identity, applied_at in tx.applied_irreversibility_boundaries
+            )
+        ):
+            return "invalid applied irreversibility ledger"
+        applied_boundary_ids = set(applied_ids)
+        if any(
+            boundary.identity not in applied_boundary_ids
+            and boundary.effect_marker_identity in completed
+            and boundary.at_common < tx.progress_common
+            for boundary in tx.spec.irreversibility_boundaries
+        ):
+            return "pending irreversibility boundary precedes saved transaction progress"
         if tx.ready_marker is not None and (
             type(tx.ready_marker) is not str or tx.ready_marker not in marker_by_id
         ):
@@ -211,7 +280,6 @@ def _validate_book(book: object) -> str | None:
             return "invalid failure descriptor"
 
         # Cross-field lifecycle invariants required by R1 §§7.2–7.4.
-        completed = set(sampled_ids).union(tx.committed)
         pending_markers = [
             marker for marker in tx.spec.markers
             if marker.identity not in completed
@@ -266,26 +334,47 @@ def _validate_book(book: object) -> str | None:
         ):
             return "Completed transaction retains pending markers or time/TW budget"
 
-        if tx.state is TxState.CANCELLED:
-            irreversible_sample = any(
-                marker_by_id[identity].irreversible for identity, _ in tx.sampled
-            )
-            if tx.committed or irreversible_sample:
-                return "Cancelled transaction contains an irreversible effect"
+        if tx.state is TxState.CANCELLED and tx.applied_irreversibility_boundaries:
+            return "Cancelled transaction contains an applied irreversibility boundary"
     return None
 
 
+def _validate_transaction(tx: object) -> str | None:
+    """Validate one target transaction without inspecting unrelated siblings."""
+    if not isinstance(tx, Transaction):
+        return "invalid transaction record"
+    return _validate_book(TransactionBook((tx,)))
+
+
 def _find(book: TransactionBook, identity: str) -> Transaction | None:
-    """Find a transaction by stable request identity."""
-    return next((tx for tx in book.transactions if tx.spec.identity == identity), None)
+    """Find a structurally addressable target without dereferencing invalid siblings."""
+    if not isinstance(book, TransactionBook) or type(book.transactions) is not tuple:
+        return None
+    for tx in book.transactions:
+        if not isinstance(tx, Transaction) or not isinstance(tx.spec, TxSpec):
+            continue
+        if type(tx.spec.identity) is str and tx.spec.identity == identity:
+            return tx
+    return None
 
 
 def _store(book: TransactionBook, updated: Transaction) -> TransactionBook:
-    """Replace exactly one record while preserving the remaining ledger."""
-    return TransactionBook(tuple(
-        updated if tx.spec.identity == updated.spec.identity else tx
-        for tx in book.transactions
-    ))
+    """Replace only the first addressable target and preserve every sibling verbatim."""
+    records = []
+    replaced = False
+    for tx in book.transactions:
+        if (
+            not replaced
+            and isinstance(tx, Transaction)
+            and isinstance(tx.spec, TxSpec)
+            and type(tx.spec.identity) is str
+            and tx.spec.identity == updated.spec.identity
+        ):
+            records.append(updated)
+            replaced = True
+        else:
+            records.append(tx)
+    return TransactionBook(tuple(records))
 
 
 def _result(code, book, tx=None, value=None, detail="") -> TxResult:
@@ -323,6 +412,12 @@ def start(book: TransactionBook, identity: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is TxState.IN_PROGRESS:
         return _result(TxCode.OK, book, tx)
     if tx.state is not TxState.CREATED:
@@ -337,6 +432,12 @@ def enter_waiting(book: TransactionBook, identity: str, source: str) -> TxResult
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if source not in ("external", "fixture", "dependency"):
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid wait source")
     if tx.state is not TxState.IN_PROGRESS:
@@ -351,6 +452,12 @@ def release_waiting(book: TransactionBook, identity: str, source: str) -> TxResu
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is not TxState.WAITING or tx.wait_source != source:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="wait source/state mismatch")
     updated = replace(tx, state=TxState.IN_PROGRESS, wait_source=None)
@@ -379,6 +486,20 @@ def reach_next_marker(book: TransactionBook, identity: str, at_common: Fraction)
     pending = next((marker for marker in tx.spec.markers if marker.identity not in completed), None)
     if pending is None:
         return _result(TxCode.BLOCKED, book, tx, detail="no marker remains")
+    applied_boundary_ids = {
+        item[0] for item in tx.applied_irreversibility_boundaries
+    }
+    pending_boundary = next((
+        boundary for boundary in tx.spec.irreversibility_boundaries
+        if boundary.identity not in applied_boundary_ids
+        and boundary.effect_marker_identity in completed
+        and boundary.at_common < pending.at_common
+    ), None)
+    if pending_boundary is not None:
+        return _result(
+            TxCode.BLOCKED, book, tx,
+            detail="pending irreversibility boundary must be applied before advancing to the next marker",
+        )
     if at_common < pending.at_common:
         return _result(TxCode.BLOCKED, book, tx, detail="marker boundary not reached")
     updated = replace(
@@ -394,6 +515,12 @@ def sample_marker(book: TransactionBook, identity: str, marker_id: str, sampled_
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     prior = next((value for key, value in tx.sampled if key == marker_id), None)
     if prior is not None:
         return _result(TxCode.OK, book, tx, prior)
@@ -411,10 +538,16 @@ def sample_marker(book: TransactionBook, identity: str, marker_id: str, sampled_
 
 
 def commit_effect(book: TransactionBook, identity: str, marker_id: str) -> TxResult:
-    """Apply a named irreversible effect once at its reached boundary."""
+    """Record one applied effect at its reached boundary; irreversibility is separate."""
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if marker_id in tx.committed:
         return _result(TxCode.OK, book, tx)
     marker = next((item for item in tx.spec.markers if item.identity == marker_id), None)
@@ -430,11 +563,63 @@ def commit_effect(book: TransactionBook, identity: str, marker_id: str) -> TxRes
     return _result(TxCode.OK, new_book, updated)
 
 
+def apply_irreversibility_boundary(
+    book: TransactionBook, identity: str, boundary_id: str, at_common: Fraction
+) -> TxResult:
+    """Apply one declared boundary exactly once after its effect and causal predecessors."""
+    tx = _find(book, identity)
+    if tx is None:
+        return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
+    if not _exact(at_common):
+        return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid boundary time")
+    boundary = next((item for item in tx.spec.irreversibility_boundaries
+                     if item.identity == boundary_id), None)
+    if boundary is None:
+        return _result(TxCode.INVALID_INPUT, book, tx, detail="unknown irreversibility boundary")
+    prior = next((stamp for key, stamp in tx.applied_irreversibility_boundaries
+                  if key == boundary_id), None)
+    if prior is not None:
+        if prior == at_common:
+            return _result(TxCode.OK, book, tx)
+        return _result(TxCode.INVALID_INPUT, book, tx, detail="boundary retry changed application time")
+    if tx.state is not TxState.IN_PROGRESS:
+        return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="boundary requires InProgress")
+    if at_common != boundary.at_common:
+        return _result(TxCode.BLOCKED, book, tx, detail="irreversibility boundary must be applied at its declared instant")
+    if at_common < tx.progress_common:
+        return _result(TxCode.BLOCKED, book, tx, detail="irreversibility boundary is behind transaction progress")
+    completed = _completed_markers(tx)
+    if boundary.effect_marker_identity not in completed:
+        return _result(TxCode.BLOCKED, book, tx, detail="target effect has not been applied")
+    pending = [marker for marker in tx.spec.markers if marker.identity not in completed]
+    if any(marker.at_common <= at_common for marker in pending):
+        return _result(TxCode.BLOCKED, book, tx, detail="pending marker at or before boundary; resolve causal frontier first")
+    updated = replace(
+        tx,
+        progress_common=Fraction(at_common),
+        applied_irreversibility_boundaries=tx.applied_irreversibility_boundaries + ((boundary_id, Fraction(at_common)),),
+    )
+    new_book = _store(book, updated)
+    return _result(TxCode.OK, new_book, updated)
+
+
 def consume_base_time(book: TransactionBook, identity: str, amount: Fraction) -> TxResult:
     """Consume exact base duration independently of automatic/external TW budgets."""
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if not _exact(amount) or amount < 0:
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid base duration")
     if tx.state is not TxState.IN_PROGRESS:
@@ -451,6 +636,12 @@ def consume_tw(book: TransactionBook, identity: str, *, automatic: bool) -> TxRe
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if type(automatic) is not bool:
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid TW source")
     if tx.state is not TxState.IN_PROGRESS:
@@ -472,6 +663,12 @@ def complete(book: TransactionBook, identity: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is not TxState.IN_PROGRESS:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="completion requires InProgress")
     all_markers = {marker.identity for marker in tx.spec.markers}
@@ -488,16 +685,34 @@ def complete(book: TransactionBook, identity: str) -> TxResult:
 
 
 def cancel(book: TransactionBook, identity: str) -> TxResult:
-    """Cancel only before any irreversible sample/commit; never simulate rollback."""
+    """Cancel the pending suffix unless an explicit irreversibility boundary was applied."""
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
-    marker_by_id = {marker.identity: marker for marker in tx.spec.markers}
-    irreversible_sample = any(marker_by_id[key].irreversible for key, _ in tx.sampled)
-    if tx.committed or irreversible_sample:
-        return _result(TxCode.LATE_INPUT, book, tx, detail="irreversible effect already applied")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail=f"invalid transaction record: {invalid}")
+    if tx.applied_irreversibility_boundaries:
+        return _result(TxCode.LATE_INPUT, book, tx, detail="irreversibility boundary already applied")
+    completed = _completed_markers(tx)
+    applied_boundary_ids = {
+        item[0] for item in tx.applied_irreversibility_boundaries
+    }
+    boundary_at_current_frontier = any(
+        boundary.identity not in applied_boundary_ids
+        and boundary.effect_marker_identity in completed
+        and boundary.at_common <= tx.progress_common
+        for boundary in tx.spec.irreversibility_boundaries
+    )
+    if boundary_at_current_frontier:
+        return _result(
+            TxCode.BLOCKED, book, tx,
+            detail="irreversibility boundary at the current frontier must be resolved before cancellation",
+        )
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="terminal state cannot be cancelled")
+    # Keep every applied SAMPLE/COMMIT in its ledger. Cancellation closes only
+    # the remaining suffix; it never rolls back or truncates applied effects.
     updated = replace(tx, state=TxState.CANCELLED, ready_marker=None, wait_source=None)
     new_book = _store(book, updated)
     return _result(TxCode.OK, new_book, updated)
@@ -508,6 +723,12 @@ def fail(book: TransactionBook, identity: str, error: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if type(error) is not str or not error.strip():
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid failure")
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
