@@ -146,9 +146,11 @@ Se o corte for ambíguo ou não serializável, retornar UnsupportedSnapshot sem 
 - Falha após efeito: preservar ledger parcial e pendências; recuperação explícita do proprietário retoma somente marcos pendentes.
 - Ausência de condição para liberar espera: Blocked com dependência identificada, sem busy-wait e sem timeout de parede.
 
-## 9. Relação com o protótipo Z80 atual
+## 9. Relação com os protótipos atuais
 
-A fatia M1/LD A,n é uma prova de sequência de CPU e de validação de identidade de amostra, não o adaptador final. Hoje o protótipo recebe WAIT e byte diretamente em `Z80TStateInput` e mantém contador de WAIT dentro da continuação CPU. Antes de integrar um barramento de produção, essa representação deve ser refatorada para que:
+O crate `sun-bus-core` em `SUN-V2/crates/bus-core` agora fornece um ledger isolado de transação: chave owner/ID/generation, ciclo de vida, até quatro marcadores de sample e quatro de commit em armazenamento fixo, WAIT externo/fixture separado de TW automático, validação de evidência e snapshot/restore. O commit é registrado por `commit_with`, cujo closure de efeito deve ser atômico.
+
+O ledger é uma primitiva de estado, não um barramento completo: não possui mapa de memória, dispositivos, clock, agenda ou integração com o Z80. A fatia M1/LD A,n continua sendo uma prova de sequência de CPU e de validação de identidade de amostra, não o adaptador final. Hoje o protótipo recebe WAIT e byte diretamente em `Z80TStateInput` e mantém contador de WAIT dentro da continuação CPU. Antes de integrar um barramento de produção, essa representação deve ser refatorada para que:
 
 - o barramento/adaptador possua o ledger da transação pendente, a origem/condição de WAIT, a amostra capturada e os marcadores de commit;
 - o Z80 retenha somente a intenção/microsequência e consuma observações identificadas;
@@ -158,11 +160,11 @@ Não transportar a API de teste diretamente para o runtime nem criar dependênci
 
 ## 10. Sequência de implementação e critérios de aceitação
 
-1. Criar contrato de tipos e ownership sem fixar a estrutura interna da agenda.
-2. Implementar ledger de transação de barramento isolado, com chave estável, estado de controle e marcadores independentes.
-3. Ligar M1 e leitura de LD A,n ao adaptador; remover WAIT/sample ledger do caminho CPU onde pertencer ao barramento.
+1. Contrato de ownership e fronteiras documentado.
+2. Ledger isolado implementado como primitiva candidata em sun-bus-core; ainda não é o adaptador do SMS.
+3. Integrar TransactionKey, WAIT observations e sample/commit markers ao M1 e à leitura de LD A,n; remover WAIT/sample ledger do caminho CPU onde pertence ao barramento.
 4. Implementar escrita de memória com commit em WR deactivation; manter latch interno específico/UNKNOWN até evidência do destino.
-5. Adicionar testes de retry idempotente, mesmo ID/descritor divergente, geração obsoleta, WAIT externo/automático/fixture, sample/commit exactly-once, falha parcial e snapshot em cada corte suportado.
+5. Integrar o ledger com snapshot composto e testar retry idempotente, mesmo ID/descritor divergente, geração obsoleta, WAIT externo/automático/fixture, sample/commit exactly-once e falha parcial.
 6. Comparar traces com os contratos R1 e baseline V1 congelada, sem dependência de runtime para crates V1.
 7. Só depois expandir I/O, HALT, IRQ/NMI e integração com VDP/PSG.
 
