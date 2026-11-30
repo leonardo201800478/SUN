@@ -55,7 +55,7 @@ NOP (0x00) continua suportado como instrução sem ciclo de operando.
 ## 5. Validação
 
 - **SHA `f9debeb5922d5ddfdf02fd3df9c1651f7e38f8c6`:** CI #46533577168 SUCCESS; fmt, Clippy, testes isolados SUN V2, testes workspace legado, ThinLTO e higiene documental PASS.
-- **Extensão LD A,n:** ainda não validada por CI neste documento; resultado será registrado após a execução do novo SHA.
+- **SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8` — CI #46537611493: PASS.** Rust fmt/Clippy, testes isolados SUN V2, workspace unit/integration, ThinLTO, Clippy/testes de observability runtime, actionlint e higiene documental passaram. R2 Python: 258/258 Linux e 258/258 Windows, zero falhas/erros, mutation PASS e worktree CLEAN.
 - Jobs específicos Z80 V1, R2/R3, VDP, PSG e Windows permaneceram SKIPPED; não contam como PASS.
 
 ## 6. Próximos passos
