@@ -286,16 +286,34 @@ def _validate_transaction(tx: object) -> str | None:
 
 
 def _find(book: TransactionBook, identity: str) -> Transaction | None:
-    """Find a transaction by stable request identity."""
-    return next((tx for tx in book.transactions if tx.spec.identity == identity), None)
+    """Find a structurally addressable target without dereferencing invalid siblings."""
+    if not isinstance(book, TransactionBook) or type(book.transactions) is not tuple:
+        return None
+    for tx in book.transactions:
+        if not isinstance(tx, Transaction) or not isinstance(tx.spec, TxSpec):
+            continue
+        if type(tx.spec.identity) is str and tx.spec.identity == identity:
+            return tx
+    return None
 
 
 def _store(book: TransactionBook, updated: Transaction) -> TransactionBook:
-    """Replace exactly one record while preserving the remaining ledger."""
-    return TransactionBook(tuple(
-        updated if tx.spec.identity == updated.spec.identity else tx
-        for tx in book.transactions
-    ))
+    """Replace only the first addressable target and preserve every sibling verbatim."""
+    records = []
+    replaced = False
+    for tx in book.transactions:
+        if (
+            not replaced
+            and isinstance(tx, Transaction)
+            and isinstance(tx.spec, TxSpec)
+            and type(tx.spec.identity) is str
+            and tx.spec.identity == updated.spec.identity
+        ):
+            records.append(updated)
+            replaced = True
+        else:
+            records.append(tx)
+    return TransactionBook(tuple(records))
 
 
 def _result(code, book, tx=None, value=None, detail="") -> TxResult:
