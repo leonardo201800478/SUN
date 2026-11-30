@@ -57,7 +57,7 @@ A diferença fundamental é a ordem de construção e o contrato de integração
 8. **Sem duplicação permanente.** Protótipos são descartáveis; cada componente terá uma única implementação ativa no V2 após aprovação.
 9. **Medição desde cedo.** Cada fatia terá custo de CPU, memória, eventos, sincronizações, alocações, áudio e frame time medidos.
 10. **Sem host no caminho causal.** Slint, WGPU, CPAL, VSync e o SO não comandam o tempo virtual.
-11. **Sem expansão prematura.** SMS fecha primeiro; SG-1000 será o segundo piloto de generalização.
+11. **Expansão por etapas, sem antecipação.** SMS fecha primeiro; SG-1000 e Game Gear compõem a etapa de generalização 8-bit apoiada pela modelagem V1. Mega Drive/Genesis, Sega CD e 32X são fases comprometidas posteriores. Saturn permanece fora do escopo comprometido e só poderá ser avaliado ao final do projeto.
 
 ## 4. Roadmap por fases
 
@@ -205,17 +205,43 @@ A expansão será guiada por uma matriz de compatibilidade e não por contagem d
 
 **Gate F6:** fidelidade, desempenho, restore/replay, host e experiência real aprovados no mesmo SHA candidato.
 
-### Fase 10 — generalização e segunda máquina (F7)
+### Fase 10 — generalização 8-bit: SG-1000 e Game Gear (F7)
 
-Somente após SMS estável:
-- testar primitivas temporais com SG-1000;
-- separar requisitos genéricos dos específicos do SMS;
+Somente após a estabilização do SMS, generalizar a base para SG-1000 e Game Gear, aproveitando a modelagem e o inventário da V1 como referência auxiliar, nunca como dependência de runtime ou prova isolada.
+
+- testar primitivas temporais e componentes compartilháveis com SG-1000;
+- identificar e modelar diferenças próprias do Game Gear, inclusive perfil de vídeo, áudio, memória, controles e comportamento de hardware;
+- separar requisitos genéricos dos específicos de cada máquina;
 - medir o custo de adaptação e alterações no CHRONOS;
-- rejeitar abstrações que só existam para antecipar um console ainda não validado.
+- rejeitar abstrações que só existam para antecipar sistemas ainda não validados.
+
+A ordem interna entre SG-1000 e GG será decidida por dependências técnicas e evidência, mantendo SMS como pré-requisito de estabilidade.
+
+**Gate F7:** perfis SG-1000 e GG têm contratos, testes discriminantes, compatibilidade e limites próprios; nenhuma diferença de hardware é escondida por abstração genérica.
+
+### Fase 11 — Mega Drive / Genesis (F8)
+
+Iniciar somente após a base 8-bit estar estável e a arquitetura de expansão aprovada. Construir o perfil de máquina e seus subsistemas com evidência específica (CPU, barramentos, vídeo, áudio, cartuchos, interrupções e timing). A reutilização de conceitos V1 não dispensa implementação e validação próprias.
+
+**Gate F8:** máquina Mega Drive funcional e determinística, com compatibilidade e limites documentados por perfil, antes de iniciar integração Sega CD.
+
+### Fase 12 — Sega CD (F9)
+
+Expandir a máquina Mega Drive com os subsistemas específicos do Sega CD, incluindo controle de CD-ROM, sub-CPU, memória, BIOS quando aplicável, áudio e temporização. Não tratar o drive óptico nem o subsistema de CD como simples periférico sem autoridade temporal.
+
+**Gate F9:** integração Sega CD reproduzível, com BIOS/ROMs tratadas legalmente, testes de mídia e estado, sincronização e compatibilidade documentados.
+
+### Fase 13 — 32X (F10)
+
+Integrar o 32X como expansão do ecossistema Mega Drive, incluindo seus processadores, memória, vídeo, barramentos, sincronização e interação com o console base, conforme evidência técnica.
+
+**Gate F10:** jogos 32X de referência executam com determinismo, compatibilidade e desempenho medidos; interações Mega Drive/32X e limites conhecidos estão documentados.
+
+Saturn não é uma fase do roadmap comprometido. Sua eventual avaliação depende do encerramento do escopo até 32X e de uma decisão explícita posterior.
 
 ## 5. Ordem prática de implementação após R5
 
-A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
+A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo de compatibilidade inclui jogos comerciais, homebrew, ports, conversões e hacks recentes em todas as plataformas comprometidas até 32X. Isso não altera a sequência de gates: SMS continua primeiro; SG-1000 e GG vêm na generalização 8-bit; Mega Drive, Sega CD e 32X são etapas posteriores.
 
 Antes de R5, o trabalho fica limitado aos gates R1 (contratos), R2 (modelo independente), R3 (protótipos descartáveis), R4 (revisão) e R5 (aprovação arquitetural). Não criar crates, componentes integrados ou fatia de produção durante esses gates.
 
