@@ -38,6 +38,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / semântica de irreversibilidade | **ALTERNATIVA C IMPLEMENTADA NO CANDIDATO; REVISÃO PENDENTE** | A disposição autorizada separa aplicação exactly-once de SAMPLE/COMMIT da fronteira explícita de irreversibilidade. O candidato #1353 HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` usa `IrreversibilityBoundary`, ledger separado, aplicação em instante declarado e preservação do prefixo sem rollback implícito. CI #46404293661 SUCCESS no SHA exato. R1/R2 permanecem inalterados. A revisão Gemini original foi feita no SHA anterior; revisão de acompanhamento e aceitação do gate ainda pendentes. |
 | R4-011 | P1 | W09 / invariantes do TransactionBook | **S10 CORRIGIDO; S8/S9 E PREFLIGHT DISPOSTOS E TESTADOS NO CANDIDATO; REVISÃO PENDENTE** | O candidato #1353 HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` inclui validação de prefixo causal, rejeição de predecessor pendente atrás do progresso, preflight global em `submit`/`reach_next_marker`/`recover`/`capture`/`restore`, política target-local para os demais mutadores, S8 sem resíduos READY/WAIT e S9 com diagnóstico histórico separado do lifecycle. Os testes R3 e R2 aplicáveis passaram na CI #46404293661. R4-011 permanece aberto somente para revisão independente do candidato e aceitação do gate; a evidência é candidate-local, não prova hardware SMS ou snapshot integral da máquina. |
+| R4-012 | P2 | W09 / canonicalização e escopo de snapshot | **CORREÇÃO CANDIDATE-LOCAL IMPLEMENTADA; REVISÃO PENDENTE** | O candidato #1353 HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` rejeita frações não reduzidas e estados semanticamente inválidos em restore/replay, com preservação atômica do estado ativo e cursor. A disposição de escopo limita P-D/P-E a snapshots candidate-local; não equivalem a snapshot integral SMS nem satisfazem por si só R1 C11. CI #46404293661 SUCCESS; revisão independente e aceitação do gate pendentes. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -350,6 +351,7 @@ Este addendum supersede os estados de candidato/CI anteriores deste documento qu
 
 ### 10.1 Estado Git e CI
 
+- **Prompt para revisão Gemini de acompanhamento:** [GEMINI_R4_FOLLOWUP_PROMPT.md](../../benchmarks/r3/GEMINI_R4_FOLLOWUP_PROMPT.md), fixado ao SHA exato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`.
 - **PR:** [#1353 — R4: consolidate CHRONOS candidate and dispositions 010–012](https://github.com/leonardo201800478/SUN/pull/1353), Draft e não mesclada.
 - **Branch:** `r4/consolidated-candidate-20261130`.
 - **HEAD candidato atual:** `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`.
