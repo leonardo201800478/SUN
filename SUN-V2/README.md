@@ -55,7 +55,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Matriz de evidências da baseline V1](docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md) — fatos, fontes primárias, confiança, divergências, riscos e testes discriminantes.
 - [Boundaries observáveis do VDP SMS](docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md) — granularidade temporal, limites conhecidos, testes e prioridades por impacto em jogos.
 - [Arquitetura de input e extensões opcionais](docs/architecture/INPUT_AND_ENHANCED_ARCHITECTURE.md) — proposta revisada de controles, sensores, haptics e periféricos virtuais; não autoriza implementação antes de R5.
-- [Disposição de escopo R4-003/W05](docs/temporal-core/R4_003_W05_SCOPE_DISPOSITION_2026-11-30.md) — FUP-01 PARTIAL, limites não comparáveis e critérios de aceitação.
+- [Disposição de escopo R4-003/W05](https://github.com/leonardo201800478/SUN/blob/r4/consolidated-candidate-20261130/SUN-V2/docs/temporal-core/R4_003_W05_SCOPE_DISPOSITION_2026-11-30.md) — FUP-01 PARTIAL, limites não comparáveis e critérios de aceitação.
 - [Prompt Gemini de acompanhamento R4](benchmarks/r3/GEMINI_R4_FOLLOWUP_PROMPT.md) — revisão adversarial fixada ao SHA exato do candidato.
 
 ## Documentos do Temporal Core
