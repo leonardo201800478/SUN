@@ -182,7 +182,7 @@ Essas diretrizes não autorizam ampliar a implementação R3/R4, não alteram os
 1. **Identidade:** SHA completo, ZIP, data, modelo/versão Gemini.
 2. **Escopo:** arquivos lidos, arquivos não lidos e motivo.
 3. **Resumo executivo:** 5–15 pontos, sem declarar aprovação de gate.
-4. **Veredito por finding:** R4-001, R4-010 e R4-011 com `PASS`, `FAIL`, `BLOCKED` ou `NOT RUN`. Nunca transformar `SKIPPED` em `PASS`.
+4. **Veredito por finding:** R4-001, R4-003, R4-006, R4-007, R4-010, R4-011, R4-012 e R4-GOV-001, cada um com `PASS`, `FAIL`, `BLOCKED`, `PARTIAL`, `UNKNOWN` ou `NOT RUN`, conforme aplicável. Nunca transformar `SKIPPED` em `PASS`.
 5. **Achados:** ID único, severidade, arquivo/linha, descrição, consequência, evidência reproduzível e correção mínima sugerida.
 6. **Matriz de rastreabilidade:** requisito R1 → comportamento R3 → teste → resultado → limite.
 7. **Riscos adicionais:** findings novos fora dos IDs conhecidos.
