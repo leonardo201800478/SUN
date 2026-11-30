@@ -173,3 +173,121 @@ R4 só pode ser aprovado quando:
 - Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
 
 **Próxima ação:** integrar o pacote pertinente em `main` após CI e auto-revisão; gerar ZIP completo do SHA publicado; solicitar revisão Gemini; dispor os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
+
+---
+
+## 7. Addendum — candidato consolidado R4 e diretrizes permanentes do projeto (30/11/2026)
+
+**Natureza deste addendum:** atualização de rastreabilidade baseada no estado do repositório, issues e PRs consultados em 30/11/2026. Não é o relatório externo Gemini e não substitui a revisão solicitada. As seções anteriores preservam a auditoria histórica; em caso de conflito de status, este addendum registra o estado mais recente conhecido.
+
+### 7.1 Identidade e validação do candidato consolidado
+
+- **PR de consolidação:** [#1353 — R4: consolidate CHRONOS candidate and dispositions 010–012](https://github.com/leonardo201800478/SUN/pull/1353).
+- **HEAD candidato validado:** `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`.
+- **CI:** [#46341991551 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46341991551), associada ao SHA exato acima.
+- **R3:** 482/482 testes PASS em Linux e 482/482 em Windows.
+- **R2 independente Linux:** 256 testes, 0 falhas/erros, mutation checks PASS.
+- **R2 Python Windows:** 256 testes, 0 falhas/erros, mutation checks PASS.
+- **P-A corpus:** 211 testes PASS por plataforma; W05 crosswalk: 7 testes PASS por plataforma.
+- **Corpus canônico:** 177 fixtures / 1.610 cuts; trace digest `fa81d7ad7a533fe88c2d17bdd8ccda77e960811297abaef5307381c880f2e32c`.
+- **Corpus replayable:** 30 fixtures / 143 operações; digest `ed039c1985d1a0d1dee518a33bfcbbefd3713368e040e113f4b8d856c255e215`.
+- **W05:** 87 fixtures / 116 cuts; digest `6ab6e5118e8aeaf74186d361b1bd4b75bc8c156cf014c5e9fc494acdbc66c3fb`.
+- Equivalência byte a byte dos corpora canônico, replayable e W05 entre Linux/Windows: PASS.
+- Change impact, documentation patch hygiene e quality/unit-regression meta-gate aplicável: PASS.
+- W06–W09 funcionais: PASS nos testes sintéticos aplicáveis. Windows CPU-time: `SKIPPED_COARSE_RESOLUTION`, não PASS.
+- Jobs de hardware/runtime Rust, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e frame pacing: SKIPPED por path applicability; não são PASS e não demonstram runtime ou hardware.
+
+**Limite de identidade:** a PR #1353 permanece Draft e não mesclada no registro consultado. Portanto, `a00ef5...` é o HEAD do candidato R3 consolidado, não deve ser apresentado como SHA publicado em `main` nem usado como `REVIEW_SHA` final até que o pacote seja publicado e o ZIP correspondente seja gerado. Resultados de CI só valem para esse SHA exato.
+
+### 7.2 R4-010 — disposição autorizada: alternativa C
+
+Em 29/11/2026, o responsável autorizou a alternativa C, separando aplicação do efeito de irreversibilidade.
+
+- SAMPLE/COMMIT registra a aplicação exactly-once do efeito. Essa aplicação, isoladamente, não determina a irreversibilidade.
+- A irreversibilidade passa a ser uma fronteira explícita e independente, identificada por `IrreversibilityBoundary(identity, effect_marker_identity, at_common)`.
+- O ledger de fronteiras aplicadas é separado do ledger de efeitos SAMPLE/COMMIT.
+- A fronteira exige efeito correspondente previamente aplicado, instante exato, identidade válida, cronologia monotônica e ausência de marcadores causais pendentes no instante ou antes dele.
+- Retry idêntico é idempotente; retry divergente, fronteira duplicada ou aplicação fora do instante declarado deve ser rejeitada sem mutação.
+- Cancelamento antes da fronteira preserva o prefixo de efeitos já aplicados e encerra somente o sufixo pendente; não há rollback nem compensação implícita.
+- Após a fronteira ser aplicada, cancelamento retorna LateInput sem mutação.
+- Se cancelamento ocorrer exatamente no instante de uma fronteira elegível ainda não resolvida, retorna BLOCKED sem mutação; não se inventa precedência pela ordem de chamada.
+- O avanço não pode pular uma fronteira pendente; capture/restore não pode aceitar progresso posterior a ela.
+- Snapshot R3 candidate-local atualizado para schema v2.
+
+**Estado:** implementação e testes candidate-local estão no candidato consolidado #1353. R4-010 permanece P1/OPEN até revisão externa Gemini do SHA publicado, análise dos achados e aceitação formal do responsável. A decisão C não altera R1/R2 nem autoriza código de produção.
+
+### 7.3 R4-011 — S8/S9 e política de preflight autorizadas
+
+A disposição de 30/11/2026 fixa:
+
+- **S8:** estado CANCELLED não retém `ready_marker` nem `wait_source`.
+- **S9:** `failure` após recovery é diagnóstico histórico; `state` governa o lifecycle atual.
+- **Preflight global:** somente `submit`, `reach_next_marker`, `recover`, `capture` e `restore` validam o livro completo.
+- **Target-local:** os demais 11 mutadores públicos validam apenas a transação-alvo, rejeitam alvo inválido atomicamente e preservam irmãos inválidos; não os removem, reparam ou normalizam.
+- O conjunto consolidado contém 14 mutadores públicos: 3 com preflight global e 11 target-local. O mutador `apply_irreversibility_boundary()` pertence ao grupo target-local.
+- `_find()` e `_store()` não podem dereferenciar irmãos estruturalmente malformados; devem preservar objetos não-alvo literalmente.
+
+A matriz adversarial inclui alvo válido + irmão inválido, alvo inválido + irmão válido e irmãos estruturalmente malformados. A atomicidade de rejeição permanece uma propriedade distinta da política de preflight global.
+
+**S10:** a falha original de ledger fora de ordem e regressão de `progress_common` foi corrigida candidate-locally pela PR #1322 e permanece coberta por regressões. Não reclassificar a reprodução histórica como defeito ainda presente no HEAD atual sem nova reprodução.
+
+**Estado:** a política foi autorizada e incorporada ao candidato #1353. R4-011 permanece P1/OPEN até revisão Gemini e aceitação formal; os testes de caracterização não decidem sozinhos a semântica normativa.
+
+### 7.4 R4-012 — canonicalização W09 e limite de snapshot
+
+A correção candidate-local consolidada:
+
+- rejeita frações racionais equivalentes, mas não reduzidas, no decoder;
+- exige denominador positivo e tipos inteiros exatos;
+- exercita restore e replay P-D/P-E com digest recalculado;
+- verifica atomicidade, preservação do estado ativo e do cursor quando a restauração/reprodução é rejeitada;
+- rejeita TransactionBook semanticamente inválido mesmo quando o envelope JSON é canônico e o SHA-256 está correto.
+
+**Limite de escopo deliberado:** P-D/P-E são snapshots candidate-local dos estados efetivamente modelados. Não incluem CPU/Z80, barramento, IRQ/NMI, VDP/VRAM/CRAM, PSG, YM2413 ou estado do host. A disposição do responsável aceita esse limite para R4 e proíbe expandir R3 para simular um snapshot integral da máquina SMS. Isso **não** satisfaz nem reduz R1 §7.4, §11, §16.10 ou C11 quanto ao snapshot integral; a validação end-to-end da máquina permanece para a integração posterior a R5.
+
+**Estado:** R4-012 permanece P2/OPEN até revisão externa Gemini e aceitação formal. SHA-256 é integridade do payload, não autenticação, prova de equivalência semântica ou evidência física.
+
+### 7.5 Findings residuais que não podem ser apagados pela consolidação
+
+| Finding | Estado a preservar | Limite obrigatório |
+|---|---|---|
+| R4-001 | BLOCKER | Ainda não existe relatório Gemini formal vinculado ao SHA completo publicado em main. |
+| R4-003 / W05 | PARTIAL / OPEN | A cobertura não equivale a todos os contratos de deadline/cancelamento; manter linhas PARTIAL, ABSENT e NOT COMPARABLE. |
+| R4-006 / W09 | OPEN COM LIMITE EXPLÍCITO | P-D/P-E candidate-local não são snapshot integral SMS nem equivalência integral P-D/P-E→R2. |
+| R4-007 / W06 | UNKNOWN | Não há base para inferir fase física. |
+| R4-007 / W07 | UNKNOWN / BLOCKED | Não há base para inferir relação física B/C. |
+| R4-GOV-001 | A VERIFICAR NO SHA FINAL | Sincronização entre PROJECT_INSTRUCTIONS, README, ROADMAP, R4 review, prompt Gemini, closeouts e status das PRs deve ser conferida no pacote final. |
+
+### 7.6 Resultado da tentativa de revisão automatizada e estado de R4-001
+
+Na PR #1353, a solicitação `@codex review` foi tentada no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`. O serviço reportou limite de uso e não produziu parecer técnico. O estado foi FAILED/sem relatório, não APPROVED, não clean review e não ausência de findings.
+
+Isso não substitui a revisão externa padrão Gemini. O blocker R4-001 permanece até que o Gemini receba o ZIP completo do SHA publicado em `main`, confirme sua identidade, produza o relatório com escopo e severidades e que cada achado receba disposição documentada. A revisão não aprova automaticamente o gate.
+
+### 7.7 Diretrizes permanentes adicionais do responsável do projeto
+
+As seguintes decisões são requisitos de produto e governança de longo prazo; **não ampliam o escopo funcional do R4 nem autorizam antecipar sistemas**:
+
+1. **Gemini como revisor externo padrão:** quando revisão externa for solicitada, enviar ZIP completo associado ao SHA exato publicado em `main`. Não há requisito de revisão humana. Outras IAs podem complementar se houver disponibilidade e benefício técnico. Parecer de IA não substitui CI, testes ou aprovação explícita do responsável.
+2. **Validação sem hardware físico:** não há orçamento para consoles, placas de captura ou analisadores lógicos. Testes físicos não são pré-requisito de R4/R5. UNKNOWN físico deve permanecer UNKNOWN; não alegar medição que não ocorreu.
+3. **Capturas públicas:** vídeo, imagem ou áudio público de hardware real pode complementar evidência. Registrar origem/URL, título, sistema/região, contexto, método e limitações. Pixels/áudio apresentados não demonstram por si só estados internos, fase elétrica ou timing de barramento.
+4. **Emuladores sob demanda:** MAME, ares, Gearsystem, jgenesis, BlastEm, MEKA, Genesis Plus GX, PicoDrive e outros são referências comparativas seletivas para impasses semânticos, divergências, bugs e incompatibilidades específicas. Não executar uma bateria de todos os emuladores a cada mudança, não decidir por maioria e não elevar concordância entre emuladores a FACT físico.
+5. **Compatibilidade contemporânea:** o objetivo futuro inclui jogos comerciais e também homebrew, ports, conversões e hacks. Mega Drive e 32X têm comunidades ativas de conversões; Sega CD permanece relevante para títulos que exploram áudio digital e recursos de CD.
+6. **PicoDrive:** quando for a referência prática principal ou única para um título específico, deve ser considerado para investigação de compatibilidade/bugs, registrando versão/commit, perfil, ROM/hash, cenário, observáveis e limitações.
+7. **Sequência preservada:** SMS continua como prioridade atual; SG-1000 somente após estabilização do SMS; Game Gear, Mega Drive, Sega CD e 32X dependem de fases e gates futuros aprovados. Nenhuma dessas metas autoriza implementação antes de sua fase.
+
+Essas diretrizes devem ser lidas em conjunto com `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e `VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md`. Se houver divergência, prevalecem os documentos normativos vigentes e a sequência de gates; este addendum não cria uma nova autorização de escopo.
+
+### 7.8 Disposição consolidada desta atualização
+
+- R4 permanece **IN PROGRESS — NOT APPROVED**.
+- R4-001 permanece **BLOCKER**.
+- R4-010 permanece **P1/OPEN**, com alternativa C autorizada e implementação candidate-local presente no candidato consolidado.
+- R4-011 permanece **P1/OPEN**, com S8/S9 e política de preflight formalmente dispostas pelo responsável e implementadas candidate-locally no candidato consolidado.
+- R4-012 permanece **P2/OPEN**, com correção de canonicalização e limite candidate-local de snapshot documentados.
+- R4-003 permanece PARTIAL; R4-006 permanece limitado a snapshots candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+- Nenhum candidato de produção foi selecionado. O SHA da PR #1353 é um candidato R3 descartável para revisão, não uma decisão de arquitetura.
+- R5 permanece BLOCKED.
+- Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
+
+**Próxima ação:** publicar o candidato consolidado #1353 em main após auto-revisão e validação final; gerar o ZIP completo do SHA publicado; solicitar revisão Gemini; registrar o relatório e dispor cada finding antes de qualquer decisão de R4.
