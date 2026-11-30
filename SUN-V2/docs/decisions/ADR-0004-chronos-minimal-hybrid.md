@@ -4,7 +4,7 @@
 - **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS / Sega Master System.
 - **Decisores:** responsável pelo projeto SUN V2.
-- **Gate:** R5; nenhuma implementação de produção autorizada por este rascunho.
+- **Gate:** R5 aprovado; primeira fatia vertical integrada SMS autorizada, respeitando os gates técnicos.
 
 ## Contexto
 
@@ -12,9 +12,9 @@ R1 v0.3.18 define os contratos temporais observáveis, mas não escolhe a arquit
 
 R4 foi encerrado como `CLOSED — APPROVED WITH ACCEPTED LIMITATIONS`. W05 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local. R4-001 foi waived pelo responsável, não declarado PASS. Nenhum resultado SKIPPED foi promovido.
 
-A especificação CHRONOS já descreve uma hipótese de híbrido mínimo com três mecanismos ortogonais. Esta ADR propõe congelar essa arquitetura em nível conceitual, sem afirmar que o protótipo P-F foi construído ou validado.
+A especificação CHRONOS já descreve uma hipótese de híbrido mínimo com três mecanismos ortogonais. Esta ADR registra o aceite do modelo conceitual, sem afirmar que o protótipo P-F foi construído ou validado.
 
-## Decisão proposta
+## Decisão aceita
 
 Adotar como arquitetura-alvo o **híbrido mínimo F**, aceito explicitamente pelo responsável em 30/11/2026:
 
@@ -87,7 +87,7 @@ Não selecionada como requisito arquitetural. Podem ser avaliadas como técnica 
 3. ADR/contrato de agenda define interface semântica, capacidade, cancelamento, geração, erro e snapshot; a estrutura física é escolhida por benchmark.
 4. Plano de integração preserva a primeira fatia vertical CPU + barramento/memória + VDP + PSG.
 5. Riscos W05/W06/W07/W09 permanecem explícitos e não são promovidos a PASS.
-6. Nenhum código de produção é criado até a aprovação formal do conjunto R5.
+6. A produção pode iniciar após o closeout formal R5; decisões de implementação adiadas permanecem sujeitas às provas, testes e benchmarks definidos.
 
 ## Referências
 

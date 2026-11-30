@@ -4,7 +4,7 @@
 - **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS.
 - **Decisores:** responsável pelo projeto SUN V2.
-- **Gate:** R5; nenhum tipo/runtime de produção autorizado por este rascunho.
+- **Gate:** R5 aprovado; política semântica aceita; codificação concreta permanece sujeita a prova.
 
 ## Contexto
 
@@ -12,7 +12,7 @@ R1 v0.3.18 exige tempo monotônico, conversões exatas para as razões declarada
 
 O oráculo R2 usa aritmética exata como modelo de referência, mas não determina a representação eficiente do runtime Rust. R3 comparou mecanismos de coordenação, não fechou uma prova completa da representação numérica de produção.
 
-## Decisão proposta
+## Política semântica aceita
 
 Congelar a **política semântica**, aceita explicitamente pelo responsável em 30/11/2026, mantendo a codificação concreta sujeita a prova:
 
@@ -52,11 +52,11 @@ Não selecionar uma alternativa sem demonstrar:
 
 ## Condições de implementação e verificação pós-aceite
 
-1. Responsável aprova a política semântica acima.
+1. Política semântica aprovada pelo responsável em 30/11/2026.
 2. Plano de trabalho define um experimento de aritmética descartável e critérios de seleção da codificação.
 3. Tipos concretos somente são congelados após prova de limites, testes diferenciais e benchmark.
 4. Nenhuma mudança em R1 v0.3.18 ou R2 aprovado é necessária para implementar esta política.
-5. Nenhum código de produção CHRONOS/V2 antes do aceite formal de R5.
+5. Não congelar tipos concretos antes da prova de limites, testes diferenciais e benchmark; a implementação pode avançar com o candidato explicitamente provisório.
 
 ## Referências
 
