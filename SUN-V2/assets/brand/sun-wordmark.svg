@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 160" role="img" aria-labelledby="title desc">
+  <title id="title">SUN wordmark</title>
+  <desc id="desc">SUN wordmark with orbital symbol. Text is converted to vector paths by the consuming brand pipeline; this source uses a system sans-serif fallback.</desc>
+  <g transform="translate(8 8) scale(.56)">
+    <g fill="none" stroke="#70caff" stroke-linecap="round" stroke-width="7">
+      <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(-38 128 128)"/>
+      <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(38 128 128)" stroke="#9b8cff"/>
+      <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(90 128 128)" stroke="#6f9cff"/>
+    </g>
+    <circle cx="128" cy="128" r="22" fill="#eaf5ff"/>
+  </g>
+  <text x="180" y="105" fill="currentColor" font-family="Inter, Segoe UI, sans-serif" font-size="88" font-weight="700" letter-spacing="5">SUN</text>
+</svg>
