@@ -2,7 +2,7 @@
 
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
 - **Estado:** **IN PROGRESS — NOT APPROVED**
-- **Resultado desta rodada:** revisão adversarial preliminar concluída; aprovação independente formal pendente
+- **Resultado desta rodada:** revisão adversarial preliminar concluída; revisão externa Gemini no SHA publicado em main pendente
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
 - **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
 - **CI de validação:** #11490 — SUCCESS (R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
@@ -10,7 +10,7 @@
 - **Merge do benchmark R3:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data:** 29/11/2026
 
-> Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão independente exigida pelo FUP-06. Não deve ser tratada como aprovação formal de R4.
+> Este documento registra uma auditoria adversarial executada pelo agente que também preparou o pacote R3. Portanto, é uma **auto-revisão técnica**, não a revisão externa Gemini exigida pela política vigente. Não deve ser tratada como aprovação formal de R4.
 
 ## 1. Escopo e método
 
@@ -27,7 +27,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 
 | ID | Severidade | Área | Estado | Conclusão adversarial |
 |---|---|---|---|---|
-| R4-001 | BLOCKER | Independência da revisão | **OPEN** | Não há review APPROVED independente no HEAD integrado. Os reviews registrados nas PRs de fechamento são COMMENTED; receipts Codex anteriores também são COMMENTED e vinculados a commits anteriores. O FUP-06 registra tentativa bloqueada por limite de uso. Esta auto-revisão não satisfaz o requisito. |
+| R4-001 | BLOCKER | Independência da revisão | **OPEN** | Ainda não há relatório de revisão externa Gemini vinculado ao SHA completo publicado em `main`. Os reviews registrados nas PRs de fechamento são COMMENTED; receipts Codex anteriores também são COMMENTED e vinculados a commits anteriores. A auto-revisão do autor não satisfaz o requisito. Não é exigida revisão humana; o revisor externo padrão é o Gemini. |
 | R4-002 | P1 | Governança documental | **CORRIGIDO NESTA PR** | O topo do backlog e a seção final de progresso ainda diziam R3 IN PROGRESS e descreviam W05/W08/W09 como não medidos, apesar do closeout e CI #46217265563. A documentação histórica foi preservada, mas explicitamente marcada como supersedida; os status atuais foram sincronizados. |
 | R4-003 | P1 | W05 / watermark | **OPEN — ESCOPO PARCIAL EXPLÍCITO** | A matriz R2→P-A→P-D contém linhas PARTIAL, ABSENT e NOT COMPARABLE. O benchmark cobre somente basic `close_watermark`; não cobre a arbitragem completa de cancelamentos, todo contexto de participantes, `claim_next()` sem watermark ou `schedule_microstep`. O closeout não pode ser interpretado como equivalência integral W05. |
 | R4-004 | P1 | W08 / TransactionBook | **PASS COM LIMITES** | R1 §7 define identidade estável e geração no descritor; retry com mesmo ID e descritor divergente é InvalidInput. Não há base normativa para tratar geração de transação como mecanismo de substituição de deadline. A decisão de não inventar capacidade/eviction do TransactionBook está documentada. A ponte de recursos é fixture-supplied, um transaction/reservation, e não é integração causal end-to-end com barramento SMS. |
@@ -37,13 +37,13 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
 | R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
-| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **PARCIALMENTE CORRIGIDO — RESÍDUO S10 OPEN; REVISÃO INDEPENDENTE PENDENTE** | PR #1303 corrigiu invariantes cruzadas de `TxState` e ledgers (WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED) no protótipo descartável. A reprodução posterior S10, registrada na PR #1306 e CI #46282428349 (417/417 R3 Linux/Windows), demonstrou uma insuficiência residual: `_validate_book()` não rejeita ledger fora da sequência obrigatória; `recover()` não valida o livro antes de FAILED → IN_PROGRESS; `reach_next_marker()` pode reduzir `progress_common`. P-D, P-E e recovery direto aceitam o estado inválido. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. R4-011 permanece P1/OPEN até disposição formal, correção autorizada e revisão independente. Nenhuma evidência de hardware SMS é alegada. |
+| R4-011 | P1 | W09 / validação de invariantes do TransactionBook | **PARCIALMENTE CORRIGIDO — RESÍDUO S10 OPEN; REVISÃO GEMINI PENDENTE** | PR #1303 corrigiu invariantes cruzadas de `TxState` e ledgers (WAITING, READY, FAILED, COMPLETED, CREATED e CANCELLED) no protótipo descartável. A reprodução posterior S10, registrada na PR #1306 e CI #46282428349 (417/417 R3 Linux/Windows), demonstrou uma insuficiência residual: `_validate_book()` não rejeita ledger fora da sequência obrigatória; `recover()` não valida o livro antes de FAILED → IN_PROGRESS; `reach_next_marker()` pode reduzir `progress_common`. P-D, P-E e recovery direto aceitam o estado inválido. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. R4-011 permanece P1/OPEN até disposição formal, correção autorizada e revisão externa Gemini. Nenhuma evidência de hardware SMS é alegada. |
 
 ### 2.1 R4-001 — bloqueio formal
 
-A consulta aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e #1298 não encontrou estado `APPROVED`. Há reviews `COMMENTED` do autor e receipts automatizados Codex em commits anteriores. O backlog FUP-06 já registra que a revisão independente não foi concluída por limite de uso.
+A consulta histórica aos reviews das PRs #1291, #1292, #1293, #1294, #1296, #1297, #1289 e #1298 não encontrou estado `APPROVED`; há reviews `COMMENTED` do autor e receipts automatizados Codex em commits anteriores. Esses registros não constituem a revisão externa Gemini agora definida como padrão. Não há requisito de review humano nem de Codex.
 
-**Ação necessária:** solicitar revisão independente do pacote e do HEAD exato desta PR. Se o serviço Codex continuar indisponível, o estado permanece BLOCKED até revisão humana independente. Não converter comentário técnico do autor em aprovação.
+**Ação necessária:** integrar o pacote documental/código pertinente em `main` após CI e auto-revisão; gerar ZIP completo a partir do SHA publicado; enviar ao Gemini com escopo e critérios; registrar o relatório e analisar cada achado. Outras IAs podem complementar se houver créditos/tokens. R4-001 permanece BLOCKER até a revisão externa ser recebida e seus achados terem disposição documentada. Não exigir revisão humana e não converter parecer de IA automaticamente em aprovação do gate.
 
 ### 2.2 R4-002 — consistência documental
 
@@ -67,7 +67,7 @@ A atualização não fecha FUP-01..FUP-05 por declaração: cada limitação per
 1. Manter R2 imutável e preservar o comportamento atual de cancelamento após COMMIT enquanto a decisão estiver aberta.
 2. Obter decisão normativa explícita: COMMIT é irreversível por definição no contrato de operação, tornando `irreversible=false` contraditório; ou existem commits reversíveis e o contrato precisa definir o efeito de cancelamento sem rollback.
 3. Depois da decisão, alinhar validação e testes de R3 sem inventar semântica de hardware.
-4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão/revisão independente.
+4. Manter o caso `COMMIT + irreversible=false` como teste discriminante e registrar a decisão e vinculá-la ao relatório Gemini quando a revisão externa for realizada.
 
 
 ### 2.5 R4-011 — insuficiência residual S10 (2026-11-29)
@@ -150,7 +150,7 @@ Interpretação proibida:
 ## 5. Critérios de saída R4
 
 R4 só pode ser aprovado quando:
-1. Uma revisão independente formal for registrada no SHA exato do pacote.
+1. Uma revisão externa Gemini for registrada no SHA exato do pacote.
 2. Findings BLOCKER/P1 forem corrigidos ou tiverem aceitação explícita e rastreável do responsável, sem reclassificar UNKNOWN como PASS.
 3. As matrizes W05/W08/W09 continuarem distinguindo cobertura direta, parcial, ausente e não comparável.
 4. O oráculo R2 permanecer imutável e independente.
@@ -166,9 +166,9 @@ R4 só pode ser aprovado quando:
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
 - R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
 - R4-011 teve correção parcial de invariantes cruzadas no protótipo descartável R3 (PR #1303), mas a reprodução posterior S10 demonstrou insuficiência residual P1/OPEN em ledger ordering, recovery e monotonicidade do progresso; ver `R4_011_S10_RESIDUAL_AUDIT.md`. A correção residual não está autorizada até disposição formal de R4.
-- R4-001 continua BLOCKER até revisão independente formal.
+- R4-001 continua BLOCKER até revisão externa Gemini do SHA exato publicado em `main` e disposição documentada dos achados.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
 - Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
 
-**Próxima ação:** revisão independente desta PR. Após o parecer, corrigir os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
+**Próxima ação:** integrar o pacote pertinente em `main` após CI e auto-revisão; gerar ZIP completo do SHA publicado; solicitar revisão Gemini; dispor os findings e emitir o closeout R4 somente se todos os critérios forem satisfeitos.
