@@ -21,7 +21,7 @@ Invariantes:
 - Main SHA: `e25c29727acf14fab4ffefa55fd18f8eb6140c23`.
 - R4-011/S10: issue #1311; caracterização histórica em PR #1306, SHA `e92ee69def4177e5f9e5786c9d5a539227883948`, CI #46282428349 SUCCESS.
 - R4-010: análise semântica em PR #1308; teste discriminante COMMIT false/true em PR #1313, SHA `ca08ae3cec538a87d3a90d3fcdebaf20783e5106`, CI #46281476530 SUCCESS.
-- Gemini: parecer consultivo; não substitui revisão formal no SHA exato nem evidência de execução.
+- Gemini: revisor técnico externo padrão quando a revisão for solicitada. Deve receber ZIP completo gerado a partir do SHA exato publicado em `main`; o relatório deve identificar esse SHA e o escopo analisado. O parecer não substitui CI, testes ou evidência de execução, nem aprova automaticamente o gate. Outras IAs podem complementar se houver créditos/tokens.
 - Arquivos de referência: R1 `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`; R2 `SUN-V2/verification/r2_reference/transaction_reference.py`; protótipo `SUN-V2/benchmarks/r3/r3_transaction_core.py`; testes R3 e caminhos P-D/P-E de snapshot.
 
 ## 3. Workstream R4-010 — semântica de COMMIT e irreversibilidade
@@ -33,7 +33,7 @@ Invariantes:
 4. R2 e R3 aceitam `COMMIT + irreversible=False`; após aplicar qualquer COMMIT, `cancel()` retorna `LateInput`. O comportamento é observado, mas sua correspondência normativa precisa ser deliberada.
 
 ### Decisão necessária antes de editar código
-A revisão independente deve escolher explicitamente uma alternativa ou propor uma terceira:
+A revisão externa Gemini deve analisar e recomendar explicitamente uma alternativa ou propor uma terceira:
 
 - **Alternativa A (recomendada para deliberação, ainda INFERENCE):** todo marcador COMMIT representa aplicação efetiva de um efeito não cancelável. O descritor deve rejeitar `COMMIT + irreversible=False` ou tornar a propriedade derivada/não configurável. Após qualquer COMMIT aplicado, cancelamento retorna `LateInput`. A flag permanece relevante para SAMPLE quando o contrato da operação classificar a amostragem como irreversível.
 - **Alternativa B:** COMMIT pode representar efeito aplicado mas cancelável. Nesse caso, o contrato deve definir precisamente o significado de cancelamento após esse COMMIT, preservação do efeito já aplicado, tratamento dos marcadores pendentes e ausência de rollback. A flag deve governar o comportamento de forma coerente.
@@ -84,7 +84,7 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 
 | Fase | Entrega | Gate de saída |
 |---|---|---|
-| P0 | Congelar baseline, inventariar testes e obter revisão independente | SHA e evidências fixados |
+| P0 | Congelar baseline, inventariar testes e preparar revisão externa Gemini | SHA e evidências fixados |
 | P1 | Disposição formal de R4-010 e R4-011 | Alternativas e invariantes aprovadas/rejeitadas com justificativa |
 | P2 | Implementação isolada em branch R3 descartável | Sem R1/R2/prod alterados |
 | P3 | Testes unitários/adversariais, P-D/P-E, S8/S9/S10 | Todos os casos aplicáveis PASS; nenhum SKIPPED contado como PASS |
@@ -103,12 +103,12 @@ R2 não será alterado para “concordar” com R3. Se o contrato aprovado não 
 - [ ] P-D/P-E, S8/S9/S10 e testes de regressão passam em Linux e Windows.
 - [ ] R2 permanece byte-a-byte intocado.
 - [ ] Nenhum código de produção foi introduzido.
-- [ ] Revisor independente inspecionou o SHA exato e registrou decisão.
+- [ ] Gemini inspecionou o ZIP correspondente ao SHA exato publicado em `main`; relatório e disposição de achados foram registrados.
 - [ ] R4 só muda de estado por aprovação formal; R5 não é promovido implicitamente.
 
 ## 7. Riscos e bloqueios
 
-- **R4-001:** continua BLOCKER enquanto não existir revisão independente formal vinculada ao SHA exato.
+- **R4-001:** continua BLOCKER enquanto não existir revisão técnica externa Gemini vinculada ao SHA exato.
 - **R4-010:** não implementar A apenas porque R2/R3 já se comportam assim; a semântica deve ser aprovada.
 - **R4-011:** não generalizar prefixo total de ledger para marcadores simultâneos sem causalidade declarada.
 - **Snapshots:** P-D e P-E devem rejeitar antes de publicar estado restaurado; validar atomicidade de cada fronteira.
