@@ -1,30 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
-<rect width="1440" height="900" fill="#F4F6FA"/>
-<rect x="0" y="0" width="1440" height="64" fill="#FFFFFF"/>
-<path d="M0 63.5H1440" stroke="#DCE2EB"/>
-<rect x="24" y="16" width="32" height="32" rx="9" fill="#2457D6"/>
-<path d="M32 39V25h4l4 7 4-7h4v14" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="68" y="37" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#182230">SUN</text>
-<text x="124" y="37" font-family="Arial,sans-serif" font-size="12" fill="#586579">Strife Uranus Neptune</text>
-<rect x="1184" y="16" width="112" height="32" rx="8" fill="#EEF1F6"/><text x="1200" y="37" font-family="Arial,sans-serif" font-size="12" fill="#586579">SMS · USA</text>
-<circle cx="1322" cy="32" r="5" fill="#D69E36"/><text x="1336" y="37" font-family="Arial,sans-serif" font-size="12" fill="#586579">Sem ROM</text>
-<rect x="0" y="64" width="232" height="836" fill="#FFFFFF"/><path d="M231.5 64V900" stroke="#DCE2EB"/>
-<text x="24" y="103" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.2" fill="#8792A3">EMULAÇÃO</text>
-<rect x="12" y="118" width="208" height="42" rx="8" fill="#E8EEFC"/><rect x="24" y="131" width="16" height="16" rx="3" fill="#2457D6"/><text x="52" y="145" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#2457D6">Biblioteca</text>
-<rect x="24" y="174" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="187" font-family="Arial,sans-serif" font-size="14" fill="#586579">Firmware / BIOS</text><rect x="24" y="220" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="233" font-family="Arial,sans-serif" font-size="14" fill="#586579">Áudio</text><rect x="24" y="266" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="279" font-family="Arial,sans-serif" font-size="14" fill="#586579">Vídeo</text><rect x="24" y="312" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="325" font-family="Arial,sans-serif" font-size="14" fill="#586579">Controles</text><rect x="24" y="358" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="371" font-family="Arial,sans-serif" font-size="14" fill="#586579">Save States</text><rect x="24" y="404" width="16" height="16" rx="4" fill="#EEF1F6"/><text x="52" y="417" font-family="Arial,sans-serif" font-size="14" fill="#586579">Debugger</text>
-<path d="M24 482H208" stroke="#DCE2EB"/><text x="24" y="510" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.2" fill="#8792A3">SESSÃO</text>
-<rect x="24" y="528" width="184" height="38" rx="8" fill="#2457D6"/><text x="116" y="552" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Carregar ROM</text>
-<text x="24" y="592" font-family="Arial,sans-serif" font-size="12" fill="#8792A3">Nenhuma sessão ativa</text>
-<text x="264" y="108" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#182230">Biblioteca de jogos</text>
-<text x="264" y="134" font-family="Arial,sans-serif" font-size="13" fill="#586579">Gerencie e carregue suas ROMs locais</text>
-<rect x="264" y="158" width="760" height="42" rx="8" fill="#FFFFFF" stroke="#DCE2EB"/><circle cx="284" cy="179" r="6" fill="none" stroke="#8792A3" stroke-width="1.5"/><path d="M288 183l5 5" stroke="#8792A3" stroke-width="1.5"/><text x="304" y="184" font-family="Arial,sans-serif" font-size="13" fill="#8792A3">Buscar por título, código ou arquivo...</text>
-<rect x="1038" y="158" width="126" height="42" rx="8" fill="#FFFFFF" stroke="#DCE2EB"/><text x="1056" y="184" font-family="Arial,sans-serif" font-size="12" fill="#586579">Sistema: SMS ▾</text>
-<rect x="1178" y="158" width="238" height="42" rx="8" fill="#2457D6"/><text x="1297" y="184" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">+ Adicionar diretório</text>
-<rect x="264" y="220" width="1152" height="580" rx="12" fill="#FFFFFF" stroke="#DCE2EB"/>
-<rect x="286" y="244" width="1108" height="44" rx="8" fill="#F4F6FA"/><text x="308" y="271" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#586579">TÍTULO</text><text x="820" y="271" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#586579">REGIÃO</text><text x="956" y="271" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#586579">VALIDAÇÃO</text><text x="1198" y="271" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#586579">AÇÃO</text>
-<rect x="286" y="302" width="1108" height="62" rx="6" fill="#FFFFFF"/><rect x="302" y="314" width="38" height="38" rx="6" fill="#EEF1F6"/><path d="M313 325h16v16h-16z" fill="none" stroke="#8792A3"/><text x="354" y="328" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#182230">ROM local — exemplo visual</text><text x="354" y="347" font-family="Arial,sans-serif" font-size="11" fill="#8792A3">.sms · metadados ainda não consultados</text><text x="820" y="338" font-family="Arial,sans-serif" font-size="12" fill="#586579">—</text><text x="956" y="338" font-family="Arial,sans-serif" font-size="12" fill="#8792A3">Não verificado</text><rect x="1198" y="316" width="92" height="32" rx="7" fill="#EEF1F6"/><text x="1244" y="337" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#586579">Detalhes</text>
-<path d="M286 374H1394" stroke="#EEF1F6"/>
-<rect x="286" y="392" width="1108" height="62" rx="6" fill="#FFFFFF"/><rect x="302" y="404" width="38" height="38" rx="6" fill="#EEF1F6"/><path d="M313 415h16v16h-16z" fill="none" stroke="#8792A3"/><text x="354" y="418" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#182230">Nenhuma ROM indexada</text><text x="354" y="437" font-family="Arial,sans-serif" font-size="11" fill="#8792A3">Adicione uma pasta para iniciar sua biblioteca</text>
-<text x="264" y="842" font-family="Arial,sans-serif" font-size="11" fill="#8792A3">WIRE­FRAME — estados e conteúdo reais serão fornecidos pelos serviços V2</text>
-<text x="1388" y="842" text-anchor="end" font-family="Arial,sans-serif" font-size="11" fill="#8792A3">UI-01 · LIGHT</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+<rect width="1280" height="800" fill="#F7F8FA"/>
+<rect width="1280" height="56" fill="#FFFFFF"/><path d="M0 55.5H1280" stroke="#D9DEE7"/>
+<text x="28" y="36" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#17202D">SUN</text><text x="94" y="35" font-family="Arial,sans-serif" font-size="13" fill="#657184">Master System</text>
+<text x="28" y="104" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#17202D">Biblioteca</text>
+<text x="28" y="130" font-family="Arial,sans-serif" font-size="13" fill="#657184">Jogos encontrados nas pastas locais</text>
+<rect x="28" y="154" width="850" height="42" rx="6" fill="#FFFFFF" stroke="#CBD2DD"/><text x="44" y="180" font-family="Arial,sans-serif" font-size="13" fill="#8792A1">Buscar jogo pelo nome...</text>
+<rect x="894" y="154" width="160" height="42" rx="6" fill="#FFFFFF" stroke="#CBD2DD"/><text x="914" y="180" font-family="Arial,sans-serif" font-size="13" fill="#344054">Adicionar pasta</text>
+<rect x="1070" y="154" width="182" height="42" rx="6" fill="#2457D6"/><text x="1161" y="180" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Atualizar lista</text>
+<rect x="28" y="218" width="1224" height="526" rx="6" fill="#FFFFFF" stroke="#D9DEE7"/>
+<rect x="29" y="219" width="1222" height="42" fill="#F0F2F5"/><text x="48" y="245" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#596579">NOME DO JOGO</text>
+<path d="M29 261H1251" stroke="#E5E8ED"/>
+<g font-family="Arial,sans-serif" font-size="14" fill="#202A38">
+<text x="48" y="294">Alex Kidd in Miracle World</text><path d="M29 312H1251" stroke="#EEF0F3"/>
+<text x="48" y="345">After Burner</text><path d="M29 363H1251" stroke="#EEF0F3"/>
+<text x="48" y="396">Phantasy Star</text><path d="M29 414H1251" stroke="#EEF0F3"/>
+<text x="48" y="447">Sonic the Hedgehog</text><path d="M29 465H1251" stroke="#EEF0F3"/>
+<text x="48" y="498">Wonder Boy III: The Dragon's Trap</text><path d="M29 516H1251" stroke="#EEF0F3"/>
+</g>
+<text x="28" y="776" font-family="Arial,sans-serif" font-size="11" fill="#8792A1">WIREFRAME ESTÁTICO · NOMES ILUSTRATIVOS, NÃO SÃO DADOS DE ROM</text>
+<text x="1252" y="776" text-anchor="end" font-family="Arial,sans-serif" font-size="11" fill="#8792A1">BIBLIOTECA · LIGHT</text>
 </svg>
