@@ -57,6 +57,19 @@ A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, inp
 
 Estruturas de referência, quando aplicáveis, incluem `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output`. A estrutura real do repositório prevalece; não criar crates duplicados.
 
+### Sobre, licenças, documentação e atualização opcional
+
+A GUI V2 deverá incluir uma tela Sobre funcional e completa, conforme [ABOUT_AND_UPDATER_SPEC.md](docs/architecture/ABOUT_AND_UPDATER_SPEC.md) e [GUI_SCREEN_SPEC.md](docs/architecture/GUI_SCREEN_SPEC.md).
+
+- Identificar versão/build/commit, plataforma e capabilities realmente compiladas, sem inventar metadados ausentes.
+- Exibir offline o texto integral da licença do SUN incluída no pacote. O LICENSE raiz atualmente consultado é MIT, com aviso “Copyright (c) 2026 Sega Emulator contributors”; não presumir que isso licencia ROMs, BIOS, firmware, marcas, assets ou dependências de terceiros.
+- Empacotar inventário e avisos das licenças de terceiros para dependências efetivamente incluídas no build.
+- Expor links nomeados para repositório, README, documentação V2, instruções, roadmap, changelog, releases e suporte. Manuais só podem aparecer como disponíveis quando publicados e versionados; manual do usuário deverá existir antes do primeiro release público V2.
+- Atualização GitHub é opcional, com verificação manual e automática desativada por padrão. Usar exclusivamente GitHub Releases oficiais, selecionar asset por SO/arquitetura, verificar integridade e autenticidade conforme política de release, pedir confirmação antes de instalar, preservar dados e oferecer rollback.
+- Não baixar executáveis de branches/commits/Actions artifacts, não executar scripts remotos e não instalar silenciosamente. Não transmitir ROMs, BIOS, caminhos, nomes de jogos, saves ou telemetria pessoal.
+- Falha de rede/updater não pode bloquear GUI, CLI ou gameplay. O updater pertence ao host/distribuição e nunca controla tempo virtual.
+- Antes de R5: somente especificação e pesquisa. Implementação de updater/instalador/serviços de produção depende da aprovação R5.
+
 ## 3. Gates obrigatórios do SUN V2
 
 A ordem abaixo é mandatória. Não pular gates, antecipar protótipos nem declarar aprovação por compilação.
