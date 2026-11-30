@@ -240,6 +240,13 @@ def _validate_book(book: object) -> str | None:
             or len(set(applied_ids)) != len(applied_ids)
             or any(type(item[0]) is not str or not _exact(item[1])
                    for item in tx.applied_irreversibility_boundaries)
+            or any(
+                current[1] < previous[1]
+                for previous, current in zip(
+                    tx.applied_irreversibility_boundaries,
+                    tx.applied_irreversibility_boundaries[1:],
+                )
+            )
             or any(identity not in boundary_by_id for identity in applied_ids)
             or any(
                 boundary_by_id[identity].effect_marker_identity not in completed
