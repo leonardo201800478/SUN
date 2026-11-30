@@ -331,17 +331,42 @@ def _validate_book(book: object) -> str | None:
     return None
 
 
+def _validate_transaction(tx: object) -> str | None:
+    """Validate one target transaction without inspecting unrelated siblings."""
+    if not isinstance(tx, Transaction):
+        return "invalid transaction record"
+    return _validate_book(TransactionBook((tx,)))
+
+
 def _find(book: TransactionBook, identity: str) -> Transaction | None:
-    """Find a transaction by stable request identity."""
-    return next((tx for tx in book.transactions if tx.spec.identity == identity), None)
+    """Find a structurally addressable target without dereferencing invalid siblings."""
+    if not isinstance(book, TransactionBook) or type(book.transactions) is not tuple:
+        return None
+    for tx in book.transactions:
+        if not isinstance(tx, Transaction) or not isinstance(tx.spec, TxSpec):
+            continue
+        if type(tx.spec.identity) is str and tx.spec.identity == identity:
+            return tx
+    return None
 
 
 def _store(book: TransactionBook, updated: Transaction) -> TransactionBook:
-    """Replace exactly one record while preserving the remaining ledger."""
-    return TransactionBook(tuple(
-        updated if tx.spec.identity == updated.spec.identity else tx
-        for tx in book.transactions
-    ))
+    """Replace only the first addressable target and preserve every sibling verbatim."""
+    records = []
+    replaced = False
+    for tx in book.transactions:
+        if (
+            not replaced
+            and isinstance(tx, Transaction)
+            and isinstance(tx.spec, TxSpec)
+            and type(tx.spec.identity) is str
+            and tx.spec.identity == updated.spec.identity
+        ):
+            records.append(updated)
+            replaced = True
+        else:
+            records.append(tx)
+    return TransactionBook(tuple(records))
 
 
 def _result(code, book, tx=None, value=None, detail="") -> TxResult:
@@ -379,6 +404,12 @@ def start(book: TransactionBook, identity: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is TxState.IN_PROGRESS:
         return _result(TxCode.OK, book, tx)
     if tx.state is not TxState.CREATED:
@@ -393,6 +424,12 @@ def enter_waiting(book: TransactionBook, identity: str, source: str) -> TxResult
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if source not in ("external", "fixture", "dependency"):
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid wait source")
     if tx.state is not TxState.IN_PROGRESS:
@@ -407,6 +444,12 @@ def release_waiting(book: TransactionBook, identity: str, source: str) -> TxResu
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is not TxState.WAITING or tx.wait_source != source:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="wait source/state mismatch")
     updated = replace(tx, state=TxState.IN_PROGRESS, wait_source=None)
@@ -450,6 +493,12 @@ def sample_marker(book: TransactionBook, identity: str, marker_id: str, sampled_
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     prior = next((value for key, value in tx.sampled if key == marker_id), None)
     if prior is not None:
         return _result(TxCode.OK, book, tx, prior)
@@ -471,6 +520,12 @@ def commit_effect(book: TransactionBook, identity: str, marker_id: str) -> TxRes
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if marker_id in tx.committed:
         return _result(TxCode.OK, book, tx)
     marker = next((item for item in tx.spec.markers if item.identity == marker_id), None)
@@ -534,6 +589,12 @@ def consume_base_time(book: TransactionBook, identity: str, amount: Fraction) ->
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if not _exact(amount) or amount < 0:
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid base duration")
     if tx.state is not TxState.IN_PROGRESS:
@@ -550,6 +611,12 @@ def consume_tw(book: TransactionBook, identity: str, *, automatic: bool) -> TxRe
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if type(automatic) is not bool:
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid TW source")
     if tx.state is not TxState.IN_PROGRESS:
@@ -571,6 +638,12 @@ def complete(book: TransactionBook, identity: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if tx.state is not TxState.IN_PROGRESS:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="completion requires InProgress")
     all_markers = {marker.identity for marker in tx.spec.markers}
@@ -591,7 +664,7 @@ def cancel(book: TransactionBook, identity: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
-    invalid = _validate_book(TransactionBook((tx,)))
+    invalid = _validate_transaction(tx)
     if invalid is not None:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail=f"invalid transaction record: {invalid}")
     if tx.applied_irreversibility_boundaries:
@@ -610,6 +683,12 @@ def fail(book: TransactionBook, identity: str, error: str) -> TxResult:
     tx = _find(book, identity)
     if tx is None:
         return _result(TxCode.INVALID_INPUT, book, detail="unknown transaction")
+    invalid = _validate_transaction(tx)
+    if invalid is not None:
+        return _result(
+            TxCode.INVARIANT_VIOLATION, book, tx,
+            detail=f"invalid target transaction: {invalid}",
+        )
     if type(error) is not str or not error.strip():
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid failure")
     if tx.state in (TxState.COMPLETED, TxState.CANCELLED, TxState.FAILED):
