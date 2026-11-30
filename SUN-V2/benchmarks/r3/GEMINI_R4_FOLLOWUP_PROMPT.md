@@ -11,7 +11,7 @@
 - **ZIP exato:** https://github.com/leonardo201800478/SUN/archive/0faab7daa632ca635f7ac0dbc0f25142e078724d.zip
 - Base `main` verificada: `54b67c642d60f1b4896be5f2040dc38affb5ab97`
 - Comparação: 131 commits ahead / 0 behind.
-- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46419529273 — IN PROGRESS; re-check the final run and artifacts before using this prompt.
+- CI do SHA exato: https://github.com/leonardo201800478/SUN/actions/runs/46419529273 — SUCCESS; R3 490/490 Linux/Windows, R2 256/256 Linux/Windows, corpora equivalentes e artefatos R4 com expected_sha=head_sha.
 
 **Primeiro passo obrigatório:** confirme que o ZIP contém exatamente o SHA acima. Se não conseguir confirmar, declare BLOCKED e não substitua o alvo por outro commit. Informe o modelo/versão Gemini e a data da revisão, se disponíveis.
 
