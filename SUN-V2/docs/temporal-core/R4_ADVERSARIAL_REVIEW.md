@@ -2,7 +2,7 @@
 
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
 - **Estado:** **IN PROGRESS — NOT APPROVED**
-- **Resultado desta rodada:** revisão adversarial preliminar concluída; revisão externa Gemini no SHA publicado em main pendente
+- **Resultado desta rodada:** relatório Gemini recebido para o SHA histórico `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; triagem concluída. Revisão externa de acompanhamento do candidato consolidado `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` pendente.
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
 - **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
 - **CI de validação:** #11490 — SUCCESS (R3 410/410 Linux e Windows; R2 independente e R2 Python Windows SUCCESS; corpora Linux/Windows byte-idênticos)
@@ -27,7 +27,7 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 
 | ID | Severidade | Área | Estado | Conclusão adversarial |
 |---|---|---|---|---|
-| R4-001 | P1 | Independência da revisão | **REPORT RECEIVED — DISPOSITION / OWNER ACCEPTANCE PENDING** | Relatório Gemini recebido para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; a triagem dos sete achados está no addendum 8. A revisão do candidato #1353 reconciliado no SHA final e a aceitação das disposições ainda estão pendentes. |
+| R4-001 | P1 | Independência da revisão | **REPORT RECEIVED — FOLLOW-UP REVIEW / GATE ACCEPTANCE PENDING** | Relatório Gemini recebido e triado para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`. O candidato #1353 foi atualizado para HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`, com CI #46404293661 SUCCESS; falta revisão Gemini de acompanhamento desse SHA e aceitação formal do gate. |
 | R4-002 | P1 | Governança documental | **CORRIGIDO NESTA PR** | O topo do backlog e a seção final de progresso ainda diziam R3 IN PROGRESS e descreviam W05/W08/W09 como não medidos, apesar do closeout e CI #46217265563. A documentação histórica foi preservada, mas explicitamente marcada como supersedida; os status atuais foram sincronizados. |
 | R4-003 | P1 | W05 / watermark | **OPEN — ESCOPO PARCIAL EXPLÍCITO** | A matriz R2→P-A→P-D contém linhas PARTIAL, ABSENT e NOT COMPARABLE. O benchmark cobre somente basic `close_watermark`; não cobre a arbitragem completa de cancelamentos, todo contexto de participantes, `claim_next()` sem watermark ou `schedule_microstep`. O closeout não pode ser interpretado como equivalência integral W05. |
 | R4-004 | P1 | W08 / TransactionBook | **PASS COM LIMITES** | R1 §7 define identidade estável e geração no descritor; retry com mesmo ID e descritor divergente é InvalidInput. Não há base normativa para tratar geração de transação como mecanismo de substituição de deadline. A decisão de não inventar capacidade/eviction do TransactionBook está documentada. A ponte de recursos é fixture-supplied, um transaction/reservation, e não é integração causal end-to-end com barramento SMS. |
@@ -36,8 +36,8 @@ A revisão não executou ROM, hardware SMS, VDP, Z80, PSG, runtime Rust ou frame
 | R4-007 | P1 | W06/W07 | **UNKNOWN / BLOCKED PRESERVADO** | Não foi encontrada evidência física nova para fase W06 ou relação W07 B/C. Os controles são sintéticos. Não promover a PASS, não inferir fase, precedência elétrica ou microtiming. |
 | R4-008 | P2 | Performance | **PASS PARA O ESCOPO DECLARADO** | CI #46217265563 contém 40 pontos/plataforma e 30 amostras/ponto: 18 W05 basic P-D/P-A, 18 W03/W04 P-E/P-A, 1 W08 TransactionBook, 1 ResourceLedger R3/R2 e 2 W09 candidate-local. W08 bridge/recovery não é cronometrado por não comparabilidade. CPU-time Windows é SKIPPED_COARSE_RESOLUTION. Os dados não selecionam candidato nem demonstram Rust, hardware ou 60 FPS. |
 | R4-009 | P2 | Independência do oráculo R2 | **PASS NA EVIDÊNCIA CI; REVISÃO EXTERNA PENDENTE** | CI #46217265563 executou a suíte R2 independente e os testes R3 aplicáveis com sucesso nos runners declarados. Isso não substitui revisão externa do desenho/independência do oráculo, nem permite alterar R2 durante R4. |
-| R4-010 | P1 | W08 / semântica de irreversibilidade | **OPEN — DESCRITOR AMBÍGUO / VALIDAÇÃO INCOMPLETA** | `_validate_spec()` aceita `COMMIT` com `irreversible=false`; porém `commit_effect()` e `cancel()` tratam qualquer COMMIT registrado como efeito irreversível, tanto no R2 quanto no P-A/R3. R1 §7.3 diz que o cancelamento só é permitido antes do primeiro efeito marcado como irreversível pelo contrato da operação, mas não define o campo de protótipo `TxMarker.irreversible` nem se todo COMMIT é implicitamente irreversível. O diferencial R2/R3 não detecta a ambiguidade compartilhada. Não alterar R2 nem permitir cancelamento após COMMIT sem decisão normativa explícita. |
-| R4-011 | P1 | W09 / invariantes do TransactionBook | **CORREÇÃO S10 INTEGRADA; DISPOSIÇÃO SEMÂNTICA E GEMINI PENDENTES** | A falha S10 originalmente reproduzida na PR #1306 foi corrigida no protótipo descartável pela PR #1322 (merge `666228445fd6751afb7e2c2080e896ae4de47b33`, CI #11560 SUCCESS): validação do prefixo causal, rejeição de predecessor pendente atrás do progresso, preflight em `recover()` e `reach_next_marker()`, sem mutação/regressão. A matriz posterior foi ampliada pelas PRs #1324–#1329 (S8/S9, snapshots parciais, atomicidade negativa e preflight global). R4-011 permanece P1/OPEN para disposição normativa de S8/S9 e do preflight global, além da revisão Gemini; não porque o defeito S10 original permaneça sem correção. Ver `R4_011_S10_RESIDUAL_AUDIT.md`. Evidência candidate-local não prova hardware SMS. |
+| R4-010 | P1 | W08 / semântica de irreversibilidade | **ALTERNATIVA C IMPLEMENTADA NO CANDIDATO; REVISÃO PENDENTE** | A disposição autorizada separa aplicação exactly-once de SAMPLE/COMMIT da fronteira explícita de irreversibilidade. O candidato #1353 HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` usa `IrreversibilityBoundary`, ledger separado, aplicação em instante declarado e preservação do prefixo sem rollback implícito. CI #46404293661 SUCCESS no SHA exato. R1/R2 permanecem inalterados. A revisão Gemini original foi feita no SHA anterior; revisão de acompanhamento e aceitação do gate ainda pendentes. |
+| R4-011 | P1 | W09 / invariantes do TransactionBook | **S10 CORRIGIDO; S8/S9 E PREFLIGHT DISPOSTOS E TESTADOS NO CANDIDATO; REVISÃO PENDENTE** | O candidato #1353 HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` inclui validação de prefixo causal, rejeição de predecessor pendente atrás do progresso, preflight global em `submit`/`reach_next_marker`/`recover`/`capture`/`restore`, política target-local para os demais mutadores, S8 sem resíduos READY/WAIT e S9 com diagnóstico histórico separado do lifecycle. Os testes R3 e R2 aplicáveis passaram na CI #46404293661. R4-011 permanece aberto somente para revisão independente do candidato e aceitação do gate; a evidência é candidate-local, não prova hardware SMS ou snapshot integral da máquina. |
 
 ### 2.1 R4-001 — bloqueio formal
 
@@ -165,9 +165,9 @@ R4 só pode ser aprovado quando:
 - R4-002 foi corrigido documentalmente nesta branch.
 - R4-003, R4-006 e R4-007 permanecem limitações técnicas explícitas; não há evidência para promovê-las a equivalência física ou completa.
 - R4-004/R4-005 são aceitos somente dentro do escopo abstrato documentado, sem afirmação de integração física.
-- R4-010 permanece P1 aberto: a combinação aceita `COMMIT + irreversible=false` não tem semântica normativa/operacional explicitada; R2/P-A/R3 bloqueiam após qualquer commit registrado, mas o contrato R1 §7.3 não define o alcance da flag.
-- R4-011: a falha S10 foi corrigida no protótipo descartável R3 pela PR #1322 e coberta por testes posteriores (#1324–#1329). O finding permanece P1/OPEN somente para disposição normativa dos resíduos S8/S9 e preflight global, além da revisão Gemini; ver seção 2.5 e `R4_011_S10_RESIDUAL_AUDIT.md`.
-- R4-001: relatório Gemini recebido para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; disposição final e revisão do candidato reconciliado pendentes.
+- R4-010: a alternativa C foi autorizada e implementada no candidato #1353; a aplicação de efeitos e a fronteira explícita de irreversibilidade são ledgers separados. A semântica candidate-local está testada, mas a revisão independente do SHA consolidado e a aceitação do gate ainda estão pendentes.
+- R4-011: S10 está corrigido; a disposição S8/S9/preflight foi autorizada e implementada no candidato #1353, com testes dedicados. A revisão independente e a aceitação formal do gate permanecem pendentes; ver `R4_011_S10_RESIDUAL_AUDIT.md`.
+- R4-001: relatório Gemini recebido e triado para SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; revisão de acompanhamento do candidato HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` e aceitação formal do gate pendentes.
 - Nenhum candidato foi selecionado.
 - R5 não foi iniciado nem aprovado.
 - Nenhum código de produção CHRONOS/V2 foi criado ou autorizado.
@@ -231,7 +231,7 @@ A matriz adversarial inclui alvo válido + irmão inválido, alvo inválido + ir
 
 **S10:** a falha original de ledger fora de ordem e regressão de `progress_common` foi corrigida candidate-locally pela PR #1322 e permanece coberta por regressões. Não reclassificar a reprodução histórica como defeito ainda presente no HEAD atual sem nova reprodução.
 
-**Estado:** a política foi autorizada e incorporada ao candidato #1353. R4-011 permanece P1/OPEN até revisão Gemini e aceitação formal; os testes de caracterização não decidem sozinhos a semântica normativa.
+**Estado:** a política foi autorizada e incorporada ao candidato #1353. R4-011 permanece P1/OPEN até revisão Gemini de acompanhamento do SHA `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` e aceitação formal do gate; os testes candidate-local não demonstram hardware.
 
 ### 7.4 R4-012 — canonicalização W09 e limite de snapshot
 
@@ -245,7 +245,7 @@ A correção candidate-local consolidada:
 
 **Limite de escopo deliberado:** P-D/P-E são snapshots candidate-local dos estados efetivamente modelados. Não incluem CPU/Z80, barramento, IRQ/NMI, VDP/VRAM/CRAM, PSG, YM2413 ou estado do host. A disposição do responsável aceita esse limite para R4 e proíbe expandir R3 para simular um snapshot integral da máquina SMS. Isso **não** satisfaz nem reduz R1 §7.4, §11, §16.10 ou C11 quanto ao snapshot integral; a validação end-to-end da máquina permanece para a integração posterior a R5.
 
-**Estado:** R4-012 permanece P2/OPEN até revisão externa Gemini e aceitação formal. SHA-256 é integridade do payload, não autenticação, prova de equivalência semântica ou evidência física.
+**Estado:** R4-012 permanece P2/OPEN até revisão externa Gemini do candidato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` e aceitação formal do gate. SHA-256 é integridade do payload, não autenticação, prova de equivalência semântica ou evidência física.
 
 ### 7.5 Findings residuais que não podem ser apagados pela consolidação
 
@@ -306,7 +306,7 @@ Essas diretrizes devem ser lidas em conjunto com `PROJECT_INSTRUCTIONS.md`, `ROA
 - **Status consultado:** o check `Rust quality and unit regression` para o SHA revisado está SUCCESS. O pacote ZIP não contém logs detalhados; portanto, o status do check não substitui a inspeção dos logs nem comprova jobs não representados nesse status.
 - **Veredito externo:** CONDICIONADO / NÃO APROVADO INCONDICIONALMENTE. Esse veredito é preservado. A triagem abaixo não aprova R4 nem R5.
 
-A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, mas esse código não fazia parte do SHA revisado pelo Gemini e não está em `main`. Na consulta atual, a PR #1353 permanece Draft, com CI SUCCESS no seu próprio HEAD, porém divergente da base atual (126 commits à frente e 3 atrás). Seu resultado de CI não é transferido para `main`; a branch precisa ser reconciliada e revalidada antes de qualquer decisão de integração.
+A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável HEAD `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`. O SHA histórico `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` foi substituído por esse HEAD. A comparação exata com `main` (`54b67c642d60f1b4896be5f2040dc38affb5ab97`) confirma 127 commits à frente e 0 atrás; não há atraso de base a reconciliar. A PR #1353 permanece Draft/não mesclada. CI #46404293661 SUCCESS está vinculada ao HEAD 74b8a5a; nenhum resultado é transferido para outro SHA ou para `main`.
 
 ### 8.2 Disposição técnica dos sete achados
 
@@ -322,16 +322,16 @@ A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável `a00ef
 
 ### 8.3 Itens UNKNOWN e verificação adicional
 
-- **CI do SHA auditado:** o check combinado consultado no GitHub reporta `Rust quality and unit regression: success`. Os logs detalhados não estavam no ZIP e a consulta disponível não retornou runs PR-triggered para esse SHA; portanto, não declarar que todos os jobs possíveis foram executados ou que o relatório de CI foi integralmente reconstituído.
+- **CI do SHA histórico auditado:** a consulta do check combinado no GitHub reportou `Rust quality and unit regression: success`. A execução detalhada disponível anteriormente foi vinculada ao SHA `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; isso valida somente os jobs efetivamente presentes naquele run, não todos os jobs possíveis, hardware, concorrência real ou produção CHRONOS.
 - **Concorrência real multi-thread:** permanece UNKNOWN para o runtime CHRONOS, que ainda não existe como implementação de produção. Os protótipos Python são single-threaded. A segurança de memória, ingestão concorrente e determinismo independente do escalonamento devem ser validados na implementação Rust/host após R5.
 - **Workloads físicos multi-master:** permanecem fora da evidência atual e não são pré-requisito físico; a ausência de hardware real deve continuar explícita.
 
 ### 8.4 Efeito sobre os gates e próximos passos
 
-1. O relatório externo foi recebido e está vinculado ao SHA declarado; R4-001 deixa de estar bloqueado pela ausência de relatório, mas a disposição final dos achados e a aceitação do responsável ainda estão pendentes.
-2. R4-010 continua OPEN até que o candidato com alternativa C seja reconciliado com `main`, revalidado no SHA final e submetido a revisão externa desse SHA.
-3. R4-011 continua OPEN até a revisão do candidato reconciliado e a aceitação formal da disposição S8/S9/preflight.
-4. R4-012 continua OPEN até revisão do candidato reconciliado e aceitação formal do limite de snapshot candidate-local.
+1. O relatório externo foi recebido e triado para o SHA histórico `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; R4-001 agora depende da revisão Gemini de acompanhamento do candidato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2` e da aceitação formal do gate.
+2. R4-010 tem implementação candidate-local e CI PASS no SHA `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`; continua OPEN até revisão Gemini desse SHA e aceitação formal.
+3. R4-011 tem S10 corrigido e disposições S8/S9/preflight implementadas/testadas no candidato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`; continua OPEN até revisão independente e aceitação formal.
+4. R4-012 tem canonicalização corrigida e limite de snapshot candidate-local documentado no candidato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`; continua OPEN até revisão independente e aceitação formal.
 5. R4-003/W05 permanece PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 6. R4 permanece **IN PROGRESS — NOT APPROVED**. R5 permanece **BLOCKED**. Nenhum código de produção CHRONOS/V2 está autorizado.
 
@@ -340,3 +340,45 @@ A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável `a00ef
 ## 9. Addendum — triagem da proposta de Input, periféricos e camada Enhanced
 
 A Parte II do relatório Gemini é tratada como proposta arquitetural, não como decisão aprovada. A análise revisada e as restrições de escopo estão em [INPUT_AND_ENHANCED_ARCHITECTURE.md](../architecture/INPUT_AND_ENHANCED_ARCHITECTURE.md). Em especial, polling 1–8 kHz, `EventQueue` sem alocações, servo PI, Run-Ahead, parser `.cht` e injeção direta de H/V não são requisitos aprovados nem autorizam implementação antes de R5.
+
+
+---
+
+## 10. Addendum — atualização do candidato e validação exata (30/11/2026)
+
+Este addendum supersede os estados de candidato/CI anteriores deste documento quando divergirem do estado abaixo. Os registros históricos permanecem preservados como proveniência.
+
+### 10.1 Estado Git e CI
+
+- **PR:** [#1353 — R4: consolidate CHRONOS candidate and dispositions 010–012](https://github.com/leonardo201800478/SUN/pull/1353), Draft e não mesclada.
+- **Branch:** `r4/consolidated-candidate-20261130`.
+- **HEAD candidato atual:** `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`.
+- **Base main verificada:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`.
+- **Comparação GitHub:** 127 commits à frente, 0 atrás; o candidato está baseado na main atual. A afirmação anterior de divergência/3 commits atrás está supersedida; não há atraso de base a reconciliar.
+- **CI do SHA exato:** [run #46404293661](https://github.com/leonardo201800478/SUN/actions/runs/46404293661) — SUCCESS. Passaram: R3 descartável Linux e Windows, R2 independente Linux, R2 Python Windows, equivalência byte a byte dos corpora canônico/replayable/W05, change-impact, documentation hygiene e Rust quality/unit-regression meta-gate.
+- **SKIPPED, não PASS:** workflow validation, CPAL, YM2413, scheduler stress, WGPU POC, SDL3 input, SMS frame pacing, Rust workspace regression, Z80, PSG e VDP. Esses jobs não eram aplicáveis ao diff Python/documental e não fornecem validação de runtime/hardware.
+
+A CI confirma somente o comportamento dos testes executados no SHA 74b8a5a. Não aprova R4, não seleciona candidato temporal e não valida CHRONOS de produção, hardware SMS, concorrência multi-thread ou frame pacing.
+
+### 10.2 Disposição atual dos achados Gemini
+
+| Achado | Disposição atual | Estado remanescente |
+|---|---|---|
+| ADV-R4-01 | Mapeado para R4-010; alternativa C implementada no candidato, sem undo journal ou rollback implícito | Revisão Gemini do SHA 74b8a5a e aceitação formal |
+| ADV-R4-02 | Não reproduzido; símbolos/funções citados não existem no arquivo indicado | Fechado como finding inválido contra o alvo declarado; reabrir somente com caminho e reprodução concretos |
+| ADV-R4-03 | Risco de modo comum de especificação aceito como limitação metodológica; R2 permanece imutável | Revisão independente deve verificar invariantes diretamente derivados de R1 e registrar limites da independência |
+| ADV-R4-04 | Não reproduzido; ResourceLedger não possui vínculo transaction_id e não integra o snapshot candidate-local | Fechado como finding inválido contra o modelo declarado; futura integração exigirá contrato explícito |
+| ADV-R4-05 | Não reproduzido; expressão e ParticipantState citados não existem no arquivo indicado | Fechado como finding inválido contra o alvo declarado |
+| ADV-R4-06 | Harness Python confirmado; exportação Rust é trabalho pós-R5 | Deferido, não bloqueia R4 |
+| ADV-R4-07 | Corpus sintético confirmado; cenários MD/CD/32X fora da fase SMS | Deferido para fases futuras; não ampliar R3 nesta etapa |
+
+### 10.3 Pendências reais de R4
+
+1. **R4-001:** obter revisão Gemini de acompanhamento do SHA exato `74b8a5a05628aa5aff5cdc2e824d06c61b5967e2`, com ZIP correspondente, inventário de arquivos, findings, severidade, reprodução e classificação PASS/FAIL/BLOCKED/NOT RUN. O relatório anterior do SHA 2fbfdb não revisa a alternativa C nem o candidato atual.
+2. **R4-010/011/012:** implementação, disposições e CI do candidato estão presentes; permanecem abertos até revisão independente do HEAD exato e aceitação formal do gate.
+3. **R4-003/W05:** permanece PARTIAL; não declarar equivalência integral. As linhas PARTIAL/ABSENT/NOT COMPARABLE precisam continuar rastreadas e só podem ser fechadas por extensão de cobertura executável e CI no SHA correspondente.
+4. **R4-006/W09:** snapshots P-D/P-E são candidate-local por disposição; não são snapshot integral SMS. Não ampliar R3 para simular CPU/VDP/PSG ausentes. O contrato completo de snapshot da máquina permanece pós-R5.
+5. **R4-007/W06 e W07:** UNKNOWN/BLOCKED preservados. Não inventar fase física nem relação causal em empate sem evidência.
+6. **R4-003, R4-006 e R4-007 não são resolvidos por sucesso geral da CI:** suas limitações são de escopo/evidência, não falhas que possam ser removidas por renomear status.
+
+**Gate:** R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado antes de R5.
