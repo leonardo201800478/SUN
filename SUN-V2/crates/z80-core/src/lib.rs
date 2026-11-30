@@ -13,7 +13,13 @@ pub struct Z80Registers {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum M1Phase { T1, T2, Wait, T3, T4 }
+pub enum M1Phase {
+    T1,
+    T2,
+    Wait,
+    T3,
+    T4,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Pins {
@@ -143,20 +149,27 @@ impl Z80 {
         }
     }
 
-    pub const fn registers(&self) -> Z80Registers { self.registers }
+    pub const fn registers(&self) -> Z80Registers {
+        self.registers
+    }
 
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
             Execution::M1(_) => return Err(Z80Error::InstructionAlreadyActive),
-            Execution::InstructionBoundary { .. } => return Err(Z80Error::InstructionBoundaryPending),
+            Execution::InstructionBoundary { .. } => {
+                return Err(Z80Error::InstructionBoundaryPending);
+            }
             Execution::Fault { .. } => return Err(Z80Error::NoInstructionActive),
         }
 
         let transaction_id = self.next_transaction_id;
-        self.next_transaction_id = transaction_id.checked_add(1).ok_or(Z80Error::RequestIdExhausted)?;
-        let refresh_after_m1 = (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
+        self.next_transaction_id = transaction_id
+            .checked_add(1)
+            .ok_or(Z80Error::RequestIdExhausted)?;
+        let refresh_after_m1 =
+            (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
         self.execution = Execution::M1(M1State {
             transaction_id,
@@ -174,9 +187,13 @@ impl Z80 {
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
-            Execution::InstructionBoundary { opcode } => Ok(Z80Action::InstructionBoundary { opcode }),
+            Execution::InstructionBoundary { opcode } => {
+                Ok(Z80Action::InstructionBoundary { opcode })
+            }
             Execution::Ready => Err(Z80Error::NoInstructionActive),
-            Execution::Fault { opcode, address } => Err(Z80Error::UnsupportedOpcode { opcode, address }),
+            Execution::Fault { opcode, address } => {
+                Err(Z80Error::UnsupportedOpcode { opcode, address })
+            }
         }
     }
 
@@ -192,21 +209,36 @@ impl Z80 {
 
         match m1.phase {
             M1Phase::T1 => {
-                if input != Z80TStateInput::default() { return Err(Z80Error::UnexpectedInput); }
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
                 m1.phase = M1Phase::T2;
             }
             M1Phase::T2 | M1Phase::Wait => {
-                if input.opcode_sample.is_some() { return Err(Z80Error::UnexpectedInput); }
+                if input.opcode_sample.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
                 let wait_asserted = input.wait_asserted.ok_or(Z80Error::MissingWaitSample)?;
                 if m1.phase == M1Phase::T2 {
-                    m1.phase = if wait_asserted { M1Phase::Wait } else { M1Phase::T3 };
+                    m1.phase = if wait_asserted {
+                        M1Phase::Wait
+                    } else {
+                        M1Phase::T3
+                    };
                 } else {
-                    m1.wait_tstates = m1.wait_tstates.checked_add(1).ok_or(Z80Error::WaitCounterOverflow)?;
-                    if !wait_asserted { m1.phase = M1Phase::T3; }
+                    m1.wait_tstates = m1
+                        .wait_tstates
+                        .checked_add(1)
+                        .ok_or(Z80Error::WaitCounterOverflow)?;
+                    if !wait_asserted {
+                        m1.phase = M1Phase::T3;
+                    }
                 }
             }
             M1Phase::T3 => {
-                if input.wait_asserted.is_some() { return Err(Z80Error::UnexpectedInput); }
+                if input.wait_asserted.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
                 let sample = input.opcode_sample.ok_or(Z80Error::MissingOpcodeSample)?;
                 if sample.transaction_id != m1.transaction_id {
                     return Err(Z80Error::WrongTransactionId {
@@ -214,22 +246,32 @@ impl Z80 {
                         received: sample.transaction_id,
                     });
                 }
-                if m1.opcode.is_some() { return Err(Z80Error::UnexpectedInput); }
+                if m1.opcode.is_some() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
                 m1.opcode = Some(sample.data);
                 m1.phase = M1Phase::T4;
             }
             M1Phase::T4 => {
-                if input != Z80TStateInput::default() { return Err(Z80Error::UnexpectedInput); }
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 self.registers.pc = self.registers.pc.wrapping_add(1);
                 self.registers.r = m1.refresh_after_m1;
                 self.execution = if opcode == 0x00 {
                     Execution::InstructionBoundary { opcode }
                 } else {
-                    Execution::Fault { opcode, address: m1.address }
+                    Execution::Fault {
+                        opcode,
+                        address: m1.address,
+                    }
                 };
                 if opcode != 0x00 {
-                    return Err(Z80Error::UnsupportedOpcode { opcode, address: m1.address });
+                    return Err(Z80Error::UnsupportedOpcode {
+                        opcode,
+                        address: m1.address,
+                    });
                 }
                 return Ok(());
             }
@@ -254,22 +296,27 @@ impl Z80 {
         let execution = match self.execution {
             Execution::Ready => Z80ExecutionSnapshot::Ready,
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
-            Execution::InstructionBoundary { opcode } => Z80ExecutionSnapshot::InstructionBoundary { opcode },
+            Execution::InstructionBoundary { opcode } => {
+                Z80ExecutionSnapshot::InstructionBoundary { opcode }
+            }
             Execution::Fault { opcode, address } => Z80ExecutionSnapshot::Fault { opcode, address },
         };
-        Z80Snapshot { registers: self.registers, next_transaction_id: self.next_transaction_id, execution }
+        Z80Snapshot {
+            registers: self.registers,
+            next_transaction_id: self.next_transaction_id,
+            execution,
+        }
     }
 
     pub fn restore(snapshot: Z80Snapshot) -> Result<Self, Z80Error> {
         let execution = match snapshot.execution {
             Z80ExecutionSnapshot::Ready => Execution::Ready,
             Z80ExecutionSnapshot::M1(state) => {
-                let expected_r = (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
+                let expected_r =
+                    (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
                 let expected_refresh = u16::from_be_bytes([snapshot.registers.i, expected_r]);
                 let phase_valid = match state.phase {
-                    M1Phase::T1 | M1Phase::T2 => {
-                        state.opcode.is_none() && state.wait_tstates == 0
-                    }
+                    M1Phase::T1 | M1Phase::T2 => state.opcode.is_none() && state.wait_tstates == 0,
                     M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
                     M1Phase::T4 => state.opcode.is_some(),
                 };
@@ -309,7 +356,11 @@ fn m1_pins(m1: M1State) -> M1Pins {
     let (address, m1_n, mreq_n, rd_n, rfsh_n, wait_sample, opcode_sample) = match m1.phase {
         M1Phase::T1 => (m1.address, false, true, true, true, false, false),
         M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => (
-            m1.address, false, false, false, true,
+            m1.address,
+            false,
+            false,
+            false,
+            true,
             matches!(m1.phase, M1Phase::T2 | M1Phase::Wait),
             m1.phase == M1Phase::T3,
         ),
@@ -330,38 +381,65 @@ fn m1_pins(m1: M1State) -> M1Pins {
 
 #[cfg(test)]
 mod tests {
-    use super::{BusSample, M1Phase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Registers, Z80TStateInput};
+    use super::{
+        BusSample, M1Phase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Registers,
+        Z80TStateInput,
+    };
 
     fn wait(asserted: bool) -> Z80TStateInput {
-        Z80TStateInput { wait_asserted: Some(asserted), opcode_sample: None }
+        Z80TStateInput {
+            wait_asserted: Some(asserted),
+            opcode_sample: None,
+        }
     }
     fn opcode(transaction_id: u64, data: u8) -> Z80TStateInput {
-        Z80TStateInput { wait_asserted: None, opcode_sample: Some(BusSample { transaction_id, data }) }
+        Z80TStateInput {
+            wait_asserted: None,
+            opcode_sample: Some(BusSample {
+                transaction_id,
+                data,
+            }),
+        }
     }
 
     #[test]
     fn nop_m1_exposes_fetch_sample_refresh_and_boundary() {
-        let mut cpu = Z80::new(Z80Registers { pc: 0x1234, i: 0xAB, r: 0xFE });
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x1234,
+            i: 0xAB,
+            r: 0xFE,
+        });
         let id = cpu.begin_instruction().unwrap();
-        let Z80Action::M1(t1) = cpu.next_action().unwrap() else { panic!("expected T1"); };
+        let Z80Action::M1(t1) = cpu.next_action().unwrap() else {
+            panic!("expected T1");
+        };
         assert_eq!((t1.phase, t1.address), (M1Phase::T1, 0x1234));
         assert!(!t1.m1_n);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
-        let Z80Action::M1(t2) = cpu.next_action().unwrap() else { panic!("expected T2"); };
+        let Z80Action::M1(t2) = cpu.next_action().unwrap() else {
+            panic!("expected T2");
+        };
         assert!(t2.wait_sample);
         cpu.complete_m1_tstate(wait(false)).unwrap();
 
-        let Z80Action::M1(t3) = cpu.next_action().unwrap() else { panic!("expected T3"); };
+        let Z80Action::M1(t3) = cpu.next_action().unwrap() else {
+            panic!("expected T3");
+        };
         assert!(t3.opcode_sample);
         cpu.complete_m1_tstate(opcode(id, 0x00)).unwrap();
 
-        let Z80Action::M1(t4) = cpu.next_action().unwrap() else { panic!("expected T4"); };
+        let Z80Action::M1(t4) = cpu.next_action().unwrap() else {
+            panic!("expected T4");
+        };
         assert_eq!((t4.phase, t4.address), (M1Phase::T4, 0xABFF));
         assert!(!t4.rfsh_n && !t4.mreq_n);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
-        assert_eq!(cpu.next_action().unwrap(), Z80Action::InstructionBoundary { opcode: 0x00 });
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0x00 }
+        );
         assert_eq!((cpu.registers().pc, cpu.registers().r), (0x1235, 0xFF));
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
     }
@@ -372,11 +450,15 @@ mod tests {
         let id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(true)).unwrap();
-        let Z80Action::M1(tw) = cpu.next_action().unwrap() else { panic!("expected Tw"); };
+        let Z80Action::M1(tw) = cpu.next_action().unwrap() else {
+            panic!("expected Tw");
+        };
         assert_eq!((tw.phase, tw.transaction_id), (M1Phase::Wait, id));
         cpu.complete_m1_tstate(wait(true)).unwrap();
         cpu.complete_m1_tstate(wait(false)).unwrap();
-        let Z80Action::M1(t3) = cpu.next_action().unwrap() else { panic!("expected T3"); };
+        let Z80Action::M1(t3) = cpu.next_action().unwrap() else {
+            panic!("expected T3");
+        };
         assert_eq!((t3.transaction_id, t3.phase), (id, M1Phase::T3));
         cpu.complete_m1_tstate(opcode(id, 0x00)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
@@ -388,21 +470,31 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers::default());
         let id = cpu.begin_instruction().unwrap();
         let before = cpu.snapshot();
-        assert_eq!(cpu.complete_m1_tstate(opcode(id, 0)), Err(Z80Error::UnexpectedInput));
+        assert_eq!(
+            cpu.complete_m1_tstate(opcode(id, 0)),
+            Err(Z80Error::UnexpectedInput)
+        );
         assert_eq!(cpu.snapshot(), before);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(false)).unwrap();
         let before_t3 = cpu.snapshot();
         assert_eq!(
             cpu.complete_m1_tstate(opcode(id + 1, 0)),
-            Err(Z80Error::WrongTransactionId { expected: id, received: id + 1 })
+            Err(Z80Error::WrongTransactionId {
+                expected: id,
+                received: id + 1
+            })
         );
         assert_eq!(cpu.snapshot(), before_t3);
     }
 
     #[test]
     fn snapshot_restore_preserves_mid_wait_continuation() {
-        let mut cpu = Z80::new(Z80Registers { pc: 0x4567, i: 0x12, r: 0xFE });
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4567,
+            i: 0x12,
+            r: 0xFE,
+        });
         cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(true)).unwrap();
@@ -414,7 +506,11 @@ mod tests {
 
     #[test]
     fn restore_rejects_inconsistent_refresh_and_phase_history() {
-        let mut cpu = Z80::new(Z80Registers { pc: 0x1000, i: 0x34, r: 0x7F });
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x1000,
+            i: 0x34,
+            r: 0x7F,
+        });
         cpu.begin_instruction().unwrap();
         let mut snapshot = cpu.snapshot();
         let Z80ExecutionSnapshot::M1(mut m1) = snapshot.execution else {
@@ -445,11 +541,17 @@ mod tests {
         cpu.complete_m1_tstate(opcode(id, 0x76)).unwrap();
         assert_eq!(
             cpu.complete_m1_tstate(Z80TStateInput::default()),
-            Err(Z80Error::UnsupportedOpcode { opcode: 0x76, address: 0 })
+            Err(Z80Error::UnsupportedOpcode {
+                opcode: 0x76,
+                address: 0
+            })
         );
         assert_eq!(
             cpu.next_action(),
-            Err(Z80Error::UnsupportedOpcode { opcode: 0x76, address: 0 })
+            Err(Z80Error::UnsupportedOpcode {
+                opcode: 0x76,
+                address: 0
+            })
         );
     }
 }
