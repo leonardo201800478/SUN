@@ -203,4 +203,18 @@ A Biblioteca foi deliberadamente simplificada para uma listagem textual, sem cap
 - [Biblioteca — Light](ui-mockups/library-light.svg)
 - [Biblioteca — Dark](ui-mockups/library-dark.svg)
 
-Os nomes de jogos exibidos nos SVGs são exemplos visuais e não representam ROMs detectadas. O layout prioriza busca, adição de diretório, atualização da lista e nomes em ordem alfabética. Não há scraping, capas, miniaturas ou dependência de serviços externos. São referências estáticas, não telas executáveis. Os próximos wireframes devem seguir a mesma diretriz: foco na função, baixo custo visual e ausência de elementos decorativos.
+Os nomes de jogos exibidos nos SVGs são exemplos visuais e não representam ROMs detectadas. O layout prioriza busca, adição de diretório, atualização da lista e nomes em ordem alfabética. Não há scraping, capas, miniaturas ou dependência de serviços externos.
+
+Shell e viewport:
+- [Shell/viewport — Light](ui-mockups/shell-viewport-light.svg)
+- [Shell/viewport — Dark](ui-mockups/shell-viewport-dark.svg)
+
+Configurações de áudio:
+- [Áudio — Light](ui-mockups/audio-settings-light.svg)
+- [Áudio — Dark](ui-mockups/audio-settings-dark.svg)
+
+Configurações de vídeo:
+- [Vídeo — Light](ui-mockups/video-settings-light.svg)
+- [Vídeo — Dark](ui-mockups/video-settings-dark.svg)
+
+Os wireframes de áudio e vídeo são referências de organização, não declaração de recursos implementados. YM2413/FM, HDR e VRR aparecem explicitamente como indisponíveis/não validados. Seletores e valores são exemplos de apresentação e só poderão ser habilitados quando as capabilities e serviços reais existirem. O Shell não presume sessão ativa nem jogo carregado. Todos os SVGs são referências estáticas, não telas executáveis.
