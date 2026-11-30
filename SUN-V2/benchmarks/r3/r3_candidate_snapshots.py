@@ -129,7 +129,10 @@ def _decode_value(value):
                 or type(pair[0]) is not int or type(pair[1]) is not int
                 or pair[1] <= 0):
             raise ValueError("invalid exact rational")
-        return Fraction(pair[0], pair[1])
+        rational = Fraction(pair[0], pair[1])
+        if rational.numerator != pair[0] or rational.denominator != pair[1]:
+            raise ValueError("noncanonical exact rational")
+        return rational
     if set(value) == {"$tuple"}:
         if type(value["$tuple"]) is not list:
             raise ValueError("invalid tuple encoding")
