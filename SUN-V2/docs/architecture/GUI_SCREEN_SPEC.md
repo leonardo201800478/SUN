@@ -1,7 +1,7 @@
 # SUN V2 — especificação funcional das telas desktop
 
 **Status:** especificação inicial; não representa telas implementadas nem aprovação de arquitetura R5.  
-**Data:** 2026-12-01  
+**Data:** 2026-11-30  
 **Escopo:** experiência desktop do SUN V2 para Sega Master System (SMS), com Slint 1.18.x e WGPU 30.x/Vulkan no host Windows x64.  
 **Origem funcional:** proposta de oito telas enviada pelo responsável em 30/11/2026, revisada para conformidade com as instruções permanentes do SUN V2.
 
