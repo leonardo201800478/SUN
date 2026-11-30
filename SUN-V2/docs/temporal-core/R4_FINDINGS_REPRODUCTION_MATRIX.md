@@ -286,8 +286,8 @@ Para reduzir essa dependência, foi acrescentada a suíte `benchmarks/r3/test_r4
 
 Este addendum supersede a leitura operacional do addendum 9, que registrava o estado intermediário do SHA `a17f56645293ef20867f38876c9f476696c369a0` enquanto a CI ainda estava em execução.
 
-**Candidato validado neste registro:** `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`  
-**Base main:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`  
+**Candidato validado neste registro:** `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`
+**Base main:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`
 **PR:** #1353, Draft, não mesclada; comparação 134 ahead / 0 behind.
 
 **CI:** [#46418539143 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46418539143). Evidências vinculadas ao SHA exato:
