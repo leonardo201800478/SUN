@@ -413,6 +413,30 @@ mod tests {
     }
 
     #[test]
+    fn restore_rejects_inconsistent_refresh_and_phase_history() {
+        let mut cpu = Z80::new(Z80Registers { pc: 0x1000, i: 0x34, r: 0x7F });
+        cpu.begin_instruction().unwrap();
+        let mut snapshot = cpu.snapshot();
+        let Z80ExecutionSnapshot::M1(mut m1) = snapshot.execution else {
+            panic!("expected M1 snapshot");
+        };
+        m1.refresh_address ^= 1;
+        snapshot.execution = Z80ExecutionSnapshot::M1(m1);
+        assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+
+        let mut cpu = Z80::new(Z80Registers::default());
+        cpu.begin_instruction().unwrap();
+        let mut snapshot = cpu.snapshot();
+        let Z80ExecutionSnapshot::M1(mut m1) = snapshot.execution else {
+            panic!("expected M1 snapshot");
+        };
+        m1.phase = M1Phase::T2;
+        m1.wait_tstates = 1;
+        snapshot.execution = Z80ExecutionSnapshot::M1(m1);
+        assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+    }
+
+    #[test]
     fn unsupported_opcode_faults_explicitly_after_m1() {
         let mut cpu = Z80::new(Z80Registers::default());
         let id = cpu.begin_instruction().unwrap();
