@@ -222,7 +222,7 @@ O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidat
 | R4-008 | **PASS NO ESCOPO SINTÉTICO DECLARADO** | Benchmarks Python e limites de resolução documentados | Nenhum claim de Rust, 60 FPS ou frame pacing |
 | R4-009 | **PASS NA EVIDÊNCIA CI; REVIEW EXTERNO PENDENTE** | R2 executado independentemente e imutável; divergência de subclasses P-A/R2 registrada como OBSERVATION | Revisor verifica independência e classifica divergências |
 | R4-010 | **IMPLEMENTAÇÃO CANDIDATE-LOCAL; CI CONSOLIDADA PENDENTE** | Alternativa C autorizada; fronteira explícita separada do efeito; testes de ordem, retry, failure/recovery, ledger e snapshots | CI #1353 + review formal |
-| R4-011 | **IMPLEMENTAÇÃO CANDIDATE-LOCAL; CI CONSOLIDADA PENDENTE** | S8/S9/preflight dispostos; 10 mutadores target-local; irmãos inválidos preservados; S10 corrigido historicamente e coberto | CI #1353 + review formal |
+| R4-011 | **IMPLEMENTAÇÃO CANDIDATE-LOCAL; CI CONSOLIDADA PENDENTE** | S8/S9/preflight dispostos; 11 mutadores target-local (10 originais + apply_irreversibility_boundary); irmãos inválidos preservados; S10 corrigido historicamente e coberto | CI #1353 + review formal |
 | R4-012 | **DISPOSIÇÃO DE ESCOPO + CORREÇÃO CANDIDATE-LOCAL; CI PENDENTE** | Canonicalização W09, restore semântico e limite candidate-local documentados | CI #1353 + review formal |
 | R4-GOV-001 | **CORRIGIDO NO CANDIDATO; CI PENDENTE** | Quatro documentos de governança sincronizados e addenda de findings incluídos | CI documental no SHA final e review |
 | R4-ENV-000 | **NÃO É BLOCKER DO PROJETO** | Limitação do ambiente do relatório externo Gemini | Preservar como limitação de proveniência |
