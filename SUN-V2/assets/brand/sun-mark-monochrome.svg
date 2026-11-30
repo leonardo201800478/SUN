@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">SUN monochrome mark</title>
+  <desc id="desc">Three intersecting orbital paths around a central core, in a single color.</desc>
+  <g fill="none" stroke="currentColor" stroke-linecap="round">
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(-38 128 128)" stroke-width="7"/>
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(38 128 128)" stroke-width="7"/>
+    <ellipse cx="128" cy="128" rx="86" ry="34" transform="rotate(90 128 128)" stroke-width="6"/>
+  </g>
+  <circle cx="128" cy="128" r="22" fill="currentColor"/>
+</svg>
