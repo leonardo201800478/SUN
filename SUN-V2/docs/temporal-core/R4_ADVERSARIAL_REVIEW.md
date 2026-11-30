@@ -198,7 +198,7 @@ R4 só pode ser aprovado quando:
 - W06–W09 funcionais: PASS nos testes sintéticos aplicáveis. Windows CPU-time: `SKIPPED_COARSE_RESOLUTION`, não PASS.
 - Jobs de hardware/runtime Rust, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e frame pacing: SKIPPED por path applicability; não são PASS e não demonstram runtime ou hardware.
 
-**Limite de identidade:** a PR #1353 permanece Draft e não mesclada no registro consultado. Portanto, `a00ef5...` é o HEAD do candidato R3 consolidado, não deve ser apresentado como SHA publicado em `main` nem usado como `REVIEW_SHA` final até que o pacote seja publicado e o ZIP correspondente seja gerado. Resultados de CI só valem para esse SHA exato.
+**Limite de identidade:** a PR #1353 permanece Draft e não mesclada no registro consultado. Portanto, `a00ef5...` era o HEAD do candidato R3 consolidado naquele registro histórico. **Nota supersedida pelo addendum 10:** a revisão externa pode analisar o HEAD exato da PR #1353 sem merge em `main`; o ZIP e SHA são fixados no prompt de acompanhamento. Resultados de CI continuam válidos somente para o SHA exato executado.
 
 ### 7.2 R4-010 — disposição autorizada: alternativa C
 
@@ -307,7 +307,7 @@ Essas diretrizes devem ser lidas em conjunto com `PROJECT_INSTRUCTIONS.md`, `ROA
 - **Status consultado:** o check `Rust quality and unit regression` para o SHA revisado está SUCCESS. O pacote ZIP não contém logs detalhados; portanto, o status do check não substitui a inspeção dos logs nem comprova jobs não representados nesse status.
 - **Veredito externo:** CONDICIONADO / NÃO APROVADO INCONDICIONALMENTE. Esse veredito é preservado. A triagem abaixo não aprova R4 nem R5.
 
-A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável HEAD `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`. O SHA histórico `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` foi substituído por esse HEAD. A comparação exata com `main` (`54b67c642d60f1b4896be5f2040dc38affb5ab97`) confirma 134 commits à frente e 0 atrás; não há atraso de base a reconciliar. A PR #1353 permanece Draft/não mesclada. CI #46418539143 SUCCESS está vinculada ao HEAD 74b8a5a; nenhum resultado é transferido para outro SHA ou para `main`.
+A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável HEAD `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`. O SHA histórico `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` foi substituído por esse HEAD. A comparação exata com `main` (`54b67c642d60f1b4896be5f2040dc38affb5ab97`) confirma 134 commits à frente e 0 atrás; não há atraso de base a reconciliar. A PR #1353 permanece Draft/não mesclada. CI #46418539143 SUCCESS está vinculada ao HEAD `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`; os artefatos R4 Linux/Windows confirmam expected_sha=head_sha, R3 490/490 por plataforma, R1/R2 protegidos inalterados e worktree limpo. Nenhum resultado é transferido para outro SHA ou para `main`.
 
 ### 8.2 Disposição técnica dos sete achados
 
@@ -360,13 +360,13 @@ Este addendum supersede os estados de candidato/CI anteriores deste documento qu
 - **CI do SHA exato:** [run #46418539143](https://github.com/leonardo201800478/SUN/actions/runs/46418539143) — IN PROGRESS no momento deste registro. Os jobs R3 490/490 Linux e Windows, R2 independente Linux 256/256, R2 Python Windows 256/256, equivalência dos corpora canônico/replayable/W05, change-impact, documentation hygiene e Rust quality/unit-regression concluíram SUCCESS.
 - **SKIPPED, não PASS:** workflow validation, CPAL, YM2413, scheduler stress, WGPU POC, SDL3 input, SMS frame pacing, Rust workspace regression, Z80, PSG e VDP. Esses jobs não eram aplicáveis ao diff Python/documental e não fornecem validação de runtime/hardware.
 
-A CI confirma somente o comportamento dos testes executados no SHA 74b8a5a. Não aprova R4, não seleciona candidato temporal e não valida CHRONOS de produção, hardware SMS, concorrência multi-thread ou frame pacing.
+A CI confirma somente o comportamento dos testes executados no SHA `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b` (R3 490/490 por plataforma e R2 256/256 por plataforma). Não aprova R4, não seleciona candidato temporal e não valida CHRONOS de produção, hardware SMS, concorrência multi-thread ou frame pacing.
 
 ### 10.2 Disposição atual dos achados Gemini
 
 | Achado | Disposição atual | Estado remanescente |
 |---|---|---|
-| ADV-R4-01 | Mapeado para R4-010; alternativa C implementada no candidato, sem undo journal ou rollback implícito | Revisão Gemini do SHA 74b8a5a e aceitação formal |
+| ADV-R4-01 | Mapeado para R4-010; alternativa C implementada no candidato, sem undo journal ou rollback implícito | Revisão Gemini do SHA `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b` e aceitação formal |
 | ADV-R4-02 | Não reproduzido; símbolos/funções citados não existem no arquivo indicado | Fechado como finding inválido contra o alvo declarado; reabrir somente com caminho e reprodução concretos |
 | ADV-R4-03 | Risco de modo comum de especificação aceito como limitação metodológica; R2 permanece imutável | Revisão independente deve verificar invariantes diretamente derivados de R1 e registrar limites da independência |
 | ADV-R4-04 | Não reproduzido; ResourceLedger não possui vínculo transaction_id e não integra o snapshot candidate-local | Fechado como finding inválido contra o modelo declarado; futura integração exigirá contrato explícito |
