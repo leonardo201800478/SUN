@@ -330,9 +330,9 @@ A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável HEAD `
 ### 8.4 Efeito sobre os gates e próximos passos
 
 1. O relatório externo foi recebido e triado para o SHA histórico `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`; R4-001 agora depende da revisão Gemini de acompanhamento do candidato `259e6251c26196da86eafe45a857fb2a4ebdf5db` e da aceitação formal do gate.
-2. R4-010 tem implementação candidate-local e CI PASS no SHA `259e6251c26196da86eafe45a857fb2a4ebdf5db`; continua OPEN até revisão Gemini desse SHA e aceitação formal.
-3. R4-011 tem S10 corrigido e disposições S8/S9/preflight implementadas/testadas no candidato `259e6251c26196da86eafe45a857fb2a4ebdf5db`; continua OPEN até revisão independente e aceitação formal.
-4. R4-012 tem canonicalização corrigida e limite de snapshot candidate-local documentado no candidato `259e6251c26196da86eafe45a857fb2a4ebdf5db`; continua OPEN até revisão independente e aceitação formal.
+2. R4-010 tem implementação candidate-local no SHA `259e6251c26196da86eafe45a857fb2a4ebdf5db`; a CI #46417245813 está em execução. Continua OPEN até revisão Gemini desse SHA e aceitação formal.
+3. R4-011 tem S10 corrigido e disposições S8/S9/preflight implementadas no candidato `259e6251c26196da86eafe45a857fb2a4ebdf5db`; a CI #46417245813 está em execução. Continua OPEN até revisão independente e aceitação formal.
+4. R4-012 tem canonicalização corrigida e limite de snapshot candidate-local documentado no candidato `259e6251c26196da86eafe45a857fb2a4ebdf5db`; a CI #46417245813 está em execução. Continua OPEN até revisão independente e aceitação formal.
 5. R4-003/W05 permanece PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 6. R4 permanece **IN PROGRESS — NOT APPROVED**. R5 permanece **BLOCKED**. Nenhum código de produção CHRONOS/V2 está autorizado.
 
@@ -357,7 +357,7 @@ Este addendum supersede os estados de candidato/CI anteriores deste documento qu
 - **HEAD candidato atual:** `259e6251c26196da86eafe45a857fb2a4ebdf5db`.
 - **Base main verificada:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`.
 - **Comparação GitHub:** 131 commits à frente, 0 atrás; o candidato está baseado na main atual. A afirmação anterior de divergência/3 commits atrás está supersedida; não há atraso de base a reconciliar.
-- **CI do SHA exato:** [run #46417245813](https://github.com/leonardo201800478/SUN/actions/runs/46417245813) — SUCCESS. Passaram: R3 descartável Linux e Windows, R2 independente Linux, R2 Python Windows, equivalência byte a byte dos corpora canônico/replayable/W05, change-impact, documentation hygiene e Rust quality/unit-regression meta-gate.
+- **CI do SHA exato:** [run #46417245813](https://github.com/leonardo201800478/SUN/actions/runs/46417245813) — IN PROGRESS no momento deste registro. Os jobs R3 Linux/Windows, R2 independente Linux, R2 Python Windows, equivalência de corpora, change-impact, documentation hygiene e Rust quality/unit-regression ainda devem ser confirmados no resultado final do run.
 - **SKIPPED, não PASS:** workflow validation, CPAL, YM2413, scheduler stress, WGPU POC, SDL3 input, SMS frame pacing, Rust workspace regression, Z80, PSG e VDP. Esses jobs não eram aplicáveis ao diff Python/documental e não fornecem validação de runtime/hardware.
 
 A CI confirma somente o comportamento dos testes executados no SHA 74b8a5a. Não aprova R4, não seleciona candidato temporal e não valida CHRONOS de produção, hardware SMS, concorrência multi-thread ou frame pacing.
