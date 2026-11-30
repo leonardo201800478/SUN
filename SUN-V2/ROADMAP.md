@@ -307,3 +307,33 @@ A PR #1353 foi mesclada com autorização explícita do responsável. O merge co
 A revisão Gemini disponível avaliou o HEAD da PR `d2425744`, com veredito CONDITIONAL. Ela não foi executada contra o merge commit publicado e não substitui a revisão obrigatória do ZIP completo do SHA exato em `main`. O relatório identificou W05/FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e ADV-R4-03 parcialmente mitigado. O relatório também não continha diff bruto integral nem logs JSON completos de CI.
 
 **Próxima ação:** obter/revisar o ZIP completo do merge SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40` com Gemini; triagem e registro dos findings; aceitação explícita das disposições R4; somente então emitir closeout R4 e iniciar R5. Até lá: R4 NOT APPROVED; R5 BLOCKED; nenhuma implementação de produção CHRONOS/V2.
+
+## CLI — interface de primeira classe
+
+A CLI é uma entrega obrigatória do produto SUN V2, não uma conveniência posterior da GUI. O contrato está em [CLI_SPEC.md](docs/architecture/CLI_SPEC.md).
+
+### Escopo funcional
+
+- Operações públicas do emulador acessíveis por comandos documentados: execução, biblioteca, firmware/BIOS, configuração/perfis, capabilities, validação, sessão, snapshots quando completos, input, áudio, vídeo, diagnóstico e benchmark.
+- `sun --help` integral e ajuda contextual por comando/subcomando, em texto e JSON versionado; documentar todos os parâmetros, valores, defaults, aliases, conflitos, pré-condições, exemplos e códigos de saída.
+- Execução parametrizada por ROM, firmware/BIOS, perfil, configuração, fullscreen/windowed/headless, nome de sessão e backends/APIs disponíveis.
+- Benchmark nomeado, com ROM/firmware, perfil, configuração, backends, warm-up, duração monotônica e/ou frames exatos e relatórios JSON/CSV.
+- Modo headless sem GUI e automação adequada a scripts e CI.
+- Matriz de rastreabilidade de GUI/serviços/capabilities para comandos CLI; nenhuma função pública suportada deve ficar inacessível à automação sem justificativa.
+
+### Sequenciamento e gates
+
+**Antes de R5:** especificação, contratos, inventário de serviços, taxonomia de comandos, ajuda/documentação planejada e desenho de testes. Não criar parser de produção, binário funcional, crate ou runtime CLI V2.
+
+**Após R5:** incluir a CLI desde a primeira fatia vertical de produção. GUI e CLI serão hosts distintos sobre os mesmos serviços coarse-grained; não duplicar lógica de emulação. Definir e testar `--help`, códigos de saída e schema JSON desde o primeiro comando implementado.
+
+### Critérios de conclusão da CLI
+
+- Cobertura documentada de todas as funções públicas suportadas.
+- Ajuda raiz e contextual completas, sem truncamento, além de schema JSON estável.
+- Exemplos PowerShell/POSIX testados automaticamente.
+- ROM/BIOS/configuração/perfil e capabilities validados antes de executar.
+- Benchmark diferencia wall-clock de tempo virtual e frames exatos; não confunde headless com frame pacing.
+- Operação headless, relatórios, sinais, códigos de saída e compatibilidade testados.
+- Nenhuma operação CLI avança tempo virtual ou executa lógica de hardware no host.
+
