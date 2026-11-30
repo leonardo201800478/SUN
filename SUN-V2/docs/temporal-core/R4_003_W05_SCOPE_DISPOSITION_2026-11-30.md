@@ -2,7 +2,7 @@
 
 **Data:** 30/11/2026
 **Finding:** R4-003 / W05 — rastreabilidade R2-T06/T15 e comparabilidade P-A/P-D
-**Estado:** DISPOSIÇÃO PROPOSTA — OWNER ACCEPTANCE PENDING
+**Estado:** CLOSED — PARTIAL, ACCEPTED LIMITATION (owner decision 30/11/2026)
 **R1/R2:** inalterados
 **Produção CHRONOS/V2:** não autorizada
 
@@ -52,14 +52,14 @@ Os casos R2-T15 de TransactionBook, ResourceLedger, snapshot/IRQ acknowledge, re
 
 ## 5. Critérios para encerrar a pendência de governança
 
-R4-003 só poderá ser encerrado como **PARTIAL — ACCEPTED LIMITATION** se:
+R4-003 foi encerrado como **PARTIAL — ACCEPTED LIMITATION** por decisão explícita do responsável em 30/11/2026. A condição de revisão independente adicional foi dispensada pelo responsável para evitar repetição de findings já conhecidos. Permanecem obrigatórios os seguintes limites:
 
-- o revisor independente confirmar que a matriz cobre os casos W05 aplicáveis e que as lacunas restantes são realmente não representáveis/não comparáveis ou pertencem a outro contrato;
-- o responsável do projeto aceitar explicitamente as limitações listadas;
-- README, ROADMAP, closeout e matriz mantiverem o status PARTIAL e não declararem equivalência integral;
-- a decisão permanecer vinculada ao SHA exato da matriz/candidato e aos testes/CI desse SHA.
+- a matriz cobre os casos W05 aplicáveis identificados e preserva as lacunas sem equivalência artificial;
+- o responsável aceita explicitamente as limitações listadas;
+- README, ROADMAP, closeout e matriz mantêm o status PARTIAL e não declaram equivalência integral;
+- a decisão permanece vinculada às evidências, testes e CI já registradas, sem transferir resultados para SHAs não validados.
 
-Sem esses passos, o status permanece **OPEN / PARTIAL**.
+A decisão encerra a pendência de governança como **CLOSED — PARTIAL, ACCEPTED LIMITATION**. A limitação técnica permanece e só deve ser reaberta por evidência nova ou mudança de escopo.
 
 ## 6. Limites
 
@@ -69,4 +69,11 @@ Sem esses passos, o status permanece **OPEN / PARTIAL**.
 - R1 v0.3.18 e R2 permanecem imutáveis.
 - Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
 
-**Conclusão:** não há justificativa para transformar artificialmente os casos ausentes em PASS. A correção tecnicamente honesta é fechar a rastreabilidade de casos comparáveis, preservar as lacunas como NOT COMPARABLE e obter aceitação explícita do responsável para a limitação residual. R4 permanece NOT APPROVED e R5 BLOCKED.
+**Conclusão:** não há justificativa para transformar artificialmente os casos ausentes em PASS. A rastreabilidade dos casos comparáveis está encerrada; as lacunas permanecem NOT COMPARABLE e foram aceitas formalmente pelo responsável. R4 está CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 permanece BLOCKED.
+
+
+## 7. Aceite explícito do responsável — closeout (30/11/2026)
+
+O responsável aceita a disposição PARTIAL e encerra R4-003 sem exigir nova revisão Gemini. O aceite não altera a matriz, não cria contraparte para operações ausentes e não promove os casos NOT REPRESENTED / NOT COMPARABLE a PASS.
+
+**Status final:** `CLOSED — PARTIAL, ACCEPTED LIMITATION`. A lacuna permanece registrada para eventual trabalho futuro somente se um contrato/escopo novo exigir paridade adicional.
