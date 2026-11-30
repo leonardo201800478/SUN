@@ -397,3 +397,80 @@ Com isso, a matriz de 17 cenários tem cobertura candidate-local PASS para os di
 5. R4-001: bloqueador de revisão independente permanece sem resolução.
 
 **Issue #1311 continua OPEN/P1 até as disposições formais e revisão independente. R4 continua IN PROGRESS — NOT APPROVED; R5 continua BLOCKED. Nenhuma alteração em R1/R2, protótipos ou produção foi feita.**
+
+
+---
+
+## 11. Disposição formal autorizada — S8, S9 e preflight global (2026-11-30)
+
+**Autorização:** usuário aprovou a disposição proposta para R4-011 em 2026-11-30. Esta autorização permite consolidar a semântica e implementar/testar somente o protótipo descartável R3. Não aprova R4/R5 e não autoriza código de produção.
+
+### 11.1 S8 — CANCELLED sem resíduos de controle
+
+Uma transação em `CANCELLED` não pode reter:
+- `ready_marker`;
+- `wait_source`.
+
+Ambos representam uma fronteira/obrigação de controle ativa e são incompatíveis com o estado terminal cancelado. O validador compartilhado rejeita qualquer ocorrência. A operação `cancel()` limpa os dois campos antes de publicar o estado `CANCELLED`.
+
+**Classificação:** FACT candidate-local, com testes regressivos existentes e teste de disposição em `test_r4_011_disposition_policy.py`.
+
+### 11.2 S9 — diagnóstico histórico após recovery
+
+O campo `failure` representa o último diagnóstico de falha conhecido, não o estado de lifecycle atual. Após `FAILED → IN_PROGRESS`:
+- o estado passa a `IN_PROGRESS`;
+- o contador de recovery incrementa;
+- o diagnóstico anterior permanece como metadado histórico;
+- sua presença não implica que a transação continue em `FAILED`.
+
+Uma falha posterior pode registrar novo diagnóstico pelo caminho explícito de `fail()`. O estado de lifecycle é governado exclusivamente por `state`.
+
+**Classificação:** decisão semântica candidate-local autorizada; coberta por `test_s9_recovered_failure_diagnostic_is_historical_metadata`. Não se altera R1 §7.4/§16.7 nem o modelo independente R2.
+
+### 11.3 Escopo normativo de preflight
+
+A política aprovada distingue validação global do livro e validação local da transação-alvo.
+
+**Preflight global obrigatório** antes de produzir qualquer artefato ou transição:
+1. `submit()`;
+2. `reach_next_marker()`;
+3. `recover()`;
+4. `capture()` de snapshot P-D/P-E;
+5. `restore()` de snapshot P-D/P-E.
+
+Se qualquer transação do livro estiver estrutural ou semanticamente inválida, essas operações rejeitam sem publicar estado derivado, avançar progresso, alterar ledgers ou criar/publicar artefato.
+
+**Validação local da transação-alvo** para:
+- `start()`;
+- `enter_waiting()`;
+- `release_waiting()`;
+- `sample_marker()`;
+- `commit_effect()`;
+- `consume_base_time()`;
+- `consume_tw()`;
+- `complete()`;
+- `cancel()`;
+- `fail()`.
+
+Esses mutadores não são bloqueados apenas pela existência de uma transação irmã inválida. Devem validar a transação-alvo, rejeitar atomicamente quando ela própria for inválida e preservar integralmente os demais registros do livro. Não devem reparar, remover ou normalizar a transação irmã.
+
+Essa distinção é uma disposição explícita para o protótipo R3; não é inferida somente da observação histórica da matriz de 13 mutadores.
+
+### 11.4 Testes de regressão adicionados
+
+- `test_s8_cancelled_transaction_cannot_retain_ready_or_wait_metadata`;
+- `test_s9_recovered_failure_diagnostic_is_historical_metadata`;
+- `test_capture_and_restore_validate_the_entire_book_for_pd_and_pe`;
+- matriz `test_public_mutator_global_book_preflight_matrix` atualizada para refletir a política aprovada.
+
+A matriz de atomicidade negativa dos 13 mutadores permanece separada e não é substituída pela política de preflight. A caracterização S10 e os testes P-D/P-E existentes permanecem obrigatórios.
+
+### 11.5 Limites e estado do finding
+
+- Candidate-local R3 somente.
+- R1 v0.3.18 e R2 permanecem byte a byte inalterados.
+- Nenhum código de produção CHRONOS/V2, CPU, bus, VDP, PSG, scheduler ou host foi alterado.
+- Empates temporais sem relação causal explícita permanecem UNKNOWN; nenhuma precedência é derivada da ordem de inserção.
+- CI aplicável Linux/Windows e revisão independente no SHA exato continuam obrigatórios.
+- R4-011 permanece **P1 / OPEN** até CI, revisão independente e aceitação formal.
+- R4 permanece **IN PROGRESS — NOT APPROVED**; R5 permanece **BLOCKED**.
