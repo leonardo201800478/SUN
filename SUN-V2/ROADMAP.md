@@ -322,4 +322,3 @@ Entregas exigidas antes da distribuição pública:
 - validação de plataforma, hash e assinatura conforme política de distribuição, confirmação explícita antes de instalar, preservação de dados e rollback.
 
 O updater é responsabilidade do host/distribuição, não do backend; falhas de rede nunca bloqueiam o emulador e nenhum dado de ROM/BIOS/saves/caminhos locais é transmitido. Antes de R5, somente documentação e pesquisa são permitidas; não implementar updater nem instalação de produção.
-
