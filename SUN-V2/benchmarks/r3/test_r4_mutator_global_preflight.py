@@ -247,11 +247,13 @@ class R4MutatorGlobalPreflightTests(unittest.TestCase):
 
         for name, invalid_target, invoke in cases:
             with self.subTest(mutator=name):
-                original = TransactionBook((invalid_target,))
+                valid_sibling = Transaction(make_spec("valid-sibling"))
+                original = TransactionBook((invalid_target, valid_sibling))
                 result = invoke(original)
                 self.assertEqual(result.code, TxCode.INVARIANT_VIOLATION)
                 self.assertIs(result.book, original)
                 self.assertEqual(result.book, original)
+                self.assertEqual(result.book.transactions[1], valid_sibling)
 
 
 if __name__ == "__main__":
