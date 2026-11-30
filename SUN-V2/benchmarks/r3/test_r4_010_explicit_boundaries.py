@@ -119,6 +119,47 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
             _validate_book(TransactionBook((forged,))),
         )
 
+    def test_validator_rejects_regressive_multi_boundary_ledger(self):
+        descriptor = TxSpec(
+            "tx-multiple-boundaries", 0, "cpu", "vdp", "write",
+            "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(4),
+            0, 0,
+            (
+                TxMarker("effect-earlier", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("effect-later", MarkerKind.COMMIT, Fraction(2)),
+            ),
+            (
+                IrreversibilityBoundary("boundary-earlier", "effect-earlier", Fraction(3)),
+                IrreversibilityBoundary("boundary-later", "effect-later", Fraction(4)),
+            ),
+        )
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        first = reach_next_marker(active.book, descriptor.identity, Fraction(1))
+        first_commit = commit_effect(first.book, descriptor.identity, "effect-earlier")
+        second = reach_next_marker(first_commit.book, descriptor.identity, Fraction(2))
+        second_commit = commit_effect(second.book, descriptor.identity, "effect-later")
+        first_boundary = apply_irreversibility_boundary(
+            second_commit.book, descriptor.identity, "boundary-earlier", Fraction(3)
+        )
+        second_boundary = apply_irreversibility_boundary(
+            first_boundary.book, descriptor.identity, "boundary-later", Fraction(4)
+        )
+        self.assertEqual(second_boundary.code, TxCode.OK)
+
+        transaction = second_boundary.book.transactions[0]
+        forged = replace(
+            transaction,
+            applied_irreversibility_boundaries=(
+                ("boundary-later", Fraction(4)),
+                ("boundary-earlier", Fraction(3)),
+            ),
+        )
+        self.assertIn(
+            "invalid applied irreversibility ledger",
+            _validate_book(TransactionBook((forged,))),
+        )
+
     def test_snapshot_roundtrip_preserves_applied_boundary(self):
         book = committed_book()
         applied = apply_irreversibility_boundary(
