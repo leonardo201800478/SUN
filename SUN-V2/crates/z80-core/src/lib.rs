@@ -220,6 +220,9 @@ impl Z80 {
     }
 
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
+    ///
+    /// This initial instruction subset reserves two monotonic transaction IDs
+    /// before any T-state grant: one for M1 and one for a possible immediate read.
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
@@ -257,6 +260,9 @@ impl Z80 {
     }
 
     /// Return the current CPU obligation without changing CPU or machine state.
+    ///
+    /// The coordinator should query this before granting each local T-state.
+    /// A returned action is persistent until its corresponding completion call.
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
             Execution::M1(m1) if m1.phase == M1Phase::Wait && m1.wait_tstates == u32::MAX => {
@@ -281,9 +287,11 @@ impl Z80 {
 
     /// Complete exactly one local T-state granted by CHRONOS.
     ///
-    /// Input shape is phase-checked. A failed call leaves the continuation
-    /// unchanged. The opcode is sampled only at T3; PC/R are committed at T4.
-    /// Only NOP (0x00) is implemented in this initial slice.
+    /// Input shape is phase-checked. A protocol error leaves the continuation
+    /// unchanged, but the granted common-time interval has already elapsed: the
+    /// coordinator must stop/fault the machine and must not replay that grant.
+    /// The opcode is sampled only at T3; PC/R are committed at T4.
+    /// NOP (0x00) and LD A,n (0x3E) are implemented in this initial slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -378,8 +386,9 @@ impl Z80 {
 
     /// Complete one T-state of a standard memory-read M-cycle granted by CHRONOS.
     ///
-    /// The data byte is sampled at the T3 boundary. For the initial LD A,n
-    /// implementation, PC advances and A is updated exactly at that sample.
+    /// The data byte is sampled at the T3 boundary. For LD A,n, PC advances and
+    /// A is updated exactly at that sample. As with M1 completion, an error after
+    /// a grant is terminal to the coordinator; the grant must not be replayed.
     pub fn complete_memory_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::MemoryRead(mut read) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
