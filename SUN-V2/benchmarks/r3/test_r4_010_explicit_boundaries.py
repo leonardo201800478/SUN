@@ -18,7 +18,9 @@ from r3_transaction_core import (
     apply_irreversibility_boundary,
     cancel,
     commit_effect,
+    fail,
     reach_next_marker,
+    recover,
     start,
     submit,
     _validate_book,
@@ -73,6 +75,51 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         cancelled = cancel(applied.book, "tx-boundary")
         self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
         self.assertIs(cancelled.book, applied.book)
+
+    def test_boundary_at_declared_instant_blocks_until_effect_is_applied(self):
+        descriptor = spec()
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        blocked = apply_irreversibility_boundary(
+            active.book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(blocked.code, TxCode.BLOCKED)
+        self.assertIn("target effect has not been applied", blocked.detail)
+        self.assertIs(blocked.book, active.book)
+
+    def test_divergent_retry_after_applied_boundary_is_rejected_atomically(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        divergent = apply_irreversibility_boundary(
+            applied.book, "tx-boundary", "boundary", Fraction(3)
+        )
+        self.assertEqual(divergent.code, TxCode.INVALID_INPUT)
+        self.assertIs(divergent.book, applied.book)
+        self.assertEqual(
+            divergent.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+
+    def test_failure_recovery_preserves_applied_boundary_and_cancel_remains_late(self):
+        book = committed_book()
+        applied = apply_irreversibility_boundary(
+            book, "tx-boundary", "boundary", Fraction(2)
+        )
+        failed = fail(applied.book, "tx-boundary", "failure after boundary")
+        recovered = recover(failed.book, "tx-boundary")
+        cancelled = cancel(recovered.book, "tx-boundary")
+
+        self.assertEqual(failed.code, TxCode.OK)
+        self.assertEqual(recovered.code, TxCode.OK)
+        self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
+        self.assertEqual(
+            recovered.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+        self.assertEqual(recovered.transaction.committed, ("effect",))
+        self.assertIs(cancelled.book, recovered.book)
 
     def test_boundary_cannot_precede_effect_or_be_unknown(self):
         book = committed_book()
