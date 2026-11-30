@@ -50,7 +50,7 @@ Não selecionar uma alternativa sem demonstrar:
 - A decisão concreta exige teste de propriedade, teste de limites e microbenchmark antes do congelamento.
 - Fase física UNKNOWN permanece UNKNOWN; o timestamp matemático não inventa alinhamento de chips.
 
-## Condições de aceite R5
+## Condições de implementação e verificação pós-aceite
 
 1. Responsável aprova a política semântica acima.
 2. Plano de trabalho define um experimento de aritmética descartável e critérios de seleção da codificação.
