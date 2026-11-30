@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/chronos-time"]
+members = ["crates/chronos-time", "crates/z80-core"]
 
 [workspace.package]
 edition = "2024"
