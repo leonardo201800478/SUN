@@ -53,4 +53,3 @@ Esta decisão não reduz nem satisfaz por antecipação o contrato de snapshot d
 - Disposição S8/S9/preflight: `R4_011_S10_RESIDUAL_AUDIT.md`.
 
 **Status:** a questão de escopo R4-012 está disposta para o gate R4 nos limites acima. R4-012 só pode ser encerrado após revisão independente do SHA consolidado e aceitação formal do parecer. R4 continua NOT APPROVED; R5 continua BLOCKED.
-
