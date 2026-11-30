@@ -1,7 +1,7 @@
 # SUN V2 — contrato do adaptador de barramento Z80/CHRONOS
 
-**Status:** contrato de integração candidato; não congela nomes de tipos, layout de crates, agenda de deadlines ou encoding numérico.  
-**Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.  
+**Status:** contrato de integração candidato; não congela nomes de tipos, layout de crates, agenda de deadlines ou encoding numérico.
+**Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.
 **Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n.
 
 ## 1. Objetivo e separação de autoridade
