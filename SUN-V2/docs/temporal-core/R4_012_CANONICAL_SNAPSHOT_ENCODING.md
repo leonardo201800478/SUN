@@ -93,3 +93,8 @@ Branch: fix/r4-012-canonical-w09-snapshots-20261130
 Validação: pendente de CI no HEAD final. Nenhum resultado PASS é declarado nesta etapa.
 
 Limites: alteração somente no protótipo descartável R3 e testes. R1/R2 permanecem inalterados; nenhum código de produção CHRONOS/V2 foi alterado. O finding permanece OPEN até CI, revisão independente e aceitação formal.
+
+
+## 8. Disposição do limite de escopo — 2026-11-30
+
+A decisão de escopo está registrada em `R4_012_SCOPE_DISPOSITION_2026-11-30.md`: para R4, P-D/P-E são aceitos somente como snapshots candidate-local. Isso não satisfaz nem substitui R1 §7.4, §11, §16.10 ou C11 para snapshot integral da máquina SMS. A validação end-to-end da máquina permanece requisito explícito de integração posterior a R5. A correção de canonicalização e o teste de restore semântico foram incorporados ao candidato consolidado; sua CI deve ser executada no SHA consolidado. R4-012 continua sujeito à revisão independente.
