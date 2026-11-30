@@ -1,8 +1,9 @@
-"""Candidate-local global-book preflight characterization for R3 mutators.
+"""R4-011 disposition matrix for whole-book preflight versus target-local mutators.
 
-This matrix records current disposable-model behavior only. It does not assert
-that every mutator normatively must validate the entire book; that contract
-question remains for R4 disposition.
+The authorized policy requires whole-book validation for submit,
+reach_next_marker and recover. Snapshot capture/restore also validate the
+whole book. Other mutators validate only their target transaction and preserve
+unrelated records, including an invalid sibling. Candidate-local R3 only.
 """
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ def invalid_sibling() -> Transaction:
 
 class R4MutatorGlobalPreflightTests(unittest.TestCase):
     def test_public_mutator_global_book_preflight_matrix(self):
-        """Distinguish preflight rejection from target-local mutation."""
+        """Verify the authorized preflight scope across all public mutators."""
         sample = TxMarker("sample", MarkerKind.SAMPLE, Fraction(0))
         commit = TxMarker("commit", MarkerKind.COMMIT, Fraction(0), True)
 
