@@ -51,12 +51,9 @@ def worktree_status() -> str:
 
 
 def sha256_file(path: Path) -> str:
-    """Hash a file without changing it."""
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """Hash protected text after normalizing Windows CRLF to LF."""
+    content = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(content).hexdigest()
 
 
 def protected_hashes() -> dict[str, str]:
@@ -167,6 +164,7 @@ def main() -> int:
 
     report: dict[str, Any] = {
         "schema": "sun-v2-r4-validation-report/v1",
+        "protected_hash_normalization": "CRLF -> LF",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "repository": "leonardo201800478/SUN",
         "head_sha": head,
