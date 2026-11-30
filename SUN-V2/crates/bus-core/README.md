@@ -1,0 +1,25 @@
+# SUN V2 — Bus Core
+
+Isolated transaction-lifecycle primitive for the V2 bus adapter.
+
+## Ownership
+
+- Does not own MachineTime, clock domains, scheduler, event agenda, memory map, or devices.
+- CHRONOS decides when a declared causal boundary is reached.
+- The bus adapter owns the pending transaction, WAIT observation history, sampled values, and commit ledger.
+- The device adapter must apply a commit effect atomically with recording its commit marker.
+
+## Current scope
+
+- Stable key: owner + transaction ID + generation.
+- Fixed-capacity marker plans (four sample and four commit markers); no heap allocation in marker hot paths.
+- Explicit lifecycle: Created, InProgress, Waiting, Ready, Completed, Cancelled, Failed.
+- Independent exactly-once sample and commit markers.
+- Idempotent retries for recorded samples/commits, including after transaction completion.
+- Separate external WAIT/fixture WAIT observations and CPU-generated automatic TW accounting.
+- Snapshot/restore validation of transaction identity, markers, WAIT history, and control state.
+- Boundary evidence class is mandatory. UNKNOWN/Unresolved boundaries cannot be used to create a marker plan.
+
+## Limits
+
+This crate is a ledger primitive, not a memory bus implementation. It does not decode addresses, schedule time, assert physical pins, model DMA, or prove a device's internal latch edge. The current Z80 M1/LD A,n harness does not yet consume this ledger; CPU/bus integration is the next step. The four-marker limit is explicit and must be expanded only with a measured requirement and corresponding snapshot tests.
