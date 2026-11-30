@@ -670,6 +670,7 @@ mod tests {
         };
         assert_eq!((t1.phase, t1.address, t1.mreq_n, t1.rd_n), (MemoryReadPhase::T1, 0x2001, true, true));
         let read_id = t1.transaction_id;
+        assert_eq!(read_id, m1_id + 1);
         cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap();
 
         let Z80Action::MemoryRead(t2) = cpu.next_action().unwrap() else { panic!("expected T2"); };
@@ -827,6 +828,34 @@ mod tests {
         m1.wait_tstates = 1;
         snapshot.execution = Z80ExecutionSnapshot::M1(m1);
         assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
+    }
+
+    #[test]
+    fn transaction_id_exhaustion_is_rejected_before_instruction_starts() {
+        let snapshot = super::Z80Snapshot {
+            registers: Z80Registers::default(),
+            next_transaction_id: u64::MAX - 1,
+            execution: Z80ExecutionSnapshot::Ready,
+        };
+        let mut cpu = Z80::restore(snapshot).unwrap();
+        let before = cpu.snapshot();
+        assert_eq!(cpu.begin_instruction(), Err(Z80Error::RequestIdExhausted));
+        assert_eq!(cpu.snapshot(), before);
+    }
+
+    #[test]
+    fn exhausted_wait_counter_blocks_before_an_additional_tstate_grant() {
+        let mut cpu = Z80::new(Z80Registers::default());
+        cpu.begin_instruction().unwrap();
+        let mut snapshot = cpu.snapshot();
+        let Z80ExecutionSnapshot::M1(mut m1) = snapshot.execution else {
+            panic!("expected M1 snapshot");
+        };
+        m1.phase = M1Phase::Wait;
+        m1.wait_tstates = u32::MAX;
+        snapshot.execution = Z80ExecutionSnapshot::M1(m1);
+        let restored = Z80::restore(snapshot).unwrap();
+        assert_eq!(restored.next_action(), Err(Z80Error::WaitCounterOverflow));
     }
 
     #[test]
