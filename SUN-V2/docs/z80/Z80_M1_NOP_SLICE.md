@@ -60,10 +60,10 @@ NOP (0x00) continua suportado como instrução sem ciclo de operando.
 
 ## 6. Próximos passos
 
-1. Validar esta extensão no CI e corrigir findings.
-2. Definir interface mínima do grant local e adaptador de barramento sem escolher agenda física.
-3. Implementar escrita de memória com commit separado e exactly-once, usando a fronteira WR documentada e mantendo a borda interna de latch do destino como específica/UNKNOWN quando não comprovada.
-4. Implementar ciclos internos somente quando houver cenário discriminante.
-5. Depois conectar transações reais e snapshot composto; só então HALT e IRQ/NMI.
+1. CI #46537611493 passou para a fatia e para a validação diferencial de relógio.
+2. O contrato do adaptador está documentado em [Z80_BUS_ADAPTER_CONTRACT.md](Z80_BUS_ADAPTER_CONTRACT.md); ainda não está implementado.
+3. Implementar ledger de transação de barramento e refatorar WAIT/amostra para o ownership do adaptador.
+4. Implementar escrita de memória com commit separado e exactly-once, usando a fronteira WR documentada e mantendo a borda interna de latch do destino como específica/UNKNOWN quando não comprovada.
+5. Implementar ciclos internos somente quando houver cenário discriminante; depois snapshot composto, HALT e IRQ/NMI.
 
 Nenhum resultado desta fatia equivale a PASS de compatibilidade SMS, precisão elétrica, performance ou frame pacing.
