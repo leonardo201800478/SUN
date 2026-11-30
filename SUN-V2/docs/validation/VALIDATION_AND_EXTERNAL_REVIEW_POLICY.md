@@ -1,8 +1,8 @@
 # SUN V2 — política de validação e revisão externa
 
-**Estado:** diretriz permanente do projeto  
-**Escopo:** SUN V2, gates CHRONOS, subsistemas de emulação e compatibilidade de jogos  
-**Revisor externo padrão:** Gemini  
+**Estado:** diretriz permanente do projeto
+**Escopo:** SUN V2, gates CHRONOS, subsistemas de emulação e compatibilidade de jogos
+**Revisor externo padrão:** Gemini
 **Restrição de validação:** não há orçamento ou infraestrutura para testes comparativos em consoles físicos
 
 ## 1. Objetivo
