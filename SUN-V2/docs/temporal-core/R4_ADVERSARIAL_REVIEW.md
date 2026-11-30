@@ -479,3 +479,77 @@ O pacote/relatório deve preservar findings PASS/FAIL/BLOCKED/NOT RUN, severidad
 **R4 IN PROGRESS — NOT APPROVED. R5 BLOCKED. NO CANDIDATE SELECTED.**
 
 R4-003/W05 continua PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED. R4-010/011/012 continuam aguardando aceitação formal após review do SHA publicado. Nenhum código de produção CHRONOS/V2 foi introduzido ou autorizado.
+
+
+---
+
+## Addendum — aceite formal das disposições Gemini e proveniência (30/11/2026)
+
+**Parecer independente:** `gemini-code-1796045847883.md`, revisão Gemini de 30/11/2026.
+**Alvo verificado:** merge publicado em `main`, SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`; HEAD de conteúdo da PR #1353 `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`.
+**Veredito técnico:** `CONDITIONAL`. O parecer não aprova R4/R5, não seleciona candidato e não autoriza produção.
+
+### Decisão formal do responsável
+
+Em 30/11/2026, o responsável pelo projeto respondeu **“prossiga”** à solicitação de aceite formal das disposições R4-010/C, R4-011 e R4-012. Essa resposta é registrada como aceite explícito dessas três disposições, estritamente nos limites do relatório Gemini e da documentação abaixo:
+
+- **R4-010/C — ACEITO COM LIMITES:** aplicação exactly-once de SAMPLE/COMMIT separada da fronteira explícita de irreversibilidade. Sem rollback ou compensação implícita. A condição `boundary.at_common > effect_marker.at_common` permanece; eventos causais distintos na mesma coordenada temporal ficam fora do modelo candidato. Não inferir precedência física.
+- **R4-011 — ACEITO COM LIMITES:** disposições S8/S9, preflight global restrito, mutadores target-local, atomicidade e correções S10 aceitos como evidência do protótipo descartável R3. Não constituem validação de hardware ou de runtime de produção.
+- **R4-012 — ACEITO COM LIMITES:** canonicalização, decode, restore e replay candidate-local aceitos. P-D/P-E não satisfazem isoladamente R1 C11 e não são snapshots integrais da máquina SMS.
+
+### Limitações preservadas sem promoção de status
+
+- W05 / FUP-01: `PARTIAL`.
+- W06: `UNKNOWN`.
+- W07: `UNKNOWN / BLOCKED`.
+- W09 P-D/P-E: `CANDIDATE-LOCAL`; snapshot integral SMS permanece trabalho futuro.
+- Eventos causais distintos com o mesmo `at_common`: fora do modelo candidato.
+- Hardware físico, concorrência real, runtime Rust e 60 FPS: `NOT VALIDATED`.
+- Decisão de candidato: `NO CANDIDATE SELECTED`.
+
+### Mitigação de FINDING-R4-PUB-01 — manifesto de proveniência
+
+A ausência de diff bruto e logs JSON dentro do ZIP foi confirmada como limitação do pacote offline, não como ausência de evidência no GitHub. A rastreabilidade complementar foi obtida diretamente nas fontes do repositório:
+
+- Merge publicado: `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`.
+- Merge documental posterior (PR #1360): `ef6875867353939f95dbfb7a5a6eed02f3bcf71f`.
+- Compare base/candidato: [54b67c64...b4a3659](https://github.com/leonardo201800478/SUN/compare/54b67c642d60f1b4896be5f2040dc38affb5ab97...b4a3659a98cfd7efdae27e0f68591fca34f2fc40), API reportou 140 commits ahead, 0 behind.
+- Patch da PR #1353: [PR #1353](https://github.com/leonardo201800478/SUN/pull/1353) (patch/diff disponível via GitHub).
+- CI: [run #46420151895](https://github.com/leonardo201800478/SUN/actions/runs/46420151895); SHA validado do run: `d2425744d1c1c10bb2f2e3c6c5110cc437d913c9`.
+- O inventário abaixo registra os artefatos publicados pelo run, com ID, digest declarado pelo GitHub e SHA do workflow. A existência dos artefatos é confirmada; o conteúdo bruto de todos os artefatos não foi reexecutado nem revalidado individualmente nesta disposição.
+
+| Artefato | ID | Digest GitHub | Workflow head SHA |
+|---|---:|---|---|
+| chronos-r3-p-a-replayable-linux-46420151895 | 15379350133 | sha256:b7fa0a8bb691718e289af75a86f43754b3f809e5a810a5edb5370b766f29fbd1 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-w05-crosswalk-linux-46420151895 | 15379350128 | sha256:8a4bdc25a18f4da6e069b575c8c29d4bf2f293f875e91a66624b247c940d19f7 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r4-validation-linux | 15379335073 | sha256:be41d71200e80ec01a6e96dc11a23b680301a1a8709195bddb80eeb739d0d679 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-pd-pe-windows-46420151895 | 15379285402 | sha256:21199e8714e6fbe81784501d4ddd17185382b0fc2576226f3531e6c6bb998bff | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w08-linux-46420151895 | 15379250268 | sha256:1df42643d529d4c0ea184a2d723e4b6dbbb990c2ce77e81d6c6a4b50dc4ad286 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-deadlines-windows-46420151895 | 15379160468 | sha256:4ee654beae3d87403cb237695a107eb2cf83ca7db040b2ca108a8d63f67bc5e6 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-causal-linux-46420151895 | 15379105369 | sha256:85d3107105a03839e6dd1683a42e918e9285c073a4cb57a6445a2c25b3ac80df | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w08-windows-46420151895 | 15378995774 | sha256:7338f21661db20eeccf86802d1ccac4b98d5c35052d74614a9e1838105d93bbd | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w06-linux-46420151895 | 15378945588 | sha256:b7e4cd1ff8b82c1d8db713d00bf75b0352cdfe95c23f5408aa5270b87c69ca00 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w06-windows-46420151895 | 15378865903 | sha256:ed832bd95aba9c6cad28cbaaa20b1709bd1a5d3d60065d40e3d653835ba64bf8 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r2-linux-46420151895 | 15378551208 | sha256:0fc495a86f1ba444041cf376661f418c7d220190704075d0832654376bc74a91 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-pd-pe-linux-46420151895 | 15378342334 | sha256:34f6dd1ad6e0fee0b02ed1d0af20dfa83875fceb833b5ce463c47a7fd1daf138 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w07-windows-46420151895 | 15378308939 | sha256:740e86227ab65232839010d4bb6a9e3867c2d95875e8bde38f44e8e4143f05f7 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w07-linux-46420151895 | 15378203544 | sha256:416789df874d55fc88facb63b2390cd6aa8dc4d14128d91245993a8c047cfc59 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-w05-crosswalk-windows-46420151895 | 15378074476 | sha256:c963a52c584855992eda2f606222862da179cf191f9ff393d3898758e29bb081 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-deadlines-linux-46420151895 | 15378003865 | sha256:3853fe3a14b7a14c7c63fedb3e5fdcbefc864b7701ac0457a43c7c68b45504c0 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w09-windows-46420151895 | 15377954709 | sha256:14391e26323e49a69a43bb29e6bdd604d0906b8755da23b673cd3c7071f2f3f9 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-causal-windows-46420151895 | 15377839683 | sha256:0d100a541755584bf4a118bbfea675f3495ba0414f3ed32519dad8037580f5dd | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-replayable-windows-46420151895 | 15377824856 | sha256:5652fd0039d7ffe2f7eca52e8cc4c49a28c2adba6f480d431541059fd5bca4b2 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-baseline-windows-46420151895 | 15377809726 | sha256:3d62e869a7949614943b1c0c2a5e1ffb5e3ebb3de0836d245450fc9b2c7114dc | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r4-validation-windows | 15377704915 | sha256:2344b4e3f7ff41c466d46a437975bab26b3377d6b8095b7a03a34e328bd0e301 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-trace-windows-46420151895 | 15377699985 | sha256:94d965cf9cc98847b28ea069dc5f6b9ce322c7028c61f602192a1db6071cf359 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-trace-linux-46420151895 | 15377599134 | sha256:7148442c193cffd5a1ecaf2cef8bd0c56083d47c529d1cc249e4a83fd87b357f | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-w09-linux-46420151895 | 15377559194 | sha256:c9a84f4096afc501b366c381b722baedf44ffdfa632c3d271e03603bf5d63548 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r2-windows-46420151895 | 15377544238 | sha256:91c701d55c8f299aa7201284acbc5539553aa164cf15eec96021aeaf39897734 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+| chronos-r3-p-a-baseline-linux-46420151895 | 15377334716 | sha256:729d7c22cd8b85d8166022620971fa093e9adc3073490729baacf977d1c90769 | d2425744d1c1c10bb2f2e3c6c5110cc437d913c9 |
+
+**Estado de FINDING-R4-PUB-01:** `MITIGATED — EXTERNAL PROVENANCE RECORDED`. O ZIP permanece uma exportação de árvore de trabalho, não um pacote autossuficiente com .git, diff e logs. O diff e os metadados de CI podem ser consultados pelas referências externas acima. Não afirmar que logs JSON foram incorporados ao ZIP.
+
+### Estado dos gates após o aceite
+
+O aceite das disposições não equivale a aprovação de gate. **R4 permanece `IN PROGRESS — NOT APPROVED`; R5 permanece `BLOCKED`.** R4-001 exige registro/triagem completa do parecer e closeout formal; os critérios restantes de saída R4 devem ser verificados antes de qualquer decisão de aprovação. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
+
