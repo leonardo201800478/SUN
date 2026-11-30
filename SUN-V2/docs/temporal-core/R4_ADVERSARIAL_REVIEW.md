@@ -291,3 +291,101 @@ Essas diretrizes devem ser lidas em conjunto com `PROJECT_INSTRUCTIONS.md`, `ROA
 - Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
 
 **Próxima ação:** publicar o candidato consolidado #1353 em main após auto-revisão e validação final; gerar o ZIP completo do SHA publicado; solicitar revisão Gemini; registrar o relatório e dispor cada finding antes de qualquer decisão de R4.
+
+
+---
+
+## 8. Addendum — triagem do relatório externo Gemini (30/11/2026)
+
+### 8.1 Identidade, escopo e validade do alvo
+
+- **Relatório recebido:** `CHRONOS R4 Adversarial Review and Input_Enhanced Architecture Specification.md`.
+- **SHA revisado declarado pelo relatório:** `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`.
+- **Integridade declarada:** o relatório informa que o ZIP contém exatamente esse commit e que o prompt Gemini versionado foi seguido.
+- **Relação com a branch atual:** o SHA revisado é ancestral direto de `main`; o único commit posterior na comparação consultada é documental. Os blobs dos arquivos de implementação examinados para esta triagem permanecem idênticos entre o SHA revisado e `main`.
+- **Status consultado:** o check `Rust quality and unit regression` para o SHA revisado está SUCCESS. O pacote ZIP não contém logs detalhados; portanto, o status do check não substitui a inspeção dos logs nem comprova jobs não representados nesse status.
+- **Veredito externo:** CONDICIONADO / NÃO APROVADO INCONDICIONALMENTE. Esse veredito é preservado. A triagem abaixo não aprova R4 nem R5.
+
+A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, mas esse código não fazia parte do SHA revisado pelo Gemini e não está em `main`. Na consulta atual, a PR #1353 permanece Draft, com CI SUCCESS no seu próprio HEAD, porém divergente da base atual (126 commits à frente e 3 atrás). Seu resultado de CI não é transferido para `main`; a branch precisa ser reconciliada e revalidada antes de qualquer decisão de integração.
+
+### 8.2 Disposição técnica dos sete achados
+
+| Achado Gemini | Triagem no código do SHA auditado | Disposição |
+|---|---|---|
+| **ADV-R4-01 — HIGH** `commit_transaction(..., irreversible=False)`, undo journal descartado | **Parcialmente válido no tema; mecanismo descrito não corresponde ao código.** O arquivo `r3_transaction_core.py` não contém `TransactionCoordinator` nem `commit_transaction`. Contém `commit_effect(book, identity, marker_id)`; o campo `TxMarker.irreversible` é aceito no descritor, e o COMMIT aplicado é registrado no ledger. O cancelamento após qualquer COMMIT aplicado é bloqueado. Isso corresponde à ambiguidade já registrada como R4-010: o campo do protótipo e a fronteira de irreversibilidade precisavam de semântica explícita. Não existe no contrato uma exigência genérica de undo journal pós-COMMIT; a recomendação de adicionar compensação não será adotada. | **MAPEAR PARA R4-010; NÃO ACEITAR A DESCRIÇÃO DE IMPLEMENTAÇÃO/UNDO JOURNAL.** A alternativa C autorizada pelo responsável separa aplicação exactly-once de SAMPLE/COMMIT e fronteira explícita de irreversibilidade. Está implementada somente no candidato #1353 e exige revisão do SHA reconciliado. |
+| **ADV-R4-02 — HIGH** atomicidade de `ParticipantState`, `applied_mutators` e falha em `rollback()` | **Não reproduzido.** Os símbolos `ParticipantState`, `TransactionCoordinator`, `applied_mutators` e o caminho `rollback()` descrito não existem no arquivo indicado no SHA auditado. A implementação é um modelo imutável baseado em `TransactionBook` e funções que retornam novos estados. | **NOT REPRODUCED / NÃO É FINDING VÁLIDO CONTRA O ARQUIVO INDICADO.** Não criar `CoordinatorFaultState` nem pilha de rollback com base neste relato. Se Gemini indicar outro caminho/arquivo e evidência concreta, reabrir a análise. |
+| **ADV-R4-03 — HIGH** isomorfismo entre oráculo R2 e R3 | **Risco metodológico plausível.** R2 e R3 são implementações separadas, mas modelam estados e marcadores semelhantes a partir do mesmo contrato R1. A independência de código não equivale a independência de especificação; uma ambiguidade compartilhada pode escapar ao diferencial, como demonstra o tema R4-010. | **ACEITAR COMO LIMITAÇÃO/RISCO, NÃO COMO PROVA DE DEFEITO NO R2.** Preservar R2 imutável. Para reduzir modo comum, usar invariantes axiomáticos e casos discriminantes derivados diretamente dos contratos aprovados e revisar a semântica sem copiar nem reescrever o oráculo. |
+| **ADV-R4-04 — MEDIUM** claims órfãos no `ResourceLedger` após S10 | **Não reproduzido como descrito.** `ResourceLedger` mantém reservas por identidade própria e declara expressamente ser separado do `TransactionBook`; seu esquema não contém `transaction_id` nem vínculo com transações descartadas. Os snapshots P-D/P-E são candidate-local e não declaram serializar o ResourceLedger ou a máquina inteira. | **NOT REPRODUCED / FORA DO MODELO ATUAL.** Não adicionar reconciliação baseada em `transaction_id` inexistente. Uma futura integração entre ledger de recursos e transações exigirá contrato explícito de propriedade, vínculo e snapshot antes de existir finding verificável. |
+| **ADV-R4-05 — MEDIUM** `max(participant.local_tick, tick)` mascara regressão | **Não reproduzido.** A expressão e o `ParticipantState.local_tick` descritos não existem no `r3_transaction_core.py` do SHA auditado. | **NOT REPRODUCED.** Não introduzir `CausalViolationError` para corrigir código que não existe. Manter os testes e invariantes de monotonicidade realmente presentes em S10. |
+| **ADV-R4-06 — MEDIUM** harness R4 somente Python, sem vetores Rust | **Fato confirmado.** `run_r4_validation.py` executa a suíte unittest dos protótipos R3 em Python, protege hashes de R1/R2 e declara não executar código CHRONOS de produção. | **ACEITAR COMO LIMITAÇÃO DE FASE, NÃO BLOQUEIO R4.** R3 é prototipagem descartável; produção Rust está bloqueada até R5. Exportação de vetores canônicos para `cargo test` é uma proposta válida para o plano de integração pós-R5, sujeita ao contrato e ao formato aprovados, não uma correção a antecipar em R4. |
+| **ADV-R4-07 — LOW** ausência de workloads multi-master de MD/CD/32X | **Observação correta sobre o corpus sintético, mas não aplicável ao escopo atual.** W00–W09 são fixtures abstratos; não simulam contenção real de plataformas ainda não integradas. | **DEFERRED / NÃO É GATE R4.** Não ampliar o corpus R3 com cenários de Mega Drive, Sega CD ou 32X nesta fase. Se uma futura fase de plataforma exigir arbitragem multi-master, criar workloads sintéticos específicos dessa fase, guiados por evidência e sem alegar medição física. |
+
+### 8.3 Itens UNKNOWN e verificação adicional
+
+- **CI do SHA auditado:** o check combinado consultado no GitHub reporta `Rust quality and unit regression: success`. Os logs detalhados não estavam no ZIP e a consulta disponível não retornou runs PR-triggered para esse SHA; portanto, não declarar que todos os jobs possíveis foram executados ou que o relatório de CI foi integralmente reconstituído.
+- **Concorrência real multi-thread:** permanece UNKNOWN para o runtime CHRONOS, que ainda não existe como implementação de produção. Os protótipos Python são single-threaded. A segurança de memória, ingestão concorrente e determinismo independente do escalonamento devem ser validados na implementação Rust/host após R5.
+- **Workloads físicos multi-master:** permanecem fora da evidência atual e não são pré-requisito físico; a ausência de hardware real deve continuar explícita.
+
+### 8.4 Efeito sobre os gates e próximos passos
+
+1. O relatório externo foi recebido e está vinculado ao SHA declarado; R4-001 deixa de estar bloqueado pela ausência de relatório, mas a disposição final dos achados e a aceitação do responsável ainda estão pendentes.
+2. R4-010 continua OPEN até que o candidato com alternativa C seja reconciliado com `main`, revalidado no SHA final e submetido a revisão externa desse SHA.
+3. R4-011 continua OPEN até a revisão do candidato reconciliado e a aceitação formal da disposição S8/S9/preflight.
+4. R4-012 continua OPEN até revisão do candidato reconciliado e aceitação formal do limite de snapshot candidate-local.
+5. R4-003/W05 permanece PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+6. R4 permanece **IN PROGRESS — NOT APPROVED**. R5 permanece **BLOCKED**. Nenhum código de produção CHRONOS/V2 está autorizado.
+
+---
+
+## 9. Addendum — triagem da proposta de Input, periféricos e camada Enhanced
+
+A Parte II do relatório Gemini é tratada como proposta arquitetural, não como decisão aprovada. A análise revisada e as restrições de escopo estão em [INPUT_AND_ENHANCED_ARCHITECTURE.md](../architecture/INPUT_AND_ENHANCED_ARCHITECTURE.md). Em especial, polling 1–8 kHz, `EventQueue` sem alocações, servo PI, Run-Ahead, parser `.cht` e injeção direta de H/V não são requisitos aprovados nem autorizam implementação antes de R5.
+
+
+---
+
+## 8. Addendum — triagem do relatório externo Gemini (30/11/2026)
+
+### 8.1 Identidade, escopo e validade do alvo
+
+- **Relatório recebido:** `CHRONOS R4 Adversarial Review and Input_Enhanced Architecture Specification.md`.
+- **SHA revisado declarado pelo relatório:** `2fbfdb3412f6172902ba3cc330571ddb72ea4eab`.
+- **Integridade declarada:** o relatório informa que o ZIP contém exatamente esse commit e que o prompt Gemini versionado foi seguido.
+- **Relação com a branch atual:** o SHA revisado é ancestral direto de `main`; o único commit posterior na comparação consultada é documental. Os blobs dos arquivos de implementação examinados para esta triagem permanecem idênticos entre o SHA revisado e `main`.
+- **Status consultado:** o check `Rust quality and unit regression` para o SHA revisado está SUCCESS. O pacote ZIP não contém logs detalhados; portanto, o status do check não substitui a inspeção dos logs nem comprova jobs não representados nesse status.
+- **Veredito externo:** CONDICIONADO / NÃO APROVADO INCONDICIONALMENTE. Esse veredito é preservado. A triagem abaixo não aprova R4 nem R5.
+
+A PR #1353 contém a alternativa C de R4-010 no candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, mas esse código não fazia parte do SHA revisado pelo Gemini e não está em `main`. Na consulta atual, a PR #1353 permanece Draft, com CI SUCCESS no seu próprio HEAD, porém divergente da base atual (126 commits à frente e 3 atrás). Seu resultado de CI não é transferido para `main`; a branch precisa ser reconciliada e revalidada antes de qualquer decisão de integração.
+
+### 8.2 Disposição técnica dos sete achados
+
+| Achado Gemini | Triagem no código do SHA auditado | Disposição |
+|---|---|---|
+| **ADV-R4-01 — HIGH** `commit_transaction(..., irreversible=False)`, undo journal descartado | **Parcialmente válido no tema; mecanismo descrito não corresponde ao código.** O arquivo `r3_transaction_core.py` não contém `TransactionCoordinator` nem `commit_transaction`. Contém `commit_effect(book, identity, marker_id)`; o campo `TxMarker.irreversible` é aceito no descritor, e o COMMIT aplicado é registrado no ledger. O cancelamento após qualquer COMMIT aplicado é bloqueado. Isso corresponde à ambiguidade já registrada como R4-010: o campo do protótipo e a fronteira de irreversibilidade precisavam de semântica explícita. Não existe no contrato uma exigência genérica de undo journal pós-COMMIT; a recomendação de adicionar compensação não será adotada. | **MAPEAR PARA R4-010; NÃO ACEITAR A DESCRIÇÃO DE IMPLEMENTAÇÃO/UNDO JOURNAL.** A alternativa C autorizada pelo responsável separa aplicação exactly-once de SAMPLE/COMMIT e fronteira explícita de irreversibilidade. Está implementada somente no candidato #1353 e exige revisão do SHA reconciliado. |
+| **ADV-R4-02 — HIGH** atomicidade de `ParticipantState`, `applied_mutators` e falha em `rollback()` | **Não reproduzido.** Os símbolos `ParticipantState`, `TransactionCoordinator`, `applied_mutators` e o caminho `rollback()` descrito não existem no arquivo indicado no SHA auditado. A implementação é um modelo imutável baseado em `TransactionBook` e funções que retornam novos estados. | **NOT REPRODUCED / NÃO É FINDING VÁLIDO CONTRA O ARQUIVO INDICADO.** Não criar `CoordinatorFaultState` nem pilha de rollback com base neste relato. Se Gemini indicar outro caminho/arquivo e evidência concreta, reabrir a análise. |
+| **ADV-R4-03 — HIGH** isomorfismo entre oráculo R2 e R3 | **Risco metodológico plausível.** R2 e R3 são implementações separadas, mas modelam estados e marcadores semelhantes a partir do mesmo contrato R1. A independência de código não equivale a independência de especificação; uma ambiguidade compartilhada pode escapar ao diferencial, como demonstra o tema R4-010. | **ACEITAR COMO LIMITAÇÃO/RISCO, NÃO COMO PROVA DE DEFEITO NO R2.** Preservar R2 imutável. Para reduzir modo comum, usar invariantes axiomáticos e casos discriminantes derivados diretamente dos contratos aprovados e revisar a semântica sem copiar nem reescrever o oráculo. |
+| **ADV-R4-04 — MEDIUM** claims órfãos no `ResourceLedger` após S10 | **Não reproduzido como descrito.** `ResourceLedger` mantém reservas por identidade própria e declara expressamente ser separado do `TransactionBook`; seu esquema não contém `transaction_id` nem vínculo com transações descartadas. Os snapshots P-D/P-E são candidate-local e não declaram serializar o ResourceLedger ou a máquina inteira. | **NOT REPRODUCED / FORA DO MODELO ATUAL.** Não adicionar reconciliação baseada em `transaction_id` inexistente. Uma futura integração entre ledger de recursos e transações exigirá contrato explícito de propriedade, vínculo e snapshot antes de existir finding verificável. |
+| **ADV-R4-05 — MEDIUM** `max(participant.local_tick, tick)` mascara regressão | **Não reproduzido.** A expressão e o `ParticipantState.local_tick` descritos não existem no `r3_transaction_core.py` do SHA auditado. | **NOT REPRODUCED.** Não introduzir `CausalViolationError` para corrigir código que não existe. Manter os testes e invariantes de monotonicidade realmente presentes em S10. |
+| **ADV-R4-06 — MEDIUM** harness R4 somente Python, sem vetores Rust | **Fato confirmado.** `run_r4_validation.py` executa a suíte unittest dos protótipos R3 em Python, protege hashes de R1/R2 e declara não executar código CHRONOS de produção. | **ACEITAR COMO LIMITAÇÃO DE FASE, NÃO BLOQUEIO R4.** R3 é prototipagem descartável; produção Rust está bloqueada até R5. Exportação de vetores canônicos para `cargo test` é uma proposta válida para o plano de integração pós-R5, sujeita ao contrato e ao formato aprovados, não uma correção a antecipar em R4. |
+| **ADV-R4-07 — LOW** ausência de workloads multi-master de MD/CD/32X | **Observação correta sobre o corpus sintético, mas não aplicável ao escopo atual.** W00–W09 são fixtures abstratos; não simulam contenção real de plataformas ainda não integradas. | **DEFERRED / NÃO É GATE R4.** Não ampliar o corpus R3 com cenários de Mega Drive, Sega CD ou 32X nesta fase. Se uma futura fase de plataforma exigir arbitragem multi-master, criar workloads sintéticos específicos dessa fase, guiados por evidência e sem alegar medição física. |
+
+### 8.3 Itens UNKNOWN e verificação adicional
+
+- **CI do SHA auditado:** o check combinado consultado no GitHub reporta `Rust quality and unit regression: success`. Os logs detalhados não estavam no ZIP e a consulta disponível não retornou runs PR-triggered para esse SHA; portanto, não declarar que todos os jobs possíveis foram executados ou que o relatório de CI foi integralmente reconstituído.
+- **Concorrência real multi-thread:** permanece UNKNOWN para o runtime CHRONOS, que ainda não existe como implementação de produção. Os protótipos Python são single-threaded. A segurança de memória, ingestão concorrente e determinismo independente do escalonamento devem ser validados na implementação Rust/host após R5.
+- **Workloads físicos multi-master:** permanecem fora da evidência atual e não são pré-requisito físico; a ausência de hardware real deve continuar explícita.
+
+### 8.4 Efeito sobre os gates e próximos passos
+
+1. O relatório externo foi recebido e está vinculado ao SHA declarado; R4-001 deixa de estar bloqueado pela ausência de relatório, mas a disposição final dos achados e a aceitação do responsável ainda estão pendentes.
+2. R4-010 continua OPEN até que o candidato com alternativa C seja reconciliado com `main`, revalidado no SHA final e submetido a revisão externa desse SHA.
+3. R4-011 continua OPEN até a revisão do candidato reconciliado e a aceitação formal da disposição S8/S9/preflight.
+4. R4-012 continua OPEN até revisão do candidato reconciliado e aceitação formal do limite de snapshot candidate-local.
+5. R4-003/W05 permanece PARTIAL; R4-006/W09 permanece candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+6. R4 permanece **IN PROGRESS — NOT APPROVED**. R5 permanece **BLOCKED**. Nenhum código de produção CHRONOS/V2 está autorizado.
+
+---
+
+## 9. Addendum — triagem da proposta de Input, periféricos e camada Enhanced
+
+A Parte II do relatório Gemini é tratada como proposta arquitetural, não como decisão aprovada. A análise revisada e as restrições de escopo estão em [INPUT_AND_ENHANCED_ARCHITECTURE.md](../architecture/INPUT_AND_ENHANCED_ARCHITECTURE.md). Em especial, polling 1–8 kHz, `EventQueue` sem alocações, servo PI, Run-Ahead, parser `.cht` e injeção direta de H/V não são requisitos aprovados nem autorizam implementação antes de R5.
