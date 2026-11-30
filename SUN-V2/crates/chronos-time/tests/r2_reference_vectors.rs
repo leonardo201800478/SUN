@@ -40,8 +40,8 @@ fn candidate_clock_domain_matches_independent_r2_fraction_vectors() {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
         let start_time = MachineTime::from_ticks(u128::from(start));
         let target_time = MachineTime::from_ticks(u128::from(target));
-        let mut whole = ClockDomain::with_phase(ratio, start_time, u128::from(initial_phase))
-            .unwrap();
+        let mut whole =
+            ClockDomain::with_phase(ratio, start_time, u128::from(initial_phase)).unwrap();
         let mut chunked = whole.clone();
 
         whole.advance_to(target_time).unwrap();
