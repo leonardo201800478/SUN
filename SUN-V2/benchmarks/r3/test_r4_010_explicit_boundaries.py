@@ -6,7 +6,14 @@ from dataclasses import replace
 from fractions import Fraction
 
 from p_d_discrete_agenda import AgendaState
-from r3_candidate_snapshots import SnapshotCode, capture, restore
+from p_e_sync_on_demand import SyncState
+from r3_candidate_snapshots import (
+    SnapshotArtifact,
+    SnapshotCode,
+    _canonical_payload,
+    capture,
+    restore,
+)
 from r3_transaction_core import (
     IrreversibilityBoundary,
     MarkerKind,
@@ -21,6 +28,7 @@ from r3_transaction_core import (
     fail,
     reach_next_marker,
     recover,
+    sample_marker,
     start,
     submit,
     _validate_book,
@@ -294,6 +302,99 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state, state)
+
+
+    def test_reach_next_marker_cannot_skip_an_eligible_pending_boundary(self):
+        """A later marker cannot advance progress beyond an unapplied boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        book = committed_book(descriptor)
+
+        skipped = reach_next_marker(book, descriptor.identity, Fraction(3))
+        self.assertEqual(skipped.code, TxCode.BLOCKED)
+        self.assertIs(skipped.book, book)
+        self.assertEqual(skipped.transaction.progress_common, Fraction(1))
+
+        boundary = apply_irreversibility_boundary(
+            book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(boundary.code, TxCode.OK)
+        reached = reach_next_marker(
+            boundary.book, descriptor.identity, Fraction(3)
+        )
+        self.assertEqual(reached.code, TxCode.OK)
+        self.assertEqual(reached.transaction.ready_marker, "later")
+
+    def test_marker_at_boundary_instant_remains_reachable_before_boundary_apply(self):
+        """Equality at the boundary instant is valid; no insertion precedence is inferred."""
+        descriptor = spec(later_marker=True)
+        book = committed_book(descriptor)
+
+        reached = reach_next_marker(book, descriptor.identity, Fraction(2))
+        self.assertEqual(reached.code, TxCode.OK)
+        self.assertEqual(reached.transaction.ready_marker, "later")
+        sampled = sample_marker(
+            reached.book, descriptor.identity, "later", "0x5A"
+        )
+        self.assertEqual(sampled.code, TxCode.OK)
+        boundary = apply_irreversibility_boundary(
+            sampled.book, descriptor.identity, "boundary", Fraction(2)
+        )
+        self.assertEqual(boundary.code, TxCode.OK)
+        self.assertEqual(
+            boundary.transaction.applied_irreversibility_boundaries,
+            (("boundary", Fraction(2)),),
+        )
+
+    def test_snapshot_capture_and_restore_reject_progress_past_pending_boundary(self):
+        """P-D/P-E must not persist or restore a skipped, still-pending boundary."""
+        descriptor = replace(
+            spec(later_marker=True),
+            markers=(
+                TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),
+                TxMarker("later", MarkerKind.SAMPLE, Fraction(3)),
+            ),
+        )
+        skipped = TransactionBook((
+            Transaction(
+                descriptor,
+                state=TxState.IN_PROGRESS,
+                progress_common=Fraction(3),
+                committed=("effect",),
+            ),
+        ))
+        cases = (
+            ("P-D", AgendaState(transactions=skipped), "P-D-R3-W09-1", AgendaState()),
+            ("P-E", SyncState((), (), transactions=skipped), "P-E-R3-W09-1", SyncState((), ())),
+        )
+        for candidate, state, version, active in cases:
+            with self.subTest(candidate=candidate):
+                captured = capture(
+                    candidate, state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=0,
+                )
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+
+                payload = _canonical_payload(
+                    candidate, "SMS-NTSC", version, 0, state
+                )
+                artifact = SnapshotArtifact(
+                    candidate, "SMS-NTSC", version, 0, payload,
+                    __import__("hashlib").sha256(payload).hexdigest(),
+                )
+                restored = restore(
+                    active, artifact, expected_candidate=candidate,
+                    expected_profile="SMS-NTSC", expected_version=version,
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertIs(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
 
 
 if __name__ == "__main__":
