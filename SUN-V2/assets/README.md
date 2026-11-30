@@ -3,18 +3,40 @@
 **Status:** pacote inicial de identidade e efeitos de interface para avaliação; não significa integração no executável.
 **Escopo:** assets do host desktop SUN V2. Nenhum arquivo desta pasta representa áudio ou comportamento de hardware emulado.
 
-## Organização pretendida
+## Organização
 
 - `brand/`: marca, símbolo, lockups e fontes vetoriais.
-- `icons/windows/`: ícones de aplicação, executável, instalador, atalhos, menu Iniciar e barra de tarefas.
-- `icons/ui/`: pictogramas funcionais da interface, em conjunto consistente.
-- `illustrations/`: estados vazios, avisos e ajuda contextual, apenas quando melhorarem a compreensão.
+- `icons/windows/`: fontes vetoriais dos ícones de aplicação; derivados binários Windows ainda não gerados.
+- `icons/ui/`: pictogramas funcionais SVG, monocromáticos e compatíveis com `currentColor`.
+- `illustrations/`: reservado; não adicionar capas, screenshots ou ilustrações decorativas à Biblioteca. Estados vazios/avisos devem priorizar texto e pictogramas funcionais.
 - `audio/ui/`: efeitos sonoros curtos de interação do host.
-- `metadata/`: inventário, proveniência, licença, hashes e matriz de destinos.
+- `metadata/`: inventário, proveniência, licença e hashes.
 
 ## Identidade
 
-O primeiro símbolo está em [brand/sun-mark.svg](brand/sun-mark.svg). É uma proposta vetorial inicial, não um logo final aprovado. O desenho deve permanecer legível em tamanhos pequenos, funcionar em fundo claro/escuro e permitir derivação de ícones Windows sem depender de rasterização em baixa resolução.
+- [Símbolo principal](brand/sun-mark.svg): proposta vetorial colorida inicial.
+- [Símbolo monocromático](brand/sun-mark-monochrome.svg): variante para superfícies de uma única cor.
+- [Wordmark](brand/sun-wordmark.svg): lockup horizontal.
+- [Ícone de aplicação SVG](icons/windows/sun-app-icon.svg): master vetorial para derivação raster/ICO.
+
+A identidade ainda não é final nem aprovada. O símbolo deve ser validado em tamanhos pequenos, fundos claros/escuros, escalas DPI e superfícies sem cor. O wordmark usa fallback tipográfico; para distribuição final, avaliar conversão do texto em paths para eliminar dependência de fontes instaladas.
+
+### Ícones funcionais
+
+O conjunto em [icons/ui](icons/ui) cobre somente os destinos funcionais definidos na especificação GUI:
+
+| Arquivo | Área |
+|---|---|
+| `library.svg` | Biblioteca |
+| `firmware.svg` | Firmware |
+| `audio.svg` | Áudio |
+| `video.svg` | Vídeo |
+| `controls.svg` | Controles |
+| `save-states.svg` | Save States |
+| `debugger.svg` | Debugger |
+| `about.svg` | Sobre |
+
+Os SVGs usam `currentColor`, traço consistente e viewBox 24 × 24. A aplicação consumidora deve controlar cor, dimensão e estado. Esses arquivos não indicam que as telas ou serviços correspondentes estejam implementados.
 
 ## Efeitos sonoros iniciais
 
@@ -39,6 +61,18 @@ Formato inicial: WAV PCM, mono, 8-bit, 11.025 Hz. É um pacote leve de protótip
 - Respeitar mute, foco, acessibilidade e preferência do sistema quando disponível.
 - Não usar os sons como feedback de timing de jogo ou como substituto de áudio emulado.
 - Mistura e reprodução pertencem ao host; nenhuma chamada de UI deve entrar no caminho causal do backend.
+
+## Ícones Windows — estado de produção
+
+O master SVG existe, mas `.ico` e PNGs em múltiplas resoluções ainda não foram adicionados. O conector GitHub utilizado nesta alteração aceita arquivos UTF-8 e não permite gravar bytes binários; portanto, não foi criado um arquivo `.ico` falso ou renomeado a partir de SVG.
+
+Antes de distribuir, gerar e validar um ICO real com pelo menos 16, 24, 32, 48, 64, 128 e 256 px, conferir transparência e nitidez em Windows Explorer, barra de tarefas, menu Iniciar e propriedades do executável. O recurso PE deve incorporar o ICO final; o SVG permanece como fonte.
+
+## Proveniência, licença e integridade
+
+Consulte [metadata/ASSET_MANIFEST.md](metadata/ASSET_MANIFEST.md). Os novos SVGs são desenhos originais preparados para este pacote, sem extração de ROMs, BIOS, jogos ou interfaces de terceiros. A licença aplicável deve seguir a licença efetiva do repositório; não declarar licença individual diferente sem decisão explícita.
+
+Hashes SHA-256 precisam ser gerados e conferidos no checkout de release. Não registrar hashes presumidos ou derivados de arquivos diferentes dos efetivamente commitados.
 
 ## Critérios para todos os assets
 
