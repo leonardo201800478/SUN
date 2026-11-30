@@ -101,6 +101,22 @@ impl TransactionDescriptor {
         if write_operation != write_data.is_some() {
             return Err(TransactionError::InvalidDescriptor);
         }
+        match operation {
+            BusOperation::OpcodeFetch
+            | BusOperation::MemoryRead
+            | BusOperation::IoRead
+            | BusOperation::InterruptAcknowledge
+                if sample_plans.is_empty() =>
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            BusOperation::MemoryWrite | BusOperation::IoWrite
+                if commit_plans.is_empty() =>
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            _ => {}
+        }
 
         let mut samples = [None; MAX_MARKERS];
         for (index, plan) in sample_plans.iter().copied().enumerate() {
@@ -1094,6 +1110,35 @@ mod tests {
             PendingBusTransaction::restore(snapshot),
             Err(TransactionError::SnapshotIncompatible)
         );
+    }
+
+    #[test]
+    fn interrupt_acknowledge_requires_an_evidence_backed_vector_sample_boundary() {
+        let unresolved = TransactionDescriptor::new(
+            key(1),
+            BusOperation::InterruptAcknowledge,
+            0xFFFF,
+            None,
+            &[],
+            &[],
+            false,
+        );
+        assert_eq!(unresolved, Err(TransactionError::InvalidDescriptor));
+
+        let evidenced = TransactionDescriptor::new(
+            key(1),
+            BusOperation::InterruptAcknowledge,
+            0xFFFF,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::DeviceSpecific(17),
+                evidence: EvidenceClass::Fact,
+            }],
+            &[],
+            false,
+        );
+        assert!(evidenced.is_ok());
     }
 
     #[test]
