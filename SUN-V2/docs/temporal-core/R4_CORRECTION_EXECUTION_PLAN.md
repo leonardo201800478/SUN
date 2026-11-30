@@ -157,7 +157,7 @@ O revisor deve inspecionar R1 v0.3.18, R2 imutável, o diff integral do candidat
 
 ## Registro de validação do candidato R3 consolidado — CI #46341490676
 
-**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`  
+**SHA validado:** `d9bb30520904c6fec32a428e2d2acd0fd0dabeaf`
 **Resultado:** SUCCESS — [GitHub Actions #46341490676](https://github.com/leonardo201800478/SUN/actions/runs/46341490676).
 
 - R3: 482 testes PASS em Linux e 482 em Windows.
