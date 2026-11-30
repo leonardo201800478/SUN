@@ -113,6 +113,7 @@ pub struct MemoryReadSnapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Snapshot {
     pub transaction_id: u64,
+    pub operand_transaction_id: u64,
     pub address: u16,
     pub refresh_address: u16,
     pub refresh_after_m1: u8,
@@ -140,6 +141,7 @@ pub struct Z80Snapshot {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct M1State {
     transaction_id: u64,
+    operand_transaction_id: u64,
     address: u16,
     refresh_address: u16,
     refresh_after_m1: u8,
@@ -152,6 +154,7 @@ impl From<M1State> for M1Snapshot {
     fn from(value: M1State) -> Self {
         Self {
             transaction_id: value.transaction_id,
+            operand_transaction_id: value.operand_transaction_id,
             address: value.address,
             refresh_address: value.refresh_address,
             refresh_after_m1: value.refresh_after_m1,
@@ -230,14 +233,19 @@ impl Z80 {
         }
 
         let transaction_id = self.next_transaction_id;
-        self.next_transaction_id = transaction_id
+        let operand_transaction_id = transaction_id
             .checked_add(1)
+            .ok_or(Z80Error::RequestIdExhausted)?;
+        let next_transaction_id = transaction_id
+            .checked_add(2)
             .ok_or(Z80Error::RequestIdExhausted)?;
         let refresh_after_m1 =
             (self.registers.r & 0x80) | (self.registers.r.wrapping_add(1) & 0x7F);
         let refresh_address = u16::from_be_bytes([self.registers.i, refresh_after_m1]);
+        self.next_transaction_id = next_transaction_id;
         self.execution = Execution::M1(M1State {
             transaction_id,
+            operand_transaction_id,
             address: self.registers.pc,
             refresh_address,
             refresh_after_m1,
@@ -251,7 +259,15 @@ impl Z80 {
     /// Return the current CPU obligation without changing CPU or machine state.
     pub fn next_action(&self) -> Result<Z80Action, Z80Error> {
         match self.execution {
+            Execution::M1(m1) if m1.phase == M1Phase::Wait && m1.wait_tstates == u32::MAX => {
+                Err(Z80Error::WaitCounterOverflow)
+            }
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
+            Execution::MemoryRead(read)
+                if read.phase == MemoryReadPhase::Wait && read.wait_tstates == u32::MAX =>
+            {
+                Err(Z80Error::WaitCounterOverflow)
+            }
             Execution::MemoryRead(read) => Ok(Z80Action::MemoryRead(memory_read_pins(read))),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
@@ -325,15 +341,10 @@ impl Z80 {
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
                 if opcode == 0x3E {
-                    let transaction_id = self.next_transaction_id;
-                    let next_transaction_id = transaction_id
-                        .checked_add(1)
-                        .ok_or(Z80Error::RequestIdExhausted)?;
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
-                    self.next_transaction_id = next_transaction_id;
                     self.execution = Execution::MemoryRead(MemoryReadState {
-                        transaction_id,
+                        transaction_id: m1.operand_transaction_id,
                         address: next_pc,
                         phase: MemoryReadPhase::T1,
                         wait_tstates: 0,
@@ -469,6 +480,8 @@ impl Z80 {
                     M1Phase::T4 => state.opcode.is_some(),
                 };
                 if state.transaction_id >= snapshot.next_transaction_id
+                    || state.operand_transaction_id != state.transaction_id.checked_add(1).ok_or(Z80Error::InvalidSnapshot)?
+                    || state.operand_transaction_id >= snapshot.next_transaction_id
                     || state.address != snapshot.registers.pc
                     || state.refresh_after_m1 != expected_r
                     || state.refresh_address != expected_refresh
@@ -478,6 +491,7 @@ impl Z80 {
                 }
                 Execution::M1(M1State {
                     transaction_id: state.transaction_id,
+                    operand_transaction_id: state.operand_transaction_id,
                     address: state.address,
                     refresh_address: state.refresh_address,
                     refresh_after_m1: state.refresh_after_m1,
