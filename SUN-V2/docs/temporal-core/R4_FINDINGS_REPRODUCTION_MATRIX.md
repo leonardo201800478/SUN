@@ -286,16 +286,16 @@ Para reduzir essa dependência, foi acrescentada a suíte `benchmarks/r3/test_r4
 
 Este addendum supersede a leitura operacional do addendum 9, que registrava o estado intermediário do SHA `a17f56645293ef20867f38876c9f476696c369a0` enquanto a CI ainda estava em execução.
 
-**Candidato validado neste registro:** `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`
+**Candidato validado neste registro:** `0faab7daa632ca635f7ac0dbc0f25142e078724d`
 **Base main:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`
-**PR:** #1353, Draft, não mesclada; comparação 134 ahead / 0 behind.
+**PR:** #1353, Draft, não mesclada; comparação 137 ahead / 0 behind.
 
 **CI:** [#46418539143 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46418539143). Evidências vinculadas ao SHA exato:
 - R3 completo: **490/490 Linux e 490/490 Windows**.
 - R2 independente: **256/256 Linux**; R2 Python Windows: **256/256**.
 - Corpora canônico, replayable e W05 equivalentes byte a byte entre plataformas.
 - Change-impact, Documentation patch hygiene e Rust quality/unit-regression: PASS.
-- Artefatos R4 Linux/Windows: `expected_sha == head_sha == d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`; R1/R2 protegidos inalterados; worktree limpo.
+- Artefatos R4 Linux/Windows: `expected_sha == head_sha == 0faab7daa632ca635f7ac0dbc0f25142e078724d`; R1/R2 protegidos inalterados; worktree limpo.
 - Runner não executa R2 por si só (R2 é validado pelos jobs CI separados); hardware e produção CHRONOS: NOT RUN, conforme gates.
 
 **Mitigações de findings:**
