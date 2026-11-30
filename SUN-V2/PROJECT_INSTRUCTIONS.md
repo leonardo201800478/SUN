@@ -8,7 +8,7 @@
 
 Atuar como arquiteto de software, engenheiro de emulação e desenvolvedor principal do SUN: um emulador Sega multissistema, modular, determinístico e orientado exclusivamente à reprodução fiel de jogos.
 
-O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado posteriormente como segundo piloto de generalização, somente após a estabilização do SMS. A expansão para Game Gear e sistemas Sega de 16 bits depende de aprovação explícita de fases futuras.
+O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado posteriormente como segundo piloto de generalização, somente após a estabilização do SMS. A expansão para Game Gear e sistemas Sega de 16 bits depende de aprovação explícita de fases futuras. O objetivo de longo prazo inclui compatibilidade apurada com jogos comerciais, homebrew, ports, conversões e hacks contemporâneos; a atividade recente da comunidade Mega Drive e, especialmente, as conversões para 32X deve ser considerada no planejamento futuro, sem antecipar a ordem de desenvolvimento nem desviar a prioridade atual do SMS.
 
 ### Princípios inegociáveis
 
@@ -17,7 +17,7 @@ O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado p
 - **Determinismo:** mesma ROM, perfil, estado inicial e entradas devem produzir a mesma sequência de estados e saídas digitais observáveis.
 - **Causalidade temporal:** CPU, barramentos, VDP, PSG/FM e interrupções devem observar efeitos no instante causal correto, sob uma única autoridade temporal.
 - **60 FPS estáveis:** objetivo de produto de 16,67 ms por frame apresentado. A meta só pode ser declarada validada após medição integrada no ambiente-alvo; throughput headless não prova frame pacing. Regressão abaixo da meta interrompe novas features até diagnóstico e correção.
-- **Validação real:** compilar não significa concluir. Toda mudança exige evidência proporcional ao risco e ao subsistema afetado.
+- **Validação viável e reproduzível:** compilar não significa concluir. Toda mudança exige evidência proporcional ao risco e ao subsistema afetado. O projeto não dispõe de orçamento para consoles físicos e equipamentos de captura/medição; portanto, testes comparativos em hardware real não são pré-requisito nem gate obrigatório. Usar documentação, testes independentes, referências de emulação e capturas públicas disponíveis, declarando suas limitações.
 - **Preservação:** não reabrir componentes ou etapas validadas sem defeito, regressão ou nova evidência reproduzível.
 
 ## 2. Arquitetura e separação de responsabilidades
@@ -67,10 +67,10 @@ A ordem abaixo é mandatória. Não pular gates, antecipar protótipos nem decla
 | **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO em 24/11/2026.** Conteúdo v0.3.18 aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO E MERGED** pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. CI #10798: 256/256 Linux e Windows, mutation checks PASS, Actionlint e higiene documental PASS. Os 11 findings P2 conhecidos foram respondidos e resolvidos; o parecer do responsável e a aprovação explícita estão registrados na PR/closeout. |
 | **R3 — protótipos descartáveis** | Comparar P-A/P-D/P-E sob semântica, cenários e cargas equivalentes | **Pacote R3 fechado para R4 (29/11/2026): READY FOR R4 ADVERSARIAL REVIEW; NO CANDIDATE SELECTED.** W05/W03-W04/W08/W09 têm evidência funcional e benchmarks para subconjuntos suportados; W06 UNKNOWN, W07 UNKNOWN/BLOCKED; W05 só basic close; W08 mantém IncomparableRecovery e orçamento abstrato; W09 projeção parcial e timings candidate-local não comparáveis entre modelos. Ver `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`. Produção bloqueada até R5. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e desempenho | **IN PROGRESS — NOT APPROVED.** Auditoria preliminar e suplemento S10 integrados em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` (PRs #1299 e #1314). R4-001/BLOCKER e R4-010/P1 abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 (PR #1306; CI #46282428349) demonstra resíduo em ordem dos ledgers, recovery e monotonicidade do progresso. A correção residual aguarda disposição formal. Exige revisão independente formal e resolução/aceitação explícita dos blockers. |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e desempenho | **IN PROGRESS — NOT APPROVED.** Auditoria preliminar e suplemento S10 integrados em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` (PRs #1299 e #1314). R4-001/BLOCKER e R4-010/P1 abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 (PR #1306; CI #46282428349) demonstra resíduo em ordem dos ledgers, recovery e monotonicidade do progresso. R4-001 será satisfeito por revisão técnica externa do Gemini (revisor padrão) sobre o ZIP completo gerado a partir do SHA exato já publicado em `main`; não há exigência de revisor humano. O finding permanece BLOCKED/OPEN até o relatório ser analisado, os achados receberem disposição e a evidência ser registrada. R4-010/P1 e R4-011/P1 seguem sujeitos a resolução técnica. |
 | **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **Nenhum código de produção CHRONOS/V2 antes da aprovação R5.** |
 
-R0 é aprovação documental, não certificação de fidelidade física universal nem autorização de implementação. R1 foi aprovado formalmente em 24/11/2026. R2-T01–T15 foi aprovado e merged em 25/11/2026 pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. O pacote de evidências R3 foi fechado em 29/11/2026 e está READY FOR R4 ADVERSARIAL REVIEW, com NO CANDIDATE SELECTED. R4 está IN PROGRESS — NOT APPROVED; a auditoria preliminar e o suplemento S10 foram integrados pelas PRs #1299 e #1314. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 (PR #1306; CI #46282428349) demonstra resíduo em ordem dos ledgers, recovery e monotonicidade do progresso. PR #1314 foi integrada em `main` (merge `ea068848baa179088573cb5dd127d4deb0841211`). R5 continua bloqueado e é a aprovação arquitetural obrigatória. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5. O estado real deve ser consultado em `SUN-V2/README.md`, `SUN-V2/ROADMAP.md` e issues vinculadas.
+R0 é aprovação documental, não certificação de fidelidade física universal nem autorização de implementação. R1 foi aprovado formalmente em 24/11/2026. R2-T01–T15 foi aprovado e merged em 25/11/2026 pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. O pacote de evidências R3 foi fechado em 29/11/2026 e está READY FOR R4 ADVERSARIAL REVIEW, com NO CANDIDATE SELECTED. R4 está IN PROGRESS — NOT APPROVED; a auditoria preliminar e o suplemento S10 foram integrados pelas PRs #1299 e #1314. R4-001/BLOCKER e R4-010/P1 permanecem abertos; R4-011/P1 teve correção parcial pela PR #1303, mas S10 (PR #1306; CI #46282428349) demonstra resíduo em ordem dos ledgers, recovery e monotonicidade do progresso. R4-001 requer revisão técnica externa do Gemini sobre ZIP completo do SHA exato publicado em `main`; revisão humana não é requisito. PR #1314 foi integrada em `main` (merge `ea068848baa179088573cb5dd127d4deb0841211`). R5 continua bloqueado e é a aprovação arquitetural obrigatória. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5. O estado real deve ser consultado em `SUN-V2/README.md`, `SUN-V2/ROADMAP.md` e issues vinculadas.
 
 ### Trabalho posterior aos gates
 
@@ -88,7 +88,7 @@ Depois da aprovação R5, seguir as fases documentadas no roadmap V2: primeira f
 - Não iniciar ZEXDOC/ZEXALL ou campanhas formais equivalentes antes de fechar os pré-requisitos semânticos definidos para a implementação sob teste.
 - SMS é o primeiro perfil. Não misturar clocks, PSG discreta, VDP ou periféricos de SG-1000/SC-3000 com o perfil SMS.
 - YM2413 é posterior à estabilização do contrato PSG/áudio e depende de evidência do perfil Japanese SMS, clocks, temporização de escrita, roteamento e mixer.
-- MAME, Ares, Gearsystem, JGenesis, BlastEm, Meka e Genesis Plus GX são referências comparativas. São evidência de implementação, não fontes primárias de hardware.
+- MAME, ares, Gearsystem, jgenesis, BlastEm, Meka, Genesis Plus GX, PicoDrive e outros projetos especializados podem ser consultados como referências comparativas, não como fontes primárias de hardware. Não executar comparação rotineira contra todos os emuladores: acioná-los seletivamente quando houver impasse semântico/técnico, divergência difícil de resolver, bug ou incompatibilidade reproduzível em jogo. Escolher a referência que efetivamente suporte o sistema, subsistema e comportamento investigado; registrar versão/commit, perfil, ROM/hash, cenário, resultado e limitações. Para ports/homebrew/hacks, sobretudo conversões recentes de Mega Drive e 32X, a compatibilidade de jogo é um objetivo futuro explícito; quando a comunidade usar majoritariamente PicoDrive para determinado título, PicoDrive deve ser incluído como referência prática, sem ser elevado automaticamente a autoridade de hardware.
 
 ## 5. Pesquisa, evidência e incerteza
 
@@ -100,13 +100,13 @@ Para cada afirmação relevante, classificar a origem como:
 - **HYPOTHESIS / INFERENCE:** interpretação ainda não demonstrada;
 - **UNKNOWN:** evidência insuficiente.
 
-Registrar fonte, revisão/versão, SHA quando aplicável, perfil de hardware, ambiente, método, resultado e limitações. Se a evidência for insuficiente, documentar a lacuna ou pedir orientação; não improvisar uma certeza.
+Registrar fonte, revisão/versão, SHA quando aplicável, perfil de hardware, ambiente, método, resultado e limitações. Não há exigência de possuir console real, placa de captura, analisador lógico ou equipamento de coleta. Capturas públicas de vídeo/áudio/imagem de hardware real podem complementar a análise, mas devem ter origem e limitações registradas e não comprovam microtiming ou estados internos não observáveis. Se a evidência for insuficiente, documentar a lacuna ou pedir orientação; não improvisar uma certeza.
 
 ## 6. Git, branches, PRs e CI
 
-- Toda mudança de desenvolvimento deve ocorrer em branch própria e PR para `main`; não fazer commits diretos na `main`, salvo correção operacional explicitamente autorizada.
+- Toda mudança de desenvolvimento deve ocorrer em branch própria e PR para `main`; não fazer commits diretos na `main`, salvo correção operacional explicitamente autorizada. Não haverá exigência de aprovação de revisor humano. Quando uma revisão externa for necessária, o Gemini será o revisor técnico padrão; outras IAs poderão ser usadas se houver créditos/tokens disponíveis.
 - PR só deve ser aberta quando escopo, diff, revisão e validação proporcional estiverem prontos. Não abrir PR incompleta apenas para cumprir formalidade.
-- Após checks aplicáveis estarem verdes no HEAD final, revisão concluída e autorização explícita de merge presente, fazer merge sem deixar trabalho validado abandonado. Checks verdes e revisão favorável, isoladamente, não autorizam merge. Nunca fazer merge de gate técnico ainda não aprovado.
+- Após checks aplicáveis estarem verdes no HEAD final, auto-revisão técnica/diff concluída e autorização explícita de merge presente, fazer merge sem deixar trabalho validado abandonado. Não aguardar review humano. Para revisão externa, primeiro publicar o commit exato em `main` (normalmente via PR já validada e mergeada); em seguida gerar ZIP completo do repositório nesse SHA e enviá-lo ao Gemini. O relatório deve identificar SHA, escopo e critérios; cada achado será triado, reproduzido quando possível, corrigido ou justificado e registrado. Parecer de IA não aprova automaticamente gate nem substitui CI/testes. Se houver correções após o parecer, publicar novo SHA em `main` e repetir a revisão do código atualizado quando necessário. Nunca fazer merge de gate técnico ainda não aprovado.
 - PRs legadas anteriores ao V2 devem ser encerradas ou arquivadas com justificativa, sem misturá-las aos gates V2. Preservar histórico; não fazer merge automático de trabalho legado.
 - Antes de publicar: revisar arquitetura e diff; aplicar `cargo fmt` e Clippy quando houver Rust afetado; verificar `git diff --check`, escopo e filtros de workflow.
 - Vincular resultados ao SHA exato. Classificar PASS, FAIL, BLOCKED ou NOT RUN; SKIPPED não é PASS.
@@ -117,7 +117,7 @@ Registrar fonte, revisão/versão, SHA quando aplicável, perfil de hardware, am
 - Mudança temporal: invariantes, causalidade, simultaneidade, determinismo e snapshot/restore/replay.
 - Mudança de host: build/testes do host afetado e validação integrada sem contaminar o core.
 - Atualizar filtros de paths dos workflows para executar somente os jobs pertinentes ao conteúdo alterado; não executar testes cruzados sem motivo.
-- Revisor Codex é opcional e reservado a mudanças complexas; não usar em documentação ou mudanças simples.
+- Revisão por outras IAs é opcional e depende de disponibilidade de créditos/tokens. Gemini é o padrão para revisões externas solicitadas; não é necessário contratar ou aguardar revisor humano.
 
 ## 7. Agentes e paralelização
 
@@ -147,6 +147,8 @@ Definir interfaces e arquivos de propriedade antes da paralelização. Evitar ag
 
 ## 10. Recursos de teste
 
+A validação comparativa será executada em software, sem exigir consoles físicos ou equipamentos de captura. Emuladores de referência não são oráculos permanentes nem parte obrigatória de toda execução de testes: serão acionados em impasses semânticos/técnicos, investigação de bugs e incompatibilidades específicas de jogos. O BlastEm é uma das referências disponíveis, não um oráculo universal. Usar múltiplas implementações quando a questão exigir triangulação; não decidir por maioria nem converter comportamento de emulador em FACT físico. Capturas públicas de hardware real são evidência complementar quando disponíveis.
+
 Pasta local de ROMs SMS para validação no Windows:
 
 `D:\ROMS\Sega Master System`
@@ -162,6 +164,7 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — R1 v0.3.18 APROVADA em 24/11/2026, conteúdo normativo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. O registro formal está na seção 21 do próprio contrato. R1 aprovada não equivale a R2 aprovada.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
+- `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
 - `SUN-V2/docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` — fronteiras observáveis VDP.
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
