@@ -256,5 +256,28 @@ class R4MutatorGlobalPreflightTests(unittest.TestCase):
                 self.assertEqual(result.book.transactions[1], valid_sibling)
 
 
+    def test_target_local_lookup_and_store_preserve_structurally_invalid_siblings(self):
+        """Malformed unrelated records cannot crash or block a valid target mutation."""
+        target = Transaction(make_spec("target-with-invalid-siblings"))
+        non_transaction_sibling = object()
+        malformed_descriptor_sibling = Transaction(spec=object())
+        original = TransactionBook((
+            target,
+            non_transaction_sibling,
+            malformed_descriptor_sibling,
+        ))
+
+        result = start(original, "target-with-invalid-siblings")
+
+        self.assertEqual(result.code, TxCode.OK)
+        self.assertIsNot(result.book, original)
+        self.assertEqual(result.book.transactions[0].state, TxState.IN_PROGRESS)
+        self.assertIs(result.book.transactions[1], non_transaction_sibling)
+        self.assertIs(result.book.transactions[2], malformed_descriptor_sibling)
+        self.assertIs(original.transactions[0], target)
+        self.assertIs(original.transactions[1], non_transaction_sibling)
+        self.assertIs(original.transactions[2], malformed_descriptor_sibling)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
