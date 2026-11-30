@@ -144,8 +144,13 @@ Diretriz atual: interface funcional, leve e organizada. Priorizar informação e
 
 - Layout desktop enxuto, hierarquia clara e foco no conteúdo/viewport.
 - Temas Light e Dark com tokens semânticos equivalentes; não codificar cores isoladas por tela.
-- Evitar capas, screenshots, animações, gradientes, sombras, painéis redundantes, slogans, ícones decorativos e cartões quando uma lista simples resolver.
-- Usar ícones apenas quando melhorarem reconhecimento de ações; sempre acompanhar ações críticas com rótulos claros.
+- Evitar capas, screenshots, animações, gradientes, sombras, painéis redundantes, slogans e cartões quando uma lista simples resolver.
+- **Identidade visual por ícones:** criar uma família própria e coerente de ícones SUN, com variantes adequadas a cada contexto: executável/aplicação, atalho da área de trabalho, barra de tarefas, menu Iniciar, janela, instalador/atualizador e tipos de arquivo associados (quando houver associação implementada).
+- O símbolo principal deve manter reconhecimento entre contextos, mas cada uso pode ter composição, enquadramento e simplificação próprios para legibilidade em tamanhos pequenos. Não usar um único bitmap minúsculo esticado para todos os destinos.
+- Para Windows, entregar um recurso multi-resolução `.ico` com tamanhos apropriados (incluindo 16, 24, 32, 48, 64, 128 e 256 px quando suportados pelo pipeline), além de fontes vetoriais editáveis (SVG) e PNGs de pré-visualização. Verificar transparência, margens seguras, contraste em temas claro/escuro e nitidez em DPI distintos.
+- O ícone do executável deve ser incorporado ao binário no build Release; os atalhos, barra de tarefas e menu Iniciar devem herdar a identidade do aplicativo instalado. Ícones de documentos/ROMs só devem ser registrados se houver associação de arquivos real, opcional e reversível.
+- Ícones funcionais da interface devem usar uma biblioteca/conjunto consistente e versões dimensionadas por contexto. Ações críticas continuam acompanhadas de rótulos claros; não depender exclusivamente de cor ou pictograma.
+- Manter separados os ativos de identidade do produto e os ícones funcionais da interface. Não empacotar arquivos-fonte de design nem bibliotecas de ícones desnecessárias no pacote final.
 - Listagens priorizam texto, ordenação previsível e busca; carregar imagens deve ser opcional e não fazer parte do fluxo inicial.
 - Espaçamento consistente e compacto; raios discretos, sem ornamentação excessiva.
 - Tipografia do sistema como padrão, evitando empacotar fontes extras sem necessidade comprovada.
