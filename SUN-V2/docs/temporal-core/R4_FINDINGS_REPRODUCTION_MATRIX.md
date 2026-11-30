@@ -279,3 +279,30 @@ Para reduzir essa dependência, foi acrescentada a suíte `benchmarks/r3/test_r4
 **Validação:** a execução R3 Linux/Windows do SHA `a17f56645293ef20867f38876c9f476696c369a0` já concluiu a etapa de testes com SUCCESS; a CI #46416767288 ainda estava em andamento quanto aos demais jobs R2/artefatos. Este resultado não é o SHA final após esta atualização. A CI completa no novo HEAD é obrigatória.
 
 **Estado do risco:** PARTIALLY MITIGATED / REVIEW PENDING. R2 permanece imutável. R4 NOT APPROVED; R5 BLOCKED.
+
+---
+
+## 10. Addendum — status do candidato consolidado e CI (30/11/2026)
+
+Este addendum supersede a leitura operacional do addendum 9, que registrava o estado intermediário do SHA `a17f56645293ef20867f38876c9f476696c369a0` enquanto a CI ainda estava em execução.
+
+**Candidato validado neste registro:** `d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`  
+**Base main:** `54b67c642d60f1b4896be5f2040dc38affb5ab97`  
+**PR:** #1353, Draft, não mesclada; comparação 134 ahead / 0 behind.
+
+**CI:** [#46418539143 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46418539143). Evidências vinculadas ao SHA exato:
+- R3 completo: **490/490 Linux e 490/490 Windows**.
+- R2 independente: **256/256 Linux**; R2 Python Windows: **256/256**.
+- Corpora canônico, replayable e W05 equivalentes byte a byte entre plataformas.
+- Change-impact, Documentation patch hygiene e Rust quality/unit-regression: PASS.
+- Artefatos R4 Linux/Windows: `expected_sha == head_sha == d3934c0d15f29fd5a091fc3e4ce6bacc60d7f49b`; R1/R2 protegidos inalterados; worktree limpo.
+- Runner não executa R2 por si só (R2 é validado pelos jobs CI separados); hardware e produção CHRONOS: NOT RUN, conforme gates.
+
+**Mitigações de findings:**
+- ADV-R4-03: `test_r4_03_r1_axiomatic_invariants.py` contém sete propriedades derivadas de R1 e não importa R2/P-A. Mitigação parcial do risco common-mode, não prova independência total.
+- R4-010: teste adicional rejeita atomicamente fronteira declarada no mesmo instante ou antes do efeito-alvo, conforme a disposição autorizada §2.1.
+- R4-003/W05: `R4_003_W05_SCOPE_DISPOSITION_2026-11-30.md` mantém FUP-01 PARTIAL e enumera estados/operações não comparáveis; owner acceptance pending.
+
+**Limite de validade:** os resultados acima pertencem exclusivamente ao SHA d3934c0. Se a branch receber qualquer commit posterior, inclusive documental, esse novo HEAD precisa de sua própria CI; nunca transferir o PASS de d3934c0.
+
+**Gate:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED. R4-001 aguarda revisão Gemini do HEAD final; R4-010/011/012 aguardam revisão independente e aceitação; R4-003 permanece PARTIAL até revisão e aceitação explícita da limitação. W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-006/W09 candidate-local.
