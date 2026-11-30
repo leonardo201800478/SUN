@@ -97,6 +97,86 @@ Se um caminho não existir, registre a ausência. Não invente um substituto nem
 - Não exigir hardware físico.
 - Usar emuladores somente se houver impasse técnico específico; registrar versão/commit, perfil, ROM/hash, cenário, observáveis e limitações.
 
+
+## Escopo atualizado — candidato consolidado e decisões de 30/11/2026
+
+Este bloco complementa as instruções anteriores. Deve ser aplicado ao SHA indicado no cabeçalho, nunca presumido a partir de um SHA histórico.
+
+### G. Candidato consolidado e CI — conferir novamente no SHA de revisão
+
+A PR #1353 reuniu as disposições R4-010/C, R4-011 e R4-012 em um candidato R3 descartável. O último HEAD conhecido antes da publicação deste prompt foi `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, CI #46341991551 SUCCESS. Esse registro é apenas uma referência histórica: **não transfira os resultados para outro SHA** e não trate o SHA da PR como publicado em `main` sem verificar.
+
+No SHA exato a revisar, confira:
+- R3: 482/482 Linux e 482/482 Windows;
+- R2 independente Linux: 256 testes, mutation checks PASS;
+- R2 Python Windows: 256 testes, mutation checks PASS;
+- P-A: 211 testes por plataforma; W05: 7 testes por plataforma;
+- corpora canônico, replayable e W05 byte-identical entre Linux/Windows;
+- W06–W09 funcionais apenas dentro dos cenários sintéticos declarados;
+- Windows CPU-time `SKIPPED_COARSE_RESOLUTION` e jobs hardware/runtime Rust SKIPPED não são PASS.
+
+Confirme os relatórios JSON do runner R4, os artefatos CI e os hashes protegidos de R1/R2. Não aceite a descrição da PR como substituto da inspeção do código.
+
+### H. R4-010/C — efeito aplicado versus irreversibilidade
+
+A disposição do responsável em 29/11/2026 autorizou a alternativa C:
+- aplicação SAMPLE/COMMIT exactly-once é separada da fronteira de irreversibilidade;
+- a fronteira tem descritor próprio `IrreversibilityBoundary(identity, effect_marker_identity, at_common)` e ledger separado;
+- aplicação requer efeito prévio correspondente, timestamp exato, cronologia monotônica e ausência de marcadores causais pendentes;
+- retry idêntico é idempotente; retry divergente, fronteira duplicada ou fora do instante declarado é rejeitado atomicamente;
+- cancelamento antes da fronteira preserva o prefixo aplicado e encerra apenas o sufixo pendente, sem rollback/compensação implícita;
+- após fronteira aplicada, cancelamento é LateInput;
+- cancelamento no instante de fronteira elegível ainda não resolvida é BLOCKED sem mutação;
+- `reach_next_marker()` não pode pular fronteira pendente e snapshots não podem persistir progresso posterior a ela.
+
+Audite o ledger, o validador, `apply_irreversibility_boundary()`, `cancel()`, `reach_next_marker()`, recovery e P-D/P-E. Verifique simultaneidade e igualdade de fronteira sem inferir precedência pela ordem de chamada ou inserção. A autorização do responsável não elimina a necessidade de verificar a implementação nem aprova R4.
+
+### I. R4-011 — S8/S9, S10 e escopo de preflight
+
+Disposição autorizada em 30/11/2026:
+- S8: CANCELLED não retém `ready_marker` nem `wait_source`.
+- S9: `failure` após recovery é diagnóstico histórico; `state` governa lifecycle.
+- Preflight global somente em `submit`, `reach_next_marker`, `recover`, `capture` e `restore`.
+- Os outros 11 mutadores públicos são target-local, incluindo `apply_irreversibility_boundary()`; validam apenas o alvo e preservam irmãos inválidos.
+- `_find()`/`_store()` não podem dereferenciar irmãos estruturalmente malformados e devem preservá-los literalmente.
+- A matriz deve cobrir alvo válido + irmão inválido, alvo inválido + irmão válido e irmãos malformados.
+
+Não confunda atomicidade de rejeição com preflight global. Não generalize a política a mutadores além dos cinco designados. Verifique que a correção S10 original continua presente: prefixo causal, predecessor pendente, proibição de regressão de `progress_common`, igualdade de fronteira válida e recovery não mutante em livro inválido.
+
+### J. R4-012 — W09 e snapshots candidate-local
+
+- O decoder rejeita frações não reduzidas, exige denominador positivo e inteiros exatos.
+- P-D/P-E restore/replay com digest recalculado deve rejeitar atomicamente payloads inválidos, preservar estado ativo e cursor.
+- TransactionBook semanticamente inválido deve ser rejeitado mesmo com JSON canônico e SHA-256 válido.
+- P-D/P-E são snapshots candidate-local, não snapshots integrais da máquina SMS. Não incluem CPU/Z80, barramento, IRQ/NMI, VDP/VRAM/CRAM, PSG, YM2413 ou host.
+- Essa delimitação não satisfaz nem reduz R1 §7.4, §11, §16.10 ou C11 para snapshot integral da máquina; essa validação permanece posterior a R5.
+
+Não tratar SHA-256 como autenticação ou prova semântica. Não expandir R3 para simular máquina SMS completa.
+
+### K. Findings residuais e governança
+
+Avalie explicitamente:
+- R4-001: BLOCKER até relatório Gemini vinculado ao SHA completo publicado em main e disposição dos achados.
+- R4-003: W05 permanece PARTIAL; não extrapolar para cobertura completa de deadlines/cancelamentos.
+- R4-006: snapshot P-D/P-E candidate-local, sem equivalência integral P-D/P-E→R2.
+- R4-007: W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+- R4-GOV-001: sincronização de status e proveniência entre PROJECT_INSTRUCTIONS, README, ROADMAP, R4_ADVERSARIAL_REVIEW, este prompt, closeouts e PRs.
+
+A tentativa de `@codex review` na PR #1353 falhou por limite de uso e não produziu parecer. Isso não é revisão limpa, aprovação ou ausência de findings. Gemini é o revisor externo padrão; não existe requisito de revisão humana. O parecer Gemini, por sua vez, não aprova automaticamente o gate: cada finding deve ser triado e a aprovação continua sendo decisão explícita do responsável.
+
+### L. Diretrizes permanentes de produto — contexto, não expansão do R4
+
+O responsável definiu também:
+- não há orçamento para consoles físicos, placas de captura ou analisadores lógicos; não exigir hardware físico como gate;
+- capturas públicas de vídeo/imagem/áudio podem complementar evidência, com origem, título, perfil/região, contexto, método e limitações registrados;
+- emuladores são referências comparativas sob demanda para impasses semânticos, bugs e incompatibilidades, não bateria rotineira nem autoridade física;
+- o objetivo futuro de compatibilidade inclui jogos comerciais, homebrew, ports, conversões e hacks;
+- Mega Drive, Sega CD e 32X permanecem objetivos futuros. A atividade de Mega Drive/32X e os jogos que exploram áudio digital/CD devem ser considerados no roadmap, sem antecipar fases;
+- PicoDrive deve ser usado quando for a referência prática principal/única para um título específico, registrando versão/commit e limitações;
+- a sequência permanece SMS primeiro, SG-1000 após estabilização do SMS e demais sistemas somente após gates futuros.
+
+Essas diretrizes não autorizam ampliar a implementação R3/R4, não alteram os gates e não justificam inventar hardware/timing.
+
 ## Formato obrigatório do relatório
 
 1. **Identidade:** SHA completo, ZIP, data, modelo/versão Gemini.
