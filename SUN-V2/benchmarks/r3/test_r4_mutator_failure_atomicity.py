@@ -180,6 +180,7 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         tx = Transaction(
             make_spec("ready", markers=(marker,)),
             state=TxState.READY,
+            progress_common=Fraction(1),
             ready_marker="sample",
         )
         book = TransactionBook((tx,))
@@ -207,6 +208,7 @@ class R3MutatorFailureAtomicityTests(unittest.TestCase):
         tx = Transaction(
             make_spec("ready", markers=(marker,)),
             state=TxState.READY,
+            progress_common=Fraction(1),
             ready_marker="commit",
         )
         book = TransactionBook((tx,))
