@@ -552,4 +552,3 @@ A ausência de diff bruto e logs JSON dentro do ZIP foi confirmada como limitaç
 ### Estado dos gates após o aceite
 
 O aceite das disposições não equivale a aprovação de gate. **R4 permanece `IN PROGRESS — NOT APPROVED`; R5 permanece `BLOCKED`.** R4-001 exige registro/triagem completa do parecer e closeout formal; os critérios restantes de saída R4 devem ser verificados antes de qualquer decisão de aprovação. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
-
