@@ -304,12 +304,19 @@ impl ClockDomain {
             .and_then(|v| v.checked_add(scaled / n))
             .ok_or(ClockError::ArithmeticOverflow)?;
         let rem = scaled % n;
-        let (whole_offset, fractional) = if rem >= self.state.phase {
-            (base, rem - self.state.phase)
+        let phase_quotient = self.state.phase / n;
+        let phase_remainder = self.state.phase % n;
+        let whole_after_phase = base
+            .checked_sub(phase_quotient)
+            .ok_or(ClockError::ArithmeticOverflow)?;
+        let (whole_offset, fractional) = if rem >= phase_remainder {
+            (whole_after_phase, rem - phase_remainder)
         } else {
             (
-                base.checked_sub(1).ok_or(ClockError::ArithmeticOverflow)?,
-                n + rem - self.state.phase,
+                whole_after_phase
+                    .checked_sub(1)
+                    .ok_or(ClockError::ArithmeticOverflow)?,
+                n + rem - phase_remainder,
             )
         };
         let whole = self
@@ -445,6 +452,17 @@ mod tests {
         assert_eq!(
             ClockDomain::with_phase(ratio(2, 3), MachineTime::ZERO, 3),
             Err(ClockError::PhaseOutOfRange)
+        );
+
+        let high_phase = ClockDomain::with_phase(ratio(1, 10), MachineTime::ZERO, 9).unwrap();
+        let next_edge = high_phase.edge_time_after(1).unwrap();
+        assert_eq!(
+            (
+                next_edge.whole_ticks().ticks(),
+                next_edge.fractional_numerator(),
+                next_edge.fractional_denominator()
+            ),
+            (1, 0, 1)
         );
     }
 
