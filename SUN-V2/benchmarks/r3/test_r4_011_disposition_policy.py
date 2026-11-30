@@ -47,7 +47,7 @@ def make_spec(identity: str) -> TxSpec:
         external_tws=0,
         markers=(
             TxMarker("sample", MarkerKind.SAMPLE, Fraction(1)),
-            TxMarker("commit", MarkerKind.COMMIT, Fraction(2), True),
+            TxMarker("commit", MarkerKind.COMMIT, Fraction(2)),
         ),
     )
 
