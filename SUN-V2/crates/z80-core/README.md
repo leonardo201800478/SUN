@@ -29,3 +29,7 @@ Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
 ## Contrato do adaptador
 
 O próximo limite de integração está definido em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). A API atual que injeta WAIT/dados diretamente em Z80TStateInput é apenas harness da fatia; antes do barramento de produção, o ledger pendente, origem de WAIT, amostragem e commits devem pertencer ao adaptador/barramento.
+
+## Bus transaction ledger
+
+O crate primitivo `sun-bus-core` está em `../bus-core`. Ele ainda não está ligado ao Z80: o harness M1/LD A,n continua recebendo WAIT e dados diretamente. A integração deve transferir o ledger de transação, a origem WAIT e os marcadores de sample/commit para o adaptador sem dar ao barramento autoridade temporal.
