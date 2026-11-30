@@ -115,9 +115,9 @@ Só oferecer Save State quando existir snapshot completo da máquina, incluindo 
 - Janela independente, redimensionável.
 - Resumo de CPU e estado de máquina suportado.
 - Disassembly, registradores, memória, VDP, áudio, breakpoints e histórico somente quando fornecidos pelo adaptador.
-- Controles Pause/Continue/Step/Run sujeitos aos contratos do backend.
+- Controles Pause/Continue/Run e execução de frame (`step_frame()`) sujeitos aos contratos do backend.
 
-A GUI renderiza snapshots imutáveis; não decodifica hardware nem avança ciclos. Step deve ser uma operação coarse-grained do backend e concluir a instrução sob a autoridade temporal vigente. Breakpoints só podem parar em fronteiras documentadas; não sugerir pausa em meio ciclo. Campos ausentes aparecem como “não disponível”, nunca com valores exemplificativos apresentados como reais. Exportação de diagnóstico exige consentimento aplicável e ação explícita do usuário.
+A GUI renderiza snapshots imutáveis; não decodifica hardware nem avança ciclos. A superfície pública inicial permite avançar um frame por `step_frame()`; stepping de instrução/ciclo não faz parte deste contrato GUI e não pode ser introduzido como callback fino. Qualquer depuração em granularidade menor exige contrato arquitetural explícito, revisão dos limites coarse-grained e aprovação pelos gates aplicáveis. Breakpoints só podem parar em fronteiras documentadas; não sugerir pausa em meio ciclo. Campos ausentes aparecem como “não disponível”, nunca com valores exemplificativos apresentados como reais. Exportação de diagnóstico exige consentimento aplicável e ação explícita do usuário.
 
 ### GUI-09 — Sobre, licença, documentação e atualizações
 
