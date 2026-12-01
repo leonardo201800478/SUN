@@ -45,8 +45,8 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 | Arquivo local | Tamanho | SHA-256 | Proveniência/licença | Distribuição no Git |
 |---|---:|---|---|---|
-| `zexall.sms` | 32 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
-| `zexdoc.sms` | 32 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
 | `SMSVDPTest.sms` | 32 KiB | `2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0` | Nome sugere SMSVDPTest; o hash ainda não foi comparado ao ZIP oficial v1.31. Sem licença explícita localizada. | **Não redistribuir.** |
 | `SMS Test Suite  V038.sms` | 32 KiB | `edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb` | Strings internas: devkitSMS e versão 0.38; compatível com o projeto sverx/SMSTestSuite. Sem licença explícita localizada. | **Não redistribuir.** |
 
