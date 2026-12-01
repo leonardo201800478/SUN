@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `docs/sun-v2-work-continuity-refresh`
-**Baseline consultada:** `main` em `a0506fa99730e0a372fdb992e78f5c125706c1be`
+**Branch desta atualização documental:** `docs/sun-v2-time-boundary-closeout`
+**Baseline consultada:** `main` em `9d15b4494e8e73a27612fd6f69e8ee285e353db9`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes exaustivos em domínio pequeno contra oráculo independente foram publicados pela PR #1382 (merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`). A prova de limites, equivalência R2 para casos de borda, cobertura de perfis e benchmark continuam pendentes. Tarefa ativa: `TIME-REP-002`.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. Ainda faltam prova do intervalo de sessão/perfis e benchmarks antes de congelar representação/agenda. Tarefa ativa: `TIME-BENCH-001`.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -54,7 +54,8 @@ Os estados são deliberadamente estritos:
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
 | `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | Bridge parcial publicada pela PR #1377; merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`; ainda faltam obrigações causais/deadlines e integração à máquina SMS |
 | `TIME-REP-001` | Oráculo bounded para conversão exata, chunk invariance, restore e bordas racionais | `PASS` delimitado | PR #1382; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`; domínio pequeno, não prova overflow global nem congela representação |
-| `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | Definir matriz de limites u128/u64, perfis candidatos, serialização/restore e comparação R2 antes de congelar representação |
+| `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 publicada; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS no HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`; nove vetores de fronteira e 261 testes R2; ainda faltam intervalo de sessão/perfis e benchmark |
+| `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `IN PROGRESS` | Medir conversões/edges/snapshot e estruturas de agenda sob workloads determinísticos; não congelar escolha antes de resultados A/B |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -99,41 +100,38 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 
 ---
 
-## 4. Próxima tarefa: TIME-REP-002
+## 4. Próxima tarefa: TIME-BENCH-001
 
-**Objetivo:** completar a evidência da codificação temporal candidata antes de congelar a representação concreta. A PR #1382 adicionou uma comparação exaustiva em domínio pequeno contra um oráculo independente, mas isso não é prova formal nem cobre todo o intervalo u128.
+**Objetivo:** produzir evidência de desempenho em Rust para a aritmética temporal candidata e para estruturas possíveis de agenda, antes de congelar tipos ou estrutura de dados. A tarefa TIME-REP-002 permanece IN PROGRESS: os vetores de fronteira passaram, mas intervalo de sessão, mapeamento de perfis e benchmark ainda não foram fechados.
 
-### Evidência já publicada — TIME-REP-001
+### Evidência já publicada
 
-- Conversão de elapsed comparada com um oráculo por common-tick para todas as razões reduzidas derivadas de numeradores/denominadores 1–9, fases válidas e elapsed 0–48.
-- Avanço one-shot comparado com particionamento variável.
-- Snapshot/restore verificado nos mesmos casos.
-- edge_time_after comparado com a equação racional independente para índices de borda até 32.
-- PR #1382 merged; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`.
-- CI #46578541352 SUCCESS no HEAD exato `cacae00298dfc0614362e86147b32b82298215d7`: rustfmt, Clippy, testes e release build Linux/Windows PASS; isolamento V1 e tooling PASS. R2/R3 e workflow lint ficaram SKIPPED, não PASS.
+- PR #1382: oráculo bounded para conversão, chunk invariance, snapshot/restore e bordas racionais; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`.
+- PR #1387: nove vetores de fronteira gerados pelo R2 Fraction model, incluindo u128::MAX, overflow, razão u64 máxima e bordas fracionárias próximas de MachineTime::MAX; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`.
+- CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 testes R2 em Linux e Windows, mutation PASS; Rust fmt, Clippy, testes e release build em Linux/Windows PASS; tooling e isolamento V1 PASS.
+- R3 e workflow lint ficaram SKIPPED e não são contabilizados como PASS.
 
-### Escopo seguinte
+### Plano do benchmark
 
-1. Construir matriz de limites para u64/u128: valores máximos, multiplicações próximas do limite, overflow de ciclos acumulados, edge_time_after e restore inválido.
-2. Confrontar os casos de limite com aritmética inteira independente (modelo R2/Python), sem copiar a decomposição de produção.
-3. Cobrir razões candidatas dos perfis SMS NTSC/PAL somente onde a unidade comum estiver explicitamente definida; não inferir fase elétrica.
-4. Testar chunk invariance, snapshot/restore e serialização canônica em sessões longas e nos limites representáveis.
-5. Quantificar custo de conversão/comparação no hot path e documentar margem de overflow para cenários de sessão; benchmark deve ser reproduzível e vinculado ao SHA.
-6. Atualizar ADR-0005/WORK_STATE apenas com evidência executada. Não declarar a representação selecionada antes de satisfazer todos os critérios.
+1. Criar harness Rust reprodutível sem dependência nova, executado em release e vinculado a SHA, toolchain, SO e ambiente.
+2. Medir preview/advance, conversão exata, edge_time_after, comparação RationalInstant e snapshot/restore para razões integrais, fracionárias e limites u64; usar coordenadas comuns e próximas de u128::MAX.
+3. Coletar p50/p95/p99, throughput, custo por operação, alocações e memória; não usar benchmark headless como evidência de frame pacing.
+4. Comparar candidatos de agenda com semântica idêntica: vetor ordenado, heap com cancelamento por geração e BTreeMap; workloads esparsos/densos, simultaneidade, cancelamento/substituição, despacho e snapshot.
+5. Manter identidade/generation, cancelamento, ordem parcial e eventos simultâneos idênticos entre candidatos. Nenhum candidato pode descartar evento obsoleto silenciosamente.
+6. Executar Linux e Windows com workload/seed/configuração fixos; registrar runner, CPU, rustc, SHA, p50/p95/p99 e pior caso.
+7. Não selecionar nem congelar representação/agenda só com microbench; confrontar limites de sessão e requisitos de máquina.
 
 ### Critérios de saída
 
-- overflow sempre explícito, sem wrap/saturação silenciosa;
-- conversões e bordas preservam resto/fase;
-- chunking e restore equivalentes à execução contínua nos casos suportados;
-- diferencial contra R2 passa nos vetores aplicáveis;
-- perfis usados têm razões e unidades comuns documentadas; UNKNOWN de fase permanece UNKNOWN;
-- benchmarks e limites de sessão registrados;
-- nenhuma escolha de tipo/agenda é congelada por conveniência ou por resultado parcial.
+- benchmark reproduzível e comparável entre candidatos;
+- custo de conversão/edge/snapshot quantificado nos perfis e limites aplicáveis;
+- estruturas de agenda comparadas sob os mesmos eventos e semântica;
+- overflow e capacidade explícitos, sem wrap, saturação ou descarte silencioso;
+- decisão documentada em ADR somente depois de evidência e revisão adversarial.
 
-### Próxima integração após TIME-REP-002
+### Próxima integração após TIME-BENCH-001
 
-Retomar Z80-INT-001 com uma subtarefa própria para obrigações de fronteira causal e deadlines. A bridge atual não possui agenda/dispatch, boundary externo ou snapshot composto. Não iniciar mapa SMS/VDP/PSG até a integração temporal/barramento suportar as fronteiras exigidas pela fatia vertical.
+Fechar TIME-REP-002 com limites de sessão e razões de perfil fundamentadas. Em seguida, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e primeira fatia vertical SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
 
 ---
 
@@ -212,3 +210,4 @@ Não fazer / fora de escopo:
 | 2026-12-01 | `TIME-REP-001` — oráculo bounded para aritmética exata | `PASS` delimitado; sem congelar representação | PR #1382; HEAD `cacae00298dfc0614362e86147b32b82298215d7`; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS | Executar `TIME-REP-002`: limites, overflow, R2 diferencial e perfis |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
+| 2026-12-01 | `TIME-REP-002` — nove vetores de fronteira R2 e verificação u128/u64 | `IN PROGRESS`; evidência de limites publicada, sem fechar perfil/sessão/benchmark | PR #1387; HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; R2 261/261 Linux/Windows, mutation PASS | Executar TIME-BENCH-001; não congelar representação/agenda |
