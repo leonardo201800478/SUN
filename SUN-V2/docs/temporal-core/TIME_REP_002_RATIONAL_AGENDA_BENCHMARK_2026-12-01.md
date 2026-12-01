@@ -1,9 +1,9 @@
 # TIME-REP-002 — benchmark de agendas com RationalInstant
 
 **Estado:** evidência de protótipo; nenhuma agenda selecionada.
-**Commit do benchmark medido:** `a3c05158ca019401665eb9f2616b2bf2e5454f9b`.
-**Workflow:** [Windows temporal benchmark #46592864923](https://github.com/leonardo201800478/SUN/actions/runs/46592864923).
-**Artefato:** `sun-v2-temporal-bench-Windows`, SHA-256 `5abf7fe10dea69739d93a7f66b72db2f757845857dc4061e233a3fcd4dc1acc1`.
+**Commit do benchmark medido:** `794233cda42aa13c723fc44212e9fd244b15dd8c`.
+**Workflow:** [Windows temporal benchmark #46593144570](https://github.com/leonardo201800478/SUN/actions/runs/46592864923).
+**Artefato:** `sun-v2-temporal-bench-Windows`, SHA-256 `f3d99aaeede6cc2b34a6d646684143997772adec8435d3547860ce233840beec`.
 
 ## 1. Método
 
@@ -48,12 +48,12 @@ Valores em ns/op; mediana dos três processos, agregada sobre os três cenários
 
 | Workload | Sorted vector | Binary heap | BTreeMap |
 |---|---:|---:|---:|
-| Sparse | 287,94 | 327,07 | 357,00 |
-| Dense ties | 678,61 | 844,16 | 488,69 |
-| Simultaneous burst | 706,73 | 293,37 | 368,71 |
-| Replacement-heavy | 556,99 | 345,84 | 351,87 |
-| Snapshot-heavy | 156,49 | 273,48 | 282,73 |
-| Near u128 limit | 389,84 | 324,29 | 350,00 |
+| Sparse | 284,40 | 327,40 | 354,64 |
+| Dense ties | 681,51 | 844,69 | 487,93 |
+| Simultaneous burst | 691,81 | 291,91 | 375,34 |
+| Replacement-heavy | 558,71 | 344,21 | 348,95 |
+| Snapshot-heavy | 157,32 | 273,76 | 283,56 |
+| Near u128 limit | 392,22 | 327,30 | 364,44 |
 
 ## 5. Agregados e memória
 
@@ -61,9 +61,9 @@ Médias dos 18 casos; cada valor por caso é a mediana dos três processos. p50/
 
 | Agenda | p50 médio | p95 médio | p99 médio | Alocações médias | Bytes alocados médios | Storage estimado médio | Pico stale |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Sorted vector | 461,50 | 521,14 | 589,13 | 673,67 | 406.688 | 33.109 B | 0 |
-| Binary heap | 401,02 | 475,86 | 532,79 | 735,67 | 724.272 | 98.153 B | 301 |
-| BTreeMap | 371,37 | 450,44 | 500,46 | 865,17 | 743.557 | 120.493 B | 0 |
+| Sorted vector | 461,72 | 511,45 | 565,65 | 673,67 | 406.688 | 33.109 B | 0 |
+| Binary heap | 402,80 | 502,26 | 550,07 | 735,67 | 724.272 | 98.149 B | 301 |
+| BTreeMap | 370,20 | 457,22 | 516,31 | 865,17 | 743.557 | 120.498 B | 0 |
 
 A estimativa de storage do BTreeMap é aproximada: a biblioteca padrão não expõe capacidade dos nós.
 
