@@ -9,6 +9,7 @@
 use core::fmt;
 
 use crate::{OwnedDeadline, TemporalIdentity};
+use sun_chronos_time::MachineTime;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeadlineStatus {
@@ -97,7 +98,7 @@ struct DeadlineRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct CancellationRecord {
     identity: TemporalIdentity,
-    at: crate::MachineTime,
+    at: MachineTime,
     microstep: Option<u32>,
 }
 
@@ -106,14 +107,14 @@ struct CancellationRecord {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdmittedCancellation {
     identity: TemporalIdentity,
-    at: crate::MachineTime,
+    at: MachineTime,
     microstep: Option<u32>,
 }
 
 impl AdmittedCancellation {
     pub(crate) const fn new(
         identity: TemporalIdentity,
-        at: crate::MachineTime,
+        at: MachineTime,
         microstep: Option<u32>,
     ) -> Self {
         Self {
@@ -128,27 +129,27 @@ impl AdmittedCancellation {
 /// timestamp and arbitrated every admitted cancellation that could suppress it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClosedWatermark {
-    at: crate::MachineTime,
+    at: MachineTime,
 }
 
 impl ClosedWatermark {
-    pub(crate) const fn new(at: crate::MachineTime) -> Self {
+    pub(crate) const fn new(at: MachineTime) -> Self {
         Self { at }
     }
 
-    pub const fn at(self) -> crate::MachineTime {
+    pub const fn at(self) -> MachineTime {
         self.at
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimedDeadlines {
-    at: crate::MachineTime,
+    at: MachineTime,
     identities: Vec<TemporalIdentity>,
 }
 
 impl ClaimedDeadlines {
-    pub const fn at(&self) -> crate::MachineTime {
+    pub const fn at(&self) -> MachineTime {
         self.at
     }
 
@@ -367,7 +368,7 @@ impl DeadlineBook {
     /// layer; this method never scans for or chooses the next agenda timestamp.
     pub fn claim_at(
         &mut self,
-        at: crate::MachineTime,
+        at: MachineTime,
         watermark: ClosedWatermark,
     ) -> Result<ClaimedDeadlines, DeadlineError> {
         if watermark.at < at {
@@ -383,6 +384,7 @@ impl DeadlineBook {
         }
 
         let mut indices = Vec::new();
+        indices.try_reserve(self.records.len()).map_err(|_| DeadlineError::AllocationFailed)?;
         for (index, record) in self.records.iter().enumerate() {
             if record.registration.deadline.at == at
                 && record.status == DeadlineStatus::Scheduled
@@ -392,6 +394,12 @@ impl DeadlineBook {
         }
         if indices.is_empty() {
             return Err(DeadlineError::NoDeadlineAtInstant);
+        }
+        if self.records.iter().any(|record| {
+            record.registration.deadline.at == at
+                && matches!(record.status, DeadlineStatus::Claimed | DeadlineStatus::Dispatched | DeadlineStatus::Completed | DeadlineStatus::Failed)
+        }) {
+            return Err(DeadlineError::InvalidTransition);
         }
         if indices.len() > 1
             && indices.iter().any(|index| !self.records[*index].registration.commutative)
@@ -569,7 +577,10 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
         let matching = snapshot.cancellations.iter().filter(|cancellation| {
             cancellation.identity == identity
         }).count();
-        if (record.status == DeadlineStatus::CancelPending) != (matching == 1) {
+        if (record.status == DeadlineStatus::CancelPending) != (matching == 1)
+            || (record.status == DeadlineStatus::Failed) != record.failure_code.is_some()
+            || (record.status != DeadlineStatus::Failed && record.failure_code.is_some())
+        {
             return Err(DeadlineError::InvalidSnapshot);
         }
         if matching > 1 {
@@ -602,10 +613,10 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MachineTime;
+    use MachineTime;
 
     fn time(ticks: u128) -> MachineTime {
-        MachineTime::new(ticks)
+        MachineTime::from_ticks(ticks)
     }
 
     fn identity(owner: u64, id: u64, generation: u64) -> TemporalIdentity {
