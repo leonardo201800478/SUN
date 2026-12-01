@@ -380,7 +380,10 @@ impl DeadlineBook {
             return Err(DeadlineError::GenerationNotIncreasing);
         }
 
-        if request.microstep.is_some_and(|level| level > self.max_microsteps) {
+        if request
+            .microstep
+            .is_some_and(|level| level > self.max_microsteps)
+        {
             return Err(DeadlineError::MicrostepLimitExceeded);
         }
         let old_at = old.registration.deadline.at;
