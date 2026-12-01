@@ -119,9 +119,12 @@ pub struct AdmittedCancellation {
 }
 
 impl AdmittedCancellation {
-    #[expect(
-        dead_code,
-        reason = "the owner-managed admission layer is the next implementation slice"
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "the owner-managed admission layer is the next implementation slice"
+        )
     )]
     pub(crate) const fn new(
         identity: TemporalIdentity,
