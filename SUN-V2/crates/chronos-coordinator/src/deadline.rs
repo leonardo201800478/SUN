@@ -348,9 +348,11 @@ impl DeadlineBook {
         request: AdmittedCancellation,
         successor: DeadlineRegistration,
     ) -> Result<(), DeadlineError> {
-        let old_index = self.records.iter().position(|record| {
-            record.registration.deadline.identity == request.identity
-        }).ok_or(DeadlineError::UnknownGeneration)?;
+        let old_index = self
+            .records
+            .iter()
+            .position(|record| record.registration.deadline.identity == request.identity)
+            .ok_or(DeadlineError::UnknownGeneration)?;
         let old = self.records[old_index];
         let old_identity = old.registration.deadline.identity;
         let new_identity = successor.deadline.identity;
@@ -403,7 +405,8 @@ impl DeadlineBook {
         if self.records.len() >= self.max_deadlines {
             return Err(DeadlineError::CapacityExceeded);
         }
-        self.records.try_reserve(1)
+        self.records
+            .try_reserve(1)
             .map_err(|_| DeadlineError::AllocationFailed)?;
 
         // All validation and reservation succeeded; publish both transitions.
@@ -454,7 +457,7 @@ impl DeadlineBook {
         Ok(cancelled)
     }
 
-    /// Claims every deadline at exactly `at` as one simultaneous batch.
+    /// Claims the earliest pending microstep at exactly `at` as a simultaneous batch.
     /// Timestamp selection and watermark closure are owned by the admission
     /// layer; this method never scans for or chooses the next agenda timestamp.
     /// The permit authorizes a claim at exactly this instant, before the caller
@@ -477,7 +480,9 @@ impl DeadlineBook {
         }
 
         let mut indices = Vec::new();
-        indices.try_reserve(self.records.len()).map_err(|_| DeadlineError::AllocationFailed)?;
+        indices
+            .try_reserve(self.records.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
         for (index, record) in self.records.iter().enumerate() {
             if record.registration.deadline.at == at
                 && record.status == DeadlineStatus::Scheduled
@@ -623,15 +628,19 @@ impl DeadlineBook {
     /// stability only and does not imply event precedence.
     pub fn active_deadlines(&self) -> Result<Vec<DeadlineView>, DeadlineError> {
         let mut active = Vec::new();
-        active.try_reserve(self.records.len())
+        active
+            .try_reserve(self.records.len())
             .map_err(|_| DeadlineError::AllocationFailed)?;
-        active.extend(self.records.iter()
-            .filter(|record| record.status.is_active())
-            .map(|record| DeadlineView {
+        active.extend(
+            self.records
+                .iter()
+                .filter(|record| record.status.is_active())
+                .map(|record| DeadlineView {
                 registration: record.registration,
                 status: record.status,
-                failure_code: record.failure_code,
-            }));
+                    failure_code: record.failure_code,
+                }),
+        );
         active.sort_by_key(|view| {
             let identity = view.registration.deadline.identity;
             (identity.owner, identity.id, identity.generation)
@@ -656,7 +665,12 @@ impl DeadlineBook {
             .map_err(|_| DeadlineError::AllocationFailed)?;
         cancellations.extend_from_slice(&self.cancellations);
         cancellations.sort_by_key(|item| {
-            (item.identity.owner, item.identity.id, item.identity.generation, item.at.ticks())
+            (
+                item.identity.owner,
+                item.identity.id,
+                item.identity.generation,
+                item.at.ticks(),
+            )
         });
 
         Ok(DeadlineSnapshot {
@@ -764,7 +778,7 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use MachineTime;
+    use sun_chronos_time::MachineTime;
 
     fn time(ticks: u128) -> MachineTime {
         MachineTime::from_ticks(ticks)
@@ -857,7 +871,7 @@ mod tests {
         );
         assert_eq!(book.arbitrate_cancellations().unwrap(), vec![identity]);
         assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
-        assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::NoDeadlineAtInstant));
+        assert_eq!(book.claim_at(time(20), claim_permit(20)), Err(DeadlineError::NoDeadlineAtInstant));
     }
 
     #[test]
@@ -920,13 +934,13 @@ mod tests {
         book.publish(earlier).unwrap();
 
         assert_eq!(
-            book.claim_at(time(20), closed(20)),
+            book.claim_at(time(20), claim_permit(20)),
             Err(DeadlineError::InvalidTransition)
         );
         assert_eq!(book.status(earlier_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.status(later_id), Some(DeadlineStatus::Scheduled));
-        book.claim_at(time(10), closed(20)).unwrap();
-        book.claim_at(time(20), closed(20)).unwrap();
+        book.claim_at(time(10), claim_permit(20)).unwrap();
+        book.claim_at(time(20), claim_permit(20)).unwrap();
     }
 
     #[test]
@@ -955,7 +969,7 @@ mod tests {
         right.publish(b).unwrap();
         right.publish(a).unwrap();
         let l = left.claim_at(time(40), claim_permit(40)).unwrap();
-        let r = right.claim_at(time(40), closed(40)).unwrap();
+        let r = right.claim_at(time(40), claim_permit(40)).unwrap();
         assert_eq!(l.identities(), r.identities());
         assert_eq!(l.identities().len(), 2);
     }
@@ -996,7 +1010,7 @@ mod tests {
         book.publish(a).unwrap();
         book.publish(b).unwrap();
         assert_eq!(
-            book.claim_at(time(40), closed(40)),
+            book.claim_at(time(40), claim_permit(40)),
             Err(DeadlineError::NonCommutativeSimultaneousTie)
         );
         assert_eq!(book.status(a_id), Some(DeadlineStatus::Scheduled));
@@ -1015,7 +1029,7 @@ mod tests {
         let new_id = new.deadline.identity;
         book.publish(new).unwrap();
         assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
-        book.claim_at(time(30), closed(30)).unwrap();
+        book.claim_at(time(30), claim_permit(30)).unwrap();
         assert_eq!(book.dispatch(new_id), Ok(DispatchResult::Dispatched));
         assert_eq!(book.dispatch(new_id), Ok(DispatchResult::AlreadyDispatched));
     }
