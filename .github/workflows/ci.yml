@@ -1,5 +1,8 @@
 name: SUN V2 CI
 
+# Linux runners are limited to path classification, documentation hygiene, workflow lint and status aggregation.
+# All executable Rust/Python tests and benchmarks run on Windows x64.
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -56,63 +59,6 @@ jobs:
               - '.github/actions/**'
               - '.github/scripts/**'
               - '.actionlint*'
-
-  rust-workspace:
-    name: Rust workspace regression — SUN V2 only
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - name: Assert root Cargo discovery is disabled
-        shell: bash
-        run: |
-          set -euo pipefail
-          test ! -e Cargo.toml
-          test ! -e Cargo.lock
-          test -f SUN-V2/Cargo.toml
-          test -f SUN-V2/Cargo.lock
-          if cargo metadata --format-version 1 --no-deps >/dev/null 2>&1; then
-            echo "Cargo unexpectedly discovered a workspace at repository root"
-            exit 1
-          fi
-      - name: Validate V2 workspace and local dependency boundary
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo metadata --manifest-path SUN-V2/Cargo.toml --locked --format-version 1 > "$RUNNER_TEMP/sun-v2-metadata.json"
-          python - "$RUNNER_TEMP/sun-v2-metadata.json" "$GITHUB_WORKSPACE/SUN-V2" <<'PY'
-          import json
-          import pathlib
-          import sys
-
-          metadata_path = pathlib.Path(sys.argv[1])
-          workspace_root = pathlib.Path(sys.argv[2]).resolve()
-          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-          actual_root = pathlib.Path(metadata["workspace_root"]).resolve()
-          if actual_root != workspace_root:
-              raise SystemExit(f"Unexpected Cargo workspace root: {actual_root}")
-          outside = []
-          for package in metadata["packages"]:
-              if package.get("source") is None:
-                  manifest = pathlib.Path(package["manifest_path"]).resolve()
-                  if not manifest.is_relative_to(workspace_root):
-                      outside.append(str(manifest))
-          if outside:
-              raise SystemExit("Local dependencies outside SUN-V2: " + ", ".join(outside))
-          print(f"Validated {len(metadata['packages'])} resolved packages; all local packages belong to SUN-V2.")
-          PY
-      - name: Format SUN V2 workspace
-        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
-      - name: Clippy SUN V2 workspace
-        run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
-      - name: Test SUN V2 workspace
-        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
-      - name: Build SUN V2 release workspace
-        run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
 
   windows-rust-workspace:
     name: Windows Rust workspace regression — SUN V2 only
@@ -185,8 +131,8 @@ jobs:
         run: ./scripts/project.ps1 audit
 
   legacy-isolation:
-    name: V1 legacy isolation guard
-    runs-on: ubuntu-latest
+    name: V1 legacy isolation guard (Windows x64)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,53 +230,6 @@ jobs:
           ./actionlint -color
 
 
-  r2-reference:
-    name: CHRONOS R2 independent reference tests
-    needs:
-      - changes
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Run pinned R2 reference test suite
-        working-directory: SUN-V2/verification/r2_reference
-        env:
-          PYTHONHASHSEED: "0"
-          R2_RESULT_PATH: ${{ runner.temp }}/r2-reference-result.json
-        run: |
-          python3 --version
-          python3 run_reference_tests.py
-          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-            echo "R2 runner modified the clean worktree"
-            git status --short
-            exit 1
-          fi
-          # Exercise the exact plain unittest command documented in the README.
-          python --version
-          python -m unittest -v
-          # Plain unittest may create bytecode; remove only generated cache artifacts.
-          find . -type d -name __pycache__ -prune -exec rm -rf {} +
-          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-            echo "Plain unittest left the R2 worktree dirty"
-            git status --short
-            exit 1
-          fi
-          # A second invocation proves test discovery did not poison the clean-tree gate.
-          python3 run_reference_tests.py
-
-      - name: Upload R2 JSON execution report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r2-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r2-reference-result.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-
   windows-r2-reference:
     name: CHRONOS R2 Python reference tests (Windows)
     needs:
@@ -378,195 +277,6 @@ jobs:
           path: ${{ runner.temp }}/r2-reference-result.json
           if-no-files-found: ignore
           retention-days: 14
-
-
-  r3-prototype-tests:
-    name: CHRONOS R3 disposable prototype tests (Linux)
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14.10"
-      - name: Run reproducible R4/R3 validation suite
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python --version
-          python run_r4_validation.py --expected-sha "${{ github.event.pull_request.head.sha || github.sha }}" --output "$RUNNER_TEMP/r4-validation-linux.json"
-      - name: Upload R4 validation report (Linux)
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r4-validation-linux
-          path: ${{ runner.temp }}/r4-validation-linux.json
-          if-no-files-found: warn
-          retention-days: 30
-      - name: Emit canonical P-A fixture trace corpus
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python emit_p_a_trace_corpus.py --output "$RUNNER_TEMP/r3-p-a-trace-linux.json" --replayable-output "$RUNNER_TEMP/r3-p-a-replayable-linux.json"
-      - name: Emit W05 watermark crosswalk corpus
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python emit_w05_crosswalk_corpus.py --output "$RUNNER_TEMP/r3-w05-crosswalk-linux.json"
-      - name: Upload W05 watermark crosswalk corpus
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-w05-crosswalk-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-w05-crosswalk-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload canonical P-A trace corpus
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-trace-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-trace-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload replayable P-A fixture corpus
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-replayable-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-replayable-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A synthetic baseline matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a.py --domains 1,2,4,8,16 --obligations 0,8,128 --chunks 64,1024,8192 --densities sparse,dense --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-baseline-linux.json"
-      - name: Upload P-A baseline JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-baseline-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-baseline-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A deadline lifecycle benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_deadlines.py --domains 1,2,4,8,16 --deadlines 1,8,128 --densities sparse,dense --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-deadlines-linux.json"
-      - name: Upload P-A deadline lifecycle JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-deadlines-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-deadlines-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A W03/W04 causal synchronization matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_causal.py --fan-in 1,2,4,8,16 --depths 1,4,16 --observation-counts 1,8,32 --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-causal-linux.json"
-      - name: Upload P-A causal synchronization JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-causal-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-causal-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A W06 simultaneous-order benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_ordering.py --group-sizes 2,4,8,16 --relations unknown,commutative,phase_ordered --orders forward,reverse --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-w06-linux.json"
-      - name: Upload P-A W06 ordering JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-w06-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-w06-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A W07 microstep-chain benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_microsteps.py --depths 1,2,4,8,16,32 --modes complete,exhaust --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-w07-linux.json"
-      - name: Upload P-A W07 microsteps JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-w07-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-w07-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A W08 transaction lifecycle benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_transactions.py --sizes 1,2,4,8,16 --modes complete,partial-failure --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-w08-linux.json"
-      - name: Upload P-A W08 transactions JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-w08-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-w08-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run P-A W09 snapshot restore replay benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_a_snapshots.py --sizes 1,2,4,8,16 --replay-events 0,1,4,16 --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-p-a-w09-linux.json"
-      - name: Upload P-A W09 snapshot replay JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-p-a-w09-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-p-a-w09-linux.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Run paired P-D/P-E synthetic benchmark matrix
-        working-directory: SUN-V2/benchmarks/r3
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-        run: |
-          python bench_p_d_p_e.py --domains 1,4,16 --deadlines 8,32,128 --densities sparse,dense --fan-in 1,4,16 --depths 1,4,16 --observation-counts 1,8,32 --warmup 5 --repeats 30 --output "$RUNNER_TEMP/r3-pd-pe-linux.json"
-      - name: Upload paired P-D/P-E benchmark JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r3-pd-pe-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-pd-pe-linux.json
-          if-no-files-found: error
-          retention-days: 30
 
 
   windows-r3-prototype-tests:
@@ -791,122 +501,19 @@ jobs:
           retention-days: 30
 
 
-  r3-corpus-equivalence:
-    name: CHRONOS R3 canonical, replayable and W05 corpus Linux/Windows equivalence
-    needs:
-      - changes
-      - r3-prototype-tests
-      - windows-r3-prototype-tests
-    if: >-
-      github.event_name != 'workflow_dispatch' &&
-      needs.changes.outputs.r3_benchmarks == 'true' &&
-      needs.r3-prototype-tests.result == 'success' &&
-      needs.windows-r3-prototype-tests.result == 'success'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download Linux canonical corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-p-a-trace-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/linux
-      - name: Download Windows canonical corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-p-a-trace-windows-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/windows
-      - name: Require byte-identical canonical corpus
-        shell: bash
-        run: |
-          set -euo pipefail
-          linux_file="${{ runner.temp }}/r3-corpus/linux/r3-p-a-trace-linux.json"
-          windows_file="${{ runner.temp }}/r3-corpus/windows/r3-p-a-trace-windows.json"
-          test -s "$linux_file"
-          test -s "$windows_file"
-          linux_sha="$(sha256sum "$linux_file" | cut -d ' ' -f 1)"
-          windows_sha="$(sha256sum "$windows_file" | cut -d ' ' -f 1)"
-          printf 'Linux SHA-256: %s\nWindows SHA-256: %s\n' "$linux_sha" "$windows_sha"
-          cmp --silent "$linux_file" "$windows_file" || {
-            echo "Canonical R3 corpus differs between Linux and Windows."
-            diff -u "$linux_file" "$windows_file" || true
-            exit 1
-          }
-          echo "PASS: canonical R3 corpus is byte-identical across platforms."
-
-      - name: Download Linux W05 crosswalk corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-w05-crosswalk-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/w05-linux
-      - name: Download Windows W05 crosswalk corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-w05-crosswalk-windows-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/w05-windows
-      - name: Require byte-identical W05 crosswalk corpus
-        shell: bash
-        run: |
-          set -euo pipefail
-          linux_file="${{ runner.temp }}/r3-corpus/w05-linux/r3-w05-crosswalk-linux.json"
-          windows_file="${{ runner.temp }}/r3-corpus/w05-windows/r3-w05-crosswalk-windows.json"
-          test -s "$linux_file"
-          test -s "$windows_file"
-          linux_sha="$(sha256sum "$linux_file" | cut -d ' ' -f 1)"
-          windows_sha="$(sha256sum "$windows_file" | cut -d ' ' -f 1)"
-          printf 'W05 Linux SHA-256: %s\nW05 Windows SHA-256: %s\n' "$linux_sha" "$windows_sha"
-          cmp --silent "$linux_file" "$windows_file" || {
-            echo "W05 crosswalk corpus differs between Linux and Windows."
-            diff -u "$linux_file" "$windows_file" || true
-            exit 1
-          }
-          echo "PASS: W05 crosswalk corpus is byte-identical across platforms."
-
-      - name: Download Linux replayable fixture corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-p-a-replayable-linux-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/replayable-linux
-      - name: Download Windows replayable fixture corpus
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: chronos-r3-p-a-replayable-windows-${{ github.run_id }}
-          path: ${{ runner.temp }}/r3-corpus/replayable-windows
-      - name: Require byte-identical replayable fixture corpus
-        shell: bash
-        run: |
-          set -euo pipefail
-          linux_file="${{ runner.temp }}/r3-corpus/replayable-linux/r3-p-a-replayable-linux.json"
-          windows_file="${{ runner.temp }}/r3-corpus/replayable-windows/r3-p-a-replayable-windows.json"
-          test -s "$linux_file"
-          test -s "$windows_file"
-          linux_sha="$(sha256sum "$linux_file" | cut -d ' ' -f 1)"
-          windows_sha="$(sha256sum "$windows_file" | cut -d ' ' -f 1)"
-          printf 'Replayable Linux SHA-256: %s\nReplayable Windows SHA-256: %s\n' "$linux_sha" "$windows_sha"
-          cmp --silent "$linux_file" "$windows_file" || {
-            echo "Replayable R3 corpus differs between Linux and Windows."
-            diff -u "$linux_file" "$windows_file" || true
-            exit 1
-          }
-          echo "PASS: replayable R3 corpus is byte-identical across platforms."
-
-
-
   quality-gate:
-    name: Rust quality and unit regression
+    name: Windows x64 quality and unit regression
     permissions:
       statuses: write
     needs:
       - changes
-      - rust-workspace
       - windows-rust-workspace
       - windows-tooling
       - legacy-isolation
       - docs-format
       - workflow-lint
-      - r2-reference
       - windows-r2-reference
-      - r3-prototype-tests
       - windows-r3-prototype-tests
-      - r3-corpus-equivalence
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -914,7 +521,6 @@ jobs:
         shell: bash
         env:
           CHANGES: ${{ needs.changes.result }}
-          RUST: ${{ needs.rust-workspace.result }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
           LEGACY: ${{ needs.legacy-isolation.result }}
@@ -923,16 +529,12 @@ jobs:
           LINT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' }}
           LINT: ${{ needs.workflow-lint.result }}
           R2_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
-          R2: ${{ needs.r2-reference.result }}
           R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
           R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
-          R3: ${{ needs.r3-prototype-tests.result }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
-          R3_EQUIVALENCE: ${{ needs.r3-corpus-equivalence.result }}
         run: |
           set -euo pipefail
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
-          [[ "$RUST" == "success" ]] || { echo "SUN V2 Linux Rust validation: $RUST"; exit 1; }
           [[ "$WINDOWS_RUST" == "success" ]] || { echo "SUN V2 Windows Rust validation: $WINDOWS_RUST"; exit 1; }
           [[ "$WINDOWS_TOOLING" == "success" ]] || { echo "SUN V2 PowerShell tooling validation: $WINDOWS_TOOLING"; exit 1; }
           [[ "$LEGACY" == "success" ]] || { echo "V1 isolation guard: $LEGACY"; exit 1; }
@@ -948,11 +550,8 @@ jobs:
           }
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
-          check_conditional "R2 Linux" "$R2_EXPECTED" "$R2"
-          check_conditional "R2 Windows" "$R2_EXPECTED" "$R2_WINDOWS"
-          check_conditional "R3 Linux" "$R3_EXPECTED" "$R3"
-          check_conditional "R3 Windows" "$R3_EXPECTED" "$R3_WINDOWS"
-          check_conditional "R3 corpus equivalence" "$R3_EXPECTED" "$R3_EQUIVALENCE"
+          check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
+          check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
       - name: Publish required commit status
         if: always()
         shell: bash
