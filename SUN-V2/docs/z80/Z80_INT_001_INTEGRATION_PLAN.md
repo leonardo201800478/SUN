@@ -92,17 +92,18 @@ Cada etapa deve ser pequena e manter os estados PASS limitados à evidência exe
 
 A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge/` e adicionada ao workspace e lockfile.
 
-**PR:** #1377. **HEAD atual no momento desta atualização:** `65596ea4be72997b975a354ccbd8a7d4d48287d2`.
+**PR:** #1377. **HEAD atual no momento desta atualização:** `0ecda5f66b26694d27e8b4d5340816d27af59122`.
 
 ### Interface implementada
 
 - `Z80ChronosBridge::grant_next_tstate(safe_horizon)`: planeja um passo até a próxima borda local, usando `plan_advance`/ `validate_outcome`; só concede quando a borda é representável exatamente em `MachineTime`.
 - `GrantDecision::StoppedAtHorizon`: pode avançar o tempo comum até um safe horizon anterior à borda sem consumir ciclo local nem alterar a continuação Z80.
-- `GrantDecision::Granted(TStateGrant)`: token opaco, com ID monotônico, instante, ação Z80 e identidade transacional.
+- `GrantDecision::Granted(TStateGrant)`: token compacto e opaco, com ID monotônico, instante, ação Z80 e identidade transacional; o `AdvancePlan` fica retido privadamente na bridge, não no enum público.
 - `complete_grant`: consome a continuação uma única vez; somente depois do consumo bem-sucedido valida `AdvanceOutcome::Reached`. Erro Z80 após concessão torna a bridge terminal (`Faulted`) para impedir replay do intervalo.
 - `record_wait_sample`, `sample_read`, `commit_write`: registram WAIT, sample e commit no adapter apenas no marco declarado da ação atual.
 - A identidade owner/generation da CPU e do adapter é verificada uma única vez, antes do primeiro uso, fora do hot path de T-state; os campos são imutáveis pela bridge.
 - A bridge não implementa `Clone`, evitando duplicar uma máquina com grant/transação pendente e permitir dois consumidores do mesmo estado causal.
+- O plano de avanço fica em `pending_plan` privado da bridge para não inflar o tamanho do enum de decisão/grant.
 
 ### Cobertura adicionada (ainda aguardando CI)
 
