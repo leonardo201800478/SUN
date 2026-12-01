@@ -1,4 +1,4 @@
-name: CI
+name: SUN V2 CI
 
 on:
   pull_request:
@@ -6,59 +6,26 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      scheduler_stress_profile:
-        description: "Optional deterministic Scheduler stress profile"
-        required: false
-        type: choice
-        options: [none, short, long]
-        default: none
-      refresh_cargo_lockfiles:
-        description: "Refresh and commit Cargo lockfiles for the current PR"
-        required: false
-        type: boolean
-        default: false
-      validate_slint_desktop:
-        description: "Opt in to Slint/WGPU Windows x64 validation"
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: sun-v2-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   changes:
-    name: Change impact classification
+    name: V2 change impact classification
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-      other_rust: ${{ steps.filter.outputs.other_rust }}
-      ym2413: ${{ steps.filter.outputs.ym2413 }}
-      z80: ${{ steps.filter.outputs.z80 }}
-      psg: ${{ steps.filter.outputs.psg }}
-      vdp: ${{ steps.filter.outputs.vdp }}
       docs: ${{ steps.filter.outputs.docs }}
+      ci: ${{ steps.filter.outputs.ci }}
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
       r3_benchmarks: ${{ steps.filter.outputs.r3_benchmarks }}
-      ci: ${{ steps.filter.outputs.ci }}
-      video: ${{ steps.filter.outputs.video }}
-      cpal: ${{ steps.filter.outputs.cpal }}
-      input: ${{ steps.filter.outputs.input }}
-      slint_desktop: ${{ steps.filter.outputs.slint_desktop }}
-      slint_desktop_present: ${{ steps.slint_manifest.outputs.present }}
-      scheduler: ${{ steps.filter.outputs.scheduler }}
-      tooling: ${{ steps.filter.outputs.tooling }}
-      ym2413_dac_audit: ${{ steps.filter.outputs.ym2413_dac_audit }}
-      sms_pacing: ${{ steps.filter.outputs.sms_pacing }}
-      full: ${{ steps.filter.outputs.full }}
     steps:
       - name: Checkout history for push path classification
         if: github.event_name == 'push'
@@ -66,23 +33,22 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Classify changed paths
+      - name: Classify V2 paths
         if: github.event_name != 'workflow_dispatch'
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3 (Node.js 24)
         with:
           base: ${{ github.event_name == 'pull_request' && '' || github.ref }}
-          predicate-quantifier: some-with-excludes
+          predicate-quantifier: some
           filters: |
             docs:
               - '**/*.md'
               - '**/*.mdx'
               - '**/*.rst'
               - '**/*.txt'
-              - 'docs/**'
             r2_reference:
               - 'SUN-V2/verification/r2_reference/**'
-              - 'SUN-V2/benchmarks/r3/**'
+              - 'SUN-V2/crates/chronos-coordinator/tests/**'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
             ci:
@@ -90,541 +56,181 @@ jobs:
               - '.github/actions/**'
               - '.github/scripts/**'
               - '.actionlint*'
-            rust:
-              - 'native/**/*.rs'
-              - 'rust/**/*.rs'
-              - 'SUN-V2/crates/**/*.rs'
-              - '**/Cargo.toml'
-              - '**/Cargo.lock'
-              - '.cargo/**'
-              - 'rust-toolchain*'
-              - 'build.rs'
-            other_rust:
-              - 'native/**/*.rs'
-              - 'rust/**/*.rs'
-              - 'SUN-V2/crates/**/*.rs'
-              - '**/Cargo.toml'
-              - '**/Cargo.lock'
-              - '.cargo/**'
-              - 'rust-toolchain*'
-              - 'build.rs'
-              - '!native/z80_cpu/**'
-              - '!native/z80_alu/**'
-              - '!native/z80_bus/**'
-              - '!native/sms_core/src/cpu.rs'
-              - '!native/sms_core/src/alu.rs'
-              - '!native/sms_core/src/bus.rs'
-              - '!native/sg1000_core/src/cpu.rs'
-              - '!native/sg1000_core/src/alu.rs'
-              - '!native/sg1000_core/src/bus.rs'
-              - '!native/sms_core/tests/z80_*.rs'
-              - '!native/sms_core/src/bin/z80test_runner.rs'
-              - '!native/sn76489/**'
-              - '!native/ym2413/**'
-              - '!native/audio_runtime/**'
-              - '!native/video_core/**'
-              - '!native/video_runtime/**'
-              - '!native/input_runtime/**'
-              - '!native/sg1000_core/src/psg.rs'
-              - '!native/sg1000_core/src/vdp.rs'
-              - '!native/sms_core/src/vdp.rs'
-              - '!native/sg1000_core/src/input.rs'
-              - '!native/sms_core/src/input.rs'
-              - '!native/audio_output/**'
-              - '!rust/runtime/sms-runtime/**'
-            z80:
-              - 'native/z80_cpu/**'
-              - 'native/z80_alu/**'
-              - 'native/z80_bus/**'
-              - 'native/sms_core/src/cpu.rs'
-              - 'native/sms_core/src/alu.rs'
-              - 'native/sms_core/src/bus.rs'
-              - 'native/sg1000_core/src/cpu.rs'
-              - 'native/sg1000_core/src/alu.rs'
-              - 'native/sg1000_core/src/bus.rs'
-              - 'native/sms_core/Cargo.toml'
-              - 'native/sg1000_core/Cargo.toml'
-              - 'native/sms_core/tests/z80_*.rs'
-              - 'native/sms_core/src/temporal*.rs'
-              - 'native/sms_core/src/bin/z80test_runner.rs'
-              - 'native/sg1000_core/src/temporal*.rs'
-            psg:
-              - 'native/sn76489/**'
-              - 'native/audio_runtime/**'
-              - 'native/sg1000_core/src/psg.rs'
-            vdp:
-              - 'native/video_core/**'
-              - 'native/sms_core/src/vdp.rs'
-              - 'native/sms_core/src/temporal*.rs'
-              - 'native/sms_core/tests/sms_vdp_*.rs'
-              - 'native/sg1000_core/src/vdp.rs'
-              - 'native/video_core/tests/**'
-            video:
-              - 'native/video_core/**'
-              - 'native/video_runtime/**'
-              - 'native/sms_core/src/vdp.rs'
-              - 'native/sg1000_core/src/vdp.rs'
-              - 'native/observability/**'
-            cpal:
-              # Validate the active CPAL backend and its audio-runtime dependency graph.
-              # SMS/FM PCM production is covered by SMS core/runtime validation.
-              - 'native/audio_output/**'
-              - 'native/audio_runtime/**'
-              - 'native/observability/**'
-              - 'native/machine_scheduler/**'
-              - 'native/temporal_core/**'
-              - 'native/sn76489/**'
-              - 'rust/runtime/sms-runtime/tests/fm_in_game_smoke.rs'
-            ym2413:
-              - 'native/ym2413/**'
-            input:
-              - 'native/input_runtime/**'
-              - 'native/sms_core/src/input.rs'
-              - 'native/sms_core/src/io.rs'
-              - 'native/sms_core/src/temporal*.rs'
-              - 'native/sg1000_core/src/input.rs'
-              - 'native/observability/**'
-            slint_desktop:
-              - 'native/sega_desktop/**'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'rust-toolchain*'
-              - '.cargo/**'
-            scheduler:
-              - 'native/machine_scheduler/**'
-              - 'native/temporal_core/**'
-              - 'native/sms_core/src/temporal*.rs'
-              - 'native/sg1000_core/src/temporal*.rs'
-            tooling:
-              - 'scripts/**/*.ps1'
-            ym2413_dac_audit:
-              - 'tools/ym2413-dac-capture-audit/**'
-            sms_pacing:
-              - 'tests/sms/pacing-rom/**'
-            full:
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'rust-toolchain*'
-              - '.cargo/**'
-              - 'build.rs'
-              - 'scripts/common.ps1'
-
-      - name: Checkout exact commit for capability detection
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Detect Slint desktop crate
-        id: slint_manifest
-        shell: bash
-        run: |
-          if [ -f native/sega_desktop/Cargo.toml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
 
   rust-workspace:
-    name: Rust workspace regression
-    needs: [changes]
-    if: |
-      ((github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles) ||
-       (github.event_name != 'workflow_dispatch' &&
-        (needs.changes.outputs.other_rust == 'true' ||
-         needs.changes.outputs.full == 'true')))
+    name: Rust workspace regression — SUN V2 only
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy && rustup default 1.99.1
-      - name: Validate active Cargo workspaces and lockfiles
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
+      - name: Assert root Cargo discovery is disabled
         shell: bash
         run: |
           set -euo pipefail
-          cargo metadata --locked --format-version 1 --no-deps
-          test -f Cargo.lock
-          echo "The standalone CPAL output workspace is validated by its path-scoped job."
-      - name: Format root Rust workspace
-        run: cargo fmt --all -- --check
-      - name: Clippy workspace
-        run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
-      - name: Format isolated SUN V2 workspace
+          test ! -e Cargo.toml
+          test ! -e Cargo.lock
+          test -f SUN-V2/Cargo.toml
+          test -f SUN-V2/Cargo.lock
+          if cargo metadata --format-version 1 --no-deps >/dev/null 2>&1; then
+            echo "Cargo unexpectedly discovered a workspace at repository root"
+            exit 1
+          fi
+      - name: Validate V2 workspace and local dependency boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo metadata --manifest-path SUN-V2/Cargo.toml --locked --format-version 1 > "$RUNNER_TEMP/sun-v2-metadata.json"
+          python - "$RUNNER_TEMP/sun-v2-metadata.json" "$GITHUB_WORKSPACE/SUN-V2" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          metadata_path = pathlib.Path(sys.argv[1])
+          workspace_root = pathlib.Path(sys.argv[2]).resolve()
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          actual_root = pathlib.Path(metadata["workspace_root"]).resolve()
+          if actual_root != workspace_root:
+              raise SystemExit(f"Unexpected Cargo workspace root: {actual_root}")
+          outside = []
+          for package in metadata["packages"]:
+              if package.get("source") is None:
+                  manifest = pathlib.Path(package["manifest_path"]).resolve()
+                  if not manifest.is_relative_to(workspace_root):
+                      outside.append(str(manifest))
+          if outside:
+              raise SystemExit("Local dependencies outside SUN-V2: " + ", ".join(outside))
+          print(f"Validated {len(metadata['packages'])} resolved packages; all local packages belong to SUN-V2.")
+          PY
+      - name: Format SUN V2 workspace
         run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
-      - name: Clippy isolated SUN V2 workspace
+      - name: Clippy SUN V2 workspace
         run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
-      - name: Test isolated SUN V2 workspace
+      - name: Test SUN V2 workspace
         run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
-      - name: Workspace unit and integration tests
-        run: cargo test --release --workspace --locked
-      - name: Compile LLVM ThinLTO candidate profile
-        run: cargo build --profile release-llvm --workspace --locked
-      - name: Clippy observability runtime feature
-        run: cargo clippy --release --manifest-path native/observability/Cargo.toml --features runtime --all-targets --locked -- -D warnings
-      - name: Test observability runtime feature
-        run: cargo test --release --manifest-path native/observability/Cargo.toml --features runtime --locked
+      - name: Build SUN V2 release workspace
+        run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
 
-  ym2413-focused:
-    name: YM2413 core format, Clippy and tests
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.ym2413 == 'true' && needs.changes.outputs.other_rust != 'true' && needs.changes.outputs.full != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  windows-rust-workspace:
+    name: Windows Rust workspace regression — SUN V2 only
+    runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Format YM2413 crate
-        run: cargo fmt --manifest-path native/ym2413/Cargo.toml -- --check
-      - name: Clippy YM2413 crate (Release)
-        run: cargo clippy --release --locked --all-targets --manifest-path native/ym2413/Cargo.toml -- -D warnings
-      - name: Test YM2413 crate (Release)
-        run: cargo test --release --locked --all-targets --manifest-path native/ym2413/Cargo.toml
-      - name: Benchmark compact YM2413 EG slot context (Release, Linux)
-        run: cargo test --release --manifest-path native/ym2413/Cargo.toml --lib --locked benchmark_compact_eg_slot_snapshot_cost -- --ignored --nocapture
-      - name: Clippy SMS runtime integration (Release, Linux)
-        run: cargo clippy --release --manifest-path rust/runtime/sms-runtime/Cargo.toml --all-targets --locked -- -D warnings
-      - name: Test SMS runtime integration (Release, Linux)
-        run: cargo test --release --manifest-path rust/runtime/sms-runtime/Cargo.toml --all-targets --locked
-      - name: Benchmark YM2413 in-place PG slot service (Release, Linux)
-        run: cargo test --release --manifest-path native/ym2413/Cargo.toml --lib --locked benchmark_in_place_pg_service_slot_cost -- --ignored --nocapture
+      - name: Install pinned Rust toolchain for Windows x64
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assert root Cargo discovery is disabled
+        shell: pwsh
+        run: |
+          if (Test-Path Cargo.toml -PathType Leaf) { throw "Root Cargo.toml must not exist." }
+          if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
+          if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
+          if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
+      - name: Format SUN V2 workspace
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+      - name: Clippy SUN V2 workspace on Windows x64
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SUN V2 workspace on Windows x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
+      - name: Build SUN V2 release workspace on Windows x64
+        run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
-  z80-focused:
-    name: Z80 focused validation
-    needs: [changes]
-    if: |
-      github.event_name != 'workflow_dispatch' &&
-      needs.changes.outputs.z80 == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Fetch pinned SingleStepTests Z80 fixtures (MIT)
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture_dir="vendor/SingleStepTests-z80"
-          fixture_revision="ebe1875d48f374bcfd4b505d8eb8ee751568b5f7"
-
-          git init "$fixture_dir"
-          git -C "$fixture_dir" remote add origin https://github.com/SingleStepTests/z80.git
-          git -C "$fixture_dir" fetch --filter=blob:none --depth=1 origin "$fixture_revision"
-          git -C "$fixture_dir" sparse-checkout init --no-cone
-          git -C "$fixture_dir" sparse-checkout set --no-cone \
-            'README.MD' \
-            'LICENSE' \
-            'v1/dd 84.json' \
-            'v1/dd 85.json' \
-            'v1/dd 8c.json' \
-            'v1/dd 8d.json' \
-            'v1/dd 94.json' \
-            'v1/dd 95.json' \
-            'v1/dd 9c.json' \
-            'v1/dd 9d.json' \
-            'v1/dd a4.json' \
-            'v1/dd a5.json' \
-            'v1/dd ac.json' \
-            'v1/dd ad.json' \
-            'v1/dd b4.json' \
-            'v1/dd b5.json' \
-            'v1/dd bc.json' \
-            'v1/dd bd.json' \
-            'v1/fd 84.json' \
-            'v1/fd 85.json' \
-            'v1/fd 8c.json' \
-            'v1/fd 8d.json' \
-            'v1/fd 94.json' \
-            'v1/fd 95.json' \
-            'v1/fd 9c.json' \
-            'v1/fd 9d.json' \
-            'v1/fd a4.json' \
-            'v1/fd a5.json' \
-            'v1/fd ac.json' \
-            'v1/fd ad.json' \
-            'v1/fd b4.json' \
-            'v1/fd b5.json' \
-            'v1/fd bc.json' \
-            'v1/fd bd.json' \
-            'v1/dd 37.json' \
-            'v1/fd 3f.json'
-          git -C "$fixture_dir" checkout --detach FETCH_HEAD
-          test -f "$fixture_dir/README.MD"
-          test -f "$fixture_dir/LICENSE"
-          test -f "$fixture_dir/v1/dd 84.json"
-          test -f "$fixture_dir/v1/fd 3f.json"
-      - name: Format Z80 and console integration packages
-        run: cargo fmt --manifest-path Cargo.toml --package sega-z80-cpu --package sega-z80-alu --package sega-z80-bus --package sega-sms-core --package sega-sg1000-core -- --check
-      - name: Clippy Z80 and console integration packages
-        run: cargo clippy --release --locked --all-targets -p sega-z80-cpu -p sega-z80-alu -p sega-z80-bus -p sega-sms-core -p sega-sg1000-core -- -D warnings
-      - name: Test Z80, SMS and SG-1000 integration packages
-        run: cargo test --release --locked --all-targets -p sega-z80-cpu -p sega-z80-alu -p sega-z80-bus -p sega-sms-core -p sega-sg1000-core
-      - name: Fetch pinned Z80 Block Instruction Flags Test v5.0 fixture (MIT)
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/z80bltst.sna"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/MrKWatkins/ZXSpectrumNextTests/8adcbc8384b2311fb6d36d424478aef583d5c307/Tests/ZX48_ZX128/Z80BlockInstructionFlags/z80bltst.sna" \
-            --output "$fixture"
-          actual_blob_sha="$(git hash-object "$fixture")"
-          test "$actual_blob_sha" = "41b7b0da0f5abfd5d2841fbae005f05291986f8b"
-          echo "SEGA_Z80_BLOCK_FLAGS_SNA=$fixture" >> "$GITHUB_ENV"
-      - name: Execute hardware-derived Z80 Block Instruction Flags Test v5.0
-        run: cargo test --release --locked -p sega-z80-cpu --test z80_block_flags_rom_v5 -- --ignored --nocapture
-      - name: Run all pinned SingleStepTests DD/FD indexed ALU vectors
-        env:
-          SINGLESTEP_Z80_DIR: ${{ github.workspace }}/vendor/SingleStepTests-z80/v1
-        run: cargo test --release --locked -p sega-z80-cpu --test singlestep_indexed_alu -- --ignored
-      - name: Fetch and verify original ZX Spectrum 48K ROM (Amstrad permission; CI-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          source_file="$RUNNER_TEMP/zx_spectrum_rom.h"
-          rom_file="$RUNNER_TEMP/zx_spectrum_48k.rom"
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
-            "https://raw.githubusercontent.com/antirez/ZOT/1cb85abbbd1b5e00d9e2b7c6c2ab87b3f8c11cf3/rom.h" \
-            --output "$source_file"
-          python - "$source_file" "$rom_file" <<'PY'
-          import hashlib
-          import pathlib
-          import re
-          import sys
-
-          source = pathlib.Path(sys.argv[1]).read_bytes()
-          expected_blob = "626b8eb763b0964de3b1496f47647a154c1322cb"
-          actual_blob = hashlib.sha1(
-              b"blob " + str(len(source)).encode("ascii") + b"\0" + source
-          ).hexdigest()
-          if actual_blob != expected_blob:
-              raise SystemExit(f"Spectrum ROM source blob mismatch: {actual_blob}")
-
-          match = re.search(
-              rb"unsigned char zx_spectrum_rom\[16384\] = \{(.*?)\};",
-              source,
-              re.DOTALL,
-          )
-          if match is None:
-              raise SystemExit("Could not locate the pinned 16K Spectrum ROM array")
-          rom = bytes(int(value, 16) for value in re.findall(rb"0x([0-9a-fA-F]{2})", match.group(1)))
-          if len(rom) != 16384:
-              raise SystemExit(f"Spectrum ROM size mismatch: {len(rom)}")
-          pathlib.Path(sys.argv[2]).write_bytes(rom)
-          print(f"Verified original Spectrum 48K ROM: {len(rom)} bytes; source blob {actual_blob}")
-          PY
-          echo "Z80_SPECTRUM_ROM=$rom_file" >> "$GITHUB_ENV"
-      - name: Fetch and verify Mark Woodmass Z80 MEMPTR TAP (GPL-2.0; CI-only)
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture="$RUNNER_TEMP/z80tests.tap"
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 \
-            "https://zxe.io/depot/software/ZX%20Spectrum/Z80%20Test%20Suite%20%282008%29%28Woodmass%2C%20Mark%29%5B%21%5D.tap" \
-            --output "$fixture"
-          python - "$fixture" <<'PY'
-          import hashlib
-          import pathlib
-          import sys
-
-          fixture = pathlib.Path(sys.argv[1])
-          data = fixture.read_bytes()
-          expected = "BB1DCE3187FBF5EA871FE41EB76AE7E0C94D08136FF4D8E756E2624DA589AAE69CAD074EB43CBFB9E2B9E0D2CC505343D9804EDCDE3CEA1FB1881DCBF5C865B0"
-          actual = hashlib.sha3_512(data).hexdigest().upper()
-          if len(data) != 5573 or actual != expected:
-              raise SystemExit(f"Woodmass TAP fixture mismatch: size={len(data)}, sha3-512={actual}")
-          print(f"Verified Woodmass TAP: size={len(data)}, sha3-512={actual}")
-          PY
-          echo "Z80_WOODMASS_TAP=$fixture" >> "$GITHUB_ENV"
-      - name: Execute Mark Woodmass hardware-derived MEMPTR test
-        run: cargo test --release --locked -p sega-z80-cpu --test z80_woodmass_memptr woodmass_memptr_tap_matches_hardware_reference -- --ignored --exact --nocapture
-
-  psg-focused:
-    name: PSG core and console integration validation
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg == 'true' && needs.changes.outputs.full != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Format PSG and console audio integration packages
-        run: cargo fmt --manifest-path Cargo.toml --package sega-sn76489 --package sega-audio-runtime --package sega-sms-core --package sega-sg1000-core -- --check
-      - name: Clippy PSG and console audio integration
-        run: cargo clippy --release --locked --all-targets -p sega-sn76489 -p sega-audio-runtime -p sega-sms-core -p sega-sg1000-core -- -D warnings
-      - name: Test PSG and console audio integration
-        run: |
-          mkdir -p artifacts
-          PSG_AUDIO_ARTIFACT_DIR="$GITHUB_WORKSPACE/artifacts" cargo test --release --locked --all-targets -p sega-sn76489 -p sega-audio-runtime -p sega-sms-core -p sega-sg1000-core
-
-      - name: Fetch historical PSG baseline
-        shell: bash
-        run: |
-          set -euo pipefail
-          git fetch --no-tags --depth=1 origin f47f71830344b85f72329376505d400bfbfaae69
-          git worktree add --detach "$RUNNER_TEMP/sega-audio-baseline" f47f71830344b85f72329376505d400bfbfaae69
-          mkdir -p "$RUNNER_TEMP/sega-audio-baseline/native/sn76489/examples" artifacts
-          cp native/sn76489/examples/psg_trace.rs "$RUNNER_TEMP/sega-audio-baseline/native/sn76489/examples/psg_trace.rs"
-      - name: Render historical and current PSG traces
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo run --release --locked --manifest-path "$RUNNER_TEMP/sega-audio-baseline/Cargo.toml" -p sega-sn76489 --example psg_trace -- sms artifacts/baseline-sms.wav
-          cargo run --release --locked --manifest-path "$RUNNER_TEMP/sega-audio-baseline/Cargo.toml" -p sega-sn76489 --example psg_trace -- sg1000 artifacts/baseline-sg1000.wav
-          cargo run --release --locked -p sega-sn76489 --example psg_trace -- sms artifacts/current-sms.wav
-          cargo run --release --locked -p sega-sn76489 --example psg_trace -- sg1000 artifacts/current-sg1000.wav
-          cargo run --release --locked -p sega-sn76489 --example psg_trace -- sms artifacts/current-sms-chunked.wav 997
-          cargo run --release --locked -p sega-sn76489 --example psg_trace -- sg1000 artifacts/current-sg1000-chunked.wav 997
-      - name: Render exhaustive-range tone checkpoints
-        shell: bash
-        run: |
-          set -euo pipefail
-          for period in 2 3 4 5 6 7 9 14 28 56 112 255 512 1023; do
-            cargo run --release --locked --manifest-path "$RUNNER_TEMP/sega-audio-baseline/Cargo.toml" -p sega-sn76489 --example psg_trace -- sms "artifacts/baseline-tone-p$period.wav" 0 "$period"
-            cargo run --release --locked -p sega-sn76489 --example psg_trace -- sms "artifacts/current-tone-p$period.wav" 0 "$period"
-          done
-      - name: Compare historical PCM and chunk invariance
-        run: |
-          python tools/audio/compare_psg_wav.py \
-            --baseline-sms artifacts/baseline-sms.wav \
-            --current-sms artifacts/current-sms.wav \
-            --chunked-sms artifacts/current-sms-chunked.wav \
-            --baseline-sg1000 artifacts/baseline-sg1000.wav \
-            --current-sg1000 artifacts/current-sg1000.wav \
-            --chunked-sg1000 artifacts/current-sg1000-chunked.wav \
-            --tone 5 artifacts/baseline-tone-p5.wav artifacts/current-tone-p5.wav \
-            --tone 6 artifacts/baseline-tone-p6.wav artifacts/current-tone-p6.wav \
-            --tone 7 artifacts/baseline-tone-p7.wav artifacts/current-tone-p7.wav \
-            --tone 9 artifacts/baseline-tone-p9.wav artifacts/current-tone-p9.wav \
-            --tone 14 artifacts/baseline-tone-p14.wav artifacts/current-tone-p14.wav \
-            --tone 28 artifacts/baseline-tone-p28.wav artifacts/current-tone-p28.wav \
-            --tone 56 artifacts/baseline-tone-p56.wav artifacts/current-tone-p56.wav \
-            --tone 112 artifacts/baseline-tone-p112.wav artifacts/current-tone-p112.wav \
-            --tone 255 artifacts/baseline-tone-p255.wav artifacts/current-tone-p255.wav \
-            --tone 512 artifacts/baseline-tone-p512.wav artifacts/current-tone-p512.wav \
-            --tone 1023 artifacts/baseline-tone-p1023.wav artifacts/current-tone-p1023.wav
-      - name: Analyze event-based reconstruction and noise profiles
-        run: |
-          python tools/audio/analyze_psg_h2.py \
-            --baseline-sms artifacts/baseline-sms.wav \
-            --current-sms artifacts/current-sms.wav \
-            --event-sms artifacts/event-sms.wav \
-            --baseline-sg1000 artifacts/baseline-sg1000.wav \
-            --current-sg1000 artifacts/current-sg1000.wav \
-            --event-sg1000 artifacts/event-sg1000.wav \
-            --event-model-metrics artifacts/psg-h2-model-metrics.json \
-            --full-tone-sweep artifacts/psg-h2-tone-sweep.json \
-            --runtime-metrics-sms artifacts/psg-h2-runtime-sms.json \
-            --runtime-metrics-sg1000 artifacts/psg-h2-runtime-sg1000.json \
-            --event-tone 2 artifacts/baseline-tone-p2.wav artifacts/current-tone-p2.wav artifacts/event-tone-p2.wav \
-            --event-tone 3 artifacts/baseline-tone-p3.wav artifacts/current-tone-p3.wav artifacts/event-tone-p3.wav \
-            --event-tone 4 artifacts/baseline-tone-p4.wav artifacts/current-tone-p4.wav artifacts/event-tone-p4.wav \
-            --event-tone 5 artifacts/baseline-tone-p5.wav artifacts/current-tone-p5.wav artifacts/event-tone-p5.wav \
-            --event-tone 6 artifacts/baseline-tone-p6.wav artifacts/current-tone-p6.wav artifacts/event-tone-p6.wav \
-            --event-tone 7 artifacts/baseline-tone-p7.wav artifacts/current-tone-p7.wav artifacts/event-tone-p7.wav \
-            --event-tone 9 artifacts/baseline-tone-p9.wav artifacts/current-tone-p9.wav artifacts/event-tone-p9.wav \
-            --event-tone 14 artifacts/baseline-tone-p14.wav artifacts/current-tone-p14.wav artifacts/event-tone-p14.wav \
-            --event-tone 28 artifacts/baseline-tone-p28.wav artifacts/current-tone-p28.wav artifacts/event-tone-p28.wav \
-            --event-tone 56 artifacts/baseline-tone-p56.wav artifacts/current-tone-p56.wav artifacts/event-tone-p56.wav \
-            --event-tone 112 artifacts/baseline-tone-p112.wav artifacts/current-tone-p112.wav artifacts/event-tone-p112.wav \
-            --event-tone 255 artifacts/baseline-tone-p255.wav artifacts/current-tone-p255.wav artifacts/event-tone-p255.wav \
-            --event-tone 512 artifacts/baseline-tone-p512.wav artifacts/current-tone-p512.wav artifacts/event-tone-p512.wav \
-            --event-tone 1023 artifacts/baseline-tone-p1023.wav artifacts/current-tone-p1023.wav artifacts/event-tone-p1023.wav \
-            --noise sms periodic artifacts/current-noise-sms-periodic.wav artifacts/event-noise-sms-periodic.wav \
-            --noise sms white artifacts/current-noise-sms-white.wav artifacts/event-noise-sms-white.wav \
-            --noise sg1000 periodic artifacts/current-noise-sg1000-periodic.wav artifacts/event-noise-sg1000-periodic.wav \
-            --noise sg1000 white artifacts/current-noise-sg1000-white.wav artifacts/event-noise-sg1000-white.wav
-      - name: Upload PSG H2 WAV traces and reports
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: psg-audio-ab-reference
-          path: artifacts/
-          if-no-files-found: error
-          retention-days: 30
-
-  vdp-focused:
-    name: SMS1 VDP core and machine integration validation
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp == 'true' && needs.changes.outputs.full != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Format shared VDP and SMS machine
-        run: cargo fmt --manifest-path Cargo.toml --package sega-video --package sega-sms-core -- --check
-      - name: Clippy shared VDP and SMS machine
-        run: cargo clippy --release --locked --all-targets -p sega-video -p sega-sms-core -- -D warnings
-      - name: Test shared VDP and SMS machine integration
-        run: cargo test --release --locked --all-targets -p sega-video -p sega-sms-core
-
-  input-focused:
-    name: Input core and console integration validation
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.input == 'true' && needs.changes.outputs.full != 'true'
-    runs-on: ubuntu-latest
+  windows-tooling:
+    name: Windows PowerShell tooling — SUN V2 only
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Format input and console integration packages
-        run: cargo fmt --manifest-path Cargo.toml --package sega-input-runtime --package sega-sms-core --package sega-sg1000-core -- --check
-      - name: Clippy input and console integration
-        run: cargo clippy --release --locked --all-targets -p sega-input-runtime -p sega-sms-core -p sega-sg1000-core -- -D warnings
-      - name: Test input and console integration
-        run: cargo test --release --locked --all-targets -p sega-input-runtime -p sega-sms-core -p sega-sg1000-core
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Parse active PowerShell scripts
+        shell: pwsh
+        run: |
+          $paths = @(
+            "scripts/common.ps1",
+            "scripts/compile-fast.ps1",
+            "scripts/project.ps1"
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $path), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$path : $_" }
+              exit 1
+            }
+            Write-Host "PASS PowerShell syntax: $path"
+          }
+      - name: Run V2 project audit wrapper
+        shell: pwsh
+        run: ./scripts/project.ps1 audit
 
-  ym2413-dac-capture-audit:
-    name: YM2413 DAC capture reconstruction tests
-    needs: [changes]
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ym2413_dac_audit == 'true'
+  legacy-isolation:
+    name: V1 legacy isolation guard
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Run YM2413 DAC capture audit tests
-        run: python3 -m unittest discover -s tools/ym2413-dac-capture-audit -v
-      - name: Compile YM2413 DAC capture audit tooling
-        run: python3 -m compileall -q tools/ym2413-dac-capture-audit
-      - name: Checkout pinned Andete volume captures
-        env:
-          ANDETE_SHA: 4893d1c09faa0450b5d3355f19b7682d72822501
+      - name: Reject active V1 build entry points
+        shell: bash
         run: |
-          git clone https://github.com/andete/ym2413.git "$RUNNER_TEMP/andete-ym2413"
-          git -C "$RUNNER_TEMP/andete-ym2413" checkout "$ANDETE_SHA"
-          test "$(git -C "$RUNNER_TEMP/andete-ym2413" rev-parse HEAD)" = "$ANDETE_SHA"
-      - name: Reproduce paired volume ADC-bin boundary observations
-        run: |
-          python3 tools/ym2413-dac-capture-audit/audit_volume_pairs.py \
-            --capture-dir "$RUNNER_TEMP/andete-ym2413/analyze/volume" \
-            --output "$RUNNER_TEMP/ym2413-volume-bin-observations.json" \
-            --require-global-consistency
-          cmp "$RUNNER_TEMP/ym2413-volume-bin-observations.json" \
-            docs/audits/ym2413-volume-bin-observations-2026-11-22.json
+          set -euo pipefail
+          test ! -e Cargo.toml
+          test ! -e Cargo.lock
+          test ! -e native/audio_output/Cargo.toml
+          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print | grep -q .; then
+            echo "Found an active Cargo.lock outside SUN-V2"
+            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print
+            exit 1
+          fi
+          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print | grep -q .; then
+            echo "Found an active Cargo.toml outside SUN-V2"
+            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print
+            exit 1
+          fi
+          test "$(find legacy/v1/manifests -name 'Cargo.toml.legacy' | wc -l)" -ge 24
+          test -f legacy/v1/build-system/Cargo.toml.legacy
+          test -f legacy/v1/build-system/Cargo.lock.legacy
+          test -f legacy/v1/build-system/native-audio-output-Cargo.toml.legacy
+          test -f legacy/v1/build-system/native-audio-output-Cargo.lock.legacy
+          test -f legacy/v1/README.md
+          test -f legacy/v1/workflows/ci.yml.legacy
+          test -f legacy/v1/scripts/compile-fast.ps1
+          test -f legacy/v1/scripts/project.ps1
+          test -f legacy/v1/docs/ROOT_README.md
+          test -f legacy/v1/docs/DOCS_README.md
+          test -f legacy/v1/docs/RUST_README.md
+          if grep -RInE 'cargo[[:space:]]+(fmt|check|build|test|clippy|run|metadata).*([[:space:]]|--manifest-path[=[:space:]])(native/|rust/runtime/)' .github/workflows --exclude=ci.yml scripts/compile-fast.ps1 scripts/project.ps1; then
+            echo "An active workflow or build helper still targets V1"
+            exit 1
+          fi
+          if grep -RInE 'native/|rust/runtime/' .github/workflows --exclude=ci.yml; then
+            echo "An active workflow still watches or builds V1 paths"
+            exit 1
+          fi
+          echo "V1 source remains consultable; no active V1 Cargo/CI entry point detected."
+
 
   docs-format:
     name: Documentation patch hygiene
@@ -653,6 +259,7 @@ jobs:
           git diff --check "$range"
 
 
+
   workflow-lint:
     name: GitHub Actions workflow validation
     needs: [changes]
@@ -676,371 +283,6 @@ jobs:
           ./actionlint -version
           ./actionlint -color
 
-  windows-slint-wgpu:
-    name: Windows x64 Slint WGPU 30 Vulkan POC
-    needs: [changes]
-    if: ${{ (github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles && inputs.validate_slint_desktop) || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.slint_desktop == 'true' && needs.changes.outputs.slint_desktop_present == 'true') }}
-    runs-on: windows-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Test cartridge SRAM and profile crates (Windows x64)
-        run: cargo test --release --locked -p sega-media -p sega-save-runtime -p sega-sms-core -p sega-sms-runtime --target x86_64-pc-windows-msvc
-      - name: Format Slint desktop POC
-        run: cargo fmt --manifest-path native/sega_desktop/Cargo.toml -- --check
-      - name: Clippy Slint desktop POC (Windows x64 Release)
-        run: cargo clippy --release --locked --all-targets --manifest-path native/sega_desktop/Cargo.toml --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Test Slint desktop POC (Windows x64 Release)
-        run: cargo test --release --locked --all-targets --manifest-path native/sega_desktop/Cargo.toml --target x86_64-pc-windows-msvc
-      - name: Build Slint desktop POC (Windows x64 Release)
-        run: cargo build --release --locked --manifest-path native/sega_desktop/Cargo.toml --target x86_64-pc-windows-msvc
-
-  windows-sdl3-input:
-    name: Windows SDL3 input validation
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && (needs.changes.outputs.input == 'true' || needs.changes.outputs.slint_desktop == 'true')
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Install pinned SDL3 runtime
-        shell: pwsh
-        run: ./scripts/install_sdl3_runtime.ps1 -Destination $env:GITHUB_WORKSPACE
-      - name: Format SDL3 input runtime
-        run: cargo fmt --manifest-path Cargo.toml --package sega-input-runtime -- --check
-      - name: Clippy SDL3 input runtime (Windows x64)
-        run: cargo clippy --release --locked --all-targets --target x86_64-pc-windows-msvc -p sega-input-runtime -- -D warnings
-      - name: Test SDL3 dynamic ABI and input runtime (Windows x64)
-        shell: pwsh
-        run: |
-          cargo test --release --locked --all-targets --target x86_64-pc-windows-msvc -p sega-input-runtime
-
-  windows-tooling:
-    name: Windows PowerShell tooling syntax
-    needs: [changes]
-    if: |
-      (github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles) || (github.event_name != 'workflow_dispatch' && (needs.changes.outputs.tooling == 'true' || needs.changes.outputs.slint_desktop == 'true'))
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
-          rustup default 1.99.1
-
-      - name: Parse changed project PowerShell scripts
-        shell: pwsh
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          if ($env:EVENT_NAME -eq "workflow_dispatch") {
-            $files = @(Get-ChildItem -Path scripts -Filter *.ps1 -Recurse | ForEach-Object FullName)
-          } else {
-            if ($env:EVENT_NAME -eq "pull_request") {
-              $range = "$($env:BASE_SHA)...$($env:HEAD_SHA)"
-            } else {
-              $range = "$($env:BASE_SHA)..$($env:HEAD_SHA)"
-            }
-            $paths = git diff --name-only $range -- scripts
-            if ($LASTEXITCODE -ne 0) { throw "Could not discover changed PowerShell scripts" }
-            $files = @($paths | Where-Object { $_.EndsWith(".ps1", [System.StringComparison]::OrdinalIgnoreCase) -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-            if (-not $files) { Write-Host "No PowerShell scripts changed."; exit 0 }
-          }
-          foreach ($file in $files) {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile(
-              $file,
-              [ref]$tokens,
-              [ref]$errors
-            ) | Out-Null
-            if ($errors.Count -gt 0) {
-              $errors | ForEach-Object { Write-Error "$($file): $($_.Message)" }
-              throw "PowerShell parse failed: $file"
-            }
-            Write-Host "PASS $file"
-          }
-
-      - name: Exercise YM2413 A/B statistics parser
-        shell: pwsh
-        run: ./scripts/benchmark/tests/test_summarize-ym2413-real-game-ab.ps1
-
-      - name: Parse embedded Windows PowerShell dialogs in Slint host
-        shell: pwsh
-        run: |
-          $source = Get-Content -Raw -LiteralPath "native/sega_desktop/src/main.rs"
-          $matches = [regex]::Matches($source, '(?s)const SCRIPT: &str = r#"(.*?)"#;')
-          if ($matches.Count -lt 2) {
-            throw "Expected embedded ROM and trace PowerShell scripts; found $($matches.Count)."
-          }
-          foreach ($match in $matches) {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseInput(
-              $match.Groups[1].Value,
-              [ref]$tokens,
-              [ref]$errors
-            ) | Out-Null
-            if ($errors.Count -gt 0) {
-              $errors | ForEach-Object { Write-Error $_.Message }
-              throw "Embedded Windows PowerShell script failed parsing."
-            }
-          }
-          Write-Host "PASS: parsed $($matches.Count) embedded Windows PowerShell dialog scripts."
-
-      - name: Audit Cargo workspace and lockfile inventory
-        shell: pwsh
-        run: |
-          ./scripts/project.ps1 audit
-          ./scripts/project.ps1 locks
-  scheduler-stress:
-    name: Scheduler deterministic stress
-    needs: [changes]
-    if: |
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.scheduler_stress_profile != 'none') ||
-      (github.event_name != 'workflow_dispatch' && needs.changes.outputs.scheduler == 'true')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      SCHEDULER_STRESS_PROFILE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.scheduler_stress_profile || 'short' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Compile deterministic stress replay
-        run: cargo test --release --locked -p sega-machine-scheduler --test stress_replay --no-run
-      - name: Run deterministic stress replay with bounded memory
-        shell: bash
-        run: |
-          set -euo pipefail
-          test_bin="$(find target/release/deps -maxdepth 1 -type f -name 'stress_replay-*' -perm -111 -print -quit)"
-          test -n "$test_bin"
-          if [ "$SCHEDULER_STRESS_PROFILE" = "short" ]; then ulimit -v 524288; else ulimit -v 2097152; fi
-          "$test_bin" --ignored --nocapture
-
-
-  refresh-lockfiles:
-    name: Generate Cargo lockfiles (manual artifact; no repository writes)
-    needs: [changes]
-    if: github.event_name == 'workflow_dispatch' && inputs.refresh_cargo_lockfiles
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal && rustup default 1.99.1
-      - name: Refresh root workspace lockfile
-        run: cargo update --workspace
-      - name: Refresh standalone audio-output lockfile
-        run: cargo update --manifest-path native/audio_output/Cargo.toml
-      - name: Verify all lockfiles
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo metadata --locked --format-version 1 --no-deps
-          cargo metadata --locked --format-version 1 --no-deps --manifest-path native/audio_output/Cargo.toml
-          test -f Cargo.lock
-          test -f native/audio_output/Cargo.lock
-      - name: Upload lockfiles for reviewed integration
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: cargo-lockfiles-${{ github.run_id }}
-          path: |
-            Cargo.lock
-            native/audio_output/Cargo.lock
-          if-no-files-found: error
-          retention-days: 1
-
-
-
-  sms-pacing-rom-build:
-    name: SMS frame pacing ROM build (four profiles)
-    needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.sms_pacing == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      DEVKIT_SMS_REVISION: 561bc2cb9829cdf2e31ad8cd43835037c8c44a63
-    steps:
-      - name: Checkout exact PR head
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Install pinned SDCC 4.6.0
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/sdcc-4.6.0.tar.bz2"
-          curl --fail --location --connect-timeout 20 --max-time 180 \
-            --retry 2 --retry-all-errors --retry-max-time 240 \
-            "https://downloads.sourceforge.net/project/sdcc/sdcc-linux-amd64/4.6.0/sdcc-4.6.0-amd64-unknown-linux2.5.tar.bz2" \
-            --output "$archive"
-          mkdir -p "$RUNNER_TEMP/sdcc"
-          tar -xjf "$archive" -C "$RUNNER_TEMP/sdcc"
-          sdcc_bin="$(find "$RUNNER_TEMP/sdcc" -type f -path '*/bin/sdcc' -print -quit)"
-          if [[ -z "$sdcc_bin" ]]; then
-            echo "SDCC binary was not found in the official 4.6.0 archive" >&2
-            exit 1
-          fi
-          echo "SDCC_BIN=$sdcc_bin" >> "$GITHUB_ENV"
-          dirname "$sdcc_bin" >> "$GITHUB_PATH"
-          "$sdcc_bin" --version
-
-      - name: Checkout pinned devkitSMS
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --filter=blob:none --no-checkout https://github.com/sverx/devkitSMS.git "$RUNNER_TEMP/devkitSMS"
-          git -C "$RUNNER_TEMP/devkitSMS" fetch --depth 1 origin "$DEVKIT_SMS_REVISION"
-          git -C "$RUNNER_TEMP/devkitSMS" checkout --detach "$DEVKIT_SMS_REVISION"
-          echo "DEVKIT_SMS_ROOT=$RUNNER_TEMP/devkitSMS" >> "$GITHUB_ENV"
-          echo "OUT_DIR=$RUNNER_TEMP/sms-pacing-rom-output" >> "$GITHUB_ENV"
-
-      - name: Build all four deterministic workload ROMs
-        shell: bash
-        run: bash tests/sms/pacing-rom/build.sh
-
-      - name: Validate build provenance and profile outputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - "$OUT_DIR" "$DEVKIT_SMS_REVISION" <<'PY'
-          import hashlib
-          import os
-          import pathlib
-          import subprocess
-          import sys
-
-          output = pathlib.Path(sys.argv[1])
-          expected_revision = sys.argv[2]
-          expected_commit = subprocess.check_output(
-              ["git", "rev-parse", "HEAD"], text=True
-          ).strip()
-          expected_cc_version = subprocess.check_output(
-              ["cc", "--version"], text=True, stderr=subprocess.STDOUT
-          ).splitlines()[0]
-          sdcc_version_lines = subprocess.check_output(
-              ["sdcc", "--version"], text=True, stderr=subprocess.STDOUT
-          ).splitlines()
-          expected_sdcc_version_line = next(
-              (line for line in sdcc_version_lines if "TD- 4.6.0" in line),
-              "",
-          )
-          if not expected_sdcc_version_line:
-              raise SystemExit("SDCC 4.6.0 version line not found")
-          devkit = pathlib.Path(os.environ["DEVKIT_SMS_ROOT"])
-          source = pathlib.Path("tests/sms/pacing-rom/src/main.c")
-          profiles = {
-              "cpu-light": "0",
-              "cpu-fixed": "1",
-              "vdp-sprites": "2",
-              "combined": "3",
-          }
-          sha256 = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-          expected_inputs = {
-              "source_sha256": sha256(source),
-              "makesms_source_sha256": sha256(
-                  devkit / "tools/makesms/src/makesms.c"
-              ),
-              "makesms_sha256": sha256(output / "makesms"),
-              "crt0_sha256": sha256(devkit / "crt0/crt0_sms.rel"),
-              "peep_rules_sha256": sha256(devkit / "SMSlib/src/peep-rules.txt"),
-          }
-          expected_flags = {
-              "converter_flags": "-std=c11 -D_DEFAULT_SOURCE -O2 -Wall -Wextra",
-              "smslib_compile_flags": (
-                  "-c -mz80 --max-allocs-per-node=100000 "
-                  "--peep-file=SMSlib/src/peep-rules.txt"
-              ),
-              "link_flags": "-mz80 --no-std-crt0 --data-loc=0xC000",
-          }
-          hashes = set()
-
-          for profile, profile_value in profiles.items():
-              rom = output / f"{profile}.sms"
-              ihx = output / f"{profile}.ihx"
-              info = output / f"{profile}.build-info.txt"
-              if not rom.is_file() or not ihx.is_file() or not info.is_file():
-                  raise SystemExit(f"missing ROM/IHX/build metadata for {profile}")
-              data = rom.read_bytes()
-              if len(data) != 16384:
-                  raise SystemExit(f"invalid ROM size for {profile}: {len(data)}")
-              metadata = dict(
-                  line.split("=", 1)
-                  for line in info.read_text().splitlines()
-                  if "=" in line
-              )
-              expected_source_flags = (
-                  "-c -mz80 --peep-file=SMSlib/src/peep-rules.txt "
-                  f"-DPACING_PROFILE={profile_value}"
-              )
-              expected = {
-                  "profile": profile,
-                  "profile_value": profile_value,
-                  "region": "USA_NTSC",
-                  "project_commit": expected_commit,
-                  "devkitsms_revision": expected_revision,
-                  "sdcc_version": "4.6.0",
-                  "sdcc_version_line": expected_sdcc_version_line,
-                  "host_cc_version": expected_cc_version,
-                  "source_compile_flags": expected_source_flags,
-                  **expected_flags,
-                  **expected_inputs,
-                  "rom_size": str(len(data)),
-                  "ihx_sha256": sha256(ihx),
-                  "rom_sha256": sha256(rom),
-              }
-              for field, value in expected.items():
-                  if metadata.get(field) != value:
-                      raise SystemExit(
-                          f"{profile}: {field} mismatch "
-                          f"(expected {value!r}, got {metadata.get(field)!r})"
-                      )
-              hashes.add(metadata["rom_sha256"])
-              print(
-                  f"PASS {profile}: {len(data)} bytes "
-                  f"sha256={metadata['rom_sha256']}"
-              )
-
-          if len(hashes) != len(profiles):
-              raise SystemExit("workload profiles unexpectedly produced identical ROMs")
-          PY
-
-      - name: Upload ROMs and provenance as CI artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sms-frame-pacing-roms-${{ github.run_id }}
-          path: |
-            ${{ env.OUT_DIR }}/*.sms
-            ${{ env.OUT_DIR }}/*.build-info.txt
-          if-no-files-found: error
-          retention-days: 7
 
   r2-reference:
     name: CHRONOS R2 independent reference tests
@@ -1087,6 +329,7 @@ jobs:
           path: ${{ runner.temp }}/r2-reference-result.json
           if-no-files-found: ignore
           retention-days: 14
+
 
   windows-r2-reference:
     name: CHRONOS R2 Python reference tests (Windows)
@@ -1135,6 +378,7 @@ jobs:
           path: ${{ runner.temp }}/r2-reference-result.json
           if-no-files-found: ignore
           retention-days: 14
+
 
   r3-prototype-tests:
     name: CHRONOS R3 disposable prototype tests (Linux)
@@ -1323,6 +567,7 @@ jobs:
           path: ${{ runner.temp }}/r3-pd-pe-linux.json
           if-no-files-found: error
           retention-days: 30
+
 
   windows-r3-prototype-tests:
     name: CHRONOS R3 disposable prototype tests (Windows)
@@ -1545,6 +790,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+
   r3-corpus-equivalence:
     name: CHRONOS R3 canonical, replayable and W05 corpus Linux/Windows equivalence
     needs:
@@ -1643,124 +889,70 @@ jobs:
           echo "PASS: replayable R3 corpus is byte-identical across platforms."
 
 
+
   quality-gate:
     name: Rust quality and unit regression
     permissions:
       statuses: write
     needs:
       - changes
+      - rust-workspace
+      - windows-rust-workspace
+      - windows-tooling
+      - legacy-isolation
+      - docs-format
+      - workflow-lint
       - r2-reference
       - windows-r2-reference
       - r3-prototype-tests
       - windows-r3-prototype-tests
       - r3-corpus-equivalence
-      - rust-workspace
-      - ym2413-focused
-      - z80-focused
-      - psg-focused
-      - vdp-focused
-      - input-focused
-      - ym2413-dac-capture-audit
-      - docs-format
-      - workflow-lint
-      - windows-slint-wgpu
-      - windows-sdl3-input
-      - windows-tooling
-      - scheduler-stress
-      - refresh-lockfiles
-      - windows-cpal-output
-      - sms-pacing-rom-build
-    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.refresh_cargo_lockfiles)
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any applicable validation failed or was cancelled
+      - name: Verify all applicable validations
         shell: bash
         env:
           CHANGES: ${{ needs.changes.result }}
-          EXPECT_RUST_WORKSPACE: ${{ (github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles) || (github.event_name != 'workflow_dispatch' && (needs.changes.outputs.other_rust == 'true' || needs.changes.outputs.full == 'true')) }}
-          RUST_WORKSPACE: ${{ needs.rust-workspace.result }}
-          EXPECT_YM2413_FOCUSED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.ym2413 == 'true' && needs.changes.outputs.other_rust != 'true' && needs.changes.outputs.full != 'true' }}
-          YM2413_FOCUSED: ${{ needs.ym2413-focused.result }}
-          EXPECT_Z80: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.z80 == 'true' }}
-          Z80: ${{ needs.z80-focused.result }}
-          EXPECT_PSG: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg == 'true' && needs.changes.outputs.full != 'true' }}
-          PSG: ${{ needs.psg-focused.result }}
-          EXPECT_VDP: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp == 'true' && needs.changes.outputs.full != 'true' }}
-          VDP: ${{ needs.vdp-focused.result }}
-          EXPECT_INPUT_FOCUSED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.input == 'true' && needs.changes.outputs.full != 'true' }}
-          INPUT_FOCUSED: ${{ needs.input-focused.result }}
-          EXPECT_DOCS: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
-          DOCS: ${{ needs.docs-format.result }}
-          EXPECT_R2_REFERENCE: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
-          EXPECT_R3_PROTOTYPES: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
-          R3_PROTOTYPES: ${{ needs.r3-prototype-tests.result }}
-          EXPECT_WINDOWS_R3_PROTOTYPES: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
-          WINDOWS_R3_PROTOTYPES: ${{ needs.windows-r3-prototype-tests.result }}
-          EXPECT_R3_CORPUS_EQUIVALENCE: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
-          R3_CORPUS_EQUIVALENCE: ${{ needs.r3-corpus-equivalence.result }}
-          R2_REFERENCE: ${{ needs.r2-reference.result }}
-          EXPECT_WINDOWS_R2_REFERENCE: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
-          WINDOWS_R2_REFERENCE: ${{ needs.windows-r2-reference.result }}
-          EXPECT_WORKFLOW_LINT: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' }}
-          WORKFLOW_LINT: ${{ needs.workflow-lint.result }}
-          EXPECT_WINDOWS_SLINT_WGPU: ${{ (github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles && inputs.validate_slint_desktop) || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.slint_desktop == 'true' && needs.changes.outputs.slint_desktop_present == 'true') }}
-          WINDOWS_SLINT_WGPU: ${{ needs.windows-slint-wgpu.result }}
-          EXPECT_WINDOWS_SDL3_INPUT: ${{ github.event_name != 'workflow_dispatch' && (needs.changes.outputs.input == 'true' || needs.changes.outputs.slint_desktop == 'true') }}
-          WINDOWS_SDL3_INPUT: ${{ needs.windows-sdl3-input.result }}
-          EXPECT_WINDOWS_TOOLING: ${{ (github.event_name == 'workflow_dispatch' && !inputs.refresh_cargo_lockfiles) || (github.event_name != 'workflow_dispatch' && (needs.changes.outputs.tooling == 'true' || needs.changes.outputs.slint_desktop == 'true')) }}
+          RUST: ${{ needs.rust-workspace.result }}
+          WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
-          EXPECT_SCHEDULER: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.scheduler_stress_profile != 'none') || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.scheduler == 'true') }}
-          SCHEDULER: ${{ needs.scheduler-stress.result }}
-          EXPECT_WINDOWS_CPAL_OUTPUT: ${{ needs.changes.outputs.cpal == 'true' }}
-          WINDOWS_CPAL_OUTPUT: ${{ needs.windows-cpal-output.result }}
-          EXPECT_SMS_PACING_ROM: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.sms_pacing == 'true' }}
-          SMS_PACING_ROM: ${{ needs.sms-pacing-rom-build.result }}
-          EXPECT_YM2413_DAC_AUDIT: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ym2413_dac_audit == 'true' }}
-          YM2413_DAC_AUDIT: ${{ needs.ym2413-dac-capture-audit.result }}
+          LEGACY: ${{ needs.legacy-isolation.result }}
+          DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
+          DOCS: ${{ needs.docs-format.result }}
+          LINT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' }}
+          LINT: ${{ needs.workflow-lint.result }}
+          R2_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
+          R2: ${{ needs.r2-reference.result }}
+          R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
+          R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
+          R3: ${{ needs.r3-prototype-tests.result }}
+          R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
+          R3_EQUIVALENCE: ${{ needs.r3-corpus-equivalence.result }}
         run: |
           set -euo pipefail
-          check_job() {
-            local name="$1"
-            local expected="$2"
-            local actual="$3"
+          [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
+          [[ "$RUST" == "success" ]] || { echo "SUN V2 Linux Rust validation: $RUST"; exit 1; }
+          [[ "$WINDOWS_RUST" == "success" ]] || { echo "SUN V2 Windows Rust validation: $WINDOWS_RUST"; exit 1; }
+          [[ "$WINDOWS_TOOLING" == "success" ]] || { echo "SUN V2 PowerShell tooling validation: $WINDOWS_TOOLING"; exit 1; }
+          [[ "$LEGACY" == "success" ]] || { echo "V1 isolation guard: $LEGACY"; exit 1; }
+          check_conditional() {
+            local name="$1" expected="$2" actual="$3"
             if [[ "$expected" == "true" ]]; then
-              if [[ "$actual" != "success" ]]; then
-                echo "Required validation '$name' expected success but got '$actual'."
-                exit 1
-              fi
+              [[ "$actual" == "success" ]] || { echo "$name expected success, got $actual"; exit 1; }
               echo "PASS $name"
             else
-              if [[ "$actual" != "skipped" ]]; then
-                echo "Unexpected validation '$name' ran (result: '$actual'); review impact filters."
-                exit 1
-              fi
-              echo "NOT RUN (not applicable): $name"
+              [[ "$actual" == "skipped" ]] || { echo "$name should be skipped when not applicable, got $actual"; exit 1; }
+              echo "SKIPPED (not applicable; not counted as PASS): $name"
             fi
           }
-          if [[ "$CHANGES" != "success" ]]; then
-            echo "Change classification did not succeed: $CHANGES"
-            exit 1
-          fi
-          check_job "Rust workspace" "$EXPECT_RUST_WORKSPACE" "$RUST_WORKSPACE"
-          check_job "YM2413 focused" "$EXPECT_YM2413_FOCUSED" "$YM2413_FOCUSED"
-          check_job "Z80 focused" "$EXPECT_Z80" "$Z80"
-          check_job "PSG focused" "$EXPECT_PSG" "$PSG"
-          check_job "VDP focused" "$EXPECT_VDP" "$VDP"
-          check_job "Input focused" "$EXPECT_INPUT_FOCUSED" "$INPUT_FOCUSED"
-          check_job "Documentation" "$EXPECT_DOCS" "$DOCS"
-          check_job "CHRONOS R2 reference" "$EXPECT_R2_REFERENCE" "$R2_REFERENCE"
-          check_job "CHRONOS R2 Python Windows tests" "$EXPECT_WINDOWS_R2_REFERENCE" "$WINDOWS_R2_REFERENCE"
-          check_job "CHRONOS R3 disposable prototypes" "$EXPECT_R3_PROTOTYPES" "$R3_PROTOTYPES"
-          check_job "CHRONOS R3 disposable prototypes Windows" "$EXPECT_WINDOWS_R3_PROTOTYPES" "$WINDOWS_R3_PROTOTYPES"
-          check_job "CHRONOS R3 canonical corpus Linux/Windows equivalence" "$EXPECT_R3_CORPUS_EQUIVALENCE" "$R3_CORPUS_EQUIVALENCE"
-          check_job "Workflow lint" "$EXPECT_WORKFLOW_LINT" "$WORKFLOW_LINT"
-          check_job "Windows Slint WGPU Vulkan POC" "$EXPECT_WINDOWS_SLINT_WGPU" "$WINDOWS_SLINT_WGPU"
-          check_job "Windows SDL3 input" "$EXPECT_WINDOWS_SDL3_INPUT" "$WINDOWS_SDL3_INPUT"
-          check_job "PowerShell tooling" "$EXPECT_WINDOWS_TOOLING" "$WINDOWS_TOOLING"
-          check_job "Scheduler stress" "$EXPECT_SCHEDULER" "$SCHEDULER"
-          check_job "Windows x64 CPAL audio output" "$EXPECT_WINDOWS_CPAL_OUTPUT" "$WINDOWS_CPAL_OUTPUT"
-          check_job "SMS frame pacing ROM build" "$EXPECT_SMS_PACING_ROM" "$SMS_PACING_ROM"
-          check_job "YM2413 DAC capture audit" "$EXPECT_YM2413_DAC_AUDIT" "$YM2413_DAC_AUDIT"
+          check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
+          check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
+          check_conditional "R2 Linux" "$R2_EXPECTED" "$R2"
+          check_conditional "R2 Windows" "$R2_EXPECTED" "$R2_WINDOWS"
+          check_conditional "R3 Linux" "$R3_EXPECTED" "$R3"
+          check_conditional "R3 Windows" "$R3_EXPECTED" "$R3_WINDOWS"
+          check_conditional "R3 corpus equivalence" "$R3_EXPECTED" "$R3_EQUIVALENCE"
       - name: Publish required commit status
         if: always()
         shell: bash
@@ -1771,13 +963,13 @@ jobs:
         run: |
           set -euo pipefail
           state="success"
-          description="All applicable CI validations passed"
+          description="All applicable SUN V2 validations passed"
           if [[ "$QUALITY_GATE_RESULT" != "success" ]]; then
             state="failure"
-            description="One or more applicable CI validations failed or were cancelled"
+            description="One or more applicable SUN V2 validations failed or were cancelled"
           fi
           export STATE="$state" DESCRIPTION="$description"
-          payload="$(python -c 'import json,os; print(json.dumps({"state":os.environ["STATE"],"context":"Rust quality and unit regression","description":os.environ["DESCRIPTION"]}))' 2>/dev/null)"
+          payload="$(python -c 'import json,os; print(json.dumps({"state":os.environ["STATE"],"context":"Rust quality and unit regression","description":os.environ["DESCRIPTION"]}))')"
           curl --fail-with-body --silent --show-error --retry 3 \
             -X POST \
             -H "Accept: application/vnd.github+json" \
@@ -1785,26 +977,3 @@ jobs:
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/statuses/$COMMIT_SHA" \
             -d "$payload"
-
-  windows-cpal-output:
-    name: Windows x64 CPAL audio output
-    needs: [changes]
-    if: needs.changes.outputs.cpal == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Format CPAL output crate
-        run: cargo fmt --manifest-path native/audio_output/Cargo.toml -- --check
-      - name: Clippy CPAL output crate (Windows x64 Release)
-        run: cargo clippy --release --locked --all-targets --manifest-path native/audio_output/Cargo.toml --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Test CPAL output crate (Windows x64 Release)
-        run: cargo test --release --locked --all-targets --manifest-path native/audio_output/Cargo.toml --target x86_64-pc-windows-msvc
-
-      - name: Compile SMS real-game CPAL smoke test (Windows x64)
-        run: cargo test --release --locked --manifest-path rust/runtime/sms-runtime/Cargo.toml --target x86_64-pc-windows-msvc --no-run --test fm_in_game_smoke

@@ -3,125 +3,142 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet("audit", "locks", "validate")]
     [string]$Command = "audit",
-    [switch]$RefreshOffline,
     [string]$Json
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$workspaces = @(
-    [pscustomobject]@{ Name = "root"; Manifest = "Cargo.toml"; Lockfile = "Cargo.lock" },
-    [pscustomobject]@{ Name = "audio-output-cpal"; Manifest = "native/audio_output/Cargo.toml"; Lockfile = "native/audio_output/Cargo.lock" }
-)
-$results = @()
+$manifest = Join-Path $repoRoot "SUN-V2\Cargo.toml"
+$lockfile = Join-Path $repoRoot "SUN-V2\Cargo.lock"
+$targetRoot = Join-Path $repoRoot "SUN-V2\target"
 $cargo = Get-Command cargo -ErrorAction SilentlyContinue
-$env:CARGO_TARGET_DIR = Join-Path $repoRoot "target"
+$results = [System.Collections.Generic.List[object]]::new()
+$env:CARGO_TARGET_DIR = $targetRoot
 
-function Invoke-ProjectCargo {
-    param([string]$Name, [string[]]$CargoArguments)
+function Add-Result {
+    param([string]$Name, [string]$Status, [string]$Output = "")
+    $results.Add([pscustomobject]@{ Name = $Name; Status = $Status; Output = $Output })
+}
+
+function Invoke-Cargo {
+    param([string]$Name, [string[]]$Arguments)
     if ($null -eq $cargo) {
-        return [pscustomobject]@{ Name = $Name; Status = "BLOCKED"; ExitCode = $null; Output = "Cargo nao encontrado no PATH." }
+        Add-Result -Name $Name -Status "BLOCKED" -Output "Cargo nao encontrado no PATH."
+        return $null
     }
     Write-Host "==> $Name" -ForegroundColor Cyan
-    Push-Location $repoRoot
+    $stderrFile = [System.IO.Path]::GetTempFileName()
     try {
-        $output = & $cargo.Source @CargoArguments 2>&1
-        $code = $LASTEXITCODE
+        Push-Location $repoRoot
+        try {
+            $output = & $cargo.Source @Arguments 2> $stderrFile
+            $code = $LASTEXITCODE
+        }
+        finally { Pop-Location }
+        $stderr = Get-Content -LiteralPath $stderrFile -Raw -ErrorAction SilentlyContinue
     }
-    finally { Pop-Location }
+    finally {
+        Remove-Item -LiteralPath $stderrFile -Force -ErrorAction SilentlyContinue
+    }
     $text = ($output | Out-String).Trim()
     $status = if ($code -eq 0) { "PASS" } else { "FAIL" }
-    if ($status -ne "PASS" -and $text) { Write-Host $text }
-    return [pscustomobject]@{ Name = $Name; Status = $status; ExitCode = $code; Output = $text }
+    Add-Result -Name $Name -Status $status -Output $text
+    if ($status -ne "PASS") {
+        if ($stderr) { Write-Host $stderr }
+        if ($text) { Write-Host $text }
+    }
+    if ($code -eq 0) { return $text }
+    return $null
 }
 
-if ($Command -eq "audit") {
-    foreach ($tool in @("git", "rustc", "cargo")) {
-        $commandInfo = Get-Command $tool -ErrorAction SilentlyContinue
-        if ($null -eq $commandInfo) {
-            $results += [pscustomobject]@{ Name = "tool $tool"; Status = "BLOCKED"; ExitCode = $null; Output = "Executavel nao encontrado no PATH." }
-        }
-        else {
-            $version = & $commandInfo.Source --version 2>&1
-            $code = $LASTEXITCODE
-            $results += [pscustomobject]@{ Name = "tool $tool"; Status = $(if ($code -eq 0) { "PASS" } else { "FAIL" }); ExitCode = $code; Output = ($version | Out-String).Trim() }
-        }
-    }
-
-    $knownManifestPaths = @()
-    foreach ($workspace in $workspaces) {
-        $manifestPath = Join-Path $repoRoot $workspace.Manifest
-        $lockPath = Join-Path $repoRoot $workspace.Lockfile
-        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-            $results += [pscustomobject]@{ Name = "manifest $($workspace.Manifest)"; Status = "FAIL"; ExitCode = $null; Output = "Manifest esperado nao encontrado." }
-            continue
-        }
-
-        $knownManifestPaths += [System.IO.Path]::GetFullPath($manifestPath)
-        $metadata = Invoke-ProjectCargo -Name "metadata $($workspace.Name)" -CargoArguments @("metadata", "--locked", "--no-deps", "--format-version", "1", "--manifest-path", $manifestPath)
-        $results += $metadata
-        if ($metadata.Status -eq "PASS") {
-            try {
-                $metadataDocument = $metadata.Output | ConvertFrom-Json
-                foreach ($package in $metadataDocument.packages) {
-                    $knownManifestPaths += [System.IO.Path]::GetFullPath($package.manifest_path)
-                }
-            }
-            catch {
-                $results += [pscustomobject]@{
-                    Name = "metadata inventory $($workspace.Name)"
-                    Status = "FAIL"
-                    ExitCode = $null
-                    Output = "Cargo metadata succeeded but its JSON could not be parsed: $($_.Exception.Message)"
-                }
-            }
-        }
-
-        $results += [pscustomobject]@{
-            Name = "lockfile $($workspace.Lockfile)"
-            Status = $(if (Test-Path -LiteralPath $lockPath -PathType Leaf) { "PASS" } else { "FAIL" })
-            ExitCode = $null
-            Output = $(if (Test-Path -LiteralPath $lockPath -PathType Leaf) { "presente" } else { "ausente" })
-        }
-    }
-
-    $allManifests = Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -Recurse | Where-Object { $_.FullName -notmatch "[\/](target|\.git)[\/]" }
-    foreach ($manifest in $allManifests) {
-        $fullPath = [System.IO.Path]::GetFullPath($manifest.FullName)
-        if ($knownManifestPaths -contains $fullPath) { continue }
-        $relativePath = $manifest.FullName.Substring($repoRoot.Length).TrimStart([char[]]@([char]92, [char]47))
-        $results += [pscustomobject]@{ Name = "unassigned manifest $relativePath"; Status = "NOT RUN"; ExitCode = $null; Output = "Crate fora dos workspaces explicitamente validados." }
-    }
+# Fail-closed checks: only SUN-V2 may contain active Cargo manifests.
+if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.toml")) {
+    Add-Result "root Cargo.toml absent" "FAIL" "A raiz nao pode declarar workspace Cargo."
 }
-elseif ($Command -eq "locks") {
-    foreach ($workspace in $workspaces) {
-        $manifestPath = Join-Path $repoRoot $workspace.Manifest
-        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { continue }
-        if ($RefreshOffline) {
-            $results += Invoke-ProjectCargo -Name "refresh lockfile offline $($workspace.Name)" -CargoArguments @("update", "--offline", "--manifest-path", $manifestPath)
-        }
-        $results += Invoke-ProjectCargo -Name "locked metadata $($workspace.Name)" -CargoArguments @("metadata", "--locked", "--no-deps", "--format-version", "1", "--manifest-path", $manifestPath)
-    }
+else { Add-Result "root Cargo.toml absent" "PASS" "Nenhum workspace Cargo na raiz." }
+
+if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.lock")) {
+    Add-Result "root Cargo.lock absent" "FAIL" "O lockfile ativo deve pertencer somente a SUN-V2."
+}
+else { Add-Result "root Cargo.lock absent" "PASS" "Nenhum lockfile Cargo ativo na raiz." }
+
+$outsideLockfiles = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.lock" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideLockfiles.Count -eq 0) {
+    Add-Result "no active Cargo lockfiles outside SUN-V2" "PASS" "Nenhum lockfile V1 permanece ativo."
 }
 else {
-    foreach ($workspace in $workspaces) {
-        $manifestPath = Join-Path $repoRoot $workspace.Manifest
-        if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { continue }
-        $results += Invoke-ProjectCargo -Name "format $($workspace.Name)" -CargoArguments @("fmt", "--all", "--manifest-path", $manifestPath, "--", "--check")
-        $results += Invoke-ProjectCargo -Name "clippy $($workspace.Name)" -CargoArguments @("clippy", "--workspace", "--all-targets", "--locked", "--manifest-path", $manifestPath, "--", "-D", "warnings")
-        $results += Invoke-ProjectCargo -Name "tests $($workspace.Name)" -CargoArguments @("test", "--workspace", "--locked", "--manifest-path", $manifestPath)
+    Add-Result "no active Cargo lockfiles outside SUN-V2" "FAIL" (($outsideLockfiles | ForEach-Object FullName) -join "; ")
+}
+
+if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+    Add-Result "SUN-V2/Cargo.toml" "FAIL" "Manifest ativo nao encontrado."
+}
+else { Add-Result "SUN-V2/Cargo.toml" "PASS" "Workspace ativo presente." }
+
+if (-not (Test-Path -LiteralPath $lockfile -PathType Leaf)) {
+    Add-Result "SUN-V2/Cargo.lock" "FAIL" "Lockfile ativo nao encontrado."
+}
+else { Add-Result "SUN-V2/Cargo.lock" "PASS" "Lockfile V2 presente." }
+
+$outsideManifests = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideManifests.Count -eq 0) {
+    Add-Result "no active Cargo manifests outside SUN-V2" "PASS" "Nenhum manifest V1 permanece compilavel."
+}
+else {
+    Add-Result "no active Cargo manifests outside SUN-V2" "FAIL" (($outsideManifests | ForEach-Object FullName) -join "; ")
+}
+
+$archivedManifests = @(Get-ChildItem -Path (Join-Path $repoRoot "legacy\v1") -Filter "Cargo.toml.legacy" -File -Recurse -ErrorAction SilentlyContinue)
+Add-Result "archived V1 manifests" "NOT RUN" ("Manifests preservados fora do sistema de build: " + $archivedManifests.Count)
+
+if ($Command -eq "audit" -or $Command -eq "locks" -or $Command -eq "validate") {
+    $metadataText = Invoke-Cargo -Name "Cargo metadata SUN V2 (locked)" -Arguments @(
+        "metadata", "--locked", "--format-version", "1", "--manifest-path", $manifest
+    )
+    if ($null -ne $metadataText) {
+        try {
+            $metadata = $metadataText | ConvertFrom-Json
+            $v2Root = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "SUN-V2")) + [System.IO.Path]::DirectorySeparatorChar
+            $outside = @($metadata.packages | Where-Object {
+                $null -eq $_.source -and -not ([System.IO.Path]::GetFullPath($_.manifest_path).StartsWith($v2Root, [System.StringComparison]::OrdinalIgnoreCase))
+            })
+            if ($outside.Count -eq 0) {
+                Add-Result "local dependency boundary" "PASS" "Todos os pacotes locais resolvidos pertencem a SUN-V2."
+            }
+            else {
+                Add-Result "local dependency boundary" "FAIL" (($outside | ForEach-Object { $_.manifest_path }) -join "; ")
+            }
+        }
+        catch {
+            Add-Result "local dependency boundary" "FAIL" "Falha ao validar metadata: $($_.Exception.Message)"
+        }
     }
 }
 
-foreach ($result in $results) { Write-Host ("[{0,-7}] {1}" -f $result.Status, $result.Name) }
+if ($Command -eq "validate") {
+    Invoke-Cargo -Name "format SUN V2" -Arguments @("fmt", "--all", "--manifest-path", $manifest, "--", "--check") | Out-Null
+    Invoke-Cargo -Name "Clippy SUN V2" -Arguments @("clippy", "--workspace", "--all-targets", "--locked", "--manifest-path", $manifest, "--", "-D", "warnings") | Out-Null
+    Invoke-Cargo -Name "tests SUN V2" -Arguments @("test", "--workspace", "--all-targets", "--locked", "--manifest-path", $manifest) | Out-Null
+    Invoke-Cargo -Name "release build SUN V2" -Arguments @("build", "--release", "--workspace", "--locked", "--manifest-path", $manifest) | Out-Null
+}
+
+foreach ($result in $results) {
+    Write-Host ("[{0,-7}] {1}" -f $result.Status, $result.Name)
+}
 $counts = @{}
-foreach ($status in @("PASS", "FAIL", "BLOCKED", "NOT RUN")) { $counts[$status] = @($results | Where-Object Status -eq $status).Count }
+foreach ($status in @("PASS", "FAIL", "BLOCKED", "NOT RUN")) {
+    $counts[$status] = @($results | Where-Object Status -eq $status).Count
+}
 Write-Host ("Summary: PASS={0} | FAIL={1} | BLOCKED={2} | NOT RUN={3}" -f $counts["PASS"], $counts["FAIL"], $counts["BLOCKED"], $counts["NOT RUN"])
+
 if ($Json) {
     $jsonPath = Join-Path $repoRoot $Json
     $parent = Split-Path -Parent $jsonPath
     if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-    [pscustomobject]@{ Command = $Command; Results = $results; Summary = $counts } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $jsonPath -Encoding utf8
+    [pscustomobject]@{ Command = $Command; Results = $results; Summary = $counts } |
+        ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $jsonPath -Encoding utf8
 }
-if (@($results | Where-Object Status -eq "FAIL").Count -gt 0) { exit 1 }
-if ($Command -ne "audit" -and @($results | Where-Object Status -eq "BLOCKED").Count -gt 0) { exit 1 }
+
+if ($counts["FAIL"] -gt 0 -or $counts["BLOCKED"] -gt 0) { exit 1 }
