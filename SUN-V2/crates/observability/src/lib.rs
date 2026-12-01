@@ -141,9 +141,9 @@ impl<const N: usize> DiagnosticRing<N> {
         for (offset, destination) in output.iter_mut().take(count).enumerate() {
             let index = (start_index + offset) % N;
             // The ring invariant guarantees every retained slot is populated.
-            if let Some(event) = self.events[index] {
-                *destination = event;
-            }
+            let event = self.events[index]
+                .expect("retained diagnostic ring slot must be populated");
+            *destination = event;
         }
 
         count
@@ -273,6 +273,21 @@ mod tests {
             output.iter().map(|item| item.sequence).collect::<Vec<_>>(),
             vec![3, 4]
         );
+    }
+
+    #[test]
+    fn copying_is_non_destructive() {
+        let mut ring = DiagnosticRing::<2>::new();
+        ring.record(event(11));
+        ring.record(event(22));
+
+        let mut first = [empty_event(); 2];
+        let mut second = [empty_event(); 2];
+        assert_eq!(ring.copy_recent_into(&mut first), 2);
+        assert_eq!(ring.copy_recent_into(&mut second), 2);
+        assert_eq!(first, second);
+        assert_eq!(ring.len(), 2);
+        assert_eq!(ring.overwritten_count(), 0);
     }
 
     #[test]
