@@ -30,6 +30,16 @@ Same-time events are returned as a single bucket. Canonical identity ordering
 inside a bucket exists only for deterministic comparison; it is not physical
 precedence. The benchmark does not emulate SMS clocks or infer hardware phases.
 
+### Repetição em hardware Windows local
+
+Para obter uma medição representativa fora do runner hospedado, execute no PowerShell a partir da raiz do repositório:
+
+```powershell
+.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1
+```
+
+O script executa três processos Release independentes, cada um com 3 warmups e 101 amostras, registra CPU/RAM/Windows/toolchain/commit/plano de energia ativo e gera um ZIP em `%TEMP%`. Não altera plano de energia, prioridade ou afinidade e não coleta traces por instrução/evento; apenas CSVs agregados. Pode-se informar `-OutputDirectory` para escolher outro destino.
+
 ## Metrics and limitations
 
 The executable reports p50/p95/p99 nanoseconds per operation, operation count per
