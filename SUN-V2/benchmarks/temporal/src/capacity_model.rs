@@ -182,7 +182,11 @@ impl FallibleBinaryHeapAgenda {
         }
 
         let is_new = existing.is_none();
-        let new_active_len = self.active.len() + usize::from(is_new);
+        let new_active_len = self
+            .active
+            .len()
+            .checked_add(if is_new { 1 } else { 0 })
+            .ok_or(CapacityError::CapacityExceeded)?;
         if is_new && self.active.len() >= self.max_pending {
             return Err(CapacityError::CapacityExceeded);
         }
