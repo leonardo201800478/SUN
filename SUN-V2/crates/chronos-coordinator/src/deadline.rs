@@ -73,6 +73,7 @@ pub enum DeadlineError {
     LateInput,
     IndeterminateCausalOrder,
     PendingCancellation,
+    PendingEarlierMicrostep,
     NoDeadlineAtInstant,
     NonCommutativeSimultaneousTie,
     InvalidTransition,
@@ -148,6 +149,7 @@ impl ClaimPermit {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimedDeadlines {
     at: MachineTime,
+    microstep: u32,
     identities: Vec<TemporalIdentity>,
 }
 
@@ -158,6 +160,10 @@ impl ClaimedDeadlines {
 
     /// Identities are in canonical serialization order only. This order does
     /// not assert physical precedence between simultaneous effects.
+    pub const fn microstep(&self) -> u32 {
+        self.microstep
+    }
+
     pub fn identities(&self) -> &[TemporalIdentity] {
         &self.identities
     }
@@ -488,18 +494,36 @@ impl DeadlineBook {
         }) {
             return Err(DeadlineError::InvalidTransition);
         }
-        if self.records.iter().any(|record| {
-            record.registration.deadline.at == at
-                && matches!(
-                    record.status,
-                    DeadlineStatus::Claimed
-                        | DeadlineStatus::Dispatched
-                        | DeadlineStatus::Completed
-                        | DeadlineStatus::Failed
-                )
-        }) {
-            return Err(DeadlineError::InvalidTransition);
+
+        let selected_microstep = indices
+            .iter()
+            .map(|index| self.records[*index].registration.microstep)
+            .min()
+            .ok_or(DeadlineError::NoDeadlineAtInstant)?;
+
+        for record in &self.records {
+            if record.registration.deadline.at != at {
+                continue;
+            }
+            if matches!(
+                record.status,
+                DeadlineStatus::Claimed
+                    | DeadlineStatus::Dispatched
+                    | DeadlineStatus::Completed
+                    | DeadlineStatus::Failed
+            ) {
+                if record.registration.microstep >= selected_microstep {
+                    return Err(DeadlineError::InvalidTransition);
+                }
+                if record.status != DeadlineStatus::Completed {
+                    return Err(DeadlineError::PendingEarlierMicrostep);
+                }
+            }
         }
+
+        indices.retain(|index| {
+            self.records[*index].registration.microstep == selected_microstep
+        });
         if indices.len() > 1
             && indices.iter().any(|index| !self.records[*index].registration.commutative)
         {
@@ -518,7 +542,11 @@ impl DeadlineBook {
         for index in indices {
             self.records[index].status = DeadlineStatus::Claimed;
         }
-        Ok(ClaimedDeadlines { at, identities })
+        Ok(ClaimedDeadlines {
+            at,
+            microstep: selected_microstep,
+            identities,
+        })
     }
 
     pub fn dispatch(
@@ -930,6 +958,32 @@ mod tests {
         let r = right.claim_at(time(40), closed(40)).unwrap();
         assert_eq!(l.identities(), r.identities());
         assert_eq!(l.identities().len(), 2);
+    }
+
+    #[test]
+    fn distinct_microsteps_claim_in_order_and_wait_for_prior_completion() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let first = registration(3, 10, 1, 40).with_microstep(0);
+        let second = registration(3, 11, 1, 40).with_microstep(1);
+        let first_id = first.deadline.identity;
+        let second_id = second.deadline.identity;
+        book.publish(first).unwrap();
+        book.publish(second).unwrap();
+
+        let first_claim = book.claim_at(time(40), claim_permit(40)).unwrap();
+        assert_eq!(first_claim.microstep(), 0);
+        assert_eq!(first_claim.identities(), &[first_id]);
+        assert_eq!(book.status(second_id), Some(DeadlineStatus::Scheduled));
+        assert_eq!(
+            book.claim_at(time(40), claim_permit(40)),
+            Err(DeadlineError::PendingEarlierMicrostep)
+        );
+
+        book.dispatch(first_id).unwrap();
+        book.complete(first_id).unwrap();
+        let second_claim = book.claim_at(time(40), claim_permit(40)).unwrap();
+        assert_eq!(second_claim.microstep(), 1);
+        assert_eq!(second_claim.identities(), &[second_id]);
     }
 
     #[test]
