@@ -935,6 +935,12 @@ def _causal_order_error(
         for right in group[index + 1:]:
             if left.commutative and right.commutative:
                 continue
+            # A scheduler-assigned microstep is a logical delta-cycle
+            # ordering for deadline claims at the same virtual instant. It is
+            # distinct from physical phase metadata and is not reused for C=D
+            # cancellation arbitration (which requires profile-owned evidence).
+            if left.microstep != right.microstep:
+                continue
             _, code, detail = _compare_phase(
                 state,
                 left_relation_id=left.phase_relation_id,
@@ -968,9 +974,12 @@ def _order_deadline_group(
                 if other is candidate or (other.commutative and candidate.commutative):
                     continue
                 assert isinstance(state, ReferenceState)
-                precedes, _, _ = _compare_phase(
-                    state,
-                    left_relation_id=other.phase_relation_id,
+                if other.microstep != candidate.microstep:
+                    precedes = other.microstep < candidate.microstep
+                else:
+                    precedes, _, _ = _compare_phase(
+                        state,
+                        left_relation_id=other.phase_relation_id,
                     left_order=other.phase_order,
                     left_evidence=other.phase_evidence,
                     left_profile=other.phase_profile,
@@ -980,8 +989,8 @@ def _order_deadline_group(
                     right_evidence=candidate.phase_evidence,
                     right_profile=candidate.phase_profile,
                     right_profile_revision=candidate.phase_profile_revision,
-                    scope="deadline_watermark_group",
-                )
+                        scope="deadline_watermark_group",
+                    )
                 if precedes is True:
                     has_predecessor = True
                     break
