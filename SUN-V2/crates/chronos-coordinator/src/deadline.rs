@@ -283,12 +283,17 @@ impl DeadlineBook {
             .position(|record| record.registration.deadline.identity == request.identity)
             .ok_or(DeadlineError::UnknownGeneration)?;
         let record = self.records[index];
+        if request.microstep.is_some_and(|level| level > self.max_microsteps) {
+            return Err(DeadlineError::MicrostepLimitExceeded);
+        }
         if record.registration.deadline.identity.owner != request.identity.owner {
             return Err(DeadlineError::OwnerMismatch);
         }
         if record.status == DeadlineStatus::CancelPending {
             return if self.cancellations.iter().any(|pending| {
-                pending.identity == request.identity && pending.at == request.at
+                pending.identity == request.identity
+                    && pending.at == request.at
+                    && pending.microstep == request.microstep
             }) {
                 Ok(CancellationResult::AlreadyPending)
             } else {
@@ -366,6 +371,9 @@ impl DeadlineBook {
             return Err(DeadlineError::GenerationNotIncreasing);
         }
 
+        if request.microstep.is_some_and(|level| level > self.max_microsteps) {
+            return Err(DeadlineError::MicrostepLimitExceeded);
+        }
         let old_at = old.registration.deadline.at;
         if request.at > old_at {
             return Err(DeadlineError::LateCancellation);
@@ -701,6 +709,7 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
         };
         if record.status != DeadlineStatus::CancelPending
             || cancellation.at > record.registration.deadline.at
+            || cancellation.microstep.is_some_and(|level| level > snapshot.max_microsteps)
         {
             return Err(DeadlineError::InvalidSnapshot);
         }
@@ -826,6 +835,20 @@ mod tests {
         );
         book.arbitrate_cancellations().unwrap();
         assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
+    }
+
+    #[test]
+    fn cancellation_microstep_budget_is_checked_before_temporal_ordering() {
+        let mut book = DeadlineBook::new(8, 8, 2);
+        let item = registration(2, 13, 1, 20);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        assert_eq!(
+            book.request_cancel(admitted(identity, 10, Some(3))),
+            Err(DeadlineError::MicrostepLimitExceeded)
+        );
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.pending_cancellations(), 0);
     }
 
     #[test]
