@@ -832,6 +832,41 @@ mod tests {
     }
 
     #[test]
+    fn claim_cannot_skip_an_earlier_scheduled_deadline() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let earlier = registration(3, 1, 1, 10);
+        let later = registration(3, 2, 1, 20);
+        let earlier_id = earlier.deadline.identity;
+        let later_id = later.deadline.identity;
+        book.publish(later).unwrap();
+        book.publish(earlier).unwrap();
+
+        assert_eq!(
+            book.claim_at(time(20), closed(20)),
+            Err(DeadlineError::InvalidTransition)
+        );
+        assert_eq!(book.status(earlier_id), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.status(later_id), Some(DeadlineStatus::Scheduled));
+        book.claim_at(time(10), closed(20)).unwrap();
+        book.claim_at(time(20), closed(20)).unwrap();
+    }
+
+    #[test]
+    fn snapshot_and_active_view_are_canonical_across_publication_permutations() {
+        let mut left = DeadlineBook::new(8, 8, 8);
+        let mut right = DeadlineBook::new(8, 8, 8);
+        let a = registration(3, 2, 1, 40);
+        let b = registration(1, 9, 1, 50);
+        left.publish(a).unwrap();
+        left.publish(b).unwrap();
+        right.publish(b).unwrap();
+        right.publish(a).unwrap();
+
+        assert_eq!(left.try_snapshot().unwrap(), right.try_snapshot().unwrap());
+        assert_eq!(left.active_deadlines().unwrap(), right.active_deadlines().unwrap());
+    }
+
+    #[test]
     fn simultaneous_commutative_deadlines_are_claimed_as_one_identity_set() {
         let mut left = DeadlineBook::new(8, 8, 8);
         let mut right = DeadlineBook::new(8, 8, 8);
