@@ -437,3 +437,22 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Retificação de continuidade — catálogo de diagnósticos SMS integrado (2026-12-01)
+
+- **PR integrada:** #1400 — [catalog SMS hardware diagnostic ROMs](https://github.com/leonardo201800478/SUN/pull/1400).
+- **Branch:** `docs/sms-diagnostics-current-main-20261201`.
+- **HEAD validado:** `61e5cccb9f7c57bb9b88dd3b4f214fd5545e67dd`.
+- **Merge SHA / main após integração:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+- **CI run:** #46622728435 SUCCESS. Windows x64 quality/unit regression, Windows Rust workspace regression, PowerShell tooling, V1 isolation, documentation hygiene e change impact classification: PASS. R2, R3 e workflow validation: SKIPPED; não contam como PASS.
+- **PR substituída:** #1375 fechada sem merge; comentário registra substituição por #1400.
+- **Conteúdo integrado:** catálogo externo de diagnósticos SMS, proveniência e política de licenças, plano de execução por pré-requisito e política para manter ROMs binárias locais/ignoradas pelo Git. Nenhuma ROM binária foi versionada; nenhuma execução de ROM foi realizada.
+- **Escopo:** documentação e `.gitignore`; sem alteração de runtime, sem mudança em CHRONOS/Z80 e sem aprovação de gate adicional.
+- **Validação local pendente:** executar em hardware Windows representativo ` .\\SUN-V2\\benchmarks\\temporal\\run_windows_benchmark.ps1` (remover o espaço inicial do comando) e fornecer o ZIP gerado em `%TEMP%` para análise. Benchmark de runner hospedado não substitui esta medição.
+
+**Próxima ação única:** concluir a execução local de `TIME-REP-002 / TIME-BENCH-001`, analisar os três processos e os CSVs/ambiente no ZIP, vincular resultados ao SHA do checkout e então decidir os próximos experimentos candidate-local. Não selecionar largura, agenda, capacidade numérica ou política de OOM antes dessa análise; não alterar runtime CHRONOS.
+
+**Estado preservado:** `TIME-REP-002 = IN PROGRESS`; `TIME-BENCH-001 = PARTIAL`; `Z80-INT-001 = IN PROGRESS`; `F2-SMS-001 = BLOCKED / NOT RUN`.
