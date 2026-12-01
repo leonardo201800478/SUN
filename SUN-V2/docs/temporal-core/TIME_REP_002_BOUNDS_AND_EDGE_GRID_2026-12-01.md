@@ -64,10 +64,10 @@ Current implementation facts:
 
 For a domain with ratio 3/1 and initial phase zero:
 
-[
+\[
 H_{128} = \left\lfloor\frac{2^{128}-1}{3}\right\rfloor
 = 113427455640312821154458202477256070485
-]
+\]
 
 At \\(H_{128}\\) common ticks, the domain has exactly \\(3H_{128}=u128::MAX\\) local cycles. The next common tick would require adding three more local cycles and must return `ArithmeticOverflow`. The state must remain unchanged.
 
@@ -80,9 +80,9 @@ The new boundary test in `sun-chronos-time` checks all of the following:
 
 **Conditional profile bound:** if the selected SMS common coordinate is one Z80 T-state and no supported domain has a numerator greater than 3, \\(H_{128}\\) is a conservative common-time horizon. The 3/1 VDP candidate is the limiting domain; 3/2 and 1/1 have no smaller conversion horizon. This does not prove that the profile ratio is exactly 3/1 or that PAL/PAL-M use the same profile.
 
-At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128}\\) corresponds to approximately (1.004 \times 10^{24}) years. At the PAL candidates 3.546893/3.546895 MHz, it is approximately (1.013 \times 10^{24}) years. These are arithmetic scale illustrations, not physical lifetime requirements.
+At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128}\\) corresponds to approximately \(1.004 \times 10^{24}\) years. At the PAL candidates 3.546893/3.546895 MHz, it is approximately \(1.013 \times 10^{24}\) years. These are arithmetic scale illustrations, not physical lifetime requirements.
 
-For comparison, a u64 common coordinate under the same 3/1 bound would support (\lfloor(u64::MAX)/3\rfloor) T-states, approximately 54.4 thousand years at the nominal NTSC rate. That is already far beyond any plausible emulator session, so range alone does not justify u128 over u64. The u64-vs-u128 performance and storage trade-off still needs an A/B benchmark.
+For comparison, a u64 common coordinate under the same 3/1 bound would support \\(\lfloor(u64::MAX)/3\rfloor\\) T-states, approximately 54.4 thousand years at the nominal NTSC rate. That is already far beyond any plausible emulator session, so range alone does not justify u128 over u64. The u64-vs-u128 performance and storage trade-off still needs an A/B benchmark.
 
 ## 4. Benchmark coverage and remaining gaps
 
