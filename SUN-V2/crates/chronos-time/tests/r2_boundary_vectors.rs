@@ -81,8 +81,7 @@ fn candidate_clock_domain_matches_r2_u128_boundary_vectors() {
             "OK" => {
                 let expected_whole = parse_u128(values[11], line_number, "edge_whole");
                 let expected_numerator = parse_u64(values[12], line_number, "edge_numerator");
-                let expected_denominator =
-                    parse_u64(values[13], line_number, "edge_denominator");
+                let expected_denominator = parse_u64(values[13], line_number, "edge_denominator");
                 let edge = edge_domain.edge_time_after(edge_index).unwrap();
                 assert_eq!(
                     edge.whole_ticks().ticks(),
