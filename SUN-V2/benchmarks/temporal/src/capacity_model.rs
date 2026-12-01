@@ -28,12 +28,6 @@ struct ReserveFailpoint {
 }
 
 impl ReserveFailpoint {
-    fn at(stage: ReserveStage) -> Self {
-        Self {
-            fail_next: Some(stage),
-        }
-    }
-
     fn set(&mut self, stage: ReserveStage) {
         self.fail_next = Some(stage);
     }
@@ -261,18 +255,6 @@ impl FallibleBinaryHeapAgenda {
         true
     }
 
-    fn compact(&mut self) -> Result<(), CapacityError> {
-        let mut compacted = BinaryHeap::new();
-        self.failpoint.before(ReserveStage::CompactHeap)?;
-        compacted
-            .try_reserve(self.active.len())
-            .map_err(|_| CapacityError::ReservationFailed(ReserveStage::CompactHeap))?;
-        for event in self.active.values() {
-            compacted.push(Reverse(event.clone()));
-        }
-        self.heap = compacted;
-        Ok(())
-    }
 
     fn snapshot_into(
         &mut self,
@@ -392,6 +374,9 @@ mod tests {
         let replacement = deadline(&clock, 4, 1, 1, 2);
         assert_eq!(agenda.schedule(replacement.clone()), Ok(()));
         assert_eq!(agenda.logical_snapshot()[0], replacement);
+        assert!(!agenda.cancel(1, 1, 1));
+        assert!(agenda.cancel(1, 1, 2));
+        assert!(agenda.logical_snapshot().is_empty());
     }
 
     #[test]
