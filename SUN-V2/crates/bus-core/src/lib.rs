@@ -341,11 +341,21 @@ pub struct WaitObservation {
 }
 
 impl WaitObservation {
-    pub const fn key(self) -> TransactionKey { self.key }
-    pub const fn sample_id(self) -> u32 { self.sample_id }
-    pub const fn source(self) -> WaitSource { self.source }
-    pub const fn boundary(self) -> WaitBoundary { self.boundary }
-    pub const fn asserted(self) -> bool { self.asserted }
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+    pub const fn sample_id(self) -> u32 {
+        self.sample_id
+    }
+    pub const fn source(self) -> WaitSource {
+        self.source
+    }
+    pub const fn boundary(self) -> WaitBoundary {
+        self.boundary
+    }
+    pub const fn asserted(self) -> bool {
+        self.asserted
+    }
 }
 
 /// Immutable bus value issued after the declared sample marker is recorded.
@@ -358,10 +368,18 @@ pub struct BusSample {
 }
 
 impl BusSample {
-    pub const fn key(self) -> TransactionKey { self.key }
-    pub const fn marker_id(self) -> u8 { self.marker_id }
-    pub const fn boundary(self) -> BusBoundary { self.boundary }
-    pub const fn value(self) -> u64 { self.value }
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+    pub const fn marker_id(self) -> u8 {
+        self.marker_id
+    }
+    pub const fn boundary(self) -> BusBoundary {
+        self.boundary
+    }
+    pub const fn value(self) -> u64 {
+        self.value
+    }
 }
 
 impl PartialEq<u64> for BusSample {
@@ -532,7 +550,13 @@ impl PendingBusTransaction {
                     && previous.boundary == boundary
                     && previous.asserted == asserted
                 {
-                    return Ok(WaitObservation { key, sample_id, source, boundary, asserted });
+                    return Ok(WaitObservation {
+                        key,
+                        sample_id,
+                        source,
+                        boundary,
+                        asserted,
+                    });
                 }
                 return Err(TransactionError::ConflictingWaitSample);
             }
@@ -575,7 +599,13 @@ impl PendingBusTransaction {
         });
         self.wait.asserted = asserted;
         self.refresh_state();
-        Ok(WaitObservation { key, sample_id, source, boundary, asserted })
+        Ok(WaitObservation {
+            key,
+            sample_id,
+            source,
+            boundary,
+            asserted,
+        })
     }
 
     /// Record a CPU-generated automatic TW. This is not an external WAIT sample.
@@ -626,7 +656,12 @@ impl PendingBusTransaction {
         }
         if let Some(previous) = self.samples[index] {
             if previous.boundary == boundary && previous.value == value {
-                return Ok(BusSample { key, marker_id, boundary, value: previous.value });
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
             }
             return Err(TransactionError::ConflictingSample);
         }
@@ -646,7 +681,12 @@ impl PendingBusTransaction {
             value,
         });
         self.refresh_state();
-        Ok(BusSample { key, marker_id, boundary, value })
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
     }
 
     /// Apply a device effect and record its commit in the same caller-owned
