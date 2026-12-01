@@ -441,6 +441,22 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 ---
 
+## Retificação de continuidade — catálogo de diagnósticos SMS integrado (2026-12-01)
+
+- **PR integrada:** #1400 — [catalog SMS hardware diagnostic ROMs](https://github.com/leonardo201800478/SUN/pull/1400).
+- **Branch:** `docs/sms-diagnostics-current-main-20261201`.
+- **HEAD validado:** `61e5cccb9f7c57bb9b88dd3b4f214fd5545e67dd`.
+- **Merge SHA / main após integração:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+- **CI run:** #46622728435 SUCCESS. Windows x64 quality/unit regression, Windows Rust workspace regression, PowerShell tooling, V1 isolation, documentation hygiene e change impact classification: PASS. R2, R3 e workflow validation: SKIPPED; não contam como PASS.
+- **PR substituída:** #1375 fechada sem merge; comentário registra substituição por #1400.
+- **Conteúdo integrado:** catálogo externo de diagnósticos SMS, proveniência e política de licenças, plano de execução por pré-requisito e política para manter ROMs binárias locais/ignoradas pelo Git. Nenhuma ROM binária foi versionada; nenhuma execução de ROM foi realizada.
+- **Escopo:** documentação e `.gitignore`; sem alteração de runtime, sem mudança em CHRONOS/Z80 e sem aprovação de gate adicional.
+
+**Estado preservado:** `TIME-REP-002 = IN PROGRESS`; `TIME-BENCH-001 = PARTIAL`; `Z80-INT-001 = IN PROGRESS`; `F2-SMS-001 = BLOCKED / NOT RUN`.
+
+
+---
+
 ## Retificação — benchmark local e validação Windows x64 (2026-12-01)
 
 **Baseline e SHA testado:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f` (`main`).
