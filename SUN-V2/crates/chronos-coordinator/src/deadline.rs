@@ -74,6 +74,7 @@ pub enum DeadlineError {
     IndeterminateCausalOrder,
     PendingCancellation,
     PendingEarlierMicrostep,
+    PendingEarlierDeadline,
     NoDeadlineAtInstant,
     NonCommutativeSimultaneousTie,
     InvalidTransition,
@@ -498,6 +499,15 @@ impl DeadlineBook {
                 && record.registration.deadline.at < at
         }) {
             return Err(DeadlineError::InvalidTransition);
+        }
+        if self.records.iter().any(|record| {
+            record.registration.deadline.at < at
+                && matches!(
+                    record.status,
+                    DeadlineStatus::Claimed | DeadlineStatus::Dispatched | DeadlineStatus::Failed
+                )
+        }) {
+            return Err(DeadlineError::PendingEarlierDeadline);
         }
 
         let selected_microstep = indices
@@ -943,6 +953,12 @@ mod tests {
         assert_eq!(book.status(earlier_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.status(later_id), Some(DeadlineStatus::Scheduled));
         book.claim_at(time(10), claim_permit(10)).unwrap();
+        assert_eq!(
+            book.claim_at(time(20), claim_permit(20)),
+            Err(DeadlineError::PendingEarlierDeadline)
+        );
+        book.dispatch(earlier_id).unwrap();
+        book.complete(earlier_id).unwrap();
         book.claim_at(time(20), claim_permit(20)).unwrap();
     }
 
