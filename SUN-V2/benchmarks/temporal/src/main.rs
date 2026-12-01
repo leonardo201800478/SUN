@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use sun_chronos_bench::{
-    run_workload, standard_workloads, BinaryHeapAgenda, BTreeAgenda, SortedVecAgenda, WorkloadResult,
+    BTreeAgenda, BinaryHeapAgenda, SortedVecAgenda, WorkloadResult, run_workload,
+    standard_workloads,
 };
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 
@@ -24,12 +25,7 @@ static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
 fn update_peak(value: usize) {
     let mut peak = PEAK_BYTES.load(Ordering::Relaxed);
     while value > peak {
-        match PEAK_BYTES.compare_exchange_weak(
-            peak,
-            value,
-            Ordering::Relaxed,
-            Ordering::Relaxed,
-        ) {
+        match PEAK_BYTES.compare_exchange_weak(peak, value, Ordering::Relaxed, Ordering::Relaxed) {
             Ok(_) => break,
             Err(observed) => peak = observed,
         }
@@ -93,9 +89,7 @@ fn read_allocation_stats(baseline: usize) -> AllocationStats {
     AllocationStats {
         allocations: ALLOCATIONS.load(Ordering::Relaxed),
         allocated_bytes: ALLOCATED_BYTES.load(Ordering::Relaxed),
-        peak_live_bytes: PEAK_BYTES
-            .load(Ordering::Relaxed)
-            .saturating_sub(baseline),
+        peak_live_bytes: PEAK_BYTES.load(Ordering::Relaxed).saturating_sub(baseline),
     }
 }
 
@@ -172,13 +166,7 @@ where
     }
 }
 
-fn print_row(
-    kind: &str,
-    scenario: &str,
-    candidate: &str,
-    operations: u64,
-    stats: &BenchStats,
-) {
+fn print_row(kind: &str, scenario: &str, candidate: &str, operations: u64, stats: &BenchStats) {
     println!(
         "{kind},{scenario},{candidate},{operations},{SAMPLES},{:.2},{:.2},{:.2},{:.2},{:.2},{},{},{},{},{}",
         stats.p50_ns_per_op,
@@ -215,11 +203,7 @@ impl TimeOperation {
     }
 }
 
-fn run_time_operation(
-    operation: TimeOperation,
-    ratio: ClockRatio,
-    start: u128,
-) -> BenchOutput {
+fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) -> BenchOutput {
     let start_time = MachineTime::from_ticks(start);
     let mut digest = 0x8422_2325_cbf2_9ce4_u64;
 
