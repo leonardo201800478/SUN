@@ -547,7 +547,7 @@ def publish_deadline(
 def _cancellation_admission_frontier(
     book: DeadlineBook, state: ReferenceState, *, owner: str
 ) -> tuple[Fraction | None, DeadlineCode | None, str]:
-    """Derive A(E) from all declared participants, including the direct owner, and W."""
+    """Derive cancellation A(E) from its own complete class-specific set and W."""
     book_error = _validate_book_state(book)
     if book_error is not None:
         return None, book_error[0], book_error[1]
@@ -556,37 +556,16 @@ def _cancellation_admission_frontier(
         return None, _reference_state_error_code(state_error), state_error
     if state.watermark_common != book.watermark_common:
         return None, DeadlineCode.INDETERMINATE, "deadline and reference watermarks disagree"
-
-    ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    actual = set(ids)
-    if actual - expected:
-        return None, DeadlineCode.INVALID_INPUT, "unexpected temporal participant"
-    if not expected:
-        return None, DeadlineCode.BLOCKED, (
-            "required participant set is empty; A(E) unavailable"
-        )
-    if owner not in expected:
-        return None, DeadlineCode.BLOCKED, (
-            "deadline owner is absent from the declared participant set; A(E) unavailable"
-        )
-    if expected - actual:
-        return None, DeadlineCode.BLOCKED, (
-            "participant set incomplete, including a missing deadline owner; A(E) unavailable"
-        )
-
-    progresses: list[Fraction] = []
-    for domain in state.domains:
-        if not all(_exact(value) for value in (
-            domain.local_to_common, domain.common_offset, domain.progress_local
-        )) or domain.local_to_common <= 0:
-            return None, DeadlineCode.INDETERMINATE, (
-                f"participant {domain.domain_id} clock conversion is not comparable"
-            )
-        progresses.append(Fraction(domain.progress_common()))
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_cancel", owner=owner
+    )
+    if participant_error is not None:
+        return None, participant_error, participant_detail
+    assert participants is not None
+    progresses = [Fraction(item.progress_common()) for item in participants]
     if book.watermark_common is not None:
         progresses.append(Fraction(book.watermark_common))
-    return max(progresses, default=Fraction(0)), None, "complete admission frontier"
+    return max(progresses), None, "complete cancellation admission frontier"
 
 
 def cancel_deadline(
