@@ -3,7 +3,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 FECHADO — READY FOR R4, NO CANDIDATE SELECTED; **R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; **R5 BLOCKED / NOT STARTED**. O responsável dispensou nova revisão Gemini do SHA publicado e aceitou as limitações do parecer CONDITIONAL existente. R4-001 = WAIVED BY OWNER (não PASS); R4-003/W05 = PARTIAL — ACCEPTED LIMITATION; R4-010/C, R4-011 e R4-012 aceitos com limites. W06 UNKNOWN; W07 UNKNOWN/BLOCKED; P-D/P-E candidate-local. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md) e [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). Nenhum código de produção CHRONOS/V2 antes de R5.
+**Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 FECHADO — NO CANDIDATE SELECTED; **R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; **R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão do responsável em 30/11/2026**. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação da composição na primeira fatia vertical integrada. Codificação temporal concreta e estrutura da agenda permanecem sujeitas a prova/benchmark. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md), [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md) e [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md). A primeira fatia vertical integrada SMS está autorizada após o closeout R5; prova da representação temporal e benchmark da agenda permanecem gates de implementação.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -22,7 +22,7 @@ A proposta do usuário — CPU, VDP e áudio mínimos com base sólida, refinado
 
 > Os componentes serão mínimos em escopo funcional, mas nascerão integrados aos contratos temporais, de barramento, snapshot e observabilidade. Não serão protótipos atômicos que precisem ser reescritos quando a sincronização real começar.
 
-Após a aprovação R5, a primeira fatia executável de produção conterá CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos avançando sob uma única autoridade temporal. Antes de R5, somente trabalhos dos gates R1–R4 são permitidos em ordem estrita: R2 após R1, R3 após R1/R2 e R4 após R3. Não implementar a fatia de produção antecipadamente. A fatia não precisa rodar imediatamente um catálogo amplo de jogos. Precisa executar cenários pequenos e reproduzíveis, revelar custo e permitir atribuir divergências ao componente responsável.
+Após o closeout formal R5, a primeira fatia executável de produção conterá CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos avançando sob a autoridade temporal CHRONOS híbrida mínima aceita. A composição dos três mecanismos será validada nessa fatia; não será exigido P-F descartável prévio. A codificação temporal concreta deverá passar por prova/testes diferenciais e a estrutura de agenda por benchmark antes de serem congeladas. Não iniciar produção antes do closeout R5. A fatia não precisa rodar imediatamente um catálogo amplo de jogos. Precisa executar cenários pequenos e reproduzíveis, revelar custo e permitir atribuir divergências ao componente responsável.
 
 O YM2413 entra depois que o caminho PSG, os contratos de áudio multi-fonte e as evidências específicas do perfil Japanese SMS estiverem definidos. Não será usado para atrasar a primeira fatia, mas sua integração futura será prevista desde o desenho do contrato de áudio.
 
@@ -126,9 +126,9 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
 - **R4 — CLOSED / APPROVED WITH ACCEPTED LIMITATIONS:** decisão formal do responsável registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. R4-001 foi dispensado pelo responsável (WAIVED BY OWNER; não PASS); R4-003/W05 foi encerrado como PARTIAL — ACCEPTED LIMITATION; R4-010/C, R4-011 e R4-012 foram aceitos com limites. W09 continua candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED. Não solicitar nova revisão Gemini para repetir findings já conhecidos; reabrir somente por evidência nova/material.
-- **R5 — BLOCKED:** aprovar arquitetura final, ADRs, limites, estratégia de validação e plano de integração somente após R4 aprovado.
+- **R5 — IN PROGRESS / NOT APPROVED:** proposta em [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md), [ADR-0004](docs/decisions/ADR-0004-chronos-minimal-hybrid.md) e [ADR-0005](docs/decisions/ADR-0005-exact-time-representation.md). O híbrido mínimo é recomendação conceitual, não candidato de implementação validado; P-F não foi prototipado/medido. A aprovação depende de decisão explícita do responsável sobre essa lacuna, política numérica, interface de agenda, riscos e plano de integração. Implementação de produção continua BLOCKED.
 
-**Gate R5:** aprovação arquitetural explícita. Somente depois de R5 a implementação de produção CHRONOS/V2 pode começar.
+**Gate R5:** aprovação arquitetural explícita dos ADRs, limites, estratégia de validação e plano de integração. A proposta atual NÃO é aprovação. Somente depois do closeout R5 a implementação de produção CHRONOS/V2 pode começar.
 
 ### Fase 5 — primeira fatia vertical mínima de produção (pós-R5)
 
@@ -294,7 +294,7 @@ Estado atual:
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
 - R4-012/P2: CLOSED — canonicalização W09 e restore/replay aceitos com limites; P-D/P-E permanecem candidate-local, não snapshot integral SMS.
 - R4-003/W05 PARTIAL — ACCEPTED LIMITATION; R4-006 candidate-local aceito; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
-- Nenhum código de produção CHRONOS/V2 foi iniciado; R5 permanece bloqueado.
+- Nenhum código de produção CHRONOS/V2 foi iniciado; R5 está em deliberação documental, não aprovado; implementação permanece bloqueada.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
 **Próxima ação:** integrar o candidato consolidado após auto-revisão e validação final; publicar o SHA exato em `main`; gerar ZIP completo desse SHA; solicitar revisão Gemini; registrar e dispor cada finding; emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 e não promover código a produção antes de R5.
@@ -325,3 +325,20 @@ O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/
 O responsável encerrou R4 como **APPROVED WITH ACCEPTED LIMITATIONS** e dispensou nova revisão Gemini para repetir os mesmos findings. R4-001 fica WAIVED BY OWNER (não PASS); R4-003 permanece PARTIAL — ACCEPTED LIMITATION; W06/W07 e W09 mantêm seus estados UNKNOWN/BLOCKED/candidate-local. A decisão não seleciona candidato, não altera R1/R2 e não autoriza produção.
 
 **R5:** BLOCKED / NOT STARTED. Exige seleção explícita do candidato, ADRs e plano de integração após deliberação arquitetural final.
+
+
+---
+
+## R5 — proposta de decisão (2026-12-01)
+
+A deliberação R5 foi iniciada após o closeout formal de R4. O dossiê e os ADRs propostos estão em:
+
+- [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md)
+- [ADR-0004 — CHRONOS híbrido mínimo](docs/decisions/ADR-0004-chronos-minimal-hybrid.md)
+- [ADR-0005 — política de tempo exato](docs/decisions/ADR-0005-exact-time-representation.md)
+
+**Recomendação em deliberação:** híbrido mínimo como arquitetura-alvo conceitual: avanço limitado, sincronização sob demanda e deadlines seletivos; caminho causal serial inicialmente; ownership de estado nos dispositivos.
+
+**Limitações não ocultadas:** P-F não foi prototipado/medido; representação numérica concreta e estrutura da agenda continuam abertas; W05 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; snapshots P-D/P-E candidate-local; nenhum candidato de implementação selecionado.
+
+**Estado:** R5 IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED. A implementação de produção permanece bloqueada até aceite explícito do responsável e closeout formal R5.
