@@ -248,7 +248,6 @@ impl FallibleBinaryHeapAgenda {
         true
     }
 
-
     fn snapshot_into(&mut self, output: &mut Vec<RationalDeadline>) -> Result<(), CapacityError> {
         let additional = self.active.len();
         if output.capacity().saturating_sub(output.len()) < additional {
