@@ -82,14 +82,22 @@ impl TStateGrant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GrantDecision {
     Granted(TStateGrant),
-    StoppedAtHorizon { at: MachineTime },
+    StoppedAtHorizon {
+        at: MachineTime,
+    },
     /// A non-horizon constraint stopped progress before the next CPU edge.
     /// The plan retains every constraint tied at the selected boundary.
-    StoppedAtBoundary { at: MachineTime, plan: AdvancePlan },
+    StoppedAtBoundary {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
     /// The common-time coordinate of the next CPU edge was reached, but an
     /// obligation tied at that endpoint must be resolved before the CPU T-state
     /// is granted. The same edge is retained for a later release call.
-    StoppedAtEndpoint { at: MachineTime, plan: AdvancePlan },
+    StoppedAtEndpoint {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,13 +201,17 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
-            let plan = plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
+            let plan =
+                plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
             if has_endpoint_obligation(plan) {
                 let reason = stop_reason_for_plan(plan).ok_or(BridgeError::Outcome)?;
                 if validate_outcome(
                     current,
                     plan,
-                    AdvanceOutcome::StoppedAt { at: current, reason },
+                    AdvanceOutcome::StoppedAt {
+                        at: current,
+                        reason,
+                    },
                 )
                 .is_err()
                 {
@@ -273,7 +285,9 @@ impl Z80ChronosBridge {
             }
             if plan.limiting_sources().contains(LimitSource::SafeHorizon)
                 && !has_endpoint_obligation(plan)
-                && !plan.limiting_sources().contains(LimitSource::RequestedTarget)
+                && !plan
+                    .limiting_sources()
+                    .contains(LimitSource::RequestedTarget)
             {
                 return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
             }
@@ -1008,8 +1022,8 @@ mod tests {
             },
             at: MachineTime::from_ticks(3),
         };
-        let constrained = AdvanceConstraints::new(MachineTime::from_ticks(3))
-            .with_deadline(deadline);
+        let constrained =
+            AdvanceConstraints::new(MachineTime::from_ticks(3)).with_deadline(deadline);
 
         let first = bridge
             .grant_next_tstate_with_constraints(constrained)
@@ -1043,9 +1057,7 @@ mod tests {
         // Once the owner removes the resolved deadline, the same edge is
         // granted without another clock advance.
         let released = bridge
-            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
-                MachineTime::from_ticks(3),
-            ))
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(3)))
             .unwrap();
         let grant = match released {
             GrantDecision::Granted(grant) => grant,
