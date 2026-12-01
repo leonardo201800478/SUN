@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `bench/sun-v2-temporal-microbench`
-**Baseline consultada:** `main` em `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`
+**Branch desta atualização documental:** `feat/sun-v2-time-rep-002-bounds`
+**Baseline consultada:** `main` em `f38846033eda9fa5fe7228f68f3e63f77ec9b5c5`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. Ainda faltam limites de sessão e mapeamento de perfis para fechar TIME-REP-002. Próxima tarefa: `TIME-REP-002`.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389 (MERGED); permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. TIME-REP-002 está ativo na PR #1390; horizonte u128 foi provado condicionalmente para razões 3/1 e para o candidato PAL 10,640,684/3,546,893, incluindo fase inicial máxima. Ainda faltam A/B u64-vs-u128, agenda com chave RationalInstant, evidência física de fase/perfis e política de capacidade/OOM. F2 permanece NOT RUN/BLOCKED.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -138,8 +138,8 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 - Novo teste em `sun-chronos-time` prova que, para razão 3/1 e fase zero, o horizonte exato é `u128::MAX / 3`: avanço no limite, snapshot/restore, erro atômico no tick seguinte e mapeamento da última borda.
 - Benchmark TIME-BENCH foi estendido com razões 2/1 (observação de meio ciclo) e 3/1 (candidato VDP), e a comparação racional usa instantes distintos.
 - A conclusão é condicional: 15 ticks/T-state não representa o meio-T-state como inteiro (7,5 ticks), mas continua válido como unidade com timestamp racional. Seis ticks alinham os intervalos matemáticos conhecidos sob fase alinhada; 30 é uma grade mais fina. Nenhuma foi selecionada.
-- Razão 3/1 é candidata nominal NTSC; PAL mantém discrepância de frequência e PAL-M permanece UNKNOWN. A fase de reset não foi provada.
-- Alterações deste passo são testes, benchmark e documentação; nenhum runtime de produção foi alterado.
+- NTSC e modelos PAL/PAL-M MAME mantêm razão nominal 3/1. O PAL service-reference candidate 10,640,684/3,546,893 é 3.000001409684476… e produz horizonte u128 um tick menor para fase inicial máxima do que para fase zero. Isso é aritmética sobre candidatos documentados, não prova de razão/fase física universal. PAL mantém discrepância; PAL-M físico permanece UNKNOWN.
+- Alterações deste passo são testes, benchmark e documentação; nenhum runtime de produção foi alterado. PR #1390 adiciona teste de horizonte PAL para fase zero e fase máxima, e benchmark dedicado da razão PAL candidate.
 - PR #1390, commit medido `89534a033daefa9ae563c1771ae7dbd4b5202f12`: CI principal #46584353469 SUCCESS em Linux/Windows; benchmark #46584353378 SUCCESS nos dois OS.
 - Benchmark follow-up: 53 casos únicos, 3 processos/OS, 101 amostras e 3 warm-ups por caso; 53/53 digests estáveis e 159/159 comparações Linux/Windows iguais; zero alocações nos caminhos temporais.
 - Razões novas 2/1 e 3/1: advance p50 8.21/11.11 ns Linux/Windows; preview 18.21/17.98 ns; future edge 11.52/14.61 ns (2/1) e 13.17/15.98 ns (3/1); snapshot/restore 7.46/11.73 ns (2/1) e 7.47/11.68 ns (3/1); rational compare 1.18/1.19 ns (2/1) e 1.80/1.91 ns (3/1).
@@ -147,9 +147,9 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 
 **Próximos critérios para fechar TIME-REP-002:**
 
-1. Benchmark A/B de contadores e timestamps u64 versus u128 com razões 1/1, 2/1, 3/1 e 3/2, incluindo tamanho de tipos, alocações, p50/p95/p99 e limites de overflow.
-2. Comparar `RationalInstant` como chave real de deadline nas agendas; o benchmark anterior usou apenas deadlines inteiros.
-3. Fundamentar razões e fase de reset por perfil SMS com fontes primárias/medições; PAL e PAL-M continuam separados.
+1. Benchmark A/B de contadores e timestamps u64 versus u128 com razões 1/1, 2/1, 3/1, 3/2 e PAL service candidate, incluindo `size_of`, alocações, p50/p95/p99 e limites de overflow.
+2. Comparar `RationalInstant` como chave real de deadline nas três agendas; os benchmarks atuais usam deadlines inteiros.
+3. Fundamentar razões e fase de reset por perfil SMS com fontes primárias; PAL e PAL-M permanecem separados e UNKNOWNs não podem ser promovidos por modelos de emulador.
 4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
 5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
 
