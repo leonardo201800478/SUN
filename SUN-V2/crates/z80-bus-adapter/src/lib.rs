@@ -10,7 +10,7 @@ use sun_bus_core::{
     PendingBusTransaction, TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary,
     WaitObservation, WaitSource,
 };
-use sun_z80_core::Z80Action;
+use sun_z80_core::{M1Phase, Z80Action};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdapterError {
@@ -71,24 +71,27 @@ impl Z80BusAdapter {
     /// actions in the same M-cycle are idempotent; a different operation is
     /// rejected until the current ledger is completed or cancelled.
     pub fn admit_action(&mut self, action: Z80Action) -> Result<TransactionKey, AdapterError> {
-        let (transaction_id, operation, address, write_data) = match action {
+        let (transaction_id, operation, address, write_data, m1_refresh) = match action {
             Z80Action::M1(pins) => (
                 pins.transaction_id,
                 BusOperation::OpcodeFetch,
                 pins.address,
                 None,
+                pins.phase == M1Phase::T4,
             ),
             Z80Action::MemoryRead(pins) => (
                 pins.transaction_id,
                 BusOperation::MemoryRead,
                 pins.address,
                 None,
+                false,
             ),
             Z80Action::MemoryWrite(pins) => (
                 pins.transaction_id,
                 BusOperation::MemoryWrite,
                 pins.address,
                 Some(pins.data),
+                false,
             ),
             Z80Action::InstructionBoundary { .. } => {
                 return Err(AdapterError::NoBusTransaction);
@@ -101,14 +104,18 @@ impl Z80BusAdapter {
         };
 
         if self.pending.is_some() {
+            let address_matches = self.pending_address == Some(address) || m1_refresh;
             if self.pending_key == Some(key)
                 && self.pending_operation == Some(operation)
-                && self.pending_address == Some(address)
+                && address_matches
                 && self.pending_write_data == write_data
             {
                 return Ok(key);
             }
             return Err(AdapterError::PendingTransactionActive);
+        }
+        if m1_refresh {
+            return Err(AdapterError::NoPendingTransaction);
         }
 
         let descriptor = match operation {
