@@ -21,15 +21,15 @@ Arquivo: `SUN-V2/verification/r2_reference/progress_horizon_candidate.py`.
 
 - `Participant`: progresso efetivo, revisão, geração, horizonte e vínculo de validade do horizonte à geração/revisão.
 - `ProgressReport`: identidade, participante, revisão e coordenada de progresso; retry idêntico é idempotente, identidade divergente é inválida.
-- `Contract`: participantes declarados para uma classe de entrada.
+- `Contract`: declaração de participantes por classe, vinculada à identidade/revisão do perfil, identidade/referência da declaração e estado explícito `COMPLETE / INCOMPLETE / UNKNOWN`. A referência de fixture é identificador opaco de teste, não evidência técnica de hardware.
 - `Grant`: identidade, participante, geração/revisão capturadas, intervalo e estado `ISSUED / IN_FLIGHT / COMMITTED / COMPLETED / FENCED`.
-- `admit_input`: valida contrato e fronteira efetiva; incrementa gerações afetadas, invalida H e fences grants ainda não iniciados na mesma transição imutável.
+- `admit_input`: exige declaração completa e atual do perfil, não vazia, com owner direto incluído e todos os participantes presentes no estado; ausência, declaração incompleta/desconhecida ou revisão/perfil divergente retorna `Blocked` antes de calcular a fronteira. Só então valida a fronteira, incrementa gerações afetadas, invalida H e fences grants ainda não iniciados na mesma transição imutável.
 - `commit_grant`: exige grant em execução e geração/revisão atuais; não aceita commit de grant fenced.
 - `snapshot/restore`: preserva estado imutável e valida o snapshot antes de restaurá-lo.
 
 ## 3. Cobertura experimental
 
-O módulo `test_progress_horizon_candidate.py` contém 30 testes exploratórios. Eles cobrem: relatórios de progresso identificados e monotônicos; rejeição de H obsoleto; H abaixo de P; grants limitados ao H atual; transições do ciclo de vida; admissão em/atrás de P ou W; invalidação seletiva segundo o contrato fornecido; fencing de grants emitidos; as duas ordens serializadas commit/admissão; bloqueio conservador diante de grant em execução; e round-trip de snapshot.
+O módulo `test_progress_horizon_candidate.py` contém 49 testes exploratórios. Eles cobrem: relatórios de progresso identificados e monotônicos; rejeição de H obsoleto; H abaixo de P; grants limitados ao H atual; transições do ciclo de vida; admissão em/atrás de P ou W; invalidação seletiva segundo o contrato fornecido; fencing de grants emitidos; as duas ordens serializadas commit/admissão; bloqueio conservador diante de grant em execução; e round-trip de snapshot.
 
 Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH-01–PH-26 estejam todos implementados ou provados**.
 
@@ -39,7 +39,7 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 |---|---|
 | PH-01/02: aceitação/rejeição de H por geração/revisão | Parcial: H está vinculado à geração/revisão e o grant valida esse vínculo; publicação de H ainda não possui identidade própria de relatório |
 | PH-03: admissão + invalidação atômica | Modelado para os participantes declarados no contrato |
-| PH-04/05/06: prova de completude e independência por perfil | Não provado; o modelo recebe o conjunto declarado, mas não prova que o perfil o declarou completo |
+| PH-04/05/06: completude e independência por perfil | Parcial: a admissão exige estado `COMPLETE`, perfil/revisão compatíveis, declaração identificada/referenciada, conjunto não vazio, owner incluído e todos os participantes presentes; `INCOMPLETE`, `UNKNOWN`, declaração ausente/obsoleta, owner omitido ou membro ausente retornam `Blocked`. O modelo não prova que a declaração `COMPLETE` é verdadeira nem a completude de `Affected(k)`/dependências; silêncio continua não sendo evidência de independência |
 | PH-07: H abaixo de P | Rejeitado como violação de invariante |
 | PH-08: H abaixo de W | Não implementado |
 | PH-09: conversão inválida/ausente | Não implementado; as coordenadas são abstrações racionais comuns |
@@ -59,7 +59,7 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 
 ## 5. Validação e interpretação
 
-A suíte R2 runner descobre os testes `test_*.py` deste diretório; o candidato adiciona 30 casos experimentais à execução do branch. A contagem esperada neste branch é 291 testes no total, mas a contagem/resultado só será considerada validada após CI no SHA exato deste branch. Os 261 testes históricos do baseline não são evidência para o novo SHA.
+A suíte R2 runner descobre os testes `test_*.py` deste diretório. No SHA `14bae8003e3bb6eee10c38fe4ddefcc2b45d06c0`, o runner executou 299/299 testes (38 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN antes/depois no Windows Server 2025 / Python 3.14.4. CI #46679432046 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46679432046` (ID `15504099762`) tem digest SHA-256 `cb60fc3940ed7152c69dbd0319551bfe0d2a16dea5431fb9351421ccfb5eb0f4`. Oracle SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`; runner SHA-256 `de284c4ed3da81573468ea294dfdeefb18adf0e72cb9ae894d2ded8e74b2ed76`. Esse resultado valida somente o SHA indicado. O próximo incremento de completude do perfil ainda requer CI no seu SHA próprio; não se transfere evidência dos 299 testes.
 
 Mesmo que todos os testes passem, o resultado demonstra apenas a consistência do modelo abstrato e dos casos implementados. Não demonstra:
 - completude do conjunto de participantes do perfil;
@@ -71,11 +71,10 @@ Mesmo que todos os testes passem, o resultado demonstra apenas a consistência d
 
 ## 6. Próximos passos antes de ampliar o candidato
 
-1. Validar este slice no CI Linux/Windows do runner R2 e revisar o relatório JSON e os hashes do modelo.
-2. Adicionar identidade de relatório H e testes de retry/conflito.
-3. Modelar completude do perfil e conversão como evidências explícitas, não booleanos implícitos.
-4. Modelar safe-boundary proof para grants em execução, incluindo os dois resultados: admissão válida após P_d observado e LateInput sem rollback quando P_d já ultrapassou a entrada.
-5. Modelar replay/snapshot completo do ledger e somente então estudar fechamento W com evidências compostas.
-6. Submeter o candidato a revisão adversarial independente, mantendo a baseline R2 aprovada intacta.
+1. Confirmar no CI o incremento de completude do perfil, sua contagem e os hashes do modelo/testes no SHA exato.
+2. Ampliar o contrato de declaração do perfil para representar evidência verificável de completude de dependências/Affected(k); o status `COMPLETE` atual é somente uma afirmação tipada do perfil e não prova sua veracidade. Em seguida, modelar conversões como evidências explícitas, com rejeição de conversões ausentes/inválidas.
+3. Modelar safe-boundary proof para grants em execução, incluindo os dois resultados: admissão válida após P_d observado e LateInput sem rollback quando P_d já ultrapassou a entrada.
+4. Modelar replay/snapshot completo do ledger e somente então estudar fechamento W com evidências compostas.
+5. Submeter o candidato a revisão adversarial independente, mantendo a baseline R2 aprovada intacta.
 
 **Decisão:** manter como draft/candidato. Nenhum merge, nenhuma alteração de baseline e nenhuma autorização de implementação de produção são solicitados por este incremento.

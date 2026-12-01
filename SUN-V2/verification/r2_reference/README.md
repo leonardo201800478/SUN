@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current branch discovers **291 deterministic tests** across 17 modules, including four candidate-fixture integrity tests and 30 explicitly non-normative progress/horizon candidate tests. The latter exercise only the implemented logical slice and do not claim full PH-01–PH-26 coverage. All suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The current branch discovers **310 deterministic tests** across 17 modules, including four candidate-fixture integrity tests and 49 explicitly non-normative progress/horizon candidate tests. The latter exercise only the implemented logical slice and do not claim full PH-01–PH-26 coverage. All suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -54,8 +54,8 @@ The current branch discovers **291 deterministic tests** across 17 modules, incl
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| `test_progress_horizon_candidate.py` | 30 | Non-normative PH protocol candidate slice: identified progress reports, horizon-generation checks, grant lifecycle, admission invalidation/fencing, serialization examples and snapshot round-trip; PH gaps remain explicitly open |
-| **Total** | **291** | The 30 progress/horizon tests are candidate-only and do not expand the normative R2 claim. Prior 261-test validation remains historical evidence for its exact SHA; this branch requires its own CI. |
+| `test_progress_horizon_candidate.py` | 49 | Non-normative PH protocol candidate slice: identified P/H reports and idempotency, profile-bound participant-set declarations, completeness status, owner membership, absent members, grant lifecycle, admission invalidation/fencing and snapshot examples; profile declaration truth, dependency completeness and remaining PH gaps stay open |
+| **Total** | **310** | The 49 progress/horizon tests are candidate-only and do not expand the normative R2 claim. CI #46679432046 validated the previous 299-test SHA only; this new 310-test HEAD requires its own CI. |
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 

@@ -28,6 +28,12 @@ class GrantStatus(str, Enum):
     FENCED = "Fenced"
 
 
+class ParticipantSetStatus(str, Enum):
+    COMPLETE = "CompleteDeclared"
+    INCOMPLETE = "IncompleteDeclared"
+    UNKNOWN = "Unknown"
+
+
 @dataclass(frozen=True)
 class Participant:
     identity: str
@@ -61,6 +67,11 @@ class HorizonReport:
 class Contract:
     input_class: str
     participants: tuple[str, ...]
+    profile_identity: str | None = None
+    profile_revision: int | None = None
+    declaration_id: str | None = None
+    declaration_ref: str | None = None
+    participant_set_status: ParticipantSetStatus = ParticipantSetStatus.UNKNOWN
 
 
 @dataclass(frozen=True)
@@ -87,6 +98,7 @@ class State:
     profile: str
     participants: tuple[Participant, ...]
     contracts: tuple[Contract, ...]
+    profile_revision: int = 0
     accepted: tuple[Input, ...] = ()
     grants: tuple[Grant, ...] = ()
     watermark: Fraction | None = None
@@ -119,6 +131,8 @@ def validate(state: State) -> str | None:
         return "invalid state/profile"
     if type(state.participants) is not tuple or type(state.contracts) is not tuple:
         return "invalid collections"
+    if type(state.profile_revision) is not int or state.profile_revision < 0:
+        return "invalid profile revision"
     names = tuple(p.identity for p in state.participants if isinstance(p, Participant))
     if len(names) != len(state.participants) or len(set(names)) != len(names):
         return "invalid/duplicate participant"
@@ -143,10 +157,19 @@ def validate(state: State) -> str | None:
         return "invalid/duplicate input class"
     for c in state.contracts:
         if (type(c.input_class) is not str or not c.input_class.strip()
-                or type(c.participants) is not tuple or not c.participants
+                or type(c.participants) is not tuple
+                or any(type(n) is not str or not n.strip() for n in c.participants)
                 or len(set(c.participants)) != len(c.participants)
-                or any(type(n) is not str or n not in names for n in c.participants)):
-            return "invalid contract participants"
+                or not isinstance(c.participant_set_status, ParticipantSetStatus)):
+            return "invalid contract participants/declaration"
+        if c.profile_identity is not None and (type(c.profile_identity) is not str or not c.profile_identity.strip()):
+            return "invalid contract profile identity"
+        if c.profile_revision is not None and (type(c.profile_revision) is not int or c.profile_revision < 0):
+            return "invalid contract profile revision"
+        if c.declaration_id is not None and (type(c.declaration_id) is not str or not c.declaration_id.strip()):
+            return "invalid contract declaration identity"
+        if c.declaration_ref is not None and (type(c.declaration_ref) is not str or not c.declaration_ref.strip()):
+            return "invalid contract declaration reference"
     if state.watermark is not None and not _exact(state.watermark):
         return "invalid watermark"
     if type(state.admission_revision) is not int or state.admission_revision < 0:
@@ -322,11 +345,20 @@ def admit_input(state: State, event: Input) -> Result:
     if prior is not None:
         return Result(Code.OK if prior == event else Code.INVALID_INPUT, state, "idempotent retry" if prior == event else "divergent identity")
     contract = next((c for c in state.contracts if c.input_class == event.input_class), None)
-    if contract is None or event.owner not in contract.participants:
-        return Result(Code.BLOCKED, state, "no complete class contract/owner")
+    if contract is None:
+        return Result(Code.BLOCKED, state, "no profile declaration for input class")
+    if (contract.participant_set_status is not ParticipantSetStatus.COMPLETE
+            or contract.profile_identity != state.profile
+            or contract.profile_revision != state.profile_revision
+            or not contract.declaration_id or not contract.declaration_ref):
+        return Result(Code.BLOCKED, state, "participant set is not complete/currently declared by active profile")
+    if not contract.participants:
+        return Result(Code.BLOCKED, state, "profile declares an empty participant set")
+    if event.owner not in contract.participants:
+        return Result(Code.BLOCKED, state, "direct owner is absent from declared participant set")
     members = [_participant(state, name) for name in contract.participants]
     if any(p is None for p in members):
-        return Result(Code.BLOCKED, state, "participant set incomplete")
+        return Result(Code.BLOCKED, state, "declared participant is not present in active state")
     if any(p.horizon is not None and (p.horizon_generation != p.generation or p.horizon_revision != p.progress_revision)
            for p in members):
         return Result(Code.BLOCKED, state, "participant horizon validity metadata inconsistent")
@@ -365,7 +397,11 @@ def restore(saved: State) -> Result:
 
 def effective_frontier(state: State, input_class: str) -> Fraction | None:
     contract = next((c for c in state.contracts if c.input_class == input_class), None)
-    if contract is None:
+    if (contract is None or contract.participant_set_status is not ParticipantSetStatus.COMPLETE
+            or contract.profile_identity != state.profile
+            or contract.profile_revision != state.profile_revision
+            or not contract.declaration_id or not contract.declaration_ref
+            or not contract.participants):
         return None
     members = [_participant(state, name) for name in contract.participants]
     if any(p is None for p in members):

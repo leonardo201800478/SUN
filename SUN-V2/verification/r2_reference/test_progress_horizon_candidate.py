@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction as F
 
 from progress_horizon_candidate import (
-    Code, Contract, GrantStatus, HorizonReport, Input, Participant, State, begin_grant,
+    Code, Contract, GrantStatus, HorizonReport, Input, Participant, ParticipantSetStatus, State, begin_grant,
     commit_grant, complete_grant, issue_grant, admit_input, publish_horizon,
     report_progress, restore, snapshot,
 )
@@ -18,7 +18,10 @@ def base():
             Participant("vdp", F(3), horizon=F(10), horizon_revision=0, horizon_generation=0),
             Participant("psg", F(1), horizon=F(8), horizon_revision=0, horizon_generation=0),
         ),
-        (Contract("port_write", ("cpu", "vdp")),),
+        (Contract("port_write", ("cpu", "vdp"), "SMS-NTSC", 1,
+                  "sms-ntsc-port-write-v1", "fixture://sms-ntsc/port_write",
+                  ParticipantSetStatus.COMPLETE),),
+        profile_revision=1,
         watermark=F(1),
     )
     return state
@@ -269,6 +272,82 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         restored = restore(invalid)
         self.assertEqual(restored.code, Code.INVALID_INPUT)
         self.assertEqual(restored.state, invalid)
+
+    def test_ph39_missing_profile_participant_declaration_blocks_admission(self):
+        contract = Contract("port_write", ("cpu", "vdp"))
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph40_profile_declared_incomplete_participant_set_blocks_admission(self):
+        contract = replace(base().contracts[0], participant_set_status=ParticipantSetStatus.INCOMPLETE)
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph41_unknown_profile_participant_completeness_blocks_admission(self):
+        contract = replace(base().contracts[0], participant_set_status=ParticipantSetStatus.UNKNOWN)
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph42_profile_identity_mismatch_blocks_admission(self):
+        contract = replace(base().contracts[0], profile_identity="SMS-PAL")
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph43_stale_profile_revision_blocks_admission(self):
+        contract = replace(base().contracts[0], profile_revision=0)
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph44_empty_profile_participant_set_blocks_without_partial_frontier(self):
+        contract = replace(base().contracts[0], participants=())
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph45_declared_but_absent_participant_blocks_without_partial_frontier(self):
+        contract = replace(base().contracts[0], participants=("cpu", "vdp", "bus"))
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph46_direct_owner_must_be_in_profile_participant_set(self):
+        contract = replace(base().contracts[0], participants=("vdp",))
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph47_duplicate_profile_participant_identity_is_invalid(self):
+        contract = replace(base().contracts[0], participants=("cpu", "cpu"))
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INVALID_INPUT)
+        self.assertEqual(result.state, state)
+
+    def test_ph48_profile_declaration_ref_is_required_for_complete_claim(self):
+        contract = replace(base().contracts[0], declaration_ref=None)
+        state = replace(base(), contracts=(contract,))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
+
+    def test_ph49_effective_frontier_is_unavailable_without_current_complete_declaration(self):
+        contract = replace(base().contracts[0], participant_set_status=ParticipantSetStatus.UNKNOWN)
+        state = replace(base(), contracts=(contract,))
+        from progress_horizon_candidate import effective_frontier
+        self.assertIsNone(effective_frontier(state, "port_write"))
 
 
 if __name__ == "__main__":
