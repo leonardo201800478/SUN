@@ -89,8 +89,6 @@ pub enum Z80Error {
     WrongTransactionKey { expected: TransactionKey, received: TransactionKey },
     MissingOpcodeSample,
     MissingMemorySample,
-    WrongTransactionId { expected: u64, received: u64 },
-    WaitCounterOverflow,
     UnsupportedOpcode { opcode: u8, address: u16 },
     InvalidSnapshot,
 }
@@ -613,39 +611,53 @@ mod tests {
         M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
         Z80Registers, Z80TStateInput,
     };
+    use sun_bus_core::{
+        BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
+        WaitBoundary, WaitObservation, WaitSource,
+    };
 
     fn key(id: u64) -> TransactionKey {
         TransactionKey { owner: 0, id, generation: 0 }
     }
 
-    fn wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
-        Z80TStateInput {
-            wait_observation: Some(WaitObservation {
-                key: key(id), sample_id, source: WaitSource::Fixture, boundary, asserted,
-            }),
-            opcode_sample: None,
-            memory_sample: None,
+    fn wait(id: u64, sample_id: u32, _boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key, BusOperation::MemoryRead, 0, None, 
+            &[sun_bus_core::SamplePlan { marker_id: 0, boundary: BusBoundary::MemoryReadT3, evidence: sun_bus_core::EvidenceClass::Inference }],
+            &[], false,
+        ).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            observation = Some(ledger.record_wait_sample(
+                transaction_key, index, WaitSource::Fixture,
+                if index == 0 { WaitBoundary::T2Falling } else { WaitBoundary::TwFalling },
+                if index == sample_id { asserted } else { true },
+            ).unwrap());
         }
+        Z80TStateInput { wait_observation: observation, opcode_sample: None, memory_sample: None }
     }
 
     fn memory(transaction_id: u64, data: u8) -> Z80TStateInput {
-        Z80TStateInput {
-            wait_observation: None,
-            opcode_sample: None,
-            memory_sample: Some(BusSample {
-                key: key(transaction_id), marker_id: 0, boundary: BusBoundary::MemoryReadT3, value: data as u64,
-            }),
-        }
+        let transaction_key = key(transaction_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_read(transaction_key, 0).unwrap()
+        ).unwrap();
+        ledger.begin().unwrap();
+        let sample = ledger.sample(transaction_key, 0, BusBoundary::MemoryReadT3, data as u64).unwrap();
+        Z80TStateInput { wait_observation: None, opcode_sample: None, memory_sample: Some(sample) }
     }
 
     fn opcode(transaction_id: u64, data: u8) -> Z80TStateInput {
-        Z80TStateInput {
-            wait_observation: None,
-            opcode_sample: Some(BusSample {
-                key: key(transaction_id), marker_id: 0, boundary: BusBoundary::M1OpcodeT3, value: data as u64,
-            }),
-            memory_sample: None,
-        }
+        let transaction_key = key(transaction_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::opcode_fetch(transaction_key, 0).unwrap()
+        ).unwrap();
+        ledger.begin().unwrap();
+        let sample = ledger.sample(transaction_key, 0, BusBoundary::M1OpcodeT3, data as u64).unwrap();
+        Z80TStateInput { wait_observation: None, opcode_sample: Some(sample), memory_sample: None }
     }
 
     #[test]
@@ -847,9 +859,9 @@ mod tests {
         let before_t3 = cpu.snapshot();
         assert_eq!(
             cpu.complete_m1_tstate(opcode(id + 1, 0)),
-            Err(Z80Error::WrongTransactionId {
-                expected: id,
-                received: id + 1
+            Err(Z80Error::WrongTransactionKey {
+                expected: key(id),
+                received: key(id + 1)
             })
         );
         assert_eq!(cpu.snapshot(), before_t3);
@@ -863,7 +875,7 @@ mod tests {
             i: 0x12,
             r: 0xFE,
         });
-        cpu.begin_instruction().unwrap();
+        let id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
         cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, true)).unwrap();
         cpu.complete_m1_tstate(wait(id, 1, WaitBoundary::TwFalling, true)).unwrap();
@@ -896,7 +908,7 @@ mod tests {
             panic!("expected M1 snapshot");
         };
         m1.phase = M1Phase::T2;
-        
+        m1.opcode = Some(0x00);
         snapshot.execution = Z80ExecutionSnapshot::M1(m1);
         assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
     }
@@ -914,20 +926,6 @@ mod tests {
         let before = cpu.snapshot();
         assert_eq!(cpu.begin_instruction(), Err(Z80Error::RequestIdExhausted));
         assert_eq!(cpu.snapshot(), before);
-    }
-
-    #[test]
-    fn exhausted_wait_counter_blocks_before_an_additional_tstate_grant() {
-        let mut cpu = Z80::new(Z80Registers::default());
-        cpu.begin_instruction().unwrap();
-        let mut snapshot = cpu.snapshot();
-        let Z80ExecutionSnapshot::M1(mut m1) = snapshot.execution else {
-            panic!("expected M1 snapshot");
-        };
-        m1.phase = M1Phase::Wait;
-        snapshot.execution = Z80ExecutionSnapshot::M1(m1);
-        let restored = Z80::restore(snapshot).unwrap();
-        assert!(matches!(restored.next_action(), Ok(Z80Action::M1(_))));
     }
 
     #[test]
