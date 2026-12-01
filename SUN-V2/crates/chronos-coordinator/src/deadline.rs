@@ -164,6 +164,7 @@ impl ClaimedDeadlines {
 pub enum DispatchResult {
     Dispatched,
     AlreadyDispatched,
+    StaleIgnored,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -426,11 +427,11 @@ impl DeadlineBook {
         &mut self,
         identity: TemporalIdentity,
     ) -> Result<DispatchResult, DeadlineError> {
-        let record = self
-            .records
-            .iter_mut()
-            .find(|record| record.registration.deadline.identity == identity)
-            .ok_or(DeadlineError::UnknownGeneration)?;
+        let Some(record) = self.records.iter_mut().find(|record| {
+            record.registration.deadline.identity == identity
+        }) else {
+            return Ok(DispatchResult::StaleIgnored);
+        };
         match record.status {
             DeadlineStatus::Claimed => {
                 record.status = DeadlineStatus::Dispatched;
@@ -438,6 +439,9 @@ impl DeadlineBook {
             }
             DeadlineStatus::Dispatched | DeadlineStatus::Completed => {
                 Ok(DispatchResult::AlreadyDispatched)
+            }
+            DeadlineStatus::Cancelled | DeadlineStatus::Failed => {
+                Ok(DispatchResult::StaleIgnored)
             }
             _ => Err(DeadlineError::InvalidTransition),
         }
@@ -489,15 +493,24 @@ impl DeadlineBook {
             .map(|record| record.status)
     }
 
-    pub fn active_deadlines(&self) -> impl Iterator<Item = DeadlineView> + '_ {
-        self.records
-            .iter()
+    /// Returns a canonical identity-ordered view; the order is serialization
+    /// stability only and does not imply event precedence.
+    pub fn active_deadlines(&self) -> Result<Vec<DeadlineView>, DeadlineError> {
+        let mut active = Vec::new();
+        active.try_reserve(self.records.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        active.extend(self.records.iter()
             .filter(|record| record.status.is_active())
             .map(|record| DeadlineView {
                 registration: record.registration,
                 status: record.status,
                 failure_code: record.failure_code,
-            })
+            }));
+        active.sort_by_key(|view| {
+            let identity = view.registration.deadline.identity;
+            (identity.owner, identity.id, identity.generation)
+        });
+        Ok(active)
     }
 
     pub fn try_snapshot(&self) -> Result<DeadlineSnapshot, DeadlineError> {
@@ -506,12 +519,19 @@ impl DeadlineBook {
             .try_reserve(self.records.len())
             .map_err(|_| DeadlineError::AllocationFailed)?;
         records.extend_from_slice(&self.records);
+        records.sort_by_key(|record| {
+            let identity = record.registration.deadline.identity;
+            (identity.owner, identity.id, identity.generation)
+        });
 
         let mut cancellations = Vec::new();
         cancellations
             .try_reserve(self.cancellations.len())
             .map_err(|_| DeadlineError::AllocationFailed)?;
         cancellations.extend_from_slice(&self.cancellations);
+        cancellations.sort_by_key(|item| {
+            (item.identity.owner, item.identity.id, item.identity.generation, item.at.ticks())
+        });
 
         Ok(DeadlineSnapshot {
             records,
@@ -757,7 +777,7 @@ mod tests {
         let new = registration(4, 5, 2, 30);
         let new_id = new.deadline.identity;
         book.publish(new).unwrap();
-        assert_eq!(book.dispatch(old_id), Err(DeadlineError::InvalidTransition));
+        assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
         book.claim_at(time(30), closed(30)).unwrap();
         assert_eq!(book.dispatch(new_id), Ok(DispatchResult::Dispatched));
         assert_eq!(book.dispatch(new_id), Ok(DispatchResult::AlreadyDispatched));
