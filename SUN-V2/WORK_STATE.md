@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `bench/time-rep-002-capacity-failpoints-20261201`
-**Baseline consultada:** `main` em `f147053a9b6f26084e212a71d86d39c03a219c61`
+**Branch desta atualização documental:** `docs/time-rep-002-capacity-failpoints-closeout-20261201`
+**Baseline consultada:** `main` em `4156cfa88e36886f06544028c1cde59f63fd6697`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. TIME-REP-002 avançou pelas PRs #1394 e #1396 (merge SHAs `895979a20137cc868ce36326ce87c3aaa8a86a85` e `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`): limites u128/PAL e A/B mínimo u64/u128 foram integrados; três agendas candidate-local usam `RationalInstant` real como chave e passaram equivalência de digest 54/54. CI Windows x64 #46593428061 e microbenchmark Windows #46593428055 SUCCESS. Nenhuma largura, grade, fase ou agenda foi selecionada. Permanecem abertos: medição em hardware local, contrato de capacidade/OOM/atomicidade/compactação, snapshots completos/replay e evidência física PAL/PAL-M/fases. Próxima tarefa: `TIME-REP-002` — capacidade/OOM e validação local.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`); testes bounded e nove vetores u128/u64 de fronteira pelas PRs #1382 e #1387. CI #46579877617 e resultados Linux associados são evidência histórica; pela política atual, somente Windows x64 é validação executável autoritativa. TIME-REP-002 avançou pelas PRs #1394, #1396, #1397 e #1398 (merge SHAs `895979a20137cc868ce36326ce87c3aaa8a86a85`, `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`, `f147053a9b6f26084e212a71d86d39c03a219c61` e `4156cfa88e36886f06544028c1cde59f63fd6697`): limites u128/PAL e A/B mínimo u64/u128; três agendas candidate-local com `RationalInstant` e equivalência 54/54; contrato candidate-local de capacidade/OOM; modelo de failpoints para sorted vector e heap+HashMap. CI Windows x64 #46594761301 e benchmark temporal #46594761366 SUCCESS; 13/13 testes do crate temporal, incluindo sete testes de capacidade/failpoints. Nenhuma largura, grade, fase ou agenda foi selecionada e nenhum runtime CHRONOS foi alterado. Script de benchmark local está na main, mas execução em hardware representativo permanece `NOT RUN`. Permanecem abertos: medição local, decisão explícita de política OOM, limites de capacidade derivados de workload SMS, snapshots completos/replay e evidência física PAL/PAL-M/fases. Próxima tarefa: executar benchmark local e fechar contrato candidate-local sem promover código de produção.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -423,3 +423,17 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Medição local:** script `run_windows_benchmark.ps1` disponível na main; execução em hardware local ainda NOT RUN.
 
 **Próximo passo:** validar o modelo de failpoints no Windows x64; depois pedir execução local do benchmark para comparar as agendas no hardware-alvo e, com workloads SMS, definir se a política de OOM será recuperável ou fatal.
+
+---
+
+## Retificação — PR #1398 integrada à main (2026-12-01)
+
+- **PR #1398:** [fallible agenda capacity atomicity tests](https://github.com/leonardo201800478/SUN/pull/1398).
+- **HEAD validado:** `75e0b6fbd2b27d367936ad9bbd62e531e39ef6c9`.
+- **Merge SHA / main atual:** `4156cfa88e36886f06544028c1cde59f63fd6697`.
+- **CI Windows x64:** run #46594761301 SUCCESS — fmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3 e workflow validation SKIPPED por path filter.
+- **Benchmark temporal:** run #46594761366 SUCCESS.
+- **Testes do crate temporal:** 13/13 PASS, incluindo os sete testes novos de capacidade/failpoints.
+- **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
+- **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
+- **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
