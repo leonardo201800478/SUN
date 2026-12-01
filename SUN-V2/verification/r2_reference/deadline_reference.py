@@ -394,6 +394,40 @@ def _validate_book_state(
     return None
 
 
+def _input_class_domains(
+    state: ReferenceState, *, input_class: str, owner: str
+) -> tuple[tuple[ClockDomain, ...] | None, DeadlineCode | None, str]:
+    """Resolve a complete, profile-declared participant set for one input class."""
+    declarations = dict(state.input_participants)
+    expected = declarations.get(input_class)
+    if expected is None:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is not declared by the profile"
+        )
+    if not expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is empty; A(E) unavailable"
+        )
+    if owner not in expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set omits the direct owner; A(E) unavailable"
+        )
+    by_id = {domain.domain_id: domain for domain in state.domains}
+    missing = expected - set(by_id)
+    if missing:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set incomplete; missing {sorted(missing)}"
+        )
+    selected = tuple(by_id[item] for item in sorted(expected))
+    if any(not all(_exact(value) for value in (
+        domain.local_to_common, domain.common_offset, domain.progress_local
+    )) or domain.local_to_common <= 0 for domain in selected):
+        return None, DeadlineCode.INDETERMINATE, (
+            f"{input_class} participant clock conversion is not comparable"
+        )
+    return selected, None, "complete input-class participant set"
+
+
 def publish_deadline(
     book: DeadlineBook,
     state: ReferenceState,
@@ -409,7 +443,11 @@ def publish_deadline(
     phase_evidence: str | None = None,
     microstep_level: int | None = None,
 ) -> DeadlineEvaluation:
-    """Admit a deadline after structural, participant, and temporal validation."""
+    """Admit a deadline under the class-specific publication frontier.
+
+    R1 permits D=P_owner only with an explicit microstep, while every other
+    declared publication participant must remain strictly behind D and W<D.
+    """
     if (
         not isinstance(owner, str) or not owner.strip()
         or not isinstance(identity, str) or not identity.strip()
@@ -450,24 +488,12 @@ def publish_deadline(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
             "deadline microstep exceeds the finite book limit",
         )
-    participant_ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    domain_ids = set(participant_ids)
-    if domain_ids - expected:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "unexpected temporal participant")
-    if expected - domain_ids:
-        return DeadlineEvaluation(book, DeadlineCode.BLOCKED,
-                                  "participant set incomplete; A(E) unavailable")
-    domain = next((item for item in state.domains if item.domain_id == owner), None)
-    if domain is None:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "deadline owner is not a temporal participant")
-    if not all(_exact(value) for value in (
-        domain.local_to_common, domain.common_offset, domain.progress_local
-    )) or domain.local_to_common <= 0:
-        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                  "owner clock conversion is not comparable")
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_publish", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
     if (
         (book.watermark_common is not None and not _exact(book.watermark_common))
         or (state.watermark_common is not None and not _exact(state.watermark_common))
@@ -477,15 +503,25 @@ def publish_deadline(
     if state.watermark_common != book.watermark_common:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "deadline and reference watermarks disagree")
-    progress = domain.progress_common()
-    if at_common < progress or (
-        book.watermark_common is not None and at_common <= book.watermark_common
-    ):
+    if book.watermark_common is not None and at_common <= book.watermark_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "deadline is behind confirmed progress or closed W")
-    if at_common == progress and not microstep:
+                                  "D<=W is behind the closed global cut")
+    owner_domain = next(item for item in participants if item.domain_id == owner)
+    owner_progress = Fraction(owner_domain.progress_common())
+    if at_common < owner_progress:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "deadline is behind owner progress")
+    for participant in participants:
+        if participant.domain_id == owner:
+            continue
+        if at_common <= participant.progress_common():
+            return DeadlineEvaluation(
+                book, DeadlineCode.LATE_INPUT,
+                "deadline is at or behind a non-owner publication participant",
+            )
+    if at_common == owner_progress and not microstep:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                  "D=P_d requires an explicit microstep")
+                                  "D=P_owner requires an explicit microstep")
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
