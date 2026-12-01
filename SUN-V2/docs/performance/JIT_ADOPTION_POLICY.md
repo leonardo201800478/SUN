@@ -1,7 +1,7 @@
 # SUN V2 — política de avaliação e adoção de JIT
 
-**Estado:** política aprovada pelo responsável em 2026-12-01  
-**Plataforma de aceitação:** Windows x64  
+**Estado:** política aprovada pelo responsável em 2026-12-01
+**Plataforma de aceitação:** Windows x64
 **Baseline:** interpretador Z80 Rust otimizado do SUN V2
 
 ## 1. Objetivo
