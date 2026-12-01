@@ -49,6 +49,15 @@ class ProgressReport:
 
 
 @dataclass(frozen=True)
+class HorizonReport:
+    participant: str
+    identity: str
+    generation: int
+    progress_revision: int
+    horizon: Fraction
+
+
+@dataclass(frozen=True)
 class Contract:
     input_class: str
     participants: tuple[str, ...]
@@ -83,6 +92,7 @@ class State:
     watermark: Fraction | None = None
     admission_revision: int = 0
     progress_reports: tuple[ProgressReport, ...] = ()
+    horizon_reports: tuple[HorizonReport, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -141,7 +151,8 @@ def validate(state: State) -> str | None:
         return "invalid watermark"
     if type(state.admission_revision) is not int or state.admission_revision < 0:
         return "invalid admission revision"
-    if type(state.accepted) is not tuple or type(state.grants) is not tuple or type(state.progress_reports) is not tuple:
+    if (type(state.accepted) is not tuple or type(state.grants) is not tuple
+            or type(state.progress_reports) is not tuple or type(state.horizon_reports) is not tuple):
         return "invalid ledgers"
     if len({item.identity for item in state.accepted}) != len(state.accepted):
         return "duplicate accepted input"
@@ -149,12 +160,21 @@ def validate(state: State) -> str | None:
         return "duplicate grant"
     if len({r.identity for r in state.progress_reports if isinstance(r, ProgressReport)}) != len(state.progress_reports):
         return "duplicate progress report"
+    if len({r.identity for r in state.horizon_reports if isinstance(r, HorizonReport)}) != len(state.horizon_reports):
+        return "duplicate horizon report"
     for report in state.progress_reports:
         if (not isinstance(report, ProgressReport) or report.participant not in names
                 or type(report.identity) is not str or not report.identity
                 or type(report.revision) is not int or report.revision < 1
                 or not _exact(report.progress)):
             return "invalid progress report"
+    for report in state.horizon_reports:
+        if (not isinstance(report, HorizonReport) or report.participant not in names
+                or type(report.identity) is not str or not report.identity
+                or type(report.generation) is not int or report.generation < 0
+                or type(report.progress_revision) is not int or report.progress_revision < 0
+                or not _exact(report.horizon)):
+            return "invalid horizon report"
     for event in state.accepted:
         if (not isinstance(event, Input) or not all(type(v) is str and v for v in
                 (event.identity, event.input_class, event.owner)) or not _exact(event.at)):
@@ -199,19 +219,33 @@ def report_progress(state: State, participant_id: str, report_id: str,
     return Result(Code.OK, next_state)
 
 
-def publish_horizon(state: State, participant_id: str, generation: int,
-                    progress_revision: int, horizon: Fraction) -> Result:
+def publish_horizon(state: State, participant_id: str, report_id: str,
+                    generation: int, progress_revision: int, horizon: Fraction) -> Result:
+    """Publish an identified horizon report with idempotent retry semantics."""
     invalid = validate(state)
     p = _participant(state, participant_id)
-    if invalid or p is None or type(generation) is not int or type(progress_revision) is not int or not _exact(horizon):
+    if (invalid or p is None or type(report_id) is not str or not report_id
+            or type(generation) is not int or type(progress_revision) is not int
+            or not _exact(horizon)):
         return Result(Code.INVALID_INPUT, state, invalid or "invalid horizon report")
+    candidate = HorizonReport(participant_id, report_id, generation, progress_revision, horizon)
+    prior = next((r for r in state.horizon_reports if r.identity == report_id), None)
+    if prior is not None:
+        return Result(Code.OK if prior == candidate else Code.INVALID_INPUT, state,
+                      "idempotent horizon report retry" if prior == candidate
+                      else "horizon report identity reused with divergent payload")
     if generation != p.generation or progress_revision != p.progress_revision:
         return Result(Code.FENCED, state, "horizon report belongs to stale generation/progress revision")
     if horizon < p.progress:
         return Result(Code.INVARIANT_VIOLATION, state, "safe horizon is behind committed progress")
     updated = replace(p, horizon=horizon, horizon_revision=progress_revision,
                       horizon_generation=generation)
-    return Result(Code.OK, replace(state, participants=tuple(updated if x.identity == p.identity else x for x in state.participants)))
+    next_state = replace(
+        state,
+        participants=tuple(updated if x.identity == p.identity else x for x in state.participants),
+        horizon_reports=state.horizon_reports + (candidate,),
+    )
+    return Result(Code.OK, next_state)
 
 
 def issue_grant(state: State, participant_id: str, grant_id: str, target: Fraction) -> Result:

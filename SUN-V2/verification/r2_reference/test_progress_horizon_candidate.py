@@ -66,23 +66,23 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
 
     def test_ph06_horizon_report_from_old_generation_is_fenced(self):
         state = admit_input(base(), event()).state
-        result = publish_horizon(state, "cpu", 0, 0, F(9))
+        result = publish_horizon(state, "cpu", "h-stale-generation", 0, 0, F(9))
         self.assertEqual(result.code, Code.FENCED)
         self.assertEqual(result.state, state)
 
     def test_ph07_horizon_report_from_old_progress_revision_is_fenced(self):
         state = report_progress(base(), "cpu", "r1", 1, F(3)).state
-        result = publish_horizon(state, "cpu", 0, 0, F(9))
+        result = publish_horizon(state, "cpu", "h-stale-revision", 0, 0, F(9))
         self.assertEqual(result.code, Code.FENCED)
         self.assertEqual(result.state, state)
 
     def test_ph08_horizon_cannot_be_behind_committed_progress(self):
-        result = publish_horizon(base(), "cpu", 0, 0, F(1))
+        result = publish_horizon(base(), "cpu", "h-below-progress", 0, 0, F(1))
         self.assertEqual(result.code, Code.INVARIANT_VIOLATION)
         self.assertEqual(result.state, base())
 
     def test_ph09_current_horizon_is_bound_to_generation_and_revision(self):
-        result = publish_horizon(base(), "cpu", 0, 0, F(12))
+        result = publish_horizon(base(), "cpu", "h-current", 0, 0, F(12))
         self.assertEqual(result.code, Code.OK)
         p = next(x for x in result.state.participants if x.identity == "cpu")
         self.assertEqual((p.horizon_generation, p.horizon_revision, p.horizon), (0, 0, F(12)))
@@ -214,6 +214,61 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         twice = admit_input(once, event())
         self.assertEqual(twice.code, Code.OK)
         self.assertEqual(twice.state, once)
+
+    def test_ph31_identical_horizon_report_retry_is_idempotent(self):
+        once = publish_horizon(base(), "cpu", "h-cpu-1", 0, 0, F(12)).state
+        twice = publish_horizon(once, "cpu", "h-cpu-1", 0, 0, F(12))
+        self.assertEqual(twice.code, Code.OK)
+        self.assertEqual(twice.state, once)
+        self.assertEqual(len(twice.state.horizon_reports), 1)
+
+    def test_ph32_reused_horizon_report_identity_with_divergent_payload_is_invalid(self):
+        once = publish_horizon(base(), "cpu", "h-cpu-1", 0, 0, F(12)).state
+        result = publish_horizon(once, "cpu", "h-cpu-1", 0, 0, F(13))
+        self.assertEqual(result.code, Code.INVALID_INPUT)
+        self.assertEqual(result.state, once)
+
+    def test_ph33_horizon_report_identity_is_global_across_participants(self):
+        once = publish_horizon(base(), "cpu", "h-shared", 0, 0, F(12)).state
+        result = publish_horizon(once, "vdp", "h-shared", 0, 0, F(12))
+        self.assertEqual(result.code, Code.INVALID_INPUT)
+        self.assertEqual(result.state, once)
+
+    def test_ph34_stale_generation_horizon_report_is_not_recorded(self):
+        state = admit_input(base(), event()).state
+        result = publish_horizon(state, "cpu", "h-old-generation", 0, 0, F(9))
+        self.assertEqual(result.code, Code.FENCED)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.state.horizon_reports, ())
+
+    def test_ph35_stale_progress_revision_horizon_report_is_not_recorded(self):
+        state = report_progress(base(), "cpu", "r1", 1, F(3)).state
+        result = publish_horizon(state, "cpu", "h-old-progress", 0, 0, F(9))
+        self.assertEqual(result.code, Code.FENCED)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.state.horizon_reports, ())
+
+    def test_ph36_horizon_behind_progress_is_not_recorded(self):
+        state = base()
+        result = publish_horizon(state, "cpu", "h-behind", 0, 0, F(1))
+        self.assertEqual(result.code, Code.INVARIANT_VIOLATION)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.state.horizon_reports, ())
+
+    def test_ph37_snapshot_restore_preserves_horizon_report_identity_ledger(self):
+        state = publish_horizon(base(), "cpu", "h-cpu-1", 0, 0, F(12)).state
+        restored = restore(snapshot(state))
+        self.assertEqual(restored.code, Code.OK)
+        self.assertEqual(restored.state.horizon_reports, state.horizon_reports)
+        self.assertEqual(restored.state, state)
+
+    def test_ph38_duplicate_horizon_report_identity_invalidates_snapshot(self):
+        first = HorizonReport("cpu", "h-duplicate", 0, 0, F(12))
+        second = HorizonReport("vdp", "h-duplicate", 0, 0, F(12))
+        invalid = replace(base(), horizon_reports=(first, second))
+        restored = restore(invalid)
+        self.assertEqual(restored.code, Code.INVALID_INPUT)
+        self.assertEqual(restored.state, invalid)
 
 
 if __name__ == "__main__":
