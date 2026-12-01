@@ -201,6 +201,6 @@ A PR draft #1413 contém uma implementação inicial de OBS-01 em `SUN-V2/crates
 - cópia dos eventos mais recentes é feita para slice fornecido pelo chamador, sem alocação;
 - testes unitários cobrem buffer vazio, sequência, overwrite, saída menor, wrap-around, cópia não destrutiva e rejeição de capacidade zero.
 
-Este incremento ainda não está merged. A execução da suíte Rust no Windows x64 e a revisão do diff permanecem pendentes; não classificar como PASS antes do CI no SHA final. A primitiva não está conectada ao worker, CPU, CHRONOS, HUD ou persistência.
+No SHA `a918279520bc4186abc3338f70126db2cf05e0cf`, o CI Windows x64 #46701689576 concluiu com PASS para `cargo fmt`, Clippy, testes do workspace e build Release, além de isolamento V1, tooling PowerShell e higiene documental. O primeiro run #46701467057 falhou apenas em `cargo fmt --check`; a formatação foi corrigida antes do SHA validado. A PR continua aberta em draft e não foi mergeada. A revisão arquitetural final da PR permanece separada da validação automatizada. A primitiva não está conectada ao worker, CPU, CHRONOS, HUD ou persistência.
 
 Nenhuma dessas fatias autoriza alterar semântica de hardware, temporização, CHRONOS, barramento ou estado funcional da máquina.
