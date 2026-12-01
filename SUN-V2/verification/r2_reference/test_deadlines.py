@@ -1135,6 +1135,39 @@ class R2BReplacementTests(unittest.TestCase):
             DeadlineStatus.SCHEDULED,
         )
 
+    def test_replacement_c_equal_d_after_claim_is_late(self):
+        publish_state = phase_fixture(progress=0)
+        replacement_state = phase_fixture(progress=2)
+        initial = publish(
+            DeadlineBook(), publish_state, at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=2, phase_evidence="deadline-a",
+        ).book
+        rejected = replace_deadline(
+            initial, replacement_state, owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(10), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="replacement-effect",
+            cancel_phase_relation_id="sms-deadline-order",
+            cancel_phase_order=3, cancel_phase_evidence="cancel-c",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(rejected.book, initial)
+
+    def test_replacement_at_closed_watermark_is_late_before_phase_order(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        closed = close_watermark(initial, Fraction(10), machine())
+        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+        replacement_state = machine(progress=2, watermark=10)
+        rejected = replace_deadline(
+            closed.book, replacement_state, owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(10), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="replacement-effect",
+            cancel_phase_relation_id="not-registered",
+            cancel_phase_order=1, cancel_phase_evidence="not-registered-evidence",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(rejected.book, closed.book)
+
     def test_replacement_c_equal_d_without_relation_is_indeterminate(self):
         rejected = replace_deadline(
             self.initial, machine(progress=2), owner="cpu", identity="evt",
