@@ -3,7 +3,9 @@ from dataclasses import replace
 from fractions import Fraction
 import unittest
 
-from chronos_reference import ClockDomain, Obligation, make_state
+from chronos_reference import (
+    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from deadline_reference import (
     Cancellation,
     Deadline,
@@ -25,7 +27,8 @@ from deadline_reference import (
 def machine(
     *, progress=0, watermark=None, participants=("cpu",),
     progress_by_domain=None, publication_participants=None,
-    cancellation_participants=None,
+    cancellation_participants=None, replacement_participants=None,
+    phase_relations=(), phase_evidence_bindings=(),
 ):
     progress_by_domain = progress_by_domain or {}
     domains = [
@@ -44,6 +47,10 @@ def machine(
         participants if cancellation_participants is None
         else cancellation_participants
     )
+    replacement_set = (
+        participants if replacement_participants is None
+        else replacement_participants
+    )
     return make_state(
         profile="SMS-NTSC-ABSTRACT",
         domains=domains,
@@ -52,7 +59,38 @@ def machine(
         input_participants=(
             ("deadline_cancel", cancellation_set),
             ("deadline_publish", publication_set),
+            ("deadline_replace", replacement_set),
         ),
+        profile_revision="candidate-r1-0.3.19",
+        phase_relations=phase_relations,
+        phase_evidence_bindings=phase_evidence_bindings,
+    )
+
+
+def phase_fixture(*, progress=0, watermark=None, participants=("cpu",)):
+    relation = PhaseRelation(
+        relation_id="sms-deadline-order",
+        profile="SMS-NTSC-ABSTRACT",
+        profile_revision="candidate-r1-0.3.19",
+        scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+        phases=frozenset({1, 2, 3}),
+        precedes=frozenset({(1, 2), (1, 3), (2, 3)}),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation.relation_id,
+            profile=relation.profile,
+            profile_revision=relation.profile_revision,
+            scopes=relation.scopes,
+            source="synthetic discriminating fixture",
+            source_domain="cpu",
+        )
+        for evidence_id in ("deadline-a", "deadline-b", "cancel-c")
+    )
+    return machine(
+        progress=progress, watermark=watermark, participants=participants,
+        phase_relations=(relation,), phase_evidence_bindings=bindings,
     )
 
 
