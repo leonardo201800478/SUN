@@ -131,11 +131,21 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 4. Workloads são sintéticos e não representam distribuição medida de eventos de jogos SMS.
 5. Microbench não demonstra frame pacing, 60 FPS, input-to-photon ou compatibilidade de ROM.
 
-### Próxima tarefa: TIME-REP-002
+### TIME-REP-002 — progresso e próxima tarefa
 
-1. Fundamentar clocks/razões por perfil SMS com fontes primárias; emuladores servem apenas para comparação, não como prova isolada.
-2. Definir horizonte máximo de sessão e provar que a representação exata cobre o intervalo sem wrap, saturação ou perda de fase.
-3. Validar conversão, bordas, snapshot/restore e overflow nos limites derivados do perfil e da sessão.
+**Progresso em 2026-12-01:**
+- Novo documento `docs/temporal-core/TIME_REP_002_BOUNDS_AND_EDGE_GRID_2026-12-01.md` registra o limite condicional u128 e a análise das grades de 6/15/30 ticks por T-state.
+- Novo teste em `sun-chronos-time` prova que, para razão 3/1 e fase zero, o horizonte exato é `u128::MAX / 3`: avanço no limite, snapshot/restore, erro atômico no tick seguinte e mapeamento da última borda.
+- Benchmark TIME-BENCH foi estendido com razões 2/1 (observação de meio ciclo) e 3/1 (candidato VDP), e a comparação racional usa instantes distintos.
+- A conclusão é condicional: 15 ticks/T-state não representa o meio-T-state como inteiro (7,5 ticks), mas continua válido como unidade com timestamp racional. Seis ticks alinham os intervalos matemáticos conhecidos sob fase alinhada; 30 é uma grade mais fina. Nenhuma foi selecionada.
+- Razão 3/1 é candidata nominal NTSC; PAL mantém discrepância de frequência e PAL-M permanece UNKNOWN. A fase de reset não foi provada.
+- Alterações deste passo são testes, benchmark e documentação; nenhum runtime de produção foi alterado.
+
+**Próximos critérios para fechar TIME-REP-002:**
+
+1. Benchmark A/B de contadores e timestamps u64 versus u128 com razões 1/1, 2/1, 3/1 e 3/2, incluindo tamanho de tipos, alocações, p50/p95/p99 e limites de overflow.
+2. Comparar `RationalInstant` como chave real de deadline nas agendas; o benchmark anterior usou apenas deadlines inteiros.
+3. Fundamentar razões e fase de reset por perfil SMS com fontes primárias/medições; PAL e PAL-M continuam separados.
 4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
 5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
 
