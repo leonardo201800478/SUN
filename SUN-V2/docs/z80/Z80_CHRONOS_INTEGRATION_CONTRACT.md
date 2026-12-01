@@ -255,3 +255,29 @@ A fatia descrita foi merged pela PR #1368 em `df79727ae3b55ad375567b198df72c950d
 CI pós-merge: run [#46561137759](https://github.com/leonardo201800478/SUN/actions/runs/46561137759) no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` = SUCCESS. Rust workspace regression, Rust quality/unit regression, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. Jobs VDP, PSG, YM2413, R3, frame pacing, desktop, input e Z80 focused legado SKIPPED; não contam como PASS.
 
 O merge não valida a integração SMS completa, snapshot composto, hardware, jogos ou frame pacing. Os próximos critérios são: (1) coordenador CHRONOS; (2) mapa/decode e memória/cartucho SMS; (3) snapshot composto CPU+adapter+CHRONOS; (4) testes de replay e geração obsoleta no caminho integrado; (5) VDP SMS1 e PSG SN76489 na máquina vertical.
+
+
+## 13. Handshake de obrigação exatamente na próxima borda Z80
+
+**Status:** fatia de integração em revisão na branch `feat/z80-chronos-endpoint-handshake-20261201`; ainda não merged nem validada pelo CI desta PR.
+
+O modelo independente de handshake (PR #1404) separa duas condições que não podem ser colapsadas:
+
+1. alcançar a coordenada temporal da próxima borda T-state;
+2. conceder à CPU o direito de consumir esse T-state.
+
+Quando deadline, fronteira externa ou limite causal coincide exatamente com a próxima borda:
+
+- CHRONOS pode avançar o relógio comum até a coordenada da borda;
+- o Z80 não recebe grant e seu microestado permanece inalterado;
+- nenhuma transação de barramento é admitida antes da resolução da obrigação;
+- todas as identidades/fontes empatadas permanecem no plano, sem precedência física inferida;
+- chamadas repetidas enquanto a obrigação persistir não avançam o relógio novamente;
+- após o proprietário remover/resolver a obrigação, a bridge libera a mesma borda, sem novo avanço temporal;
+- o T-state seguinte só poderá ser calculado após a conclusão exactly-once do grant liberado.
+
+A API candidate-local `grant_next_tstate_with_constraints(AdvanceConstraints)` aceita limites já convertidos para a linha temporal comum. A entrada anterior `grant_next_tstate(safe_horizon)` permanece como wrapper compatível para os testes/consumidores que ainda fornecem somente horizonte seguro. O estado de endpoint pendente é mantido pela bridge; não é uma agenda global nem um mecanismo de dispatch.
+
+Uma fronteira anterior à próxima borda interrompe o avanço sem consumir ciclo local. A bridge retorna o plano e as identidades da fronteira para o coordenador externo resolver. O motivo selecionado em `StoppedAt` é apenas diagnóstico estável; o conjunto completo de limites empatados continua disponível em `AdvancePlan` e não representa ordem física.
+
+**Limites desta fatia:** não implementa lifecycle de deadlines, watermark/admission, conjunto de participantes, resolução de fase, microsteps, IRQ/NMI, I/O, snapshot composto ou máquina SMS. O caller continua responsável por entregar constraints atualizadas após processar cada obrigação. O contrato R1 não foi alterado.
