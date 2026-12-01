@@ -18,7 +18,7 @@ Para preservar o histórico e evitar uma movimentação massiva de caminhos que 
 
 - `native/`: crates de hardware, scheduler, áudio, vídeo, input, observabilidade e host desktop V1.
 - `rust/`: runtimes SMS/SG-1000 V1.
-- `tests/`, `tools/`, `vendor/`: fixtures, oráculos e ferramentas legadas; consultar licença e proveniência antes de reutilizar.
+- `tests/` e `vendor/`: testes/fixtures históricos V1, fora da CI V2. `tools/` contém utilitários históricos e o adaptador de oráculo externo YM2413, que é uma ferramenta de pesquisa isolada (não runtime nem dependência Cargo); consultar licença e proveniência antes de reutilizar.
 - `docs/`: documentação, ADRs, auditorias e evidências históricas V1. A documentação normativa atual está em `SUN-V2/docs/`.
 
 Os diretórios `native/` e `rust/` contêm marcadores README explicando seu estado legado.
