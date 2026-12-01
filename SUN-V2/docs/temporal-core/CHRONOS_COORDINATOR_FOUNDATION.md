@@ -40,3 +40,14 @@ These exclusions are intentional. This crate does not claim to complete CHRONOS 
 3. Benchmark candidate agenda representations on Rust workloads before selecting one.
 4. Integrate the coordinator with the Z80/bus adapter without allowing CPU or host code to advance common machine time.
 5. Extend snapshots atomically across coordinator, CPU, and adapter before claiming composite restore/replay support.
+
+## R2 shared-vector conformance slice
+
+The shared fixture `SUN-V2/verification/r2_reference/advance_vectors.csv` is consumed independently by:
+
+- the R2 Python oracle test `test_coordinator_conformance.py`;
+- the Rust integration test `crates/chronos-coordinator/tests/r2_conformance.rs`.
+
+The fixture covers the overlapping R2-A/R2-T04 semantics only: target versus inclusive safe horizon, pending causal obligation before/at/after the target, and endpoint cases where the requested target equals the horizon or current time. The Python oracle computes the normative result; the Rust test checks the coordinator's selected limit and validates the corresponding outcome.
+
+This is a bounded cross-check, not a proof of complete CHRONOS conformance. It does not validate deadline lifecycle, participant-set completeness, clock conversion, partial-order resolution, transactions, WAIT, IRQ/NMI, snapshots, replay, microsteps, or performance. Those remain outside this slice.
