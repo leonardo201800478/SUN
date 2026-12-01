@@ -10,6 +10,7 @@ use sun_chronos_bench::{
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 
 const OPERATIONS_PER_SAMPLE: u64 = 10_000;
+const WARMUP_RUNS: usize = 3;
 const SAMPLES: usize = 101;
 
 static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
@@ -136,13 +137,25 @@ where
     let mut allocated_bytes = Vec::with_capacity(samples);
     let mut peak_live_bytes = Vec::with_capacity(samples);
     let mut last_output = None;
+    let mut expected_digest = None;
+
+    for _ in 0..WARMUP_RUNS {
+        black_box(run());
+    }
 
     for _ in 0..samples {
         let baseline = reset_allocation_stats();
         let started = Instant::now();
-        last_output = Some(black_box(run()));
+        let output = black_box(run());
         let elapsed = started.elapsed();
         let allocation_stats = read_allocation_stats(baseline);
+
+        if let Some(expected) = expected_digest {
+            assert_eq!(output.digest, expected, "benchmark output changed across samples");
+        } else {
+            expected_digest = Some(output.digest);
+        }
+        last_output = Some(output);
 
         durations.push(elapsed.as_nanos() as f64 / operations as f64);
         allocations.push(allocation_stats.allocations as f64);
@@ -360,9 +373,10 @@ fn benchmark_agenda_candidates() {
 
 fn main() {
     println!(
-        "# os={},arch={},samples={},time_operations_per_sample={}",
+        "# os={},arch={},warmup_runs={},samples={},time_operations_per_sample={}",
         std::env::consts::OS,
         std::env::consts::ARCH,
+        WARMUP_RUNS,
         SAMPLES,
         OPERATIONS_PER_SAMPLE
     );
