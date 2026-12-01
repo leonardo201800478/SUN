@@ -46,6 +46,7 @@ pub enum BridgeError {
     },
     GrantIdExhausted,
     Faulted,
+    IdentityMismatch,
 }
 
 impl fmt::Display for BridgeError {
@@ -414,10 +415,14 @@ impl Z80ChronosBridge {
 
     fn ensure_operational(&self) -> Result<(), BridgeError> {
         if self.faulted {
-            Err(BridgeError::Faulted)
-        } else {
-            Ok(())
+            return Err(BridgeError::Faulted);
         }
+        let cpu = self.cpu.snapshot();
+        let adapter = self.adapter.snapshot();
+        if cpu.owner != adapter.owner || cpu.generation != adapter.generation {
+            return Err(BridgeError::IdentityMismatch);
+        }
+        Ok(())
     }
 
     fn validate_grant(&self, grant: TStateGrant) -> Result<(), BridgeError> {
@@ -744,6 +749,99 @@ mod tests {
         assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x77));
         assert_eq!(effects.get(), 1);
         assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn wait_assertion_and_tw_release_preserve_transaction_identity() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+
+        let t1 = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        let key = t2.transaction_key().unwrap();
+        let asserted = bridge
+            .record_wait_sample(t2, 0, WaitSource::External, true)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(asserted),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        assert_eq!(tw.transaction_key(), Some(key));
+        let released = bridge
+            .record_wait_sample(tw, 1, WaitSource::External, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(released),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3
+        ));
+    }
+
+    #[test]
+    fn cpu_and_adapter_identity_must_match() {
+        let ratio = ClockRatio::new(1, 3).unwrap();
+        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(Z80Registers::default(), 1, 4);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(2, 4);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        assert_eq!(bridge.begin_instruction(), Err(BridgeError::IdentityMismatch));
+    }
+
+    #[test]
+    fn completed_grant_cannot_be_reused() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let grant = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        bridge
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(
+            bridge.complete_grant(grant, Z80TStateInput::default()),
+            Err(BridgeError::StaleGrant)
+        );
     }
 
 }
