@@ -1,7 +1,7 @@
 # TIME-REP-002 — Bound proof and edge-grid analysis
 
-**Date:** 2026-12-01  
-**Status:** IN PROGRESS — conditional arithmetic bound proven for the 3:1 ratio; profile/phase evidence and u64-vs-u128 comparison remain open.  
+**Date:** 2026-12-01
+**Status:** IN PROGRESS — conditional arithmetic bound proven for the 3:1 ratio; profile/phase evidence and u64-vs-u128 comparison remain open.
 **Scope:** SUN V2 temporal representation only. No production representation or profile clock is frozen by this note.
 
 ## 1. Evidence classification
