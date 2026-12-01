@@ -8,8 +8,8 @@ use sun_chronos_bench::{
 };
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 
-const OPERATIONS_PER_SAMPLE: u64 = 20_000;
-const SAMPLES: usize = 31;
+const OPERATIONS_PER_SAMPLE: u64 = 10_000;
+const SAMPLES: usize = 101;
 
 static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
 static ALLOCATED_BYTES: AtomicUsize = AtomicUsize::new(0);
