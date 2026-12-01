@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction as F
 
 from progress_horizon_candidate import (
-    Code, Contract, GrantStatus, HorizonReport, Input, Participant, ParticipantSetStatus, State, begin_grant,
+    ClockConversion, Code, Contract, ConversionStatus, GrantStatus, HorizonReport, Input, Participant, ParticipantSetStatus, State, begin_grant,
     commit_grant, complete_grant, issue_grant, admit_input, publish_horizon,
     report_progress, restore, snapshot,
 )
@@ -22,6 +22,10 @@ def base():
                   "sms-ntsc-port-write-v1", "fixture://sms-ntsc/port_write",
                   ParticipantSetStatus.COMPLETE),),
         profile_revision=1,
+        conversions=(
+            ClockConversion("cpu", "cpu-map-v1", "SMS-NTSC", 1, ConversionStatus.VALID, F(1), F(0)),
+            ClockConversion("vdp", "vdp-map-v1", "SMS-NTSC", 1, ConversionStatus.VALID, F(1), F(0)),
+        ),
         watermark=F(1),
     )
     return state
@@ -348,6 +352,111 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         state = replace(base(), contracts=(contract,))
         from progress_horizon_candidate import effective_frontier
         self.assertIsNone(effective_frontier(state, "port_write"))
+
+    def test_ph50_admission_uses_exact_converted_progress_not_local_coordinates(self):
+        state = base()
+        conversions = (
+            ClockConversion("cpu", "cpu-map-v2", "SMS-NTSC", 1, ConversionStatus.VALID, F(2), F(1)),
+            ClockConversion("vdp", "vdp-map-v1", "SMS-NTSC", 1, ConversionStatus.VALID, F(1), F(0)),
+        )
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event(F(5)))
+        self.assertEqual(result.code, Code.LATE_INPUT)
+        self.assertEqual(result.state, state)
+
+    def test_ph51_exact_fractional_conversion_preserves_rational_coordinate(self):
+        state = base()
+        conversions = (
+            ClockConversion("cpu", "cpu-map-rational", "SMS-NTSC", 1, ConversionStatus.VALID, F(3, 2), F(1, 3)),
+            ClockConversion("vdp", "vdp-map-v1", "SMS-NTSC", 1, ConversionStatus.VALID, F(1), F(0)),
+        )
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event(F(10, 3)))
+        self.assertEqual(result.code, Code.LATE_INPUT)
+        self.assertEqual(result.state, state)
+
+    def test_ph52_missing_conversion_for_one_participant_is_indeterminate(self):
+        state = replace(base(), conversions=base().conversions[:1])
+        result = admit_input(state, event(F(5)))
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph53_nonpositive_conversion_ratio_is_indeterminate(self):
+        state = base()
+        conversions = (replace(state.conversions[0], local_to_common=F(0)), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph54_float_conversion_ratio_is_indeterminate_not_time_truth(self):
+        state = base()
+        conversions = (replace(state.conversions[0], local_to_common=1.5), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph55_profile_mismatched_conversion_is_indeterminate(self):
+        state = base()
+        conversions = (replace(state.conversions[0], profile_identity="SMS-PAL"), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph56_stale_profile_revision_conversion_is_indeterminate(self):
+        state = base()
+        conversions = (replace(state.conversions[0], profile_revision=0), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph57_duplicate_conversion_for_participant_is_indeterminate(self):
+        state = base()
+        conversions = state.conversions + (state.conversions[0],)
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph58_explicit_missing_conversion_status_is_indeterminate(self):
+        state = base()
+        conversions = (replace(state.conversions[0], status=ConversionStatus.MISSING), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph59_watermark_does_not_mask_invalid_participant_conversion(self):
+        state = replace(base(), watermark=F(100))
+        conversions = (replace(state.conversions[0], status=ConversionStatus.INVALID), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event(F(101)))
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph60_effective_frontier_is_unavailable_when_conversion_is_invalid(self):
+        from progress_horizon_candidate import effective_frontier
+        state = base()
+        conversions = (replace(state.conversions[0], local_to_common=F(-1)), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        self.assertIsNone(effective_frontier(state, "port_write"))
+
+    def test_ph61_malformed_conversion_ledger_entry_cannot_be_ignored(self):
+        state = replace(base(), conversions=base().conversions + (object(),))
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
+
+    def test_ph62_nonexact_common_offset_is_indeterminate(self):
+        state = base()
+        conversions = (replace(state.conversions[0], common_offset=0.25), state.conversions[1])
+        state = replace(state, conversions=conversions)
+        result = admit_input(state, event())
+        self.assertEqual(result.code, Code.INDETERMINATE)
+        self.assertEqual(result.state, state)
 
 
 if __name__ == "__main__":

@@ -22,14 +22,15 @@ Arquivo: `SUN-V2/verification/r2_reference/progress_horizon_candidate.py`.
 - `Participant`: progresso efetivo, revisão, geração, horizonte e vínculo de validade do horizonte à geração/revisão.
 - `ProgressReport`: identidade, participante, revisão e coordenada de progresso; retry idêntico é idempotente, identidade divergente é inválida.
 - `Contract`: declaração de participantes por classe, vinculada à identidade/revisão do perfil, identidade/referência da declaração e estado explícito `COMPLETE / INCOMPLETE / UNKNOWN`. A referência de fixture é identificador opaco de teste, não evidência técnica de hardware.
+- `ClockConversion`: mapeamento afim racional exato por participante (`common = offset + local × ratio`), vinculado ao perfil/revisão e identidade do conversor; somente razão positiva, offset exato e conversão `VALID` atual podem produzir P_d comum.
 - `Grant`: identidade, participante, geração/revisão capturadas, intervalo e estado `ISSUED / IN_FLIGHT / COMMITTED / COMPLETED / FENCED`.
-- `admit_input`: exige declaração completa e atual do perfil, não vazia, com owner direto incluído e todos os participantes presentes no estado; ausência, declaração incompleta/desconhecida ou revisão/perfil divergente retorna `Blocked` antes de calcular a fronteira. Só então valida a fronteira, incrementa gerações afetadas, invalida H e fences grants ainda não iniciados na mesma transição imutável.
+- `admit_input`: exige declaração completa e atual do perfil, não vazia, com owner direto incluído e todos os participantes presentes no estado; ausência, declaração incompleta/desconhecida ou revisão/perfil divergente retorna `Blocked` antes de calcular a fronteira. Em seguida exige exatamente uma conversão válida/atual para cada P_d do conjunto; conversão ausente, duplicada, não exata, não positiva, inválida ou incompatível retorna `IndeterminateCausalOrder`, mesmo se W estiver disponível. Só então calcula o máximo completo, incrementa gerações afetadas, invalida H e fences grants ainda não iniciados na mesma transição imutável.
 - `commit_grant`: exige grant em execução e geração/revisão atuais; não aceita commit de grant fenced.
 - `snapshot/restore`: preserva estado imutável e valida o snapshot antes de restaurá-lo.
 
 ## 3. Cobertura experimental
 
-O módulo `test_progress_horizon_candidate.py` contém 49 testes exploratórios. Eles cobrem: relatórios de progresso identificados e monotônicos; rejeição de H obsoleto; H abaixo de P; grants limitados ao H atual; transições do ciclo de vida; admissão em/atrás de P ou W; invalidação seletiva segundo o contrato fornecido; fencing de grants emitidos; as duas ordens serializadas commit/admissão; bloqueio conservador diante de grant em execução; e round-trip de snapshot.
+O módulo `test_progress_horizon_candidate.py` contém 62 testes exploratórios. Eles cobrem: relatórios de progresso identificados e monotônicos; rejeição de H obsoleto; H abaixo de P; grants limitados ao H atual; transições do ciclo de vida; admissão em/atrás de P ou W; invalidação seletiva segundo o contrato fornecido; fencing de grants emitidos; as duas ordens serializadas commit/admissão; bloqueio conservador diante de grant em execução; e round-trip de snapshot.
 
 Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH-01–PH-26 estejam todos implementados ou provados**.
 
@@ -42,7 +43,7 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 | PH-04/05/06: completude e independência por perfil | Parcial: a admissão exige estado `COMPLETE`, perfil/revisão compatíveis, declaração identificada/referenciada, conjunto não vazio, owner incluído e todos os participantes presentes; `INCOMPLETE`, `UNKNOWN`, declaração ausente/obsoleta, owner omitido ou membro ausente retornam `Blocked`. O modelo não prova que a declaração `COMPLETE` é verdadeira nem a completude de `Affected(k)`/dependências; silêncio continua não sendo evidência de independência |
 | PH-07: H abaixo de P | Rejeitado como violação de invariante |
 | PH-08: H abaixo de W | Não implementado |
-| PH-09: conversão inválida/ausente | Não implementado; as coordenadas são abstrações racionais comuns |
+| PH-09: conversão inválida/ausente | Parcial: a admissão exige conversão afim racional exata e positiva, vinculada ao perfil/revisão; ausência, duplicidade, status inválido, razão não positiva/não exata, offset não exato ou perfil/revisão incompatível retorna `IndeterminateCausalOrder` sem mutação. Não há ainda evidência de conversor físico/medido por perfil nem modelagem explícita de fase/resíduo de hardware |
 | PH-10: corrida publicação/admissão | Parcial: as ordens são operações sequenciais explícitas; não há publicação de H identificada nem interleavings concorrentes exaustivos |
 | PH-11/12: identidade/idempotência de relatório H | Não implementado; apenas relatórios P têm identidade |
 | PH-13: P regressivo | Rejeitado como violação de invariante |
@@ -61,6 +62,8 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 
 A suíte R2 runner descobre os testes `test_*.py` deste diretório. No SHA `14bae8003e3bb6eee10c38fe4ddefcc2b45d06c0`, o runner executou 299/299 testes (38 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN antes/depois no Windows Server 2025 / Python 3.14.4. CI #46679432046 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46679432046` (ID `15504099762`) tem digest SHA-256 `cb60fc3940ed7152c69dbd0319551bfe0d2a16dea5431fb9351421ccfb5eb0f4`. Oracle SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`; runner SHA-256 `de284c4ed3da81573468ea294dfdeefb18adf0e72cb9ae894d2ded8e74b2ed76`. Esse resultado valida somente o SHA indicado. O próximo incremento de completude do perfil ainda requer CI no seu SHA próprio; não se transfere evidência dos 299 testes.
 
+No SHA `11599ef7049f79ce036e3b850e794fcbabf142eb`, o runner executou 310/310 testes (49 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN no Windows Server 2025 / Python 3.14.4. CI #46680916599 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46680916599` (ID `15504789077`) tem digest SHA-256 `e1c289cce946717533311bc3a82cec8857d62da8c6d194793392c82fedc48579`. Esse resultado valida somente o SHA indicado; não se transfere evidência para o incremento de conversão.
+
 Mesmo que todos os testes passem, o resultado demonstra apenas a consistência do modelo abstrato e dos casos implementados. Não demonstra:
 - completude do conjunto de participantes do perfil;
 - fronteira de parada real de um domínio em execução;
@@ -71,8 +74,8 @@ Mesmo que todos os testes passem, o resultado demonstra apenas a consistência d
 
 ## 6. Próximos passos antes de ampliar o candidato
 
-1. Confirmar no CI o incremento de completude do perfil, sua contagem e os hashes do modelo/testes no SHA exato.
-2. Ampliar o contrato de declaração do perfil para representar evidência verificável de completude de dependências/Affected(k); o status `COMPLETE` atual é somente uma afirmação tipada do perfil e não prova sua veracidade. Em seguida, modelar conversões como evidências explícitas, com rejeição de conversões ausentes/inválidas.
+1. Confirmar no CI o incremento de conversão no SHA exato, incluindo o resultado R2 e hashes.
+2. Ampliar a declaração de perfil para evidência verificável de completude de dependências/Affected(k); o status `COMPLETE` permanece apenas uma afirmação tipada.
 3. Modelar safe-boundary proof para grants em execução, incluindo os dois resultados: admissão válida após P_d observado e LateInput sem rollback quando P_d já ultrapassou a entrada.
 4. Modelar replay/snapshot completo do ledger e somente então estudar fechamento W com evidências compostas.
 5. Submeter o candidato a revisão adversarial independente, mantendo a baseline R2 aprovada intacta.

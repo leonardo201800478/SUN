@@ -34,6 +34,12 @@ class ParticipantSetStatus(str, Enum):
     UNKNOWN = "Unknown"
 
 
+class ConversionStatus(str, Enum):
+    VALID = "Valid"
+    MISSING = "Missing"
+    INVALID = "Invalid"
+
+
 @dataclass(frozen=True)
 class Participant:
     identity: str
@@ -61,6 +67,17 @@ class HorizonReport:
     generation: int
     progress_revision: int
     horizon: Fraction
+
+
+@dataclass(frozen=True)
+class ClockConversion:
+    participant: str
+    identity: str
+    profile_identity: str
+    profile_revision: int
+    status: ConversionStatus
+    local_to_common: Fraction | None
+    common_offset: Fraction | None
 
 
 @dataclass(frozen=True)
@@ -99,6 +116,7 @@ class State:
     participants: tuple[Participant, ...]
     contracts: tuple[Contract, ...]
     profile_revision: int = 0
+    conversions: tuple[ClockConversion, ...] = ()
     accepted: tuple[Input, ...] = ()
     grants: tuple[Grant, ...] = ()
     watermark: Fraction | None = None
@@ -126,6 +144,25 @@ def _grant(state: State, identity: str) -> Grant | None:
     return next((item for item in state.grants if item.identity == identity), None)
 
 
+def _common_progress(state: State, participant: Participant) -> Fraction | None:
+    """Return exact common-time progress only when one current conversion is valid."""
+    if any(not isinstance(item, ClockConversion) for item in state.conversions):
+        return None
+    records = [item for item in state.conversions if item.participant == participant.identity]
+    if len(records) != 1:
+        return None
+    item = records[0]
+    if (item.status is not ConversionStatus.VALID
+            or type(item.identity) is not str or not item.identity.strip()
+            or item.profile_identity != state.profile
+            or type(item.profile_revision) is not int
+            or item.profile_revision != state.profile_revision
+            or not _exact(item.local_to_common) or item.local_to_common <= 0
+            or not _exact(item.common_offset)):
+        return None
+    return item.common_offset + participant.progress * item.local_to_common
+
+
 def validate(state: State) -> str | None:
     if not isinstance(state, State) or type(state.profile) is not str or not state.profile.strip():
         return "invalid state/profile"
@@ -133,6 +170,8 @@ def validate(state: State) -> str | None:
         return "invalid collections"
     if type(state.profile_revision) is not int or state.profile_revision < 0:
         return "invalid profile revision"
+    if type(state.conversions) is not tuple:
+        return "invalid conversion ledger"
     names = tuple(p.identity for p in state.participants if isinstance(p, Participant))
     if len(names) != len(state.participants) or len(set(names)) != len(names):
         return "invalid/duplicate participant"
@@ -362,7 +401,11 @@ def admit_input(state: State, event: Input) -> Result:
     if any(p.horizon is not None and (p.horizon_generation != p.generation or p.horizon_revision != p.progress_revision)
            for p in members):
         return Result(Code.BLOCKED, state, "participant horizon validity metadata inconsistent")
-    frontier = max([p.progress for p in members] + ([state.watermark] if state.watermark is not None else []))
+    converted_progress = [_common_progress(state, p) for p in members]
+    if any(value is None for value in converted_progress):
+        return Result(Code.INDETERMINATE, state,
+                      "complete participant set has missing/invalid/incomparable progress conversion")
+    frontier = max(converted_progress + ([state.watermark] if state.watermark is not None else []))
     if event.at <= frontier:
         return Result(Code.LATE_INPUT, state, "input is at/behind effective admission frontier")
     affected = set(contract.participants)
@@ -406,4 +449,7 @@ def effective_frontier(state: State, input_class: str) -> Fraction | None:
     members = [_participant(state, name) for name in contract.participants]
     if any(p is None for p in members):
         return None
-    return max([p.progress for p in members] + ([state.watermark] if state.watermark is not None else []))
+    converted_progress = [_common_progress(state, p) for p in members]
+    if any(value is None for value in converted_progress):
+        return None
+    return max(converted_progress + ([state.watermark] if state.watermark is not None else []))
