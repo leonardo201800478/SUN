@@ -16,6 +16,7 @@ pub enum DeadlineStatus {
     Scheduled,
     CancelPending,
     Cancelled,
+    Superseded,
     Claimed,
     Dispatched,
     Completed,
@@ -24,7 +25,7 @@ pub enum DeadlineStatus {
 
 impl DeadlineStatus {
     const fn is_terminal(self) -> bool {
-        matches!(self, Self::Cancelled | Self::Completed | Self::Failed)
+        matches!(self, Self::Cancelled | Self::Superseded | Self::Completed | Self::Failed)
     }
 
     const fn is_active(self) -> bool {
@@ -126,14 +127,15 @@ impl AdmittedCancellation {
     }
 }
 
-/// Proof that the admission layer has closed a watermark covering the claimed
-/// timestamp and arbitrated every admitted cancellation that could suppress it.
+/// Opaque permission from the admission layer to claim one exact causal instant.
+/// It is not a closed watermark: the admission layer may close W only after all
+/// due claims and cancellation arbitrations through its target are complete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ClosedWatermark {
+pub struct ClaimPermit {
     at: MachineTime,
 }
 
-impl ClosedWatermark {
+impl ClaimPermit {
     pub(crate) const fn new(at: MachineTime) -> Self {
         Self { at }
     }
@@ -441,18 +443,20 @@ impl DeadlineBook {
     /// Claims every deadline at exactly `at` as one simultaneous batch.
     /// Timestamp selection and watermark closure are owned by the admission
     /// layer; this method never scans for or chooses the next agenda timestamp.
+    /// The permit authorizes a claim at exactly this instant, before the caller
+    /// may close a watermark through it.
     pub fn claim_at(
         &mut self,
         at: MachineTime,
-        watermark: ClosedWatermark,
+        permit: ClaimPermit,
     ) -> Result<ClaimedDeadlines, DeadlineError> {
-        if watermark.at < at {
+        if permit.at != at {
             return Err(DeadlineError::InvalidDescriptor);
         }
         if self.cancellations.iter().any(|cancellation| {
             self.records.iter().any(|record| {
                 record.registration.deadline.identity == cancellation.identity
-                    && record.registration.deadline.at <= watermark.at
+                    && record.registration.deadline.at <= permit.at
             })
         }) {
             return Err(DeadlineError::PendingCancellation);
@@ -520,7 +524,7 @@ impl DeadlineBook {
             DeadlineStatus::Dispatched | DeadlineStatus::Completed => {
                 Ok(DispatchResult::AlreadyDispatched)
             }
-            DeadlineStatus::Cancelled | DeadlineStatus::Failed => {
+            DeadlineStatus::Cancelled | DeadlineStatus::Superseded | DeadlineStatus::Failed => {
                 Ok(DispatchResult::StaleIgnored)
             }
             _ => Err(DeadlineError::InvalidTransition),
@@ -737,8 +741,8 @@ mod tests {
         })
     }
 
-    fn closed(at: u128) -> ClosedWatermark {
-        ClosedWatermark::new(time(at))
+    fn claim_permit(at: u128) -> ClaimPermit {
+        ClaimPermit::new(time(at))
     }
 
     fn admitted(
@@ -780,7 +784,7 @@ mod tests {
         let successor = registration(1, 12, 2, 30);
         let new_id = successor.deadline.identity;
         book.replace(admitted(old_id, 10, None), successor).unwrap();
-        assert_eq!(book.status(old_id), Some(DeadlineStatus::Cancelled));
+        assert_eq!(book.status(old_id), Some(DeadlineStatus::Superseded));
         assert_eq!(book.status(new_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
     }
@@ -796,7 +800,7 @@ mod tests {
             Ok(CancellationResult::PendingArbitration)
         );
         assert_eq!(book.status(identity), Some(DeadlineStatus::CancelPending));
-        assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::PendingCancellation));
+        assert_eq!(book.claim_at(time(20), claim_permit(20)), Err(DeadlineError::PendingCancellation));
         assert_eq!(book.arbitrate_cancellations().unwrap(), vec![identity]);
         assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
         assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::NoDeadlineAtInstant));
@@ -882,7 +886,7 @@ mod tests {
         left.publish(b).unwrap();
         right.publish(b).unwrap();
         right.publish(a).unwrap();
-        let l = left.claim_at(time(40), closed(40)).unwrap();
+        let l = left.claim_at(time(40), claim_permit(40)).unwrap();
         let r = right.claim_at(time(40), closed(40)).unwrap();
         assert_eq!(l.identities(), r.identities());
         assert_eq!(l.identities().len(), 2);
@@ -928,7 +932,7 @@ mod tests {
         let item = registration(5, 6, 1, 12);
         let identity = item.deadline.identity;
         book.publish(item).unwrap();
-        book.claim_at(time(12), closed(12)).unwrap();
+        book.claim_at(time(12), claim_permit(12)).unwrap();
         assert_eq!(book.complete(identity), Err(DeadlineError::InvalidTransition));
         assert_eq!(book.dispatch(identity), Ok(DispatchResult::Dispatched));
         assert_eq!(book.dispatch(identity), Ok(DispatchResult::AlreadyDispatched));
@@ -985,7 +989,7 @@ mod tests {
         let item = registration(9, 1, 1, 10);
         let identity = item.deadline.identity;
         book.publish(item).unwrap();
-        book.claim_at(time(10), closed(10)).unwrap();
+        book.claim_at(time(10), claim_permit(10)).unwrap();
         book.fail(identity, 0x21).unwrap();
         assert_eq!(book.status(identity), Some(DeadlineStatus::Failed));
         let snapshot = book.try_snapshot().unwrap();
