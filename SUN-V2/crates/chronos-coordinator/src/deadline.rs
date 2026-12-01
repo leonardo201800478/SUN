@@ -825,19 +825,19 @@ mod tests {
     #[test]
     fn generation_must_increase_after_a_terminal_generation() {
         let mut book = DeadlineBook::new(8, 8, 8);
-        let first = registration(1, 7, 1, 20);
+        let first = registration(1, 7, 3, 20);
         let id1 = first.deadline.identity;
         book.publish(first).unwrap();
         assert_eq!(
-            book.publish(registration(1, 7, 2, 30)),
+            book.publish(registration(1, 7, 4, 30)),
             Err(DeadlineError::ActiveGenerationExists)
         );
         book.request_cancel(admitted(id1, 10, None)).unwrap();
         book.arbitrate_cancellations().unwrap();
-        book.publish(registration(1, 7, 2, 30)).unwrap();
-        assert_eq!(book.publish(registration(1, 7, 2, 40)), Err(DeadlineError::InvalidDescriptor));
+        book.publish(registration(1, 7, 4, 30)).unwrap();
+        assert_eq!(book.publish(registration(1, 7, 4, 40)), Err(DeadlineError::InvalidDescriptor));
         assert_eq!(
-            book.publish(registration(1, 7, 1, 40)),
+            book.publish(registration(1, 7, 2, 40)),
             Err(DeadlineError::GenerationNotIncreasing)
         );
     }
