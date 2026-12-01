@@ -645,4 +645,27 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn accumulated_cycle_overflow_is_atomic() {
+        let mut domain = ClockDomain::new(ratio(2, 1), MachineTime::ZERO);
+        let split = u128::MAX / 2;
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(split)),
+            Ok(u128::MAX - 1)
+        );
+        let before = domain.snapshot();
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(split + 1)),
+            Err(ClockError::ArithmeticOverflow)
+        );
+        assert_eq!(domain.snapshot(), before);
+    }
+
+    #[test]
+    fn rational_instant_ordering_is_exact_near_u64_product_limit() {
+        let whole = MachineTime::from_ticks(u128::MAX);
+        let first = RationalInstant::new(whole, u64::MAX - 1, u64::MAX);
+        let second = RationalInstant::new(whole, u64::MAX - 2, u64::MAX - 1);
+        assert_eq!(first.cmp(&second), Ordering::Greater);
+    }
 }
