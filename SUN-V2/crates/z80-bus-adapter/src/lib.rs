@@ -7,8 +7,8 @@
 
 use sun_bus_core::{
     BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitReceipt,
-    PendingBusTransaction, TransactionDescriptor, TransactionError, TransactionKey,
-    WaitBoundary, WaitObservation, WaitSource,
+    PendingBusTransaction, TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary,
+    WaitObservation, WaitSource,
 };
 use sun_z80_core::Z80Action;
 
@@ -114,11 +114,11 @@ impl Z80BusAdapter {
         let descriptor = match operation {
             BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
             BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
-            BusOperation::MemoryWrite => {
-                TransactionDescriptor::memory_write(key, address, write_data.ok_or(
-                    AdapterError::WrongOperation,
-                )?)
-            }
+            BusOperation::MemoryWrite => TransactionDescriptor::memory_write(
+                key,
+                address,
+                write_data.ok_or(AdapterError::WrongOperation)?,
+            ),
             _ => return Err(AdapterError::WrongOperation),
         }
         .map_err(AdapterError::Ledger)?;
@@ -289,7 +289,9 @@ impl Z80BusAdapter {
                 || ledger_snapshot.write_data() != snapshot.pending_write_data
                 || !matches!(
                     ledger_snapshot.operation(),
-                    BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::MemoryWrite
+                    BusOperation::OpcodeFetch
+                        | BusOperation::MemoryRead
+                        | BusOperation::MemoryWrite
                 )
             {
                 return Err(AdapterError::SnapshotIncompatible);
@@ -297,9 +299,9 @@ impl Z80BusAdapter {
         }
 
         let pending = match snapshot.pending {
-            Some(pending) => Some(
-                PendingBusTransaction::restore(pending).map_err(AdapterError::Ledger)?,
-            ),
+            Some(pending) => {
+                Some(PendingBusTransaction::restore(pending).map_err(AdapterError::Ledger)?)
+            }
             None => None,
         };
 
@@ -350,13 +352,7 @@ mod tests {
         let key = adapter.admit_action(action).unwrap();
         assert_eq!(adapter.admit_action(action), Ok(key));
         let wait = adapter
-            .record_wait_sample(
-                key,
-                0,
-                WaitSource::Fixture,
-                WaitBoundary::T2Falling,
-                false,
-            )
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
             .unwrap();
         assert_eq!(wait.key(), key);
         let sample = adapter
