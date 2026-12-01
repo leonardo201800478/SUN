@@ -67,18 +67,18 @@ A ordem abaixo é mandatória. Não pular gates, antecipar protótipos nem decla
 | **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO em 24/11/2026.** Conteúdo v0.3.18 aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO E MERGED** pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. CI #10798: 256/256 Linux e Windows, mutation checks PASS, Actionlint e higiene documental PASS. Os 11 findings P2 conhecidos foram respondidos e resolvidos; o parecer do responsável e a aprovação explícita estão registrados na PR/closeout. |
 | **R3 — protótipos descartáveis** | Comparar P-A/P-D/P-E sob semântica, cenários e cargas equivalentes | **Pacote R3 fechado para R4 (29/11/2026): READY FOR R4 ADVERSARIAL REVIEW; NO CANDIDATE SELECTED.** W05/W03-W04/W08/W09 têm evidência funcional e benchmarks para subconjuntos suportados; W06 UNKNOWN, W07 UNKNOWN/BLOCKED; W05 só basic close; W08 mantém IncomparableRecovery e orçamento abstrato; W09 projeção parcial e timings candidate-local não comparáveis entre modelos. Ver `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`. Produção bloqueada até R5. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **IN PROGRESS — NOT APPROVED.** A auditoria histórica e seu addendum estão em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. A PR #1353 reúne as disposições R4-010/C, R4-011 e R4-012 no candidato R3 descartável `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`, CI #46341991551 SUCCESS (482/482 R3 Linux/Windows; R2 256/256 Linux e Windows; corpora equivalentes). A PR ainda não está publicada em `main` no estado consultado. R4-001/BLOCKER aguarda revisão externa Gemini no ZIP do SHA final publicado; Codex review falhou por limite de uso e não produziu parecer. R4-010/P1 alternativa C autorizada; R4-011/P1 S8/S9 e preflight dispostos; R4-012/P2 canonicalização W09 corrigida. R4-003 permanece PARTIAL, R4-006 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED. Não há exigência de revisão humana; Gemini é o revisor externo padrão. R5 permanece bloqueado. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **Nenhum código de produção CHRONOS/V2 antes da aprovação R5.** |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS.** R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/C, R4-011 e R4-012 aceitos com limites. Ver `R4_ADVERSARIAL_REVIEW.md`. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026; ADR-0004/0005 aceitos; PR #1364 merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`. |
 
-R0 é aprovação documental, não certificação de fidelidade física universal nem autorização de implementação. R1 v0.3.18 foi aprovado formalmente em 24/11/2026. R2 foi aprovado e merged em 25/11/2026. R3 foi fechado em 29/11/2026 como READY FOR R4 ADVERSARIAL REVIEW, NO CANDIDATE SELECTED. R4 permanece IN PROGRESS — NOT APPROVED. O candidato consolidado PR #1353 tem HEAD `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611` e CI #46341991551 SUCCESS, mas a PR ainda não foi integrada em `main` no estado consultado. As disposições R4-010/C, R4-011 e R4-012 estão representadas no candidato descartável e aguardam revisão Gemini e aceitação formal. R4-001 permanece BLOCKER; R4-003 PARTIAL; R4-006 limitado a snapshots candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED. R5 continua bloqueado. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+R0–R2 permanecem aprovados conforme seus closeouts; R3 foi fechado como NO CANDIDATE SELECTED; R4 e R5 foram encerrados com limitações aceitas. R5 autoriza a primeira fatia vertical integrada SMS, mas não valida automaticamente hardware, performance ou compatibilidade. A PR #1368 publicou uma fatia técnica CHRONOS/Z80; F2 permanece pendente.
 
 ### Trabalho posterior aos gates
 
 Depois da aprovação R5, seguir as fases documentadas no roadmap V2: primeira fatia vertical SMS (CPU Z80 mínima, barramento/memória, VDP e PSG), expansão orientada por compatibilidade, refinamento temporal seletivo, YM2413/FM, hardening/performance/experiência de jogo e só então generalização SG-1000. A sequência detalhada e seus critérios pertencem a `SUN-V2/ROADMAP.md`.
 
-**Disposição R3 vigente:** o closeout integrado está em `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`. R3 está READY FOR R4 ADVERSARIAL REVIEW; NO CANDIDATE SELECTED. W06/W07 permanecem UNKNOWN/UNKNOWN-BLOCKED; as projeções W09 não representam snapshot completo de máquina; benchmarks Python não validam hardware ou frame pacing. A implementação de produção CHRONOS/V2 continua proibida até aprovação R5.
+**Disposição R3 vigente:** `R3_CLOSEOUT.md` permanece a referência de evidência; nenhum candidato R3 foi selecionado para produção. W06/W07 permanecem UNKNOWN/UNKNOWN-BLOCKED e benchmarks Python não validam hardware/frame pacing.
 
-**Disposição R4 vigente:** consultar `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md` e seu addendum de 30/11/2026. A PR #1353 consolida R4-010/C, R4-011 e R4-012 em candidato R3 descartável com CI #46341991551 SUCCESS no SHA `a00ef5ef62e0f39a237d8dff5f513f9a6bc1d611`; esse SHA ainda não deve ser tratado como publicado em `main`. R4-001/BLOCKER aguarda revisão Gemini no SHA final de `main`; R4-010/011/012 permanecem OPEN até revisão e aceitação formal. W05 PARTIAL, W09 candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED permanecem explícitos. R4 NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 antes de R5.
+**Disposição R4 vigente:** `R4_ADVERSARIAL_REVIEW.md` registra CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER, W05 PARTIAL, W06 UNKNOWN e W07 UNKNOWN/BLOCKED permanecem explícitos.
 
 ## 4. Z80, sistemas e escopo funcional
 
@@ -186,7 +186,7 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 
 **Obrigação ainda aberta:** a política da seção 6 exige revisão externa do ZIP completo do SHA exato publicado em `main`. Portanto, o relatório CONDITIONAL anterior não satisfaz R4-001 para o merge commit. O pacote de revisão deverá identificar o SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`, incluir o repositório completo e pedir revisão adversarial do diff/arquivos/evidências. ZIP de referência: https://github.com/leonardo201800478/SUN/archive/b4a3659a98cfd7efdae27e0f68591fca34f2fc40.zip
 
-**Estado normativo vigente após este addendum:** R4 IN PROGRESS — NOT APPROVED; R4-001 BLOCKER até review Gemini no SHA publicado; R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/011/012 aguardam aceitação formal após revisão do SHA publicado. R5 BLOCKED. Nenhum código de produção CHRONOS/V2 está autorizado. Este addendum prevalece sobre referências históricas anteriores a `d2425744`, `a00ef5e` e demais SHAs supersedidos.
+**Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
@@ -197,7 +197,7 @@ O aceite não aprova R4 ou R5. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UN
 
 FINDING-R4-PUB-01 foi mitigado por manifesto de proveniência no dossiê R4, com compare do GitHub, patch da PR #1353, run #46420151895, SHA esperado e inventário de IDs/digests dos artefatos. Isso não transforma o ZIP em pacote autossuficiente nem promove resultados SKIPPED a PASS.
 
-**Estado vigente:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED naquele momento. O closeout R4/R5 posterior prevalece.
 
 
 ## Addendum de governança — closeout R4 por decisão do responsável (30/11/2026)
@@ -209,8 +209,8 @@ O responsável encerrou R4 como **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS*
 - R4-010/C, R4-011 e R4-012: aceitos formalmente com os limites descritos no closeout R4.
 - W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local; hardware/runtime Rust/frame pacing NOT VALIDATED.
 - NO CANDIDATE SELECTED permanece. R4 não escolhe P-A/P-D/P-E e não aprova arquitetura final.
-- **R5 permanece BLOCKED / NOT STARTED** até seleção arquitetural explícita, ADRs e plano de integração.
-- Nenhum código de produção CHRONOS/V2 é autorizado antes da aprovação R5.
+- **R5 estava BLOCKED / NOT STARTED naquele momento; foi posteriormente aprovado no closeout R5 abaixo.**
+- A regra de não iniciar produção antes de R5 foi satisfeita pelo closeout formal R5 em 30/11/2026.
 
 Não solicitar nova revisão Gemini para repetir os findings já conhecidos. Reabrir R4 somente diante de evidência nova/material que altere a decisão ou revele defeito reproduzível.
 
@@ -224,8 +224,8 @@ Após R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS, a deliberação document
 - ADR-0005: política semântica de tempo exato; status PROPOSED, codificação concreta ainda não decidida.
 - A proposta não declara P-F prototipado/medido nem seleciona P-A/P-D/P-E como implementação.
 - P-F ausente, representação numérica concreta, estrutura da agenda e restrições decorrentes de W05/W06/W07/W09 permanecem itens explícitos de deliberação.
-- **R5: IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED.**
-- **Produção CHRONOS/V2: BLOCKED** até aceite explícito dos ADRs, riscos, estratégia de validação e plano de integração e closeout formal R5.
+- **Estado histórico:** R5 estava IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED no momento deste addendum; foi posteriormente aprovado e encerrado.
+- **Estado histórico:** produção CHRONOS/V2 estava BLOCKED até o aceite dos ADRs e closeout R5; essa condição foi satisfeita em 30/11/2026.
 - Nenhum código de produção foi criado nesta etapa; somente documentação.
 
 
@@ -259,3 +259,17 @@ O responsável aceitou a arquitetura CHRONOS híbrida mínima, a política semâ
 - manter W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 candidate-local e R4-001 WAIVED BY OWNER, não PASS.
 
 P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame pacing e snapshot integral SMS não estão validados por este closeout. SG-1000 permanece posterior à estabilização SMS. Nenhum resultado SKIPPED/NOT RUN pode ser contado como PASS.
+
+## Atualização normativa de implementação pós-R5 — 01/12/2026
+
+Este registro é a atualização vigente e prevalece sobre addenda históricos anteriores que ainda indiquem R4/R5 IN PROGRESS, R5 BLOCKED ou proibição de produção.
+
+- **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
+- **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.
+- **Publicação R5:** PR #1364, merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`.
+- **Fatia técnica CHRONOS/Z80:** PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`. Inclui `sun-chronos-time`, `sun-z80-core`, `sun-bus-core`, `sun-z80-bus-adapter`, M1/NOP, LD A,n, LD (HL),A e 96 vetores diferenciais R2.
+- **CI vinculada:** run #46552335496, HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression (fmt, Clippy, testes V2 e regressão do workspace), Rust quality, Actionlint/workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. Jobs VDP, PSG, YM2413, R3, frame pacing, desktop e Z80 focused legado = SKIPPED; SKIPPED não é PASS. Não há evidência de CI pós-merge no merge SHA #1368 nesta atualização.
+- **Limite:** #1368 não entrega a máquina SMS integrada nem conclui F2. Não declara precisão elétrica, compatibilidade de ROM, IRQ/NMI, VDP/PSG, frame pacing ou performance.
+- **Próxima atividade:** coordenador CHRONOS e integração da máquina SMS, incluindo mapa/decode, memória/cartucho e snapshot composto; depois VDP SMS1 e PSG SN76489. SG-1000, YM2413 e otimizações continuam fora desta etapa.
+
+As instruções históricas que dizem "não iniciar produção antes de R5" devem ser interpretadas como condição já satisfeita, não como bloqueio vigente. Nenhum gate técnico restante é dispensado por esta atualização.

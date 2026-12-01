@@ -12,14 +12,14 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 - **R3:** **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** Evidência e limites atuais em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md); benchmarks são Python sintético, sem prova de hardware, runtime Rust ou frame pacing. W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W05/W08/W09 têm cobertura parcial/não comparável explicitada.
 - **R4:** **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). R4-001 = `WAIVED BY OWNER`, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e snapshots P-D/P-E candidate-local permanecem explícitos.
 - **R5:** **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS.** ADR-0004 (híbrido mínimo) e ADR-0005 (política semântica de tempo exato) aceitos em 30/11/2026. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na primeira fatia integrada. Codificação concreta e estrutura da agenda continuam abertas a prova/benchmark.
-- **Produção:** iniciar a primeira fatia vertical integrada SMS somente após o closeout formal R5; manter prova da codificação temporal concreta e benchmark da estrutura de agenda como gates de implementação.
+- **Produção:** autorizada após R5. A PR #1368 publicou a primeira fatia técnica CHRONOS/Z80 (fundação de tempo exato, ledger transacional, M1/NOP, LD A,n e LD (HL),A). Ela ainda não é a máquina SMS integrada nem conclui F2; permanecem pendentes coordenador temporal, mapa/decode SMS, snapshot composto, VDP e PSG.
 - **PRs legadas:** PRs abertas anteriores ao V2 foram encerradas sem merge, preservando histórico e branches. O trabalho legado não será incorporado automaticamente à V2.
 
 A política de revisão externa e validação sem hardware físico está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md): Gemini é o revisor externo padrão quando solicitado, e emuladores de referência são acionados seletivamente em impasses semânticos/técnicos, bugs e incompatibilidades de jogos; consoles físicos e equipamentos de captura não são pré-requisitos.
 
 A baseline V1 foi congelada no commit `207ccc4cebbc4f8c0aed45c68262eae963491689` (23/11/2026). O inventário foi reconfirmado contra código e documentação desse SHA; drift documental, limites e incertezas estão registrados na matriz de evidências.
 
-A arquitetura CHRONOS **híbrida mínima foi aceita pelo responsável**. P-F não foi construído/medido e não é apresentado como candidato validado; a composição será avaliada na primeira fatia vertical integrada, após o closeout formal R5.
+A arquitetura CHRONOS **híbrida mínima foi aceita pelo responsável e publicada em R5**. P-F não foi construído/medido e não é apresentado como candidato validado; a composição permanece sujeita à validação na máquina SMS integrada.
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
@@ -45,7 +45,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: proposta de híbrido mínimo com avanço limitado, sincronização sob demanda e agenda seletiva de deadlines autônomos. A proposta não é aprovação de implementação.
+- CHRONOS: arquitetura híbrida mínima aprovada em R5, com avanço limitado, sincronização sob demanda e agenda seletiva de deadlines autônomos; codificação temporal concreta e estrutura da agenda ainda exigem prova/testes/benchmark.
 
 ## Roadmap e decisões
 
@@ -65,7 +65,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Fechamento R0](docs/temporal-core/R0_CLOSEOUT.md) — evidências, incertezas e limites da aprovação documental.
 - [Fechamento da implementação R2](docs/temporal-core/R2_CLOSEOUT.md) — matriz de critérios de saída, limitações e estado do gate.
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
-- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — conteúdo normativo v0.3.18 aprovado em 24/11/2026 no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. A aprovação é documental e não autoriza produção antes de R5.
+- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — conteúdo normativo v0.3.18 aprovado em 24/11/2026 no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. A aprovação é documental; a autorização arquitetural de produção foi concedida posteriormente em R5.
 
 ## Estrutura
 
@@ -83,9 +83,26 @@ A estrutura poderá evoluir por ADR. Não criar abstrações ou crates antecipad
 O workspace V2 não deve adicionar dependências de path para crates do legado. Se uma ideia for reutilizada, sua origem deve ser registrada, criticada e reimplementada com testes próprios.
 
 
-> **Decisão de gate — 30/11/2026:** R4 encerrado como APPROVED WITH ACCEPTED LIMITATIONS. Não solicitar nova revisão Gemini para repetir os mesmos findings; reabrir somente mediante evidência nova/material. R5 continua bloqueado e não há autorização de produção.
+> **Registro histórico supersedido:** o estado R5 BLOCKED registrado nos addenda anteriores foi substituído pelo closeout formal R5 de 30/11/2026 e pelo merge da PR #1364.
 
 
-## R5 — deliberação arquitetural
+## R5 — deliberação arquitetural (closeout aprovado)
 
-A proposta está em preparação e ainda depende de decisão explícita do responsável. Não marcar R5 como aprovado, não selecionar P-A/P-D/P-E por benchmarks sintéticos e não iniciar código de produção. A proposta recomenda avaliar o híbrido mínimo F como arquitetura-alvo, mantendo explícito que P-F não foi prototipado nem medido.
+R5 foi encerrado como **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026 e publicado pela PR #1364 (merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`). ADR-0004 e ADR-0005 foram aceitos. P-F não foi prototipado/medido; essa ausência permanece risco residual aceito e deve ser tratada na validação da primeira máquina SMS integrada.
+
+## Implementação V2 publicada — 01/12/2026
+
+A PR [#1368](https://github.com/leonardo201800478/SUN/pull/1368) foi merged em `main` pelo merge commit `df79727ae3b55ad375567b198df72c950d3e15e1`.
+
+Escopo publicado:
+- workspace Cargo independente em `SUN-V2/` e crates `sun-chronos-time`, `sun-z80-core`, `sun-bus-core` e `sun-z80-bus-adapter`;
+- conversões de tempo exatas com resto/fase, preview/commit e restore validado;
+- Z80 temporal com M1, NOP, LD A,n e LD (HL),A;
+- ledger transacional com WAIT tipado, sample e commit exactly-once;
+- 96 vetores diferenciais CHRONOS/R2 e integração no workspace CI.
+
+**CI da PR:** run [#46552335496](https://github.com/leonardo201800478/SUN/actions/runs/46552335496), HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. Os jobs de VDP, PSG, YM2413, R3, frame pacing, desktop e Z80 focused legado ficaram SKIPPED e não contam como PASS. Não há CI pós-merge identificada para o merge commit `df79727`.
+
+Esta publicação é uma fatia técnica CHRONOS/Z80, **não** a máquina SMS integrada e não conclui F2. Não há declaração de compatibilidade geral SMS, precisão elétrica, performance ou frame pacing.
+
+Próximos marcos: coordenador CHRONOS + máquina SMS; decode/memória/cartucho; snapshot composto CPU+adapter+CHRONOS; VDP SMS1; PSG SN76489; testes integrados e benchmark antes de congelar representação numérica/agenda.

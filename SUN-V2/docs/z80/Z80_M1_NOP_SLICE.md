@@ -2,7 +2,7 @@
 
 **Branch:** `feat/sun-v2-z80-chronos-m1-nop-20261201`
 **Crates:** `SUN-V2/crates/z80-core`, `SUN-V2/crates/bus-core` e `SUN-V2/crates/z80-bus-adapter`
-**Status:** fatia incremental com integração tipada CPU–ledger e adapter transacional; barramento SMS runtime ainda não implementado.
+**Status:** fatia técnica publicada pela PR #1368 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`); integração tipada CPU–ledger e adapter transacional implementados. Barramento/máquina SMS runtime ainda não implementados.
 
 ## 1. Objetivo
 
@@ -64,7 +64,7 @@ O crate `sun-z80-bus-adapter` admite as ações M1/leitura/escrita, cria e mant�
 
 ## 5. Validação
 
-A CI deve ser vinculada ao SHA exato da versão corrente da branch. Execuções anteriores da fatia M1/LD A,n e R2 não validam automaticamente esta integração tipada. Os jobs específicos Z80 V1, R2/R3, VDP, PSG e Windows que estiverem SKIPPED/NOT RUN não contam como PASS.
+CI da PR #1368: run [#46552335496](https://github.com/leonardo201800478/SUN/actions/runs/46552335496), HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. O job Z80 focused legado, VDP, PSG, YM2413, R3, frame pacing e desktop = SKIPPED; SKIPPED não é PASS. O workspace Rust executou fmt, Clippy e testes dos crates V2. O merge commit ainda não possui CI pós-merge identificada.
 
 ## 6. Próximos passos
 
@@ -74,3 +74,9 @@ A CI deve ser vinculada ao SHA exato da versão corrente da branch. Execuções 
 4. Só então expandir I/O, ciclos internos, HALT e IRQ/NMI.
 
 Nenhum resultado desta fatia equivale a PASS de compatibilidade SMS, precisão elétrica, performance ou frame pacing.
+
+## 7. Registro de publicação
+
+A PR #1368 foi merged em 01/12/2026, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`. A validação acima está vinculada ao HEAD da PR antes do merge; não equivale a uma CI executada no merge commit.
+
+A fatia publicada comprova a integração técnica inicial CHRONOS/Z80, mas não conclui a primeira máquina SMS vertical (Gate F2). Não declara compatibilidade de ROM, precisão elétrica, IRQ/NMI, VDP/PSG, performance ou frame pacing.
