@@ -160,14 +160,14 @@ O ledger é uma primitiva de estado, não um barramento completo: não possui ma
 - O Z80 não mantém contador ou histórico de WAIT; o ledger é o proprietário da sequência/origem de WAIT, da amostra capturada e do commit exactly-once.
 - O Z80 mantém somente sua fase de microsequência e a identidade numérica da intenção. `transaction_key(id)` compõe owner/ID/generation para que o adaptador crie o descritor correspondente.
 
-A fatia executável agora cobre M1, NOP, LD A,n e LD (HL),A. O ciclo de escrita mantém MREQ/WR ativos em T2/Tw/T3 e consome o `CommitReceipt` em WR deactivation após T3. O teste restaura CPU e ledger separadamente, reemite o receipt por retry idempotente e prova que o efeito não é reaplicado. Isso valida a fronteira de tipos/identidade e o corte de replay, mas ainda não implementa o adaptador do SMS: criação/retirada dos ledgers, decode de endereço, gestão do ciclo de vida e snapshot composto CPU+barramento continuam no chamador. CHRONOS permanece o único proprietário do avanço comum. Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
+A fatia executável agora cobre M1, NOP, LD A,n e LD (HL),A. O crate `sun-z80-bus-adapter` admite as ações da CPU, cria/gerencia um ledger pendente por M-cycle, emite WAIT/sample/commit tokens e oferece complete/cancel/snapshot/restore. O ciclo de escrita mantém MREQ/WR ativos em T2/Tw/T3 e consome o `CommitReceipt` em WR deactivation após T3. O teste restaura CPU e ledger separadamente, reemite o receipt por retry idempotente e prova que o efeito não é reaplicado. Isso valida a camada transacional; ainda faltam mapa/decode SMS, integração com dispositivos, orquestração do ciclo de vida no SMS temporal machine e snapshot composto CPU+adapter. CHRONOS permanece o único proprietário do avanço comum. Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
 
 ## 10. Sequência de implementação e critérios de aceitação
 
 1. Contrato de ownership e fronteiras documentado.
 2. Ledger isolado implementado como primitiva candidata em sun-bus-core; ainda não é o adaptador do SMS.
 3. **Concluído:** M1, leitura de LD A,n e escrita de LD (HL),A consomem tokens tipados WAIT/sample/commit emitidos pelo ledger; o contador/histórico WAIT foi removido da CPU.
-4. Implementar o adaptador runtime SMS que cria e mantém os ledgers, faz decode de endereço e compõe snapshots CPU+barramento; não inferir latch interno além do marco WR deactivation.
+4. Integrar `sun-z80-bus-adapter` à SMS temporal machine; implementar mapa/decode de endereço e composição de snapshots CPU+adapter. Não inferir latch interno além do marco WR deactivation.
 5. Integrar o ledger com snapshot composto e testar retry idempotente, mesmo ID/descritor divergente, geração obsoleta, WAIT externo/automático/fixture, sample/commit exactly-once e falha parcial.
 6. Comparar traces com os contratos R1 e baseline V1 congelada, sem dependência de runtime para crates V1.
 7. Só depois expandir I/O, HALT, IRQ/NMI e integração com VDP/PSG.
