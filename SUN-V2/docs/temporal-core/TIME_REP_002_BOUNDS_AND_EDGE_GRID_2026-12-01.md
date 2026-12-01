@@ -205,3 +205,27 @@ The width candidate's `snapshot_restore` case measures only copying/restoring it
 2. Add a rational-deadline agenda comparison so rational timestamp storage/comparison is measured in the same workload as integer deadlines.
 3. Resolve profile clock ratios and reset phase from primary schematics or measurements; retain PAL and PAL-M discrepancies as explicit UNKNOWNs until then.
 4. Define the maximum supported session horizon and the failure contract as profile data, then review the evidence adversarially before any representation freeze.
+
+
+## 6. A/B local u64/u128 em Windows x64 (2026-12-01)
+
+**SHA testado:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+**Ambiente:** Windows 11 Pro build 26300, AMD Ryzen 5 5600 (6C/12T), 32 GiB RAM, rustc/cargo 1.99.1, PowerShell 7.6.10.
+**Artefato:** `sun-v2-temporal-bench-20261201-072850.zip`; SHA-256 `e9fa11bba18791b7d01a82c163e2f0b483a698390a18e4a9a934fb49081e4edb`.
+**Método:** três processos independentes, três warmups e 101 amostras por caso; cinco razões, cinco operações e duas larguras.
+
+| Operação | u64 p50 | u64 p95 | u64 p99 | u128 p50 | u128 p95 | u128 p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| advance | 2,54 | 2,73 | 3,04 | 5,89 | 6,73 | 7,16 |
+| preview | 3,23 | 3,51 | 3,79 | 5,02 | 6,56 | 8,25 |
+| future edge | 6,96 | 7,55 | 7,66 | 7,57 | 8,81 | 10,05 |
+| snapshot mínimo | 0,46 | 0,48 | 0,48 | 0,46 | 0,47 | 0,48 |
+| rational compare | 1,35 | 1,41 | 1,67 | 1,80 | 2,03 | 2,33 |
+
+Os candidatos tiveram digests equivalentes em 25/25 pares (razão × operação), sem divergência entre os três processos. Todas as linhas reportaram zero alocações. Layouts mínimos: `WidthSnapshot<u64>` 40 B versus 64 B; `WidthRationalInstant<u64>` 24 B versus 32 B.
+
+**OBSERVATION:** u64 foi mais rápido nesses kernels mínimos, com diferenças maiores em advance/preview e menores em future-edge. O snapshot medido é cópia/restauração de struct mínimo e não executa a validação de `ClockDomain::restore`. O resultado não determina a largura de produção.
+
+### Estado após a medição local
+
+A evidência A/B local complementa os resultados de runner hospedado. Ainda faltam: requisito explícito de horizonte operacional, snapshot/replay composto, workloads reais de agenda da máquina SMS, orçamento de memória e evidência física de razão/fase por perfil. O PAL service candidate e sua fase máxima continuam candidatos aritméticos; PAL-M e reset phase permanecem UNKNOWN. **Nenhuma largura, razão, grade, fase ou agenda foi selecionada.**
