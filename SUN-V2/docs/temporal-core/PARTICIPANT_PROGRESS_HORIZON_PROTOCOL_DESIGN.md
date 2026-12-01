@@ -1,0 +1,296 @@
+# CHRONOS — desenho independente do protocolo P_d / H_d
+
+**Projeto:** SUN V2  
+**Gate:** estudo de arquitetura anterior a R3  
+**Status:** PROPOSTA DE DESENHO — não normativa, não aprovada  
+**Baseline consultada:** R1 v0.3.18 aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.  
+**Contexto candidato separado:** R1 v0.3.19 / R2-B na PR #1408 continua pendente de revisão formal. Este documento não depende de sua aprovação e não altera sua semântica.
+
+> Este artefato organiza obrigações já presentes na baseline aprovada e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
+
+## 1. Objetivo e pergunta de projeto
+
+Definir como o coordenador pode distinguir:
+
+1. progresso real de um participante (`P_d`);
+2. horizonte seguro publicado pelo participante (`H_d`);
+3. validade temporal de cada declaração de horizonte;
+4. entradas admitidas que invalidam previsões anteriores;
+5. condições para voltar a conceder avanço depois da invalidação.
+
+O problema central não é calcular um novo valor numérico para `H_d`. É provar que o horizonte publicado ainda foi calculado sob o mesmo conjunto de entradas e dependências que o coordenador considera admitido.
+
+## 2. Base normativa e limites
+
+### 2.1 FACT — conteúdo da baseline R1 v0.3.18
+
+A baseline define:
+
+- `P_d` como progresso local efetivo do domínio, conversível ao instante comum somente por regra válida do perfil;
+- `H_d` como limite seguro local, também convertido ao instante comum antes de comparações;
+- `W` como corte global monotônico e causalmente fechado;
+- `A(E)` como máximo de `W` (quando existir) e dos `P_d` convertidos de todos os participantes do conjunto completo da entrada;
+- conjunto de participantes declarado por classe de entrada; conjunto incompleto não autoriza máximo parcial;
+- uma entrada admitida invalida qualquer `H_d` anteriormente declarado pelos participantes que pressupunham a ausência daquela entrada; os participantes afetados devem recalcular/publicar seus limites antes de novo avanço;
+- snapshot/restore preserva limite de admissão, progresso relevante, cursor e identidades de entradas aceitas.
+
+Referência: R1 §§3.2–3.3, 16.1–16.4, 16.11 e C01/C04/C13 na matriz §17.1.
+
+### 2.2 FACT — limites do R2 aprovado
+
+O modelo de referência aprovado é independente e exato, mas não constitui implementação de produção. A revisão candidata de admissão identifica que a operação `close_watermark` do modelo de deadlines não recebe estado completo de participantes, horizontes, transações e dependências; portanto, não prova por si só o protocolo global de `W`.
+
+### 2.3 UNKNOWN / decisão em aberto
+
+A baseline não escolhe:
+- representação de epochs/gerações;
+- se relatórios de progresso e horizonte são um único registro ou dois registros coordenados;
+- protocolo de transporte/concorrência dos relatórios;
+- granularidade mínima de invalidação;
+- algoritmo de coleta de evidência para fechar `W`;
+- unidade inteira/racional final do runtime.
+
+Este documento não converte nenhuma dessas escolhas em fato de hardware.
+
+## 3. Modelo conceitual mínimo
+
+Para cada domínio participante `d`, manter separadamente:
+
+| Informação | Significado | Regra proposta para validade |
+|---|---|---|
+| Identidade de domínio | Identidade estável no perfil ativo | Deve corresponder ao registro de perfil |
+| `P_d` | Progresso local efetivamente concluído | Monotônico; nunca inferido de `H_d` |
+| Conversão de `P_d` | Mapeamento exato para instante comum | Perfil/revisão compatível; sem arredondamento |
+| `H_d` | Maior limite local declarado seguro | Não pode ficar atrás de `P_d) nem da fronteira global confirmada, após conversão |
+| Revisão de progresso | Identifica a publicação de `P_d` | Estritamente crescente por domínio |
+| Geração de validade de horizonte | Identifica a geração de dependências/entradas consideradas pelo cálculo de `H_d` | Deve coincidir com a geração atual exigida pelo coordenador |
+| Revisão do perfil/conversor | Identifica a semântica usada na conversão | Deve coincidir com a revisão ativa |
+| Dependências consideradas | Declara quais classes de entrada/estados podem invalidar o horizonte | Deve ser completa segundo o perfil; omissão não pode ser inferida do silêncio |
+
+A coordenada comum derivada de `P_d` ou `H_d` deve permanecer exata. A conversão não pode perder resíduo/fase.
+
+## 4. Proposta: validade por domínio, não um único epoch global cego
+
+### 4.1 Por que um epoch global simples é insuficiente
+
+Um contador global incrementado a cada entrada poderia invalidar todos os horizontes em toda a máquina. Isso é seguro, mas pode eliminar paralelismo mesmo quando uma entrada não tem relação causal com determinado domínio. O inverso — manter todos os horizontes — é incorreto quando algum deles pressupunha a ausência da entrada admitida.
+
+A baseline exige invalidação dos participantes afetados, não autoriza inferir afetação pelo conjunto de relatórios que chegaram.
+
+### 4.2 Proposta de geração de validade por domínio
+
+Manter, para cada domínio, uma geração de validade `g_d`. O relatório `H_d` declara a geração sob a qual foi calculado.
+
+- Na inicialização, o perfil estabelece `g_d` e o conjunto de dependências/classes de entrada relevantes para o domínio.
+- Quando uma entrada da classe `k` é admitida, o perfil/coordenador resolve o conjunto completo `Affected(k)`.
+- Para cada `d ∈ Affected(k)`, incrementar `g_d` de forma monotônica e marcar o horizonte publicado anteriormente como inválido.
+- Domínios fora de `Affected(k)` conservam a validade somente se a declaração de independência do perfil cobrir a classe, os estados e o intervalo da entrada.
+- Uma nova publicação de horizonte é válida apenas se carregar a geração atual de `d`, a revisão de perfil/conversor ativa e uma revisão de progresso não anterior à última observada.
+- Geração ausente, atrasada, duplicada com conteúdo conflitante ou de perfil incompatível não pode autorizar avanço.
+
+A geração é um mecanismo de validade lógica, não uma fase temporal nem uma coordenada de hardware.
+
+### 4.3 Registro de invalidação
+
+Cada admissão aceita deve produzir um registro determinístico contendo, no mínimo:
+
+- identidade e classe da entrada;
+- instante comum e ordem lógica já admitidos;
+- identidade/revisão do perfil que resolveu participantes;
+- conjunto completo de participantes da classe;
+- conjunto `Affected(k)` derivado da regra de dependência;
+- geração anterior e nova de cada domínio afetado;
+- referência aos relatórios de horizonte que se tornaram obsoletos.
+
+O registro não é uma agenda de eventos. É evidência de validade/replay.
+
+## 5. Protocolo proposto de publicação
+
+### 5.1 Relatório de progresso
+
+Um relatório de progresso só atualiza `P_d` se:
+
+1. domínio e perfil forem os ativos;
+2. a conversão exata for válida;
+3. a revisão do relatório for nova;
+4. o progresso não regredir;
+5. o avanço não ultrapassar o limite concedido nem violar `H_d` válido;
+6. o domínio informar o progresso efetivamente concluído, não o alvo solicitado.
+
+Relatório duplicado idêntico pode ser tratado idempotentemente. Mesmo ID com conteúdo diferente é erro de entrada. Progresso regressivo é violação de invariante.
+
+### 5.2 Relatório de horizonte seguro
+
+Um relatório `H_d` só pode se tornar válido quando:
+
+1. o domínio e perfil forem conhecidos;
+2. `H_d` for convertido exatamente ao instante comum;
+3. `H_d ≥ P_d` após conversão;
+4. `H_d` não estiver atrás de `W` confirmado, conforme as condições normativas da baseline;
+5. a geração informada coincidir com `g_d` atual;
+6. a revisão de progresso usada no cálculo não for anterior ao progresso atual do coordenador;
+7. as dependências/entradas que podem afetar o domínio estiverem declaradas e completas;
+8. não houver invalidação concorrente entre a validação do relatório e sua aceitação.
+
+Um horizonte não é promessa de que o domínio já avançou até ali. É limite de avanço seguro condicionado às entradas/dependências declaradas.
+
+### 5.3 Corrida entre publicação e admissão
+
+A aceitação do relatório e a admissão de uma entrada precisam de um ponto de serialização lógico:
+
+- Se a entrada for linearizada primeiro, o relatório calculado sob a geração anterior é rejeitado como obsoleto.
+- Se o relatório for linearizado primeiro, ele pode ser aceito momentaneamente, mas a admissão subsequente incrementa a geração afetada e o invalida antes de qualquer novo grant de avanço.
+- Nenhum grant pode usar uma geração diferente da atual no instante de sua emissão.
+- Ordem de chegada de threads ou conclusão de tarefas do host não decide a ordem causal. O ponto de ingestão registra a ordem lógica determinística.
+
+## 6. Admissão de entrada e invalidação
+
+A admissão e a invalidação devem constituir uma única transição lógica observável:
+
+1. validar perfil, identidade, classe e descriptor da entrada;
+2. resolver o conjunto completo de participantes da classe;
+3. validar todos os `P_d` relevantes e suas conversões exatas;
+4. calcular `A(E)` conforme a baseline normativa aplicável;
+5. rejeitar `LateInput`, `Blocked` ou `IndeterminateCausalOrder` sem mutação quando a prova não for suficiente;
+6. se admitida, registrar identidade/ordem da entrada;
+7. resolver o conjunto completo de domínios cujos `H_d` pressupunham a ausência dessa entrada;
+8. incrementar as gerações desses domínios e invalidar os relatórios antigos;
+9. publicar a nova versão do estado de admissão como uma única transição;
+10. só então permitir que domínios afetados publiquem horizontes recalculados e recebam novos grants.
+
+Não pode existir estado visível em que a entrada esteja admitida, mas um horizonte que pressupunha sua ausência ainda seja aceito para autorizar avanço.
+
+A regra especial proposta para publicação de deadline na PR #1408 permanece condicional à revisão formal. Este desenho não a incorpora à baseline R1 v0.3.18 nem usa sua igualdade como premissa.
+
+## 7. Concessão de avanço
+
+Um grant para avançar o domínio `d` até um alvo comum `T` exige:
+
+- relatório `P_d` válido e atual;
+- relatório `H_d` válido na geração atual;
+- conversão exata de `P_d`, `H_d` e `T`;
+- `T` não anterior aos limites normativos de admissão/progresso;
+- `T ≤ H_d` convertido;
+- ausência de obrigação/dependência anterior ou no endpoint que exija parada;
+- validade do perfil e da revisão de conversão;
+- nenhum grant conflitante ainda ativo que permita progresso incompatível.
+
+Se `H_d) estiver inválido/ausente, o resultado é `Blocked` com dependência identificada; não se substitui o horizonte por `P_d`, zero, infinito ou último valor conhecido. O domínio não recebe novo grant até publicar horizonte válido.
+
+Um domínio independente pode continuar recebendo grants apenas quando o perfil provar que a entrada admitida não afeta seu estado, horizonte ou dependências no intervalo solicitado. A independência não pode ser inferida da ausência de mensagens.
+
+## 8. Relação com o watermark global W
+
+`W` não é `min(P_d)`, `min(H_d)`, nem a soma/maioria dos relatórios. É um corte global causalmente fechado.
+
+Para propor fechamento até `T`, o coordenador deve reunir evidência de todos os participantes relevantes ao corte e demonstrar:
+
+1. progresso e horizontes válidos na geração atual;
+2. ausência de horizonte obsoleto entre os participantes relevantes;
+3. deadlines devidos e claims lógicos resolvidos;
+4. cancelamentos admitidos arbitrados segundo a ordem causal;
+5. dependências cross-device resolvidas ou demonstradas irrelevantes;
+6. transações de barramento e seus marcos de amostragem/commit/efeitos resolvidos;
+7. efeitos parciais/Failed preservados, sem tratá-los como concluídos por conveniência;
+8. nenhuma obrigação causal não resolvida em `≤ T`;
+9. conversões exatas e compatibilidade de perfil;
+10. monotonicidade de `W`.
+
+Se algum participante obrigatório não publicar evidência, o fechamento é `Blocked`. Se houver conversão inválida ou ordem causal não determinada, o fechamento é `IndeterminateCausalOrder`. Se a evidência contradisser progresso/corte já confirmado, é `InvariantViolation`.
+
+Este desenho não escolhe algoritmo de coleta nem afirma que os dados existentes no R2 já são suficientes para fechar W.
+
+## 9. Snapshot, restore e replay
+
+O snapshot composto precisa preservar:
+
+- identidade/revisão do perfil e conversores;
+- conjunto de participantes por classe e dependências;
+- `P_d` e revisão de cada relatório;
+- `H_d`, sua geração e estado válido/inválido;
+- geração atual `g_d` por domínio;
+- registro ordenado de admissões e invalidações;
+- grants emitidos e seus limites, se ainda puderem produzir efeitos;
+- `W` e a evidência que sustentou seu fechamento;
+- deadlines, cancelamentos, claims, transações e ledger de efeitos;
+- cursor e identidade das entradas externas.
+
+Restore deve validar o conjunto inteiro antes de publicar o estado restaurado. Não pode revalidar horizonte obsoleto, perder uma invalidação ou repetir efeito já comprometido. Replay reproduz a ordem de admissão registrada; não recalcula uma ordem diferente pela ordem de chegada do host.
+
+## 10. Máquina de estados abstrata do horizonte
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unpublished
+    Unpublished --> Valid: publish at current generation
+    Valid --> Invalidated: admitted affecting input
+    Invalidated --> Valid: recomputed report at current generation
+    Valid --> Rejected: malformed or incompatible report
+    Invalidated --> Rejected: stale report
+    Rejected --> Valid: corrected report at current generation
+```
+
+Interpretação:
+- `Valid` é a única condição que pode autorizar grant, sujeita aos demais contratos.
+- `Invalidated` não é horizonte igual a zero; é ausência de autorização até recomputação.
+- `Rejected` não substitui o último relatório válido se esse relatório já foi invalidado.
+- Uma nova admissão pode invalidar imediatamente um relatório recém-publicado.
+
+## 11. Propriedades discriminantes necessárias antes de qualquer produção
+
+| ID | Cenário | Resultado esperado |
+|---|---|---|
+| PH-01 | Relatório H com geração atual | Aceito se todas as demais pré-condições forem válidas |
+| PH-02 | Relatório H de geração anterior | Rejeitado como stale; não autoriza grant |
+| PH-03 | Entrada admitida afeta domínio d | Geração de d incrementa e H_d invalida na mesma transição lógica |
+| PH-04 | Entrada admitida não afeta d, com independência declarada pelo perfil | H_d permanece válido |
+| PH-05 | Classe/participantes incompletos | Blocked; sem máximo parcial e sem admissão |
+| PH-06 | Perfil omite participante que pode ser afetado | Perfil inválido/Blocked; silêncio não prova independência |
+| PH-07 | H_d convertido menor que P_d | InvariantViolation |
+| PH-08 | H_d menor que W confirmado | InvariantViolation |
+| PH-09 | Conversão exata ausente/inválida | IndeterminateCausalOrder; sem grant |
+| PH-10 | Relatório antigo concorre com admissão | Serialização determina stale ou aceito-antes-e-invalidado; nunca grant obsoleto |
+| PH-11 | Dois relatórios idênticos com mesmo ID | Idempotência, sem mutação adicional |
+| PH-12 | Mesmo ID com conteúdo diferente | InvalidInput |
+| PH-13 | Progresso P_d regressivo | InvariantViolation |
+| PH-14 | H_d inválido e grant solicitado | Blocked com domínio/geração pendente |
+| PH-15 | Domínio independente continua avançando | Permitido somente com independência explícita no perfil |
+| PH-16 | Snapshot após admissão/invalidação | Restore preserva geração e invalidação |
+| PH-17 | Replay com ordem de publicação concorrente | Mesma ordem lógica registrada e mesmo resultado |
+| PH-18 | W solicitado com obrigação pendente em T | Não fecha W através de T |
+| PH-19 | W solicitado sem relatório atual de participante relevante | Blocked |
+| PH-20 | W solicitado com relatórios válidos, mas dependência causal UNKNOWN | IndeterminateCausalOrder |
+
+## 12. Modelo de referência independente — próxima atividade permitida
+
+Antes de qualquer protótipo R3, este protocolo deve ser transformado em propriedades executáveis no modelo de referência, sem importar estruturas de runtime:
+
+1. adicionar geração de validade por domínio e relatórios identificados;
+2. modelar admissão e invalidação como transição imutável atômica;
+3. modelar grants como resultados de avaliação, sem executar dispositivos;
+4. testar concorrência por permutações explícitas de ordens lógicas, não por threads reais;
+5. provar que nenhum grant é emitido usando H obsoleto;
+6. modelar fechamento de W somente depois que as evidências de participante/dependência estiverem representadas;
+7. comparar o resultado com os contratos R1 aprovados e manter a emenda R1 v0.3.19 em trilha separada até sua aprovação.
+
+Não alterar o R2 aprovado retroativamente. Qualquer evolução deve ser versionada como candidato e submetida a revisão própria, com rastreabilidade entre contrato, propriedade e teste.
+
+## 13. Riscos e decisões ainda abertas
+
+| Questão | Estado | Critério para resolver |
+|---|---|---|
+| Granularidade de `Affected(k)` | UNKNOWN | Matriz de dependências do perfil, apoiada em semântica de dispositivos e testes discriminantes |
+| Geração por domínio ou por classe/domínio | Proposta: por domínio | Comparar precisão de invalidação, custo e simplicidade no modelo |
+| Publicação atômica P/H ou separada | UNKNOWN | Definir corrida e consistência observável no modelo de referência |
+| Revogação de grants já emitidos | Não resolvido | Determinar se grant é consumível imediatamente ou precisa de lease/geração validada no commit |
+| Relatório de horizonte e progresso com revisões diferentes | Proposta: H referencia revisão P | Demonstrar ausência de corrida entre atualização P e H |
+| Fechamento global W | Fora deste desenho de algoritmo | Exige evidência composta de todos os contratos causais |
+| Conversão racional para coordenada de produção | UNKNOWN | Decisão posterior baseada em R2/R3 e limites de performance |
+
+## 14. Conclusão e gate
+
+Este desenho propõe uma solução verificável para a validade de `H_d`: relatórios versionados, geração de validade por domínio, invalidação atômica na admissão e bloqueio de novos grants até recomputação.
+
+**Não é implementação nem aprovação arquitetural.** R1 v0.3.18 e R2 merge SHA permanecem as baselines aprovadas. R1 v0.3.19/R2-B permanece candidato na PR #1408. Não há autorização para código de produção CHRONOS/V2, fechamento global W ou integração do coordenador.
+
+Próximos gates: revisão independente deste desenho; propriedades executáveis no modelo de referência; protótipos descartáveis somente após os pré-requisitos formais de R1/R2; R4 e R5 antes de qualquer código de produção.
