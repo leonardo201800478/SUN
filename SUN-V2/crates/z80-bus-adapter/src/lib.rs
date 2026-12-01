@@ -268,10 +268,10 @@ impl Z80BusAdapter {
             return Err(AdapterError::SnapshotIncompatible);
         }
 
-        if let Some(key) = snapshot.pending_key {
-            if key.owner != snapshot.owner || key.generation != snapshot.generation {
-                return Err(AdapterError::SnapshotIncompatible);
-            }
+        if let Some(key) = snapshot.pending_key
+            && (key.owner != snapshot.owner || key.generation != snapshot.generation)
+        {
+            return Err(AdapterError::SnapshotIncompatible);
         }
         if (snapshot.pending_operation == Some(BusOperation::MemoryWrite))
             != snapshot.pending_write_data.is_some()
