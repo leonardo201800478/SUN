@@ -600,67 +600,72 @@ class R2BCancellationRaceTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_at_deadline_uses_explicit_microstep_or_phase_order(self):
-        earlier_microstep = publish(
+    def test_cancel_at_deadline_requires_registered_profile_relation(self):
+        microstep_only_book = publish(
             DeadlineBook(), machine(), at=10,
             microstep=True, microstep_level=2,
         ).book
-        admitted = cancel_deadline(
-            earlier_microstep, machine(progress=2), owner="cpu",
+        microstep_only = cancel_deadline(
+            microstep_only_book, machine(progress=2), owner="cpu",
             identity="evt", generation=1, at_common=Fraction(10),
             microstep_level=1,
         )
-        self.assertEqual(admitted.code, DeadlineCode.ACCEPTED)
-        blocked = close_watermark(admitted.book, Fraction(10))
+        self.assertEqual(microstep_only.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(microstep_only.book, microstep_only_book)
+
+        publish_state = phase_fixture(progress=0)
+        cancel_state = phase_fixture(progress=2)
+        phase_deadline = publish(
+            DeadlineBook(), publish_state, at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=2, phase_evidence="deadline-a",
+        ).book
+        phase_before = cancel_deadline(
+            phase_deadline, cancel_state, owner="cpu",
+            identity="evt", generation=1, at_common=Fraction(10),
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="cancel-c",
+        )
+        self.assertEqual(phase_before.code, DeadlineCode.ACCEPTED)
+        blocked = close_watermark(phase_before.book, Fraction(10), cancel_state)
         self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
-        self.assertEqual(blocked.book, admitted.book)
-        arbitrated = arbitrate_cancellations(admitted.book)
+        self.assertEqual(blocked.book, phase_before.book)
+        arbitrated = arbitrate_cancellations(phase_before.book, cancel_state)
         self.assertEqual(arbitrated.code, DeadlineCode.ACCEPTED)
         self.assertEqual(
             arbitrated.book.deadlines[0].status, DeadlineStatus.CANCELLED
         )
-        closed = close_watermark(arbitrated.book, Fraction(10))
+        closed = close_watermark(arbitrated.book, Fraction(10), cancel_state)
         self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
         self.assertEqual(closed.claimed, ())
 
-        later_microstep = publish(
-            DeadlineBook(), machine(), at=10,
-            microstep=True, microstep_level=1,
-        ).book
-        late = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=2,
-        )
-        self.assertEqual(late.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(late.book, later_microstep)
-
-        unknown_same_level = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=1,
-        )
-        self.assertEqual(unknown_same_level.code, DeadlineCode.INDETERMINATE)
-        self.assertEqual(unknown_same_level.book, later_microstep)
-
-        phase_deadline = publish(
-            DeadlineBook(), machine(), at=10,
-            phase_order=2, phase_evidence="profile-order-fixture",
-        ).book
-        phase_before = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=1, phase_evidence="profile-order-fixture",
-        )
-        self.assertEqual(phase_before.code, DeadlineCode.ACCEPTED)
-
         phase_after = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
+            phase_deadline, cancel_state, owner="cpu",
             identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=3, phase_evidence="profile-order-fixture",
+            phase_relation_id="sms-deadline-order",
+            phase_order=3, phase_evidence="cancel-c",
         )
         self.assertEqual(phase_after.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(phase_after.book, phase_deadline)
+
+    def test_phase_evidence_ids_differ_but_same_profile_relation_is_comparable(self):
+        state = phase_fixture()
+        left = publish(
+            DeadlineBook(), state, identity="left", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-a",
+        ).book
+        right = publish(
+            left, state, identity="right", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=2, phase_evidence="deadline-b",
+        ).book
+        closed = close_watermark(right, Fraction(10), state)
+        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            closed.claimed, (("left", 1), ("right", 1))
+        )
+
 
     def test_cancel_admission_frontier_precedes_same_instant_microstep_order(self):
         deadline = publish(
