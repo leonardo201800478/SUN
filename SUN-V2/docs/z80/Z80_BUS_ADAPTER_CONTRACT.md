@@ -150,19 +150,21 @@ Se o corte for ambíguo ou não serializável, retornar UnsupportedSnapshot sem 
 
 O crate `sun-bus-core` em `SUN-V2/crates/bus-core` agora fornece um ledger isolado de transação: chave owner/ID/generation, ciclo de vida, até quatro marcadores de sample e quatro de commit em armazenamento fixo, WAIT externo/fixture separado de TW automático, validação de evidência e snapshot/restore. O commit é registrado por `commit_with`, cujo closure de efeito deve ser atômico.
 
-O ledger é uma primitiva de estado, não um barramento completo: não possui mapa de memória, dispositivos, clock, agenda ou integração com o Z80. A fatia M1/LD A,n continua sendo uma prova de sequência de CPU e de validação de identidade de amostra, não o adaptador final. Hoje o protótipo recebe WAIT e byte diretamente em `Z80TStateInput` e mantém contador de WAIT dentro da continuação CPU. Antes de integrar um barramento de produção, essa representação deve ser refatorada para que:
+O ledger é uma primitiva de estado, não um barramento completo: não possui mapa de memória, dispositivos, clock, agenda, decode de endereço ou coordenador. A integração inicial com a CPU foi realizada no nível dos contratos de observação:
 
-- o barramento/adaptador possua o ledger da transação pendente, a origem/condição de WAIT, a amostra capturada e os marcadores de commit;
-- o Z80 retenha somente a intenção/microsequência e consuma observações identificadas;
-- CHRONOS permaneça o único proprietário do avanço comum.
+- `PendingBusTransaction::record_wait_sample` retorna um `WaitObservation` imutável com chave, sequência, fonte e fronteira; o token só pode ser emitido após validação e registro no ledger.
+- `PendingBusTransaction::sample` retorna um `BusSample` imutável com chave, marker, fronteira e valor capturado; retry idempotente devolve o mesmo resultado registrado.
+- Os campos dos tokens são privados e expostos por getters. O Z80 valida owner/ID/generation, origem WAIT permitida, fronteira T2/Tw, marker e fronteira do sample antes de consumir a observação.
+- `Z80TStateInput` não recebe booleano WAIT nem byte cru. O Z80 não mantém contador ou histórico de WAIT; o ledger é o proprietário da sequência/origem de WAIT e da amostra capturada.
+- O Z80 mantém somente sua fase de microsequência e a identidade numérica da intenção. `transaction_key(id)` compõe owner/ID/generation para que o adaptador crie o descritor correspondente.
 
-Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
+Os testes de integração constroem um `PendingBusTransaction`, registram nele WAIT/sample e entregam os tokens emitidos ao Z80. Isso valida a fronteira de tipos e identidade, mas ainda não implementa o adaptador do SMS: criação/retirada dos ledgers, decode de endereço, gestão do ciclo de vida e snapshot composto CPU+barramento continuam no chamador. CHRONOS permanece o único proprietário do avanço comum. Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
 
 ## 10. Sequência de implementação e critérios de aceitação
 
 1. Contrato de ownership e fronteiras documentado.
 2. Ledger isolado implementado como primitiva candidata em sun-bus-core; ainda não é o adaptador do SMS.
-3. Integrar TransactionKey, WAIT observations e sample/commit markers ao M1 e à leitura de LD A,n; remover WAIT/sample ledger do caminho CPU onde pertence ao barramento.
+3. **Concluído parcialmente:** M1 e leitura de LD A,n consomem tokens tipados de WAIT/sample emitidos pelo ledger; o contador/histórico WAIT foi removido da CPU. Ainda falta o adaptador runtime que cria e mantém os ledgers e compõe snapshots.
 4. Implementar escrita de memória com commit em WR deactivation; manter latch interno específico/UNKNOWN até evidência do destino.
 5. Integrar o ledger com snapshot composto e testar retry idempotente, mesmo ID/descritor divergente, geração obsoleta, WAIT externo/automático/fixture, sample/commit exactly-once e falha parcial.
 6. Comparar traces com os contratos R1 e baseline V1 congelada, sem dependência de runtime para crates V1.
