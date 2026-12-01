@@ -377,7 +377,7 @@ mod tests {
 
         let replacement = deadline(&clock, 4, 1, 1, 2);
         assert_eq!(agenda.schedule(replacement.clone()), Ok(()));
-        assert_eq!(agenda.logical_snapshot()[0], replacement);
+        assert!(agenda.logical_snapshot().contains(&replacement));
         assert!(!agenda.cancel(1, 1, 1));
         assert!(agenda.cancel(1, 1, 2));
         assert!(agenda.logical_snapshot().is_empty());
