@@ -86,3 +86,43 @@ Snapshot composto, agenda de deadlines, IRQ/NMI, I/O, memória/cartucho SMS, VDP
 - **INT-001E — revisão e validação:** fmt, Clippy, testes do workspace, diff integral e CI vinculada ao SHA.
 
 Cada etapa deve ser pequena e manter os estados PASS limitados à evidência executada. Se a inspeção revelar insuficiência normativa, interromper e registrar BLOCKED em vez de inventar semântica.
+
+
+## 8. Implementação inicial publicada na branch (2026-12-01)
+
+A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge/` e adicionada ao workspace e lockfile.
+
+**Commit de implementação atual:** `6d115505e6294969f66dc936cf289f1528f18311` (HEAD poderá avançar após validação).
+
+### Interface implementada
+
+- `Z80ChronosBridge::grant_next_tstate(safe_horizon)`: planeja um passo até a próxima borda local, usando `plan_advance`/ `validate_outcome`; só concede quando a borda é representável exatamente em `MachineTime`.
+- `GrantDecision::StoppedAtHorizon`: pode avançar o tempo comum até um safe horizon anterior à borda sem consumir ciclo local nem alterar a continuação Z80.
+- `GrantDecision::Granted(TStateGrant)`: token opaco, com ID monotônico, instante, ação Z80 e identidade transacional.
+- `complete_grant`: consome a continuação uma única vez; erro Z80 após concessão torna a bridge terminal (`Faulted`) para impedir replay do intervalo.
+- `record_wait_sample`, `sample_read`, `commit_write`: registram WAIT, sample e commit no adapter apenas no marco declarado da ação atual.
+- A identidade owner/generation da CPU e do adapter é verificada antes da operação.
+
+### Cobertura adicionada (ainda aguardando CI)
+
+1. M1/NOP sob quatro concessões CHRONOS exatas e sample do adapter.
+2. Safe horizon anterior à próxima borda, sem consumo de T-state, seguido de retomada.
+3. Rejeição de borda racional fracionária sem mutação.
+4. Segunda concessão bloqueada enquanto existe grant pendente.
+5. Falha de protocolo após avanço torna a bridge terminal e impede replay.
+6. LD A,n com leitura de memória amostrada pelo adapter.
+7. LD (HL),A com commit de efeito exactly-once, incluindo retry idempotente.
+8. WAIT externo assertado em T2 e liberado em Tw, preservando a mesma identidade.
+9. Owner/generation incompatíveis são rejeitados.
+10. Reutilização de grant consumido é rejeitada.
+
+### Limites explícitos
+
+- O clock usado nos testes é sintético (1 T-state por 3 ticks comuns); não representa uma declaração de clock físico SMS.
+- A bridge inicial só aceita bordas inteiras em `MachineTime`; bordas fracionárias retornam erro explícito.
+- A API atual recebe apenas safe horizon; ainda não despacha deadlines, resolve fronteiras externas/causais nem implementa agenda.
+- Não há mapa SMS, RAM/cartucho real, I/O, VDP, PSG, IRQ/NMI ou snapshot composto.
+- O host não recebe autoridade sobre o relógio; esta crate é backend Rust.
+- Os testes escritos não são PASS até a CI executar no SHA final.
+
+**Estado:** INT-001A interface inicial implementada; INT-001B M1/NOP e parte de INT-001C read/write implementados em código, aguardando fmt/Clippy/testes Linux e Windows. INT-001D WAIT tem cobertura inicial sintética. Nenhum gate F2 ou compatibilidade SMS é declarado concluído.
