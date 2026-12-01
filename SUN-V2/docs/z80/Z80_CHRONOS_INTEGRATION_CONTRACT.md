@@ -259,7 +259,7 @@ O merge não valida a integração SMS completa, snapshot composto, hardware, jo
 
 ## 13. Handshake de obrigação exatamente na próxima borda Z80
 
-**Status:** fatia de integração em revisão na branch `feat/z80-chronos-endpoint-handshake-20261201`; ainda não merged nem validada pelo CI desta PR.
+**Status:** PR #1406 OPEN, ainda não merged. Rustfmt, Clippy, testes do workspace, Release build Windows x64, isolamento V1, tooling PowerShell e higiene documental = PASS no SHA de código/testes `f19ab1a60908dfac0ffe5579f2e33bab18052e97`, CI run #46632368714. R2, R3 e workflow validation ficaram SKIPPED e não contam como PASS.
 
 O modelo independente de handshake (PR #1404) separa duas condições que não podem ser colapsadas:
 
