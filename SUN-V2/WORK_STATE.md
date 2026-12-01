@@ -461,3 +461,20 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Revisão:** diff combinado contém somente bridge, contrato e este WORK_STATE; nenhuma dependência V1, alteração de R1/R2 ou implementação de agenda/dispatcher. Testes locais: NOT RUN.
 - **Estado:** CI aplicável PASS no SHA exato; merge ainda depende de revisar observações de contrato, promover a PR para ready e conferir novamente base/HEAD/checks antes da integração.
 - **Próxima ação:** revisão final e integração controlada da #1414; depois, planejar o próximo slice do Z80/CHRONOS a partir das dependências explícitas, sem assumir que a #1407 está automaticamente pronta.
+
+
+---
+
+## Retificação — integração do handshake de endpoint Z80/CHRONOS (2026-12-01)
+
+- **PR #1414:** https://github.com/leonardo201800478/SUN/pull/1414 — MERGED por squash.
+- **Merge SHA:** `74343b55658f05a60233730fa1d8ff1a5dcb0baf`.
+- **Baseline:** `c40d47d36fea8e1f014d8d9c0e7442110e6e7288` (main pós-OBS-01).
+- **HEAD validado:** `8047e775b5122055c15998ed8f1bb7418e04005c`.
+- **CI Windows x64:** run #46713207660 SUCCESS no HEAD exato. PASS: fmt, Clippy, testes workspace, Release build, isolamento V1, PowerShell tooling, change classification, docs hygiene e quality/unit regression. SKIPPED: R2, R3 e workflow validation.
+- **Testes locais:** NOT RUN. Não houve execução em Windows local; CI Windows x64 é a evidência de validação executável para esta fatia.
+- **Implementação:** `grant_next_tstate_with_constraints(AdvanceConstraints)` preserva o endpoint T-state quando deadline/fronteira externa/limite causal coincide com a borda; não concede grant nem admite transação antes da resolução; chamadas repetidas não avançam tempo; após resolução, libera a mesma borda. Fronteiras anteriores param sem consumir ciclo CPU. A API anterior segue como wrapper.
+- **Limites:** não cria agenda/dispatcher/lifecycle de deadlines, watermark/admission, snapshot composto, IRQ/NMI, I/O ou máquina SMS integrada. F2-SMS-001 permanece BLOCKED/NOT RUN.
+- **PR #1406:** fechada como superseded pela #1414; histórico e CI preservados.
+- **PR #1407:** continua draft e requer refresh/revisão independente. Sua branch diverge da main pós-merge e inclui mudanças no mesmo bridge; não integrar sem reconciliar os arquivos compartilhados e revalidar no novo SHA.
+- **Próxima ação única:** auditar a implementação owner-managed de deadlines da #1407, separando o módulo novo de alterações concorrentes na bridge/contratos, e preparar refresh em branch baseada neste merge SHA. Não assumir que a validação antiga da #1407 permanece aplicável.
