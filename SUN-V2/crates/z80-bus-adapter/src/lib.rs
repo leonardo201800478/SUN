@@ -1,0 +1,432 @@
+#![forbid(unsafe_code)]
+
+//! Transaction bridge between Z80 cycle intents and the bus-core ledger.
+//!
+//! This crate owns pending transaction ledgers only. It has no address map,
+//! devices, clock, scheduler, or CHRONOS advancement API.
+
+use sun_bus_core::{
+    BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitReceipt,
+    PendingBusTransaction, TransactionDescriptor, TransactionError, TransactionKey,
+    WaitBoundary, WaitObservation, WaitSource,
+};
+use sun_z80_core::Z80Action;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterError {
+    NoBusTransaction,
+    PendingTransactionActive,
+    NoPendingTransaction,
+    StaleKey,
+    WrongOperation,
+    Ledger(TransactionError),
+    SnapshotIncompatible,
+}
+
+impl From<TransactionError> for AdapterError {
+    fn from(value: TransactionError) -> Self {
+        Self::Ledger(value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80BusAdapterSnapshot {
+    pub owner: u64,
+    pub generation: u64,
+    pub pending_key: Option<TransactionKey>,
+    pub pending_operation: Option<BusOperation>,
+    pub pending_address: Option<u16>,
+    pub pending_write_data: Option<u8>,
+    pub pending: Option<BusTransactionSnapshot>,
+}
+
+/// Owns one in-flight Z80 bus transaction and delegates temporal authority to
+/// the caller/CHRONOS. Repeated T-state actions for the same operation reuse
+/// the same ledger and transaction identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Z80BusAdapter {
+    owner: u64,
+    generation: u64,
+    pending_key: Option<TransactionKey>,
+    pending_operation: Option<BusOperation>,
+    pending_address: Option<u16>,
+    pending_write_data: Option<u8>,
+    pending: Option<PendingBusTransaction>,
+}
+
+impl Z80BusAdapter {
+    pub const fn new(owner: u64, generation: u64) -> Self {
+        Self {
+            owner,
+            generation,
+            pending_key: None,
+            pending_operation: None,
+            pending_address: None,
+            pending_write_data: None,
+            pending: None,
+        }
+    }
+
+    /// Admit the bus operation represented by a current CPU action. Repeated
+    /// actions in the same M-cycle are idempotent; a different operation is
+    /// rejected until the current ledger is completed or cancelled.
+    pub fn admit_action(&mut self, action: Z80Action) -> Result<TransactionKey, AdapterError> {
+        let (transaction_id, operation, address, write_data) = match action {
+            Z80Action::M1(pins) => (
+                pins.transaction_id,
+                BusOperation::OpcodeFetch,
+                pins.address,
+                None,
+            ),
+            Z80Action::MemoryRead(pins) => (
+                pins.transaction_id,
+                BusOperation::MemoryRead,
+                pins.address,
+                None,
+            ),
+            Z80Action::MemoryWrite(pins) => (
+                pins.transaction_id,
+                BusOperation::MemoryWrite,
+                pins.address,
+                Some(pins.data),
+            ),
+            Z80Action::InstructionBoundary { .. } => {
+                return Err(AdapterError::NoBusTransaction);
+            }
+        };
+        let key = TransactionKey {
+            owner: self.owner,
+            id: transaction_id,
+            generation: self.generation,
+        };
+
+        if self.pending.is_some() {
+            if self.pending_key == Some(key)
+                && self.pending_operation == Some(operation)
+                && self.pending_address == Some(address)
+                && self.pending_write_data == write_data
+            {
+                return Ok(key);
+            }
+            return Err(AdapterError::PendingTransactionActive);
+        }
+
+        let descriptor = match operation {
+            BusOperation::OpcodeFetch => TransactionDescriptor::opcode_fetch(key, address),
+            BusOperation::MemoryRead => TransactionDescriptor::memory_read(key, address),
+            BusOperation::MemoryWrite => {
+                TransactionDescriptor::memory_write(key, address, write_data.ok_or(
+                    AdapterError::WrongOperation,
+                )?)
+            }
+            _ => return Err(AdapterError::WrongOperation),
+        }
+        .map_err(AdapterError::Ledger)?;
+
+        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
+        pending.begin().map_err(AdapterError::Ledger)?;
+
+        self.pending_key = Some(key);
+        self.pending_operation = Some(operation);
+        self.pending_address = Some(address);
+        self.pending_write_data = write_data;
+        self.pending = Some(pending);
+        Ok(key)
+    }
+
+    pub const fn pending_key(&self) -> Option<TransactionKey> {
+        self.pending_key
+    }
+
+    pub const fn has_pending_transaction(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    pub fn record_wait_sample(
+        &mut self,
+        key: TransactionKey,
+        sample_id: u32,
+        source: WaitSource,
+        boundary: WaitBoundary,
+        asserted: bool,
+    ) -> Result<WaitObservation, AdapterError> {
+        self.validate_pending_key(key)?;
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .record_wait_sample(key, sample_id, source, boundary, asserted)
+            .map_err(AdapterError::Ledger)
+    }
+
+    /// Automatic TW is tracked separately from externally sampled WAIT.
+    pub fn record_automatic_tw(
+        &mut self,
+        key: TransactionKey,
+        tw_index: u8,
+    ) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .record_automatic_tw(key, tw_index)
+            .map_err(AdapterError::Ledger)
+    }
+
+    pub fn sample_read(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        value: u64,
+    ) -> Result<BusSample, AdapterError> {
+        self.validate_pending_key(key)?;
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead)
+        ) {
+            return Err(AdapterError::WrongOperation);
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .sample(key, marker_id, boundary, value)
+            .map_err(AdapterError::Ledger)
+    }
+
+    /// Apply a device effect at the declared commit edge. The closure must be
+    /// atomic on error. The receipt can be consumed by the CPU only after this
+    /// method returns successfully.
+    pub fn commit_write<E, F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        F: FnOnce() -> Result<(), E>,
+    {
+        if self.pending_key != Some(key) {
+            return Err(CommitError::Transaction(TransactionError::StaleTransaction));
+        }
+        if self.pending_operation != Some(BusOperation::MemoryWrite) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+        let Some(pending) = self.pending.as_mut() else {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        };
+        pending.commit_with(key, marker_id, boundary, effect_id, apply_effect)
+    }
+
+    /// Complete the transaction after the CPU has consumed its sample/receipt.
+    pub fn complete(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .complete()
+            .map_err(AdapterError::Ledger)?;
+        self.clear_pending();
+        Ok(())
+    }
+
+    pub fn cancel(&mut self, key: TransactionKey) -> Result<(), AdapterError> {
+        self.validate_pending_key(key)?;
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .cancel()
+            .map_err(AdapterError::Ledger)?;
+        self.clear_pending();
+        Ok(())
+    }
+
+    pub const fn snapshot(&self) -> Z80BusAdapterSnapshot {
+        Z80BusAdapterSnapshot {
+            owner: self.owner,
+            generation: self.generation,
+            pending_key: self.pending_key,
+            pending_operation: self.pending_operation,
+            pending_address: self.pending_address,
+            pending_write_data: self.pending_write_data,
+            pending: match self.pending {
+                Some(pending) => Some(pending.snapshot()),
+                None => None,
+            },
+        }
+    }
+
+    pub fn restore(snapshot: Z80BusAdapterSnapshot) -> Result<Self, AdapterError> {
+        let has_pending = snapshot.pending.is_some();
+        if has_pending
+            != (snapshot.pending_key.is_some()
+                && snapshot.pending_operation.is_some()
+                && snapshot.pending_address.is_some())
+            || (!has_pending && snapshot.pending_write_data.is_some())
+        {
+            return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        if let Some(key) = snapshot.pending_key {
+            if key.owner != snapshot.owner || key.generation != snapshot.generation {
+                return Err(AdapterError::SnapshotIncompatible);
+            }
+        }
+        if snapshot.pending_operation == Some(BusOperation::MemoryWrite)
+            != snapshot.pending_write_data.is_some()
+        {
+            return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        let pending = match snapshot.pending {
+            Some(pending) => Some(
+                PendingBusTransaction::restore(pending).map_err(AdapterError::Ledger)?,
+            ),
+            None => None,
+        };
+
+        Ok(Self {
+            owner: snapshot.owner,
+            generation: snapshot.generation,
+            pending_key: snapshot.pending_key,
+            pending_operation: snapshot.pending_operation,
+            pending_address: snapshot.pending_address,
+            pending_write_data: snapshot.pending_write_data,
+            pending,
+        })
+    }
+
+    fn validate_pending_key(&self, key: TransactionKey) -> Result<(), AdapterError> {
+        if self.pending_key != Some(key) {
+            return Err(AdapterError::StaleKey);
+        }
+        if self.pending.is_none() {
+            return Err(AdapterError::NoPendingTransaction);
+        }
+        Ok(())
+    }
+
+    fn clear_pending(&mut self) {
+        self.pending_key = None;
+        self.pending_operation = None;
+        self.pending_address = None;
+        self.pending_write_data = None;
+        self.pending = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AdapterError, Z80BusAdapter};
+    use std::cell::Cell;
+    use sun_bus_core::{BusBoundary, TransactionKey, WaitBoundary, WaitSource};
+    use sun_z80_core::{MemoryWritePhase, Z80, Z80Action, Z80Registers};
+
+    #[test]
+    fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
+        let mut cpu = Z80::new(Z80Registers::default());
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        let mut adapter = Z80BusAdapter::new(0, 0);
+
+        let key = adapter.admit_action(action).unwrap();
+        assert_eq!(adapter.admit_action(action), Ok(key));
+        let wait = adapter
+            .record_wait_sample(
+                key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(wait.key(), key);
+        let sample = adapter
+            .sample_read(key, 0, BusBoundary::M1OpcodeT3, 0x00)
+            .unwrap();
+        assert_eq!(sample.key(), key);
+        assert_eq!(sample.value(), 0x00);
+        adapter.complete(key).unwrap();
+        assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn write_commit_receipt_survives_adapter_restore_without_reapplying_effect() {
+        let action = Z80Action::MemoryWrite(sun_z80_core::MemoryWritePins {
+            transaction_id: 4,
+            phase: MemoryWritePhase::T3,
+            address: 0xC123,
+            data: 0xA5,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            wr_n: false,
+            rfsh_n: true,
+            wait_sample: false,
+            commit_boundary: true,
+        });
+        let mut adapter = Z80BusAdapter::new(0x51, 7);
+        let key = adapter.admit_action(action).unwrap();
+        let effects = Cell::new(0_u8);
+
+        let receipt = adapter
+            .commit_write(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                0xC123_A500,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        let snapshot = adapter.snapshot();
+        let mut restored = Z80BusAdapter::restore(snapshot).unwrap();
+        let retry = restored
+            .commit_write(
+                key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                0xC123_A500,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+
+        assert_eq!(receipt, retry);
+        assert_eq!(effects.get(), 1);
+        restored.complete(key).unwrap();
+    }
+
+    #[test]
+    fn stale_generation_is_rejected_and_pending_snapshot_is_restorable() {
+        let mut cpu = Z80::new(Z80Registers::default());
+        cpu.begin_instruction().unwrap();
+        let action = cpu.next_action().unwrap();
+        let mut adapter = Z80BusAdapter::new(9, 3);
+        let key = adapter.admit_action(action).unwrap();
+        let snapshot = adapter.snapshot();
+        let restored = Z80BusAdapter::restore(snapshot).unwrap();
+        assert_eq!(restored.pending_key(), Some(key));
+
+        let stale = TransactionKey {
+            owner: key.owner,
+            id: key.id,
+            generation: key.generation + 1,
+        };
+        assert_eq!(
+            adapter.record_wait_sample(
+                stale,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            ),
+            Err(AdapterError::StaleKey)
+        );
+    }
+}
