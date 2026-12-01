@@ -1,7 +1,8 @@
 # Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
 
 **Escopo:** SUN V2, Sega Master System primeiro.  
-**Status:** catálogo incorporado; execução e integração automatizada ainda NÃO RUN.  
+**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.  
+**Política de uso:** SingleStepTests é a única suíte autorizada durante a reconstrução do Z80. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
 ## 1. Interpretação da evidência
@@ -59,7 +60,24 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 - Não adicionar ROMs de terceiros ao Git só porque estão publicamente disponíveis para download.
 - Uma licença permissiva ou GPL precisa ser verificada para o arquivo binário específico, incluindo fonte correspondente, avisos e obrigações aplicáveis. A ausência de licença explícita significa **sem permissão presumida**.
 
-## 4. Plano de execução por pré-requisito
+## 4. Política de fases: reconstrução versus aceitação
+
+### Durante a reconstrução do Z80
+
+- **SingleStepTests:** autorizado para uso incremental durante a reconstrução. Cada caso deve ser selecionado conforme a semântica já implementada e comparar estado inicial, operação, estado final, registradores, flags e memória, quando aplicável. Registrar a origem e versão exata do corpus, o caso executado e a divergência observada.
+- Nenhuma das ROMs de diagnóstico listadas neste catálogo deve ser usada como critério geral de conclusão durante a reconstrução do Z80. A exceção explícita é SingleStepTests.
+- SingleStepTests não substitui o modelo de referência independente exigido pela arquitetura nem autoriza antecipar os gates R1–R5.
+
+### Após conclusão dos subsistemas
+
+Os demais recursos deste catálogo constituem uma bateria de aceitação e regressão funcional. Devem ser executados somente depois que o subsistema correspondente estiver concluído e integrado. O objetivo é detectar e localizar classes de falha sem depender de gameplay prolongado; não se presume que todo programa apresente uma descrição precisa da instrução defeituosa. A saída bruta, o teste/subteste, o estado e o ponto da falha devem ser preservados para reduzir o caso e identificar a causa.
+
+**Z80:** ZEXDOC primeiro; ZEXALL depois, em grupos identificados e com cobertura declarada.  
+**VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.  
+**PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.  
+**Sistema/input/vídeo:** SMS Test Suite após os recursos correspondentes estarem implementados.
+
+## 5. Plano de execução por pré-requisito
 
 | Etapa | Diagnóstico | Pré-requisito | Estado inicial |
 |---|---|---|---|
@@ -73,7 +91,7 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 **Não executar a ROM completa ZEXALL como primeiro passo.** Começar por ZEXDOC e grupos que correspondam à semântica já implementada. Não declarar uma suite completa PASS se grupos foram omitidos; registrar subconjunto, grupos executados e cobertura restante.
 
-## 5. Regras de execução e interpretação
+## 6. Regras de execução e interpretação
 
 Cada execução deve registrar:
 
@@ -97,7 +115,7 @@ Para testes visuais/sonoros, não depender apenas de screenshot ou audição sub
 - Divergência de um teste exige reduzir o caso, auditar a expectativa, identificar o limite observável e buscar fonte independente antes de alterar produção.
 - Nenhum resultado destes diagnósticos conclui F2 isoladamente. F2 exige máquina SMS vertical CPU + barramento/memória/cartucho + VDP + PSG + CHRONOS integrados.
 
-## 6. Fontes
+## 7. Fontes
 
 - ZEXALL-SMS: https://github.com/maxim-zhao/zexall-sms
 - SMSVDPTest: https://github.com/FluBBaOfWard/SmsVdpTest
