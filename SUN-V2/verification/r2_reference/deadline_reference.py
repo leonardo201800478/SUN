@@ -217,6 +217,60 @@ def _validate_reference_state(state: object) -> str | None:
         return "reference state has an invalid type"
     if not isinstance(state.profile, str) or not state.profile.strip():
         return "reference profile must be non-empty"
+    if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
+        return "profile revision must be non-empty"
+    if not isinstance(state.phase_relations, tuple) or any(
+        not isinstance(item, PhaseRelation) for item in state.phase_relations
+    ):
+        return "phase relation registry is invalid"
+    relation_ids = [item.relation_id for item in state.phase_relations]
+    if any(not isinstance(item, str) or not item.strip() for item in relation_ids):
+        return "phase relation identity is invalid"
+    if len(relation_ids) != len(set(relation_ids)):
+        return "duplicate phase relation identity"
+    for relation in state.phase_relations:
+        if (
+            relation.profile != state.profile
+            or relation.profile_revision != state.profile_revision
+            or not isinstance(relation.scopes, frozenset) or not relation.scopes
+            or not isinstance(relation.phases, frozenset) or not relation.phases
+            or not isinstance(relation.precedes, frozenset)
+        ):
+            return "phase relation descriptor is invalid for this profile revision"
+        for edge in relation.precedes:
+            if (
+                not isinstance(edge, tuple) or len(edge) != 2
+                or any(not isinstance(value, int) or isinstance(value, bool) for value in edge)
+                or edge[0] not in relation.phases or edge[1] not in relation.phases
+                or edge[0] == edge[1] or (edge[1], edge[0]) in relation.precedes
+            ):
+                return "phase relation is not irreflexive/asymmetric or has an invalid edge"
+        for left, middle in relation.precedes:
+            for start, right in relation.precedes:
+                if middle == start and (left, right) not in relation.precedes:
+                    return "phase relation is not transitive"
+    if not isinstance(state.phase_evidence_bindings, tuple) or any(
+        not isinstance(item, PhaseEvidenceBinding)
+        for item in state.phase_evidence_bindings
+    ):
+        return "phase evidence registry is invalid"
+    evidence_ids = [item.evidence_id for item in state.phase_evidence_bindings]
+    if any(not isinstance(item, str) or not item.strip() for item in evidence_ids):
+        return "phase evidence identity is invalid"
+    if len(evidence_ids) != len(set(evidence_ids)):
+        return "duplicate phase evidence identity"
+    relation_by_id = {item.relation_id: item for item in state.phase_relations}
+    for binding in state.phase_evidence_bindings:
+        relation = relation_by_id.get(binding.relation_id)
+        if (
+            relation is None or binding.profile != state.profile
+            or binding.profile_revision != state.profile_revision
+            or not isinstance(binding.scopes, frozenset) or not binding.scopes
+            or not binding.scopes.issubset(relation.scopes)
+            or not isinstance(binding.source, str) or not binding.source.strip()
+            or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
+        ):
+            return "phase evidence binding is unregistered or incompatible"
     if (not isinstance(state.domains, tuple)
         or not isinstance(state.expected_participants, frozenset)
         or not isinstance(state.input_participants, tuple)):
@@ -343,6 +397,10 @@ def _validate_book(book: object) -> str | None:
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
             or ((item.phase_order is None) != (item.phase_evidence is None))
+            or ((item.phase_relation_id is None) != (item.phase_order is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str) or not item.phase_relation_id.strip()
+            ))
             or not isinstance(item.microstep, int) or isinstance(item.microstep, bool)
             or item.microstep < 0 or not isinstance(item.status, DeadlineStatus)):
             return "deadline entry is structurally invalid"
@@ -389,7 +447,11 @@ def _validate_book(book: object) -> str | None:
             or (item.phase_evidence is not None and (
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
-            or ((item.phase_order is None) != (item.phase_evidence is None))):
+            or ((item.phase_order is None) != (item.phase_evidence is None))
+            or ((item.phase_relation_id is None) != (item.phase_order is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str) or not item.phase_relation_id.strip()
+            ))):
             return "pending cancellation entry is structurally invalid"
         key = (item.identity, item.generation)
         if key in pending_keys:
@@ -414,7 +476,7 @@ def _validate_book(book: object) -> str | None:
 
 
 def _validate_book_state(
-    book: object,
+    book: object, state: ReferenceState | None = None,
 ) -> tuple[DeadlineCode, str] | None:
     """Validate book structure and the temporal order of pending cancellations."""
     structural_error = _validate_book(book)
@@ -470,17 +532,21 @@ def _validate_book_state(
                     DeadlineCode.LATE_INPUT,
                     "pending cancellation at D cannot suppress after W closed D",
                 )
-            precedes = _cancellation_precedes_deadline(request, deadline)
+            precedes, phase_error, phase_detail = _cancellation_precedes_deadline(
+                request, deadline, state
+            )
+            if phase_error is DeadlineCode.INVALID_INPUT:
+                return phase_error, phase_detail
             if precedes is True:
                 continue
             if precedes is False:
                 return (
                     DeadlineCode.LATE_INPUT,
-                    "pending cancellation microstep/phase follows the deadline claim",
+                    "pending cancellation follows the deadline claim in the profile relation",
                 )
             return (
                 DeadlineCode.INDETERMINATE,
-                "pending cancellation at D has no explicit causal-order relation",
+                phase_detail or "pending cancellation at D has no comparable profile relation",
             )
         return (
             DeadlineCode.LATE_INPUT,
