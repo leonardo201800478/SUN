@@ -282,3 +282,10 @@ As instruções históricas que dizem "não iniciar produção antes de R5" deve
 - Main no fechamento desta consolidação: `d5eef73673c9698b8f1817abd89e1fc987068cd4`.
 - CI #46561137759 no merge #1368: SUCCESS nos jobs aplicáveis. SKIPPED permanecem explicitamente fora de PASS.
 - Estado final do inventário: zero PRs abertas; branches preservadas; nenhum force push ou commit direto em main.
+
+
+## Atualização de implementação CHRONOS — fundação do coordenador
+
+O crate `sun-chronos-coordinator` foi adicionado ao workspace V2 para concentrar a política de seleção de limite de avanço e validação dos resultados dos participantes. A camada depende de `sun-chronos-time`; todos os limites recebidos já devem estar convertidos para a linha temporal comum do perfil.
+
+Esta fundação não seleciona estrutura física de agenda, não despacha eventos, não resolve empates físicos, não executa dispositivos e não fornece snapshot integral. Esses itens continuam sujeitos aos contratos R1, comparação independente R2 e benchmark antes de congelamento. Não contar esta fatia como máquina SMS integrada ou Gate F2.

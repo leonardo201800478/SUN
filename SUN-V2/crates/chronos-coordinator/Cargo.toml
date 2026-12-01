@@ -1,0 +1,13 @@
+[package]
+name = "sun-chronos-coordinator"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+sun-chronos-time = { path = "../chronos-time" }
+
+[lib]
+name = "sun_chronos_coordinator"
+path = "src/lib.rs"
