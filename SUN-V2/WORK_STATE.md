@@ -220,3 +220,39 @@ Não fazer / fora de escopo:
 | 2026-12-01 | `TIME-BENCH-001` — benchmark Rust de aritmética temporal e agendas | `PARTIAL`; três processos Linux/Windows, 43/43 digests idênticos; sem decisão arquitetural; capacidade/OOM não modelados | PR #1389; HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 SUCCESS; benchmark #46582515139 SUCCESS; relatório `TIME_BENCH_001_RESULTS_2026-12-01.md` | Fechar TIME-REP-002; definir política de capacidade/OOM antes de congelar tipos ou agenda |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
+
+
+---
+
+## Addendum de continuidade — política Windows x64 e avaliação JIT (2026-12-01)
+
+**Branch:** `governance/windows-x64-only-jit-policy-20261201`  
+**Base main consultada:** `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`  
+**Estado:** documentação e CI em preparação para revisão; nenhuma alteração de runtime.
+
+### Decisões do responsável
+
+- Windows x64/MSVC passa a ser a única plataforma de testes de runtime, regressão, compatibilidade, benchmarks executáveis e aceitação.
+- Testes Linux foram removidos da matriz futura desta CI. Resultados Linux já publicados permanecem apenas como histórico.
+- Jobs Linux puramente auxiliares (classificação de paths, higiene documental e lint estático) não representam validação de runtime.
+- O interpretador Rust otimizado permanece baseline e fallback.
+- JIT somente será adotado conforme `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`: >30% pode justificar esforço moderado; até 10% pode prosseguir se simples/rápido/baixo risco; 10–30% exige decisão de custo-benefício.
+- Adoção por padrão exige equivalência funcional/temporal, fallback, side exits, invalidação, testes diferenciais e ausência de regressão.
+- O protótipo LLVM ORC C++ legado permanece apenas evidência. PR #51 teve falha de configuração CMake em Windows (LLVMConfig.cmake ausente; build/smoke SKIPPED). A PR #71 tem tradutor limitado, mas não há execução Windows aprovada ou benchmark confirmado recuperado nesta auditoria.
+- Não existe ainda workload de máquina SMS integrada apto a demonstrar ganho global do JIT. Nenhum código JIT V2 foi iniciado.
+
+### Arquivos preparados
+
+- `.github/workflows/ci.yml`: removidos jobs de teste Rust/R2/R3 Linux e equivalência corpus Linux/Windows; Windows x64 permanece como matriz de runtime.
+- `SUN-V2/PROJECT_INSTRUCTIONS.md`: política de plataforma e critérios de adoção JIT.
+- `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`: critérios, gates, sequência e estado inicial da avaliação.
+
+### Validação
+
+- `NO CODE CHANGE` em runtime.
+- CI da branch ainda pendente de execução/revisão após abertura da PR.
+- Não declarar aprovação de CI, testes ou desempenho antes de logs vinculados ao SHA desta branch.
+
+### Próxima ação única
+
+Validar a alteração do workflow no Windows x64, revisar dependências e gates condicionais, corrigir qualquer falha de CI e somente então integrar a política. A tarefa técnica do runtime continua `TIME-REP-002`, seguida da ampliação da bridge Z80/CHRONOS. O JIT permanece DEFERRED até existir baseline representativa.
