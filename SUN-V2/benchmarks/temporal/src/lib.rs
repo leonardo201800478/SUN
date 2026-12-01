@@ -318,7 +318,7 @@ pub fn run_workload<A: Agenda>(workload: &Workload) -> WorkloadResult {
     for operation in &workload.operations {
         match operation {
             Operation::Schedule(event) => {
-                digest = mix(digest, u64::from(agenda.schedule(event.clone())));
+                digest = mix(digest, if agenda.schedule(event.clone()) { 1 } else { 0 });
             }
             Operation::Cancel {
                 owner,
@@ -327,7 +327,7 @@ pub fn run_workload<A: Agenda>(workload: &Workload) -> WorkloadResult {
             } => {
                 digest = mix(
                     digest,
-                    u64::from(agenda.cancel(*owner, *id, *generation)),
+                    if agenda.cancel(*owner, *id, *generation) { 1 } else { 0 },
                 );
             }
             Operation::Dispatch(horizon) => {
@@ -551,11 +551,8 @@ mod tests {
 
     #[test]
     fn generation_replacement_and_exact_cancel_are_consistent() {
-        for mut agenda in [
-            Box::new(SortedVecAgenda::default()) as Box<dyn AgendaObject>,
-            Box::new(BinaryHeapAgenda::default()) as Box<dyn AgendaObject>,
-            Box::new(BTreeAgenda::default()) as Box<dyn AgendaObject>,
-        ] {
+        fn check<A: Agenda + Default>() {
+            let mut agenda = A::default();
             assert!(agenda.schedule(Deadline {
                 at: 10,
                 owner: 2,
@@ -581,25 +578,9 @@ mod tests {
             assert!(agenda.cancel(2, 9, 2));
             assert_eq!(agenda.pending_len(), 0);
         }
-    }
 
-    trait AgendaObject {
-        fn schedule(&mut self, event: Deadline) -> bool;
-        fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool;
-        fn pending_len(&self) -> usize;
-    }
-
-    impl<T: Agenda> AgendaObject for T {
-        fn schedule(&mut self, event: Deadline) -> bool {
-            Agenda::schedule(self, event)
-        }
-
-        fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool {
-            Agenda::cancel(self, owner, id, generation)
-        }
-
-        fn pending_len(&self) -> usize {
-            Agenda::pending_len(self)
-        }
+        check::<SortedVecAgenda>();
+        check::<BinaryHeapAgenda>();
+        check::<BTreeAgenda>();
     }
 }
