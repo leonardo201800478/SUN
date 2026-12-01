@@ -7,6 +7,13 @@ name = "sun-bus-core"
 version = "0.1.0"
 
 [[package]]
+name = "sun-chronos-bench"
+version = "0.1.0"
+dependencies = [
+ "sun-chronos-time",
+]
+
+[[package]]
 name = "sun-chronos-coordinator"
 version = "0.1.0"
 dependencies = [
