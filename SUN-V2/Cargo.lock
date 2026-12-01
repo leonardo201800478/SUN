@@ -26,6 +26,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sun-z80-chronos-bridge"
+version = "0.1.0"
+dependencies = [
+ "sun-bus-core",
+ "sun-chronos-coordinator",
+ "sun-chronos-time",
+ "sun-z80-bus-adapter",
+ "sun-z80-core",
+]
+
+[[package]]
 name = "sun-z80-core"
 version = "0.1.0"
 dependencies = [
