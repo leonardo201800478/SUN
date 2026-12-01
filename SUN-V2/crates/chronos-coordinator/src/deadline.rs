@@ -393,7 +393,7 @@ impl DeadlineBook {
             .map_err(|_| DeadlineError::AllocationFailed)?;
 
         // All validation and reservation succeeded; publish both transitions.
-        self.records[old_index].status = DeadlineStatus::Cancelled;
+        self.records[old_index].status = DeadlineStatus::Superseded;
         self.records.push(DeadlineRecord {
             registration: successor,
             status: DeadlineStatus::Scheduled,
