@@ -451,7 +451,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **PR substituída:** #1375 fechada sem merge; comentário registra substituição por #1400.
 - **Conteúdo integrado:** catálogo externo de diagnósticos SMS, proveniência e política de licenças, plano de execução por pré-requisito e política para manter ROMs binárias locais/ignoradas pelo Git. Nenhuma ROM binária foi versionada; nenhuma execução de ROM foi realizada.
 - **Escopo:** documentação e `.gitignore`; sem alteração de runtime, sem mudança em CHRONOS/Z80 e sem aprovação de gate adicional.
-- **Validação local pendente:** executar em hardware Windows representativo `.\\SUN-V2\\benchmarks\\temporal\\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise. Benchmark de runner hospedado não substitui esta medição.
+- **Validação local pendente:** executar em hardware Windows representativo `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise. Benchmark de runner hospedado não substitui esta medição.
 
 **Próxima ação única:** concluir a execução local de `TIME-REP-002 / TIME-BENCH-001`, analisar os três processos e os CSVs/ambiente no ZIP, vincular resultados ao SHA do checkout e então decidir os próximos experimentos candidate-local. Não selecionar largura, agenda, capacidade numérica ou política de OOM antes dessa análise; não alterar runtime CHRONOS.
 
