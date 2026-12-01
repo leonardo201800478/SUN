@@ -25,6 +25,10 @@ name = "sun-chronos-time"
 version = "0.1.0"
 
 [[package]]
+name = "sun-observability"
+version = "0.1.0"
+
+[[package]]
 name = "sun-z80-bus-adapter"
 version = "0.1.0"
 dependencies = [
