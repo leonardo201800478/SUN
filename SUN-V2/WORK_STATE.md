@@ -102,40 +102,44 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 
 ## 4. Resultado de TIME-BENCH-001 e próxima tarefa
 
-**Objetivo:** registrar evidência de desempenho em Rust para a aritmética temporal candidata e para estruturas possíveis de agenda, sem congelar tipos ou estrutura de dados. TIME-BENCH-001 foi medido, mas permanece PARTIAL pela lacuna de capacidade/OOM. TIME-REP-002 permanece IN PROGRESS: ainda faltam limites de sessão e mapeamento de razões por perfil.
+**Estado:** `PARTIAL` — harness e comparação de candidatos executados e reproduzidos em Linux/Windows; sem decisão arquitetural. `TIME-REP-002` permanece `IN PROGRESS` porque ainda faltam limites máximos de sessão e razões de clock fundamentadas por perfil.
 
-### Evidência já publicada
+### Evidência publicada
 
 - PR #1382: oráculo bounded para conversão, chunk invariance, snapshot/restore e bordas racionais; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`.
-- PR #1387: nove vetores de fronteira gerados pelo R2 Fraction model, incluindo u128::MAX, overflow, razão u64 máxima e bordas fracionárias próximas de MachineTime::MAX; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`.
-- CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 testes R2 em Linux e Windows, mutation PASS; Rust fmt, Clippy, testes e release build em Linux/Windows PASS; tooling e isolamento V1 PASS.
-- R3 e workflow lint ficaram SKIPPED e não são contabilizados como PASS.
-- PR #1389 executou o harness em release com Rust/Cargo 1.99.1, três aquecimentos, 101 amostras por processo e três processos independentes em cada OS. CPU reportada em ambos: AMD EPYC 9V45 96-Core Processor.
-- CI #46582515168 SUCCESS no HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`: Rust quality/unit regression, fmt/Clippy/testes/build Linux e Windows, PowerShell, workflow validation, docs hygiene e isolamento V1 PASS; R2/R3 condicionais SKIPPED.
-- Workflow #46582515139 SUCCESS: Linux artifact SHA-256 `cd8540c079d79e4b84091253b7c42d941d8b43ffe1a4af7568518365631f4a84`; Windows artifact SHA-256 `283e6746c9d59848e12ee89e128680e7b021fc5aab78999b2e088e3ceb6c990d`. Os 43 digests foram estáveis nos três processos e idênticos entre Linux/Windows.
-- Relatório: `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Nenhum candidato foi selecionado; a política de capacidade/OOM permanece fora do modelo.
+- PR #1387: nove vetores de fronteira gerados pelo R2 Fraction model; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; 261/261 testes R2 Linux/Windows e mutation PASS.
+- PR #1389: harness descartável em `SUN-V2/benchmarks/temporal`; HEAD medido `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; Rust/Cargo 1.99.1; três aquecimentos e 101 amostras por processo; três processos independentes por OS.
+- CPU reportada nos runners Linux/Windows: AMD EPYC 9V45 96-Core Processor.
+- CI principal #46582515168 SUCCESS: fmt, Clippy, testes e release Linux/Windows; PowerShell, workflow validation, docs hygiene e isolamento V1 PASS. Jobs R2/R3 condicionais ficaram SKIPPED.
+- Benchmark #46582515139 SUCCESS em Linux/Windows. Artifacts SHA-256 e análise completa estão em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`.
+- Os 43 digests foram estáveis nos três processos e idênticos entre Linux/Windows. Isso prova somente a equivalência observável dos workloads testados.
 
-### Plano do benchmark
+### Resultados e interpretação
 
-1. Criar harness Rust reprodutível sem dependência nova, executado em release e vinculado a SHA, toolchain, SO e ambiente.
-2. Medir preview/advance, conversão exata, edge_time_after, comparação RationalInstant e snapshot/restore para razões integrais, fracionárias e limites u64; usar coordenadas comuns e próximas de u128::MAX.
-3. Coletar p50/p95/p99, throughput, custo por operação, alocações e memória; não usar benchmark headless como evidência de frame pacing.
-4. Comparar candidatos de agenda com semântica idêntica: vetor ordenado, heap com cancelamento por geração e BTreeMap; workloads esparsos/densos, simultaneidade, cancelamento/substituição, despacho e snapshot.
-5. Manter identidade/generation, cancelamento, ordem parcial e eventos simultâneos idênticos entre candidatos. Nenhum candidato pode descartar evento obsoleto silenciosamente.
-6. Executar Linux e Windows com workload/seed/configuração fixos; registrar runner, CPU, rustc, SHA, p50/p95/p99 e pior caso.
-7. Não selecionar nem congelar representação/agenda só com microbench; confrontar limites de sessão e requisitos de máquina.
+- Não há vencedor universal: BinaryHeap favorece burst/replacement; BTreeMap favorece dense ties; SortedVec favorece snapshot-heavy e near-u128-limit, além de sparse no Windows.
+- SortedVec apresentou menor volume de alocações e menor pico de bytes vivos em todos os workloads medidos.
+- BinaryHeap retém entradas obsoletas sob cancelamento lazy; pico de 316 no workload replacement-heavy.
+- O custo de `edge_time_after` para a razão sintética `u64::MAX/(u64::MAX-1)` foi um outlier consistente (p50 mediano 41.68 ns Linux, 45.90 ns Windows). Causa interna `UNKNOWN`; não otimizar sem profiling e benchmark A/B.
+- Operações temporais medidas não fizeram alocações.
+- Nenhuma estrutura foi escolhida ou promovida a produção.
 
-### Critérios de saída
+### Lacunas que mantêm TIME-BENCH-001 em PARTIAL
 
-- benchmark reproduzível e comparável entre candidatos;
-- custo de conversão/edge/snapshot quantificado nos perfis e limites aplicáveis;
-- estruturas de agenda comparadas sob os mesmos eventos e semântica;
-- overflow e capacidade explícitos, sem wrap, saturação ou descarte silencioso;
-- decisão documentada em ADR somente depois de evidência e revisão adversarial.
+1. Não foi definido limite lógico máximo da agenda nem política de capacidade/OOM.
+2. Não foi modelada falha de alocação, reserva antecipada, limite de crescimento ou política de compactação de entradas obsoletas.
+3. A estimativa de nós BTreeMap é aproximada; não equivale a medição exata de memória interna.
+4. Workloads são sintéticos e não representam distribuição medida de eventos de jogos SMS.
+5. Microbench não demonstra frame pacing, 60 FPS, input-to-photon ou compatibilidade de ROM.
 
-### Próxima integração após TIME-BENCH-001
+### Próxima tarefa: TIME-REP-002
 
-Fechar TIME-REP-002 com limites de sessão e razões de perfil fundamentadas; delimitar a política de capacidade/OOM antes de considerar TIME-BENCH-001 fechado. Em seguida, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e primeira fatia vertical SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
+1. Fundamentar clocks/razões por perfil SMS com fontes primárias; emuladores servem apenas para comparação, não como prova isolada.
+2. Definir horizonte máximo de sessão e provar que a representação exata cobre o intervalo sem wrap, saturação ou perda de fase.
+3. Validar conversão, bordas, snapshot/restore e overflow nos limites derivados do perfil e da sessão.
+4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
+5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
+
+Depois de fechar TIME-REP-002, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e integração incremental à máquina SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
 
 ---
 
