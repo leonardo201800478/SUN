@@ -13,6 +13,7 @@
 | Pixel clock is VDP clock / 2; nominal pixel:CPU ratio is 3:2. | FACT as documented relationship; profile application remains conditional | R0 clock-domain evidence. |
 | PSG input clock follows the Z80 clock; Japanese SMS YM2413 input is documented at the Z80 nominal clock. | FACT within the cited profile/source scope | Does not establish YM2413 presence in every SMS profile. |
 | PAL CPU frequency candidates 3.546893 MHz and 3.546895 MHz. | OBSERVATION / SOURCE DISCREPANCY | Preserve both candidates; do not silently select one. PAL VDP ratio and phase still require profile-level evidence. |
+| PAL service-reference VDP/CPU candidate ratio 10,640,684 / 3,546,893 = 3.000001409684476… | FACT (arithmetic over documented candidate values); profile application remains conditional | Preserve separately from the MAME 3:1 model; this is a candidate ratio, not a board-wide physical assertion. |
 | PAL-M physical oscillator/phase. | UNKNOWN | MAME model values are comparison evidence only, not hardware proof. |
 | VDP/CPU reset phase and phase alignment to any proposed integer sub-tick grid. | UNKNOWN | No phase is inferred from nominal frequencies. |
 
@@ -65,24 +66,40 @@ Current implementation facts:
 For a domain with ratio 3/1 and initial phase zero:
 
 \[
-H_{128} = \left\lfloor\frac{2^{128}-1}{3}\right\rfloor
+H_{128,3:1} = \left\lfloor\frac{2^{128}-1}{3}\right\rfloor
 = 113427455640312821154458202477256070485
 \]
 
-At \\(H_{128}\\) common ticks, the domain has exactly \\(3H_{128}=u128::MAX\\) local cycles. The next common tick would require adding three more local cycles and must return `ArithmeticOverflow`. The state must remain unchanged.
+At \\(H_{128,3:1}\\) common ticks, the domain has exactly \\(3H_{128,3:1}=u128::MAX\\) local cycles. The next common tick must return `ArithmeticOverflow` without changing state.
 
-The new boundary test in `sun-chronos-time` checks all of the following:
+The PAL service-reference values recorded by R0 yield a separate candidate ratio:
 
-1. Advancing a 3/1 domain to \\(H_{128}\\) succeeds and returns exactly `u128::MAX` cycles.
-2. Snapshot/restore preserves that exact terminal state.
-3. Advancing one more common tick returns `ArithmeticOverflow` and leaves the snapshot unchanged.
-4. The \\(u128::MAX\\)-th future 3/1 edge maps exactly to \\(H_{128}\\), with zero fractional remainder.
+\[
+r_{PAL} = \frac{10{,}640{,}684}{3{,}546{,}893}
+= 3.000001409684476\ldots
+\]
 
-**Conditional profile bound:** if the selected SMS common coordinate is one Z80 T-state and no supported domain has a numerator greater than 3, \\(H_{128}\\) is a conservative common-time horizon. The 3/1 VDP candidate is the limiting domain; 3/2 and 1/1 have no smaller conversion horizon. This does not prove that the profile ratio is exactly 3/1 or that PAL/PAL-M use the same profile.
+For a positive reduced ratio \\(n/d\\), zero initial phase, and a u128 local-cycle counter, the largest integer common-time coordinate whose converted cycle count is still representable is:
 
-At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128}\\) corresponds to approximately \(1.004 \times 10^{24}\) years. At the PAL candidates 3.546893/3.546895 MHz, it is approximately \(1.013 \times 10^{24}\) years. These are arithmetic scale illustrations, not physical lifetime requirements.
+\[
+H(n,d) = \left\lfloor\frac{(u128::MAX+1)d-1}{n}\right\rfloor
+\]
 
-For comparison, a u64 common coordinate under the same 3/1 bound would support \\(\lfloor(u64::MAX)/3\rfloor\\) T-states, approximately 54.4 thousand years at the nominal NTSC rate. That is already far beyond any plausible emulator session, so range alone does not justify u128 over u64. The u64-vs-u128 performance and storage trade-off still needs an A/B benchmark.
+The expression is evaluated without forming the overflowing product \\((u128::MAX+1)d\\): write \\(u128::MAX=qn+r\\), then compute \\(qd+\lfloor(rd+d-1)/n\rfloor\\) with checked/clamped intermediate arithmetic. For the PAL service candidate:
+
+\[
+H_{128,PAL} = 113427402341363411364250564294314787173
+\]
+
+This is 53,298,949,409,790,207,638,182,941,283,312 common ticks below the 3/1 horizon. Advancing exactly to this bound reaches `u128::MAX` local cycles; the next common tick overflows atomically. The PAL candidate boundary test in `sun-chronos-time` checks advance, snapshot/restore, and failure without mutation.
+
+The 3/1 test in `sun-chronos-time` additionally checks that the \\(u128::MAX\\)-th future 3/1 edge maps exactly to \\(H_{128,3:1}\\). This edge-index result is separate from the conversion horizon.
+
+**Conditional candidate-set bound:** if the common coordinate is one Z80 T-state and the currently recorded nominal candidates are the complete supported set, the PAL service-reference ratio is the largest ratio and therefore gives the shortest u128 conversion horizon. This is arithmetic over candidate values, not proof that PAL boards share those exact frequencies or phases. NTSC and the MAME PAL/PAL-M comparison models use 3/1; PAL source discrepancy and PAL-M physical oscillator remain unresolved. Reset phase remains UNKNOWN.
+
+At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128,3:1}\\) corresponds to approximately \\(1.004\\times10^{24}\\) years. At the PAL service candidate CPU rate 3.546893 MHz, \\(H_{128,PAL}\\) corresponds to approximately \\(1.013\\times10^{24}\\) years. These are arithmetic scale illustrations, not physical lifetime requirements.
+
+For comparison, a u64 common coordinate under the PAL service candidate ratio supports \\(H_{64,PAL}=6{,}148{,}911{,}801{,}894{,}680{,}140\\) T-states, approximately 54,935 years at 3.546893 MHz. Range alone still does not justify u128 over u64; performance and storage require an A/B benchmark.
 
 ## 4. Benchmark coverage and remaining gaps
 
