@@ -144,6 +144,11 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 - Benchmark follow-up: 53 casos únicos, 3 processos/OS, 101 amostras e 3 warm-ups por caso; 53/53 digests estáveis e 159/159 comparações Linux/Windows iguais; zero alocações nos caminhos temporais.
 - Razões novas 2/1 e 3/1: advance p50 8.21/11.11 ns Linux/Windows; preview 18.21/17.98 ns; future edge 11.52/14.61 ns (2/1) e 13.17/15.98 ns (3/1); snapshot/restore 7.46/11.73 ns (2/1) e 7.47/11.68 ns (3/1); rational compare 1.18/1.19 ns (2/1) e 1.80/1.91 ns (3/1).
 - O outlier de `u64_edge_ratio` variou entre execuções de workflow; permanece OBSERVATION e exige profiling isolado antes de qualquer otimização.
+- O teste PAL agora cobre fase inicial zero e fase máxima legal. Para a razão PAL candidate, o horizonte seguro de fase máxima é `113427402341363411364250564294314787172`; o próximo tick falha atomicamente. A fase física real continua UNKNOWN.
+- Follow-up PAL benchmark medido no HEAD `2739ae91db04a6b76627a474d9c89c27a151bb0d`: CI #46585119943 SUCCESS; benchmark #46585119912 SUCCESS Linux/Windows. Rust quality, fmt/Clippy/testes/release Linux/Windows, PowerShell, V1 isolation e docs hygiene PASS. Workflow validation e R2/R3 condicionais SKIPPED.
+- O benchmark atualizado contém 58 casos, 3 processos/OS, 101 amostras e 3 warm-ups; 58/58 digests idênticos em todos os seis processos (348 registros), sem divergências; zero alocações nos caminhos temporais.
+- Ambiente desse follow-up: Linux Intel Xeon Platinum 8370C @ 2.80 GHz; Windows AMD EPYC 9V74 80-Core; Rust 1.99.1. Artifacts SHA-256: Linux `e9bec935a076febeb85788555660783e01b340f3bb8864a046b3c9b260f181dd`; Windows `f06c234524361fbaeabcf602c9c1efa8cb77a2edba29a2ddaa946a50f1adc937`.
+- PAL candidate p50 ns/op Linux/Windows: advance 11.28/11.11; preview 15.61/17.73; future_edge 74.34/51.78; snapshot/restore 11.34/11.72; rational compare 2.64/1.91. No caminho `future_edge`, o PAL candidate foi ~3.83× o 3/1 no Linux e ~3.21× no Windows, comparado no mesmo workflow/runner. OBSERVATION, sem causa confirmada; profiling isolado necessário antes de qualquer otimização.
 
 **Próximos critérios para fechar TIME-REP-002:**
 
