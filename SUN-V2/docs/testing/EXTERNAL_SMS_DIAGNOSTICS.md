@@ -1,7 +1,7 @@
 # Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
 
-**Escopo:** SUN V2, Sega Master System primeiro.  
-**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.  
+**Escopo:** SUN V2, Sega Master System primeiro.
+**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
 **Política de uso:** SingleStepTests é a única suíte autorizada durante a reconstrução do Z80. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
 **Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
 
@@ -72,9 +72,9 @@ Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatame
 
 Os demais recursos deste catálogo constituem uma bateria de aceitação e regressão funcional. Devem ser executados somente depois que o subsistema correspondente estiver concluído e integrado. O objetivo é detectar e localizar classes de falha sem depender de gameplay prolongado; não se presume que todo programa apresente uma descrição precisa da instrução defeituosa. A saída bruta, o teste/subteste, o estado e o ponto da falha devem ser preservados para reduzir o caso e identificar a causa.
 
-**Z80:** ZEXDOC primeiro; ZEXALL depois, em grupos identificados e com cobertura declarada.  
-**VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.  
-**PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.  
+**Z80:** ZEXDOC primeiro; ZEXALL depois, em grupos identificados e com cobertura declarada.
+**VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.
+**PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.
 **Sistema/input/vídeo:** SMS Test Suite após os recursos correspondentes estarem implementados.
 
 ## 5. Plano de execução por pré-requisito
