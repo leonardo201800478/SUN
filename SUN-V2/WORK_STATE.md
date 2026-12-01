@@ -154,6 +154,7 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 - p50 mediano agregado entre as cinco razões (u64/u128 ns/op): Linux advance 3.39/5.36, preview 4.28/4.65, future edge 9.25/9.61, snapshot copy 0.62/0.62, rational compare 1.86/2.47. Windows: advance 3.39/8.03, preview 4.25/6.24, future edge 9.38/10.28, snapshot copy 0.62/0.62, rational compare 1.85/2.48. O caso snapshot mede somente cópia/restauração do estado mínimo, sem validação de `ClockDomain::restore`.
 - Ambiente A/B: AMD EPYC 7763 64-Core em ambos os runners, Rust 1.99.1. Artifact SHA-256: Linux `95e4402024f66dc42a1d8478f28436aeafa1f31ec42aa629a71508b2bf3916db`; Windows `a06caa51132d8e5138b1c699759bc7ed9f7e6f4b2f9deccf50c11ed4f446199e`.
 - A/B indica menor custo e layout menor para u64 nos kernels testados, mas não seleciona largura: ainda faltam requisito numérico de sessão, snapshot completo, agenda racional, capacidade/OOM e perfil/fase física.
+- Revisão Codex solicitada para a PR #1390 no HEAD `3a392c0cc5ab4bb408ca7083c97fabf4c3ed051c`, mas o serviço retornou limite de uso; nenhuma revisão de código foi concluída. PR permanece OPEN e sem merge; revisão humana/Codex futura pendente.
 
 **Próximos critérios para fechar TIME-REP-002:**
 
