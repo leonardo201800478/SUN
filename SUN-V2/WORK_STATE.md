@@ -256,3 +256,13 @@ Não fazer / fora de escopo:
 ### Próxima ação única
 
 Validar a alteração do workflow no Windows x64, revisar dependências e gates condicionais, corrigir qualquer falha de CI e somente então integrar a política. A tarefa técnica do runtime continua `TIME-REP-002`, seguida da ampliação da bridge Z80/CHRONOS. O JIT permanece DEFERRED até existir baseline representativa.
+
+
+### Resultado de CI da política (2026-12-01)
+
+- PR: #1391 — `governance/windows-x64-only-jit-policy-20261201`.
+- CI run #46589356629 executada no snapshot de integração da PR após a correção de whitespace: workflow lint PASS; Windows PowerShell tooling PASS; Windows x64 Rust workspace PASS (fmt, Clippy, testes e build Release); isolamento V1 no Windows PASS; documentação patch hygiene PASS; quality gate PASS.
+- R2 e R3 Windows ficaram `SKIPPED` por não haver alteração em seus paths de impacto; não contam como PASS.
+- A última revisão da política JIT (commit `42a81d0b608b6ccd3d6bad32061bfc7cce7dfd01`) apenas esclareceu que uma otimização simples de metadados pré-decodificados pode ser avaliada antes do JIT se o profiling identificar decode/dispatch como gargalo. Essa nota não introduz código nem altera o workflow; a validação documental final deve permanecer vinculada ao HEAD definitivo da PR.
+- A primeira execução #46589250513 falhou somente em `git diff --check` por whitespace no README/WORK_STATE/política; o whitespace foi removido e a execução subsequente passou.
+
