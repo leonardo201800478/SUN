@@ -4,6 +4,8 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 ## Estado atual
 
+**Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
+
 **Fase atual: R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão do responsável em 30/11/2026.** R0–R3 permanecem conforme seus closeouts. **R4: CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; R4-001 = WAIVED BY OWNER, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e P-D/P-E candidate-local. O híbrido mínimo CHRONOS e a política semântica de tempo exato foram aceitos (ADR-0004/0005). P-F não foi prototipado/medido; sua ausência foi aceita como risco residual, com validação da composição na primeira fatia vertical integrada. Codificação numérica concreta e estrutura da agenda continuam sujeitas a prova/benchmark. Consulte [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md). **A primeira fatia vertical integrada SMS está autorizada; os gates de prova temporal, benchmark e validação continuam obrigatórios.**
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
