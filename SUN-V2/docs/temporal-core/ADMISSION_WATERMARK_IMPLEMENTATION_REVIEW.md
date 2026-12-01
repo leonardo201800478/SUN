@@ -1,9 +1,9 @@
 # CHRONOS — admission and watermark implementation review
 
-**Project:** SUN V2  
-**Scope:** Design review before the next production slice  
-**Status:** Review artifact; no production API or temporal representation is approved by this document  
-**Reviewed against:** R1 normative contracts on `main`; R2-B deadline reference model on `main`; current lifecycle slice in PR #1407  
+**Project:** SUN V2
+**Scope:** Design review before the next production slice
+**Status:** Review artifact; no production API or temporal representation is approved by this document
+**Reviewed against:** R1 normative contracts on `main`; R2-B deadline reference model on `main`; current lifecycle slice in PR #1407
 **Date:** 2026-12-01
 
 ## 1. Executive result
