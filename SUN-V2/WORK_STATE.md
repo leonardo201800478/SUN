@@ -288,3 +288,23 @@ A PR #1391 foi integrada à `main`.
 - Nenhum código de runtime/JIT foi alterado. O JIT V2 permanece **DEFERRED** até profiling de uma máquina SMS representativa e avaliação da baseline interpretada.
 
 **Estado vigente:** política Windows x64-only para testes executáveis e política de adoção JIT estão publicadas na main. A próxima tarefa de runtime continua `TIME-REP-002`, seguida pela ampliação da integração Z80/CHRONOS. A avaliação de JIT só será retomada quando houver baseline suficiente para medir ganho líquido e acurácia.
+
+
+---
+
+## TIME-REP-002 — perfil e intervalo de sessão (2026-12-01)
+
+**Branch:** `research/time-rep-002-profile-range-20261201`
+**Baseline main:** `7f113e768a8b0c60a2ef51e035514dda94a9335b`
+**Estado:** `IN PROGRESS`; proposta e teste candidate-local preparados, ainda sem CI Windows.
+
+- Novo relatório: `docs/temporal-core/TIME_REP_002_PROFILE_RANGE_ANALYSIS.md`.
+- Novo teste: `crates/chronos-time/tests/profile_session_range.rs`.
+- Horizonte de 100 anos julianos (3.155.760.000 s) proposto como envelope operacional, não como fato de hardware nem decisão final do responsável.
+- Mapeamento inclui NTSC documentado, PAL europeu MAME, candidato alternativo PAL de serviço/SMS Power e PAL-M TecToy MAME. Divergência PAL de 2 Hz preservada; clock físico PAL-M CPU/PSG continua UNKNOWN.
+- Teste verifica conversão exata, resto, snapshot/restore e próxima borda após a sessão. Os candidatos são fixtures de teste, não perfis de produção nem prova de fase elétrica.
+- Resultado aritmético preliminar: timestamp máximo 169.442.773.938.000.000 ticks (58 bits), portanto o horizonte proposto também cabe em u64. Isso significa que a sessão de 100 anos não justifica sozinha u128; largura mínima permanece aberta e requer comparação de custo/intermediários.
+- Capacidade/OOM da agenda não foi resolvida; TIME-BENCH-001 continua PARTIAL.
+- Política de validação atual: somente Windows x64 para execução Rust. Nenhum teste Linux será usado como aceitação.
+
+**Próximo passo:** abrir PR e validar fmt/Clippy/testes/build Release no Windows x64. Após CI, revisar o comportamento do teste de borda racional e ampliar a comparação u64/u128; não congelar a codificação nem selecionar agenda nesta etapa.
