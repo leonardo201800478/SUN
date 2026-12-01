@@ -22,17 +22,37 @@ from deadline_reference import (
 )
 
 
-def machine(*, progress=0, watermark=None, participants=("cpu",)):
+def machine(
+    *, progress=0, watermark=None, participants=("cpu",),
+    progress_by_domain=None, publication_participants=None,
+    cancellation_participants=None,
+):
+    progress_by_domain = progress_by_domain or {}
     domains = [
-        ClockDomain(name, Fraction(1), progress_local=Fraction(progress),
-                    horizon_local=Fraction(100))
+        ClockDomain(
+            name, Fraction(1),
+            progress_local=Fraction(progress_by_domain.get(name, progress)),
+            horizon_local=Fraction(100),
+        )
         for name in participants
     ]
+    publication_set = (
+        participants if publication_participants is None
+        else publication_participants
+    )
+    cancellation_set = (
+        participants if cancellation_participants is None
+        else cancellation_participants
+    )
     return make_state(
         profile="SMS-NTSC-ABSTRACT",
         domains=domains,
         expected_participants=participants,
         watermark_common=None if watermark is None else Fraction(watermark),
+        input_participants=(
+            ("deadline_cancel", cancellation_set),
+            ("deadline_publish", publication_set),
+        ),
     )
 
 
@@ -111,6 +131,55 @@ class R2BPublicationTests(unittest.TestCase):
         )
         self.assertEqual(at_closed_cut.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(at_closed_cut.book, closed_book)
+
+    def test_publication_equality_exception_is_owner_only(self):
+        cases = (
+            # Owner equality is accepted only with a microstep and all other
+            # publication participants strictly behind D.
+            ({"cpu": 5, "vdp": 4}, 5, True, DeadlineCode.ACCEPTED),
+            ({"cpu": 5, "vdp": 4}, 5, False, DeadlineCode.INDETERMINATE),
+            # A non-owner at D or beyond D makes publication late.
+            ({"cpu": 2, "vdp": 5}, 5, True, DeadlineCode.LATE_INPUT),
+            ({"cpu": 2, "vdp": 6}, 5, True, DeadlineCode.LATE_INPUT),
+            # A deadline behind owner progress is late even if VDP is behind.
+            ({"cpu": 6, "vdp": 4}, 5, True, DeadlineCode.LATE_INPUT),
+        )
+        for progresses, instant, microstep, expected in cases:
+            with self.subTest(progresses=progresses, instant=instant,
+                              microstep=microstep):
+                state = machine(
+                    participants=("cpu", "vdp"),
+                    progress_by_domain=progresses,
+                )
+                result = publish(
+                    DeadlineBook(), state, at=instant, microstep=microstep
+                )
+                self.assertEqual(result.code, expected)
+
+    def test_publication_uses_its_declared_input_class_participants(self):
+        # VDP is present in the machine state but is not affected by this
+        # publication class, so its later P_d does not constrain publication.
+        state = machine(
+            participants=("cpu", "vdp"),
+            progress_by_domain={"cpu": 2, "vdp": 9},
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu", "vdp"),
+        )
+        result = publish(DeadlineBook(), state, at=5)
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+
+    def test_publication_blocks_when_its_class_participant_is_missing(self):
+        complete = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu", "vdp"),
+        )
+        incomplete = replace(
+            complete,
+            domains=(complete.domains[0],),
+        )
+        result = publish(DeadlineBook(), incomplete, at=10)
+        self.assertEqual(result.code, DeadlineCode.BLOCKED)
+        self.assertEqual(result.book, DeadlineBook())
 
     def test_incomplete_participants_block_before_temporal_admission(self):
         state = machine(progress=10, participants=("cpu", "vdp"))
@@ -306,6 +375,47 @@ class R2BCancellationRaceTests(unittest.TestCase):
         )
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(result.book, initial)
+
+    def test_cancellation_uses_its_own_input_class_participants(self):
+        initial_state = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu", "vdp"),
+        )
+        initial = publish(DeadlineBook(), initial_state, at=10)
+        self.assertEqual(initial.code, DeadlineCode.ACCEPTED)
+        current = machine(
+            participants=("cpu", "vdp"),
+            progress_by_domain={"cpu": 0, "vdp": 5},
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu", "vdp"),
+        )
+        result = cancel_deadline(
+            initial.book, current, owner="cpu", identity="evt", generation=1,
+            at_common=Fraction(4),
+        )
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, initial.book)
+
+    def test_cancellation_ignores_domains_outside_its_declared_class(self):
+        initial_state = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu",),
+        )
+        initial = publish(DeadlineBook(), initial_state, at=10)
+        self.assertEqual(initial.code, DeadlineCode.ACCEPTED)
+        current = machine(
+            participants=("cpu", "vdp"),
+            progress_by_domain={"cpu": 0, "vdp": 5},
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu",),
+        )
+        result = cancel_deadline(
+            initial.book, current, owner="cpu", identity="evt", generation=1,
+            at_common=Fraction(4),
+        )
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
 
     def test_cancel_frontier_blocks_on_incomplete_participants(self):
         initial_state = machine(participants=("cpu", "vdp"))
