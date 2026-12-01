@@ -7,6 +7,8 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap, HashMap};
 use std::mem::size_of;
 
+use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime, RationalInstant};
+
 type EventKey = (u32, u64);
 type OrderKey = (u128, u32, u64, u64, u64);
 
@@ -517,6 +519,494 @@ pub fn standard_workloads() -> Vec<Workload> {
         ),
         make_workload("snapshot_heavy", 512, Density::Snapshot, 19, 23, 16, 4),
         make_workload("near_u128_limit", 512, Density::NearLimit, 17, 31, 8, 128),
+    ]
+}
+
+
+type RationalOrderKey = (RationalInstant, u32, u64, u64, u64);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RationalDeadline {
+    pub at: RationalInstant,
+    pub owner: u32,
+    pub id: u64,
+    pub generation: u64,
+    pub payload: u64,
+}
+
+impl RationalDeadline {
+    fn event_key(&self) -> EventKey {
+        (self.owner, self.id)
+    }
+
+    fn order_key(&self) -> RationalOrderKey {
+        (self.at, self.owner, self.id, self.generation, self.payload)
+    }
+}
+
+impl Ord for RationalDeadline {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.order_key().cmp(&other.order_key())
+    }
+}
+
+impl PartialOrd for RationalDeadline {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RationalDispatchBatch {
+    pub at: RationalInstant,
+    pub events: Vec<RationalDeadline>,
+}
+
+/// Groups deadlines at exactly equal rational instants. Identity ordering is
+/// canonical output only; it does not assign physical precedence.
+pub fn group_by_rational_time(
+    mut events: Vec<RationalDeadline>,
+) -> Vec<RationalDispatchBatch> {
+    events.sort();
+    let mut batches: Vec<RationalDispatchBatch> = Vec::new();
+
+    for event in events {
+        if let Some(last) = batches.last_mut()
+            && last.at == event.at
+        {
+            last.events.push(event);
+            continue;
+        }
+        batches.push(RationalDispatchBatch {
+            at: event.at,
+            events: vec![event],
+        });
+    }
+
+    batches
+}
+
+pub trait RationalAgenda: Default {
+    fn schedule(&mut self, event: RationalDeadline) -> bool;
+    fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool;
+    fn dispatch_through(&mut self, horizon: RationalInstant) -> Vec<RationalDeadline>;
+    fn snapshot(&self) -> Vec<RationalDeadline>;
+    fn pending_len(&self) -> usize;
+    fn stale_len(&self) -> usize;
+    fn storage_estimate_bytes(&self) -> usize;
+}
+
+#[derive(Default)]
+pub struct SortedVecRationalAgenda {
+    events: Vec<RationalDeadline>,
+}
+
+impl RationalAgenda for SortedVecRationalAgenda {
+    fn schedule(&mut self, event: RationalDeadline) -> bool {
+        let key = event.event_key();
+        if let Some(index) = self
+            .events
+            .iter()
+            .position(|current| current.event_key() == key)
+        {
+            if self.events[index].generation >= event.generation {
+                return false;
+            }
+            self.events.remove(index);
+        }
+
+        let index = self
+            .events
+            .binary_search(&event)
+            .unwrap_or_else(|index| index);
+        self.events.insert(index, event);
+        true
+    }
+
+    fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool {
+        let key = (owner, id);
+        let Some(index) = self
+            .events
+            .iter()
+            .position(|event| event.event_key() == key && event.generation == generation)
+        else {
+            return false;
+        };
+        self.events.remove(index);
+        true
+    }
+
+    fn dispatch_through(&mut self, horizon: RationalInstant) -> Vec<RationalDeadline> {
+        let due_count = self.events.partition_point(|event| event.at <= horizon);
+        self.events.drain(..due_count).collect()
+    }
+
+    fn snapshot(&self) -> Vec<RationalDeadline> {
+        self.events.clone()
+    }
+
+    fn pending_len(&self) -> usize {
+        self.events.len()
+    }
+
+    fn stale_len(&self) -> usize {
+        0
+    }
+
+    fn storage_estimate_bytes(&self) -> usize {
+        self.events.capacity() * size_of::<RationalDeadline>()
+    }
+}
+
+#[derive(Default)]
+pub struct BinaryHeapRationalAgenda {
+    heap: BinaryHeap<Reverse<RationalDeadline>>,
+    active: HashMap<EventKey, RationalDeadline>,
+}
+
+impl RationalAgenda for BinaryHeapRationalAgenda {
+    fn schedule(&mut self, event: RationalDeadline) -> bool {
+        let key = event.event_key();
+        if self
+            .active
+            .get(&key)
+            .is_some_and(|current| current.generation >= event.generation)
+        {
+            return false;
+        }
+        self.active.insert(key, event.clone());
+        self.heap.push(Reverse(event));
+        true
+    }
+
+    fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool {
+        let key = (owner, id);
+        if !self
+            .active
+            .get(&key)
+            .is_some_and(|event| event.generation == generation)
+        {
+            return false;
+        }
+        self.active.remove(&key);
+        true
+    }
+
+    fn dispatch_through(&mut self, horizon: RationalInstant) -> Vec<RationalDeadline> {
+        let mut due = Vec::new();
+        while self
+            .heap
+            .peek()
+            .is_some_and(|Reverse(event)| event.at <= horizon)
+        {
+            let Reverse(event) = self.heap.pop().expect("peeked heap entry must exist");
+            if self.active.get(&event.event_key()) == Some(&event) {
+                self.active.remove(&event.event_key());
+                due.push(event);
+            }
+        }
+        due
+    }
+
+    fn snapshot(&self) -> Vec<RationalDeadline> {
+        let mut events: Vec<_> = self.active.values().cloned().collect();
+        events.sort();
+        events
+    }
+
+    fn pending_len(&self) -> usize {
+        self.active.len()
+    }
+
+    fn stale_len(&self) -> usize {
+        self.heap.len().saturating_sub(self.active.len())
+    }
+
+    fn storage_estimate_bytes(&self) -> usize {
+        self.heap.capacity() * size_of::<Reverse<RationalDeadline>>()
+            + self.active.capacity() * size_of::<(EventKey, RationalDeadline)>()
+    }
+}
+
+#[derive(Default)]
+pub struct BTreeRationalAgenda {
+    events: BTreeMap<RationalOrderKey, RationalDeadline>,
+    index: HashMap<EventKey, RationalOrderKey>,
+}
+
+impl RationalAgenda for BTreeRationalAgenda {
+    fn schedule(&mut self, event: RationalDeadline) -> bool {
+        let key = event.event_key();
+        if let Some(old_order) = self.index.get(&key).copied() {
+            if old_order.3 >= event.generation {
+                return false;
+            }
+            self.events.remove(&old_order);
+        }
+
+        let order = event.order_key();
+        self.events.insert(order, event);
+        self.index.insert(key, order);
+        true
+    }
+
+    fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool {
+        let key = (owner, id);
+        let Some(order) = self.index.get(&key).copied() else {
+            return false;
+        };
+        if order.3 != generation {
+            return false;
+        }
+        self.index.remove(&key);
+        self.events.remove(&order);
+        true
+    }
+
+    fn dispatch_through(&mut self, horizon: RationalInstant) -> Vec<RationalDeadline> {
+        let mut due = Vec::new();
+        while self
+            .events
+            .first_key_value()
+            .is_some_and(|(order, _)| order.0 <= horizon)
+        {
+            let (_, event) = self
+                .events
+                .pop_first()
+                .expect("first tree entry must exist");
+            self.index.remove(&event.event_key());
+            due.push(event);
+        }
+        due
+    }
+
+    fn snapshot(&self) -> Vec<RationalDeadline> {
+        self.events.values().cloned().collect()
+    }
+
+    fn pending_len(&self) -> usize {
+        self.events.len()
+    }
+
+    fn stale_len(&self) -> usize {
+        0
+    }
+
+    fn storage_estimate_bytes(&self) -> usize {
+        self.events.len()
+            * (size_of::<RationalOrderKey>() + size_of::<RationalDeadline>() + 32)
+            + self.index.capacity() * size_of::<(EventKey, RationalOrderKey)>()
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum RationalOperation {
+    Schedule(RationalDeadline),
+    Cancel {
+        owner: u32,
+        id: u64,
+        generation: u64,
+    },
+    Dispatch(RationalInstant),
+    Snapshot,
+}
+
+#[derive(Clone, Debug)]
+pub struct RationalWorkload {
+    pub name: &'static str,
+    pub operations: Vec<RationalOperation>,
+}
+
+pub fn run_rational_workload<A: RationalAgenda>(workload: &RationalWorkload) -> WorkloadResult {
+    let mut agenda = A::default();
+    let mut digest = DIGEST_OFFSET;
+    let mut peak_pending = 0;
+    let mut peak_stale = 0;
+    let mut peak_storage_estimate_bytes = 0;
+
+    for operation in &workload.operations {
+        match operation {
+            RationalOperation::Schedule(event) => {
+                digest = mix(digest, if agenda.schedule(event.clone()) { 1 } else { 0 });
+            }
+            RationalOperation::Cancel {
+                owner,
+                id,
+                generation,
+            } => {
+                digest = mix(
+                    digest,
+                    if agenda.cancel(*owner, *id, *generation) {
+                        1
+                    } else {
+                        0
+                    },
+                );
+            }
+            RationalOperation::Dispatch(horizon) => {
+                let batches = group_by_rational_time(agenda.dispatch_through(*horizon));
+                digest = mix(digest, batches.len() as u64);
+                for batch in batches {
+                    digest = mix_rational(digest, batch.at);
+                    digest = mix(digest, batch.events.len() as u64);
+                    for event in batch.events {
+                        digest = mix_rational_deadline(digest, &event);
+                    }
+                }
+            }
+            RationalOperation::Snapshot => {
+                let snapshot = agenda.snapshot();
+                digest = mix(digest, snapshot.len() as u64);
+                for event in snapshot {
+                    digest = mix_rational_deadline(digest, &event);
+                }
+            }
+        }
+
+        peak_pending = peak_pending.max(agenda.pending_len());
+        peak_stale = peak_stale.max(agenda.stale_len());
+        peak_storage_estimate_bytes =
+            peak_storage_estimate_bytes.max(agenda.storage_estimate_bytes());
+    }
+
+    let final_pending = agenda.pending_len();
+    let final_stale = agenda.stale_len();
+    for event in agenda.snapshot() {
+        digest = mix_rational_deadline(digest, &event);
+    }
+
+    WorkloadResult {
+        digest,
+        peak_pending,
+        peak_stale,
+        peak_storage_estimate_bytes,
+        final_pending,
+        final_stale,
+    }
+}
+
+fn mix_rational(mut state: u64, at: RationalInstant) -> u64 {
+    state = mix_u128(state, at.whole_ticks().ticks());
+    state = mix(state, at.fractional_numerator());
+    mix(state, at.fractional_denominator())
+}
+
+fn mix_rational_deadline(mut state: u64, event: &RationalDeadline) -> u64 {
+    state = mix_rational(state, event.at);
+    state = mix(state, u64::from(event.owner));
+    state = mix(state, event.id);
+    state = mix(state, event.generation);
+    mix(state, event.payload)
+}
+
+fn rational_edge(domain: &ClockDomain, index: u128) -> RationalInstant {
+    domain
+        .edge_time_after(index)
+        .expect("bounded rational workload edge must be representable")
+}
+
+fn make_rational_workload(
+    name: &'static str,
+    count: u64,
+    density: Density,
+    cancel_every: u64,
+    replace_every: u64,
+    dispatch_every: u64,
+    snapshot_every: u64,
+    ratio: ClockRatio,
+    phase: u128,
+) -> RationalWorkload {
+    let start = if matches!(density, Density::NearLimit) {
+        u128::MAX - 40_000
+    } else {
+        0
+    };
+    let domain = ClockDomain::with_phase(ratio, MachineTime::from_ticks(start), phase)
+        .expect("candidate phase must be legal");
+    let mut rng = XorShift64(0x517c_c1b7_2722_0a95 ^ count);
+    let mut operations = Vec::with_capacity((count as usize) * 5 + 2);
+    let mut max_index = 0_u128;
+
+    for index in 0..count {
+        let owner = (index % 4) as u32;
+        let id = index;
+        let random = rng.next();
+        let edge_index = match density {
+            Density::Sparse => u128::from(index) * 100 + u128::from(random % 50),
+            Density::Dense => u128::from(random % 64),
+            Density::Burst => 17,
+            Density::Replacement => u128::from(random % 256),
+            Density::Snapshot => u128::from(index) * 3 + u128::from(random % 3),
+            Density::NearLimit => 30_000 - u128::from(random % 10_000),
+        };
+        max_index = max_index.max(edge_index);
+        let first = RationalDeadline {
+            at: rational_edge(&domain, edge_index),
+            owner,
+            id,
+            generation: 1,
+            payload: rng.next(),
+        };
+        operations.push(RationalOperation::Schedule(first));
+
+        if cancel_every > 0 && index % cancel_every == 0 {
+            operations.push(RationalOperation::Cancel {
+                owner,
+                id,
+                generation: 1,
+            });
+        }
+
+        if replace_every > 0 && index % replace_every == 0 {
+            let delta = u128::from(rng.next() % 31 + 1);
+            let replacement_index = edge_index + delta;
+            max_index = max_index.max(replacement_index);
+            operations.push(RationalOperation::Schedule(RationalDeadline {
+                at: rational_edge(&domain, replacement_index),
+                owner,
+                id,
+                generation: 2,
+                payload: rng.next(),
+            }));
+        }
+
+        if dispatch_every > 0 && index % dispatch_every == 0 {
+            let horizon_index = match density {
+                Density::Sparse => u128::from(index) * 50,
+                Density::Dense => u128::from(index) * 64 / u128::from(count),
+                Density::Burst => 0,
+                Density::Replacement => u128::from(index) * 256 / u128::from(count),
+                Density::Snapshot => u128::from(index) * 3,
+                Density::NearLimit => 25_000 + u128::from(index) * 8 / u128::from(count),
+            };
+            max_index = max_index.max(horizon_index);
+            operations.push(RationalOperation::Dispatch(rational_edge(
+                &domain,
+                horizon_index,
+            )));
+        }
+
+        if snapshot_every > 0 && index % snapshot_every == 0 {
+            operations.push(RationalOperation::Snapshot);
+        }
+    }
+
+    operations.push(RationalOperation::Dispatch(rational_edge(&domain, max_index + 1)));
+    operations.push(RationalOperation::Snapshot);
+    RationalWorkload { name, operations }
+}
+
+pub fn standard_rational_workloads(
+    ratio: ClockRatio,
+    phase: u128,
+) -> Vec<RationalWorkload> {
+    vec![
+        make_rational_workload("rational_sparse", 1_024, Density::Sparse, 13, 17, 64, 257, ratio, phase),
+        make_rational_workload("rational_dense_ties", 1_024, Density::Dense, 7, 11, 128, 31, ratio, phase),
+        make_rational_workload("rational_simultaneous_burst", 1_024, Density::Burst, 0, 0, 0, 0, ratio, phase),
+        make_rational_workload("rational_replacement_heavy", 1_024, Density::Replacement, 0, 1, 32, 128, ratio, phase),
+        make_rational_workload("rational_snapshot_heavy", 512, Density::Snapshot, 19, 23, 16, 4, ratio, phase),
+        make_rational_workload("rational_near_u128_limit", 512, Density::NearLimit, 17, 31, 8, 128, ratio, phase),
     ]
 }
 
