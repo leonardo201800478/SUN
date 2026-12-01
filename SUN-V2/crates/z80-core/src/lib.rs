@@ -298,11 +298,11 @@ impl Z80 {
     /// Begin the next opcode fetch. The previous boundary must be acknowledged.
     ///
     /// This initial instruction subset reserves two monotonic transaction IDs
-    /// before any T-state grant: one for M1 and one for a possible immediate read.
+    /// before any T-state grant: one for M1 and one for a possible operand bus cycle.
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
-            Execution::M1(_) | Execution::MemoryRead(_) => {
+            Execution::M1(_) | Execution::MemoryRead(_) | Execution::MemoryWrite(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
