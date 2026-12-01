@@ -719,8 +719,7 @@ mod tests {
         // Reset phase is UNKNOWN for PAL. The maximum legal initial remainder
         // is the conservative phase bound and must also fail atomically next.
         let worst_phase = u128::from(clock.denominator() - 1);
-        let conservative_horizon =
-            113_427_402_341_363_411_364_250_564_294_314_787_172_u128;
+        let conservative_horizon = 113_427_402_341_363_411_364_250_564_294_314_787_172_u128;
         let mut worst_phase_domain =
             ClockDomain::with_phase(clock, MachineTime::ZERO, worst_phase).unwrap();
         assert_eq!(
