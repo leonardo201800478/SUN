@@ -73,6 +73,7 @@ def phase_fixture(*, progress=0, watermark=None, participants=("cpu",)):
         profile="SMS-NTSC-ABSTRACT",
         profile_revision="candidate-r1-0.3.19",
         scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+        source_domains=frozenset({"cpu"}),
         phases=frozenset({1, 2, 3}),
         precedes=frozenset({(1, 2), (1, 3), (2, 3)}),
     )
@@ -1334,6 +1335,7 @@ class R2BCausalTieTests(unittest.TestCase):
             profile="SMS-NTSC-ABSTRACT",
             profile_revision="candidate-r1-0.3.19",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+            source_domains=frozenset({"vdp"}),
             phases=frozenset({1, 2, 3}),
             precedes=frozenset({(1, 2), (1, 3), (2, 3)}),
         )
@@ -1404,6 +1406,7 @@ class R2BCausalTieTests(unittest.TestCase):
             profile="SMS-NTSC-ABSTRACT",
             profile_revision="candidate-r1-0.3.19",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+            source_domains=frozenset({"cpu"}),
             phases=frozenset({1, 2, 3}),
             precedes=frozenset({(1, 2)}),
         )
