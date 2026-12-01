@@ -461,3 +461,17 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Revisão:** diff combinado contém somente bridge, contrato e este WORK_STATE; nenhuma dependência V1, alteração de R1/R2 ou implementação de agenda/dispatcher. Testes locais: NOT RUN.
 - **Estado:** CI aplicável PASS no SHA exato; merge ainda depende de revisar observações de contrato, promover a PR para ready e conferir novamente base/HEAD/checks antes da integração.
 - **Próxima ação:** revisão final e integração controlada da #1414; depois, planejar o próximo slice do Z80/CHRONOS a partir das dependências explícitas, sem assumir que a #1407 está automaticamente pronta.
+
+
+---
+
+## Continuidade — refresh do lifecycle owner-managed de deadlines (2026-12-01)
+
+- **PR de origem:** #1407, branch `feat/chronos-owner-deadline-lifecycle-20261201`, HEAD `65899089b1775d60b3d9f00cf380cc31062f2a72`, base histórica `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+- **Dependência integrada:** handshake Z80/CHRONOS PR #1414, merge SHA `74343b55658f05a60233730fa1d8ff1a5dcb0baf`.
+- **Refresh:** branch `feat/chronos-owner-deadline-lifecycle-main-refresh-20261201` criada a partir do merge SHA atual. Foi reaplicado o módulo `deadline.rs` e o export do coordinator; o bridge e a seção de contrato Z80 já integrados não foram copiados da branch antiga.
+- **Arquivos na branch refresh:** `crates/chronos-coordinator/src/deadline.rs`, `crates/chronos-coordinator/src/lib.rs`, `docs/temporal-core/CHRONOS_COORDINATOR_FOUNDATION.md`, `WORK_STATE.md`.
+- **Implementação delimitada:** ledger owner-managed, geração monotônica, cancelamento pendente/arbitrado, substituição atômica, claim exato por permit, microsteps, ties comutativos/não comutativos, dispatch/complete idempotentes, failure terminal e snapshot/restore com validação/capacidade.
+- **Limites:** sem A(E), conjunto/progresso de participantes, watermark global, phase-evidence, dispatcher/agenda de produção, microstep child dispatch ou snapshot composto. Não alegar R2-T06 completo nem CHRONOS completo.
+- **Estado:** IN PROGRESS; CI antigo #46640119833 é evidência histórica da branch anterior e não valida esta composição com a main pós-#1414. Testes locais: NOT RUN.
+- **Próxima ação:** revisar o diff atualizado e executar CI Windows x64 no HEAD exato antes de decidir merge.
