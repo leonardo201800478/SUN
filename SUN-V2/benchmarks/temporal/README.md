@@ -7,11 +7,18 @@ scheduler and it does not select a deadline data structure.
 
 - Exact clock-domain operations: advance, preview, future rational edge,
   snapshot/restore, and rational-instant comparison.
+- Nominal ratio candidates 1/1, 2/1, 3/1, 3/2, and the PAL service-reference
+  VDP/CPU ratio 10,640,684 / 3,546,893. The PAL ratio is a source-derived
+  candidate for arithmetic coverage, not a claim about every PAL board.
+- A/B arithmetic candidates using u64 and u128 common-time/cycle fields, with the same checked conversion and rational-edge algorithms; widths are compared for 1/1, 2/1, 3/1, 3/2 and the PAL service-reference ratio.
+- Width-candidate snapshot and rational-instant layout sizes, plus a u64 3/1 boundary check showing overflow on the first tick beyond its representable horizon.
 - Three agenda candidates with identical owner/identity/generation semantics:
   sorted vector, binary heap with lazy stale-generation removal, and BTreeMap
   with an identity index.
 - Sparse, dense/tied, simultaneous-burst, replacement-heavy, snapshot-heavy,
   and near-u128-limit event workloads.
+
+The width comparison is a minimal arithmetic candidate, not a full copy of `ClockDomain` or its complete production snapshot contract. It applies the same checked quotient/remainder algorithm using native u64 or u128 arithmetic for the selected width; rational fractional comparison retains u128 cross-products because each fraction component is u64. The benchmark compares arithmetic, checked representability, rational ordering and candidate layout. It does not benchmark a new production implementation or select a width. The width-candidate `snapshot_restore` case measures only copying/restoring this minimal candidate state; it does not include production `ClockDomain::restore` validation and must not be read as full snapshot-restore latency.
 
 Same-time events are returned as a single bucket. Canonical identity ordering
 inside a bucket exists only for deterministic comparison; it is not physical
