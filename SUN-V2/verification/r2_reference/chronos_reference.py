@@ -73,7 +73,7 @@ class PhaseEvidenceBinding:
     relation_id: str
     profile: str
     profile_revision: str
-    scope: str
+    scopes: frozenset[str]
     source: str
     source_domain: str
 
@@ -212,7 +212,9 @@ def _validate_state(state: ReferenceState) -> str | None:
         if (
             relation is None or binding.profile != state.profile
             or binding.profile_revision != state.profile_revision
-            or binding.scope not in relation.scopes
+            or not isinstance(binding.scopes, frozenset) or not binding.scopes
+            or not binding.scopes.issubset(relation.scopes)
+            or any(not isinstance(scope, str) or not scope.strip() for scope in binding.scopes)
             or not isinstance(binding.source, str) or not binding.source.strip()
             or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
         ):
@@ -514,7 +516,7 @@ def canonical_state(state: ReferenceState) -> tuple:
         )),
         tuple(sorted(
             (item.evidence_id, item.relation_id, item.profile,
-             item.profile_revision, item.scope, item.source, item.source_domain)
+             item.profile_revision, tuple(sorted(item.scopes)), item.source, item.source_domain)
             for item in state.phase_evidence_bindings
         )),
         state.watermark_common,
