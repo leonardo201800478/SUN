@@ -4,21 +4,22 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 ## Estado atual
 
-**Fase atual: R5 — deliberação arquitetural final bloqueada.** R0, R1, R2 e R3 permanecem aprovados/fechados conforme seus closeouts. **R4 está CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**, por decisão explícita do responsável em 30/11/2026. O responsável dispensou uma segunda revisão Gemini do SHA publicado, aceitando o parecer CONDITIONAL existente e as limitações já registradas; R4-001 fica `WAIVED BY OWNER`, não PASS. R4-010/C, R4-011 e R4-012 foram aceitos com limites. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; P-D/P-E permanecem snapshots candidate-local. **NO CANDIDATE SELECTED**; R5 continua BLOCKED até seleção arquitetural, ADRs e plano de integração. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Fase atual: R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão do responsável em 30/11/2026.** R0–R3 permanecem conforme seus closeouts. **R4: CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; R4-001 = WAIVED BY OWNER, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e P-D/P-E candidate-local. O híbrido mínimo CHRONOS e a política semântica de tempo exato foram aceitos (ADR-0004/0005). P-F não foi prototipado/medido; sua ausência foi aceita como risco residual, com validação da composição na primeira fatia vertical integrada. Codificação numérica concreta e estrutura da agenda continuam sujeitas a prova/benchmark. Consulte [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md). **A primeira fatia vertical integrada SMS está autorizada; os gates de prova temporal, benchmark e validação continuam obrigatórios.**
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO** em 24/11/2026. Conteúdo normativo v0.3.18 aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela [PR #1281](https://github.com/leonardo201800478/SUN/pull/1281), merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; issue [#1270](https://github.com/leonardo201800478/SUN/issues/1270) encerrada. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md).
 - **R2:** gate **APROVADO E MERGED** pela PR #1283; merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. CI #10798 validou 256/256 Linux e Windows, mutation checks PASS, Actionlint, higiene documental e worktree CLEAN. Os 11 findings P2 conhecidos foram respondidos e resolvidos. Consulte [issue #1282](https://github.com/leonardo201800478/SUN/issues/1282), [PR #1283](https://github.com/leonardo201800478/SUN/pull/1283), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md).
 - **R3:** **READY FOR R4 ADVERSARIAL REVIEW — NO CANDIDATE SELECTED.** Evidência e limites atuais em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md); benchmarks são Python sintético, sem prova de hardware, runtime Rust ou frame pacing. W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W05/W08/W09 têm cobertura parcial/não comparável explicitada.
-- **R4:** **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). O responsável dispensou uma segunda revisão Gemini do SHA publicado; R4-001 está `WAIVED BY OWNER`, não PASS. R4-003/W05 foi encerrado como PARTIAL — ACCEPTED LIMITATION; R4-010/C, R4-011 e R4-012 foram aceitos com limites. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e snapshots P-D/P-E candidate-local permanecem explícitos. **R5 continua BLOCKED**, com NO CANDIDATE SELECTED; nenhum código de produção CHRONOS/V2 é autorizado.
-- **Produção:** nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação R5.
+- **R4:** **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). R4-001 = `WAIVED BY OWNER`, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e snapshots P-D/P-E candidate-local permanecem explícitos.
+- **R5:** **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS.** ADR-0004 (híbrido mínimo) e ADR-0005 (política semântica de tempo exato) aceitos em 30/11/2026. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na primeira fatia integrada. Codificação concreta e estrutura da agenda continuam abertas a prova/benchmark.
+- **Produção:** iniciar a primeira fatia vertical integrada SMS somente após o closeout formal R5; manter prova da codificação temporal concreta e benchmark da estrutura de agenda como gates de implementação.
 - **PRs legadas:** PRs abertas anteriores ao V2 foram encerradas sem merge, preservando histórico e branches. O trabalho legado não será incorporado automaticamente à V2.
 
 A política de revisão externa e validação sem hardware físico está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md): Gemini é o revisor externo padrão quando solicitado, e emuladores de referência são acionados seletivamente em impasses semânticos/técnicos, bugs e incompatibilidades de jogos; consoles físicos e equipamentos de captura não são pré-requisitos.
 
 A baseline V1 foi congelada no commit `207ccc4cebbc4f8c0aed45c68262eae963491689` (23/11/2026). O inventário foi reconfirmado contra código e documentação desse SHA; drift documental, limites e incertezas estão registrados na matriz de evidências.
 
-A direção recomendada para o CHRONOS está documentada como **híbrido mínimo**, ainda sujeita a contratos, modelo de referência, protótipos descartáveis, revisão externa Gemini e aprovação arquitetural. A proposta não é autorização de implementação.
+A arquitetura CHRONOS **híbrida mínima foi aceita pelo responsável**. P-F não foi construído/medido e não é apresentado como candidato validado; a composição será avaliada na primeira fatia vertical integrada, após o closeout formal R5.
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
@@ -83,3 +84,8 @@ O workspace V2 não deve adicionar dependências de path para crates do legado. 
 
 
 > **Decisão de gate — 30/11/2026:** R4 encerrado como APPROVED WITH ACCEPTED LIMITATIONS. Não solicitar nova revisão Gemini para repetir os mesmos findings; reabrir somente mediante evidência nova/material. R5 continua bloqueado e não há autorização de produção.
+
+
+## R5 — deliberação arquitetural
+
+A proposta está em preparação e ainda depende de decisão explícita do responsável. Não marcar R5 como aprovado, não selecionar P-A/P-D/P-E por benchmarks sintéticos e não iniciar código de produção. A proposta recomenda avaliar o híbrido mínimo F como arquitetura-alvo, mantendo explícito que P-F não foi prototipado nem medido.
