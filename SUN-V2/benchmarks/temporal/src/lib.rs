@@ -907,17 +907,34 @@ fn rational_edge(domain: &ClockDomain, index: u128) -> RationalInstant {
         .expect("bounded rational workload edge must be representable")
 }
 
-fn make_rational_workload(
-    name: &'static str,
-    count: u64,
-    density: Density,
+#[derive(Clone, Copy)]
+struct WorkloadCadence {
     cancel_every: u64,
     replace_every: u64,
     dispatch_every: u64,
     snapshot_every: u64,
+}
+
+#[derive(Clone, Copy)]
+struct RationalClock {
     ratio: ClockRatio,
     phase: u128,
+}
+
+fn make_rational_workload(
+    name: &'static str,
+    count: u64,
+    density: Density,
+    cadence: WorkloadCadence,
+    clock: RationalClock,
 ) -> RationalWorkload {
+    let WorkloadCadence {
+        cancel_every,
+        replace_every,
+        dispatch_every,
+        snapshot_every,
+    } = cadence;
+    let RationalClock { ratio, phase } = clock;
     let start = if matches!(density, Density::NearLimit) {
         u128::MAX - 40_000
     } else {
@@ -1002,13 +1019,80 @@ pub fn standard_rational_workloads(
     ratio: ClockRatio,
     phase: u128,
 ) -> Vec<RationalWorkload> {
+    let clock = RationalClock { ratio, phase };
     vec![
-        make_rational_workload("rational_sparse", 1_024, Density::Sparse, 13, 17, 64, 257, ratio, phase),
-        make_rational_workload("rational_dense_ties", 1_024, Density::Dense, 7, 11, 128, 31, ratio, phase),
-        make_rational_workload("rational_simultaneous_burst", 1_024, Density::Burst, 0, 0, 0, 0, ratio, phase),
-        make_rational_workload("rational_replacement_heavy", 1_024, Density::Replacement, 0, 1, 32, 128, ratio, phase),
-        make_rational_workload("rational_snapshot_heavy", 512, Density::Snapshot, 19, 23, 16, 4, ratio, phase),
-        make_rational_workload("rational_near_u128_limit", 512, Density::NearLimit, 17, 31, 8, 128, ratio, phase),
+        make_rational_workload(
+            "rational_sparse",
+            1_024,
+            Density::Sparse,
+            WorkloadCadence {
+                cancel_every: 13,
+                replace_every: 17,
+                dispatch_every: 64,
+                snapshot_every: 257,
+            },
+            clock,
+        ),
+        make_rational_workload(
+            "rational_dense_ties",
+            1_024,
+            Density::Dense,
+            WorkloadCadence {
+                cancel_every: 7,
+                replace_every: 11,
+                dispatch_every: 128,
+                snapshot_every: 31,
+            },
+            clock,
+        ),
+        make_rational_workload(
+            "rational_simultaneous_burst",
+            1_024,
+            Density::Burst,
+            WorkloadCadence {
+                cancel_every: 0,
+                replace_every: 0,
+                dispatch_every: 0,
+                snapshot_every: 0,
+            },
+            clock,
+        ),
+        make_rational_workload(
+            "rational_replacement_heavy",
+            1_024,
+            Density::Replacement,
+            WorkloadCadence {
+                cancel_every: 0,
+                replace_every: 1,
+                dispatch_every: 32,
+                snapshot_every: 128,
+            },
+            clock,
+        ),
+        make_rational_workload(
+            "rational_snapshot_heavy",
+            512,
+            Density::Snapshot,
+            WorkloadCadence {
+                cancel_every: 19,
+                replace_every: 23,
+                dispatch_every: 16,
+                snapshot_every: 4,
+            },
+            clock,
+        ),
+        make_rational_workload(
+            "rational_near_u128_limit",
+            512,
+            Density::NearLimit,
+            WorkloadCadence {
+                cancel_every: 17,
+                replace_every: 31,
+                dispatch_every: 8,
+                snapshot_every: 128,
+            },
+            clock,
+        ),
     ]
 }
 
