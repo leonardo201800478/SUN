@@ -30,3 +30,9 @@ SDL3.dll
 
 # User-supplied SMS diagnostic ROMs; binaries remain local pending rights verification.
 tests/sms/roms/homebrew/*.sms
+
+# SUN V2 temporary diagnostic ROMs; never commit test binaries.
+SUN-V2/tests/roms/*.sms
+SUN-V2/tests/roms/*.SMS
+SUN-V2/tests/roms/**/*.sms
+SUN-V2/tests/roms/**/*.SMS
