@@ -59,7 +59,6 @@ pub struct TStateGrant {
     id: u64,
     current: MachineTime,
     at: MachineTime,
-    plan: AdvancePlan,
     action: Z80Action,
     key: Option<TransactionKey>,
 }
@@ -94,6 +93,7 @@ pub struct Z80ChronosBridge {
     adapter: Z80BusAdapter,
     next_grant_id: u64,
     pending_grant: Option<TStateGrant>,
+    pending_plan: Option<AdvancePlan>,
     identity_validated: bool,
     faulted: bool,
 }
@@ -106,6 +106,7 @@ impl Z80ChronosBridge {
             adapter,
             next_grant_id: 0,
             pending_grant: None,
+            pending_plan: None,
             identity_validated: false,
             faulted: false,
         }
@@ -129,7 +130,7 @@ impl Z80ChronosBridge {
 
     pub fn begin_instruction(&mut self) -> Result<u64, BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant.is_some() {
+        if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
         self.cpu.begin_instruction().map_err(BridgeError::Z80)
@@ -145,7 +146,7 @@ impl Z80ChronosBridge {
         safe_horizon: MachineTime,
     ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant.is_some() {
+        if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
 
@@ -219,10 +220,10 @@ impl Z80ChronosBridge {
             id,
             current,
             at: target,
-            plan,
             action,
             key,
         };
+        self.pending_plan = Some(plan);
         self.pending_grant = Some(grant);
         Ok(GrantDecision::Granted(grant))
     }
@@ -363,6 +364,7 @@ impl Z80ChronosBridge {
         self.ensure_operational()?;
         self.validate_grant(grant)?;
 
+        let plan = self.pending_plan.ok_or(BridgeError::StaleGrant)?;
         let result = match grant.action {
             Z80Action::M1(_) => self.cpu.complete_m1_tstate(input),
             Z80Action::MemoryRead(_) => self.cpu.complete_memory_read_tstate(input),
@@ -374,6 +376,7 @@ impl Z80ChronosBridge {
         if let Err(error) = result {
             self.faulted = true;
             self.pending_grant = None;
+            self.pending_plan = None;
             return Err(BridgeError::Z80(error));
         }
 
@@ -389,28 +392,31 @@ impl Z80ChronosBridge {
         {
             self.faulted = true;
             self.pending_grant = None;
+            self.pending_plan = None;
             return Err(BridgeError::Adapter(error));
         }
 
         if validate_outcome(
             grant.current,
-            grant.plan,
+            plan,
             AdvanceOutcome::Reached { at: grant.at },
         )
         .is_err()
         {
             self.faulted = true;
             self.pending_grant = None;
+            self.pending_plan = None;
             return Err(BridgeError::Outcome);
         }
 
         self.pending_grant = None;
+        self.pending_plan = None;
         Ok(())
     }
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant.is_some() {
+        if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
         self.cpu
@@ -435,7 +441,7 @@ impl Z80ChronosBridge {
 
     fn validate_grant(&mut self, grant: TStateGrant) -> Result<(), BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant == Some(grant) {
+        if self.pending_grant == Some(grant) && self.pending_plan.is_some() {
             Ok(())
         } else {
             Err(BridgeError::StaleGrant)
