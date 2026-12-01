@@ -107,7 +107,7 @@ The 3/1 test in `sun-chronos-time` additionally checks that the \\(u128::MAX\\)-
 
 **Conditional candidate-set bound:** if the common coordinate is one Z80 T-state and the currently recorded nominal candidates are the complete supported set, the PAL service-reference ratio is the largest ratio and therefore gives the shortest u128 conversion horizon. This is arithmetic over candidate values, not proof that PAL boards share those exact frequencies or phases. NTSC and the MAME PAL/PAL-M comparison models use 3/1; PAL source discrepancy and PAL-M physical oscillator remain unresolved. Reset phase remains UNKNOWN.
 
-At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128,3:1}\\) corresponds to approximately \\(1.004\\times10^{24}\\) years. At the PAL service candidate CPU rate 3.546893 MHz, \\(H_{128,PAL}\\) corresponds to approximately \\(1.013\\times10^{24}\\) years. These are arithmetic scale illustrations, not physical lifetime requirements.
+At the nominal NTSC CPU rate 3.579545 MHz, \\(H_{128,3:1}\\) corresponds to approximately \\(1.004\\times10^{24}\\) years. At the PAL service candidate CPU rate 3.546893 MHz, the conservative \\(H_{128,PAL,worst}\\) corresponds to approximately \\(1.013\\times10^{24}\\) years. These are arithmetic scale illustrations, not physical lifetime requirements.
 
 For comparison, a u64 common coordinate under the PAL service candidate ratio supports \\(H_{64,PAL}=6{,}148{,}911{,}801{,}894{,}680{,}140\\) T-states, approximately 54,935 years at 3.546893 MHz. Range alone still does not justify u128 over u64; performance and storage require an A/B benchmark.
 
