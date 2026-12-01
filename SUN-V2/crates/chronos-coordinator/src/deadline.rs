@@ -636,8 +636,8 @@ impl DeadlineBook {
                 .iter()
                 .filter(|record| record.status.is_active())
                 .map(|record| DeadlineView {
-                registration: record.registration,
-                status: record.status,
+                    registration: record.registration,
+                    status: record.status,
                     failure_code: record.failure_code,
                 }),
         );
@@ -871,7 +871,10 @@ mod tests {
         );
         assert_eq!(book.arbitrate_cancellations().unwrap(), vec![identity]);
         assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
-        assert_eq!(book.claim_at(time(20), claim_permit(20)), Err(DeadlineError::NoDeadlineAtInstant));
+        assert_eq!(
+            book.claim_at(time(20), claim_permit(20)),
+            Err(DeadlineError::NoDeadlineAtInstant)
+        );
     }
 
     #[test]
@@ -939,7 +942,7 @@ mod tests {
         );
         assert_eq!(book.status(earlier_id), Some(DeadlineStatus::Scheduled));
         assert_eq!(book.status(later_id), Some(DeadlineStatus::Scheduled));
-        book.claim_at(time(10), claim_permit(20)).unwrap();
+        book.claim_at(time(10), claim_permit(10)).unwrap();
         book.claim_at(time(20), claim_permit(20)).unwrap();
     }
 
