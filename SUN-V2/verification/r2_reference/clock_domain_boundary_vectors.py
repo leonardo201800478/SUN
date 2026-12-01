@@ -76,7 +76,7 @@ def render_vectors() -> str:
             cycles_field = "-"
             phase_field = "-"
 
-        edge_local = initial_progress + edge_index
+        edge_local = Fraction(edge_index)
         edge_common = common_offset + edge_local * local_to_common
         edge_whole = edge_common.numerator // edge_common.denominator
         edge_fraction = edge_common - edge_whole
