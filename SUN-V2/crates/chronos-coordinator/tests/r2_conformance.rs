@@ -27,7 +27,8 @@ fn shared_r2_advance_vectors_match_coordinator_plan_and_outcome() {
         assert_eq!(fields.len(), 8, "malformed R2 vector: {line}");
 
         let parse = |index: usize| {
-            fields[index].parse::<u128>()
+            fields[index]
+                .parse::<u128>()
                 .unwrap_or_else(|error| panic!("invalid field {} in {line}: {error}", index))
         };
         let current = parse(1);
