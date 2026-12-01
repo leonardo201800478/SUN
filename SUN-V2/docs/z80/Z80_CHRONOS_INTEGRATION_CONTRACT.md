@@ -3,9 +3,9 @@
 **Projeto:** SUN V2
 **Sistema prioritário:** Sega Master System (SMS)
 **Baseline de evidência V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
-**Base documental consultada:** `main` em `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
-**Fundação CHRONOS candidata:** PR #1366, HEAD `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`
-**Status:** contrato de integração proposto para a primeira fatia vertical; não declara Z80 V2 implementado nem hardware SMS validado.
+**Base documental consultada:** `main` após PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`
+**Fundação CHRONOS publicada:** PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` (originalmente consolidada a partir da #1366)
+**Status:** contrato parcialmente implementado pela PR #1368. M1/NOP, LD A,n, LD (HL),A, CHRONOS exact-time e adapter transacional estão publicados; máquina SMS completa e hardware não estão validados.
 
 ## 1. Decisão de arquitetura
 
@@ -157,23 +157,23 @@ Referências primárias internas:
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md`
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md`
 - V1 baseline `207ccc4cebbc4f8c0aed45c68262eae963491689`
-- CHRONOS time foundation PR #1366, HEAD `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`
+- CHRONOS time foundation publicada em #1368; merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`
 
 ## 9. Sequência de implementação
 
-### Z0 — Gate de integração do tempo
+### Z0 — Fundação de tempo exato (publicada; validação de perfil ainda aberta)
 
-- PR #1366 precisa estar disponível na base de integração; não duplicar sua fundação nem alterar seu estado Draft/Ready.
-- Validar a fundação contra o modelo independente R2 e provar as faixas do perfil SMS antes de congelar a codificação concreta.
-- Definir o contrato mínimo do coordenador CHRONOS que concede avanço e entrega conclusões; não antecipar a estrutura da agenda.
+- **Concluído como fatia técnica:** `sun-chronos-time` foi publicado pela #1368 e validado contra 96 vetores diferenciais R2 no CI da PR.
+- **Ainda aberto:** provar as faixas/limites do perfil SMS antes de congelar a codificação concreta.
+- **Ainda aberto:** definir o contrato mínimo do coordenador CHRONOS que concede avanço e entrega conclusões; não antecipar a estrutura da agenda.
 
-### Z1 — Crate Z80 V2 independente
+### Z1 — Crates Z80 V2 independentes (fatia inicial publicada)
 
-Criar crate próprio em `SUN-V2/crates/`, dependente apenas de crates V2. Separar estado arquitetural, semântica/decoder, microsequência e interface de barramento. O Z80 não possui API para avançar o tempo comum.
+Os crates próprios `sun-z80-core`, `sun-bus-core` e `sun-z80-bus-adapter` estão publicados em `SUN-V2/crates/`, sem dependência de path para V1. A CPU não possui API para avançar o tempo comum. A separação de decoder/semântica ainda é mínima e não representa cobertura geral do Z80.
 
-### Z2 — Primeira fatia executável discriminante
+### Z2 — Primeira fatia executável discriminante (parcialmente concluída)
 
-Implementar primeiro um conjunto mínimo orientado a testes: fetch M1, instrução interna simples, leitura/escrita de memória, operação de I/O com TW automático, WAIT externo suspensível, HALT e uma interrupção com acknowledge. Não declarar cobertura geral do Z80.
+**Publicado:** fetch M1, NOP, leitura imediata LD A,n e escrita LD (HL),A; WAIT tipado, sample e commit exactly-once no adapter. **Pendente:** operação I/O com TW automático, WAIT externo integrado à máquina SMS, HALT e interrupção com acknowledge. Não declarar cobertura geral do Z80.
 
 ### Z3 — Equivalência e preservação
 
@@ -203,7 +203,7 @@ Estabelecer baseline antes de otimizar. Medir dispatch, cópias/clones transacio
 
 **Não faz parte deste aceite:** SG-1000, YM2413, DMA/arbitragem não demonstrados, precisão elétrica universal, ZEXDOC/ZEXALL antes dos pré-requisitos semânticos, nem congelamento prematuro da agenda CHRONOS.
 
-## 11. Refresh M1 — identidade transacional e fase de barramento (candidato; revisão pendente)
+## 11. Refresh M1 — identidade transacional e fase de barramento (decisão de integração V2 delimitada)
 
 ### FACT — referência Zilog
 
@@ -219,9 +219,9 @@ Fonte primária: https://www.zilog.com/docs/z80/um0080.pdf#page=22
 
 O manual descreve essas fases dentro do mesmo ciclo de máquina M1. Isso não transforma o refresh em uma segunda leitura de opcode.
 
-### OBSERVATION — implementação candidata
+### OBSERVATION — implementação publicada
 
-No HEAD candidato da PR #1368:
+Na implementação publicada pela PR #1368:
 
 - o Z80 mantém `refresh_address` no microestado M1;
 - `Z80Snapshot` serializa esse endereço;
@@ -229,7 +229,7 @@ No HEAD candidato da PR #1368:
 - o adapter reutiliza o mesmo `TransactionKey` em T4;
 - o descriptor `OpcodeFetch` conserva o endereço do PC, sem emitir outro sample ou commit.
 
-### INFERENCE — interpretação a validar
+### INFERENCE — interpretação adotada para esta fatia
 
 A identidade estável deve representar o **M-cycle M1**. O refresh é uma subfase de barramento distinta, com endereço e sinais próprios, mas não uma segunda transação de leitura de opcode nem um novo M-cycle.
 
@@ -239,11 +239,17 @@ Se um dispositivo futuro precisar consumir a fase de refresh como observação e
 
 ### UNKNOWN / limite contratual
 
-R1 define a amostragem do opcode M1 em T3, mas não especifica a representação interna do refresh no ledger do adapter. Portanto, esta interpretação é uma decisão de integração V2 candidata, não uma nova afirmação normativa de R1.
+R1 define a amostragem do opcode M1 em T3, mas não especifica a representação interna do refresh no ledger do adapter. Portanto, esta interpretação é uma decisão de integração V2 delimitada a esta fatia, não uma alteração normativa de R1 nem uma afirmação de precisão elétrica universal.
 
-### Critérios antes da aprovação
+### Critérios restantes para a integração SMS completa
 
 - provar que T4 mantém a identidade M1 sem repetir a leitura ou o commit;
 - provar que o endereço de refresh é preservado pelo snapshot CPU e pela restauração;
 - provar que o snapshot composto CPU + adapter retoma a fase correta;
 - manter explícita a diferença entre identidade M1, endereço do opcode e endereço de refresh.
+
+## 12. Publicação e validação
+
+A fatia descrita foi merged pela PR #1368 em `df79727ae3b55ad375567b198df72c950d3e15e1`. A CI #46552335496 no HEAD pré-merge `97a87c2c67935b7c12fca75fc104720013c060fc` passou nos jobs Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental. O job Z80 focused legado foi SKIPPED por filtro de paths; a validação Rust workspace executou os crates V2. VDP, PSG, R3, frame pacing e desktop também foram SKIPPED e não contam como PASS.
+
+O merge não valida a integração SMS completa, snapshot composto, hardware, jogos ou frame pacing. Os próximos critérios são: (1) coordenador CHRONOS; (2) mapa/decode e memória/cartucho SMS; (3) snapshot composto CPU+adapter+CHRONOS; (4) testes de replay e geração obsoleta no caminho integrado; (5) VDP SMS1 e PSG SN76489 na máquina vertical.
