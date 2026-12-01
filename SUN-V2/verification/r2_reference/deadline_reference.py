@@ -12,7 +12,6 @@ from typing import Iterable
 
 from chronos_reference import (
     ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, ReferenceState,
-    _validate_state as _validate_chronos_state,
 )
 
 
@@ -233,7 +232,9 @@ def _validate_reference_state(state: object) -> str | None:
             relation.profile != state.profile
             or relation.profile_revision != state.profile_revision
             or not isinstance(relation.scopes, frozenset) or not relation.scopes
+            or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
             or not isinstance(relation.phases, frozenset) or not relation.phases
+            or any(not isinstance(value, int) or isinstance(value, bool) for value in relation.phases)
             or not isinstance(relation.precedes, frozenset)
         ):
             return "phase relation descriptor is invalid for this profile revision"
@@ -267,6 +268,7 @@ def _validate_reference_state(state: object) -> str | None:
             or binding.profile_revision != state.profile_revision
             or not isinstance(binding.scopes, frozenset) or not binding.scopes
             or not binding.scopes.issubset(relation.scopes)
+            or any(not isinstance(scope, str) or not scope.strip() for scope in binding.scopes)
             or not isinstance(binding.source, str) or not binding.source.strip()
             or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
         ):
