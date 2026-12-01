@@ -262,7 +262,8 @@ def commit_grant(state: State, grant_id: str) -> Result:
         return Result(Code.INVALID_INPUT, state, "grant is not in flight")
     if grant.start != p.progress:
         return Result(Code.INVARIANT_VIOLATION, state, "grant start differs from committed progress")
-    committed = replace(p, progress=grant.target, progress_revision=p.progress_revision + 1,\n                        horizon=None, horizon_revision=None, horizon_generation=None)
+    committed = replace(p, progress=grant.target, progress_revision=p.progress_revision + 1,
+                        horizon=None, horizon_revision=None, horizon_generation=None)
     done = replace(grant, status=GrantStatus.COMMITTED)
     next_state = replace(state,
         participants=tuple(committed if x.identity == p.identity else x for x in state.participants),
