@@ -92,7 +92,7 @@ Cada etapa deve ser pequena e manter os estados PASS limitados à evidência exe
 
 A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge/` e adicionada ao workspace e lockfile.
 
-**Commit de implementação atual:** `6d115505e6294969f66dc936cf289f1528f18311` (HEAD poderá avançar após validação).
+**PR:** #1377. **HEAD atual no momento desta atualização:** `c35f2baeb1cb4e30fd4ecd1e3df105ba84e0cc7f`.
 
 ### Interface implementada
 
@@ -101,7 +101,8 @@ A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge
 - `GrantDecision::Granted(TStateGrant)`: token opaco, com ID monotônico, instante, ação Z80 e identidade transacional.
 - `complete_grant`: consome a continuação uma única vez; erro Z80 após concessão torna a bridge terminal (`Faulted`) para impedir replay do intervalo.
 - `record_wait_sample`, `sample_read`, `commit_write`: registram WAIT, sample e commit no adapter apenas no marco declarado da ação atual.
-- A identidade owner/generation da CPU e do adapter é verificada antes da operação.
+- A identidade owner/generation da CPU e do adapter é verificada uma única vez, antes do primeiro uso, fora do hot path de T-state; os campos são imutáveis pela bridge.
+- A bridge não implementa `Clone`, evitando duplicar uma máquina com grant/transação pendente e permitir dois consumidores do mesmo estado causal.
 
 ### Cobertura adicionada (ainda aguardando CI)
 
