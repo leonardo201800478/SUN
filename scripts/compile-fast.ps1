@@ -1,10 +1,9 @@
 [CmdletBinding()]
 param(
-    [switch]$Release,
-    [switch]$AllWorkspaces
+    [switch]$Release
 )
 
-# Verifica rapidamente o workspace raiz; workspaces independentes sao opt-in.
+# O atalho de compilacao valida exclusivamente o workspace SUN V2.
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 . (Join-Path $PSScriptRoot "common.ps1")
@@ -14,30 +13,20 @@ if ($null -eq $cargo) {
     throw "Cargo nao encontrado. Instale a toolchain definida em rust-toolchain.toml."
 }
 
-$env:CARGO_TARGET_DIR = Join-Path $repoRoot "target"
+$manifest = Join-Path $repoRoot "SUN-V2\Cargo.toml"
+if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+    throw "Workspace ativo SUN V2 nao encontrado: $manifest"
+}
+if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.toml")) {
+    throw "Isolamento violado: Cargo.toml na raiz reativaria descoberta de crates V1."
+}
+
+$env:CARGO_TARGET_DIR = Join-Path $repoRoot "SUN-V2\target"
 Initialize-SegaMsvcEnvironment
 
-$manifests = @(
-    (Join-Path $repoRoot "Cargo.toml")
-)
-
-# Inclui o workspace CPAL independente quando solicitado.
-if ($AllWorkspaces) {
-    $optionalManifests = @(
-        (Join-Path $repoRoot "native\audio_output\Cargo.toml")
-    )
-    $manifests += @($optionalManifests | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
-}
-
 $mode = if ($Release) { "release" } else { "dev" }
-foreach ($manifest in ($manifests | Select-Object -Unique)) {
-    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
-        throw "Manifest esperado nao encontrado: $manifest"
-    }
+$arguments = @("check", "--workspace", "--locked", "--manifest-path", $manifest)
+if ($Release) { $arguments += "--release" }
 
-    $arguments = @("check", "--workspace", "--locked", "--manifest-path", $manifest)
-    if ($Release) { $arguments += "--release" }
-    Invoke-SegaChecked -File $cargo.Source -Arguments $arguments -Step "Cargo check ($mode): $manifest"
-}
-
-Write-Host "CHECK RAPIDO CONCLUIDO - $(@($manifests | Select-Object -Unique).Count) workspace(s), perfil $mode." -ForegroundColor Green
+Invoke-SegaChecked -File $cargo.Source -Arguments $arguments -Step "Cargo check SUN V2 ($mode)"
+Write-Host "CHECK SUN V2 CONCLUIDO - perfil $mode." -ForegroundColor Green
