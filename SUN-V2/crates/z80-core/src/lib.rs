@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
-use sun_bus_core::{BusBoundary, BusSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource};
-
 //! Minimal temporal Z80 participant for SUN V2.
 //!
 //! The CPU never advances machine time. CHRONOS grants local T-states and the
-//! bus adapter supplies WAIT samples and the opcode byte at the exposed edge.
+//! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
+
+use sun_bus_core::{BusBoundary, BusSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80Registers {
@@ -116,7 +116,6 @@ pub struct M1Snapshot {
     pub refresh_address: u16,
     pub refresh_after_m1: u8,
     pub phase: M1Phase,
-    pub wait_tstates: u32,
     pub opcode: Option<u8>,
 }
 
@@ -510,7 +509,7 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
                 let phase_valid = match state.phase {
-                    MemoryReadPhase::T1 | MemoryReadPhase::T2 => state.wait_tstates == 0,
+                    MemoryReadPhase::T1 | MemoryReadPhase::T2 => true,
                     MemoryReadPhase::Wait | MemoryReadPhase::T3 => true,
                 };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
@@ -543,6 +542,23 @@ impl Z80 {
             execution,
         })
     }
+}
+
+fn validate_wait_observation(
+    expected_key: TransactionKey,
+    observation: WaitObservation,
+    is_tw: bool,
+) -> Result<(), Z80Error> {
+    let expected_boundary = if is_tw { WaitBoundary::TwFalling } else { WaitBoundary::T2Falling };
+    if observation.key != expected_key
+        || observation.source == WaitSource::AutomaticTw
+        || observation.boundary != expected_boundary
+        || (is_tw && observation.sample_id == 0)
+        || (!is_tw && observation.sample_id != 0)
+    {
+        return Err(Z80Error::InvalidWaitObservation);
+    }
+    Ok(())
 }
 
 fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
@@ -594,34 +610,39 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusSample, M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
+        M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
         Z80Registers, Z80TStateInput,
     };
 
-    fn wait(asserted: bool) -> Z80TStateInput {
+    fn key(id: u64) -> TransactionKey {
+        TransactionKey { owner: 0, id, generation: 0 }
+    }
+
+    fn wait(id: u64, sample_id: u32, boundary: WaitBoundary, asserted: bool) -> Z80TStateInput {
         Z80TStateInput {
-            wait_asserted: Some(asserted),
+            wait_observation: Some(WaitObservation {
+                key: key(id), sample_id, source: WaitSource::Fixture, boundary, asserted,
+            }),
             opcode_sample: None,
             memory_sample: None,
         }
     }
+
     fn memory(transaction_id: u64, data: u8) -> Z80TStateInput {
         Z80TStateInput {
             wait_observation: None,
             opcode_sample: None,
             memory_sample: Some(BusSample {
-                transaction_id,
-                data,
+                key: key(transaction_id), marker_id: 0, boundary: BusBoundary::MemoryReadT3, value: data as u64,
             }),
         }
     }
 
     fn opcode(transaction_id: u64, data: u8) -> Z80TStateInput {
         Z80TStateInput {
-            wait_asserted: None,
+            wait_observation: None,
             opcode_sample: Some(BusSample {
-                transaction_id,
-                data,
+                key: key(transaction_id), marker_id: 0, boundary: BusBoundary::M1OpcodeT3, value: data as u64,
             }),
             memory_sample: None,
         }
@@ -647,7 +668,7 @@ mod tests {
             panic!("expected T2");
         };
         assert!(t2.wait_sample);
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false)).unwrap();
 
         let Z80Action::M1(t3) = cpu.next_action().unwrap() else {
             panic!("expected T3");
@@ -678,7 +699,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -698,7 +719,7 @@ mod tests {
             panic!("expected T2");
         };
         assert!(t2.wait_sample && !t2.mreq_n && !t2.rd_n);
-        cpu.complete_memory_read_tstate(wait(false)).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false)).unwrap();
 
         let Z80Action::MemoryRead(t3) = cpu.next_action().unwrap() else {
             panic!("expected T3");
@@ -725,7 +746,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -735,7 +756,7 @@ mod tests {
         let read_id = t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(true)).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, true)).unwrap();
         let Z80Action::MemoryRead(tw) = cpu.next_action().unwrap() else {
             panic!("expected Tw");
         };
@@ -757,7 +778,7 @@ mod tests {
         });
         let m1_id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false)).unwrap();
         cpu.complete_m1_tstate(opcode(m1_id, 0x3E)).unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
@@ -767,7 +788,7 @@ mod tests {
         let read_id = t1.transaction_id;
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_read_tstate(wait(false)).unwrap();
+        cpu.complete_memory_read_tstate(wait(read_id, 0, WaitBoundary::T2Falling, false)).unwrap();
 
         let before = cpu.snapshot();
         assert_eq!(
@@ -795,13 +816,13 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers::default());
         let id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(true)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, true)).unwrap();
         let Z80Action::M1(tw) = cpu.next_action().unwrap() else {
             panic!("expected Tw");
         };
         assert_eq!((tw.phase, tw.transaction_id), (M1Phase::Wait, id));
-        cpu.complete_m1_tstate(wait(true)).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 1, WaitBoundary::TwFalling, true)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 2, WaitBoundary::TwFalling, false)).unwrap();
         let Z80Action::M1(t3) = cpu.next_action().unwrap() else {
             panic!("expected T3");
         };
@@ -822,7 +843,7 @@ mod tests {
         );
         assert_eq!(cpu.snapshot(), before);
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false)).unwrap();
         let before_t3 = cpu.snapshot();
         assert_eq!(
             cpu.complete_m1_tstate(opcode(id + 1, 0)),
@@ -844,8 +865,8 @@ mod tests {
         });
         cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(true)).unwrap();
-        cpu.complete_m1_tstate(wait(true)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, true)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 1, WaitBoundary::TwFalling, true)).unwrap();
         let restored = Z80::restore(cpu.snapshot()).unwrap();
         assert_eq!(restored.snapshot(), cpu.snapshot());
         assert_eq!(restored.next_action(), cpu.next_action());
@@ -875,7 +896,7 @@ mod tests {
             panic!("expected M1 snapshot");
         };
         m1.phase = M1Phase::T2;
-        m1.wait_tstates = 1;
+        
         snapshot.execution = Z80ExecutionSnapshot::M1(m1);
         assert_eq!(Z80::restore(snapshot), Err(Z80Error::InvalidSnapshot));
     }
@@ -884,6 +905,8 @@ mod tests {
     fn transaction_id_exhaustion_is_rejected_before_instruction_starts() {
         let snapshot = super::Z80Snapshot {
             registers: Z80Registers::default(),
+            owner: 0,
+            generation: 0,
             next_transaction_id: u64::MAX - 1,
             execution: Z80ExecutionSnapshot::Ready,
         };
@@ -902,10 +925,9 @@ mod tests {
             panic!("expected M1 snapshot");
         };
         m1.phase = M1Phase::Wait;
-        m1.wait_tstates = u32::MAX;
         snapshot.execution = Z80ExecutionSnapshot::M1(m1);
         let restored = Z80::restore(snapshot).unwrap();
-        assert_eq!(restored.next_action(), Err(Z80Error::WaitCounterOverflow));
+        assert!(matches!(restored.next_action(), Ok(Z80Action::M1(_))));
     }
 
     #[test]
@@ -913,7 +935,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers::default());
         let id = cpu.begin_instruction().unwrap();
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
-        cpu.complete_m1_tstate(wait(false)).unwrap();
+        cpu.complete_m1_tstate(wait(id, 0, WaitBoundary::T2Falling, false)).unwrap();
         cpu.complete_m1_tstate(opcode(id, 0x76)).unwrap();
         assert_eq!(
             cpu.complete_m1_tstate(Z80TStateInput::default()),
