@@ -268,8 +268,17 @@ Este registro é a atualização vigente e prevalece sobre addenda históricos a
 - **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.
 - **Publicação R5:** PR #1364, merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`.
 - **Fatia técnica CHRONOS/Z80:** PR #1368, merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`. Inclui `sun-chronos-time`, `sun-z80-core`, `sun-bus-core`, `sun-z80-bus-adapter`, M1/NOP, LD A,n, LD (HL),A e 96 vetores diferenciais R2.
-- **CI vinculada:** run #46552335496, HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression (fmt, Clippy, testes V2 e regressão do workspace), Rust quality, Actionlint/workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. Jobs VDP, PSG, YM2413, R3, frame pacing, desktop e Z80 focused legado = SKIPPED; SKIPPED não é PASS. Não há evidência de CI pós-merge no merge SHA #1368 nesta atualização.
+- **CI vinculada:** run #46552335496, HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression (fmt, Clippy, testes V2 e regressão do workspace), Rust quality, Actionlint/workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. Jobs VDP, PSG, YM2413, R3, frame pacing, desktop e Z80 focused legado = SKIPPED; SKIPPED não é PASS. CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` = SUCCESS nos jobs aplicáveis; VDP/PSG/YM2413/R3/frame pacing/desktop/input e Z80 focused legado = SKIPPED.
 - **Limite:** #1368 não entrega a máquina SMS integrada nem conclui F2. Não declara precisão elétrica, compatibilidade de ROM, IRQ/NMI, VDP/PSG, frame pacing ou performance.
 - **Próxima atividade:** coordenador CHRONOS e integração da máquina SMS, incluindo mapa/decode, memória/cartucho e snapshot composto; depois VDP SMS1 e PSG SN76489. SG-1000, YM2413 e otimizações continuam fora desta etapa.
 
 As instruções históricas que dizem "não iniciar produção antes de R5" devem ser interpretadas como condição já satisfeita, não como bloqueio vigente. Nenhum gate técnico restante é dispensado por esta atualização.
+
+## Fechamento da consolidação GitHub — pós-merge
+
+- #1364 e #1368 publicados na main; #1369 atualizou README, PROJECT_INSTRUCTIONS, ROADMAP e contratos Z80.
+- #1366/#1367 foram consolidadas em #1368; #1334 foi encerrada após confirmação de cobertura S8 na main.
+- #1362/#1363 foram encerradas como DEFERRED, preservando branches, especificações, assets e histórico para fases de host/GUI/CLI.
+- Main no fechamento desta consolidação: `d5eef73673c9698b8f1817abd89e1fc987068cd4`.
+- CI #46561137759 no merge #1368: SUCCESS nos jobs aplicáveis. SKIPPED permanecem explicitamente fora de PASS.
+- Estado final do inventário: zero PRs abertas; branches preservadas; nenhum force push ou commit direto em main.
