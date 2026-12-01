@@ -12,7 +12,7 @@ The owner-managed deadline lifecycle in PR #1407 passed its Windows x64 workspac
 
 The R1/R2 review found unresolved contract alignment issues that affect the semantics of admission and watermark closure:
 
-1. R1 contains conflicting rules for deadline publication at the owner's current progress.
+1. R1 leaves the interaction between general A(E) admission and the deadline-specific equality exception unresolved.
 2. R2-B publication uses the owner's progress, while R2-B cancellation admission uses the maximum progress of all declared participants plus W.
 3. R2-B `close_watermark` validates and claims only the deadline book; it does not collect participant closure evidence. It is a deadline-oracle operation, not a complete machine-wide W protocol.
 4. R1 makes the participant set input-class-specific, while the current R2 state carries one global `expected_participants` set.
@@ -34,9 +34,9 @@ R1 §16.1 defines:
 
 R1 §16.1 items 9–12 require the participant set to be declared for the input class, complete, non-empty when required, and to include at least the direct owner/consumer. A partial maximum is forbidden. Missing participants produce Blocked; invalid/incomparable conversion produces IndeterminateCausalOrder. Only an input strictly later than A(E) is generally admissible.
 
-### 2.2 Deadline publication equality conflict
+### 2.2 Deadline publication equality and participant-scope ambiguity
 
-The approved R1 text contains two incompatible statements:
+The approved R1 text contains a general admission rule and a deadline-specific equality exception whose precedence and participant scope are not fully stated:
 
 - §3.4, “Publish deadline D”: permits D=P_d only with an explicit microstep and only while W is absent or W<D.
 - §16.1 items 10–12: defines A(E) over all participants and says a new input at T<= any participant P_d is LateInput; item 12 says admission requires T>A(E).
@@ -69,15 +69,15 @@ In `verification/r2_reference/deadline_reference.py`:
 - `_cancellation_admission_frontier()` computes the maximum of every declared participant's converted progress and W, after validating the complete set and each conversion.
 - `cancel_deadline()` rejects C<=that frontier before evaluating C/D ordering.
 
-The cancellation path therefore models all-participant A(E), but the publication path models an owner-only frontier plus a special equality rule. The existing publication tests exercise owner progress equality and participant-set completeness; the cancellation tests explicitly exercise the maximum across participants. There is no corresponding publication discriminant where a non-owner participant has progressed beyond the owner.
+The cancellation path models A(E) using every declared participant, but the publication path compares D only with owner progress while still requiring the complete global participant set to be present. The R2 state has no per-input-class participant mapping, so it is not possible to tell whether this is intended owner-only publication admission or an implementation omission. The existing publication tests exercise owner progress equality and global participant-set completeness; the cancellation tests explicitly exercise the maximum across participants. There is no corresponding publication discriminant where a non-owner participant that is declared relevant to publication has progressed beyond the owner.
 
-Required discriminating reference case (do not encode an expected result until the R1 equality conflict is resolved):
+Required discriminating reference case (do not encode an expected result until R1 defines the publication participant set and equality exception):
 
 - CPU is the deadline owner with converted P_cpu=2.
 - VDP is a declared participant with converted P_vdp=5.
 - W is absent.
 - Deadline D=4.
-- Compare the result under (a) owner-only publication admission and (b) all-participant A(E)=5.
+- Compare the result under (a) owner-only publication admission and (b) class-specific all-participant A(E)=5.
 
 This case distinguishes the participant-set rule independently of the equality ambiguity.
 
