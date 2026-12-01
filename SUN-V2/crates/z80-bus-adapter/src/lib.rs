@@ -280,10 +280,17 @@ impl Z80BusAdapter {
         }
 
         if let Some(ledger_snapshot) = snapshot.pending {
-            if ledger_snapshot.key() != snapshot.pending_key.unwrap()
+            let key = snapshot
+                .pending_key
+                .ok_or(AdapterError::SnapshotIncompatible)?;
+            if ledger_snapshot.key() != key
                 || Some(ledger_snapshot.operation()) != snapshot.pending_operation
                 || Some(ledger_snapshot.address()) != snapshot.pending_address
                 || ledger_snapshot.write_data() != snapshot.pending_write_data
+                || !matches!(
+                    ledger_snapshot.operation(),
+                    BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::MemoryWrite
+                )
             {
                 return Err(AdapterError::SnapshotIncompatible);
             }
