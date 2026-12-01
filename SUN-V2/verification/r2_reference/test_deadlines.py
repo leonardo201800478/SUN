@@ -1021,6 +1021,61 @@ class R2BReplacementTests(unittest.TestCase):
         self.assertEqual(result.book.pending_cancellations, ())
         self.assertIsNone(result.book.watermark_common)
 
+    def test_replacement_blocks_on_incomplete_class_participants(self):
+        initial_state = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu",),
+            replacement_participants=("cpu", "vdp"),
+        )
+        initial = publish(DeadlineBook(), initial_state, at=10).book
+        incomplete = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+            input_participants=(
+                ("deadline_cancel", ("cpu",)),
+                ("deadline_publish", ("cpu",)),
+                ("deadline_replace", ("cpu", "vdp")),
+            ),
+        )
+        rejected = replace_deadline(
+            initial, incomplete, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(6), new_generation=2, new_at_common=Fraction(12),
+            new_effect_id="replacement-effect",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.BLOCKED)
+        self.assertEqual(rejected.book, initial)
+
+    def test_replacement_rejects_incomparable_participant_conversion(self):
+        initial_state = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu",),
+            replacement_participants=("cpu", "vdp"),
+        )
+        initial = publish(DeadlineBook(), initial_state, at=10).book
+        incomparable = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), horizon_local=Fraction(100)),
+                ClockDomain("vdp", Fraction(0), horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+            input_participants=(
+                ("deadline_cancel", ("cpu",)),
+                ("deadline_publish", ("cpu",)),
+                ("deadline_replace", ("cpu", "vdp")),
+            ),
+        )
+        rejected = replace_deadline(
+            initial, incomparable, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(6), new_generation=2, new_at_common=Fraction(12),
+            new_effect_id="replacement-effect",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.book, initial)
+
     def test_replacement_admission_precedes_invalid_causal_metadata(self):
         rejected = replace_deadline(
             self.initial, machine(progress=4), owner="cpu", identity="evt",
