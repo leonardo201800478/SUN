@@ -507,3 +507,19 @@ Valores são medianas agregadas entre workloads e processos; diferenças por wor
 **Limites:** nenhuma ROM SMS foi executada; não há workload real de máquina SMS, frame pacing, input-to-photon ou validação de áudio/vídeo. Os dados locais não escolhem largura, agenda, grade ou fase física. O contrato de capacidade permanece candidate-local; limites numéricos precisam de workload SMS e orçamento de memória. PAL/PAL-M e reset phase continuam UNKNOWN.
 
 **Próxima ação única:** iniciar `Z80-INT-002A`, auditoria de lacunas entre R1 (deadlines, causalidade e fronteiras externas), `sun-chronos-coordinator` e `sun-z80-chronos-bridge`. Primeiro produzir matriz de requisitos já implementados, ausentes e bloqueados; não introduzir agenda ou congelar representação temporal durante a auditoria.
+
+
+---
+
+## Retificação de continuidade — auditoria Z80-INT-002A (2026-12-01)
+
+- **Auditoria:** `Z80-INT-002A`, matriz de lacunas R1 × coordenador × bridge.
+- **Documento:** `SUN-V2/docs/z80/Z80_INT_002A_DEADLINE_CAUSALITY_AUDIT.md`.
+- **PR:** #1403 — [audit CHRONOS deadline and causal gaps](https://github.com/leonardo201800478/SUN/pull/1403).
+- **SHA do documento:** `5d320e1013e346ff3942efca19afdb776b4aa2d4`.
+- **CI:** run #46628833411 pendente/queued no momento deste registro.
+- **Resultado técnico:** planner suporta seleção do menor limite e preserva empates, mas a bridge só encaminha safe horizon. Lifecycle de deadlines, watermark/admissão, participantes, microsteps, snapshot composto, IRQ/NMI e I/O não estão implementados. A borda fracionária é rejeitada explicitamente.
+- **Caso crítico identificado:** se uma obrigação coincidir com a próxima borda Z80, não basta encaminhar o constraint ao planner. A bridge precisa preservar a coordenada alcançada e a obrigação pendente sem declarar `Reached`, aplicar prematuramente o T-state ou avançar a borda duas vezes na retomada.
+- **Código:** `NO CODE CHANGE`; nenhuma API ou runtime foi alterado nesta auditoria.
+
+**Próxima tarefa única:** `Z80-INT-002B` — especificar e validar por modelo independente o handshake de limite/obrigação na próxima borda Z80. Não implementar agenda/lifecycle, watermark ou dispatcher nesta unidade; não escolher largura/agenda nem atribuir fase física.
