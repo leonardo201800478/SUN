@@ -300,7 +300,7 @@ impl Z80 {
                 }
                 let observation = input.wait_observation.ok_or(Z80Error::MissingWaitObservation)?;
                 validate_wait_observation(self.transaction_key(m1.transaction_id), observation, m1.phase == M1Phase::Wait)?;
-                let wait_asserted = observation.asserted;
+                let wait_asserted = observation.asserted();
                 if m1.phase == M1Phase::T2 {
                     m1.phase = if wait_asserted {
                         M1Phase::Wait
@@ -319,16 +319,16 @@ impl Z80 {
                 }
                 let sample = input.opcode_sample.ok_or(Z80Error::MissingOpcodeSample)?;
                 let expected_key = self.transaction_key(m1.transaction_id);
-                if sample.key != expected_key {
-                    return Err(Z80Error::WrongTransactionKey { expected: expected_key, received: sample.key });
+                if sample.key() != expected_key {
+                    return Err(Z80Error::WrongTransactionKey { expected: expected_key, received: sample.key() });
                 }
-                if sample.marker_id != 0 || sample.boundary != BusBoundary::M1OpcodeT3 || sample.value > u8::MAX as u64 {
+                if sample.marker_id() != 0 || sample.boundary() != BusBoundary::M1OpcodeT3 || sample.value() > u8::MAX as u64 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 if m1.opcode.is_some() {
                     return Err(Z80Error::UnexpectedInput);
                 }
-                m1.opcode = Some(sample.value as u8);
+                m1.opcode = Some(sample.value() as u8);
                 m1.phase = M1Phase::T4;
             }
             M1Phase::T4 => {
@@ -417,7 +417,7 @@ impl Z80 {
                 if sample.key != expected_key {
                     return Err(Z80Error::WrongTransactionKey { expected: expected_key, received: sample.key });
                 }
-                if sample.marker_id != 0 || sample.boundary != BusBoundary::MemoryReadT3 || sample.value > u8::MAX as u64 {
+                if sample.marker_id != 0 || sample.boundary() != BusBoundary::MemoryReadT3 || sample.value > u8::MAX as u64 {
                     return Err(Z80Error::InvalidBusSample);
                 }
                 match read.purpose {
@@ -542,11 +542,11 @@ fn validate_wait_observation(
     is_tw: bool,
 ) -> Result<(), Z80Error> {
     let expected_boundary = if is_tw { WaitBoundary::TwFalling } else { WaitBoundary::T2Falling };
-    if observation.key != expected_key
-        || observation.source == WaitSource::AutomaticTw
-        || observation.boundary != expected_boundary
-        || (is_tw && observation.sample_id == 0)
-        || (!is_tw && observation.sample_id != 0)
+    if observation.key() != expected_key
+        || observation.source() == WaitSource::AutomaticTw
+        || observation.boundary() != expected_boundary
+        || (is_tw && observation.sample_id() == 0)
+        || (!is_tw && observation.sample_id() != 0)
     {
         return Err(Z80Error::InvalidWaitObservation);
     }
