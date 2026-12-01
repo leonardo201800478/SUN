@@ -259,7 +259,7 @@ O merge não valida a integração SMS completa, snapshot composto, hardware, jo
 
 ## 13. Handshake de obrigação exatamente na próxima borda Z80
 
-**Status:** PR #1406 OPEN, ainda não merged. Rustfmt, Clippy, testes do workspace, Release build Windows x64, isolamento V1, tooling PowerShell e higiene documental = PASS no SHA de código/testes `f19ab1a60908dfac0ffe5579f2e33bab18052e97`, CI run #46632368714. R2, R3 e workflow validation ficaram SKIPPED e não contam como PASS.
+**Status:** refresh publicado na PR #1414 (draft) sobre a main pós-OBS-01. CI #46712229145 = SUCCESS no HEAD `4fd55cbd7fb9a5b2dbad4d336a68e2925ed6fea7`: Rustfmt, Clippy, testes workspace Windows x64, Release build, isolamento V1, tooling PowerShell, change classification e docs hygiene PASS. R2, R3 e workflow validation ficaram SKIPPED e não contam como PASS. A PR #1406 é a origem histórica do patch, mas não é a branch candidata para merge; a PR #1414 é a candidata atual.
 
 O modelo independente de handshake (PR #1404) separa duas condições que não podem ser colapsadas:
 
