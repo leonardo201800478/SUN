@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn heap_exact_generation_cancel_is_allocation_free_and_keeps_stale_bounded() {
+    fn heap_exact_generation_cancel_is_allocation_free_and_marks_stale_entries() {
         let clock = domain();
         let first = deadline(&clock, 1, 1, 1, 1);
         let replacement = deadline(&clock, 2, 1, 1, 2);
