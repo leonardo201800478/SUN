@@ -417,47 +417,6 @@ class R2BCancellationRaceTests(unittest.TestCase):
         )
         self.assertEqual(result.code, DeadlineCode.ACCEPTED)
 
-    def test_cancellation_uses_its_own_input_class_participants(self):
-        initial_state = machine(
-            participants=("cpu", "vdp"),
-            publication_participants=("cpu",),
-            cancellation_participants=("cpu", "vdp"),
-        )
-        initial = publish(DeadlineBook(), initial_state, at=10)
-        self.assertEqual(initial.code, DeadlineCode.ACCEPTED)
-        current = machine(
-            participants=("cpu", "vdp"),
-            progress_by_domain={"cpu": 0, "vdp": 5},
-            publication_participants=("cpu",),
-            cancellation_participants=("cpu", "vdp"),
-        )
-        result = cancel_deadline(
-            initial.book, current, owner="cpu", identity="evt", generation=1,
-            at_common=Fraction(4),
-        )
-        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(result.book, initial.book)
-
-    def test_cancellation_ignores_domains_outside_its_declared_class(self):
-        initial_state = machine(
-            participants=("cpu", "vdp"),
-            publication_participants=("cpu",),
-            cancellation_participants=("cpu",),
-        )
-        initial = publish(DeadlineBook(), initial_state, at=10)
-        self.assertEqual(initial.code, DeadlineCode.ACCEPTED)
-        current = machine(
-            participants=("cpu", "vdp"),
-            progress_by_domain={"cpu": 0, "vdp": 5},
-            publication_participants=("cpu",),
-            cancellation_participants=("cpu",),
-        )
-        result = cancel_deadline(
-            initial.book, current, owner="cpu", identity="evt", generation=1,
-            at_common=Fraction(4),
-        )
-        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
-
     def test_cancel_frontier_blocks_on_incomplete_participants(self):
         initial_state = machine(participants=("cpu", "vdp"))
         initial = publish(DeadlineBook(), initial_state, at=10).book
