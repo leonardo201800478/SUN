@@ -548,6 +548,8 @@ mod tests {
         for numerator in 1_u64..=9 {
             for denominator in 1_u64..=9 {
                 let clock = ratio(numerator, denominator);
+                let numerator = clock.numerator();
+                let denominator = clock.denominator();
                 for initial_phase in 0_u64..denominator {
                     for elapsed in 0_u64..=48 {
                         let expected = tick_oracle(numerator, denominator, initial_phase, elapsed);
