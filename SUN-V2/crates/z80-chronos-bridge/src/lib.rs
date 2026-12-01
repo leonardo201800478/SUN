@@ -17,9 +17,7 @@ use sun_bus_core::{
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, StopReason, plan_advance, validate_outcome,
 };
-use sun_chronos_time::{
-    ClockDomain, ClockError, MachineTime, RationalInstant,
-};
+use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{
     M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80TStateInput,
@@ -98,11 +96,7 @@ pub struct Z80ChronosBridge {
 }
 
 impl Z80ChronosBridge {
-    pub const fn new(
-        clock: ClockDomain,
-        cpu: Z80,
-        adapter: Z80BusAdapter,
-    ) -> Self {
+    pub const fn new(clock: ClockDomain, cpu: Z80, adapter: Z80BusAdapter) -> Self {
         Self {
             clock,
             cpu,
@@ -159,12 +153,8 @@ impl Z80ChronosBridge {
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
         let target = exact_machine_time(edge)?;
         let current = self.clock.current_time();
-        let plan = plan_advance(
-            current,
-            target,
-            AdvanceConstraints::new(safe_horizon),
-        )
-        .map_err(|_| BridgeError::Plan)?;
+        let plan = plan_advance(current, target, AdvanceConstraints::new(safe_horizon))
+            .map_err(|_| BridgeError::Plan)?;
 
         if plan.limit() < target {
             validate_outcome(
@@ -278,11 +268,7 @@ impl Z80ChronosBridge {
     }
 
     /// Capture a byte at the sample boundary declared by the current action.
-    pub fn sample_read(
-        &mut self,
-        grant: TStateGrant,
-        value: u8,
-    ) -> Result<BusSample, BridgeError> {
+    pub fn sample_read(&mut self, grant: TStateGrant, value: u8) -> Result<BusSample, BridgeError> {
         self.validate_grant(grant)?;
         let key = grant.key.ok_or(BridgeError::StaleGrant)?;
         let boundary = match grant.action {
@@ -494,7 +480,10 @@ mod tests {
     fn grants_one_m1_tstate_and_requires_completion_before_next_grant() {
         let mut bridge = bridge(1, 3);
         bridge.begin_instruction().unwrap();
-        let grant = match bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap() {
+        let grant = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(3))
+            .unwrap()
+        {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         };
@@ -507,7 +496,9 @@ mod tests {
             bridge.grant_next_tstate(MachineTime::from_ticks(6)),
             Err(BridgeError::GrantAlreadyPending)
         );
-        bridge.complete_grant(grant, Z80TStateInput::default()).unwrap();
+        bridge
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
         assert!(matches!(
             bridge.cpu().next_action().unwrap(),
             Z80Action::M1(pins) if pins.phase == M1Phase::T2
@@ -519,7 +510,9 @@ mod tests {
         let mut bridge = bridge(1, 3);
         bridge.begin_instruction().unwrap();
         assert_eq!(
-            bridge.grant_next_tstate(MachineTime::from_ticks(2)).unwrap(),
+            bridge
+                .grant_next_tstate(MachineTime::from_ticks(2))
+                .unwrap(),
             GrantDecision::StoppedAtHorizon {
                 at: MachineTime::from_ticks(2)
             }
@@ -531,7 +524,9 @@ mod tests {
             Z80Action::M1(pins) if pins.phase == M1Phase::T1
         ));
         assert!(matches!(
-            bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap(),
+            bridge
+                .grant_next_tstate(MachineTime::from_ticks(3))
+                .unwrap(),
             GrantDecision::Granted(_)
         ));
     }
@@ -556,7 +551,10 @@ mod tests {
     fn protocol_error_after_grant_poison_bridge_without_replaying_time() {
         let mut bridge = bridge(1, 3);
         bridge.begin_instruction().unwrap();
-        let grant = match bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap() {
+        let grant = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(3))
+            .unwrap()
+        {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         };
@@ -821,7 +819,10 @@ mod tests {
         let cpu = Z80::new_with_identity(Z80Registers::default(), 1, 4);
         let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(2, 4);
         let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
-        assert_eq!(bridge.begin_instruction(), Err(BridgeError::IdentityMismatch));
+        assert_eq!(
+            bridge.begin_instruction(),
+            Err(BridgeError::IdentityMismatch)
+        );
     }
 
     #[test]
@@ -843,5 +844,4 @@ mod tests {
             Err(BridgeError::StaleGrant)
         );
     }
-
 }
