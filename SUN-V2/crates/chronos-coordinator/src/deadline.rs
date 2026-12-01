@@ -119,6 +119,10 @@ pub struct AdmittedCancellation {
 }
 
 impl AdmittedCancellation {
+    #[expect(
+        dead_code,
+        reason = "the owner-managed admission layer is the next implementation slice"
+    )]
     pub(crate) const fn new(
         identity: TemporalIdentity,
         at: MachineTime,
@@ -141,6 +145,10 @@ pub struct ClaimPermit {
 }
 
 impl ClaimPermit {
+    #[expect(
+        dead_code,
+        reason = "the owner-managed admission layer is the next implementation slice"
+    )]
     pub(crate) const fn new(at: MachineTime) -> Self {
         Self { at }
     }
