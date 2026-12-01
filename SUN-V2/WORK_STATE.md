@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `docs/time-rep-002-pr1394-closeout-20261201`
-**Baseline consultada:** `main` em `895979a20137cc868ce36326ce87c3aaa8a86a85`
+**Branch desta atualização documental:** `bench/time-rep-002-rational-agenda-20261201`
+**Baseline consultada:** `main` em `7bf5ee48f280c74e5c342b09c40942e4141f987b`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -344,3 +344,21 @@ A PR #1391 foi integrada à `main`.
 - **Estado TIME-REP-002:** IN PROGRESS, não fechado.
 
 **Próxima unidade de trabalho:** implementar no harness descartável três agendas equivalentes com chave `RationalInstant` real, verificando equivalência de digest, simultaneidade, cancelamento/geração e custo p50/p95/p99. Em paralelo, definir contrato candidate-local de capacidade e falha de alocação/OOM; não selecionar agenda de produção nem alterar CHRONOS runtime.
+
+---
+
+## TIME-REP-002 — protótipo de agendas com chave RationalInstant (2026-12-01)
+
+**Branch:** `bench/time-rep-002-rational-agenda-20261201`.
+**Baseline main:** `7bf5ee48f280c74e5c342b09c40942e4141f987b`.
+**Estado:** `IN PROGRESS`; validação Windows x64 pendente.
+
+- `benchmarks/temporal/src/lib.rs` adiciona três candidatos descartáveis com `RationalInstant` real como chave: sorted vector, binary heap com remoção lazy por geração e BTreeMap indexado.
+- Workloads incluem sparse, dense ties, simultaneous burst, generation replacement, snapshot-heavy e coordenadas próximas do limite u128.
+- Cenários de razão incluem NTSC nominal 3:1 com fase zero, pixel/Z80 3:2 com fase candidata e PAL service-reference com fase aritmética máxima legal. Isso não atribui fase física/reset phase.
+- Os três candidatos comparam digest de traço, pending/stale e simultaneidade; os testes também verificam que instantes fracionários distintos não são agrupados como iguais e que eventos simultâneos são agrupados independentemente da ordem de inserção.
+- `benchmarks/temporal/src/main.rs` mede p50/p95/p99, alocações e estimativa de armazenamento dos três candidatos. `README.md` documenta escopo e limitações.
+- Nenhum código de produção CHRONOS foi alterado. Capacidade limitada, `try_reserve`, OOM, atomicidade sob falha e política de compactação continuam fora deste protótipo e não foram resolvidos.
+- Não selecionar agenda, largura temporal ou semântica física com base neste benchmark.
+
+**Próximo passo imediato:** validar fmt/Clippy/testes/build Release e executar o benchmark exclusivamente em Windows x64. Se passar, analisar os digests e medições e abrir uma unidade separada para contrato de capacidade/OOM, sem incorporar estrutura de produção.
