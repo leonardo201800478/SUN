@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** validar a primeira bridge operacional entre concessões CHRONOS, continuação Z80 e adapter transacional.
-**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`e98dff5f37ed0c3a6442df329227ac426c6affec`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
+**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`a2e958a550dc983e29515cd16e00d90ef82f0786`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
