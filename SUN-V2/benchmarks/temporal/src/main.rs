@@ -263,12 +263,9 @@ fn run_time_operation(
             }
         }
         TimeOperation::RationalCompare => {
-            let max = u64::MAX;
-            let comparison_ratio = ClockRatio::new(max, max - 1).unwrap();
-            let first_domain =
-                ClockDomain::with_phase(comparison_ratio, start_time, 0).unwrap();
-            let second_domain =
-                ClockDomain::with_phase(comparison_ratio, start_time, 1).unwrap();
+            let phase = u128::from(ratio.denominator() > 1);
+            let first_domain = ClockDomain::with_phase(ratio, start_time, 0).unwrap();
+            let second_domain = ClockDomain::with_phase(ratio, start_time, phase).unwrap();
             let first = first_domain.edge_time_after(1).unwrap();
             let second = second_domain.edge_time_after(1).unwrap();
             for _ in 0..OPERATIONS_PER_SAMPLE {
@@ -294,7 +291,7 @@ fn benchmark_time_operations() {
         ("unit_1_1", ClockRatio::new(1, 1).unwrap(), 0),
         ("fractional_3_2", ClockRatio::new(3, 2).unwrap(), 0),
         ("fractional_1_3", ClockRatio::new(1, 3).unwrap(), 0),
-        ("u64_edge_ratio", ClockRatio::new(max - 1, max).unwrap(), 0),
+        ("u64_edge_ratio", ClockRatio::new(max, max - 1).unwrap(), 0),
         (
             "near_u128_limit",
             ClockRatio::new(1, 1).unwrap(),
