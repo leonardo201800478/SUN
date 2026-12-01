@@ -2,7 +2,7 @@
 
 **Status:** contrato de integração candidato; não congela nomes de tipos, layout de crates, agenda de deadlines ou encoding numérico.
 **Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.
-**Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n.
+**Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n/LD (HL),A.
 
 ## 1. Objetivo e separação de autoridade
 
@@ -154,18 +154,20 @@ O ledger é uma primitiva de estado, não um barramento completo: não possui ma
 
 - `PendingBusTransaction::record_wait_sample` retorna um `WaitObservation` imutável com chave, sequência, fonte e fronteira; o token só pode ser emitido após validação e registro no ledger.
 - `PendingBusTransaction::sample` retorna um `BusSample` imutável com chave, marker, fronteira e valor capturado; retry idempotente devolve o mesmo resultado registrado.
+- `PendingBusTransaction::commit_with` aplica o efeito do dispositivo no marco declarado e retorna um `CommitReceipt` imutável. Retry com o mesmo effect ID retorna o mesmo receipt sem reaplicar o efeito.
 - Os campos dos tokens são privados e expostos por getters. O Z80 valida owner/ID/generation, origem WAIT permitida, fronteira T2/Tw, marker e fronteira do sample antes de consumir a observação.
-- `Z80TStateInput` não recebe booleano WAIT nem byte cru. O Z80 não mantém contador ou histórico de WAIT; o ledger é o proprietário da sequência/origem de WAIT e da amostra capturada.
+- `Z80TStateInput` não recebe booleano WAIT nem byte cru. Para escrita, recebe somente o `CommitReceipt` do ledger após o efeito ter sido aplicado no limite WR deactivation.
+- O Z80 não mantém contador ou histórico de WAIT; o ledger é o proprietário da sequência/origem de WAIT, da amostra capturada e do commit exactly-once.
 - O Z80 mantém somente sua fase de microsequência e a identidade numérica da intenção. `transaction_key(id)` compõe owner/ID/generation para que o adaptador crie o descritor correspondente.
 
-Os testes de integração constroem um `PendingBusTransaction`, registram nele WAIT/sample e entregam os tokens emitidos ao Z80. Isso valida a fronteira de tipos e identidade, mas ainda não implementa o adaptador do SMS: criação/retirada dos ledgers, decode de endereço, gestão do ciclo de vida e snapshot composto CPU+barramento continuam no chamador. CHRONOS permanece o único proprietário do avanço comum. Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
+A fatia executável agora cobre M1, NOP, LD A,n e LD (HL),A. O ciclo de escrita mantém MREQ/WR ativos em T2/Tw/T3 e consome o `CommitReceipt` em WR deactivation após T3. O teste restaura CPU e ledger separadamente, reemite o receipt por retry idempotente e prova que o efeito não é reaplicado. Isso valida a fronteira de tipos/identidade e o corte de replay, mas ainda não implementa o adaptador do SMS: criação/retirada dos ledgers, decode de endereço, gestão do ciclo de vida e snapshot composto CPU+barramento continuam no chamador. CHRONOS permanece o único proprietário do avanço comum. Não transportar a API de teste diretamente para o runtime nem criar dependência de path para crates V1.
 
 ## 10. Sequência de implementação e critérios de aceitação
 
 1. Contrato de ownership e fronteiras documentado.
 2. Ledger isolado implementado como primitiva candidata em sun-bus-core; ainda não é o adaptador do SMS.
-3. **Concluído parcialmente:** M1 e leitura de LD A,n consomem tokens tipados de WAIT/sample emitidos pelo ledger; o contador/histórico WAIT foi removido da CPU. Ainda falta o adaptador runtime que cria e mantém os ledgers e compõe snapshots.
-4. Implementar escrita de memória com commit em WR deactivation; manter latch interno específico/UNKNOWN até evidência do destino.
+3. **Concluído:** M1, leitura de LD A,n e escrita de LD (HL),A consomem tokens tipados WAIT/sample/commit emitidos pelo ledger; o contador/histórico WAIT foi removido da CPU.
+4. Implementar o adaptador runtime SMS que cria e mantém os ledgers, faz decode de endereço e compõe snapshots CPU+barramento; não inferir latch interno além do marco WR deactivation.
 5. Integrar o ledger com snapshot composto e testar retry idempotente, mesmo ID/descritor divergente, geração obsoleta, WAIT externo/automático/fixture, sample/commit exactly-once e falha parcial.
 6. Comparar traces com os contratos R1 e baseline V1 congelada, sem dependência de runtime para crates V1.
 7. Só depois expandir I/O, HALT, IRQ/NMI e integração com VDP/PSG.
