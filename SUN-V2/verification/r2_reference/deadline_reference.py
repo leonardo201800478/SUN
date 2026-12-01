@@ -723,7 +723,7 @@ def _cancellation_admission_frontier(
     book: DeadlineBook, state: ReferenceState, *, owner: str
 ) -> tuple[Fraction | None, DeadlineCode | None, str]:
     """Derive cancellation A(E) from its own complete class-specific set and W."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return None, book_error[0], book_error[1]
     state_error = _validate_reference_state(state)
