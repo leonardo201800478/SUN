@@ -22,6 +22,11 @@ $outsideManifests = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -
 if ($outsideManifests.Count -gt 0) {
     throw "Isolamento violado: foram encontrados manifests Cargo fora de SUN-V2: $($outsideManifests.FullName -join '; ')"
 }
+$outsideLockfiles = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.lock" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideLockfiles.Count -gt 0) {
+    throw "Isolamento violado: foram encontrados lockfiles Cargo fora de SUN-V2: $($outsideLockfiles.FullName -join '; ')"
+}
 
 $env:CARGO_TARGET_DIR = Join-Path $repoRoot "SUN-V2\target"
 Initialize-SegaMsvcEnvironment
