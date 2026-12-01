@@ -33,7 +33,7 @@ Introduzir no modelo de referência uma declaração explícita de relação de 
 - regra que exige comparabilidade estrita para todo par não comutativo que precise ser ordenado;
 - registro verificável que vincule cada referência de evidência à relação, revisão do perfil, fonte, domínio e escopo que ela sustenta.
 
-Cada deadline/cancelamento que use fase deve referenciar a relação declarada e preservar sua própria referência de evidência. Evidência individual continua sendo proveniência, não chave de comparação. O modelo deve validar a associação registrada; duas strings não se tornam comparáveis apenas por serem iguais, diferentes ou não vazias. Relações de perfil/revisão, escopo ou domínio incompatíveis não podem ser combinadas.
+Cada deadline/cancelamento que use fase deve referenciar a relação declarada e preservar sua própria referência de evidência. Evidência individual continua sendo proveniência, não chave de comparação. O modelo deve validar a associação registrada; duas strings não se tornam comparáveis apenas por serem iguais, diferentes ou não vazias. Relações de perfil/revisão, escopo ou domínio incompatíveis não podem ser combinadas. Descritor malformado, ID inexistente/estrangeiro, revisão divergente ou fase fora do domínio é `InvalidInput`; relação válida mas ausente para o par, evidência sem sustentação causal suficiente ou par não comparável é `IndeterminateCausalOrder`.
 
 ### 2.3 Regra de comparação
 
@@ -123,7 +123,7 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 |---|---|---|
 | Evidências distintas ligadas a relações profile-owned incompatíveis | `IndeterminateCausalOrder` | Nenhuma |
 | Evidências distintas reconhecidas pela mesma relação profile-owned e domínio, com ordem estrita válida | Ordem causal definida | Claim permitido |
-| Relação ausente, desconhecida, de outra revisão de perfil ou fora do escopo declarado | `InvalidInput` ou `IndeterminateCausalOrder`, conforme taxonomia R1 | Nenhuma |
+| Relação/ID malformado, inexistente, de outra revisão ou fase fora do domínio | `InvalidInput` | Nenhuma |\n| Relação válida, mas sem relação estrita para o par não comutativo ou evidência sem sustentação suficiente | `IndeterminateCausalOrder` | Nenhuma |
 | Mesma relação, fases iguais para efeitos não comutativos | `IndeterminateCausalOrder` | Nenhuma |
 | Relação parcial que não compara algum par não comutativo do grupo | `IndeterminateCausalOrder` | Nenhuma |
 | Permutação de inserção do mesmo grupo | Resultado idêntico | Igual |
