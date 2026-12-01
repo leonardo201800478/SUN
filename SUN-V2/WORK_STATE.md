@@ -500,13 +500,13 @@ Novo módulo `crates/chronos-coordinator/src/deadline.rs`, exportado pelo crate:
 - Publicação exige geração crescente e bloqueia sucessor enquanto predecessor está ativo.
 - Cancelamento admitido por token opaco, transição `Scheduled -> CancelPending -> Cancelled` após arbitragem.
 - Substituição predecessor/sucessor atômica, com validação do sucessor e reserva antes da mutação.
-- Claim de timestamp exato somente com token opaco de watermark fechado; não escolhe agenda nem o próximo timestamp.
+- Claim de timestamp exato somente com `ClaimPermit` opaco, antes do fechamento de W; não escolhe agenda nem o próximo timestamp.
 - Grupo simultâneo comutativo é reivindicado como conjunto; empate não comutativo sem base causal retorna indeterminação sem mutação.
 - `Claimed -> Dispatched -> Completed`, retries idempotentes e geração cancelada/obsoleta ignorada.
 - Estado `Failed` terminal preserva código de falha, sem alegar rollback ou recuperação de efeitos parciais.
 - Snapshot/restore com validação integral prévia, cancelamentos pendentes e capacidade explícita; `try_reserve` antes de mutações.
 
-**Testes adicionados no módulo:** 13 casos discriminantes para geração, substituição atômica, cancelamento, C=D/microstep, C>D, empates, stale dispatch, exactly-once, snapshot/restore, snapshot inválido e capacidade.
+**Testes adicionados no módulo:** 16 casos discriminantes para geração, substituição atômica, cancelamento, C=D/microstep, C>D, empates, stale dispatch, exactly-once, snapshot/restore, snapshot inválido e capacidade.
 
 ### Limites deliberados — ainda NÃO implementados
 
