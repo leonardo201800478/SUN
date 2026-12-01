@@ -668,4 +668,31 @@ mod tests {
         let second = RationalInstant::new(whole, u64::MAX - 2, u64::MAX - 1);
         assert_eq!(first.cmp(&second), Ordering::Greater);
     }
+    #[test]
+    fn three_to_one_ratio_has_exact_u128_conversion_horizon() {
+        let horizon = u128::MAX / 3;
+        let mut domain = ClockDomain::new(ratio(3, 1), MachineTime::ZERO);
+
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(horizon)),
+            Ok(u128::MAX)
+        );
+        let snapshot = domain.snapshot();
+        let restored = ClockDomain::restore(snapshot).unwrap();
+        assert_eq!(restored.total_cycles(), u128::MAX);
+        assert_eq!(restored.phase(), 0);
+
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(horizon + 1)),
+            Err(ClockError::ArithmeticOverflow)
+        );
+        assert_eq!(domain.snapshot(), snapshot);
+
+        let edge_domain = ClockDomain::new(ratio(3, 1), MachineTime::ZERO);
+        let final_edge = edge_domain.edge_time_after(u128::MAX).unwrap();
+        assert_eq!(final_edge.whole_ticks().ticks(), horizon);
+        assert_eq!(final_edge.fractional_numerator(), 0);
+        assert_eq!(final_edge.fractional_denominator(), 1);
+    }
+
 }
