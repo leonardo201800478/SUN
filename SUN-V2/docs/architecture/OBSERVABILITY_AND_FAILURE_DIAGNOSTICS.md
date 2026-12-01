@@ -191,4 +191,16 @@ Referências:
 4. **OBS-04 — HUD:** apresentar categoria, subsistema, estágio/função e ação de exportação/reinício.
 5. **OBS-05 — hardening:** validar panic unwind/abort, privacidade, determinismo, I/O e benchmark A/B Windows x64.
 
+### Estado do primeiro incremento
+
+A PR draft #1413 contém uma implementação inicial de OBS-01 em `SUN-V2/crates/observability`:
+
+- `DiagnosticRing<N>` usa armazenamento inline de capacidade fixa e produtor único;
+- o payload é composto apenas por enums e campos numéricos de tamanho fixo, sem strings, payload arbitrário ou timestamp;
+- buffer cheio sobrescreve o evento mais antigo e incrementa contador saturante;
+- cópia dos eventos mais recentes é feita para slice fornecido pelo chamador, sem alocação;
+- testes unitários cobrem buffer vazio, sequência, overwrite, saída menor, wrap-around, cópia não destrutiva e rejeição de capacidade zero.
+
+Este incremento ainda não está merged. A execução da suíte Rust no Windows x64 e a revisão do diff permanecem pendentes; não classificar como PASS antes do CI no SHA final. A primitiva não está conectada ao worker, CPU, CHRONOS, HUD ou persistência.
+
 Nenhuma dessas fatias autoriza alterar semântica de hardware, temporização, CHRONOS, barramento ou estado funcional da máquina.
