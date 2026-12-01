@@ -1,4 +1,4 @@
-"""PH-01..PH-26: non-normative logical progress/horizon/grant properties."""
+"""Non-normative candidate tests for logical progress/horizon/grant behavior."""
 import unittest
 from dataclasses import replace
 from fractions import Fraction as F
@@ -168,13 +168,11 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         self.assertEqual(result.code, Code.OK)
         self.assertEqual(result.state.grants[0].status, GrantStatus.FENCED)
 
-    def test_ph24_admission_fences_inflight_grant_before_later_commit(self):
+    def test_candidate_inflight_grant_blocks_admission_without_boundary_proof(self):
         state = begin_grant(grant(base()), "g1").state
         admitted = admit_input(state, event())
-        self.assertEqual(admitted.code, Code.OK)
-        committed = commit_grant(admitted.state, "g1")
-        self.assertEqual(committed.code, Code.FENCED)
-        self.assertEqual(committed.state, admitted.state)
+        self.assertEqual(admitted.code, Code.BLOCKED)
+        self.assertEqual(admitted.state, state)
 
     def test_ph25_progress_commit_linearized_before_admission_makes_input_late(self):
         state = begin_grant(grant(base()), "g1").state
@@ -183,9 +181,10 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         self.assertEqual(admitted.code, Code.LATE_INPUT)
         self.assertEqual(admitted.state, committed.state)
 
-    def test_ph26_admission_linearized_before_commit_fences_without_rollback(self):
-        state = begin_grant(grant(base()), "g1").state
+    def test_candidate_admission_before_grant_start_fences_unstarted_grant(self):
+        state = grant(base())
         admitted = admit_input(state, event(F(5)))
+        self.assertEqual(admitted.code, Code.OK)
         fenced = commit_grant(admitted.state, "g1")
         self.assertEqual(fenced.code, Code.FENCED)
         self.assertEqual(fenced.state, admitted.state)
@@ -196,20 +195,19 @@ class ParticipantProgressHorizonCandidateTests(unittest.TestCase):
         result = admit_input(state, event())
         self.assertEqual(result.state.grants[0].status, GrantStatus.ISSUED)
 
-    def test_ph28_progress_report_fences_inflight_grant(self):
+    def test_candidate_progress_report_blocks_while_grant_is_inflight(self):
         state = begin_grant(grant(base()), "g1").state
         result = report_progress(state, "cpu", "external-r1", 1, F(3))
-        self.assertEqual(result.code, Code.OK)
-        self.assertEqual(result.state.grants[0].status, GrantStatus.FENCED)
+        self.assertEqual(result.code, Code.BLOCKED)
+        self.assertEqual(result.state, state)
 
-    def test_ph29_snapshot_restore_preserves_inflight_grant_and_ledgers(self):
+    def test_candidate_snapshot_restore_preserves_inflight_grant_and_ledgers(self):
         state = begin_grant(grant(base()), "g1").state
-        state = admit_input(state, event()).state
         restored = restore(snapshot(state))
         self.assertEqual(restored.code, Code.OK)
         self.assertEqual(restored.state, state)
-        self.assertEqual(restored.state.grants[0].status, GrantStatus.FENCED)
-        self.assertEqual(restored.state.admission_revision, 1)
+        self.assertEqual(restored.state.grants[0].status, GrantStatus.IN_FLIGHT)
+        self.assertEqual(restored.state.admission_revision, 0)
 
     def test_ph30_duplicate_admission_is_idempotent_and_does_not_refence(self):
         once = admit_input(base(), event()).state
