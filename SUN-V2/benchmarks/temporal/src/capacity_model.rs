@@ -504,6 +504,36 @@ mod tests {
     }
 
     #[test]
+    fn heap_pending_and_physical_capacity_limits_reject_atomically() {
+        let clock = domain();
+        let first = deadline(&clock, 1, 1, 1, 1);
+        let second = deadline(&clock, 2, 1, 2, 1);
+        let replacement = deadline(&clock, 3, 1, 1, 2);
+
+        let mut pending_limited = FallibleBinaryHeapAgenda::new(1, 4, 2);
+        assert_eq!(pending_limited.schedule(first.clone()), Ok(()));
+        let before = pending_limited.logical_snapshot();
+        assert_eq!(
+            pending_limited.schedule(second.clone()),
+            Err(CapacityError::CapacityExceeded)
+        );
+        assert_eq!(pending_limited.logical_snapshot(), before);
+
+        let mut heap_limited = FallibleBinaryHeapAgenda::new(2, 1, 1);
+        assert_eq!(heap_limited.schedule(first), Ok(()));
+        assert_eq!(heap_limited.schedule(replacement.clone()), Ok(()));
+        assert_eq!(heap_limited.heap_len(), 1);
+        assert_eq!(heap_limited.stale_len(), 0);
+        let before = heap_limited.logical_snapshot();
+        assert_eq!(
+            heap_limited.schedule(second),
+            Err(CapacityError::CapacityExceeded)
+        );
+        assert_eq!(heap_limited.logical_snapshot(), before);
+        assert_eq!(heap_limited.heap_len(), 1);
+    }
+
+    #[test]
     fn heap_exact_generation_cancel_is_allocation_free_and_keeps_stale_bounded() {
         let clock = domain();
         let first = deadline(&clock, 1, 1, 1, 1);
