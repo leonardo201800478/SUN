@@ -90,9 +90,14 @@ R2-B `close_watermark(book, target_common)`:
 
 It accepts only a `DeadlineBook`; it does not receive `ReferenceState`, participant progress, safe horizons, dependency closure, or transaction/effect ledgers. Therefore it cannot by itself prove the R1 machine-wide definition of W. Preserve it as a reference operation for deadline-claim semantics; do not copy it as the production global watermark algorithm.
 
-### 3.3 Participant model is less expressive than R1's input classes
+### 3.3 Input-class participant mapping — candidate alignment
 
-R2 `ReferenceState.expected_participants` is one global set. R1 §16.1 item 9 requires each external input class to declare the participants whose states/decisions it can affect. A production design needs an explicit, profile-owned mapping or an equivalent validated participant-set provider. The set must not be inferred from whichever participants happened to report progress.
+The R2-B candidate now represents `deadline_publish` and `deadline_cancel` as separate declarations in `ReferenceState.input_participants`. The deadline oracle validates the selected class set for completeness, owner membership and exact common-time conversion before computing or comparing its frontier.
+
+The machine-wide `expected_participants` remains distinct and continues to serve the advance reference model. A participant present in the machine state but absent from a particular input-class set does not constrain that input; the profile must justify that exclusion because the class is defined by the state/decisions the input can affect.
+
+This candidate mapping does not yet define the production profile registry, participant report epochs, H_d invalidation, or machine-wide W evidence. Those remain later design obligations.
+
 
 ### 3.4 Safe-horizon invalidation is not represented in the deadline book
 
