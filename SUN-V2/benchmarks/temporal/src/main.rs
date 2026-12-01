@@ -290,6 +290,8 @@ fn benchmark_time_operations() {
     let max = u64::MAX;
     let scenarios = [
         ("unit_1_1", ClockRatio::new(1, 1).unwrap(), 0),
+        ("half_edge_2_1", ClockRatio::new(2, 1).unwrap(), 0),
+        ("integer_3_1", ClockRatio::new(3, 1).unwrap(), 0),
         ("fractional_3_2", ClockRatio::new(3, 2).unwrap(), 0),
         ("fractional_1_3", ClockRatio::new(1, 3).unwrap(), 0),
         ("u64_edge_ratio", ClockRatio::new(max, max - 1).unwrap(), 0),
