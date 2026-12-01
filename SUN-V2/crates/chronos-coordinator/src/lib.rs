@@ -7,6 +7,9 @@
 //! precedence, advance devices, or assign physical phases. Those responsibilities
 //! remain separate until their semantics and implementation costs are validated.
 
+mod deadline;
+pub use deadline::*;
+
 use core::fmt;
 use sun_chronos_time::MachineTime;
 
