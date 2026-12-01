@@ -15,7 +15,7 @@ use sun_bus_core::{
     WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
-    AdvanceConstraints, AdvanceOutcome, StopReason, plan_advance, validate_outcome,
+    AdvanceConstraints, AdvanceOutcome, AdvancePlan, StopReason, plan_advance, validate_outcome,
 };
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
@@ -57,7 +57,9 @@ impl std::error::Error for BridgeError {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TStateGrant {
     id: u64,
+    current: MachineTime,
     at: MachineTime,
+    plan: AdvancePlan,
     action: Z80Action,
     key: Option<TransactionKey>,
 }
@@ -159,15 +161,6 @@ impl Z80ChronosBridge {
             .map_err(|_| BridgeError::Plan)?;
 
         if plan.limit() < target {
-            validate_outcome(
-                current,
-                plan,
-                AdvanceOutcome::StoppedAt {
-                    at: plan.limit(),
-                    reason: StopReason::SafeHorizon,
-                },
-            )
-            .map_err(|_| BridgeError::Outcome)?;
             let preview = self
                 .clock
                 .preview_advance_to(plan.limit())
@@ -182,13 +175,24 @@ impl Z80ChronosBridge {
             self.clock
                 .commit_advance(preview)
                 .map_err(BridgeError::Clock)?;
+            if validate_outcome(
+                current,
+                plan,
+                AdvanceOutcome::StoppedAt {
+                    at: plan.limit(),
+                    reason: StopReason::SafeHorizon,
+                },
+            )
+            .is_err()
+            {
+                self.faulted = true;
+                return Err(BridgeError::Outcome);
+            }
             return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
         }
 
         let id = self.next_grant_id;
         let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-        validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
-            .map_err(|_| BridgeError::Outcome)?;
         let preview = self
             .clock
             .preview_advance_to(target)
@@ -213,7 +217,9 @@ impl Z80ChronosBridge {
         };
         let grant = TStateGrant {
             id,
+            current,
             at: target,
+            plan,
             action,
             key,
         };
@@ -384,6 +390,18 @@ impl Z80ChronosBridge {
             self.faulted = true;
             self.pending_grant = None;
             return Err(BridgeError::Adapter(error));
+        }
+
+        if validate_outcome(
+            grant.current,
+            grant.plan,
+            AdvanceOutcome::Reached { at: grant.at },
+        )
+        .is_err()
+        {
+            self.faulted = true;
+            self.pending_grant = None;
+            return Err(BridgeError::Outcome);
         }
 
         self.pending_grant = None;
