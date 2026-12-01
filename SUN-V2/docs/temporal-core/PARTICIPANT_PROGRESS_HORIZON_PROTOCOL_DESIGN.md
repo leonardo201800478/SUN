@@ -141,6 +141,9 @@ A aceitação do relatório e a admissão de uma entrada precisam de um ponto de
 - Se a entrada for linearizada primeiro, o relatório calculado sob a geração anterior é rejeitado como obsoleto.
 - Se o relatório for linearizado primeiro, ele pode ser aceito momentaneamente, mas a admissão subsequente incrementa a geração afetada e o invalida antes de qualquer novo grant de avanço.
 - Nenhum grant pode usar uma geração diferente da atual no instante de sua emissão.
+- Um grant deve carregar a geração de validade sob a qual foi emitido. A aceitação de uma entrada que invalide essa geração deve impedir que o grant antigo produza progresso adicional além do limite de segurança definido para a transição. Não basta impedir somente a emissão de novos grants.
+- A serialização deve abranger admissão, publicação de progresso e consumo/commit de grants. Se um domínio já estiver executando um grant quando a entrada for admitida, a transição deve primeiro estabelecer uma fronteira de parada/fencing verificável; não pode permitir que o domínio ultrapasse a entrada usando um horizonte obsoleto.
+- Se o domínio já tiver progredido além do instante da entrada antes da linearização da admissão, a entrada deve ser reavaliada contra o novo P_d e pode tornar-se LateInput. Não há rollback implícito.
 - Ordem de chegada de threads ou conclusão de tarefas do host não decide a ordem causal. O ponto de ingestão registra a ordem lógica determinística.
 
 ## 6. Admissão de entrada e invalidação
@@ -163,6 +166,14 @@ Não pode existir estado visível em que a entrada esteja admitida, mas um horiz
 A regra especial proposta para publicação de deadline na PR #1408 permanece condicional à revisão formal. Este desenho não a incorpora à baseline R1 v0.3.18 nem usa sua igualdade como premissa.
 
 ## 7. Concessão de avanço
+
+### 7.1 Validade do grant
+
+O grant deve estar vinculado à geração de validade do domínio e à revisão de progresso usada na avaliação. A validação não ocorre somente na emissão: o consumo/commit do grant precisa confirmar que sua geração continua atual. Um grant invalidado não pode autorizar novo progresso.
+
+A admissão de entrada e o avanço em execução precisam de fencing causal. A transição de admissão deve ser serializada com a confirmação de progresso efetivo. Se houver grant ativo, o protocolo precisa pará-lo em fronteira definida e publicar o P_d real antes de concluir a admissão; alternativamente, deve provar que o grant não pode cruzar a região afetada. Se o novo P_d tornar a entrada tardia, rejeitá-la sem rollback. O detalhe operacional dessa parada permanece aberto e deve ser provado no modelo de referência antes de R3.
+
+### 7.2 Condições para emissão
 
 Um grant para avançar o domínio `d` até um alvo comum `T` exige:
 
@@ -282,7 +293,7 @@ Não alterar o R2 aprovado retroativamente. Qualquer evolução deve ser version
 | Granularidade de `Affected(k)` | UNKNOWN | Matriz de dependências do perfil, apoiada em semântica de dispositivos e testes discriminantes |
 | Geração por domínio ou por classe/domínio | Proposta: por domínio | Comparar precisão de invalidação, custo e simplicidade no modelo |
 | Publicação atômica P/H ou separada | UNKNOWN | Definir corrida e consistência observável no modelo de referência |
-| Revogação de grants já emitidos | Não resolvido | Determinar se grant é consumível imediatamente ou precisa de lease/geração validada no commit |
+| Revogação/fencing de grants já emitidos | Obrigatório para segurança; mecanismo ainda UNKNOWN | O modelo deve provar que um grant antigo não progride após invalidação; escolher entre cancelamento, fencing por geração ou parada em fronteira segura |
 | Relatório de horizonte e progresso com revisões diferentes | Proposta: H referencia revisão P | Demonstrar ausência de corrida entre atualização P e H |
 | Fechamento global W | Fora deste desenho de algoritmo | Exige evidência composta de todos os contratos causais |
 | Conversão racional para coordenada de produção | UNKNOWN | Decisão posterior baseada em R2/R3 e limites de performance |
