@@ -222,7 +222,7 @@ impl fmt::Display for OutcomeError {
                 f.write_str("participant reported Reached before the requested target")
             }
             Self::ReachedWhileConstrained => {
-                f.write_str("participant reported Reached while the selected limit does not permit completion")
+                f.write_str("participant reported Reached with an unresolved endpoint obligation")
             }
             Self::StopReasonDoesNotMatchLimit => {
                 f.write_str("stop reason does not identify a constraint at the selected limit")
@@ -541,6 +541,22 @@ mod tests {
                     identity: causal_id,
                     at: time(20),
                 }),
+                StopReason::CausalBoundary(causal_id),
+            ),
+            (
+                AdvanceConstraints::new(time(20))
+                    .with_deadline(OwnedDeadline {
+                        identity: deadline_id,
+                        at: time(20),
+                    })
+                    .with_external_boundary(OwnedBoundary {
+                        identity: external_id,
+                        at: time(20),
+                    })
+                    .with_causal_limit(OwnedBoundary {
+                        identity: causal_id,
+                        at: time(20),
+                    }),
                 StopReason::CausalBoundary(causal_id),
             ),
         ];
