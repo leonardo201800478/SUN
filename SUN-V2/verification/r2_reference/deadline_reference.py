@@ -929,8 +929,6 @@ def _causal_order_error(
     """Require one profile-owned strict relation for every non-commutative pair."""
     if len(group) < 2 or all(item.commutative for item in group):
         return None
-    if not isinstance(state, ReferenceState):
-        return DeadlineCode.INDETERMINATE, "profile relation is required for simultaneous non-commutative events"
     for index, left in enumerate(group):
         for right in group[index + 1:]:
             if left.commutative and right.commutative:
@@ -941,6 +939,8 @@ def _causal_order_error(
             # cancellation arbitration (which requires profile-owned evidence).
             if left.microstep != right.microstep:
                 continue
+            if not isinstance(state, ReferenceState):
+                return DeadlineCode.INDETERMINATE, "profile relation is required for simultaneous non-commutative events in one microstep"
             _, code, detail = _compare_phase(
                 state,
                 left_relation_id=left.phase_relation_id,
@@ -973,22 +973,28 @@ def _order_deadline_group(
             for other in remaining:
                 if other is candidate or (other.commutative and candidate.commutative):
                     continue
-                assert isinstance(state, ReferenceState)
                 if other.microstep != candidate.microstep:
                     precedes = other.microstep < candidate.microstep
                 else:
+                    # Equal non-commutative microsteps were rejected by
+                    # _causal_order_error unless a profile relation orders them.
+                    # Commutative ties need no physical precedence.
+                    if other.commutative and candidate.commutative:
+                        continue
+                    if not isinstance(state, ReferenceState):
+                        continue
                     precedes, _, _ = _compare_phase(
                         state,
                         left_relation_id=other.phase_relation_id,
-                    left_order=other.phase_order,
-                    left_evidence=other.phase_evidence,
-                    left_profile=other.phase_profile,
-                    left_profile_revision=other.phase_profile_revision,
-                    right_relation_id=candidate.phase_relation_id,
-                    right_order=candidate.phase_order,
-                    right_evidence=candidate.phase_evidence,
-                    right_profile=candidate.phase_profile,
-                    right_profile_revision=candidate.phase_profile_revision,
+                        left_order=other.phase_order,
+                        left_evidence=other.phase_evidence,
+                        left_profile=other.phase_profile,
+                        left_profile_revision=other.phase_profile_revision,
+                        right_relation_id=candidate.phase_relation_id,
+                        right_order=candidate.phase_order,
+                        right_evidence=candidate.phase_evidence,
+                        right_profile=candidate.phase_profile,
+                        right_profile_revision=candidate.phase_profile_revision,
                         scope="deadline_watermark_group",
                     )
                 if precedes is True:
