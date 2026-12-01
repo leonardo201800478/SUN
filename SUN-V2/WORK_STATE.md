@@ -518,7 +518,7 @@ Novo módulo `crates/chronos-coordinator/src/deadline.rs`, exportado pelo crate:
 - Compactação/reclaim de registros terminais; capacidade finita retorna erro explícito.
 - Snapshot composto da bridge/Z80/barramento e replay.
 
-Os tokens de cancelamento admitido e watermark fechado são privados ao crate e preparados para serem emitidos pela camada seguinte. A API atual é uma fatia de lifecycle, não equivalência completa R2-T06 nem conclusão de CHRONOS.
+Os tokens de cancelamento admitido e `ClaimPermit` são privados ao crate e preparados para serem emitidos pela camada de admission seguinte. `ClaimPermit` não afirma que W já foi fechado: o claim lógico precede o fechamento de W. A API atual é uma fatia de lifecycle, não equivalência completa R2-T06 nem conclusão de CHRONOS.
 
 ### Validação atual
 
