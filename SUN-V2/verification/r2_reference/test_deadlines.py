@@ -1122,33 +1122,90 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(left, right)
         self.assertEqual(left[0], (("a", 1), ("b", 1)))
 
-    def test_explicit_distinct_phase_orders_tie_without_insertion_precedence(self):
+    def test_explicit_distinct_profile_phases_ignore_insertion_order(self):
+        state = phase_fixture()
+
         def make(order):
             book = DeadlineBook()
-            values = {"later": 2, "earlier": 1}
+            values = {"later": (2, "deadline-b"), "earlier": (1, "deadline-a")}
             for identity in order:
+                phase_order, evidence = values[identity]
                 book = publish(
-                    book, machine(), identity=identity, at=10,
-                    phase_order=values[identity],
-                    phase_evidence="synthetic-test-fixture",
+                    book, state, identity=identity, at=10,
+                    phase_relation_id="sms-deadline-order",
+                    phase_order=phase_order, phase_evidence=evidence,
                 ).book
-            return close_watermark(book, Fraction(10))
+            return close_watermark(book, Fraction(10), state)
+
         left = make(("later", "earlier"))
         right = make(("earlier", "later"))
+        self.assertEqual(left.code, DeadlineCode.ACCEPTED)
         self.assertEqual(left.claimed, right.claimed)
         self.assertEqual(left.claimed, (("earlier", 1), ("later", 1)))
 
-    def test_same_phase_noncommutative_tie_remains_indeterminate(self):
+    def test_same_profile_phase_noncommutative_tie_remains_indeterminate(self):
+        state = phase_fixture()
         book = publish(
-            DeadlineBook(), machine(), identity="a", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
+            DeadlineBook(), state, identity="a", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-a",
         ).book
         book = publish(
-            book, machine(), identity="b", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
+            book, state, identity="b", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-b",
         ).book
-        result = close_watermark(book, Fraction(10))
+        result = close_watermark(book, Fraction(10), state)
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, book)
+
+    def test_valid_but_incompatible_profile_relations_are_indeterminate(self):
+        base = phase_fixture()
+        relation_b = PhaseRelation(
+            relation_id="sms-other-order",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+            phases=frozenset({1, 2, 3}),
+            precedes=frozenset({(1, 2), (1, 3), (2, 3)}),
+        )
+        binding_b = PhaseEvidenceBinding(
+            evidence_id="other-evidence",
+            relation_id=relation_b.relation_id,
+            profile=relation_b.profile,
+            profile_revision=relation_b.profile_revision,
+            scopes=relation_b.scopes,
+            source="independent synthetic relation",
+            source_domain="vdp",
+        )
+        state = machine(
+            phase_relations=base.phase_relations + (relation_b,),
+            phase_evidence_bindings=base.phase_evidence_bindings + (binding_b,),
+        )
+        book = publish(
+            DeadlineBook(), state, identity="a", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-a",
+        ).book
+        book = publish(
+            book, state, identity="b", at=10,
+            phase_relation_id="sms-other-order",
+            phase_order=2, phase_evidence="other-evidence",
+        ).book
+        result = close_watermark(book, Fraction(10), state)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, book)
+
+    def test_invalid_phase_relation_reference_is_rejected_without_mutation(self):
+        state = phase_fixture()
+        book = publish(DeadlineBook(), state, at=10).book
+        rejected = publish(
+            book, state, identity="invalid", at=10,
+            phase_relation_id="not-registered",
+            phase_order=2, phase_evidence="deadline-b",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, book)
 
 
 class R2BMicrostepTests(unittest.TestCase):
