@@ -1093,6 +1093,9 @@ pub fn standard_rational_workloads(ratio: ClockRatio, phase: u128) -> Vec<Ration
 }
 
 #[cfg(test)]
+mod capacity_model;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
