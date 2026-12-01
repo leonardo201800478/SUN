@@ -172,6 +172,32 @@ Still not measured:
 
 No agenda or time representation is selected by this document. No production runtime code is changed by the benchmark scenarios.
 
+### u64/u128 width A/B follow-up
+
+- Exact measured HEAD: `c120eba66130632da72989beb074863ab7dd8a33`.
+- Main CI #46586186105: SUCCESS. Linux/Windows Rust workspace regression, fmt/Clippy/tests/release, PowerShell tooling, V1 isolation, change classification and documentation hygiene PASS. Conditional R2/R3 and workflow validation were SKIPPED, not PASS.
+- Benchmark workflow #46586186103: SUCCESS on Linux and Windows. The width harness added 50 rows (five operations × five ratios × two widths) to the 58 existing time/agenda cases: 108 unique result rows, three processes per OS, 101 samples and three warm-ups per case; 324 rows per OS / 648 process-result rows total.
+- All 108 case digests were stable across all six process runs (three Linux + three Windows); zero digest mismatches. Each u64 and u128 width candidate digest also matched the production `ClockDomain` result for the same operation/ratio. All width rows reported zero allocations.
+- Environment: Rust/Cargo 1.99.1; both runners reported AMD EPYC 7763 64-Core Processor. Same CPU model reduces one confounder, but Linux/Windows toolchain targets and host scheduling still differ.
+- Candidate layouts: `WidthSnapshot<u64>` 40 bytes vs `WidthSnapshot<u128>` 64 bytes; `WidthRationalInstant<u64>` 24 bytes vs `WidthRationalInstant<u128>` 32 bytes. These are minimal benchmark candidate structs, not the complete production snapshot layout.
+- The width benchmark uses native checked u64 or u128 arithmetic for quotient/remainder conversion and edge construction. Rational fractional cross-products remain u128 in both candidates. The harness asserts semantic digests against production `ClockDomain` and between widths.
+
+Median p50 ns/op aggregated across the five tested ratios (median of the three process-level p50 values for each ratio, then median across ratios):
+
+| Operation | Linux u64 | Linux u128 | Windows u64 | Windows u128 |
+|---|---:|---:|---:|---:|
+| advance | 3.39 | 5.36 | 3.39 | 8.03 |
+| preview | 4.28 | 4.65 | 4.25 | 6.24 |
+| future edge | 9.25 | 9.61 | 9.38 | 10.28 |
+| minimal snapshot copy/restore | 0.62 | 0.62 | 0.62 | 0.62 |
+| rational compare | 1.86 | 2.47 | 1.85 | 2.48 |
+
+Within this minimal harness, u64 p50 was lower for advance (36.8% Linux / 57.8% Windows), preview (8.0% / 31.9%), future-edge construction (3.7% / 8.8%) and rational comparison (24.7% / 25.4%). Snapshot copy/restore was indistinguishable at p50. These are **OBSERVATIONS**, not a width-selection decision.
+
+The width candidate's `snapshot_restore` case measures only copying/restoring its minimal state struct; it does not execute the validation performed by production `ClockDomain::restore`. Do not interpret the 0.62 ns result as production restore latency. The benchmark also does not measure a complete machine snapshot or scheduler workload.
+
+**Decision:** no u64/u128 choice is made. The u64 candidate is smaller and faster in these narrow kernels, while the exact supported session horizon, full snapshot contract, agenda deadline representation, capacity/OOM behavior and profile-specific phase constraints remain open. The u64 PAL candidate horizon is approximately 54,935 years at the nominal CPU value, but the project has not approved a numeric minimum session requirement.
+
 ## 5. Next discriminating work
 
 1. Benchmark u64 and u128 time representations with identical 1/1, 2/1, 3/1 and 3/2 workloads, including `size_of`, allocations, p50/p95/p99 and checked-overflow boundaries.
