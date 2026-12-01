@@ -720,7 +720,7 @@ impl PendingBusTransaction {
         boundary: BusBoundary,
         effect_id: u64,
         apply: F,
-     ) -> Result<CommitReceipt, CommitError<E>>
+    ) -> Result<CommitReceipt, CommitError<E>>
     where
         F: FnOnce() -> Result<(), E>,
     {
