@@ -92,7 +92,7 @@ Cada etapa deve ser pequena e manter os estados PASS limitados à evidência exe
 
 A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge/` e adicionada ao workspace e lockfile.
 
-**PR:** #1377. **PR:** #1377. O SHA de validação é mantido no registro operacional `SUN-V2/WORK_STATE.md`.
+**PR:** #1377. O SHA de validação é mantido no registro operacional `SUN-V2/WORK_STATE.md`.
 
 ### Interface implementada
 
@@ -105,7 +105,7 @@ A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge
 - A bridge não implementa `Clone`, evitando duplicar uma máquina com grant/transação pendente e permitir dois consumidores do mesmo estado causal.
 - O plano de avanço fica em `pending_plan` privado da bridge para não inflar o tamanho do enum de decisão/grant.
 
-### Cobertura adicionada (ainda aguardando CI)
+### Cobertura adicionada (CI PASS)
 
 1. M1/NOP sob quatro concessões CHRONOS exatas e sample do adapter.
 2. Safe horizon anterior à próxima borda, sem consumo de T-state, seguido de retomada.
@@ -127,4 +127,4 @@ A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge
 - O host não recebe autoridade sobre o relógio; esta crate é backend Rust.
 - Os testes escritos não são PASS até a CI executar no SHA final.
 
-**Estado:** INT-001A interface inicial implementada; INT-001B M1/NOP e parte de INT-001C read/write implementados em código, aguardando fmt/Clippy/testes Linux e Windows. INT-001D WAIT tem cobertura inicial sintética. Nenhum gate F2 ou compatibilidade SMS é declarado concluído.
+**Estado:** INT-001A interface inicial implementada; INT-001B M1/NOP e parte de INT-001C read/write implementados; INT-001D WAIT tem cobertura inicial sintética. CI #46577009881 PASS no SHA `a2e958a550dc983e29515cd16e00d90ef82f0786`: fmt, Clippy, testes do workspace e build Release Linux/Windows; Windows tooling, isolamento V1 e higiene documental PASS. R2/R3 e workflow lint ficaram SKIPPED. Nenhum gate F2 ou compatibilidade SMS é declarado concluído.
