@@ -79,6 +79,20 @@ fn shared_r2_advance_vectors_match_coordinator_plan_and_outcome() {
             _ => panic!("unsupported expected outcome in {line}"),
         };
 
+        if fields[6] == "StoppedAt" && expected_limit == target {
+            assert_eq!(
+                validate_outcome(
+                    time(current),
+                    plan,
+                    AdvanceOutcome::Reached {
+                        at: time(target),
+                    },
+                ),
+                Err(sun_chronos_coordinator::OutcomeError::ReachedWhileConstrained),
+                "coordinator accepted an invalid Reached result for {line}"
+            );
+        }
+
         validate_outcome(time(current), plan, outcome)
             .unwrap_or_else(|error| panic!("outcome rejected for {line}: {error}"));
         cases += 1;
