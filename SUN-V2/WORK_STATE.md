@@ -507,3 +507,16 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Limites:** não implementa A(E), conjunto/progresso de participantes, watermark global, phase-evidence, agenda/dispatcher de produção, microstep child dispatch ou snapshot composto. Não declarar R2-T06 completo nem CHRONOS completo. Terminal records permanecem retidos; compactação/reclaim não foi definida.
 - **PRs antigas:** #1407 e #1416 fechadas como superseded; #1417 é a implementação integrada.
 - **Próxima tarefa:** desenhar e validar o contrato de participantes + A(E) + admission/watermark, com modelo independente R2 executável e casos discriminantes antes de qualquer integração operacional/dispatcher. Não conectar ainda a agenda ou a máquina SMS.
+
+
+---
+
+## Continuidade — revisão formal R1 v0.3.19 / R2-B (2026-12-01)
+
+- **Baseline normativa preservada:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+- **Candidato em revisão:** PR #1408 / issue #1409. R1 v0.3.19 e R2-B continuam CANDIDATE / NOT APPROVED; CI #46644554061 SUCCESS valida apenas o HEAD candidato e testes executados (R2 Python 266/266, mutation PASS). R3 e workflow validation SKIPPED.
+- **Finding BLOCKER 1:** `deadline_reference.py::_causal_order_is_known()` aceita empates simultâneos não comutativos com `phase_order` distintos e `phase_evidence` não vazios, mas sem provar que as evidências pertencem à mesma relação comparável do perfil. `_cancellation_precedes_deadline()` exige evidência igual; os dois caminhos ficam inconsistentes. Exigir comparador profile-owned/comparável ou retornar IndeterminateCausalOrder; adicionar teste com evidências diferentes.
+- **Finding BLOCKER 2 / clarificação requerida:** `replace_deadline()` compõe cancelamento e publicação em uma operação descrita como atômica. A emenda deve deixar explícito como a substituição satisfaz A(E) e quais conjuntos de participantes/classes se aplicam; a API candidata também não expõe microstep/phase evidence separado para cancelamento C=D. Não assumir que a validação isolada de cancelamento + publicação cobre todos os casos de substituição.
+- **Comentários registrados:** issue #1409 e PR #1408 em 01/12/2026 com os dois findings e os critérios para resolução.
+- **Decisão:** não integrar #1408 nem alterar a autoridade normativa. Não iniciar código de produção admission/watermark enquanto os blockers permanecerem. PR #1410/#1411 continuam desenhos/protótipos não normativos; seus resultados não aprovam R1/R2.
+- **Próxima ação:** corrigir os findings no candidato R1/R2, adicionar testes discriminantes e obter nova revisão formal no SHA atualizado; somente depois avaliar aprovação explícita da emenda.
