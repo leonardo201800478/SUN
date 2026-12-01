@@ -226,7 +226,7 @@ fn run_time_operation(
 
     match operation {
         TimeOperation::Advance => {
-            let mut domain = ClockDomain::new(ratio, start_time).unwrap();
+            let mut domain = ClockDomain::new(ratio, start_time);
             for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
                 let target = MachineTime::from_ticks(start + index);
                 let cycles = domain.advance_to(target).unwrap();
@@ -234,7 +234,7 @@ fn run_time_operation(
             }
         }
         TimeOperation::Preview => {
-            let domain = ClockDomain::new(ratio, start_time).unwrap();
+            let domain = ClockDomain::new(ratio, start_time);
             for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
                 let target = MachineTime::from_ticks(start + index);
                 black_box(domain.preview_advance_to(target).unwrap());
@@ -242,7 +242,7 @@ fn run_time_operation(
             }
         }
         TimeOperation::FutureEdge => {
-            let domain = ClockDomain::new(ratio, start_time).unwrap();
+            let domain = ClockDomain::new(ratio, start_time);
             for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
                 let edge = domain.edge_time_after(index).unwrap();
                 digest = digest.rotate_left(5)
@@ -251,7 +251,7 @@ fn run_time_operation(
             }
         }
         TimeOperation::SnapshotRestore => {
-            let mut domain = ClockDomain::new(ratio, start_time).unwrap();
+            let mut domain = ClockDomain::new(ratio, start_time);
             domain
                 .advance_to(MachineTime::from_ticks(
                     start + u128::from(OPERATIONS_PER_SAMPLE),
