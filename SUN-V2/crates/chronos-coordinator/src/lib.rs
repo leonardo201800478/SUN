@@ -222,7 +222,7 @@ impl fmt::Display for OutcomeError {
                 f.write_str("participant reported Reached before the requested target")
             }
             Self::ReachedWhileConstrained => {
-                f.write_str("participant reported Reached while a stricter limit was active")
+                f.write_str("participant reported Reached with an unresolved endpoint obligation")
             }
             Self::StopReasonDoesNotMatchLimit => {
                 f.write_str("stop reason does not identify a constraint at the selected limit")
@@ -323,7 +323,10 @@ pub fn validate_outcome(
         return Err(OutcomeError::ProgressWentBackwards);
     }
     if let AdvanceOutcome::Reached { at } = outcome {
-        if plan.limit != plan.requested_target {
+        let unresolved_endpoint_obligation = plan.limiting_deadline.is_some()
+            || plan.limiting_external_boundary.is_some()
+            || plan.limiting_causal_boundary.is_some();
+        if plan.limit != plan.requested_target || unresolved_endpoint_obligation {
             return Err(OutcomeError::ReachedWhileConstrained);
         }
         if at != plan.requested_target {
@@ -510,6 +513,104 @@ mod tests {
                 AdvanceOutcome::Reached { at: time(20) }
             ),
             Err(OutcomeError::ReachedWhileConstrained)
+        );
+    }
+
+    #[test]
+    fn endpoint_obligations_prevent_reached_even_when_the_limit_equals_target() {
+        let deadline_id = identity(11, 12, 13);
+        let external_id = identity(21, 22, 23);
+        let causal_id = identity(31, 32, 33);
+        let cases = [
+            (
+                AdvanceConstraints::new(time(20)).with_deadline(OwnedDeadline {
+                    identity: deadline_id,
+                    at: time(20),
+                }),
+                StopReason::AutonomousDeadline(deadline_id),
+            ),
+            (
+                AdvanceConstraints::new(time(20)).with_external_boundary(OwnedBoundary {
+                    identity: external_id,
+                    at: time(20),
+                }),
+                StopReason::ExternalBoundary(external_id),
+            ),
+            (
+                AdvanceConstraints::new(time(20)).with_causal_limit(OwnedBoundary {
+                    identity: causal_id,
+                    at: time(20),
+                }),
+                StopReason::CausalBoundary(causal_id),
+            ),
+            (
+                AdvanceConstraints::new(time(20))
+                    .with_deadline(OwnedDeadline {
+                        identity: deadline_id,
+                        at: time(20),
+                    })
+                    .with_external_boundary(OwnedBoundary {
+                        identity: external_id,
+                        at: time(20),
+                    })
+                    .with_causal_limit(OwnedBoundary {
+                        identity: causal_id,
+                        at: time(20),
+                    }),
+                StopReason::CausalBoundary(causal_id),
+            ),
+        ];
+
+        for (constraints, reason) in cases {
+            let plan = plan_advance(time(10), time(20), constraints).unwrap();
+            assert_eq!(plan.limit(), time(20));
+            assert_eq!(
+                validate_outcome(time(10), plan, AdvanceOutcome::Reached { at: time(20) }),
+                Err(OutcomeError::ReachedWhileConstrained)
+            );
+            assert_eq!(
+                validate_outcome(
+                    time(10),
+                    plan,
+                    AdvanceOutcome::StoppedAt {
+                        at: time(20),
+                        reason,
+                    }
+                ),
+                Ok(())
+            );
+        }
+    }
+
+    #[test]
+    fn causal_obligation_tied_with_safe_horizon_still_prevents_reached() {
+        let causal_id = identity(41, 42, 43);
+        let plan = plan_advance(
+            time(10),
+            time(20),
+            AdvanceConstraints::new(time(20)).with_causal_limit(OwnedBoundary {
+                identity: causal_id,
+                at: time(20),
+            }),
+        )
+        .unwrap();
+
+        assert!(plan.limiting_sources().contains(LimitSource::SafeHorizon));
+        assert!(plan.limiting_sources().contains(LimitSource::CausalLimit));
+        assert_eq!(
+            validate_outcome(time(10), plan, AdvanceOutcome::Reached { at: time(20) }),
+            Err(OutcomeError::ReachedWhileConstrained)
+        );
+        assert_eq!(
+            validate_outcome(
+                time(10),
+                plan,
+                AdvanceOutcome::StoppedAt {
+                    at: time(20),
+                    reason: StopReason::CausalBoundary(causal_id),
+                }
+            ),
+            Ok(())
         );
     }
 
