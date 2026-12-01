@@ -184,6 +184,8 @@ def report_progress(state: State, participant_id: str, report_id: str,
                       "idempotent report retry" if prior == candidate else "report identity reused")
     if revision != p.progress_revision + 1 or progress < p.progress:
         return Result(Code.INVARIANT_VIOLATION, state, "progress revision/time is not monotonic")
+    if any(g.participant == participant_id and g.status is GrantStatus.IN_FLIGHT for g in state.grants):
+        return Result(Code.BLOCKED, state, "in-flight grant requires an explicit safe-boundary report")
     updated = replace(p, progress=progress, progress_revision=revision,
                       horizon=None, horizon_revision=None, horizon_generation=None,
                       report_ids=p.report_ids + (report_id,))
@@ -297,6 +299,8 @@ def admit_input(state: State, event: Input) -> Result:
     if event.at <= frontier:
         return Result(Code.LATE_INPUT, state, "input is at/behind effective admission frontier")
     affected = set(contract.participants)
+    if any(g.participant in affected and g.status is GrantStatus.IN_FLIGHT for g in state.grants):
+        return Result(Code.BLOCKED, state, "in-flight grant requires an explicit safe-boundary report")
     updated_participants = tuple(
         replace(p, generation=p.generation + 1, horizon=None,
                 horizon_revision=None, horizon_generation=None)
