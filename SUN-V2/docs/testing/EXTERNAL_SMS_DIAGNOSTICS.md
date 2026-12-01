@@ -35,7 +35,7 @@ Uma ROM de diagnóstico não é infalível. Não converter automaticamente o tex
 - SMS Test Suite: ROM fornecida identifica versão **0.38**; o código-fonte público de sverx define `MAJOR_VER=0`, `MINOR_VER=38`.
 - SMS Sound Test: README do projeto descreve versão **1.2**; commit consultado: `fe7349f1bde1b7becf0fbfc054a24a224dc37ae6`.
 - SMS 240 Tester: commit consultado: `d3ed663abe438e02e6af369fdd7c8a9b52044fd2`.
-- Z80Bench: commit consultado: `9d29cfbb6c99994840bc89dbe...` (SHA completo deve ser registrado após nova consulta antes de fixar a ferramenta em qualquer pipeline).
+- Z80Bench: commit consultado: `9d29cfbb6c99994840ebc1b02a6fd62a1549e1ef`.
 
 Os commits acima identificam o código consultado, não necessariamente a versão exata das ROMs fornecidas pelo usuário.
 
