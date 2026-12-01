@@ -437,3 +437,36 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Continuidade — 2026-12-01: handshake Z80/CHRONOS e regressão Road Rash
+
+**Baseline main:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f` (após PR #1400). R0–R5 permanecem aprovados conforme os closeouts; a primeira fatia vertical SMS segue incompleta.
+
+### Evidências/PRs recentes
+
+- **#1400 merged:** catálogo de ROMs diagnósticas SMS e política de ROMs locais; merge SHA `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`; CI aplicável SUCCESS. Nenhuma ROM versionada/executada.
+- **#1402 open, CI SUCCESS:** benchmark temporal e validação Windows local documentados no HEAD `c14c9285121053cc64a4a21484e87a1b73819eeb`. Evidência não seleciona largura ou agenda.
+- **#1403 open, CI SUCCESS:** auditoria Z80-INT-002A. Coordenador ainda não tem lifecycle de deadlines, watermark, participantes ou dispatch; bridge só recebe horizonte seguro. Snapshot composto, IRQ/NMI e I/O permanecem ausentes.
+- **#1404 open, CI SUCCESS:** modelo Python independente para handshake na próxima borda Z80; separa alcance da coordenada temporal de grant do T-state. Empates preservados, retomada sem double-advance e borda fracionária rejeitada. É modelo de verificação, não código de produção.
+- **#1405 open, CI SUCCESS após correção de higiene:** guarda documental Road Rash SMS. Retificação: PR #336 é registro histórico do sintoma; PR #913 foi encerrada após confirmação do usuário, em 2026-11-16, de que Road Rash funcionava corretamente em teste físico no V1. O SHA exato da build e a PR/commit de código associados à correção ainda não foram localizados. O patch MAME MT09493 é evidência comparativa VDP, não prova de defeito NMI nem verdade física para HPos 12. Cenários V2 RR-SMS-01/02/03 seguem BLOCKED / NOT RUN até a máquina SMS integrada.
+
+### Trabalho ativo — PR #1406
+
+- **PR:** [#1406 — preserve Z80 T-state at constrained endpoints](https://github.com/leonardo201800478/SUN/pull/1406).
+- **Branch:** `feat/z80-chronos-endpoint-handshake-20261201`.
+- **HEAD submetido:** `ca52bbfe955fc828c9024721e86a3f090ab52dd3`.
+- **Estado:** OPEN; CI inicialmente QUEUED no run #46631920738 (não declarar PASS até conclusão).
+- **Mudança:** bridge recebe `AdvanceConstraints` completo por API nova, mantendo `grant_next_tstate(safe_horizon)` como wrapper. Uma obrigação empatada com a próxima borda faz a bridge alcançar a coordenada sem grant CPU nem admissão de transação; mantém o edge pendente e libera o mesmo edge depois da resolução, sem novo avanço. Fronteiras anteriores à borda param sem consumir ciclo local.
+- **Testes adicionados:** deadline no endpoint, repetição sem double-advance, liberação do mesmo edge, empate de deadline/fronteira externa/limite causal e fronteira externa anterior à borda.
+- **Limites:** sem agenda/lifecycle de deadlines, watermark/admission, resolução de fase, microsteps, IRQ/NMI, I/O, snapshot composto ou máquina SMS. O chamador deve fornecer constraints atualizadas após processar a obrigação. R1/R2 normativos não foram alterados.
+
+### Próxima sequência após #1406
+
+1. Aguardar CI Windows x64 e corrigir somente findings demonstrados; não fazer merge sem autorização.
+2. Revisar a composição coordenador→bridge contra o modelo independente #1404 e documentar exatamente o contrato de atualização/resolução de constraints.
+3. Só então planejar a próxima fatia: lifecycle owner-managed de deadlines e admission/watermark, cada uma com semântica R1/R2 e testes próprios, sem escolher agenda antes de benchmark Rust com workload SMS.
+4. Depois avançar para transações de I/O/TW, HALT e interrupções/acknowledge; manter snapshot composto como pré-requisito para replay integrado.
+5. Não declarar F2 nem compatibilidade SMS até Z80 + barramento/memória/cartucho + VDP SMS1 + PSG SN76489 estarem conectados e validados sob CHRONOS.
