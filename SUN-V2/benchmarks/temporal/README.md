@@ -12,6 +12,12 @@ scheduler and it does not select a deadline data structure.
   candidate for arithmetic coverage, not a claim about every PAL board.
 - A/B arithmetic candidates using u64 and u128 common-time/cycle fields, with the same checked conversion and rational-edge algorithms; widths are compared for 1/1, 2/1, 3/1, 3/2 and the PAL service-reference ratio.
 - Width-candidate snapshot and rational-instant layout sizes, plus a u64 3/1 boundary check showing overflow on the first tick beyond its representable horizon.
+
+- Rational-deadline agenda candidates now store `RationalInstant` directly as the ordering key (no integer quantization): sorted vector, binary heap with lazy generation removal, and indexed BTreeMap.
+- Rational agenda workloads cover sparse, dense ties, simultaneous bursts, generation replacement, snapshots and coordinates near the u128 limit. Scenarios include NTSC nominal 3:1 and 3:2 ratios plus the PAL service-reference candidate with maximum legal arithmetic phase; these are mathematical fixtures, not claims about physical reset phase.
+- All three rational agendas are cross-checked by deterministic trace digest before timing. Equal rational instants are grouped into simultaneous batches; stable owner/id/generation ordering is canonical output only, not physical precedence.
+- Rational agenda timing reports p50/p95/p99, allocations and estimated storage. The current harness does not yet model bounded capacity, fallible allocation/OOM, cancellation compaction budgets or production snapshots; no agenda is selected.
+
 - Three agenda candidates with identical owner/identity/generation semantics:
   sorted vector, binary heap with lazy stale-generation removal, and BTreeMap
   with an identity index.
