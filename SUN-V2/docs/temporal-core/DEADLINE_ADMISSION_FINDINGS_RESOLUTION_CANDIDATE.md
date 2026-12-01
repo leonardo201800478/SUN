@@ -5,15 +5,15 @@
 **Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)
 **Baselines preservadas:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
 
-Este documento registra uma proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. Não altera R1/R2, não aprova a emenda e não autoriza implementação de produção CHRONOS/V2.
+Este documento registra a proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. A branch associada contém a emenda R1 candidata e um protótipo independente R2-B em `verification/r2_reference`; não altera as baselines aprovadas nem autoriza implementação de produção CHRONOS/V2.
 
 ## 1. Princípios de resolução
 
 1. Nenhum número de fase é comparável por si só. Comparabilidade precisa ser declarada pelo perfil.
 2. Uma string de evidência identifica proveniência; sua igualdade ou diferença, isoladamente, não define uma relação de ordenação.
 3. Ausência de relação comprovada entre efeitos não comutativos resulta em `IndeterminateCausalOrder`; nunca em desempate por inserção, identidade ou ordenação lexical.
-4. Substituição é uma operação lógica atômica, mas não elimina nem funde as admissões causais de cancelamento e publicação.
-5. A metadata causal do cancelamento da geração antiga é independente da metadata de microstep/fase da publicação da nova geração.
+4. Substituição é uma única entrada causal externa `deadline_replace`, com conjunto de participantes próprio; cancelamento predecessor e criação sucessora são efeitos internos da mesma transição atômica, não duas admissões externas independentes.
+5. A metadata causal do cancelamento predecessor é independente da evidência de fase do evento sucessor; a fase sucessora não prova precedência em C=D.
 6. Qualquer falha de validação/admissão mantém o `DeadlineBook` original integralmente inalterado.
 
 ## 2. BLOCKER 1 — comparabilidade de fase profile-owned
@@ -85,7 +85,7 @@ Não introduzir uma classe de substituição com exceção própria. A classe `d
 - A admissão de `deadline_replace` usa exclusivamente o conjunto completo de participantes declarado pelo perfil para essa classe.
 - A admissão é calculada uma única vez no instante C; nenhum cancelamento ou publicação parcial é registrado antes de sua conclusão.
 - Depois da admissão, se C<D, a geração predecessor pode ser suprimida, respeitada a arbitragem antes de fechar W através de D.
-- Se C=D, a substituição só pode suprimir o claim quando uma relação causal/microstep explicitamente definida pelo perfil provar que o cancelamento precede o claim.
+- Se C=D, a substituição só pode suprimir o claim quando uma relação estrita profile-owned provar que o cancelamento precede o claim. Neste protótipo, somente a relação de fase registrada é aceita; nível numérico de microstep isolado permanece insuficiente e resulta em `IndeterminateCausalOrder`.
 - Se C=D e a relação for UNKNOWN, incompatível ou insuficiente, retornar `IndeterminateCausalOrder`; se W>=D, ou a relação provar que o cancelamento vem depois do claim, retornar `LateInput`.
 - Se C>D, retornar `LateInput`; atraso operacional do dispatcher não reabre a janela de cancelamento.
 - A nova geração deve ter instante estritamente posterior a C. `new_at_common < C` é `LateInput`; igualdade é `IndeterminateCausalOrder` e não recebe exceção de microstep nesta proposta.
@@ -96,10 +96,10 @@ Não introduzir uma classe de substituição com exceção própria. A classe `d
 A API candidata de substituição deve separar nominalmente:
 
 - admissão da entrada: classe `deadline_replace`, identidade/revisão da declaração de participantes e relatórios completos usados para A(E);
-- cancelamento predecessor: `cancel_microstep_causality` (referência explícita à relação/dependência lógica), `cancel_phase_relation_id`, `cancel_phase_order`, `cancel_phase_evidence`;
+- cancelamento predecessor: `cancel_microstep_level` (metadado lógico que, isoladamente, não prova precedência), `cancel_phase_relation_id`, `cancel_phase_order`, `cancel_phase_evidence` e perfil/revisão capturados pelo modelo;
 - evento sucessor: `new_phase_relation_id`, `new_phase_order`, `new_phase_evidence`, quando houver evidência aplicável à futura ordenação de eventos em D_new.
 
-A metadata de fase do evento sucessor não pode ser reutilizada como prova de que o cancelamento predecessor precede o claim em C=D. Tampouco um booleano genérico `microstep` pode provar causalidade: microstep só ordena dependências lógicas já estabelecidas dentro do escopo declarado, não conflitos físicos não comutativos com fase UNKNOWN.
+A metadata de fase do evento sucessor não pode ser reutilizada como prova de que o cancelamento predecessor precede o claim em C=D. O protótipo atual não implementa uma relação profile-owned separada para microsteps: `cancel_microstep_level` não é usado como desempate. Até que uma relação de dependência lógica própria seja especificada e testada, C=D sem relação de fase válida permanece indeterminado.
 
 ### 3.4 Atomicidade
 
@@ -129,7 +129,7 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 | Relação parcial que não compara algum par não comutativo do grupo | `IndeterminateCausalOrder` | Nenhuma |
 | Permutação de inserção do mesmo grupo | Resultado idêntico | Igual |
 | Eventos comutativos sem relação de fase | Admissíveis sem inferir precedência física | Claim determinístico, sem alegação de ordem física |
-| C=D, admissão `deadline_replace` válida e relação causal/microstep explícita anterior ao claim | Cancelamento aceito | Geração antiga suprimida; sucessora criada se todas as validações passarem |
+| C=D, admissão `deadline_replace` válida e relação de fase profile-owned anterior ao claim | Cancelamento aceito | Geração antiga suprimida; sucessora criada se todas as validações passarem |
 | C=D, relação UNKNOWN/incomparável ou microstep sem dependência lógica declarada | `IndeterminateCausalOrder` | Nenhuma |
 | C=D, relação prova cancelamento posterior ao claim | `LateInput` | Nenhuma |
 | C<=A(E_replace), mesmo com evidência C=D que alegaria precedência | `LateInput` antes da comparação de fase | Nenhuma |
@@ -143,10 +143,11 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 
 ## 5. Limites e próximos passos
 
-- Esta proposta é documental e não normativa.
-- Não altera o arquivo R1 aprovado, o modelo R2 aprovado ou código de produção.
-- A implementação no modelo de referência só deve ocorrer em branch candidata isolada, com testes discriminantes e CI vinculado ao SHA exato.
-- A emenda R1 v0.3.19 deve descrever a relação profile-owned, a semântica composta da substituição, as classes de participantes e a atomicidade antes de qualquer aprovação.
-- R2-B deve implementar literalmente o contrato candidato e demonstrar ausência de mutação em todos os caminhos rejeitados.
-- Após a correção, exigir revisão adversarial independente e validação R2/R3 aplicável. CI verde, isoladamente, não aprova a emenda.
+- Este documento e a implementação R2-B desta branch são candidatos de verificação, não normativos.
+- R1 v0.3.18 e o modelo R2 aprovado permanecem intactos em `main`; nenhum código de produção foi alterado.
+- O protótipo R2-B implementa relações de fase profile-owned e `deadline_replace` em `verification/r2_reference`, com transição imutável e testes de ausência de mutação nos caminhos de rejeição.
+- A emenda R1 v0.3.19 candidata descreve a relação profile-owned, a semântica da substituição, os conjuntos de participantes e a atomicidade; permanece não aprovada.
+- O protótipo atual não resolve microstep por uma relação lógica separada; sem fase profile-owned válida, C=D permanece `IndeterminateCausalOrder`.
+- A validação R2 no Windows x64 ainda precisa ser executada no SHA exato desta branch. Não há CI/check reportado para o HEAD atual; nenhum teste é contabilizado como PASS.
+- R3, revisão adversarial independente e R4 continuam pendentes. CI verde, isoladamente, não aprova a emenda.
 - Até aprovação formal, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
