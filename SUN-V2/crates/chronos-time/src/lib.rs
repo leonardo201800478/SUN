@@ -694,4 +694,26 @@ mod tests {
         assert_eq!(final_edge.fractional_numerator(), 0);
         assert_eq!(final_edge.fractional_denominator(), 1);
     }
+
+    #[test]
+    fn pal_service_clock_candidates_have_exact_u128_horizon() {
+        // R0 preserves the service-reference PAL candidates separately from
+        // the MAME-derived 3/1 model. Their ratio is slightly greater than 3.
+        let clock = ratio(10_640_684, 3_546_893);
+        let horizon = 113_427_402_341_363_411_364_250_564_294_314_787_173_u128;
+        let mut domain = ClockDomain::new(clock, MachineTime::ZERO);
+
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(horizon)),
+            Ok(u128::MAX)
+        );
+        let snapshot = domain.snapshot();
+        assert_eq!(ClockDomain::restore(snapshot).unwrap().snapshot(), snapshot);
+
+        assert_eq!(
+            domain.advance_to(MachineTime::from_ticks(horizon + 1)),
+            Err(ClockError::ArithmeticOverflow)
+        );
+        assert_eq!(domain.snapshot(), snapshot);
+    }
 }
