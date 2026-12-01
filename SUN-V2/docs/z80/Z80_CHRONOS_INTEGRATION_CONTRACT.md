@@ -1,0 +1,249 @@
+# Z80 V2 — contrato de integração com CHRONOS
+
+**Projeto:** SUN V2
+**Sistema prioritário:** Sega Master System (SMS)
+**Baseline de evidência V1:** `207ccc4cebbc4f8c0aed45c68262eae963491689`
+**Base documental consultada:** `main` em `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
+**Fundação CHRONOS candidata:** PR #1366, HEAD `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`
+**Status:** contrato de integração proposto para a primeira fatia vertical; não declara Z80 V2 implementado nem hardware SMS validado.
+
+## 1. Decisão de arquitetura
+
+O Z80 será um **dispositivo temporal participante do CHRONOS**. Ele não será implementado dentro do crate `chronos-time`.
+
+A separação de ownership é obrigatória:
+
+| Responsabilidade | Proprietário |
+|---|---|
+| Tempo virtual comum, avanço limitado, horizonte seguro e coordenação causal | CHRONOS |
+| Clock domain do perfil e conversão exata entre ciclos locais e tempo comum | CHRONOS |
+| Estado arquitetural e microestado do Z80 | Z80 |
+| Decode, semântica de instruções, flags, prefixos e interrupções | Z80 |
+| Intenção de ciclo de barramento e ponto de suspensão da CPU | Z80 |
+| Transação pendente, WAIT externo, amostragem e commit do efeito | Barramento/dispositivo conforme contrato |
+| GUI, pacing, áudio e vídeo de apresentação | Host; sem autoridade temporal |
+
+O crate futuro do Z80 deve depender da API temporal V2 necessária, mas CHRONOS não deve depender do Z80. O crate de tempo não deve conhecer opcodes, registradores, flags ou detalhes de instrução.
+
+**Regra:** CPU não mantém um relógio de máquina independente, não avança o tempo comum e não chama um scheduler próprio. CHRONOS concede/progride tempo; o Z80 consome a progressão e expõe a próxima obrigação causal.
+
+## 2. Modelo de execução
+
+A execução é uma máquina de estados retomável, não uma chamada atômica que soma T-states ao final da instrução.
+
+Em cada ponto de continuação, o Z80 deve poder produzir uma intenção tipada, conceitualmente:
+
+- `BusCycle(request)`: operação de memória, I/O, opcode fetch, refresh ou acknowledge, com identidade e atributos necessários ao contrato;
+- `InternalCycles(count, kind)`: ciclos internos sem efeito externo de barramento;
+- `InstructionBoundary`: fronteira semântica em que o contrato permite observar interrupções/estado;
+- `Halted`: estado HALT aguardando condição de saída definida pelo Z80.
+
+Esses nomes são conceituais; não congelam enumeração ou API Rust.
+
+O fluxo causal é:
+
+1. CHRONOS estabelece o horizonte seguro e o instante comum corrente.
+2. O coordenador solicita ao Z80 o próximo passo executável.
+3. O Z80 retorna uma intenção e preserva seu microestado antes de qualquer suspensão.
+4. Para um ciclo de barramento, o barramento admite uma transação identificada; amostragem e commit são marcos independentes.
+5. CHRONOS avança até a próxima fronteira causal/deadline permitida, sem ultrapassar o horizonte seguro.
+6. O barramento conclui ou mantém a transação aguardando WAIT/dependência; cada efeito é aplicado exactly-once.
+7. A conclusão é entregue ao Z80 pela identidade da transação; o Z80 retoma da fase salva.
+8. O ciclo continua até o próximo limite observável ou o alvo coarse-grained do host.
+
+O host continua limitado às operações coarse-grained já definidas. Não haverá callback de GUI por instrução, M-cycle ou T-state.
+
+## 3. Granularidade temporal e M1
+
+A granularidade será a menor fronteira necessária para preservar um comportamento observável, não um evento global por T-state por princípio.
+
+- M1 não pode ser colapsado em um fetch atômico se isso apagar amostragem do opcode, refresh, WAIT, acknowledge ou outra fronteira observável.
+- Ciclos internos contíguos podem ser agrupados somente quando a matriz de evidências demonstrar que nenhum ponto intermediário precisa ser observado.
+- O instante de início da instrução, amostragem do dado, commit do efeito e conclusão do ciclo são distintos e não intercambiáveis.
+- Fases elétricas e precedência física não podem ser inferidas da ordem de inserção de eventos.
+- A estrutura física da agenda CHRONOS permanece fora deste contrato e será escolhida por benchmark.
+
+A redução de dispatches M1 observada como oportunidade na V1 não está autorizada por este documento. Qualquer agregação futura exige equivalência de traces para opcode sampling, refresh, WAIT, interrupções, snapshot e efeitos de barramento.
+
+## 4. WAIT e transações
+
+A integração deve manter três conceitos separados:
+
+1. **TW automático do Z80:** parte da semântica temporal do ciclo/instrução, conforme a classe de operação e a documentação Zilog.
+2. **WAIT externo:** condição amostrada nos pontos definidos pelo contrato Z80; pode suspender e prolongar uma transação.
+3. **WAIT de fixture:** mecanismo de teste, nunca evidência de sinal físico conectado ao SMS.
+
+Uma transação deve preservar, no mínimo:
+
+- owner/dispositivo e identidade estável;
+- geração ou mecanismo equivalente de fencing;
+- operação, endereço, dados e classe de ciclo;
+- instante de início e próxima fronteira requerida;
+- progresso temporal consumido;
+- estado/origem de WAIT e próxima amostragem;
+- marcadores independentes de sample e commit;
+- resultado ou erro terminal;
+- estado necessário para snapshot e retomada.
+
+A admissão de uma transação não aplica o efeito. O efeito de escrita/acknowledge só ocorre na fronteira de commit declarada e uma única vez. Cancelamento não desfaz efeito irreversível. Reset/cancelamento deve invalidar gerações antigas para que nenhuma conclusão obsoleta retome a CPU.
+
+Não inserir WAIT físico de VDP/PSG por conveniência. A fonte física de WAIT do perfil SMS continua sujeita à evidência identificada no inventário.
+
+## 5. Interrupções e fronteiras de observação
+
+O Z80 mantém a semântica de INT, NMI, IFF1/IFF2, EI delay, DI, HALT e IM 0/1/2. CHRONOS coordena quando as linhas dos dispositivos se tornam observáveis pela CPU; não decide a semântica da CPU.
+
+A implementação deve distinguir:
+
+- publicação/alteração da linha INT ou NMI pelo dispositivo;
+- ponto de amostragem da CPU;
+- início do acknowledge;
+- amostragem do vetor, quando aplicável;
+- eventual efeito de acknowledge no dispositivo e seu commit.
+
+A fronteira exata de cada comportamento deve vir do contrato R1 e da fonte aplicável. Se presença ou fronteira de commit do efeito de acknowledge permanecer UNKNOWN, snapshots nesse intervalo devem respeitar a limitação de snapshot não suportado; não inventar replay ou supressão.
+
+## 6. Snapshot, restore e replay
+
+O snapshot da máquina deve combinar, em um mesmo corte causal:
+
+- estado arquitetural Z80;
+- microestado/etapa de decode e execução;
+- prefixos e bytes já consumidos;
+- M-cycle/T-state/progresso interno necessário à retomada;
+- transação de barramento pendente e identidade/geração;
+- estado de WAIT e próxima amostragem;
+- marcadores e resultados de sample/commit;
+- estado CHRONOS: tempo comum, clock-domain phase/remainder, deadlines e obrigações pendentes;
+- estado dos dispositivos envolvidos na causalidade.
+
+O snapshot temporal do CHRONOS não substitui o snapshot do Z80 ou do barramento. Restore seguido de replay deve produzir a mesma continuação que execução contínua para todos os cortes declarados suportados. Cortes ambíguos devem falhar sem artefato e sem mutação parcial.
+
+## 7. O que preservar da V1
+
+A V1 congelada já possui um caminho temporal real: `Z80MicroSequencer` é usado por `SmsTemporalMachine`; o barramento mantém request pendente, identidade, WAIT acumulado e conclusão coordenada pelo scheduler. Isso é evidência estrutural, não autorização para copiar código.
+
+Preservar como requisitos e reimplementar independentemente:
+
+- estado arquitetural e registradores alternativos;
+- flags documentadas e não documentadas quando observáveis;
+- semântica BASE, CB, ED, DD/FD e DDCB/FDCB necessária aos jogos/testes;
+- comportamento de R, WZ/MEMPTR, HALT, EI/DI e interrupções;
+- requests de barramento e separação entre ciclo interno e ciclo externo;
+- suspensão/retomada e atomicidade de transações;
+- snapshots em safe points suportados;
+- casos discriminantes já validados e limitações explicitamente aceitas.
+
+O executor atômico `Z80::step` da V1 pode servir como comparador semântico em harnesses, mas não como arquitetura temporal V2 nem como dependência de runtime.
+
+Não copiar automaticamente módulos V1 nem criar dependência de path da V2 para crates legados.
+
+## 8. Limites de evidência
+
+| Afirmação | Classificação | Consequência |
+|---|---|---|
+| A V1 tem `Z80MicroSequencer` retomável integrado à máquina SMS temporal | FACT de implementação no SHA congelado | Usar traces e contratos como evidência de migração |
+| O barramento V1 mantém transação pendente e WAIT acumulado | FACT de implementação | Preservar o conceito; reimplementar com contrato V2 |
+| WAIT de fixture prova WAIT físico SMS | UNKNOWN / não sustentado | Não assumir ligação física |
+| Todo opcode exige evento por T-state | HYPOTHESIS não demonstrada | Granularidade por fronteira observável |
+| Quatro transições M1 podem ser agregadas sem diferença | UNKNOWN | Não agregar sem prova diferencial |
+| Estado do scheduler sozinho basta para snapshot de CPU | FALSO por contrato | Snapshot composto da máquina |
+| O executor atômico e o sequenciador V1 têm semântica integralmente equivalente | UNKNOWN até crosswalk por classe | Testar instruções e traces separadamente |
+
+Referências primárias internas:
+
+- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
+- `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
+- `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md`
+- `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md`
+- V1 baseline `207ccc4cebbc4f8c0aed45c68262eae963491689`
+- CHRONOS time foundation PR #1366, HEAD `fb1e0ba61a0afacc03b2be66c4b7c6bb658f6032`
+
+## 9. Sequência de implementação
+
+### Z0 — Gate de integração do tempo
+
+- PR #1366 precisa estar disponível na base de integração; não duplicar sua fundação nem alterar seu estado Draft/Ready.
+- Validar a fundação contra o modelo independente R2 e provar as faixas do perfil SMS antes de congelar a codificação concreta.
+- Definir o contrato mínimo do coordenador CHRONOS que concede avanço e entrega conclusões; não antecipar a estrutura da agenda.
+
+### Z1 — Crate Z80 V2 independente
+
+Criar crate próprio em `SUN-V2/crates/`, dependente apenas de crates V2. Separar estado arquitetural, semântica/decoder, microsequência e interface de barramento. O Z80 não possui API para avançar o tempo comum.
+
+### Z2 — Primeira fatia executável discriminante
+
+Implementar primeiro um conjunto mínimo orientado a testes: fetch M1, instrução interna simples, leitura/escrita de memória, operação de I/O com TW automático, WAIT externo suspensível, HALT e uma interrupção com acknowledge. Não declarar cobertura geral do Z80.
+
+### Z3 — Equivalência e preservação
+
+Comparar estado final, flags, bytes consumidos, requests, fronteiras de sample/commit, duração local e traces entre casos V1 congelados, modelo de execução V2 e testes independentes aplicáveis. R2 é oráculo temporal/causal, não oráculo de semântica de opcode.
+
+### Z4 — Expansão orientada por SMS
+
+Expandir famílias BASE/CB/ED/DD/FD/DDCB/FDCB conforme matriz de migração e testes discriminantes. Preservar somente comportamento validado ou necessário; corrigir apenas defeitos comprovados.
+
+### Z5 — Performance
+
+Estabelecer baseline antes de otimizar. Medir dispatch, cópias/clones transacionais, alocações, locality e latência p50/p95/p99. Separar throughput headless de frame pacing real. Nenhuma agregação M1 ou remoção de atomicidade será aceita apenas por aparência.
+
+## 10. Critérios de aceite da integração
+
+- CHRONOS é a única autoridade temporal comum.
+- Z80 não contém scheduler/relógio de máquina independente.
+- Toda suspensão preserva microestado e transação retomável.
+- Sample e commit são distintos e exactly-once quando aplicável.
+- TW automático, WAIT externo e WAIT de fixture permanecem distintos.
+- M1, IRQ/NMI, HALT e acknowledge obedecem às fronteiras documentadas.
+- Snapshot/restore/replay preservam pendências suportadas.
+- Sem dependência de execução da V1.
+- Sem callbacks por instrução no host.
+- Testes diferenciais e CI vinculados ao SHA exato.
+- Compatibilidade SMS e 60 FPS não são declarados sem validação correspondente.
+
+**Não faz parte deste aceite:** SG-1000, YM2413, DMA/arbitragem não demonstrados, precisão elétrica universal, ZEXDOC/ZEXALL antes dos pré-requisitos semânticos, nem congelamento prematuro da agenda CHRONOS.
+
+## 11. Refresh M1 — identidade transacional e fase de barramento (candidato; revisão pendente)
+
+### FACT — referência Zilog
+
+O manual Zilog Z80 CPU User Manual UM008011-0816, seção **Instruction Fetch** e Figura 5 (página impressa 9), estabelece que:
+
+- o opcode é amostrado na borda de subida de T3;
+- T3/T4 do fetch são usados para refresh;
+- durante a fase de refresh, o endereço no barramento muda para o endereço de refresh;
+- RFSH e MREQ identificam a operação de refresh;
+- RD não é gerado durante essa fase.
+
+Fonte primária: https://www.zilog.com/docs/z80/um0080.pdf#page=22
+
+O manual descreve essas fases dentro do mesmo ciclo de máquina M1. Isso não transforma o refresh em uma segunda leitura de opcode.
+
+### OBSERVATION — implementação candidata
+
+No HEAD candidato da PR #1368:
+
+- o Z80 mantém `refresh_address` no microestado M1;
+- `Z80Snapshot` serializa esse endereço;
+- `Z80::restore()` recalcula o valor esperado a partir de I/R e valida a fase;
+- o adapter reutiliza o mesmo `TransactionKey` em T4;
+- o descriptor `OpcodeFetch` conserva o endereço do PC, sem emitir outro sample ou commit.
+
+### INFERENCE — interpretação a validar
+
+A identidade estável deve representar o **M-cycle M1**. O refresh é uma subfase de barramento distinta, com endereço e sinais próprios, mas não uma segunda transação de leitura de opcode nem um novo M-cycle.
+
+O adapter atual é um ledger de efeitos/sample/commit, não um trace completo de todos os níveis dos pinos. O endereço de refresh pertence ao microestado Z80 e deve permanecer preservado no snapshot composto CPU + adapter.
+
+Se um dispositivo futuro precisar consumir a fase de refresh como observação explícita, ela deverá ser representada como subfase associada ao mesmo `TransactionKey`, sem duplicar sample/commit.
+
+### UNKNOWN / limite contratual
+
+R1 define a amostragem do opcode M1 em T3, mas não especifica a representação interna do refresh no ledger do adapter. Portanto, esta interpretação é uma decisão de integração V2 candidata, não uma nova afirmação normativa de R1.
+
+### Critérios antes da aprovação
+
+- provar que T4 mantém a identidade M1 sem repetir a leitura ou o commit;
+- provar que o endereço de refresh é preservado pelo snapshot CPU e pela restauração;
+- provar que o snapshot composto CPU + adapter retoma a fase correta;
+- manter explícita a diferença entre identidade M1, endereço do opcode e endereço de refresh.
