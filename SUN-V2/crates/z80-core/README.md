@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Primeira fatia executável: fetch M1, NOP e leitura imediata de memória para LD A,n, como participante temporal conduzido externamente.
+Fatia executável inicial: fetch M1, NOP, LD A,n e LD (HL),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -18,7 +18,7 @@ A CPU retém a identidade lógica da operação (`transaction_id`) e a fase da m
 
 Os campos dos tokens são privados; o consumidor usa getters. O Z80 valida owner/ID/generation, marker e fronteira esperada antes de alterar o estado arquitetural. TW automático não pode ser enviado como WAIT externo. A CPU não mantém contador de WAIT: sequência, origem e histórico de amostras pertencem ao ledger do barramento e são preservados no snapshot desse ledger. Para escrita, o ledger aplica o efeito exactly-once em WR deactivation e emite `CommitReceipt`; a CPU só encerra o M-cycle ao consumir esse receipt.
 
-O harness dos testes cria um `PendingBusTransaction`, registra a observação/amostra no ledger e só então entrega o token à CPU. O Z80 não constrói nem possui o ledger. O chamador do runtime deverá manter o ledger por transação e compor seu snapshot com o snapshot da CPU.
+O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, registra WAIT/sample/commit e emite os tokens tipados. O Z80 não constrói nem possui o ledger. O chamador ainda fornece os efeitos dos dispositivos, controla complete/cancel e compõe o snapshot do adapter com o snapshot da CPU.
 
 ## Escopo implementado
 
@@ -26,6 +26,7 @@ O harness dos testes cria um `PendingBusTransaction`, registra a observação/am
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e amostragem do imediato em T3.
+- LD (HL),A (0x77), com ciclo de escrita T1/T2/Tw/T3 e commit exactly-once do ledger em WR deactivation.
 - IDs M1/operando reservados antes do primeiro grant; WAIT suspensível; snapshot/restore da continuação CPU.
 - Fronteira de instrução explícita após execução.
 
@@ -34,11 +35,11 @@ O harness dos testes cria um `PendingBusTransaction`, registra a observação/am
 - Implementa somente o ciclo de escrita necessário a LD (HL),A; não implementa outros writes, I/O, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
-- Ainda não existe adaptador integrado que crie/gerencie os ledgers, faça decode de endereço e componha snapshots CPU+barramento.
+- O adapter transacional existe, mas ainda não há mapa/decode SMS, integração com dispositivos nem snapshot composto CPU+adapter.
 - Não declara compatibilidade geral Z80/SMS, precisão elétrica, performance ou frame pacing.
 
 Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
 
 ## Contrato do adaptador
 
-O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é implementar o adaptador runtime que mantém os ledgers fora do Z80, faz decode de endereço e compõe snapshots CPU+barramento.
+O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é integrar `sun-z80-bus-adapter` à SMS temporal machine, implementar decode de endereço e compor snapshots CPU+adapter.
