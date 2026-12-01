@@ -511,7 +511,7 @@ fn run_width_operation<W: WidthWord>(
             }
         }
         TimeOperation::RationalCompare => {
-            let phase = u64::from(ratio.denominator() > 1);
+            let phase = if ratio.denominator() > 1 { 1 } else { 0 };
             let first = domain
                 .edge_time_after(W::from_u128(1).unwrap())
                 .unwrap();
