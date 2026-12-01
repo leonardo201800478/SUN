@@ -73,6 +73,7 @@ class ReferenceState:
     expected_participants: frozenset[str]
     watermark_common: Fraction | None = None
     obligations: tuple[Obligation, ...] = ()
+    input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,23 @@ def _validate_state(state: ReferenceState) -> str | None:
         not isinstance(item, Obligation) for item in state.obligations
     ):
         return "obligation collection must contain only Obligation entries"
+    if not isinstance(state.input_participants, tuple):
+        return "input participant declarations must be a tuple"
+    input_classes = []
+    for declaration in state.input_participants:
+        if (
+            not isinstance(declaration, tuple) or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or not isinstance(declaration[1], frozenset)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return "input participant declaration is invalid"
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(state.expected_participants):
+            return "input participant set contains an undeclared machine participant"
+    if len(input_classes) != len(set(input_classes)):
+        return "duplicate input participant class"
     # Validate the watermark before any incomplete-participant early return can
     # expose it as a blocked-progress coordinate.
     if state.watermark_common is not None and not _is_exact_time(state.watermark_common):
@@ -400,6 +418,10 @@ def canonical_state(state: ReferenceState) -> tuple:
         state.profile,
         domains,
         tuple(sorted(state.expected_participants)),
+        tuple(
+            (input_class, tuple(sorted(participants)))
+            for input_class, participants in sorted(state.input_participants)
+        ),
         state.watermark_common,
         obligations,
     )
@@ -417,13 +439,30 @@ def make_state(
     expected_participants: Iterable[str] | None = None,
     watermark_common: Fraction | None = None,
     obligations: Iterable[Obligation] = (),
+    input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
 ) -> ReferenceState:
-    """Create a state with an explicit participant set."""
+    """Create a state with explicit machine and input-class participants.
+
+    When omitted, the fixture declares the machine participant set for both
+    deadline publication and cancellation. Discriminating tests may supply
+    different sets for each causal input class.
+    """
     domain_tuple = tuple(domains or ())
     expected = (
         frozenset(expected_participants)
         if expected_participants is not None
         else frozenset(d.domain_id for d in domain_tuple)
+    )
+    declared_inputs = (
+        tuple(sorted(
+            (input_class, frozenset(participants))
+            for input_class, participants in input_participants
+        ))
+        if input_participants is not None
+        else (
+            ("deadline_cancel", expected),
+            ("deadline_publish", expected),
+        )
     )
     return ReferenceState(
         profile=profile,
@@ -431,4 +470,5 @@ def make_state(
         expected_participants=expected,
         watermark_common=watermark_common,
         obligations=tuple(obligations),
+        input_participants=declared_inputs,
     )
