@@ -1,8 +1,6 @@
-use std::str::FromStr;
-
 use sun_chronos_coordinator::{
-    plan_advance, validate_outcome, AdvanceConstraints, AdvanceOutcome, LimitSource, OwnedBoundary,
-    StopReason, TemporalIdentity,
+    AdvanceConstraints, AdvanceOutcome, LimitSource, OwnedBoundary, StopReason, TemporalIdentity,
+    plan_advance, validate_outcome,
 };
 use sun_chronos_time::MachineTime;
 
@@ -18,7 +16,9 @@ fn shared_r2_advance_vectors_match_coordinator_plan_and_outcome() {
     let mut lines = R2_ADVANCE_VECTORS.lines();
     assert_eq!(
         lines.next(),
-        Some("case_id,current,target,horizon,obligation,expected_limit,expected_kind,expected_reason")
+        Some(
+            "case_id,current,target,horizon,obligation,expected_limit,expected_kind,expected_reason",
+        )
     );
 
     let mut cases = 0;
@@ -27,7 +27,7 @@ fn shared_r2_advance_vectors_match_coordinator_plan_and_outcome() {
         assert_eq!(fields.len(), 8, "malformed R2 vector: {line}");
 
         let parse = |index: usize| {
-            u128::from_str(fields[index])
+            fields[index].parse::<u128>()
                 .unwrap_or_else(|error| panic!("invalid field {} in {line}: {error}", index))
         };
         let current = parse(1);
@@ -53,9 +53,14 @@ fn shared_r2_advance_vectors_match_coordinator_plan_and_outcome() {
         assert_eq!(plan.limit(), time(expected_limit), "limit mismatch: {line}");
 
         let outcome = match (fields[6], fields[7]) {
-            ("Reached", "none") => AdvanceOutcome::Reached { at: time(expected_limit) },
+            ("Reached", "none") => AdvanceOutcome::Reached {
+                at: time(expected_limit),
+            },
             ("StoppedAt", "safe_horizon") => {
-                assert!(plan.limiting_sources().contains(LimitSource::SafeHorizon), "{line}");
+                assert!(
+                    plan.limiting_sources().contains(LimitSource::SafeHorizon),
+                    "{line}"
+                );
                 AdvanceOutcome::StoppedAt {
                     at: time(expected_limit),
                     reason: StopReason::SafeHorizon,
