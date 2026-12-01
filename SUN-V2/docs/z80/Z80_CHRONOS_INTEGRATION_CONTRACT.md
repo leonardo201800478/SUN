@@ -103,6 +103,21 @@ A implementação deve distinguir:
 
 A fronteira exata de cada comportamento deve vir do contrato R1 e da fonte aplicável. Se presença ou fronteira de commit do efeito de acknowledge permanecer UNKNOWN, snapshots nesse intervalo devem respeitar a limitação de snapshot não suportado; não inventar replay ou supressão.
 
+### 5.1 Regressão integrada Road Rash — Pause/NMI não é mecanismo de progresso
+
+Road Rash SMS é um caso P0 de aceitação integrada. A V1 registrou o sintoma de animação de título sem progresso visual enquanto a música continuava, com avanço em passos após pressionamentos repetidos de Pause. A V1 também possui o contrato de entrada Pause dedicada por borda, encaminhada ao NMI do Z80 (PRs #284/#295; commit `d8c65544f7ac126e7c2ff0cac991d51de194790a`).
+
+Separadamente, MAME MT09493 foi corrigido em `video/315_5124.cpp` por alteração do callback de display associado ao reload do line counter (HPos 2 → 12, PR #15837). Esse diff não altera NMI. Não presumir que o sintoma de V1 e o caso MAME têm a mesma causa.
+
+Requisitos de regressão V2:
+
+- O jogo deve avançar sua tela de título sem qualquer entrada Pause/NMI e sem F5; depender de Pause para destravar é FAIL.
+- A linha NMI, a amostragem/aceitação pela CPU e o estado do VDP devem ser registrados como eventos/boundaries distintos.
+- O teste separado de Pause deve provar uma NMI por borda de pressionamento, sem retrigger enquanto mantido, e rearmamento após liberação.
+- Um pulso de Pause não pode mascarar atraso, perda, duplicação ou fase incorreta do callback de reload do VDP.
+- A ordem entre callback VDP e observação NMI/CPU deve seguir o contrato CHRONOS. Empate sem evidência física permanece UNKNOWN; ordem de chamada não é precedência.
+- O cenário completo está especificado em [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](../testing/SMS_GAME_COMPATIBILITY_REGRESSIONS.md). A execução permanece BLOCKED até a máquina SMS V2 integrada.
+
 ## 6. Snapshot, restore e replay
 
 O snapshot da máquina deve combinar, em um mesmo corte causal:
