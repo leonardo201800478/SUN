@@ -60,7 +60,7 @@ Current implementation facts:
 - `ClockRatio` stores a positive reduced u64 numerator/denominator.
 - `convert_elapsed` divides elapsed time by the denominator before multiplying the quotient by the numerator, then adds the bounded remainder/phase term.
 - `ClockDomain::advance_to` previews and validates the complete next state before commit; arithmetic overflow does not partially mutate the domain.
-- `RationalInstant` compares fractional parts by cross multiplication in u128. Since each factor is u64, ((2^{64}-1)^2 < 2^{128}-1), so the fractional comparison product fits u128.
+- `RationalInstant` compares fractional parts by cross multiplication in u128. Since each factor is u64, \\((2^{64}-1)^2 < 2^{128}-1\\), so the fractional comparison product fits u128.
 
 For a domain with ratio 3/1 and initial phase zero:
 
@@ -69,14 +69,14 @@ H_{128} = \left\lfloor\frac{2^{128}-1}{3}\right\rfloor
 = 113427455640312821154458202477256070485
 ]
 
-At (H_{128}) common ticks, the domain has exactly (3H_{128}=u128::MAX) local cycles. The next common tick would require adding three more local cycles and must return `ArithmeticOverflow`. The state must remain unchanged.
+At \\(H_{128}\\) common ticks, the domain has exactly \\(3H_{128}=u128::MAX\\) local cycles. The next common tick would require adding three more local cycles and must return `ArithmeticOverflow`. The state must remain unchanged.
 
 The new boundary test in `sun-chronos-time` checks all of the following:
 
-1. Advancing a 3/1 domain to (H_{128}) succeeds and returns exactly `u128::MAX` cycles.
+1. Advancing a 3/1 domain to \\(H_{128}\\) succeeds and returns exactly `u128::MAX` cycles.
 2. Snapshot/restore preserves that exact terminal state.
 3. Advancing one more common tick returns `ArithmeticOverflow` and leaves the snapshot unchanged.
-4. The (u128::MAX)-th future 3/1 edge maps exactly to (H_{128}), with zero fractional remainder.
+4. The \\(u128::MAX\\)-th future 3/1 edge maps exactly to \\(H_{128}\\), with zero fractional remainder.
 
 **Conditional profile bound:** if the selected SMS common coordinate is one Z80 T-state and no supported domain has a numerator greater than 3, (H_{128}) is a conservative common-time horizon. The 3/1 VDP candidate is the limiting domain; 3/2 and 1/1 have no smaller conversion horizon. This does not prove that the profile ratio is exactly 3/1 or that PAL/PAL-M use the same profile.
 
