@@ -1,0 +1,127 @@
+# Catálogo de diagnósticos externos — SMS / Z80 / VDP / PSG
+
+**Escopo:** SUN V2, Sega Master System primeiro.
+**Status:** catálogo incorporado; execução e integração automatizada ainda NOT RUN.
+**Política de uso:** SingleStepTests é a única suíte autorizada durante a reconstrução do Z80. Os demais diagnósticos são testes de aceitação pós-implementação, executados por subsistema após seus pré-requisitos.
+**Critério:** priorizar programas escritos para exercitar comportamento de consoles reais, com resultados publicados/observados em hardware, e não testes criados para reproduzir peculiaridades de um emulador específico.
+
+## 1. Interpretação da evidência
+
+Estes programas são *hardware diagnostic/test ROMs*. Alguns foram concebidos e calibrados em consoles físicos; outros são padrões visuais, testes funcionais ou benchmarks. Não são todos "testes de silício" no sentido de caracterização elétrica direta do die.
+
+Classificar cada resultado como:
+
+- **FACT:** comportamento descrito em fonte primária/manual ou resultado explicitamente documentado pelo autor.
+- **OBSERVATION:** resultado visual/sonoro ou saída capturada em uma execução específica, vinculada à ROM, perfil e SHA.
+- **HYPOTHESIS/INFERENCE:** explicação possível para uma divergência.
+- **UNKNOWN:** expectativa ou procedência não confirmada.
+
+Uma ROM de diagnóstico não é infalível. Não converter automaticamente o texto "PASS/FAIL" do programa em verdade física. Preservar a observação bruta, verificar o que o teste realmente mede e cruzar divergências com fonte técnica independente. Um teste pode conter erro de expectativa, pressuposto de perfil ou limitação de medição.
+
+## 2. Catálogo
+
+| Recurso | Alvo principal | Uso aprovado no SUN | Limitações / direitos |
+|---|---|---|---|
+| [ZEXALL-SMS](https://github.com/maxim-zhao/zexall-sms) | Z80 | Exerciser de instruções, flags e CRCs; usar ZEXDOC antes de ZEXALL e selecionar apenas os grupos compatíveis com a CPU implementada | GPL-2.0 no repositório. O binário local ainda não foi correlacionado byte a byte com um release/tag; não redistribuir até fechar essa proveniência. |
+| [SMSVDPTest](https://github.com/FluBBaOfWard/SmsVdpTest) / [SMS Power](https://www.smspower.org/Homebrew/SMSVDPTest-SMS) | VDP SMS | Diagnósticos de portas, latches, VRAM/CRAM, H/V counter, IRQ, scroll, colisão e overflow de sprites | O repositório consultado não declara licença de distribuição. Manter ROM local. O próprio guia recomenda pré-requisitos temporais e há discussão pública sobre expectativas incorretas em alguns testes; investigar cada caso. |
+| [SMS Test Suite](https://github.com/sverx/SMSTestSuite) | Vídeo, áudio, input e identificação do sistema | Padrões de vídeo, testes interativos de áudio/controles e identificação de BIOS/modelo/região | Não foi encontrada licença explícita no repositório consultado. Manter ROM local; fonte pública não equivale a autorização de redistribuição. Testes visuais/sonoros exigem avaliação humana. |
+| [SMS 240 Tester](https://github.com/maxim-zhao/sms-240-tester) | Modos verticais / apresentação | Smoke test para alternar 192, 224 e 240 linhas ao pressionar um botão | Repositório sem licença explícita identificada. Não copiar fonte nem redistribuir ROM compilada. Não é teste abrangente de timing do VDP. |
+| [SMS Sound Test](https://github.com/maxim-zhao/sms-sound-test) | PSG SN76489 | Testes auditivos e inspeção do comportamento de tone/noise; versão 1.2 corrige reset indevido do shift register de ruído por frame e rótulos invertidos | Repositório sem licença explícita identificada; a documentação descreve uma disassembly comentada da ROM original de Nicolas Warren. Manter ROM local e não copiar fonte. Não é um oráculo PCM automatizado. |
+| [Z80Bench](https://github.com/maxim-zhao/z80bench) | Z80 / I/O VDP | Referência metodológica para contagem de ciclos e benchmark de rotinas; opção de comparar VRAM | Repositório sem licença explícita identificada. Não incorporar o código C#/.NET ao SUN. Desenvolver benchmark nativo Rust, com CHRONOS como única autoridade temporal. Não confundir ciclos emulados com tempo de parede. |
+
+### Versões e revisões observadas
+
+- ZEXALL-SMS: release consultada **v0.21**, tag publicada em 02/10/2025; commit de ponta consultado: `8bfcd2ca594fa95c8dd7be33da64043b706e5480`.
+- SMSVDPTest: SMS Power lista versão **1.31**, 04/11/2009; repositório-fonte público em FluBBaOfWard.
+- SMS Test Suite: ROM fornecida identifica versão **0.38**; o código-fonte público de sverx define `MAJOR_VER=0`, `MINOR_VER=38`.
+- SMS Sound Test: README do projeto descreve versão **1.2**; commit consultado: `fe7349f1bde1b7becf0fbfc054a24a224dc37ae6`.
+- SMS 240 Tester: commit consultado: `d3ed663abe438e02e6af369fdd7c8a9b52044fd2`.
+- Z80Bench: commit consultado: `9d29cfbb6c99994840ebc1b02a6fd62a1549e1ef`.
+
+Os commits acima identificam o código consultado, não necessariamente a versão exata das ROMs fornecidas pelo usuário.
+
+## 3. Proveniência das ROMs fornecidas para esta campanha
+
+Os arquivos abaixo foram recebidos nesta conversa. Os hashes identificam exatamente os bytes recebidos; não comprovam por si só autor, release ou licença.
+
+| Arquivo local | Tamanho | SHA-256 | Proveniência/licença | Distribuição no Git |
+|---|---:|---|---|---|
+| `zexall.sms` | 64 KiB | `f7272c50a45d1881492a95276161581fd26f82c94a801b00da8232071df4a28e` | Strings internas creditam FluBBa, Maxim, Eric R. Quinn, Brett K., asynchronous e outros; baseado no ZEXALL de Frank Cringle. Compatível com a família do repositório GPL-2.0, mas release exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `zexdoc.sms` | 64 KiB | `ec8bcc754fc177ec5ab57adba13c69c1ed45c7b1bce0efa07a9e014a695e339f` | Strings internas identificam a mesma família ZEXALL-SMS. README do projeto distingue ZEXDOC (ignora bits não documentados) de ZEXALL. Versão exata não confirmada. | **Bloqueado até correspondência com source/release e pacote GPL correspondente.** |
+| `SMSVDPTest.sms` | 32 KiB | `2b64b55ded7406aecf60a85547639dd4a0ab9f9c212a04676b79e15e8711f3a0` | Nome sugere SMSVDPTest; o hash ainda não foi comparado ao ZIP oficial v1.31. Sem licença explícita localizada. | **Não redistribuir.** |
+| `SMS Test Suite  V038.sms` | 32 KiB | `edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb` | Strings internas: devkitSMS e versão 0.38; compatível com o projeto sverx/SMSTestSuite. Sem licença explícita localizada. | **Não redistribuir.** |
+
+### Política de armazenamento
+
+- O diretório `SUN-V2/tests/roms/` é reservado exclusivamente para ROMs diagnósticas SMS fornecidas localmente.
+- Os binários `.sms`/ `.SMS` ficam ignorados pelo Git. Não entram em commits, PRs, releases, CI, pacotes ou artefatos públicos.
+- O diretório contém apenas documentação/rastreamento versionado. O usuário copia as ROMs para ele em sua máquina.
+- As ROMs são temporárias para a campanha de testes e podem ser removidas após a validação. Não são assets de produto.
+- Não adicionar ROMs de terceiros ao Git só porque estão publicamente disponíveis para download.
+- Uma licença permissiva ou GPL precisa ser verificada para o arquivo binário específico, incluindo fonte correspondente, avisos e obrigações aplicáveis. A ausência de licença explícita significa **sem permissão presumida**.
+
+## 4. Política de fases: reconstrução versus aceitação
+
+### Durante a reconstrução do Z80
+
+- **SingleStepTests:** autorizado para uso incremental durante a reconstrução. Cada caso deve ser selecionado conforme a semântica já implementada e comparar estado inicial, operação, estado final, registradores, flags e memória, quando aplicável. Registrar a origem e versão exata do corpus, o caso executado e a divergência observada.
+- Nenhuma das ROMs de diagnóstico listadas neste catálogo deve ser usada como critério geral de conclusão durante a reconstrução do Z80. A exceção explícita é SingleStepTests.
+- SingleStepTests não substitui o modelo de referência independente exigido pela arquitetura nem autoriza antecipar os gates R1–R5.
+
+### Após conclusão dos subsistemas
+
+Os demais recursos deste catálogo constituem uma bateria de aceitação e regressão funcional. Devem ser executados somente depois que o subsistema correspondente estiver concluído e integrado. O objetivo é detectar e localizar classes de falha sem depender de gameplay prolongado; não se presume que todo programa apresente uma descrição precisa da instrução defeituosa. A saída bruta, o teste/subteste, o estado e o ponto da falha devem ser preservados para reduzir o caso e identificar a causa.
+
+**Z80:** ZEXDOC primeiro; ZEXALL depois, em grupos identificados e com cobertura declarada.
+**VDP:** SMSVDPTest e SMS 240 Tester após VDP, contadores, IRQ e apresentação implementados.
+**PSG/áudio:** SMS Sound Test e a parte de áudio da SMS Test Suite após o PSG integrado.
+**Sistema/input/vídeo:** SMS Test Suite após os recursos correspondentes estarem implementados.
+
+## 5. Plano de execução por pré-requisito
+
+| Etapa | Diagnóstico | Pré-requisito | Estado inicial |
+|---|---|---|---|
+| Z80 semântico | ZEXDOC subset | Instruções, flags e estado inicial cobertos pelo SUN V2; harness isolado sem relógio alternativo | BLOCKED / NOT RUN até selecionar subconjunto |
+| Z80 ampliado | ZEXALL subset | ZEXDOC e semântica dos grupos requeridos aprovados; política de flags não documentados por perfil | BLOCKED / NOT RUN |
+| VDP | SMSVDPTest | Máquina SMS integrada, I/O, VDP, contadores, IRQ e raster correspondentes ao teste | BLOCKED / NOT RUN |
+| Modos verticais | SMS 240 Tester | VDP integrado e renderização dos modos 192/224/240 implementada | BLOCKED / NOT RUN |
+| PSG | SMS Sound Test / áudio da SMS Test Suite | PSG SN76489 integrado e caminho digital determinístico | BLOCKED / NOT RUN |
+| Sistema/input | SMS Test Suite | Mapa de memória, portas, BIOS/profile detection e input implementados conforme cenário | BLOCKED / NOT RUN |
+| Desempenho | Z80Bench como referência; benchmark Rust próprio | Fatia integrada, perfil Release, baseline reproduzível e autoridade CHRONOS | BLOCKED / NOT RUN |
+
+**Não executar a ROM completa ZEXALL como primeiro passo.** Começar por ZEXDOC e grupos que correspondam à semântica já implementada. Não declarar uma suite completa PASS se grupos foram omitidos; registrar subconjunto, grupos executados e cobertura restante.
+
+## 6. Regras de execução e interpretação
+
+Cada execução deve registrar:
+
+1. commit SHA exato do SUN V2;
+2. nome, tamanho e SHA-256 da ROM;
+3. origem, versão/tag/commit do projeto de teste e licença conhecida;
+4. perfil SMS (região/clock/VDP) e estado inicial;
+5. método de execução, harness, comandos e limites;
+6. resultado bruto, screenshot/trace quando aplicável e limitações;
+7. classificação FACT / OBSERVATION / HYPOTHESIS / UNKNOWN;
+8. status `PASS`, `FAIL`, `BLOCKED` ou `NOT RUN`; `SKIPPED` nunca equivale a PASS.
+
+Para testes visuais/sonoros, não depender apenas de screenshot ou audição subjetiva: capturar também estados, eventos de barramento, registros/portas e saída digital quando o teste permitir. A captura não deve mudar o tempo virtual.
+
+### Restrições arquiteturais
+
+- CHRONOS permanece a única autoridade temporal. Nenhum test harness, benchmark ou dispositivo avança ciclos em clock próprio.
+- Não inserir hooks por instrução na GUI. Instrumentação pertence ao backend/test harness e deve ser coarse-grained.
+- Não transformar timings descritos por um autor de teste em FACT sem confirmar perfil e evidência.
+- Não alterar hardware para fazer a ROM passar.
+- Divergência de um teste exige reduzir o caso, auditar a expectativa, identificar o limite observável e buscar fonte independente antes de alterar produção.
+- Nenhum resultado destes diagnósticos conclui F2 isoladamente. F2 exige máquina SMS vertical CPU + barramento/memória/cartucho + VDP + PSG + CHRONOS integrados.
+
+## 7. Fontes
+
+- ZEXALL-SMS: https://github.com/maxim-zhao/zexall-sms
+- SMSVDPTest: https://github.com/FluBBaOfWard/SmsVdpTest
+- SMS Power SMSVDPTest: https://www.smspower.org/Homebrew/SMSVDPTest-SMS
+- Discussão técnica SMSVDPTest: https://www.smspower.org/forums/10695-SMSVDPTester
+- SMS Test Suite: https://github.com/sverx/SMSTestSuite
+- SMS Sound Test: https://github.com/maxim-zhao/sms-sound-test
+- SMS 240 Tester: https://github.com/maxim-zhao/sms-240-tester
+- Z80Bench: https://github.com/maxim-zhao/z80bench
