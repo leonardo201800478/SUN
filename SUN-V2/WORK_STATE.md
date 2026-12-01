@@ -52,7 +52,7 @@ Os estados são deliberadamente estritos:
 | `COORD-001` | Fundação do coordenador | `PASS` delimitado | PRs #1371–#1373; cross-check R2 limitado, sem agenda/dispatch |
 | `Z80-001` | Fatia mínima de CPU + M1 | `PASS` delimitado | PR #1368; NOP, LD A,n, LD (HL),A e testes de integração |
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
-| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `c8642483960b15425c8fe8c15946506853337bd7`; crate/manifest/workspace/lockfile e testes da bridge implementados; CI pendente |
+| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; crate/manifest/workspace/lockfile e testes da bridge implementados; CI #46576652342 pendente |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -205,6 +205,6 @@ Não fazer / fora de escopo:
 |---|---|---|---|---|
 | 2026-12-01 | `TRACK-001` — criar método de continuidade e registrar baseline | `IN PROGRESS` até merge desta documentação | Branch `docs/sun-v2-work-continuity`; base `7910c9c...` | Revisar/mergear PR documental |
 | 2026-12-01 | `Z80-INT-001A` — reconstrução de interfaces e plano de integração | `IN PROGRESS`; plano documental | Branch `feat/sun-v2-z80-chronos-bridge`; plano `Z80_INT_001_INTEGRATION_PLAN.md` | Implementar composição CHRONOS/Z80 |
-| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; CI NOT RUN/PENDING | PR #1377; HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; run #46576652342 | Analisar CI Linux/Windows e corrigir falhas; sem merge até autorização explícita |
+| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; CI #46576652342 PENDING | PR #1377; HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b` | Analisar CI Linux/Windows e corrigir falhas; sem merge até autorização explícita |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
