@@ -418,10 +418,11 @@ impl<W: WidthWord> WidthDomain<W> {
     }
 
     fn advance_to(&mut self, target: W) -> Option<W> {
+        let previous_cycles = self.state.total_cycles;
         let next = self.preview_advance_to(target)?;
-        let cycles = next.total_cycles;
+        let delta_cycles = next.total_cycles.checked_sub(previous_cycles)?;
         self.state = next;
-        Some(cycles)
+        Some(delta_cycles)
     }
 
     fn edge_time_after(&self, index: W) -> Option<WidthRationalInstant<W>> {
