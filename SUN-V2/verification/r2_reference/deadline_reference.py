@@ -49,6 +49,8 @@ class Deadline:
     microstep: int = 0
     status: DeadlineStatus = DeadlineStatus.SCHEDULED
     phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,8 @@ class Cancellation:
     phase_order: int | None = None
     phase_evidence: str | None = None
     phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -108,15 +112,22 @@ def _phase_binding_error(
     relation_id: str | None,
     phase_order: int | None,
     evidence_id: str | None,
+    phase_profile: str | None,
+    phase_profile_revision: str | None,
     scope: str,
 ) -> tuple[DeadlineCode, str] | None:
-    """Validate one phase observation against the profile-owned registry."""
-    if relation_id is None and phase_order is None and evidence_id is None:
+    """Validate one phase observation against its profile/revision registry."""
+    if (
+        relation_id is None and phase_order is None and evidence_id is None
+        and phase_profile is None and phase_profile_revision is None
+    ):
         return None
     if (
         not isinstance(relation_id, str) or not relation_id.strip()
         or not isinstance(phase_order, int) or isinstance(phase_order, bool)
         or not isinstance(evidence_id, str) or not evidence_id.strip()
+        or not isinstance(phase_profile, str) or not phase_profile.strip()
+        or not isinstance(phase_profile_revision, str) or not phase_profile_revision.strip()
     ):
         return DeadlineCode.INVALID_INPUT, "phase relation, order and evidence must be supplied together"
     relation = next(
@@ -126,7 +137,9 @@ def _phase_binding_error(
     if relation is None:
         return DeadlineCode.INVALID_INPUT, "phase relation is not registered by the profile"
     if (
-        relation.profile != state.profile
+        phase_profile != state.profile
+        or phase_profile_revision != state.profile_revision
+        or relation.profile != state.profile
         or relation.profile_revision != state.profile_revision
         or scope not in relation.scopes
         or phase_order not in relation.phases
@@ -155,21 +168,27 @@ def _compare_phase(
     left_relation_id: str | None,
     left_order: int | None,
     left_evidence: str | None,
+    left_profile: str | None,
+    left_profile_revision: str | None,
     right_relation_id: str | None,
     right_order: int | None,
     right_evidence: str | None,
+    right_profile: str | None,
+    right_profile_revision: str | None,
     scope: str,
 ) -> tuple[bool | None, DeadlineCode | None, str]:
     """Compare two observations only through one registered profile relation."""
     left_error = _phase_binding_error(
         state, relation_id=left_relation_id, phase_order=left_order,
-        evidence_id=left_evidence, scope=scope,
+        evidence_id=left_evidence, phase_profile=left_profile,
+        phase_profile_revision=left_profile_revision, scope=scope,
     )
     if left_error is not None:
         return None, left_error[0], left_error[1]
     right_error = _phase_binding_error(
         state, relation_id=right_relation_id, phase_order=right_order,
-        evidence_id=right_evidence, scope=scope,
+        evidence_id=right_evidence, phase_profile=right_profile,
+        phase_profile_revision=right_profile_revision, scope=scope,
     )
     if right_error is not None:
         return None, right_error[0], right_error[1]
@@ -202,9 +221,13 @@ def _cancellation_precedes_deadline(
         left_relation_id=request.phase_relation_id,
         left_order=request.phase_order,
         left_evidence=request.phase_evidence,
+        left_profile=request.phase_profile,
+        left_profile_revision=request.phase_profile_revision,
         right_relation_id=deadline.phase_relation_id,
         right_order=deadline.phase_order,
         right_evidence=deadline.phase_evidence,
+        right_profile=deadline.phase_profile,
+        right_profile_revision=deadline.phase_profile_revision,
         scope="deadline_cancel_claim",
     )
 
