@@ -10,16 +10,16 @@
 
 The owner-managed deadline lifecycle in PR #1407 passed its Windows x64 workspace CI at HEAD `65899089b1775d60b3d9f00cf380cc31062f2a72`. The next production slice must not be implemented as a thin wrapper around `DeadlineBook`.
 
-The R1/R2 review found unresolved contract alignment issues that affect the semantics of admission and watermark closure:
+This branch records a proposed R1 v0.3.19 amendment and aligns the independent R2-B oracle with its narrow publication exception and input-class-specific participant declarations:
 
-1. R1 leaves the interaction between general A(E) admission and the deadline-specific equality exception unresolved.
-2. R2-B publication uses the owner's progress, while R2-B cancellation admission uses the maximum progress of all declared participants plus W.
-3. R2-B `close_watermark` validates and claims only the deadline book; it does not collect participant closure evidence. It is a deadline-oracle operation, not a complete machine-wide W protocol.
-4. R1 makes the participant set input-class-specific, while the current R2 state carries one global `expected_participants` set.
-5. R1 requires newly admitted inputs to invalidate affected safe-horizon declarations; neither the current lifecycle slice nor the R2 deadline book models that invalidation lifecycle.
-6. The production time API has exact rational edge support, but the admission layer still needs a common-time coordinate and checked conversion contract that does not round fractional instants into `MachineTime`.
+1. The general T>A(E) rule and the deadline-specific D=P_d exception are reconciled by a strict owner-only equality exception; every other publication participant must remain behind D.
+2. R2-B now resolves separate participant sets for `deadline_publish` and `deadline_cancel`.
+3. R2-B `close_watermark` still validates and claims only the deadline book; it does not collect participant closure evidence. It remains a deadline-oracle operation, not a complete machine-wide W protocol.
+4. Newly admitted inputs must invalidate affected safe-horizon declarations; neither the current lifecycle slice nor the R2 deadline book models that invalidation lifecycle.
+5. Production admission still needs an exact common-time coordinate and checked conversion contract that does not round fractional instants into `MachineTime`.
 
-These are design blockers, not evidence that the R1 contract should be silently changed. Resolve the normative ambiguity and define the API boundaries before implementing the coordinator.
+The R1 change remains proposed, not approved. No production coordinator or global watermark is authorized by this review.
+
 
 ## 2. Normative facts from R1
 
@@ -34,17 +34,21 @@ R1 §16.1 defines:
 
 R1 §16.1 items 9–12 require the participant set to be declared for the input class, complete, non-empty when required, and to include at least the direct owner/consumer. A partial maximum is forbidden. Missing participants produce Blocked; invalid/incomparable conversion produces IndeterminateCausalOrder. Only an input strictly later than A(E) is generally admissible.
 
-### 2.2 Deadline publication equality and participant-scope ambiguity
+### 2.2 Deadline publication equality — proposed R1 v0.3.19 resolution
 
-The approved R1 text contains a general admission rule and a deadline-specific equality exception whose precedence and participant scope are not fully stated:
+The proposed amendment makes the exception narrow and testable:
 
-- §3.4, “Publish deadline D”: permits D=P_d only with an explicit microstep and only while W is absent or W<D.
-- §16.1 items 10–12: defines A(E) over all participants and says a new input at T<= any participant P_d is LateInput; item 12 says admission requires T>A(E).
-- §16.5 item 14 repeats the deadline-specific exception: D must be greater than W, but D=P_d may be admitted with an explicit microstep when W is absent or W<D.
+- The profile declares a complete participant set specifically for `deadline_publish`, including the direct owner.
+- D must be strictly later than every non-owner participant's converted P_d.
+- D may equal the owner's converted P_owner only with an explicit microstep.
+- D<P_owner is LateInput. D=P_owner without microstep is IndeterminateCausalOrder while W is absent or W<D.
+- D<=W is always LateInput; microstep never reopens W.
+- This is the sole exception to the general T>A(E) equality rejection. It does not apply to cancellation, replacement or other input classes.
 
-For a one-participant input, D=P_d is both D=A(E) and the special D=P_d case. The general A(E) rule rejects it; the deadline-specific exception admits it with a microstep. With multiple participants, the conflict also affects whether equality to the owner's progress is sufficient when another participant has progressed further.
+For CPU P_cpu=2, VDP P_vdp=5 and D=4, publication is LateInput if VDP is declared in the `deadline_publish` set. If VDP is not in that class because the profile establishes that the publication cannot affect it, VDP progress does not constrain this input. Participant relevance must be declared by the profile, not inferred from whichever reports happen to be present.
 
-This is a normative ambiguity. Neither the implementation nor the R2 oracle should choose one interpretation without an explicit contract decision. In particular, a microstep must not be treated as reopening a cut that R1 says is closed.
+The amendment remains proposed pending formal review; the oracle change is a verification implementation of that proposal, not independent authority to change the normative contract.
+
 
 ### 2.3 Cancellation linearization
 
@@ -61,25 +65,18 @@ This ordering must remain explicit in the API. A caller must not be able to cons
 
 ## 3. R2-B reference-model observations
 
-### 3.1 Publication and cancellation are not aligned
+### 3.1 Publication and cancellation now use class-specific sets
 
-In `verification/r2_reference/deadline_reference.py`:
+The R2-B model now carries `ReferenceState.input_participants`, keyed by input class:
 
-- `publish_deadline()` validates that the declared participant set is complete, but compares `at_common` against `domain.progress_common()` for the deadline owner only. It admits equality with that owner's progress when `microstep=True`.
-- `_cancellation_admission_frontier()` computes the maximum of every declared participant's converted progress and W, after validating the complete set and each conversion.
-- `cancel_deadline()` rejects C<=that frontier before evaluating C/D ordering.
+- `publish_deadline()` resolves the complete `deadline_publish` set, requires the owner, and checks every member's exact common-time progress. It accepts D=P_owner only with explicit microstep and only if all non-owner participants have P_d<D.
+- `_cancellation_admission_frontier()` resolves the separate `deadline_cancel` set and computes A(E)=max(W, P_d for every member of that set).
+- `cancel_deadline()` rejects C<=that class-specific frontier before evaluating C/D ordering.
 
-The cancellation path models A(E) using every declared participant, but the publication path compares D only with owner progress while still requiring the complete global participant set to be present. The R2 state has no per-input-class participant mapping, so it is not possible to tell whether this is intended owner-only publication admission or an implementation omission. The existing publication tests exercise owner progress equality and global participant-set completeness; the cancellation tests explicitly exercise the maximum across participants. There is no corresponding publication discriminant where a non-owner participant that is declared relevant to publication has progressed beyond the owner.
+The machine-wide `expected_participants` remains separate. The fixture helper defaults both deadline classes to the machine participant set for existing cases; discriminating tests explicitly provide different sets.
 
-Required discriminating reference case (do not encode an expected result until R1 defines the publication participant set and equality exception):
+New discriminants cover owner equality with a microstep, non-owner progress at/beyond D, and different publication/cancellation participant sets. The result remains conditional on the proposed R1 amendment and must be reviewed with it.
 
-- CPU is the deadline owner with converted P_cpu=2.
-- VDP is a declared participant with converted P_vdp=5.
-- W is absent.
-- Deadline D=4.
-- Compare the result under (a) owner-only publication admission and (b) class-specific all-participant A(E)=5.
-
-This case distinguishes the participant-set rule independently of the equality ambiguity.
 
 ### 3.2 Watermark closure is deliberately narrower than machine W
 
@@ -117,7 +114,7 @@ A single coordinator-owned admission operation must:
 4. convert every relevant P_d to the same exact common-time coordinate, failing closed on invalid/incomparable conversion;
 5. reconcile the book's W and coordinator W; disagreement is an invariant/indeterminate result, never a value to choose opportunistically;
 6. compute A(E) atomically as max(W, all converted P_d), with W omitted only when its absence is explicitly represented;
-7. apply the resolved R1 timestamp/equality rule before any mutation;
+7. for `deadline_publish`, apply the proposed owner-only equality exception: D=P_owner requires explicit microstep, every other class participant must have P_d<D, and D>W; all other input classes retain strict T>A(E);
 8. invalidate affected H_d declarations on successful admission;
 9. return an opaque, owner/identity/generation-bound admission capability consumed by the relevant lifecycle operation.
 
@@ -197,17 +194,18 @@ At minimum, the admission/reference tests must cover:
 
 ## 6. Recommended implementation sequence
 
-1. Resolve and record the R1 publication/equality rule through the project's formal contract-change process. Do not edit the approved R1 text incidentally in an implementation PR.
-2. Extend the independent R2 oracle with the missing publication-vs-non-owner-progress discriminant and align the oracle with the resolved R1 rule. Run the full R2 reference suite and record the exact revision.
-3. Define profile-owned participant sets per input class and exact common-time conversion/report contracts.
+1. Submit the R1 v0.3.19 amendment for formal review; preserve v0.3.18 as the previously approved baseline until acceptance.
+2. Validate the R2-B class-specific participant mapping and publication-equality discriminants against the proposed rule. Run the full R2 reference suite and record the exact revision.
+3. Define the production profile-owned participant sets and exact common-time conversion/report contracts.
 4. Prototype the admission and horizon-invalidation protocol independently; compare against the R2 oracle before production integration.
 5. Implement a coordinator that owns admission and `DeadlineBook` mutation; remove public bypasses.
 6. Implement W closure only after participant, dependency, deadline, cancellation and transaction evidence can be composed.
 7. Add composed snapshot/restore and replay tests before connecting the coordinator to the Z80 bridge.
+
 
 ## 7. Current integration status
 
 - PR #1406 (Z80 endpoint handshake) is still open and unmerged.
 - PR #1407 (owner-managed deadline lifecycle) is open in draft. Its lifecycle CI passed, but it intentionally does not implement A(E), participant progress, H_d invalidation, global W, global dispatch or composed snapshots.
 - Do not merge #1407 before its stated dependency #1406.
-- This review adds documentation only. It does not change R1, the R2 oracle, production code, temporal representation, or the approved scope of the current lifecycle slice.
+- This branch proposes an R1 v0.3.19 normative amendment and updates only the independent R2 verification oracle/tests. It does not change production code, temporal representation, or the approved scope of the current lifecycle slice.
