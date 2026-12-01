@@ -437,3 +437,21 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Retificação de continuidade — Road Rash / MAME MT09493 (2026-12-01)
+
+- **Regressão adicionada ao plano de aceitação:** Road Rash (SMS), prioridade P0 para a primeira máquina SMS V2 completa.
+- **Documento canônico:** `SUN-V2/docs/testing/SMS_GAME_COMPATIBILITY_REGRESSIONS.md`.
+- **Referência MAME:** MT09493; PR #15837 merged, commit `31aa54d2661b9e2c02919f1d69d910702196bb19`.
+- **Correção observada no MAME:** `video/315_5124.cpp`, `DISPLAY_CB_HPOS` alterado de 2 para 12; comentário associa o caso ao timing de reload do line counter. O diff não altera o Z80 nem a lógica NMI.
+- **Cuidado causal:** o relato inicial suspeitou do novo Z80 core por correlação temporal; o patch efetivo está no VDP. Não classificar MT09493 como bug NMI sem trace independente e não importar HPos 12 como FACT físico.
+- **Histórico V1:** PR #336 documentou o sintoma de animação de título sem progresso visual enquanto a música continua, com avanço em passos após Pause. PRs #284/#295 e commit `d8c65544f7ac126e7c2ff0cac991d51de194790a` registram a entrada SMS Pause dedicada/edge-triggered encaminhada ao NMI. Tratar esse caminho como baseline comportamental separado do boundary VDP.
+- **Guardrails adicionados:** `VDP_OBSERVABLE_BOUNDARIES.md` registra a evidência MAME como comparativa; `Z80_CHRONOS_INTEGRATION_CONTRACT.md` exige NMI publication/sample/acceptance separados e impede Pause como workaround; `EXTERNAL_SMS_DIAGNOSTICS.md` aponta para o cenário de jogo comercial.
+- **Cenários obrigatórios:** RR-SMS-01 progressão autônoma sem Pause/F5; RR-SMS-02 observação do line-counter reload; RR-SMS-03 teste isolado de Pause/NMI edge-triggered.
+- **Status dos cenários:** **BLOCKED / NOT RUN** — V2 ainda não tem a máquina SMS vertical integrada. ROM comercial permanece local e deverá ser identificada por SHA-256 antes da execução.
+- **Produção:** nenhuma alteração de código, constante HPos, agenda temporal ou semântica NMI foi realizada.
+
+**Gate de compatibilidade:** Road Rash não pode ser aceito se a tela de título só progredir após Pause. A correção deverá vir da primeira divergência causal demonstrada entre VDP, Z80 e CHRONOS; nunca de um hack específico para o jogo.
