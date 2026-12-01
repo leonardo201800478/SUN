@@ -377,14 +377,13 @@ impl Z80ChronosBridge {
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
             Z80Action::InstructionBoundary { .. } => false,
         };
-        if transaction_complete {
-            if let Some(key) = grant.key {
-                if let Err(error) = self.adapter.complete(key) {
-                    self.faulted = true;
-                    self.pending_grant = None;
-                    return Err(BridgeError::Adapter(error));
-                }
-            }
+        if transaction_complete
+            && let Some(key) = grant.key
+            && let Err(error) = self.adapter.complete(key)
+        {
+            self.faulted = true;
+            self.pending_grant = None;
+            return Err(BridgeError::Adapter(error));
         }
 
         self.pending_grant = None;
@@ -651,9 +650,11 @@ mod tests {
 
     #[test]
     fn ld_hl_a_commits_write_effect_exactly_once() {
-        let mut initial = Z80Registers::default();
-        initial.a = 0xA5;
-        initial.hl = 0xC123;
+        let initial = Z80Registers {
+            a: 0xA5,
+            hl: 0xC123,
+            ..Z80Registers::default()
+        };
         let ratio = ClockRatio::new(1, 3).unwrap();
         let clock = ClockDomain::new(ratio, MachineTime::ZERO);
         let cpu = Z80::new_with_identity(initial, 0x5A, 0);
