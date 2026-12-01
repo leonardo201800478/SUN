@@ -141,12 +141,12 @@ where
     let mut allocations = Vec::with_capacity(samples);
     let mut allocated_bytes = Vec::with_capacity(samples);
     let mut peak_live_bytes = Vec::with_capacity(samples);
-    let mut last_output = black_box(run());
+    let mut last_output = None;
 
     for _ in 0..samples {
         let baseline = reset_allocation_stats();
         let started = Instant::now();
-        last_output = black_box(run());
+        last_output = Some(black_box(run()));
         let elapsed = started.elapsed();
         let allocation_stats = read_allocation_stats(baseline);
 
@@ -168,7 +168,7 @@ where
         average_allocations: allocations.iter().sum::<f64>() / samples as f64,
         average_allocated_bytes: allocated_bytes.iter().sum::<f64>() / samples as f64,
         peak_live_bytes: *peak_live_bytes.last().unwrap_or(&0),
-        output: last_output,
+        output: last_output.unwrap_or_default(),
     }
 }
 
