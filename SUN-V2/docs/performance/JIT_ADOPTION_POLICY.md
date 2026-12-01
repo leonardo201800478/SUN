@@ -61,11 +61,17 @@ A aprovação de um smoke test de LLVM, isoladamente, não satisfaz nenhum gate 
 
 1. Concluir a baseline semântica/temporal do interpretador V2 e a integração incremental Z80/CHRONOS.
 2. Construir workload de referência representativo e medir o interpretador otimizado em Windows x64.
-3. Definir uma fatia JIT pequena, isolada e opt-in, com contrato de estado e limites causais explícitos.
-4. Executar testes diferenciais antes de ampliar o subconjunto de opcodes.
-5. Medir ganho líquido, custo de compilação, memória e estabilidade.
-6. Aplicar os critérios econômicos da seção 2.
-7. Tornar padrão somente após todos os gates de acurácia da seção 5.
+3. Fazer profiling do runtime integrado e identificar o gargalo dominante; não presumir que decode/dispatch Z80 seja o limitante.
+4. Se decode/dispatch for gargalo e houver benefício plausível, avaliar primeiro uma otimização de metadados pré-decodificados/cache bounded (não JIT), com invalidação e fallback seguros. Essa opção só será adotada se o perfil justificar e não criar um segundo caminho temporal.
+5. Somente se a CPU continuar sendo gargalo material, definir uma fatia JIT pequena, isolada e opt-in, com contrato de estado e limites causais explícitos.
+6. Executar testes diferenciais antes de ampliar o subconjunto de opcodes.
+7. Medir ganho líquido, custo de compilação, memória e estabilidade.
+8. Aplicar os critérios econômicos da seção 2.
+9. Tornar padrão somente após todos os gates de acurácia da seção 5.
+
+### Relação com a proposta histórica F2/F3
+
+A issue legada #1255 propôs F2 (cache de metadados pré-decodificados, sem geração de código nativo) antes de F3/JIT, com F3 condicionado a profiling que confirmasse gargalo de CPU. A proposta referia-se a caminhos V1 (`native/` e `rust/runtime/`) e não é uma task-spec de implementação V2 nem autoriza copiar código. A V2 adota somente a lição de engenharia: medir o gargalo e preferir uma otimização mais simples quando ela resolver o problema; qualquer cache V2 precisará de contrato e validação próprios.
 
 Se a baseline ainda não representar uma máquina SMS integrada, o resultado deve ser rotulado como microbenchmark ou benchmark de subsistema, nunca como ganho de performance do emulador completo.
 
