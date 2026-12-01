@@ -86,7 +86,7 @@ O workspace V2 não deve adicionar dependências de path para crates do legado. 
 > **Registro histórico supersedido:** o estado R5 BLOCKED registrado nos addenda anteriores foi substituído pelo closeout formal R5 de 30/11/2026 e pelo merge da PR #1364.
 
 
-## R5 — deliberação arquitetural
+## R5 — deliberação arquitetural (closeout aprovado)
 
 R5 foi encerrado como **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026 e publicado pela PR #1364 (merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`). ADR-0004 e ADR-0005 foram aceitos. P-F não foi prototipado/medido; essa ausência permanece risco residual aceito e deve ser tratada na validação da primeira máquina SMS integrada.
 
