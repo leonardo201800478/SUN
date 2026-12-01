@@ -497,12 +497,12 @@ fn make_workload(
 
 pub fn standard_workloads() -> Vec<Workload> {
     vec![
-        make_workload("sparse", 2_048, Density::Sparse, 13, 17, 64, 257),
-        make_workload("dense_ties", 2_048, Density::Dense, 7, 11, 128, 31),
-        make_workload("simultaneous_burst", 2_048, Density::Burst, 0, 0, 0, 0),
-        make_workload("replacement_heavy", 2_048, Density::Replacement, 0, 1, 32, 128),
-        make_workload("snapshot_heavy", 1_024, Density::Snapshot, 19, 23, 16, 4),
-        make_workload("near_u128_limit", 1_024, Density::NearLimit, 17, 31, 8, 128),
+        make_workload("sparse", 1_024, Density::Sparse, 13, 17, 64, 257),
+        make_workload("dense_ties", 1_024, Density::Dense, 7, 11, 128, 31),
+        make_workload("simultaneous_burst", 1_024, Density::Burst, 0, 0, 0, 0),
+        make_workload("replacement_heavy", 1_024, Density::Replacement, 0, 1, 32, 128),
+        make_workload("snapshot_heavy", 512, Density::Snapshot, 19, 23, 16, 4),
+        make_workload("near_u128_limit", 512, Density::NearLimit, 17, 31, 8, 128),
     ]
 }
 
