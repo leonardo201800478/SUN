@@ -269,11 +269,13 @@ impl DeadlineBook {
                 active_generation_exists |= record.status.is_active();
             }
         }
-        if active_generation_exists {
-            return Err(DeadlineError::ActiveGenerationExists);
-        }
+        // Reject stale/replayed generations before reporting a live predecessor.
+        // A caller cannot use an active generation to mask a non-monotonic request.
         if highest_generation.is_some_and(|highest| identity.generation <= highest) {
             return Err(DeadlineError::GenerationNotIncreasing);
+        }
+        if active_generation_exists {
+            return Err(DeadlineError::ActiveGenerationExists);
         }
         if self.records.len() >= self.max_deadlines {
             return Err(DeadlineError::CapacityExceeded);
