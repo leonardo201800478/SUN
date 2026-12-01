@@ -325,19 +325,20 @@ pub fn validate_outcome(
     if at < current {
         return Err(OutcomeError::ProgressWentBackwards);
     }
+    if let AdvanceOutcome::Reached { at } = outcome {
+        if plan.limit != plan.requested_target {
+            return Err(OutcomeError::ReachedWhileConstrained);
+        }
+        if at != plan.requested_target {
+            return Err(OutcomeError::ReachedBeforeRequestedTarget);
+        }
+    }
     if at > plan.limit {
         return Err(OutcomeError::ProgressBeyondLimit);
     }
 
     match outcome {
-        AdvanceOutcome::Reached { at } => {
-            if at != plan.requested_target {
-                return Err(OutcomeError::ReachedBeforeRequestedTarget);
-            }
-            if plan.limit != plan.requested_target {
-                return Err(OutcomeError::ReachedWhileConstrained);
-            }
-        }
+        AdvanceOutcome::Reached { .. } => {}
         AdvanceOutcome::StoppedAt { at, reason } if at == plan.limit => {
             let matches_limit = match reason {
                 StopReason::SafeHorizon => plan
@@ -411,7 +412,7 @@ mod tests {
                 plan,
                 AdvanceOutcome::Reached { at: time(20) }
             ),
-            Err(OutcomeError::ReachedBeforeRequestedTarget)
+            Err(OutcomeError::ReachedWhileConstrained)
         );
         assert_eq!(
             validate_outcome(
@@ -518,7 +519,7 @@ mod tests {
                 constrained,
                 AdvanceOutcome::Reached { at: time(20) }
             ),
-            Err(OutcomeError::ProgressBeyondLimit)
+            Err(OutcomeError::ReachedWhileConstrained)
         );
     }
 
