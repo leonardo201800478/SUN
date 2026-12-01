@@ -1,0 +1,17 @@
+[package]
+name = "sun-z80-chronos-bridge"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+sun-chronos-time = { path = "../chronos-time" }
+sun-chronos-coordinator = { path = "../chronos-coordinator" }
+sun-bus-core = { path = "../bus-core" }
+sun-z80-core = { path = "../z80-core" }
+sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
+
+[lib]
+name = "sun_z80_chronos_bridge"
+path = "src/lib.rs"
