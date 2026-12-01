@@ -19,11 +19,14 @@ precedence. The benchmark does not emulate SMS clocks or infer hardware phases.
 
 ## Metrics and limitations
 
-The executable reports p50/p95/p99 nanoseconds per operation, throughput inputs,
-allocation count/bytes and peak live bytes measured by a benchmark-only global
-allocator, plus an estimated container-storage high-water mark. The BTreeMap
+The executable reports p50/p95/p99 nanoseconds per operation, operation count per
+sample, allocation count/bytes per run and peak live bytes measured by a
+benchmark-only global allocator, plus an estimated container-storage high-water
+mark. The BTreeMap
 storage estimate is approximate because the standard library does not expose
-node capacities. Workloads and PRNG seeds are fixed.
+node capacities. Workloads and PRNG seeds are fixed. The CI workflow executes three independent
+process runs per platform; each process takes 101 samples per case. Compare the
+median of run-level percentiles and retain the range, not only a single run.
 
 Results are host- and toolchain-specific. Compare Linux and Windows runs only
 with the same commit, pinned Rust toolchain, workload parameters, and runner
