@@ -523,3 +523,18 @@ Valores são medianas agregadas entre workloads e processos; diferenças por wor
 - **Código:** `NO CODE CHANGE`; nenhuma API ou runtime foi alterado nesta auditoria.
 
 **Próxima tarefa única:** `Z80-INT-002B` — especificar e validar por modelo independente o handshake de limite/obrigação na próxima borda Z80. Não implementar agenda/lifecycle, watermark ou dispatcher nesta unidade; não escolher largura/agenda nem atribuir fase física.
+
+
+---
+
+## Retificação de continuidade — modelo de handshake Z80-INT-002B (2026-12-01)
+
+- **PR:** #1404 — [model Z80 CHRONOS boundary handshake](https://github.com/leonardo201800478/SUN/pull/1404).
+- **Branch:** `verify/z80-int-002b-boundary-handshake-20261201`.
+- **HEAD atual:** `f7622a5c47544b68e8dfc7897182595a623212bb`.
+- **Escopo:** modelo Python auxiliar, independente do Rust, para distinguir limite anterior à borda, obrigação empatada no endpoint, resolução explícita e concessão do mesmo T-state sem avanço duplicado.
+- **Cobertura proposta:** 16 testes auxiliares; os 261 casos normativos R2 permanecem inalterados. O runner descobre 277 testes (261 R2 + 16 auxiliares).
+- **CI run:** #46629548123 em andamento. Change classification, fmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation e documentation hygiene já PASS; job R2 Python ainda em execução. R3 e workflow validation SKIPPED.
+- **Produção:** nenhuma alteração em CHRONOS/Z80; a PR não implementa agenda, lifecycle de deadline, watermark, IRQ/NMI, I/O, snapshot ou fase física.
+
+**Próxima ação:** aguardar o resultado do runner R2 no Windows. Se os 277 testes e mutation checks passarem, revisar a semântica do modelo e preparar o contrato de API da bridge; não implementar runtime até resolver a revisão do handshake e do caso de empate no endpoint.
