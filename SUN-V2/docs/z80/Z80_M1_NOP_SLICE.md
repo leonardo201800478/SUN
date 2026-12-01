@@ -1,8 +1,8 @@
 # Z80 V2 — fatia M1 + LD A,n + LD (HL),A sob CHRONOS
 
 **Branch:** `feat/sun-v2-z80-chronos-m1-nop-20261201`
-**Crates:** `SUN-V2/crates/z80-core` e `SUN-V2/crates/bus-core`
-**Status:** fatia incremental com integração tipada CPU–ledger; adaptador SMS runtime ainda não implementado.
+**Crates:** `SUN-V2/crates/z80-core`, `SUN-V2/crates/bus-core` e `SUN-V2/crates/z80-bus-adapter`
+**Status:** fatia incremental com integração tipada CPU–ledger e adapter transacional; barramento SMS runtime ainda não implementado.
 
 ## 1. Objetivo
 
@@ -51,7 +51,7 @@ NOP (0x00) continua suportado como instrução sem ciclo de operando.
 - WAIT externo e WAIT de fixture são fontes identificadas no ledger; TW automático permanece em API separada.
 - O contador/histórico WAIT foi removido do estado da CPU. Snapshot do Z80 preserva microsequência; snapshot do ledger preserva WAIT, samples e commits. A CPU consome o receipt de commit antes de encerrar LD (HL),A.
 
-Os testes criam o ledger, registram as observações e entregam ao Z80 somente os tokens resultantes. Isso comprova o contrato de tipos/identidade, mas ainda não é um adaptador de barramento SMS completo.
+O crate `sun-z80-bus-adapter` admite as ações M1/leitura/escrita, cria e mantém um ledger por M-cycle, emite os tokens e oferece complete/cancel/snapshot/restore. O chamador ainda controla a integração com o dispositivo, concede tempo, entrega tokens ao Z80 e compõe os snapshots CPU+adapter. É um adapter transacional, não um barramento SMS completo.
 
 ## 4. Evidência e limites
 
@@ -59,7 +59,7 @@ Os testes criam o ledger, registram as observações e entregam ao Z80 somente o
 - **INFERENCE — R1:** leitura padrão não-M1 usa T3 como fronteira de amostragem; não extrapolar para ciclos especiais ou perfis não conformes.
 - **FACT — baseline V1 no SHA congelado:** `native/z80_cpu/src/m1.rs` modela fases M1, refresh em T4, WAIT e sample de opcode em T3.
 - **OBSERVATION — V2:** a CPU consome tokens tipados emitidos pelo ledger e rejeita chaves, gerações, markers e fronteiras incompatíveis.
-- **LIMITAÇÃO:** não existe adaptador runtime que crie/gerencie ledgers, faça decode de endereço ou componha snapshot CPU+barramento.
+- **LIMITAÇÃO:** o adapter transacional existe; ainda faltam mapa/decode SMS, integração com dispositivos e snapshot composto CPU+adapter.
 - **LIMITAÇÃO:** não há validação elétrica SMS, fonte física de WAIT, jogos, IRQ/NMI, snapshot composto ou frame pacing.
 
 ## 5. Validação
@@ -68,8 +68,8 @@ A CI deve ser vinculada ao SHA exato da versão corrente da branch. Execuções 
 
 ## 6. Próximos passos
 
-1. Implementar o adaptador runtime que mantém ledgers fora do Z80, incluindo criação/retirada, decode de endereço, ciclo de vida e snapshot composto.
-2. Adicionar testes de geração obsoleta e replay composto CPU+barramento no adaptador.
+1. Integrar `sun-z80-bus-adapter` à SMS temporal machine, incluindo decode de endereço, ciclo de vida e snapshot composto CPU+adapter.
+2. Adicionar testes de geração obsoleta e replay composto CPU+adapter no caminho integrado.
 3. Comparar traces com R1 e baseline V1 congelada.
 4. Só então expandir I/O, ciclos internos, HALT e IRQ/NMI.
 
