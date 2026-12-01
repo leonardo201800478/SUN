@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `bench/sun-v2-temporal-microbench`
-**Baseline consultada:** `main` em `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`
+**Branch desta atualização documental:** `research/time-rep-002-consolidated-windows-20261201`
+**Baseline consultada:** `main` em `7f113e768a8b0c60a2ef51e035514dda94a9335b`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -288,3 +288,40 @@ A PR #1391 foi integrada à `main`.
 - Nenhum código de runtime/JIT foi alterado. O JIT V2 permanece **DEFERRED** até profiling de uma máquina SMS representativa e avaliação da baseline interpretada.
 
 **Estado vigente:** política Windows x64-only para testes executáveis e política de adoção JIT estão publicadas na main. A próxima tarefa de runtime continua `TIME-REP-002`, seguida pela ampliação da integração Z80/CHRONOS. A avaliação de JIT só será retomada quando houver baseline suficiente para medir ganho líquido e acurácia.
+
+
+---
+
+## TIME-REP-002 — consolidação da evidência u128/PAL e A/B u64/u128 (2026-12-01)
+
+**Branch consolidada:** `research/time-rep-002-consolidated-windows-20261201`
+**Baseline main:** `7f113e768a8b0c60a2ef51e035514dda94a9335b`
+**PR de origem:** #1390 (`feat/sun-v2-time-rep-002-bounds`), ainda aberta e baseada em main anterior; seu conteúdo foi transplantado para esta branch a partir dos arquivos efetivamente revisados. A PR #1393, criada nesta sessão como duplicata, foi fechada sem merge.
+
+### Evidência técnica já produzida na frente #1390
+
+- Teste do horizonte u128 para razão 3/1: avanço até `floor(u128::MAX / 3)`, contador local exatamente `u128::MAX`, snapshot/restore, erro atômico no tick seguinte e cálculo da última borda.
+- Teste do candidato PAL service-reference `10,640,684 / 3,546,893` com fase inicial zero e fase máxima legal. O horizonte máximo de fase máxima é `113427402341363411364250564294314787172`; o tick seguinte falha sem mutação parcial.
+- Grade de tempo: 15 ticks/T-state não representa meio-T-state como inteiro (7,5); `RationalInstant` pode representá-lo sem selecionar uma grade inteira. A grade de 6 ticks/T-state alinha as relações matemáticas testadas sob fase alinhada; 30 é alternativa mais fina. Nenhuma grade foi selecionada porque fase física/reset permanece UNKNOWN.
+- A/B de kernels aritméticos mínimos u64/u128 em cinco razões (1/1, 2/1, 3/1, 3/2 e PAL service candidate), cinco operações e verificação de digest contra o `ClockDomain` de produção. HEAD medido `c120eba66130632da72989beb074863ab7dd8a33`; CI #46586186105 SUCCESS; benchmark #46586186103 SUCCESS em ambos os sistemas históricos.
+- 108/108 digests idênticos nos seis processos (648 registros), sem divergências e sem alocações. Layouts: snapshot mínimo 40 B (u64) vs 64 B (u128); RationalInstant mínimo 24 B vs 32 B.
+- p50 agregado u64/u128 (ns/op): Linux advance 3.39/5.36, preview 4.28/4.65, future edge 9.25/9.61, snapshot copy 0.62/0.62, rational compare 1.86/2.47. Windows: 3.39/8.03, 4.25/6.24, 9.38/10.28, 0.62/0.62, 1.85/2.48.
+- Limite da evidência: kernels mínimos, não cópia integral do `ClockDomain`; snapshot não inclui validação completa de restore nem estado composto da máquina. Os resultados favorecem u64 nesses kernels, mas não selecionam a largura de produção.
+- O PAL service candidate é uma razão matemática derivada de fontes discrepantes; não prova frequência/fase física universal. PAL-M TecToy CPU/PSG e fases de reset continuam UNKNOWN.
+
+### Consolidação e política de plataforma
+
+- A PR #1390 tinha base anterior à integração da política Windows x64/JIT (#1391/#1392). Seu conteúdo foi transplantado para esta branch baseada na main atual, preservando os arquivos de benchmark, testes e análise sem sobrescrever os addenda de política já publicados.
+- A auditoria encontrou que `.github/workflows/sun-v2-temporal-benchmarks.yml` ainda tinha matriz Linux/Windows. A matriz foi removida nesta branch; o benchmark executável fica somente em `windows-latest`.
+- Os resultados Linux anteriores são históricos e não serão usados como validação ou critério de aceitação. A validação desta branch será Windows x64.
+- Nenhuma implementação de runtime CHRONOS foi alterada; mudanças em `chronos-time/src/lib.rs` são testes de fronteira, e o A/B permanece código de benchmark descartável.
+
+### Lacunas que mantêm TIME-REP-002 em IN PROGRESS
+
+1. Comparar `RationalInstant` como chave real de deadline nas três agendas; os benchmarks atuais ainda usam deadlines inteiros.
+2. Definir horizonte operacional de sessão com decisão explícita, relacionando-o a snapshot completo/replay. Não inferir um limite de produto a partir de um teste matemático.
+3. Delimitar capacidade, reserva, falha de alocação/OOM, atomicidade, cancelamento e compactação antes de selecionar agenda.
+4. Fundamentar perfil/fase física por revisão de hardware; PAL/PAL-M e reset phase continuam com UNKNOWNs.
+5. Investigar o outlier PAL em `edge_time_after` por profiling isolado e A/B antes de otimizar.
+
+**Próxima ação:** validar esta branch consolidada em Windows x64, depois implementar benchmark de agendas com chave `RationalInstant` e contrato candidate-local de capacidade/OOM, sem escolher estrutura ou largura por antecipação.
