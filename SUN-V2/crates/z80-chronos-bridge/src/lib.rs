@@ -1158,9 +1158,7 @@ mod tests {
         ));
 
         let released = bridge
-            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
-                MachineTime::from_ticks(3),
-            ))
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(3)))
             .unwrap();
         assert!(matches!(
             released,
