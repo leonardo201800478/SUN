@@ -1,9 +1,9 @@
 # Z80-INT-001 — plano de integração Z80/CHRONOS/adapter
 
-**Status:** IN PROGRESS — interface proposal; no production code changed by this document.  
-**Baseline:** `main` SHA `7910c9c93dbae965f3a8b37fb28e4ef2a30eefca`.  
-**Branch:** `feat/sun-v2-z80-chronos-bridge`.  
-**Escopo:** primeira integração operacional da fatia existente M1/NOP, LD A,n e LD (HL),A.  
+**Status:** IN PROGRESS — interface proposal; no production code changed by this document.
+**Baseline:** `main` SHA `7910c9c93dbae965f3a8b37fb28e4ef2a30eefca`.
+**Branch:** `feat/sun-v2-z80-chronos-bridge`.
+**Escopo:** primeira integração operacional da fatia existente M1/NOP, LD A,n e LD (HL),A.
 **Gate F2:** permanece NOT RUN / BLOCKED.
 
 ## 1. Evidência inspecionada
