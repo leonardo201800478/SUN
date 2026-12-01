@@ -326,6 +326,74 @@ impl DeadlineBook {
         Ok(CancellationResult::PendingArbitration)
     }
 
+    /// Atomically cancels an admitted predecessor and publishes its successor.
+    /// The admission token must already prove the cancellation is admissible;
+    /// this method validates the successor before changing either generation.
+    pub fn replace(
+        &mut self,
+        request: AdmittedCancellation,
+        successor: DeadlineRegistration,
+    ) -> Result<(), DeadlineError> {
+        let old_index = self.records.iter().position(|record| {
+            record.registration.deadline.identity == request.identity
+        }).ok_or(DeadlineError::UnknownGeneration)?;
+        let old = self.records[old_index];
+        let old_identity = old.registration.deadline.identity;
+        let new_identity = successor.deadline.identity;
+
+        // Validate the complete successor descriptor before temporal mutation.
+        if new_identity.owner != old_identity.owner
+            || new_identity.id != old_identity.id
+            || new_identity.generation <= old_identity.generation
+            || successor.microstep > self.max_microsteps
+            || successor.deadline.at <= request.at
+        {
+            return Err(DeadlineError::InvalidDescriptor);
+        }
+        if old.status != DeadlineStatus::Scheduled {
+            return Err(DeadlineError::InvalidTransition);
+        }
+        let mut highest_generation = old_identity.generation;
+        for record in &self.records {
+            let prior = record.registration.deadline.identity;
+            if prior.owner == old_identity.owner && prior.id == old_identity.id {
+                highest_generation = highest_generation.max(prior.generation);
+            }
+        }
+        if new_identity.generation <= highest_generation {
+            return Err(DeadlineError::GenerationNotIncreasing);
+        }
+
+        let old_at = old.registration.deadline.at;
+        if request.at > old_at {
+            return Err(DeadlineError::LateCancellation);
+        }
+        if request.at == old_at {
+            match request.microstep {
+                Some(level) if level > self.max_microsteps => {
+                    return Err(DeadlineError::MicrostepLimitExceeded);
+                }
+                Some(level) if level < old.registration.microstep => {}
+                Some(_) => return Err(DeadlineError::LateCancellation),
+                None => return Err(DeadlineError::IndeterminateCausalOrder),
+            }
+        }
+        if self.records.len() >= self.max_deadlines {
+            return Err(DeadlineError::CapacityExceeded);
+        }
+        self.records.try_reserve(1)
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+
+        // All validation and reservation succeeded; publish both transitions.
+        self.records[old_index].status = DeadlineStatus::Cancelled;
+        self.records.push(DeadlineRecord {
+            registration: successor,
+            status: DeadlineStatus::Scheduled,
+            failure_code: None,
+        });
+        Ok(())
+    }
+
     /// Applies all previously admitted cancellation requests as one atomic
     /// lifecycle transition. Admission/frontier checks happen before this call.
     pub fn arbitrate_cancellations(
@@ -687,6 +755,28 @@ mod tests {
         book.publish(registration(1, 7, 2, 30)).unwrap();
         assert_eq!(book.publish(registration(1, 7, 2, 40)), Err(DeadlineError::InvalidDescriptor));
         assert_eq!(book.publish(registration(1, 7, 1, 40)), Err(DeadlineError::GenerationNotIncreasing));
+    }
+
+    #[test]
+    fn replacement_is_atomic_and_fences_the_old_generation() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let old = registration(1, 12, 1, 20);
+        let old_id = old.deadline.identity;
+        book.publish(old).unwrap();
+
+        let invalid_successor = registration(1, 12, 2, 9);
+        assert_eq!(
+            book.replace(admitted(old_id, 10, None), invalid_successor),
+            Err(DeadlineError::InvalidDescriptor)
+        );
+        assert_eq!(book.status(old_id), Some(DeadlineStatus::Scheduled));
+
+        let successor = registration(1, 12, 2, 30);
+        let new_id = successor.deadline.identity;
+        book.replace(admitted(old_id, 10, None), successor).unwrap();
+        assert_eq!(book.status(old_id), Some(DeadlineStatus::Cancelled));
+        assert_eq!(book.status(new_id), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.dispatch(old_id), Ok(DispatchResult::StaleIgnored));
     }
 
     #[test]
