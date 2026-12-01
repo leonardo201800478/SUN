@@ -694,5 +694,4 @@ mod tests {
         assert_eq!(final_edge.fractional_numerator(), 0);
         assert_eq!(final_edge.fractional_denominator(), 1);
     }
-
 }
