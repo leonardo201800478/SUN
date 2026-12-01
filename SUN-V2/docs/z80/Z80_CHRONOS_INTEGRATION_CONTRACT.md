@@ -252,4 +252,6 @@ R1 define a amostragem do opcode M1 em T3, mas não especifica a representação
 
 A fatia descrita foi merged pela PR #1368 em `df79727ae3b55ad375567b198df72c950d3e15e1`. A CI #46552335496 no HEAD pré-merge `97a87c2c67935b7c12fca75fc104720013c060fc` passou nos jobs Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental. O job Z80 focused legado foi SKIPPED por filtro de paths; a validação Rust workspace executou os crates V2. VDP, PSG, R3, frame pacing e desktop também foram SKIPPED e não contam como PASS.
 
+CI pós-merge: run [#46561137759](https://github.com/leonardo201800478/SUN/actions/runs/46561137759) no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` = SUCCESS. Rust workspace regression, Rust quality/unit regression, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. Jobs VDP, PSG, YM2413, R3, frame pacing, desktop, input e Z80 focused legado SKIPPED; não contam como PASS.
+
 O merge não valida a integração SMS completa, snapshot composto, hardware, jogos ou frame pacing. Os próximos critérios são: (1) coordenador CHRONOS; (2) mapa/decode e memória/cartucho SMS; (3) snapshot composto CPU+adapter+CHRONOS; (4) testes de replay e geração obsoleta no caminho integrado; (5) VDP SMS1 e PSG SN76489 na máquina vertical.
