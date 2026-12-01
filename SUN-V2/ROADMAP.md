@@ -360,3 +360,12 @@ A deliberação R5 foi iniciada após o closeout formal de R4. O dossiê e os AD
 - #1334 CLOSED por consolidação; os casos específicos S8 CANCELLED são cobertos pela política S8 atual na main.
 - #1362 e #1363 CLOSED como DEFERRED; branches e conteúdos de GUI/assets e CLI foram preservados para avaliação futura.
 - Todas as PRs auditadas foram fechadas ou merged; nenhuma PR permanece aberta. Não foram apagadas branches nem reescrito histórico.
+
+
+## Implementação CHRONOS — fundação do coordenador
+
+A primeira fatia do coordenador foi iniciada no crate independente `sun-chronos-coordinator`. Ela seleciona o menor limite entre alvo, horizonte seguro, deadline, fronteira externa e limite causal, preservando empates sem atribuir precedência. Também valida monotonicidade, limite concedido e a distinção normativa entre `Reached(T)` e `StoppedAt(T)`.
+
+**Limite desta fatia:** não há agenda física, dispatch, cancelamento/substituição, microsteps, coordenação efetiva de participantes, avanço da CPU, snapshot composto ou integração da máquina SMS. A escolha da agenda continua aberta e exige benchmark Rust direcionado. F2 permanece NOT RUN/BLOCKED.
+
+Próxima etapa: validar esta camada contra o modelo R2, depois integrar avanço temporal e transações Z80/barramento sob uma única coordenação; em paralelo, preparar o mapa/memória/cartucho SMS com escopo mínimo e snapshot composto validado.
