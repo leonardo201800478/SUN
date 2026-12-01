@@ -15,11 +15,6 @@ on:
         type: boolean
         required: false
         default: true
-      run_r3_benchmarks:
-        description: "Run the CHRONOS R3 Windows prototype suite"
-        type: boolean
-        required: false
-        default: false
 
 permissions:
   contents: read
@@ -295,9 +290,7 @@ jobs:
   windows-r3-prototype-tests:
     name: CHRONOS R3 disposable prototype tests (Windows)
     needs: [changes]
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.run_r3_benchmarks) ||
-      (github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true')
+    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -545,7 +538,7 @@ jobs:
           LINT: ${{ needs.workflow-lint.result }}
           R2_EXPECTED: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_r2_reference) || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true') }}
           R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
-          R3_EXPECTED: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_r3_benchmarks) || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true') }}
+          R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
         run: |
           set -euo pipefail
