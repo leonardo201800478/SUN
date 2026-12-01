@@ -470,3 +470,66 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 3. Só então planejar a próxima fatia: lifecycle owner-managed de deadlines e admission/watermark, cada uma com semântica R1/R2 e testes próprios, sem escolher agenda antes de benchmark Rust com workload SMS.
 4. Depois avançar para transações de I/O/TW, HALT e interrupções/acknowledge; manter snapshot composto como pré-requisito para replay integrado.
 5. Não declarar F2 nem compatibilidade SMS até Z80 + barramento/memória/cartucho + VDP SMS1 + PSG SN76489 estarem conectados e validados sob CHRONOS.
+
+
+---
+
+## Continuidade — 2026-12-01: lifecycle owner-managed de deadlines
+
+**Baseline:** `main` SHA `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`. Gates R0–R5 permanecem aprovados conforme closeouts; não foram reabertos. A branch desta fatia parte do HEAD não integrado da PR #1406.
+
+### PRs e proveniência
+
+- **#1406:** OPEN, não merged; branch `feat/z80-chronos-endpoint-handshake-20261201`; HEAD validado `734874c70633cef1ad1b610403e1ad5f6d0525cd`; CI #46632588733 SUCCESS. Rustfmt, Clippy, workspace tests, Release build, isolamento V1, PowerShell, documentação e quality gate PASS; R2/R3/workflow validation SKIPPED.
+- **#1407:** OPEN / DRAFT, dependente da #1406; branch `feat/chronos-owner-deadline-lifecycle-20261201`; base `main` no SHA `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`. Não fazer merge antes da integração da #1406 e da validação desta fatia.
+- A branch #1407 contém os commits da #1406 como ancestral porque foi criada a partir do HEAD `734874c70633cef1ad1b610403e1ad5f6d0525cd`; a PR é cumulativa enquanto #1406 continuar aberta.
+
+### Auditoria documental/código
+
+- R1 v0.3.18 consultado no blob `aa37cb8239f37b9f2a8765b3090a2e40bb37f252`, incluindo §§5–7, §16 e regras de deadline/cancelamento/snapshot.
+- R2 consultado no blob `43a707a1acafdcaebd2707091a92f5a5c7044709`; referência independente `deadline_reference.py` SHA `1b9e5e3b80425aadf8c5d98a38a93133fc1ea986`; `test_deadlines.py` possui 78 métodos no arquivo diretamente consultado. A matriz R3 FUP-01 posterior registra 80 métodos em outra revisão; manter a diferença de versões explícita.
+- PR #1403 confirmou: planner existe; lifecycle, A(E), watermark e registro de participantes ausentes na baseline.
+- PR #1404 confirmou o modelo independente do handshake, com 16 testes auxiliares e sem alterar o oráculo R2.
+- `chronos-coordinator` tinha apenas `TemporalIdentity`, `OwnedDeadline`, `OwnedBoundary`, `AdvanceConstraints`, `plan_advance` e `validate_outcome`; a bridge #1406 agora encaminha constraints e protege o endpoint T-state.
+
+### Implementação inicial em #1407
+
+Novo módulo `crates/chronos-coordinator/src/deadline.rs`, exportado pelo crate:
+
+- `DeadlineBook` com identidade owner/ID/generation, instante, microstep, comutatividade e status.
+- Publicação exige geração crescente e bloqueia sucessor enquanto predecessor está ativo.
+- Cancelamento admitido por token opaco, transição `Scheduled -> CancelPending -> Cancelled` após arbitragem.
+- Substituição predecessor/sucessor atômica, com validação do sucessor e reserva antes da mutação.
+- Claim de timestamp exato somente com token opaco de watermark fechado; não escolhe agenda nem o próximo timestamp.
+- Grupo simultâneo comutativo é reivindicado como conjunto; empate não comutativo sem base causal retorna indeterminação sem mutação.
+- `Claimed -> Dispatched -> Completed`, retries idempotentes e geração cancelada/obsoleta ignorada.
+- Estado `Failed` terminal preserva código de falha, sem alegar rollback ou recuperação de efeitos parciais.
+- Snapshot/restore com validação integral prévia, cancelamentos pendentes e capacidade explícita; `try_reserve` antes de mutações.
+
+**Testes adicionados no módulo:** 13 casos discriminantes para geração, substituição atômica, cancelamento, C=D/microstep, C>D, empates, stale dispatch, exactly-once, snapshot/restore, snapshot inválido e capacidade.
+
+### Limites deliberados — ainda NÃO implementados
+
+- A(E), registro/conjunto completo de participantes e progresso P_d.
+- Fechamento global de watermark e arbitragem global de eventos.
+- Comparação de phase-evidence estruturada; empates não comutativos permanecem conservadoramente UNKNOWN.
+- Emissão/execução de microstep child events.
+- Agenda/dispatcher global, seleção de timestamp ou estrutura de produção.
+- Compactação/reclaim de registros terminais; capacidade finita retorna erro explícito.
+- Snapshot composto da bridge/Z80/barramento e replay.
+
+Os tokens de cancelamento admitido e watermark fechado são privados ao crate e preparados para serem emitidos pela camada seguinte. A API atual é uma fatia de lifecycle, não equivalência completa R2-T06 nem conclusão de CHRONOS.
+
+### Validação atual
+
+- Alterações de código e testes publicadas na branch remota.
+- Clone local e execução Rust local: NOT RUN (o ambiente desta sessão não conseguiu resolver `github.com` para clonar o repositório).
+- CI de #1407: aguardando execução/visibilidade no GitHub; não marcar PASS até resultado vinculado ao HEAD final.
+- PR #1407 permanece DRAFT. Não declarar o lifecycle validado ou integrado.
+
+### Próxima ação
+
+1. Obter CI Windows x64 da #1407 e corrigir findings concretos.
+2. Revisar os testes contra os casos R1/R2 aplicáveis, sem declarar equivalência de A(E)/watermark ainda ausentes.
+3. Após validação, avançar para registro de participantes, A(E), admission e watermark usando os tokens opacos já definidos.
+4. Depois, coordenar participantes e ligar os constraints atuais à bridge; transações suspensíveis/retomáveis permanecem na sequência posterior.
