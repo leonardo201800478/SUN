@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use sun_chronos_bench::{
     BTreeAgenda, BTreeRationalAgenda, BinaryHeapAgenda, BinaryHeapRationalAgenda,
-    RationalAgenda, SortedVecAgenda, SortedVecRationalAgenda, WorkloadResult,
+    SortedVecAgenda, SortedVecRationalAgenda, WorkloadResult,
     run_rational_workload, run_workload, standard_rational_workloads, standard_workloads,
 };
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
