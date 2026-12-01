@@ -25,7 +25,10 @@ pub enum DeadlineStatus {
 
 impl DeadlineStatus {
     const fn is_terminal(self) -> bool {
-        matches!(self, Self::Cancelled | Self::Superseded | Self::Completed | Self::Failed)
+        matches!(
+            self,
+            Self::Cancelled | Self::Superseded | Self::Completed | Self::Failed
+        )
     }
 
     const fn is_active(self) -> bool {
@@ -217,11 +220,7 @@ pub struct DeadlineBook {
 }
 
 impl DeadlineBook {
-    pub fn new(
-        max_deadlines: usize,
-        max_cancellations: usize,
-        max_microsteps: u32,
-    ) -> Self {
+    pub fn new(max_deadlines: usize, max_cancellations: usize, max_microsteps: u32) -> Self {
         Self {
             records: Vec::new(),
             cancellations: Vec::new(),
@@ -231,17 +230,16 @@ impl DeadlineBook {
         }
     }
 
-    pub fn publish(
-        &mut self,
-        registration: DeadlineRegistration,
-    ) -> Result<(), DeadlineError> {
+    pub fn publish(&mut self, registration: DeadlineRegistration) -> Result<(), DeadlineError> {
         let identity = registration.deadline.identity;
         if registration.microstep > self.max_microsteps {
             return Err(DeadlineError::MicrostepLimitExceeded);
         }
-        if self.records.iter().any(|record| {
-            record.registration.deadline.identity == identity
-        }) {
+        if self
+            .records
+            .iter()
+            .any(|record| record.registration.deadline.identity == identity)
+        {
             return Err(DeadlineError::InvalidDescriptor);
         }
 
@@ -250,11 +248,10 @@ impl DeadlineBook {
         for record in &self.records {
             let prior = record.registration.deadline.identity;
             if prior.owner == identity.owner && prior.id == identity.id {
-                highest_generation = Some(
-                    highest_generation.map_or(prior.generation, |current: u64| {
+                highest_generation =
+                    Some(highest_generation.map_or(prior.generation, |current: u64| {
                         current.max(prior.generation)
-                    }),
-                );
+                    }));
                 active_generation_exists |= record.status.is_active();
             }
         }
@@ -290,7 +287,10 @@ impl DeadlineBook {
             .position(|record| record.registration.deadline.identity == request.identity)
             .ok_or(DeadlineError::UnknownGeneration)?;
         let record = self.records[index];
-        if request.microstep.is_some_and(|level| level > self.max_microsteps) {
+        if request
+            .microstep
+            .is_some_and(|level| level > self.max_microsteps)
+        {
             return Err(DeadlineError::MicrostepLimitExceeded);
         }
         if record.registration.deadline.identity.owner != request.identity.owner {
@@ -422,13 +422,13 @@ impl DeadlineBook {
 
     /// Applies all previously admitted cancellation requests as one atomic
     /// lifecycle transition. Admission/frontier checks happen before this call.
-    pub fn arbitrate_cancellations(
-        &mut self,
-    ) -> Result<Vec<TemporalIdentity>, DeadlineError> {
+    pub fn arbitrate_cancellations(&mut self) -> Result<Vec<TemporalIdentity>, DeadlineError> {
         for cancellation in &self.cancellations {
-            let Some(record) = self.records.iter().find(|record| {
-                record.registration.deadline.identity == cancellation.identity
-            }) else {
+            let Some(record) = self
+                .records
+                .iter()
+                .find(|record| record.registration.deadline.identity == cancellation.identity)
+            else {
                 return Err(DeadlineError::InvalidSnapshot);
             };
             if record.status != DeadlineStatus::CancelPending
@@ -485,9 +485,7 @@ impl DeadlineBook {
             .try_reserve(self.records.len())
             .map_err(|_| DeadlineError::AllocationFailed)?;
         for (index, record) in self.records.iter().enumerate() {
-            if record.registration.deadline.at == at
-                && record.status == DeadlineStatus::Scheduled
-            {
+            if record.registration.deadline.at == at && record.status == DeadlineStatus::Scheduled {
                 indices.push(index);
             }
         }
@@ -495,8 +493,7 @@ impl DeadlineBook {
             return Err(DeadlineError::NoDeadlineAtInstant);
         }
         if self.records.iter().any(|record| {
-            record.status == DeadlineStatus::Scheduled
-                && record.registration.deadline.at < at
+            record.status == DeadlineStatus::Scheduled && record.registration.deadline.at < at
         }) {
             return Err(DeadlineError::InvalidTransition);
         }
@@ -536,11 +533,11 @@ impl DeadlineBook {
             }
         }
 
-        indices.retain(|index| {
-            self.records[*index].registration.microstep == selected_microstep
-        });
+        indices.retain(|index| self.records[*index].registration.microstep == selected_microstep);
         if indices.len() > 1
-            && indices.iter().any(|index| !self.records[*index].registration.commutative)
+            && indices
+                .iter()
+                .any(|index| !self.records[*index].registration.commutative)
         {
             return Err(DeadlineError::NonCommutativeSimultaneousTie);
         }
@@ -568,9 +565,11 @@ impl DeadlineBook {
         &mut self,
         identity: TemporalIdentity,
     ) -> Result<DispatchResult, DeadlineError> {
-        let Some(record) = self.records.iter_mut().find(|record| {
-            record.registration.deadline.identity == identity
-        }) else {
+        let Some(record) = self
+            .records
+            .iter_mut()
+            .find(|record| record.registration.deadline.identity == identity)
+        else {
             return Ok(DispatchResult::StaleIgnored);
         };
         match record.status {
@@ -619,7 +618,10 @@ impl DeadlineBook {
             .iter_mut()
             .find(|record| record.registration.deadline.identity == identity)
             .ok_or(DeadlineError::UnknownGeneration)?;
-        if !matches!(record.status, DeadlineStatus::Claimed | DeadlineStatus::Dispatched) {
+        if !matches!(
+            record.status,
+            DeadlineStatus::Claimed | DeadlineStatus::Dispatched
+        ) {
             return Err(DeadlineError::InvalidTransition);
         }
         record.status = DeadlineStatus::Failed;
@@ -748,9 +750,11 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
         {
             return Err(DeadlineError::InvalidSnapshot);
         }
-        let matching = snapshot.cancellations.iter().filter(|cancellation| {
-            cancellation.identity == identity
-        }).count();
+        let matching = snapshot
+            .cancellations
+            .iter()
+            .filter(|cancellation| cancellation.identity == identity)
+            .count();
         if (record.status == DeadlineStatus::CancelPending) != (matching == 1)
             || (record.status == DeadlineStatus::Failed) != record.failure_code.is_some()
             || (record.status != DeadlineStatus::Failed && record.failure_code.is_some())
@@ -762,14 +766,18 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
         }
     }
     for cancellation in &snapshot.cancellations {
-        let Some(record) = snapshot.records.iter().find(|record| {
-            record.registration.deadline.identity == cancellation.identity
-        }) else {
+        let Some(record) = snapshot
+            .records
+            .iter()
+            .find(|record| record.registration.deadline.identity == cancellation.identity)
+        else {
             return Err(DeadlineError::InvalidSnapshot);
         };
         if record.status != DeadlineStatus::CancelPending
             || cancellation.at > record.registration.deadline.at
-            || cancellation.microstep.is_some_and(|level| level > snapshot.max_microsteps)
+            || cancellation
+                .microstep
+                .is_some_and(|level| level > snapshot.max_microsteps)
         {
             return Err(DeadlineError::InvalidSnapshot);
         }
@@ -795,15 +803,14 @@ mod tests {
     }
 
     fn identity(owner: u64, id: u64, generation: u64) -> TemporalIdentity {
-        TemporalIdentity { owner, id, generation }
+        TemporalIdentity {
+            owner,
+            id,
+            generation,
+        }
     }
 
-    fn registration(
-        owner: u64,
-        id: u64,
-        generation: u64,
-        at: u128,
-    ) -> DeadlineRegistration {
+    fn registration(owner: u64, id: u64, generation: u64, at: u128) -> DeadlineRegistration {
         DeadlineRegistration::new(OwnedDeadline {
             identity: identity(owner, id, generation),
             at: time(at),
@@ -835,7 +842,10 @@ mod tests {
         book.request_cancel(admitted(id1, 10, None)).unwrap();
         book.arbitrate_cancellations().unwrap();
         book.publish(registration(1, 7, 4, 30)).unwrap();
-        assert_eq!(book.publish(registration(1, 7, 4, 40)), Err(DeadlineError::InvalidDescriptor));
+        assert_eq!(
+            book.publish(registration(1, 7, 4, 40)),
+            Err(DeadlineError::InvalidDescriptor)
+        );
         assert_eq!(
             book.publish(registration(1, 7, 2, 40)),
             Err(DeadlineError::GenerationNotIncreasing)
@@ -971,7 +981,8 @@ mod tests {
         let active_id = active.deadline.identity;
         book.publish(cancelled).unwrap();
         book.publish(active).unwrap();
-        book.request_cancel(admitted(cancelled_id, 10, None)).unwrap();
+        book.request_cancel(admitted(cancelled_id, 10, None))
+            .unwrap();
         book.arbitrate_cancellations().unwrap();
 
         let view = book.active_deadlines().unwrap();
@@ -992,7 +1003,10 @@ mod tests {
         right.publish(a).unwrap();
 
         assert_eq!(left.try_snapshot().unwrap(), right.try_snapshot().unwrap());
-        assert_eq!(left.active_deadlines().unwrap(), right.active_deadlines().unwrap());
+        assert_eq!(
+            left.active_deadlines().unwrap(),
+            right.active_deadlines().unwrap()
+        );
     }
 
     #[test]
@@ -1078,11 +1092,20 @@ mod tests {
         let identity = item.deadline.identity;
         book.publish(item).unwrap();
         book.claim_at(time(12), claim_permit(12)).unwrap();
-        assert_eq!(book.complete(identity), Err(DeadlineError::InvalidTransition));
+        assert_eq!(
+            book.complete(identity),
+            Err(DeadlineError::InvalidTransition)
+        );
         assert_eq!(book.dispatch(identity), Ok(DispatchResult::Dispatched));
-        assert_eq!(book.dispatch(identity), Ok(DispatchResult::AlreadyDispatched));
+        assert_eq!(
+            book.dispatch(identity),
+            Ok(DispatchResult::AlreadyDispatched)
+        );
         assert_eq!(book.complete(identity), Ok(CompletionResult::Completed));
-        assert_eq!(book.complete(identity), Ok(CompletionResult::AlreadyCompleted));
+        assert_eq!(
+            book.complete(identity),
+            Ok(CompletionResult::AlreadyCompleted)
+        );
     }
 
     #[test]
@@ -1091,12 +1114,17 @@ mod tests {
         let item = registration(6, 7, 1, 50);
         let identity = item.deadline.identity;
         original.publish(item).unwrap();
-        original.request_cancel(admitted(identity, 30, None)).unwrap();
+        original
+            .request_cancel(admitted(identity, 30, None))
+            .unwrap();
         let snapshot = original.try_snapshot().unwrap();
 
         let mut restored = DeadlineBook::new(1, 1, 1);
         restored.restore(snapshot).unwrap();
-        assert_eq!(restored.status(identity), Some(DeadlineStatus::CancelPending));
+        assert_eq!(
+            restored.status(identity),
+            Some(DeadlineStatus::CancelPending)
+        );
         assert_eq!(restored.pending_cancellations(), 1);
         assert_eq!(restored.arbitrate_cancellations().unwrap(), vec![identity]);
         restored.publish(registration(6, 7, 2, 70)).unwrap();
@@ -1113,7 +1141,10 @@ mod tests {
         let sentinel = registration(9, 10, 1, 30);
         let sentinel_id = sentinel.deadline.identity;
         target.publish(sentinel).unwrap();
-        assert_eq!(target.restore(snapshot), Err(DeadlineError::InvalidSnapshot));
+        assert_eq!(
+            target.restore(snapshot),
+            Err(DeadlineError::InvalidSnapshot)
+        );
         assert_eq!(target.status(sentinel_id), Some(DeadlineStatus::Scheduled));
     }
 
