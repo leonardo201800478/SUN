@@ -130,3 +130,21 @@ A implementação registra limites simultâneos como conjunto, preserva identida
 A PR [#1372](https://github.com/leonardo201800478/SUN/pull/1372) foi merged por squash em `8d5546f3215376378f587d7be835b1f710e63e6c`. A fatia adiciona 12 cenários determinísticos compartilhados entre o oráculo Python R2 e o teste de integração Rust. O escopo é somente a interseção R2-A/R2-T04: target, horizonte seguro inclusivo, obrigações causais e endpoints. Não valida lifecycle de deadlines, conversões de clocks, WAIT, IRQ/NMI, transações completas, snapshots, replay, microsteps ou performance.
 
 A validação de resultados também exige rejeitar `Reached(T)` quando um deadline, boundary externo ou limite causal ainda está pendente exatamente em T. Um horizonte seguro inclusivo isolado não impede `Reached(T)` quando todas as obrigações foram resolvidas. A fundação do coordenador continua sem agenda, dispatch, orquestração de participantes ou integração com a máquina SMS; F2 permanece NOT RUN/BLOCKED.
+
+
+## Workspace ativo e isolamento da V1
+
+`SUN-V2/Cargo.toml` é o **único workspace Cargo ativo do repositório**, e `SUN-V2/Cargo.lock` é o único lockfile de compilação ativo. A raiz intencionalmente não contém `Cargo.toml` nem `Cargo.lock`; portanto, comandos Cargo sem `--manifest-path SUN-V2/Cargo.toml` devem falhar em vez de descobrir o workspace legado.
+
+Comandos oficiais executados a partir da raiz:
+
+```powershell
+cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
+cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
+```
+
+Os fontes V1 continuam nos caminhos históricos `native/` e `rust/` e são preservados para consulta. Manifests e lockfiles V1 que poderiam criar workspaces autônomos foram arquivados/desativados; workflows que compilavam V1 foram retirados de `.github/workflows/` e preservados em `legacy/v1/workflows/`. Nenhum pacote local resolvido pelo workspace V2 pode apontar para fora de `SUN-V2/`.
+
+O índice de arquivos, scripts, workflows e regras de consulta da V1 está em [legacy/v1/README.md](../legacy/v1/README.md). O diretório `docs/` da raiz é documentação histórica V1; documentação normativa ativa fica neste diretório.
