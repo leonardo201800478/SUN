@@ -25,7 +25,8 @@ Os diretórios `native/` e `rust/` contêm marcadores README explicando seu esta
 
 ## Artefatos arquivados aqui
 
-- `build-system/`: manifests e lockfiles antigos, preservados com extensão `.legacy` para que Cargo não os reconheça como manifests ativos.
+- `build-system/`: manifests/lockfiles raiz e o workspace CPAL independente, preservados com extensão `.legacy`.
+- `manifests/`: todos os manifests Cargo que pertenciam aos crates em `native/` e `rust/`, preservados como `Cargo.toml.legacy`; os diretórios de código não contêm mais manifests ativos.
 - `workflows/`: workflows GitHub Actions que compilavam ou testavam V1; removidos de `.github/workflows/`.
 - `scripts/`: scripts de benchmark/build V1 retirados da área de execução ativa.
 
