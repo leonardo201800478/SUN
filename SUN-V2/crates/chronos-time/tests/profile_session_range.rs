@@ -93,7 +93,9 @@ fn assert_domain_covers_session(
         .edge_time_after(1)
         .unwrap_or_else(|error| panic!("{profile_name}/{domain_name}: next edge: {error:?}"));
     assert!(
-        next_edge > MachineTime::from_ticks(session_ticks).into(),
+        next_edge.whole_ticks().ticks() >= session_ticks
+            && (next_edge.whole_ticks().ticks() > session_ticks
+                || next_edge.fractional_numerator() > 0),
         "{profile_name}/{domain_name}: next edge is not after the session endpoint"
     );
 }
