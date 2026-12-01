@@ -1,0 +1,88 @@
+# Z80-INT-001 — plano de integração Z80/CHRONOS/adapter
+
+**Status:** IN PROGRESS — interface proposal; no production code changed by this document.  
+**Baseline:** `main` SHA `7910c9c93dbae965f3a8b37fb28e4ef2a30eefca`.  
+**Branch:** `feat/sun-v2-z80-chronos-bridge`.  
+**Escopo:** primeira integração operacional da fatia existente M1/NOP, LD A,n e LD (HL),A.  
+**Gate F2:** permanece NOT RUN / BLOCKED.
+
+## 1. Evidência inspecionada
+
+- `sun-chronos-coordinator` fornece `plan_advance` e `validate_outcome`: seleção do menor limite e validação de resultados. Não possui agenda, dispatch, lifecycle de deadlines ou orquestração de dispositivos.
+- `sun-chronos-time::ClockDomain` fornece preview/commit exato, preservação de fase e `edge_time_after`, cujo resultado é `RationalInstant`.
+- `sun-z80-core` expõe `next_action` e conclusões retomáveis de T-state. A CPU não possui relógio comum nem API de avanço temporal. O escopo executável atual é M1/NOP, LD A,n e LD (HL),A.
+- `sun-bus-core` mantém identidade owner/ID/generation, WAIT tipado, amostras e commits.
+- `sun-z80-bus-adapter` adapta ações Z80 ao ledger, mas não implementa mapa SMS, memória, dispositivos, clock ou coordenação CHRONOS.
+- A API Z80 documenta que erro de protocolo após concessão não autoriza replay do intervalo temporal já consumido.
+
+## 2. Fronteira de dependências proposta
+
+Adicionar uma crate de composição, candidata a nome `sun-z80-chronos-bridge`, dependente de:
+
+- `sun-chronos-time`
+- `sun-chronos-coordinator`
+- `sun-z80-core`
+- `sun-bus-core`
+- `sun-z80-bus-adapter`
+
+A dependência é unidirecional: o coordenador CHRONOS não depende de Z80; CPU e adapter não ganham relógio, agenda ou scheduler próprios. A crate nova compõe os componentes existentes e não implementa mapa/decode SMS.
+
+A interface deve permanecer pequena e coarse-grained no nível da máquina. Internamente, a integração pode consumir uma concessão por T-state porque a microsequência Z80 atual expõe essa fronteira e os marcos M1/read/write dependem dela; isso não estabelece política global de evento por T-state para outros dispositivos.
+
+## 3. Regras para concessões
+
+1. Consultar a próxima ação Z80 sem mutação.
+2. Determinar o próximo edge local por conversão exata do `ClockDomain`.
+3. Solicitar ao coordenador um plano limitado por alvo, safe horizon e obrigações aplicáveis.
+4. Nunca avançar além do limite escolhido.
+5. Fazer preview e commit do domínio de clock; um preview obsoleto não pode ser reaplicado.
+6. Só após alcançar a fronteira, registrar WAIT/sample/commit no adapter e entregar os tokens à CPU.
+7. Preservar a mesma chave owner/ID/generation durante toda a transação.
+8. Encerrar o ledger somente depois que a CPU consumir o token correspondente.
+9. Se uma falha ocorrer depois do commit temporal, não repetir a concessão. O estado deve entrar em falha explícita ou permanecer numa fronteira de commit recuperável sem avançar novamente, conforme o contrato da operação.
+10. Retry de efeito de escrita só é permitido se a closure for atômica em caso de erro e o ledger ainda não tiver registrado o commit.
+
+## 4. Resolução temporal e limite de representação
+
+`ClockDomain::edge_time_after` retorna um `RationalInstant`, enquanto o coordenador atual recebe `MachineTime` inteiro. A integração não pode arredondar ou truncar uma borda fracionária para encaixá-la no coordenador.
+
+A implementação inicial deve:
+- aceitar apenas edges representáveis exatamente na linha `MachineTime` usada pelo fixture/perfil;
+- retornar erro explícito e sem mutação quando o edge tiver parte fracionária não nula;
+- testar uma razão sintética que produza edges inteiros (por exemplo, um T-state por três ticks comuns);
+- não declarar que essa razão é o clock físico/configuração definitiva do SMS.
+
+A unidade comum e a codificação numérica final permanecem sujeitas ao ADR-0005, provas de perfil e validação da composição. Nenhum valor de fase física será inferido.
+
+## 5. WAIT e barramento
+
+- WAIT de fixture e WAIT externo permanecem identificados separadamente.
+- WAIT automático/TW não será inventado nem introduzido para os opcodes atuais.
+- WAIT externo pode ser exercitado como entrada tipada sintética; isso não prova que o cartridge port SMS esteja fisicamente conectado a WAIT.
+- A leitura fornece valor ao ledger somente na fronteira declarada.
+- A escrita aplica efeito por `commit_write` na fronteira WR declarada; o mesmo efeito não pode ser aplicado duas vezes.
+- Não adicionar mapa, RAM, ROM, cartridge, I/O ou VDP nesta tarefa.
+
+## 6. Testes discriminantes previstos
+
+1. Progressão M1/NOP sob concessões CHRONOS, sem avanço independente da CPU.
+2. LD A,n: sample de memória no marco declarado e retomada correta.
+3. LD (HL),A: commit exactly-once na desativação de WR.
+4. WAIT T2/Tw com source e boundary tipados; suspensão e retomada.
+5. Safe horizon antes do próximo edge: nenhum T-state consumido e nenhum avanço além do limite.
+6. Endpoint com obrigação pendente: `StoppedAt(T)`, nunca `Reached(T)`; após resolução, replanejamento pode confirmar conclusão.
+7. Retry idempotente, token de grant obsoleto e owner/ID/generation incompatível.
+8. Edge racional não integral: rejeição explícita, sem arredondamento nem mutação.
+9. Erro após concessão: máquina não repete o intervalo já consumido.
+
+Snapshot composto, agenda de deadlines, IRQ/NMI, I/O, memória/cartucho SMS, VDP e PSG ficam fora do escopo e não serão declarados concluídos.
+
+## 7. Sequência de execução
+
+- **INT-001A — interface e invariantes:** fechar a interface mínima de concessão/consumo e o tratamento de erro após avanço temporal.
+- **INT-001B — fatia M1/NOP:** conectar a primeira ação e validar limites/monotonicidade.
+- **INT-001C — leitura/escrita:** integrar os tokens de sample e commit do adapter.
+- **INT-001D — WAIT e retry:** cobrir suspensão/retomada e idempotência.
+- **INT-001E — revisão e validação:** fmt, Clippy, testes do workspace, diff integral e CI vinculada ao SHA.
+
+Cada etapa deve ser pequena e manter os estados PASS limitados à evidência executada. Se a inspeção revelar insuficiência normativa, interromper e registrar BLOCKED em vez de inventar semântica.
