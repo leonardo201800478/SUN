@@ -966,53 +966,49 @@ class R2BCancellationRaceTests(unittest.TestCase):
 
 
 class R2BReplacementTests(unittest.TestCase):
-    def test_replacement_validates_new_descriptor_before_temporal_admission(self):
-        initial = publish(DeadlineBook(), machine(), at=10).book
+    def setUp(self):
+        self.initial = publish(DeadlineBook(), machine(), at=10).book
+
+    def test_replacement_validates_descriptor_before_temporal_admission(self):
         invalid_descriptors = (
             {"new_generation": -1, "new_effect_id": "valid-effect"},
             {"new_generation": 2, "new_effect_id": ""},
             {"new_generation": True, "new_effect_id": "valid-effect"},
-            {"new_generation": 2, "new_effect_id": "valid-effect", "microstep": 1},
+            {"new_generation": 2, "new_effect_id": "valid-effect",
+             "new_microstep_level": True},
         )
         for descriptor in invalid_descriptors:
             with self.subTest(descriptor=descriptor):
                 result = replace_deadline(
-                    initial, machine(progress=5), owner="cpu", identity="evt",
+                    self.initial, machine(progress=2), owner="cpu", identity="evt",
                     generation=1, cancel_at=Fraction(4),
                     new_generation=descriptor["new_generation"],
                     new_at_common=Fraction(15),
                     new_effect_id=descriptor["new_effect_id"],
-                    microstep=descriptor.get("microstep", False),
+                    new_microstep_level=descriptor.get("new_microstep_level", 0),
                 )
                 self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
-                self.assertEqual(result.book, initial)
-                self.assertEqual(
-                    result.book.deadlines[0].status, DeadlineStatus.SCHEDULED
-                )
+                self.assertEqual(result.book, self.initial)
+                self.assertEqual(result.book.deadlines[0].status, DeadlineStatus.SCHEDULED)
 
     def test_replacement_rejects_new_generation_not_after_cancel_time(self):
-        initial = publish(DeadlineBook(), machine(), at=10).book
         for new_at, expected in (
             (Fraction(3), DeadlineCode.LATE_INPUT),
             (Fraction(4), DeadlineCode.INDETERMINATE),
         ):
             with self.subTest(new_at=new_at):
                 result = replace_deadline(
-                    initial, machine(progress=2), owner="cpu", identity="evt",
+                    self.initial, machine(progress=2), owner="cpu", identity="evt",
                     generation=1, cancel_at=Fraction(4), new_generation=2,
                     new_at_common=new_at, new_effect_id="retroactive-replacement",
                 )
                 self.assertEqual(result.code, expected)
-                self.assertEqual(result.book, initial)
-                self.assertEqual(result.book.deadlines[0].status,
-                                 DeadlineStatus.SCHEDULED)
+                self.assertEqual(result.book, self.initial)
 
-    def test_replacement_cancels_old_generation_and_publishes_new_atomically(self):
-        initial = publish(DeadlineBook(), machine(), at=10).book
+    def test_replacement_commits_predecessor_and_successor_in_one_transition(self):
         result = replace_deadline(
-            initial, machine(progress=2), owner="cpu", identity="evt", generation=1,
-            cancel_at=Fraction(4),
-            new_generation=2, new_at_common=Fraction(12),
+            self.initial, machine(progress=2), owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(4), new_generation=2, new_at_common=Fraction(12),
             new_effect_id="replacement-effect",
         )
         self.assertEqual(result.code, DeadlineCode.ACCEPTED)
@@ -1020,17 +1016,88 @@ class R2BReplacementTests(unittest.TestCase):
         new = next(d for d in result.book.deadlines if d.generation == 2)
         self.assertEqual(old.status, DeadlineStatus.CANCELLED)
         self.assertEqual(new.status, DeadlineStatus.SCHEDULED)
+        self.assertEqual(result.book.pending_cancellations, ())
+        self.assertIsNone(result.book.watermark_common)
+
+    def test_replacement_has_strict_admission_and_own_participant_set(self):
+        initial_state = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu",),
+            replacement_participants=("cpu", "vdp"),
+        )
+        initial = publish(DeadlineBook(), initial_state, at=10).book
+        current_state = machine(
+            participants=("cpu", "vdp"),
+            progress_by_domain={"cpu": 0, "vdp": 5},
+            publication_participants=("cpu",),
+            cancellation_participants=("cpu",),
+            replacement_participants=("cpu", "vdp"),
+        )
+        rejected = replace_deadline(
+            initial, current_state, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(4), new_generation=2, new_at_common=Fraction(12),
+            new_effect_id="replacement-effect",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(rejected.book, initial)
+
+    def test_replacement_c_equal_d_requires_registered_profile_order(self):
+        publish_state = phase_fixture(progress=0)
+        replacement_state = phase_fixture(progress=2)
+        initial = publish(
+            DeadlineBook(), publish_state, at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=2, phase_evidence="deadline-a",
+        ).book
+        admitted = replace_deadline(
+            initial, replacement_state, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(10), new_generation=2, new_at_common=Fraction(12),
+            new_effect_id="replacement-effect",
+            cancel_phase_relation_id="sms-deadline-order",
+            cancel_phase_order=1, cancel_phase_evidence="cancel-c",
+        )
+        self.assertEqual(admitted.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            next(d for d in admitted.book.deadlines if d.generation == 1).status,
+            DeadlineStatus.CANCELLED,
+        )
+        self.assertEqual(
+            next(d for d in admitted.book.deadlines if d.generation == 2).status,
+            DeadlineStatus.SCHEDULED,
+        )
+
+    def test_replacement_c_equal_d_without_relation_is_indeterminate(self):
+        rejected = replace_deadline(
+            self.initial, machine(progress=2), owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(10), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="replacement-effect",
+            cancel_microstep_level=1,
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.book, self.initial)
+
+    def test_replacement_rejects_invalid_successor_evidence_atomically(self):
+        rejected = replace_deadline(
+            self.initial, phase_fixture(progress=2), owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="replacement-effect",
+            new_phase_relation_id="unknown-relation",
+            new_phase_order=2, new_phase_evidence="deadline-b",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, self.initial)
 
     def test_rejected_replacement_does_not_cancel_original_generation(self):
-        initial = publish(DeadlineBook(), machine(), at=10).book
         result = replace_deadline(
-            initial, machine(progress=20), owner="cpu", identity="evt",
+            self.initial, machine(progress=20), owner="cpu", identity="evt",
             generation=1, cancel_at=Fraction(4), new_generation=2,
             new_at_common=Fraction(15), new_effect_id="invalid-replacement",
         )
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(result.book, initial)
+        self.assertEqual(result.book, self.initial)
         self.assertEqual(result.book.deadlines[0].status, DeadlineStatus.SCHEDULED)
+
 
 
 class R2BCausalTieTests(unittest.TestCase):
