@@ -293,6 +293,11 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
 trait WidthWord: Copy + Ord {
     fn from_u128(value: u128) -> Option<Self>;
     fn to_u128(self) -> u128;
+    fn checked_add(self, rhs: Self) -> Option<Self>;
+    fn checked_sub(self, rhs: Self) -> Option<Self>;
+    fn checked_mul(self, rhs: Self) -> Option<Self>;
+    fn div(self, rhs: Self) -> Self;
+    fn rem(self, rhs: Self) -> Self;
 }
 
 impl WidthWord for u64 {
@@ -302,6 +307,26 @@ impl WidthWord for u64 {
 
     fn to_u128(self) -> u128 {
         u128::from(self)
+    }
+
+    fn checked_add(self, rhs: Self) -> Option<Self> {
+        u64::checked_add(self, rhs)
+    }
+
+    fn checked_sub(self, rhs: Self) -> Option<Self> {
+        u64::checked_sub(self, rhs)
+    }
+
+    fn checked_mul(self, rhs: Self) -> Option<Self> {
+        u64::checked_mul(self, rhs)
+    }
+
+    fn div(self, rhs: Self) -> Self {
+        self / rhs
+    }
+
+    fn rem(self, rhs: Self) -> Self {
+        self % rhs
     }
 }
 
@@ -313,13 +338,33 @@ impl WidthWord for u128 {
     fn to_u128(self) -> u128 {
         self
     }
+
+    fn checked_add(self, rhs: Self) -> Option<Self> {
+        u128::checked_add(self, rhs)
+    }
+
+    fn checked_sub(self, rhs: Self) -> Option<Self> {
+        u128::checked_sub(self, rhs)
+    }
+
+    fn checked_mul(self, rhs: Self) -> Option<Self> {
+        u128::checked_mul(self, rhs)
+    }
+
+    fn div(self, rhs: Self) -> Self {
+        self / rhs
+    }
+
+    fn rem(self, rhs: Self) -> Self {
+        self % rhs
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct WidthSnapshot<W> {
     now: W,
     total_cycles: W,
-    phase: u64,
+    phase: W,
     numerator: u64,
     denominator: u64,
 }
@@ -330,8 +375,8 @@ struct WidthDomain<W> {
 }
 
 impl<W: WidthWord> WidthDomain<W> {
-    fn new(ratio: ClockRatio, now: W, phase: u64) -> Option<Self> {
-        if phase >= ratio.denominator() {
+    fn new(ratio: ClockRatio, now: W, phase: W) -> Option<Self> {
+        if phase.to_u128() >= u128::from(ratio.denominator()) {
             return None;
         }
         Some(Self {
@@ -354,23 +399,20 @@ impl<W: WidthWord> WidthDomain<W> {
     }
 
     fn preview_advance_to(&self, target: W) -> Option<WidthSnapshot<W>> {
-        let elapsed = target.to_u128().checked_sub(self.state.now.to_u128())?;
-        let numerator = u128::from(self.state.numerator);
-        let denominator = u128::from(self.state.denominator);
-        let whole = (elapsed / denominator).checked_mul(numerator)?;
-        let tail = (elapsed % denominator)
+        let numerator = W::from_u128(u128::from(self.state.numerator))?;
+        let denominator = W::from_u128(u128::from(self.state.denominator))?;
+        let elapsed = target.checked_sub(self.state.now)?;
+        let whole = elapsed.div(denominator).checked_mul(numerator)?;
+        let tail = elapsed
+            .rem(denominator)
             .checked_mul(numerator)?
-            .checked_add(u128::from(self.state.phase))?;
-        let delta_cycles = whole.checked_add(tail / denominator)?;
-        let total_cycles = self
-            .state
-            .total_cycles
-            .to_u128()
-            .checked_add(delta_cycles)?;
+            .checked_add(self.state.phase)?;
+        let delta_cycles = whole.checked_add(tail.div(denominator))?;
+        let total_cycles = self.state.total_cycles.checked_add(delta_cycles)?;
         Some(WidthSnapshot {
             now: target,
-            total_cycles: W::from_u128(total_cycles)?,
-            phase: u64::try_from(tail % denominator).ok()?,
+            total_cycles,
+            phase: tail.rem(denominator),
             ..self.state
         })
     }
@@ -383,34 +425,32 @@ impl<W: WidthWord> WidthDomain<W> {
     }
 
     fn edge_time_after(&self, index: W) -> Option<WidthRationalInstant<W>> {
-        let index = index.to_u128();
-        let numerator = u128::from(self.state.numerator);
-        let denominator = u128::from(self.state.denominator);
-        let quotient = index / numerator;
-        let remainder = index % numerator;
+        let numerator = W::from_u128(u128::from(self.state.numerator))?;
+        let denominator = W::from_u128(u128::from(self.state.denominator))?;
+        let quotient = index.div(numerator);
+        let remainder = index.rem(numerator);
         let scaled_remainder = remainder.checked_mul(denominator)?;
         let base = quotient
             .checked_mul(denominator)?
-            .checked_add(scaled_remainder / numerator)?;
-        let edge_remainder = scaled_remainder % numerator;
-        let phase = u128::from(self.state.phase);
-        let phase_quotient = phase / numerator;
-        let phase_remainder = phase % numerator;
+            .checked_add(scaled_remainder.div(numerator))?;
+        let edge_remainder = scaled_remainder.rem(numerator);
+        let phase_quotient = self.state.phase.div(numerator);
+        let phase_remainder = self.state.phase.rem(numerator);
         let mut whole_offset = base.checked_sub(phase_quotient)?;
         let fractional_numerator = if edge_remainder >= phase_remainder {
-            edge_remainder - phase_remainder
+            edge_remainder.checked_sub(phase_remainder)?
         } else {
-            whole_offset = whole_offset.checked_sub(1)?;
+            whole_offset = whole_offset.checked_sub(W::from_u128(1)?)?;
             numerator
                 .checked_add(edge_remainder)?
                 .checked_sub(phase_remainder)?
         };
-        let whole = self.state.now.to_u128().checked_add(whole_offset)?;
-        let fractional_numerator = u64::try_from(fractional_numerator).ok()?;
+        let whole = self.state.now.checked_add(whole_offset)?;
+        let fractional_numerator = u64::try_from(fractional_numerator.to_u128()).ok()?;
         let fractional_denominator = self.state.numerator;
         let divisor = gcd_u64(fractional_numerator, fractional_denominator);
         Some(WidthRationalInstant {
-            whole: W::from_u128(whole)?,
+            whole,
             numerator: fractional_numerator / divisor,
             denominator: fractional_denominator / divisor,
         })
