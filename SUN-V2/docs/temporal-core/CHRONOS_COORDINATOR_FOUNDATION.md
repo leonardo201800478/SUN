@@ -38,8 +38,8 @@ These exclusions are intentional. This crate does not claim to complete CHRONOS 
 The crate now contains an agenda-independent `DeadlineBook` lifecycle ledger:
 
 - Owner/ID/generation identity and monotonic generation admission.
-- Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
-- Atomic predecessor cancellation + successor publication.
+- Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Superseded`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
+- Atomic predecessor supersession + successor publication.
 - Cancellation admission and closed-watermark proof tokens are opaque and can only be minted inside the coordinator crate. The future admission layer owns A(E) and watermark validation.
 - `claim_at` receives an exact timestamp and opaque `ClaimPermit` from its caller; it does not choose the next event or scan/select an agenda timestamp.
 - Commutative simultaneous deadlines are claimed as one identity set. A non-commutative tie without a causal basis remains indeterminate; canonical identity ordering is serialization only.
