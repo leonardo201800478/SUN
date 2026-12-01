@@ -220,8 +220,9 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
             let domain = ClockDomain::new(ratio, start_time);
             for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
                 let target = MachineTime::from_ticks(start + index);
-                black_box(domain.preview_advance_to(target).unwrap());
-                digest = digest.rotate_left(3) ^ index as u64;
+                let preview = black_box(domain.preview_advance_to(target).unwrap());
+                let next = preview.snapshot();
+                digest = digest.rotate_left(3) ^ next.total_cycles as u64 ^ next.phase as u64;
             }
         }
         TimeOperation::FutureEdge => {
