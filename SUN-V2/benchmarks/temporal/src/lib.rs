@@ -900,8 +900,10 @@ fn mix_rational_deadline(mut state: u64, event: &RationalDeadline) -> u64 {
 }
 
 fn rational_edge(domain: &ClockDomain, index: u128) -> RationalInstant {
+    // Workload indices are one-based: with non-zero phase, edge zero may
+    // denote an edge before the current coordinate rather than a future edge.
     domain
-        .edge_time_after(index)
+        .edge_time_after(index.max(1))
         .expect("bounded rational workload edge must be representable")
 }
 
