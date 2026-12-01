@@ -10,7 +10,10 @@ from enum import Enum
 from fractions import Fraction
 from typing import Iterable
 
-from chronos_reference import ClockDomain, Obligation, ReferenceState
+from chronos_reference import (
+    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, ReferenceState,
+    _validate_state as _validate_chronos_state,
+)
 
 
 class DeadlineStatus(str, Enum):
@@ -46,6 +49,7 @@ class Deadline:
     phase_evidence: str | None = None
     microstep: int = 0
     status: DeadlineStatus = DeadlineStatus.SCHEDULED
+    phase_relation_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,7 @@ class Cancellation:
     microstep_level: int | None = None
     phase_order: int | None = None
     phase_evidence: str | None = None
+    phase_relation_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,21 +103,111 @@ def _find(book: DeadlineBook, identity: str, generation: int) -> Deadline | None
     )
 
 
-def _cancellation_precedes_deadline(
-    request: Cancellation, deadline: Deadline
-) -> bool | None:
-    """Return explicit same-instant order; None means causal order is UNKNOWN."""
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+def _phase_binding_error(
+    state: ReferenceState,
+    *,
+    relation_id: str | None,
+    phase_order: int | None,
+    evidence_id: str | None,
+    scope: str,
+) -> tuple[DeadlineCode, str] | None:
+    """Validate one phase observation against the profile-owned registry."""
+    if relation_id is None and phase_order is None and evidence_id is None:
+        return None
     if (
-        request.phase_order is not None
-        and deadline.phase_order is not None
-        and request.phase_evidence == deadline.phase_evidence
-        and request.phase_order != deadline.phase_order
+        not isinstance(relation_id, str) or not relation_id.strip()
+        or not isinstance(phase_order, int) or isinstance(phase_order, bool)
+        or not isinstance(evidence_id, str) or not evidence_id.strip()
     ):
-        return request.phase_order < deadline.phase_order
+        return DeadlineCode.INVALID_INPUT, "phase relation, order and evidence must be supplied together"
+    relation = next(
+        (item for item in state.phase_relations if item.relation_id == relation_id),
+        None,
+    )
+    if relation is None:
+        return DeadlineCode.INVALID_INPUT, "phase relation is not registered by the profile"
+    if (
+        relation.profile != state.profile
+        or relation.profile_revision != state.profile_revision
+        or scope not in relation.scopes
+        or phase_order not in relation.phases
+    ):
+        return DeadlineCode.INVALID_INPUT, "phase relation revision, scope or value is incompatible"
+    binding = next(
+        (item for item in state.phase_evidence_bindings
+         if item.evidence_id == evidence_id),
+        None,
+    )
+    if binding is None:
+        return DeadlineCode.INVALID_INPUT, "phase evidence is not registered"
+    if (
+        binding.relation_id != relation_id
+        or binding.profile != state.profile
+        or binding.profile_revision != state.profile_revision
+        or scope not in binding.scopes
+    ):
+        return DeadlineCode.INVALID_INPUT, "phase evidence binding is incompatible with the relation"
     return None
+
+
+def _compare_phase(
+    state: ReferenceState,
+    *,
+    left_relation_id: str | None,
+    left_order: int | None,
+    left_evidence: str | None,
+    right_relation_id: str | None,
+    right_order: int | None,
+    right_evidence: str | None,
+    scope: str,
+) -> tuple[bool | None, DeadlineCode | None, str]:
+    """Compare two observations only through one registered profile relation."""
+    left_error = _phase_binding_error(
+        state, relation_id=left_relation_id, phase_order=left_order,
+        evidence_id=left_evidence, scope=scope,
+    )
+    if left_error is not None:
+        return None, left_error[0], left_error[1]
+    right_error = _phase_binding_error(
+        state, relation_id=right_relation_id, phase_order=right_order,
+        evidence_id=right_evidence, scope=scope,
+    )
+    if right_error is not None:
+        return None, right_error[0], right_error[1]
+    if (
+        left_relation_id is None or right_relation_id is None
+        or left_order is None or right_order is None
+    ):
+        return None, DeadlineCode.INDETERMINATE, "phase relation is absent for a required non-commutative pair"
+    if left_relation_id != right_relation_id:
+        return None, DeadlineCode.INDETERMINATE, "phase observations use incompatible profile relations"
+    relation = next(
+        item for item in state.phase_relations
+        if item.relation_id == left_relation_id
+    )
+    if (left_order, right_order) in relation.precedes:
+        return True, None, "profile-owned strict phase order"
+    if (right_order, left_order) in relation.precedes:
+        return False, None, "profile-owned strict phase order"
+    return None, DeadlineCode.INDETERMINATE, "profile relation does not order this phase pair"
+
+
+def _cancellation_precedes_deadline(
+    request: Cancellation, deadline: Deadline, state: ReferenceState | None
+) -> tuple[bool | None, DeadlineCode | None, str]:
+    """Return profile-owned same-instant order; numeric microsteps alone do not prove it."""
+    if state is None:
+        return None, DeadlineCode.INDETERMINATE, "profile relation is required for C=D arbitration"
+    return _compare_phase(
+        state,
+        left_relation_id=request.phase_relation_id,
+        left_order=request.phase_order,
+        left_evidence=request.phase_evidence,
+        right_relation_id=deadline.phase_relation_id,
+        right_order=deadline.phase_order,
+        right_evidence=deadline.phase_evidence,
+        scope="deadline_cancel_claim",
+    )
 
 
 
