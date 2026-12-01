@@ -24,7 +24,7 @@
 | CHRONOS coordinator | `PASS` na fundação/cross-check delimitado | Sem agenda, dispatch, lifecycle de deadlines ou orquestração de participantes |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva transacional | Sem mapa/decode SMS, dispositivos ou integração operacional completa |
-| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` na PR #1377; CI #46576652342 PASS Linux/Windows; limites de agenda/fronteiras e F2 permanecem |
+| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` na PR #1377; CI #46577009881 PASS Linux/Windows no HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; limites de agenda/fronteiras e F2 permanecem |
 | Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
 | VDP SMS1 / PSG SN76489 | `NOT STARTED` na máquina V2 integrada | Não confundir com subsistemas V1 |
@@ -52,7 +52,7 @@ Os estados são deliberadamente estritos:
 | `COORD-001` | Fundação do coordenador | `PASS` delimitado | PRs #1371–#1373; cross-check R2 limitado, sem agenda/dispatch |
 | `Z80-001` | Fatia mínima de CPU + M1 | `PASS` delimitado | PR #1368; NOP, LD A,n, LD (HL),A e testes de integração |
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
-| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; bridge e testes implementados; CI #46577009881 SUCCESS no HEAD atual |
+| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; bridge e testes implementados; CI #46577009881 SUCCESS |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -99,7 +99,7 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 
 **Objetivo:** conectar o coordenador CHRONOS existente às obrigações do Z80 e ao ciclo de vida do `sun-z80-bus-adapter`, sem criar um segundo relógio e sem ampliar desnecessariamente a semântica de opcodes nesta etapa.
 
-**Progresso:** INT-001A e uma primeira fatia INT-001B/001C/001D foram codificadas na PR #1377. A bridge concede um T-state por grant, limita pelo safe horizon, rejeita borda fracionária, mantém um grant pendente, roteia WAIT/sample/commit pelo adapter, valida identidade fora do hot path e não é clonável. Testes cobrem M1/NOP, LD A,n, LD (HL),A exactly-once, WAIT/Tw, identidade, stale grant e safe horizon. CI #46576652342 PASS em Linux/Windows no HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`. Isso valida somente a bridge e o workspace; não conclui Z80-INT-001, F2 ou compatibilidade SMS.
+**Progresso:** INT-001A e uma primeira fatia INT-001B/001C/001D foram codificadas na PR #1377. A bridge concede um T-state por grant, limita pelo safe horizon, rejeita borda fracionária, mantém um grant pendente, roteia WAIT/sample/commit pelo adapter, valida identidade fora do hot path e não é clonável. Testes cobrem M1/NOP, LD A,n, LD (HL),A exactly-once, WAIT/Tw, identidade, stale grant e safe horizon. CI #46577009881 PASS em Linux/Windows no HEAD exato `a2e958a550dc983e29515cd16e00d90ef82f0786`. Isso valida somente a bridge e o workspace; não conclui Z80-INT-001, F2 ou compatibilidade SMS.
 
 ### Escopo incluído
 
@@ -205,6 +205,6 @@ Não fazer / fora de escopo:
 |---|---|---|---|---|
 | 2026-12-01 | `TRACK-001` — criar método de continuidade e registrar baseline | `IN PROGRESS` até merge desta documentação | Branch `docs/sun-v2-work-continuity`; base `7910c9c...` | Revisar/mergear PR documental |
 | 2026-12-01 | `Z80-INT-001A` — reconstrução de interfaces e plano de integração | `IN PROGRESS`; plano documental | Branch `feat/sun-v2-z80-chronos-bridge`; plano `Z80_INT_001_INTEGRATION_PLAN.md` | Implementar composição CHRONOS/Z80 |
-| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; bridge slice CI PASS | PR #1377; HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; run #46576652342 SUCCESS | Revisar diff final e planejar extensão causal/agenda; sem merge até autorização explícita |
+| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; bridge slice CI PASS | PR #1377; HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; run #46577009881 SUCCESS | Revisar diff final e planejar extensão causal/agenda; sem merge até autorização explícita |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
