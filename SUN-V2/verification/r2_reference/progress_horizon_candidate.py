@@ -41,6 +41,14 @@ class Participant:
 
 
 @dataclass(frozen=True)
+class ProgressReport:
+    participant: str
+    identity: str
+    revision: int
+    progress: Fraction
+
+
+@dataclass(frozen=True)
 class Contract:
     input_class: str
     participants: tuple[str, ...]
@@ -74,6 +82,7 @@ class State:
     grants: tuple[Grant, ...] = ()
     watermark: Fraction | None = None
     admission_revision: int = 0
+    progress_reports: tuple[ProgressReport, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -132,12 +141,20 @@ def validate(state: State) -> str | None:
         return "invalid watermark"
     if type(state.admission_revision) is not int or state.admission_revision < 0:
         return "invalid admission revision"
-    if type(state.accepted) is not tuple or type(state.grants) is not tuple:
+    if type(state.accepted) is not tuple or type(state.grants) is not tuple or type(state.progress_reports) is not tuple:
         return "invalid ledgers"
     if len({item.identity for item in state.accepted}) != len(state.accepted):
         return "duplicate accepted input"
     if len({item.identity for item in state.grants}) != len(state.grants):
         return "duplicate grant"
+    if len({r.identity for r in state.progress_reports if isinstance(r, ProgressReport)}) != len(state.progress_reports):
+        return "duplicate progress report"
+    for report in state.progress_reports:
+        if (not isinstance(report, ProgressReport) or report.participant not in names
+                or type(report.identity) is not str or not report.identity
+                or type(report.revision) is not int or report.revision < 1
+                or not _exact(report.progress)):
+            return "invalid progress report"
     for event in state.accepted:
         if (not isinstance(event, Input) or not all(type(v) is str and v for v in
                 (event.identity, event.input_class, event.owner)) or not _exact(event.at)):
@@ -150,6 +167,34 @@ def validate(state: State) -> str | None:
                 or grant.target < grant.start or not isinstance(grant.status, GrantStatus)):
             return "invalid grant"
     return None
+
+
+def report_progress(state: State, participant_id: str, report_id: str,
+                    revision: int, progress: Fraction) -> Result:
+    """Commit a uniquely identified monotonic participant progress report."""
+    invalid = validate(state)
+    p = _participant(state, participant_id)
+    if (invalid or p is None or type(report_id) is not str or not report_id
+            or type(revision) is not int or not _exact(progress)):
+        return Result(Code.INVALID_INPUT, state, invalid or "invalid progress report")
+    prior = next((r for r in state.progress_reports if r.identity == report_id), None)
+    candidate = ProgressReport(participant_id, report_id, revision, progress)
+    if prior is not None:
+        return Result(Code.OK if prior == candidate else Code.INVALID_INPUT, state,
+                      "idempotent report retry" if prior == candidate else "report identity reused")
+    if revision != p.progress_revision + 1 or progress < p.progress:
+        return Result(Code.INVARIANT_VIOLATION, state, "progress revision/time is not monotonic")
+    updated = replace(p, progress=progress, progress_revision=revision,
+                      horizon=None, horizon_revision=None, horizon_generation=None,
+                      report_ids=p.report_ids + (report_id,))
+    grants = tuple(replace(g, status=GrantStatus.FENCED)
+                   if g.participant == participant_id and g.status in
+                   (GrantStatus.ISSUED, GrantStatus.IN_FLIGHT) else g
+                   for g in state.grants)
+    next_state = replace(state,
+        participants=tuple(updated if x.identity == participant_id else x for x in state.participants),
+        grants=grants, progress_reports=state.progress_reports + (candidate,))
+    return Result(Code.OK, next_state)
 
 
 def publish_horizon(state: State, participant_id: str, generation: int,
