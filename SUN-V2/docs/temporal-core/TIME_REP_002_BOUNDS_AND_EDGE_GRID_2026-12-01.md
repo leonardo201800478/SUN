@@ -79,20 +79,30 @@ r_{PAL} = \frac{10{,}640{,}684}{3{,}546{,}893}
 = 3.000001409684476\ldots
 \]
 
-For a positive reduced ratio \\(n/d\\), zero initial phase, and a u128 local-cycle counter, the largest integer common-time coordinate whose converted cycle count is still representable is:
+For a positive reduced ratio \\(n/d\\), initial phase \\(p\\) with \\(0\\le p<d\\), and a u128 local-cycle counter, the largest integer common-time coordinate whose converted cycle count is still representable is:
 
 \[
-H(n,d) = \left\lfloor\frac{(u128::MAX+1)d-1}{n}\right\rfloor
+H(n,d,p) = \left\lfloor\frac{(u128::MAX+1)d-1-p}{n}\right\rfloor
 \]
 
-The expression is evaluated without forming the overflowing product \\((u128::MAX+1)d\\): write \\(u128::MAX=qn+r\\), then compute \\(qd+\lfloor(rd+d-1)/n\rfloor\\) with checked/clamped intermediate arithmetic. For the PAL service candidate:
+The expression is evaluated without forming the overflowing product \\((u128::MAX+1)d\\): write \\(u128::MAX=qn+r\\), then compute \\(qd+\lfloor(rd+d-1-p)/n\rfloor\\) with checked/clamped intermediate arithmetic.
+
+For the PAL service candidate with initial phase zero:
 
 \[
-H_{128,PAL} = 113427402341363411364250564294314787173
+H_{128,PAL,0} = 113427402341363411364250564294314787173
 \]
 
-This is 53,298,949,409,790,207,638,182,941,283,312 common ticks below the 3/1 horizon. Advancing exactly to this bound reaches `u128::MAX` local cycles; the next common tick overflows atomically. The PAL candidate boundary test in `sun-chronos-time` checks advance, snapshot/restore, and failure without mutation.
+With the maximum legal initial phase \\(p=d-1\\), the conservative phase-independent horizon is:
 
+\[
+H_{128,PAL,worst} = \left\lfloor\frac{u128::MAX\cdot d}{n}\right\rfloor
+= 113427402341363411364250564294314787172
+\]
+
+The two bounds differ by one common tick. At the worst-phase bound, the domain has \\(u128::MAX-2\\) local cycles and phase remainder 2,887,011; the next common tick would require three more cycles and must fail atomically. Since cycle conversion is monotonic in the initial phase, this maximum-phase case is the conservative bound for every legal phase. The PAL candidate boundary test checks both phase zero and maximum legal phase, snapshot/restore, and atomic failure.
+
+The zero-phase PAL bound is 53,298,949,409,790,207,638,182,941,282 common ticks below the 3/1 horizon; the worst-phase bound is one tick lower again. This is arithmetic over candidate values, not a measured hardware phase.
 The 3/1 test in `sun-chronos-time` additionally checks that the \\(u128::MAX\\)-th future 3/1 edge maps exactly to \\(H_{128,3:1}\\). This edge-index result is separate from the conversion horizon.
 
 **Conditional candidate-set bound:** if the common coordinate is one Z80 T-state and the currently recorded nominal candidates are the complete supported set, the PAL service-reference ratio is the largest ratio and therefore gives the shortest u128 conversion horizon. This is arithmetic over candidate values, not proof that PAL boards share those exact frequencies or phases. NTSC and the MAME PAL/PAL-M comparison models use 3/1; PAL source discrepancy and PAL-M physical oscillator remain unresolved. Reset phase remains UNKNOWN.
