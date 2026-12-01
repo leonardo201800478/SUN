@@ -19,7 +19,7 @@ Para preservar o histórico e evitar uma movimentação massiva de caminhos que 
 - `native/`: crates de hardware, scheduler, áudio, vídeo, input, observabilidade e host desktop V1.
 - `rust/`: runtimes SMS/SG-1000 V1.
 - `tests/` e `vendor/`: testes/fixtures históricos V1, fora da CI V2. `tools/` contém utilitários históricos e o adaptador de oráculo externo YM2413, que é uma ferramenta de pesquisa isolada (não runtime nem dependência Cargo); consultar licença e proveniência antes de reutilizar.
-- `docs/`: documentação, ADRs, auditorias e evidências históricas V1. A documentação normativa atual está em `SUN-V2/docs/`.
+- `docs/`: documentação, ADRs, auditorias e evidências históricas V1. As versões anteriores do README raiz, índice `docs/README.md` e `rust/README.md` também foram preservadas aqui. A documentação normativa atual está em `SUN-V2/docs/`.
 
 Os diretórios `native/` e `rust/` contêm marcadores README explicando seu estado legado.
 
@@ -27,8 +27,8 @@ Os diretórios `native/` e `rust/` contêm marcadores README explicando seu esta
 
 - `build-system/`: manifests/lockfiles raiz e o workspace CPAL independente, preservados com extensão `.legacy`.
 - `manifests/`: os manifests Cargo dos crates em `native/` e `rust/`, preservados como `Cargo.toml.legacy`; o workspace independente `native/audio_output` foi preservado em `build-system/`. Os diretórios de código não contêm mais manifests ativos.
-- `workflows/`: workflows GitHub Actions que compilavam ou testavam V1; removidos de `.github/workflows/`.
-- `scripts/`: scripts de benchmark/build V1 retirados da área de execução ativa.
+- `workflows/`: workflows GitHub Actions que compilavam ou testavam V1; removidos de `.github/workflows/`. O CI original foi preservado como `ci.yml.legacy`.
+- `scripts/`: scripts de benchmark/build V1 retirados da área de execução ativa, incluindo as versões originais de `compile-fast.ps1` e `project.ps1`.
 
 ## Histórico e evidência
 
