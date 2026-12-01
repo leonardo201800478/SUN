@@ -473,8 +473,7 @@ impl Z80 {
                     (snapshot.registers.r & 0x80) | (snapshot.registers.r.wrapping_add(1) & 0x7F);
                 let expected_refresh = u16::from_be_bytes([snapshot.registers.i, expected_r]);
                 let phase_valid = match state.phase {
-                    M1Phase::T1 | M1Phase::T2 => state.opcode.is_none(),
-                    M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
+                    M1Phase::T1 | M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => state.opcode.is_none(),
                     M1Phase::T4 => state.opcode.is_some(),
                 };
                 let expected_next_transaction_id = state
@@ -506,13 +505,8 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
-                let phase_valid = match state.phase {
-                    MemoryReadPhase::T1 | MemoryReadPhase::T2 => true,
-                    MemoryReadPhase::Wait | MemoryReadPhase::T3 => true,
-                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || state.address != snapshot.registers.pc
-                    || !phase_valid
                     || state.purpose != MemoryReadPurpose::LoadAImmediate
                 {
                     return Err(Z80Error::InvalidSnapshot);
@@ -613,7 +607,7 @@ mod tests {
     };
     use sun_bus_core::{
         BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
-        WaitBoundary, WaitObservation, WaitSource,
+        WaitBoundary, WaitSource,
     };
 
     fn key(id: u64) -> TransactionKey {
