@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `docs/sun-v2-time-boundary-closeout`
-**Baseline consultada:** `main` em `9d15b4494e8e73a27612fd6f69e8ee285e353db9`
+**Branch desta atualização documental:** `bench/sun-v2-temporal-microbench`
+**Baseline consultada:** `main` em `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. Ainda faltam prova do intervalo de sessão/perfis e benchmarks antes de congelar representação/agenda. Tarefa ativa: `TIME-BENCH-001`.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. Ainda faltam limites de sessão e mapeamento de perfis para fechar TIME-REP-002. Próxima tarefa: `TIME-REP-002`.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -54,8 +54,8 @@ Os estados são deliberadamente estritos:
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
 | `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | Bridge parcial publicada pela PR #1377; merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`; ainda faltam obrigações causais/deadlines e integração à máquina SMS |
 | `TIME-REP-001` | Oráculo bounded para conversão exata, chunk invariance, restore e bordas racionais | `PASS` delimitado | PR #1382; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`; domínio pequeno, não prova overflow global nem congela representação |
-| `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 publicada; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS no HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`; nove vetores de fronteira e 261 testes R2; ainda faltam intervalo de sessão/perfis e benchmark |
-| `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `IN PROGRESS` | Medir conversões/edges/snapshot e estruturas de agenda sob workloads determinísticos; não congelar escolha antes de resultados A/B |
+| `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; nove vetores de fronteira e 261 testes R2. O benchmark foi publicado pela PR #1389; ainda faltam intervalo de sessão e mapeamento de perfis |
+| `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `PARTIAL` | PR #1389 HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 e benchmark #46582515139 SUCCESS; três processos por OS, 43/43 digests idênticos Linux/Windows. Resultados em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Sem escolha de agenda; capacidade/OOM não modelados |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -100,38 +100,46 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 
 ---
 
-## 4. Próxima tarefa: TIME-BENCH-001
+## 4. Resultado de TIME-BENCH-001 e próxima tarefa
 
-**Objetivo:** produzir evidência de desempenho em Rust para a aritmética temporal candidata e para estruturas possíveis de agenda, antes de congelar tipos ou estrutura de dados. A tarefa TIME-REP-002 permanece IN PROGRESS: os vetores de fronteira passaram, mas intervalo de sessão, mapeamento de perfis e benchmark ainda não foram fechados.
+**Estado:** `PARTIAL` — harness e comparação de candidatos executados e reproduzidos em Linux/Windows; sem decisão arquitetural. `TIME-REP-002` permanece `IN PROGRESS` porque ainda faltam limites máximos de sessão e razões de clock fundamentadas por perfil.
 
-### Evidência já publicada
+### Evidência publicada
 
 - PR #1382: oráculo bounded para conversão, chunk invariance, snapshot/restore e bordas racionais; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`.
-- PR #1387: nove vetores de fronteira gerados pelo R2 Fraction model, incluindo u128::MAX, overflow, razão u64 máxima e bordas fracionárias próximas de MachineTime::MAX; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`.
-- CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 testes R2 em Linux e Windows, mutation PASS; Rust fmt, Clippy, testes e release build em Linux/Windows PASS; tooling e isolamento V1 PASS.
-- R3 e workflow lint ficaram SKIPPED e não são contabilizados como PASS.
+- PR #1387: nove vetores de fronteira gerados pelo R2 Fraction model; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; 261/261 testes R2 Linux/Windows e mutation PASS.
+- PR #1389: harness descartável em `SUN-V2/benchmarks/temporal`; HEAD medido `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; Rust/Cargo 1.99.1; três aquecimentos e 101 amostras por processo; três processos independentes por OS.
+- CPU reportada nos runners Linux/Windows: AMD EPYC 9V45 96-Core Processor.
+- CI principal #46582515168 SUCCESS: fmt, Clippy, testes e release Linux/Windows; PowerShell, workflow validation, docs hygiene e isolamento V1 PASS. Jobs R2/R3 condicionais ficaram SKIPPED.
+- Benchmark #46582515139 SUCCESS em Linux/Windows. Artifacts SHA-256 e análise completa estão em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`.
+- Os 43 digests foram estáveis nos três processos e idênticos entre Linux/Windows. Isso prova somente a equivalência observável dos workloads testados.
 
-### Plano do benchmark
+### Resultados e interpretação
 
-1. Criar harness Rust reprodutível sem dependência nova, executado em release e vinculado a SHA, toolchain, SO e ambiente.
-2. Medir preview/advance, conversão exata, edge_time_after, comparação RationalInstant e snapshot/restore para razões integrais, fracionárias e limites u64; usar coordenadas comuns e próximas de u128::MAX.
-3. Coletar p50/p95/p99, throughput, custo por operação, alocações e memória; não usar benchmark headless como evidência de frame pacing.
-4. Comparar candidatos de agenda com semântica idêntica: vetor ordenado, heap com cancelamento por geração e BTreeMap; workloads esparsos/densos, simultaneidade, cancelamento/substituição, despacho e snapshot.
-5. Manter identidade/generation, cancelamento, ordem parcial e eventos simultâneos idênticos entre candidatos. Nenhum candidato pode descartar evento obsoleto silenciosamente.
-6. Executar Linux e Windows com workload/seed/configuração fixos; registrar runner, CPU, rustc, SHA, p50/p95/p99 e pior caso.
-7. Não selecionar nem congelar representação/agenda só com microbench; confrontar limites de sessão e requisitos de máquina.
+- Não há vencedor universal: BinaryHeap favorece burst/replacement; BTreeMap favorece dense ties; SortedVec favorece snapshot-heavy e near-u128-limit, além de sparse no Windows.
+- SortedVec apresentou menor volume de alocações e menor pico de bytes vivos em todos os workloads medidos.
+- BinaryHeap retém entradas obsoletas sob cancelamento lazy; pico de 316 no workload replacement-heavy.
+- O custo de `edge_time_after` para a razão sintética `u64::MAX/(u64::MAX-1)` foi um outlier consistente (p50 mediano 41.68 ns Linux, 45.90 ns Windows). Causa interna `UNKNOWN`; não otimizar sem profiling e benchmark A/B.
+- Operações temporais medidas não fizeram alocações.
+- Nenhuma estrutura foi escolhida ou promovida a produção.
 
-### Critérios de saída
+### Lacunas que mantêm TIME-BENCH-001 em PARTIAL
 
-- benchmark reproduzível e comparável entre candidatos;
-- custo de conversão/edge/snapshot quantificado nos perfis e limites aplicáveis;
-- estruturas de agenda comparadas sob os mesmos eventos e semântica;
-- overflow e capacidade explícitos, sem wrap, saturação ou descarte silencioso;
-- decisão documentada em ADR somente depois de evidência e revisão adversarial.
+1. Não foi definido limite lógico máximo da agenda nem política de capacidade/OOM.
+2. Não foi modelada falha de alocação, reserva antecipada, limite de crescimento ou política de compactação de entradas obsoletas.
+3. A estimativa de nós BTreeMap é aproximada; não equivale a medição exata de memória interna.
+4. Workloads são sintéticos e não representam distribuição medida de eventos de jogos SMS.
+5. Microbench não demonstra frame pacing, 60 FPS, input-to-photon ou compatibilidade de ROM.
 
-### Próxima integração após TIME-BENCH-001
+### Próxima tarefa: TIME-REP-002
 
-Fechar TIME-REP-002 com limites de sessão e razões de perfil fundamentadas. Em seguida, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e primeira fatia vertical SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
+1. Fundamentar clocks/razões por perfil SMS com fontes primárias; emuladores servem apenas para comparação, não como prova isolada.
+2. Definir horizonte máximo de sessão e provar que a representação exata cobre o intervalo sem wrap, saturação ou perda de fase.
+3. Validar conversão, bordas, snapshot/restore e overflow nos limites derivados do perfil e da sessão.
+4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
+5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
+
+Depois de fechar TIME-REP-002, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e integração incremental à máquina SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
 
 ---
 
@@ -208,6 +216,7 @@ Não fazer / fora de escopo:
 | 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; bridge parcial publicada | PR #1377; HEAD `8d731114812ad2aef27920e2b1ce7da41b504a03`; merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`; CI #46577212418 SUCCESS | Completar fronteiras causais/deadlines e integração SMS |
 
 | 2026-12-01 | `TIME-REP-001` — oráculo bounded para aritmética exata | `PASS` delimitado; sem congelar representação | PR #1382; HEAD `cacae00298dfc0614362e86147b32b82298215d7`; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS | Executar `TIME-REP-002`: limites, overflow, R2 diferencial e perfis |
-| 2026-12-01 | `TIME-REP-002` — nove vetores de fronteira R2 e verificação u128/u64 | `IN PROGRESS`; evidência de limites publicada, sem fechar perfil/sessão/benchmark | PR #1387; HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; R2 261/261 Linux/Windows, mutation PASS | Executar TIME-BENCH-001; não congelar representação/agenda |
+| 2026-12-01 | `TIME-REP-002` — nove vetores de fronteira R2 e verificação u128/u64 | `IN PROGRESS`; evidência de limites publicada, sem fechar perfil/sessão | PR #1387; HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`; merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; R2 261/261 Linux/Windows, mutation PASS | Definir limites de sessão e razões por perfil |
+| 2026-12-01 | `TIME-BENCH-001` — benchmark Rust de aritmética temporal e agendas | `PARTIAL`; três processos Linux/Windows, 43/43 digests idênticos; sem decisão arquitetural; capacidade/OOM não modelados | PR #1389; HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 SUCCESS; benchmark #46582515139 SUCCESS; relatório `TIME_BENCH_001_RESULTS_2026-12-01.md` | Fechar TIME-REP-002; definir política de capacidade/OOM antes de congelar tipos ou agenda |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.

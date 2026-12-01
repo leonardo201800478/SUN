@@ -1,0 +1,43 @@
+# SUN V2 temporal benchmarks
+
+This package is a disposable benchmark/prototype target. It is not a production
+scheduler and it does not select a deadline data structure.
+
+## What is measured
+
+- Exact clock-domain operations: advance, preview, future rational edge,
+  snapshot/restore, and rational-instant comparison.
+- Three agenda candidates with identical owner/identity/generation semantics:
+  sorted vector, binary heap with lazy stale-generation removal, and BTreeMap
+  with an identity index.
+- Sparse, dense/tied, simultaneous-burst, replacement-heavy, snapshot-heavy,
+  and near-u128-limit event workloads.
+
+Same-time events are returned as a single bucket. Canonical identity ordering
+inside a bucket exists only for deterministic comparison; it is not physical
+precedence. The benchmark does not emulate SMS clocks or infer hardware phases.
+
+## Metrics and limitations
+
+The executable reports p50/p95/p99 nanoseconds per operation, operation count per
+sample, allocation count/bytes per run and peak live bytes measured by a
+benchmark-only global allocator, plus an estimated container-storage high-water
+mark. Each case performs three unmeasured warm-up runs and verifies that
+measured samples retain the same result digest. The p99 value is a nearest-rank
+estimate from 101 samples and is indicative, not a high-confidence tail bound.
+The BTreeMap storage estimate is approximate because the standard library does not expose
+node capacities. Workloads and PRNG seeds are fixed. The CI workflow executes three independent
+process runs per platform; each process takes 101 samples per case. Compare the
+median of run-level percentiles and retain the range, not only a single run.
+
+Results are host- and toolchain-specific. Compare Linux and Windows runs only
+with the same commit, pinned Rust toolchain, workload parameters, and runner
+class. Microbenchmarks do not establish 60 FPS, frame pacing, input-to-photon,
+or emulator compatibility. No representation or agenda choice is frozen by
+these results.
+
+Run from the repository root:
+
+```powershell
+cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench
+```
