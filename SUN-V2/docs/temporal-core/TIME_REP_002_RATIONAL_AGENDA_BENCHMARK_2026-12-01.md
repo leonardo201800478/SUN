@@ -2,7 +2,7 @@
 
 **Estado:** evidência de protótipo; nenhuma agenda selecionada.
 **Commit do benchmark medido:** `a3c05158ca019401665eb9f2616b2bf2e5454f9b`.
-**Workflow:** [Windows temporal benchmark #46592864923](https://github.com/leonardo201800478/SUN/actions/runs/46592400202).
+**Workflow:** [Windows temporal benchmark #46592864923](https://github.com/leonardo201800478/SUN/actions/runs/46592864923).
 **Artefato:** `sun-v2-temporal-bench-Windows`, SHA-256 `5abf7fe10dea69739d93a7f66b72db2f757845857dc4061e233a3fcd4dc1acc1`.
 
 ## 1. Método
@@ -57,7 +57,7 @@ Valores em ns/op; mediana dos três processos, agregada sobre os três cenários
 
 ## 5. Agregados e memória
 
-Médias dos 18 casos; p50/p95/p99 em ns/op. As alocações/bytes contabilizam o workload completo (incluindo snapshots e vetores de saída), não apenas os nós internos da agenda.
+Médias dos 18 casos; cada valor por caso é a mediana dos três processos. p50/p95/p99 em ns/op. As alocações/bytes contabilizam o workload completo (incluindo snapshots e vetores de saída), não apenas os nós internos da agenda.
 
 | Agenda | p50 médio | p95 médio | p99 médio | Alocações médias | Bytes alocados médios | Storage estimado médio | Pico stale |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -81,7 +81,7 @@ A estimativa de storage do BTreeMap é aproximada: a biblioteca padrão não exp
 **TIME-REP-002 permanece IN PROGRESS.** Não selecionar sorted vector, heap ou BTreeMap. Não selecionar largura u64/u128, grade de tempo ou fase física a partir deste benchmark.
 
 Próximas evidências:
-1. repetir em hardware Windows x64 representativo, usando `run_windows_benchmark.ps1`;
+1. repetir em hardware Windows x64 representativo, usando `run_windows_benchmark.ps1` (script adicionado; parse/audit PowerShell PASS na CI #46592864922; execução no PC local ainda NOT RUN);
 2. definir contrato candidate-local de capacidade, reserva, erro de capacidade, OOM/falha de alocação, atomicidade, cancelamento e compactação;
 3. incluir snapshots completos/replay antes de qualquer decisão de agenda;
 4. manter PAL/PAL-M e reset phase UNKNOWN até haver fonte física rastreável.
