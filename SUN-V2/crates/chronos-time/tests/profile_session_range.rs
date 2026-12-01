@@ -116,12 +116,7 @@ fn candidate_profiles_cover_one_hundred_year_session_without_u64_or_u128_overflo
             candidate.vdp_hz,
         );
         if let Some(psg_hz) = candidate.psg_hz {
-            assert_domain_covers_session(
-                candidate.name,
-                "psg",
-                candidate.reference_hz,
-                psg_hz,
-            );
+            assert_domain_covers_session(candidate.name, "psg", candidate.reference_hz, psg_hz);
         }
     }
 }
