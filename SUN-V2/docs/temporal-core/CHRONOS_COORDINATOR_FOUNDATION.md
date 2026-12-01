@@ -41,7 +41,7 @@ The crate now contains an agenda-independent `DeadlineBook` lifecycle ledger:
 - Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Superseded`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
 - Atomic predecessor supersession + successor publication.
 - Admitted-cancellation and exact-instant `ClaimPermit` tokens are opaque and can only be minted inside the coordinator crate. A claim permit authorizes the logical claim before W closes; the future admission layer owns A(E), participant validation and watermark closure.
-- `claim_at` receives an exact timestamp and opaque `ClaimPermit` from its caller; it does not choose the next event or scan/select an agenda timestamp.
+- `claim_at` receives an exact timestamp and opaque `ClaimPermit` from its caller; it does not choose the next event or scan/select an agenda timestamp. It refuses to skip earlier scheduled deadlines or unresolved claimed/dispatched/failed effects.
 - Commutative simultaneous deadlines at the same microstep are claimed as one identity set. Different microsteps are claimed in increasing order, and the next level is blocked until the prior level completes. A non-commutative tie without a causal basis remains indeterminate; canonical identity ordering is serialization only.
 - Dispatch and completion retries are idempotent; cancelled/obsolete generations cannot dispatch.
 - Snapshot/restore preserves pending cancellations and lifecycle state, validating the complete snapshot before replacing live state.
