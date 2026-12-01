@@ -437,3 +437,16 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Continuidade — 2026-12-01: refresh do handshake Z80/CHRONOS sobre main pós-OBS-01
+
+- **Baseline exata:** `main` em `c40d47d36fea8e1f014d8d9c0e7442110e6e7288`, incluindo OBS-01 (`sun-observability`).
+- **Origem:** PR #1406, branch `feat/z80-chronos-endpoint-handshake-20261201`, HEAD `734874c70633cef1ad1b610403e1ad5f6d0525cd`; CI #46632588733 SUCCESS no SHA de origem.
+- **Motivo do refresh:** a PR original está 1 commit atrás da main e a metadata indica `mergeable: false`. O HEAD original não inclui o workspace atualizado pós-OBS-01; seu CI não valida a composição exata com a main atual.
+- **Branch refresh:** `feat/z80-chronos-endpoint-handshake-main-refresh-20261201`. Código da bridge e contrato foram reaplicados sem alterar semântica; a validação deve ser repetida nesta branch e SHA.
+- **Escopo:** bridge Z80/CHRONOS, contrato de integração e este registro operacional. Nenhuma agenda, dispatcher, watermark, lifecycle de deadlines, IRQ/NMI, snapshot composto ou máquina SMS foi adicionada.
+- **Estado:** `IN PROGRESS`; não declarar PASS nem merge antes do CI Windows x64 no novo HEAD e revisão do diff combinado.
+- **Próxima ação:** abrir PR draft a partir desta branch, verificar CI no SHA exato e revisar o diff combinado antes de promover para ready/merge.
