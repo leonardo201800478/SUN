@@ -437,3 +437,27 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Continuidade — 2026-12-01: refresh do handshake Z80/CHRONOS sobre main pós-OBS-01
+
+- **Baseline exata:** `main` em `c40d47d36fea8e1f014d8d9c0e7442110e6e7288`, incluindo OBS-01 (`sun-observability`).
+- **Origem:** PR #1406, branch `feat/z80-chronos-endpoint-handshake-20261201`, HEAD `734874c70633cef1ad1b610403e1ad5f6d0525cd`; CI #46632588733 SUCCESS no SHA de origem.
+- **Motivo do refresh:** a PR original está 1 commit atrás da main e a metadata indica `mergeable: false`. O HEAD original não inclui o workspace atualizado pós-OBS-01; seu CI não valida a composição exata com a main atual.
+- **Branch refresh:** `feat/z80-chronos-endpoint-handshake-main-refresh-20261201`. Código da bridge e contrato foram reaplicados sem alterar semântica; a validação deve ser repetida nesta branch e SHA.
+- **Escopo:** bridge Z80/CHRONOS, contrato de integração e este registro operacional. Nenhuma agenda, dispatcher, watermark, lifecycle de deadlines, IRQ/NMI, snapshot composto ou máquina SMS foi adicionada.
+- **Estado:** `IN PROGRESS`; não declarar PASS nem merge antes do CI Windows x64 no novo HEAD e revisão do diff combinado.
+- **Próxima ação:** abrir PR draft a partir desta branch, verificar CI no SHA exato e revisar o diff combinado antes de promover para ready/merge.
+
+
+### Resultado da PR #1414 — refresh e validação Windows x64
+
+- **PR:** https://github.com/leonardo201800478/SUN/pull/1414 (draft até revisão final).
+- **Baseline:** main pós-OBS-01, SHA `c40d47d36fea8e1f014d8d9c0e7442110e6e7288`.
+- **HEAD validado:** `4fd55cbd7fb9a5b2dbad4d336a68e2925ed6fea7`.
+- **CI:** run #46712229145 SUCCESS. PASS: Rustfmt, Clippy, workspace tests Windows x64, Release build Windows x64, V1 isolation, PowerShell tooling, change impact classification e documentation patch hygiene. SKIPPED: CHRONOS R2, CHRONOS R3 e workflow validation.
+- **Revisão:** diff combinado contém somente bridge, contrato e este WORK_STATE; nenhuma dependência V1, alteração de R1/R2 ou implementação de agenda/dispatcher. Testes locais: NOT RUN.
+- **Estado:** CI aplicável PASS no SHA exato; merge ainda depende de revisar observações de contrato, promover a PR para ready e conferir novamente base/HEAD/checks antes da integração.
+- **Próxima ação:** revisão final e integração controlada da #1414; depois, planejar o próximo slice do Z80/CHRONOS a partir das dependências explícitas, sem assumir que a #1407 está automaticamente pronta.
