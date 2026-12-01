@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `research/time-rep-002-consolidated-windows-20261201`
-**Baseline consultada:** `main` em `7f113e768a8b0c60a2ef51e035514dda94a9335b`
+**Branch desta atualização documental:** `docs/time-rep-002-pr1394-closeout-20261201`
+**Baseline consultada:** `main` em `895979a20137cc868ce36326ce87c3aaa8a86a85`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. Ainda faltam limites de sessão e mapeamento de perfis para fechar TIME-REP-002. Próxima tarefa: `TIME-REP-002`.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. TIME-REP-002 avançou pela PR #1394 (merge SHA `895979a20137cc868ce36326ce87c3aaa8a86a85`): prova condicional u128, PAL candidate/fase máxima e A/B mínimo u64/u128 foram integrados; CI Windows x64 #46591288395 e microbenchmark Windows #46591288406 SUCCESS. Nenhuma largura, grade, fase ou agenda foi selecionada. Permanecem abertos: chave `RationalInstant` nas três agendas, horizonte operacional de sessão/snapshot completo, capacidade/OOM e evidência física PAL/PAL-M/fases. Próxima tarefa: `TIME-REP-002` — agenda racional e contrato de capacidade.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -325,3 +325,22 @@ A PR #1391 foi integrada à `main`.
 5. Investigar o outlier PAL em `edge_time_after` por profiling isolado e A/B antes de otimizar.
 
 **Próxima ação:** validar esta branch consolidada em Windows x64, depois implementar benchmark de agendas com chave `RationalInstant` e contrato candidate-local de capacidade/OOM, sem escolher estrutura ou largura por antecipação.
+
+---
+
+## Retificação operacional — PR #1394 integrada à main (2026-12-01)
+
+- **PR:** #1394 — [consolidate TIME-REP-002 bounds and width evidence](https://github.com/leonardo201800478/SUN/pull/1394).
+- **Branch:** `research/time-rep-002-consolidated-windows-20261201`.
+- **HEAD validado:** `55be12d59e91d0f1cd99b8dc3666e8376c5f6fda`.
+- **Merge SHA / main atual:** `895979a20137cc868ce36326ce87c3aaa8a86a85`.
+- **CI Windows x64:** run #46591288395 SUCCESS — workspace fmt/Clippy/tests/release, PowerShell tooling, V1 isolation, docs hygiene, workflow validation e change classification PASS.
+- **Benchmark temporal Windows x64:** run #46591288406 SUCCESS.
+- **R2/R3:** SKIPPED por path filter; não contabilizados como PASS.
+- **Política:** `.github/workflows/sun-v2-temporal-benchmarks.yml` agora executa o benchmark somente em Windows x64. Resultados Linux de PR #1390 permanecem históricos, não aceitação.
+- **Escopo:** nenhuma lógica de runtime CHRONOS foi alterada; foram integrados testes de fronteira, harness A/B, documentação e workflow.
+- **A/B:** resultados históricos Windows dos kernels mínimos favorecem u64, mas não selecionam largura de produção; falta snapshot completo/replay e teste com chave racional real.
+- **PR #1390:** fechada como supersedida por #1394. PR #1393: fechada como duplicata; nenhum conteúdo duplicado foi integrado.
+- **Estado TIME-REP-002:** IN PROGRESS, não fechado.
+
+**Próxima unidade de trabalho:** implementar no harness descartável três agendas equivalentes com chave `RationalInstant` real, verificando equivalência de digest, simultaneidade, cancelamento/geração e custo p50/p95/p99. Em paralelo, definir contrato candidate-local de capacidade e falha de alocação/OOM; não selecionar agenda de produção nem alterar CHRONOS runtime.

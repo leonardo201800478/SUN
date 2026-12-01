@@ -1,7 +1,7 @@
 # TIME-REP-002 — Bound proof and edge-grid analysis
 
 **Date:** 2026-12-01
-**Status:** IN PROGRESS — conditional arithmetic bound is tested on Linux/Windows and 2/1 + 3/1 benchmark coverage passed; profile/phase evidence, u64-vs-u128 and rational-agenda comparison remain open.
+**Status:** IN PROGRESS — historical Linux/Windows evidence from PR #1390 is retained for traceability; consolidated acceptance on the current baseline is Windows x64 only (PR #1394, CI #46591288395 and benchmark #46591288406 SUCCESS). Conditional u128/PAL bounds and minimal u64-vs-u128 A/B are tested; production width, session policy, rational-agenda comparison, profile/phase evidence and capacity/OOM remain open.
 **Scope:** SUN V2 temporal representation only. No production representation or profile clock is frozen by this note.
 
 ## 1. Evidence classification
