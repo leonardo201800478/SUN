@@ -1,0 +1,36 @@
+# V1 — acervo legado preservado
+
+A V1 foi congelada. Este diretório reúne artefatos que precisaram sair dos pontos ativos de descoberta (workspace Cargo, CI e scripts de manutenção), sem apagar seu conteúdo.
+
+## Regra operacional
+
+- **Não compilar nem executar a V1.**
+- Não restaurar `Cargo.toml` ou `Cargo.lock` na raiz.
+- Não restaurar o workspace independente de `native/audio_output`.
+- Não reativar workflows arquivados.
+- Não adicionar dependências V1 ao workspace V2.
+- A V1 serve somente para consulta, auditoria de proveniência e comparação técnica.
+- A única linha de código compilável do projeto é `SUN-V2/`.
+
+## Localização do código-fonte histórico
+
+Para preservar o histórico e evitar uma movimentação massiva de caminhos que quebraria referências documentais, os fontes V1 permanecem em seus diretórios históricos:
+
+- `native/`: crates de hardware, scheduler, áudio, vídeo, input, observabilidade e host desktop V1.
+- `rust/`: runtimes SMS/SG-1000 V1.
+- `tests/`, `tools/`, `vendor/`: fixtures, oráculos e ferramentas legadas; consultar licença e proveniência antes de reutilizar.
+- `docs/`: documentação, ADRs, auditorias e evidências históricas V1. A documentação normativa atual está em `SUN-V2/docs/`.
+
+Os diretórios `native/` e `rust/` contêm marcadores README explicando seu estado legado.
+
+## Artefatos arquivados aqui
+
+- `build-system/`: manifests e lockfiles antigos, preservados com extensão `.legacy` para que Cargo não os reconheça como manifests ativos.
+- `workflows/`: workflows GitHub Actions que compilavam ou testavam V1; removidos de `.github/workflows/`.
+- `scripts/`: scripts de benchmark/build V1 retirados da área de execução ativa.
+
+## Histórico e evidência
+
+Os caminhos originais e o conteúdo integral continuam disponíveis no histórico Git. Não interpretar um teste antigo como evidência da V2: qualquer resultado deve permanecer vinculado ao SHA, ambiente, perfil e escopo originais.
+
+O benchmark S0/OutRun da V1 permanece **NOT RUN** e fora dos gates. Não procurar ROM, não executar `perf-baseline-s0.ps1` e não criar substituto.
