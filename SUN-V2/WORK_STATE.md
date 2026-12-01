@@ -226,8 +226,8 @@ Não fazer / fora de escopo:
 
 ## Addendum de continuidade — política Windows x64 e avaliação JIT (2026-12-01)
 
-**Branch:** `governance/windows-x64-only-jit-policy-20261201`  
-**Base main consultada:** `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`  
+**Branch:** `governance/windows-x64-only-jit-policy-20261201`
+**Base main consultada:** `2a931a1aa241b1e37ea0a63c8fc46ad5513f73d3`
 **Estado:** documentação e CI em preparação para revisão; nenhuma alteração de runtime.
 
 ### Decisões do responsável
