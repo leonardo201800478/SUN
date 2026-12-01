@@ -963,6 +963,24 @@ mod tests {
     }
 
     #[test]
+    fn active_deadline_view_is_stable_and_excludes_terminal_generations() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let cancelled = registration(2, 9, 1, 20);
+        let cancelled_id = cancelled.deadline.identity;
+        let active = registration(1, 7, 1, 30);
+        let active_id = active.deadline.identity;
+        book.publish(cancelled).unwrap();
+        book.publish(active).unwrap();
+        book.request_cancel(admitted(cancelled_id, 10, None)).unwrap();
+        book.arbitrate_cancellations().unwrap();
+
+        let view = book.active_deadlines().unwrap();
+        assert_eq!(view.len(), 1);
+        assert_eq!(view[0].registration.deadline.identity, active_id);
+        assert_eq!(view[0].status, DeadlineStatus::Scheduled);
+    }
+
+    #[test]
     fn snapshot_and_active_view_are_canonical_across_publication_permutations() {
         let mut left = DeadlineBook::new(8, 8, 8);
         let mut right = DeadlineBook::new(8, 8, 8);
