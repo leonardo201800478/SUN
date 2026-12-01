@@ -179,3 +179,7 @@ Aceitação mínima: nenhum avanço de tempo pelo barramento/CPU; nenhum efeito 
 A fundação do ledger e o adapter transacional descritos neste contrato foram publicados pela PR #1368 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`). O CI da PR #46552335496 no HEAD `97a87c2c67935b7c12fca75fc104720013c060fc` aprovou o workspace Rust V2, incluindo fmt, Clippy e testes unitários/de integração.
 
 A implementação ainda não é o barramento SMS completo. Permanecem fora do escopo: mapa/decode de endereço, memória/cartucho, dispositivos reais, coordenador CHRONOS, snapshot composto CPU+adapter+CHRONOS e validação com VDP/PSG. A publicação não implica precisão elétrica nem compatibilidade de jogos.
+
+## 12. CI pós-merge
+
+A CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` terminou SUCCESS. Rust workspace regression, Rust quality/unit regression, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. VDP/PSG/YM2413/R3/frame pacing/desktop/input e Z80 focused legado SKIPPED; nenhum desses resultados é declarado PASS.

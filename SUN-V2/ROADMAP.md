@@ -352,3 +352,11 @@ A deliberação R5 foi iniciada após o closeout formal de R4. O dossiê e os AD
 - **CI da PR #1368:** run #46552335496 no HEAD `97a87c2c67935b7c12fca75fc104720013c060fc`; Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. VDP/PSG/YM2413, R3, frame pacing, desktop e Z80 focused legado SKIPPED.
 - **Não concluído:** máquina SMS integrada, F2, compatibilidade de ROMs, precisão elétrica, frame pacing e benchmark de produção.
 - **Próximo marco:** coordenador temporal e integração SMS com mapa/memória/cartucho, snapshot composto, VDP SMS1 e PSG SN76489. Não iniciar SG-1000, YM2413 ou otimizações sem gates próprios.
+
+## Registro de consolidação GitHub — estado final
+
+- #1364 MERGED (R5); #1368 MERGED (CHRONOS/Z80); #1369 MERGED (documentação).
+- #1366 e #1367 CLOSED por consolidação em #1368, com histórico preservado.
+- #1334 CLOSED por consolidação; os casos específicos S8 CANCELLED são cobertos pela política S8 atual na main.
+- #1362 e #1363 CLOSED como DEFERRED; branches e conteúdos de GUI/assets e CLI foram preservados para avaliação futura.
+- Todas as PRs auditadas foram fechadas ou merged; nenhuma PR permanece aberta. Não foram apagadas branches nem reescrito histórico.

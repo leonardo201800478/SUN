@@ -64,7 +64,7 @@ O crate `sun-z80-bus-adapter` admite as ações M1/leitura/escrita, cria e mant�
 
 ## 5. Validação
 
-CI da PR #1368: run [#46552335496](https://github.com/leonardo201800478/SUN/actions/runs/46552335496), HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. O job Z80 focused legado, VDP, PSG, YM2413, R3, frame pacing e desktop = SKIPPED; SKIPPED não é PASS. O workspace Rust executou fmt, Clippy e testes dos crates V2. O merge commit ainda não possui CI pós-merge identificada.
+CI da PR #1368: run [#46552335496](https://github.com/leonardo201800478/SUN/actions/runs/46552335496), HEAD validado `97a87c2c67935b7c12fca75fc104720013c060fc`. Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental = PASS. O job Z80 focused legado, VDP, PSG, YM2413, R3, frame pacing e desktop = SKIPPED; SKIPPED não é PASS. O workspace Rust executou fmt, Clippy e testes dos crates V2. CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` = SUCCESS nos jobs aplicáveis; VDP/PSG/YM2413/R3/frame pacing/desktop/input e Z80 focused legado = SKIPPED.
 
 ## 6. Próximos passos
 
