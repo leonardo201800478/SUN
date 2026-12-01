@@ -263,7 +263,7 @@ fn run_time_operation(
             }
         }
         TimeOperation::RationalCompare => {
-            let phase = u128::from(ratio.denominator() > 1);
+            let phase = if ratio.denominator() > 1 { 1 } else { 0 };
             let first_domain = ClockDomain::with_phase(ratio, start_time, 0).unwrap();
             let second_domain = ClockDomain::with_phase(ratio, start_time, phase).unwrap();
             let first = first_domain.edge_time_after(1).unwrap();
