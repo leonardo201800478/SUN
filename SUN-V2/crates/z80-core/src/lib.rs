@@ -841,11 +841,11 @@ mod tests {
         M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
         Z80Registers, Z80TStateInput,
     };
+    use std::cell::Cell;
     use sun_bus_core::{
         BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
         WaitBoundary, WaitSource,
     };
-    use std::cell::Cell;
 
     fn key(id: u64) -> TransactionKey {
         TransactionKey {
