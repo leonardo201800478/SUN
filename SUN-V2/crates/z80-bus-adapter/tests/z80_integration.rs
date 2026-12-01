@@ -18,7 +18,13 @@ fn drive_m1(cpu: &mut Z80, adapter: &mut Z80BusAdapter, opcode: u8) {
             M1Phase::T1 => cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap(),
             M1Phase::T2 => {
                 let wait = adapter
-                    .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+                    .record_wait_sample(
+                        key,
+                        0,
+                        WaitSource::Fixture,
+                        WaitBoundary::T2Falling,
+                        false,
+                    )
                     .unwrap();
                 cpu.complete_m1_tstate(Z80TStateInput {
                     wait_observation: Some(wait),
@@ -55,7 +61,9 @@ fn drive_memory_read(cpu: &mut Z80, adapter: &mut Z80BusAdapter, value: u8) {
         let key = adapter.admit_action(action).unwrap();
 
         match pins.phase {
-            MemoryReadPhase::T1 => cpu.complete_memory_read_tstate(Z80TStateInput::default()).unwrap(),
+            MemoryReadPhase::T1 => cpu
+                .complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap(),
             MemoryReadPhase::T2 => {
                 let wait = adapter
                     .record_wait_sample(
@@ -98,7 +106,9 @@ fn drive_memory_write(cpu: &mut Z80, adapter: &mut Z80BusAdapter, effects: &Cell
         let key = adapter.admit_action(action).unwrap();
 
         match pins.phase {
-            MemoryWritePhase::T1 => cpu.complete_memory_write_tstate(Z80TStateInput::default()).unwrap(),
+            MemoryWritePhase::T1 => cpu
+                .complete_memory_write_tstate(Z80TStateInput::default())
+                .unwrap(),
             MemoryWritePhase::T2 => {
                 let wait = adapter
                     .record_wait_sample(
