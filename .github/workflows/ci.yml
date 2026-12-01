@@ -1,5 +1,8 @@
 name: SUN V2 CI
 
+# Linux runners are limited to path classification, documentation hygiene, workflow lint and status aggregation.
+# All executable Rust/Python tests and benchmarks run on Windows x64.
+
 on:
   pull_request:
     types: [opened, synchronize, reopened]
