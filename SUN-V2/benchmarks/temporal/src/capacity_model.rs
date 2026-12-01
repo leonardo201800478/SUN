@@ -1,9 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
-use super::{
-    ClockDomain, ClockRatio, EventKey, MachineTime, RationalDeadline, RationalInstant,
-};
+use super::{ClockDomain, ClockRatio, EventKey, MachineTime, RationalDeadline, RationalInstant};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReserveStage {
@@ -94,12 +92,7 @@ impl FallibleSortedVecAgenda {
         Ok(())
     }
 
-    fn cancel(
-        &mut self,
-        owner: u32,
-        id: u64,
-        generation: u64,
-    ) -> bool {
+    fn cancel(&mut self, owner: u32, id: u64, generation: u64) -> bool {
         let Some(index) = self.events.iter().position(|event| {
             event.owner == owner && event.id == id && event.generation == generation
         }) else {
@@ -108,11 +101,7 @@ impl FallibleSortedVecAgenda {
         self.events.remove(index);
         true
     }
-
-    fn snapshot_into(
-        &mut self,
-        output: &mut Vec<RationalDeadline>,
-    ) -> Result<(), CapacityError> {
+    fn snapshot_into(&mut self, output: &mut Vec<RationalDeadline>) -> Result<(), CapacityError> {
         let additional = self.events.len();
         if output.capacity().saturating_sub(output.len()) < additional {
             self.failpoint.before(ReserveStage::SnapshotBuffer)?;
@@ -260,10 +249,7 @@ impl FallibleBinaryHeapAgenda {
     }
 
 
-    fn snapshot_into(
-        &mut self,
-        output: &mut Vec<RationalDeadline>,
-    ) -> Result<(), CapacityError> {
+    fn snapshot_into(&mut self, output: &mut Vec<RationalDeadline>) -> Result<(), CapacityError> {
         let additional = self.active.len();
         if output.capacity().saturating_sub(output.len()) < additional {
             self.failpoint.before(ReserveStage::SnapshotBuffer)?;
@@ -360,19 +346,14 @@ mod tests {
         agenda.set_failpoint(ReserveStage::SortedEvents);
         assert_eq!(
             agenda.schedule(first.clone()),
-            Err(CapacityError::ReservationFailed(
-                ReserveStage::SortedEvents
-            ))
+            Err(CapacityError::ReservationFailed(ReserveStage::SortedEvents))
         );
         assert!(agenda.logical_snapshot().is_empty());
 
         assert_eq!(agenda.schedule(first.clone()), Ok(()));
         assert_eq!(agenda.schedule(second.clone()), Ok(()));
         let before = agenda.logical_snapshot();
-        assert_eq!(
-            agenda.schedule(third),
-            Err(CapacityError::CapacityExceeded)
-        );
+        assert_eq!(agenda.schedule(third), Err(CapacityError::CapacityExceeded));
         assert_eq!(agenda.logical_snapshot(), before);
 
         let replacement = deadline(&clock, 4, 1, 1, 2);
