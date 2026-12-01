@@ -256,6 +256,8 @@ def _validate_reference_state(state: object) -> str | None:
             or relation.profile_revision != state.profile_revision
             or not isinstance(relation.scopes, frozenset) or not relation.scopes
             or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
+            or not isinstance(relation.source_domains, frozenset) or not relation.source_domains
+            or any(not isinstance(domain, str) or not domain.strip() for domain in relation.source_domains)
             or not isinstance(relation.phases, frozenset) or not relation.phases
             or any(not isinstance(value, int) or isinstance(value, bool) for value in relation.phases)
             or not isinstance(relation.precedes, frozenset)
@@ -294,6 +296,7 @@ def _validate_reference_state(state: object) -> str | None:
             or any(not isinstance(scope, str) or not scope.strip() for scope in binding.scopes)
             or not isinstance(binding.source, str) or not binding.source.strip()
             or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
+            or binding.source_domain not in relation.source_domains
         ):
             return "phase evidence binding is unregistered or incompatible"
     if (not isinstance(state.domains, tuple)
