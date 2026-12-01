@@ -5,7 +5,7 @@ Primeira camada de integração entre as intenções do `sun-z80-core` e o ledge
 ## Responsabilidade
 
 - Admite ações M1, leitura de memória e escrita de memória.
-- Cria e mantém um único `PendingBusTransaction` por M-cycle; T-states repetidos reutilizam a mesma chave.
+- Cria e mantém um único `PendingBusTransaction` por M-cycle; T-states repetidos reutilizam a mesma chave. O refresh T4 do M1 permanece sob a identidade do fetch, embora o endereço de refresh mude.
 - Emite `WaitObservation`, `BusSample` e `CommitReceipt` por meio do ledger.
 - Mantém WAIT externo/fixture separado de TW automático.
 - Suporta complete/cancel e snapshot/restore do ledger pendente.
