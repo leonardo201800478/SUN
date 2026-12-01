@@ -483,6 +483,10 @@ def _validate_book_state(
     if structural_error is not None:
         return DeadlineCode.INVALID_INPUT, structural_error
     assert isinstance(book, DeadlineBook)
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return _reference_state_error_code(state_error), state_error
     if book.watermark_common is not None and any(
         item.status is DeadlineStatus.SCHEDULED
         and item.at_common <= book.watermark_common
