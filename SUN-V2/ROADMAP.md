@@ -4,7 +4,7 @@
 
 **Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
 **Status:** R0 APROVADO; R1 APROVADO (v0.3.18, PR #1281); R2 APROVADO E MERGED (PR #1283); R3 FECHADO — NO CANDIDATE SELECTED; **R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; **R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão do responsável em 30/11/2026**. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação da composição na primeira fatia vertical integrada. Codificação temporal concreta e estrutura da agenda permanecem sujeitas a prova/benchmark. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local. Consulte [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md), [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md) e [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md). A primeira fatia vertical integrada SMS está autorizada após o closeout R5; prova da representação temporal e benchmark da agenda permanecem gates de implementação.
-**Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após R5
+**Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção autorizada após R5, com validação incremental por subsistema
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 
@@ -22,7 +22,7 @@ A proposta do usuário — CPU, VDP e áudio mínimos com base sólida, refinado
 
 > Os componentes serão mínimos em escopo funcional, mas nascerão integrados aos contratos temporais, de barramento, snapshot e observabilidade. Não serão protótipos atômicos que precisem ser reescritos quando a sincronização real começar.
 
-Após o closeout formal R5, a primeira fatia executável de produção conterá CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos avançando sob a autoridade temporal CHRONOS híbrida mínima aceita. A composição dos três mecanismos será validada nessa fatia; não será exigido P-F descartável prévio. A codificação temporal concreta deverá passar por prova/testes diferenciais e a estrutura de agenda por benchmark antes de serem congeladas. Não iniciar produção antes do closeout R5. A fatia não precisa rodar imediatamente um catálogo amplo de jogos. Precisa executar cenários pequenos e reproduzíveis, revelar custo e permitir atribuir divergências ao componente responsável.
+Com o closeout formal R5 concluído, a primeira fatia executável de produção deve conter CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos sob CHRONOS. A composição será validada nessa fatia; P-F descartável prévio não é exigido. A codificação temporal concreta exige prova/testes diferenciais e a estrutura de agenda exige benchmark antes de serem congeladas. A primeira publicação CHRONOS/Z80 (#1368) é uma fatia técnica parcial e não equivale à máquina SMS integrada nem ao Gate F2.
 
 O YM2413 entra depois que o caminho PSG, os contratos de áudio multi-fonte e as evidências específicas do perfil Japanese SMS estiverem definidos. Não será usado para atrasar a primeira fatia, mas sua integração futura será prevista desde o desenho do contrato de áudio.
 
@@ -126,13 +126,15 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
 - **R4 — CLOSED / APPROVED WITH ACCEPTED LIMITATIONS:** decisão formal do responsável registrada em `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. R4-001 foi dispensado pelo responsável (WAIVED BY OWNER; não PASS); R4-003/W05 foi encerrado como PARTIAL — ACCEPTED LIMITATION; R4-010/C, R4-011 e R4-012 foram aceitos com limites. W09 continua candidate-local, W06 UNKNOWN e W07 UNKNOWN/BLOCKED. Não solicitar nova revisão Gemini para repetir findings já conhecidos; reabrir somente por evidência nova/material.
-- **R5 — IN PROGRESS / NOT APPROVED:** proposta em [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md), [ADR-0004](docs/decisions/ADR-0004-chronos-minimal-hybrid.md) e [ADR-0005](docs/decisions/ADR-0005-exact-time-representation.md). O híbrido mínimo é recomendação conceitual, não candidato de implementação validado; P-F não foi prototipado/medido. A aprovação depende de decisão explícita do responsável sobre essa lacuna, política numérica, interface de agenda, riscos e plano de integração. Implementação de produção continua BLOCKED.
+- **R5 — CLOSED / APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS:** ADR-0004 e ADR-0005 foram aceitos em 30/11/2026 e publicados pela PR #1364 (merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`). P-F não foi prototipado/medido; a ausência foi aceita como risco residual para validação na primeira máquina SMS integrada. Codificação numérica e agenda continuam sujeitas a prova/benchmark.
 
-**Gate R5:** aprovação arquitetural explícita dos ADRs, limites, estratégia de validação e plano de integração. A proposta atual NÃO é aprovação. Somente depois do closeout R5 a implementação de produção CHRONOS/V2 pode começar.
+**Gate R5:** APROVADO e publicado pela PR #1364. A aprovação autoriza a implementação da primeira fatia vertical SMS, respeitando os gates técnicos de cada subsistema; não aprova automaticamente precisão elétrica, codificação temporal concreta, performance ou compatibilidade de jogos.
 
 ### Fase 5 — primeira fatia vertical mínima de produção (pós-R5)
 
-A primeira fatia será pequena, mas conterá os quatro elementos conectados:
+**Status em 01/12/2026:** a PR #1368 publicou a fatia técnica inicial CHRONOS/Z80 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`). Ela cobre fundação temporal, ledger de barramento, M1/NOP, LD A,n e LD (HL),A. Ainda não existe máquina SMS integrada: faltam coordenador CHRONOS, mapa/decode de memória/cartucho, snapshot composto, VDP SMS e PSG. F2 permanece NOT RUN/BLOCKED até essa integração e validação.
+
+A primeira fatia completa será pequena, mas conterá os quatro elementos conectados:
 
 | Elemento | Escopo mínimo inicial | O que fica fora inicialmente |
 |---|---|---|
@@ -322,7 +324,7 @@ O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/
 
 ## Decisão de closeout R4 — 30/11/2026
 
-O responsável encerrou R4 como **APPROVED WITH ACCEPTED LIMITATIONS** e dispensou nova revisão Gemini para repetir os mesmos findings. R4-001 fica WAIVED BY OWNER (não PASS); R4-003 permanece PARTIAL — ACCEPTED LIMITATION; W06/W07 e W09 mantêm seus estados UNKNOWN/BLOCKED/candidate-local. A decisão não seleciona candidato, não altera R1/R2 e não autoriza produção.
+O responsável encerrou R4 como **APPROVED WITH ACCEPTED LIMITATIONS** e R5 como **APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS**. Os addenda históricos abaixo permanecem como trilha de auditoria; os estados vigentes são os registrados no cabeçalho deste roadmap e no closeout R5.
 
 **R5:** BLOCKED / NOT STARTED. Exige seleção explícita do candidato, ADRs e plano de integração após deliberação arquitetural final.
 
@@ -341,4 +343,12 @@ A deliberação R5 foi iniciada após o closeout formal de R4. O dossiê e os AD
 
 **Limitações não ocultadas:** P-F não foi prototipado/medido; representação numérica concreta e estrutura da agenda continuam abertas; W05 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; snapshots P-D/P-E candidate-local; nenhum candidato de implementação selecionado.
 
-**Estado:** R5 IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED. A implementação de produção permanece bloqueada até aceite explícito do responsável e closeout formal R5.
+**Estado histórico supersedido:** R5 foi aprovado em 30/11/2026 e publicado pela PR #1364. Ver registro vigente no início deste documento e seção de execução pós-R5.
+
+## Registro de implementação pós-R5 — 01/12/2026
+
+- **R5:** aprovado e publicado pela PR #1364; merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`.
+- **Primeira fatia técnica CHRONOS/Z80:** publicada pela PR #1368; merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`.
+- **CI da PR #1368:** run #46552335496 no HEAD `97a87c2c67935b7c12fca75fc104720013c060fc`; Rust workspace regression, Rust quality, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. VDP/PSG/YM2413, R3, frame pacing, desktop e Z80 focused legado SKIPPED.
+- **Não concluído:** máquina SMS integrada, F2, compatibilidade de ROMs, precisão elétrica, frame pacing e benchmark de produção.
+- **Próximo marco:** coordenador temporal e integração SMS com mapa/memória/cartucho, snapshot composto, VDP SMS1 e PSG SN76489. Não iniciar SG-1000, YM2413 ou otimizações sem gates próprios.
