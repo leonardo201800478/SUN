@@ -141,9 +141,8 @@ where
     let mut allocations = Vec::with_capacity(samples);
     let mut allocated_bytes = Vec::with_capacity(samples);
     let mut peak_live_bytes = Vec::with_capacity(samples);
-    let mut last_output = BenchOutput::default();
+    let mut last_output = black_box(run());
 
-    black_box(run());
     for _ in 0..samples {
         let baseline = reset_allocation_stats();
         let started = Instant::now();
