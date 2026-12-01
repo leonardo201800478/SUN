@@ -4,9 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use sun_chronos_bench::{
-    BTreeAgenda, BTreeRationalAgenda, BinaryHeapAgenda, BinaryHeapRationalAgenda,
-    SortedVecAgenda, SortedVecRationalAgenda, WorkloadResult,
-    run_rational_workload, run_workload, standard_rational_workloads, standard_workloads,
+    BTreeAgenda, BTreeRationalAgenda, BinaryHeapAgenda, BinaryHeapRationalAgenda, SortedVecAgenda,
+    SortedVecRationalAgenda, WorkloadResult, run_rational_workload, run_workload,
+    standard_rational_workloads, standard_workloads,
 };
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 
@@ -744,12 +744,19 @@ fn benchmark_agenda_candidates() {
     }
 }
 
-
 fn benchmark_rational_agenda_candidates() {
     let pal_ratio = ClockRatio::new(10_640_684, 3_546_893).unwrap();
     let scenarios = [
-        ("ntsc_vdp_z80_3_1_phase_zero", ClockRatio::new(3, 1).unwrap(), 0),
-        ("ntsc_pixel_z80_3_2_phase_one", ClockRatio::new(3, 2).unwrap(), 1),
+        (
+            "ntsc_vdp_z80_3_1_phase_zero",
+            ClockRatio::new(3, 1).unwrap(),
+            0,
+        ),
+        (
+            "ntsc_pixel_z80_3_2_phase_one",
+            ClockRatio::new(3, 2).unwrap(),
+            1,
+        ),
         (
             "pal_service_candidate_phase_max",
             pal_ratio,
@@ -759,10 +766,8 @@ fn benchmark_rational_agenda_candidates() {
 
     for (scenario, ratio, phase) in scenarios {
         for workload in standard_rational_workloads(ratio, phase) {
-            let sorted_reference =
-                run_rational_workload::<SortedVecRationalAgenda>(&workload);
-            let heap_reference =
-                run_rational_workload::<BinaryHeapRationalAgenda>(&workload);
+            let sorted_reference = run_rational_workload::<SortedVecRationalAgenda>(&workload);
+            let heap_reference = run_rational_workload::<BinaryHeapRationalAgenda>(&workload);
             let tree_reference = run_rational_workload::<BTreeRationalAgenda>(&workload);
 
             assert_eq!(
