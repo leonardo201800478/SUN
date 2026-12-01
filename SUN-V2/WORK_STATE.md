@@ -351,7 +351,7 @@ A PR #1391 foi integrada à `main`.
 
 **Branch:** `bench/time-rep-002-rational-agenda-20261201`.
 **Baseline main:** `7bf5ee48f280c74e5c342b09c40942e4141f987b`.
-**Estado:** `IN PROGRESS`; validação Windows x64 pendente.
+**Estado:** `IN PROGRESS`; CI Windows x64 PASS; execução em hardware local NOT RUN.
 
 - `benchmarks/temporal/src/lib.rs` adiciona três candidatos descartáveis com `RationalInstant` real como chave: sorted vector, binary heap com remoção lazy por geração e BTreeMap indexado.
 - Workloads incluem sparse, dense ties, simultaneous burst, generation replacement, snapshot-heavy e coordenadas próximas do limite u128.
@@ -361,7 +361,7 @@ A PR #1391 foi integrada à `main`.
 - Nenhum código de produção CHRONOS foi alterado. Capacidade limitada, `try_reserve`, OOM, atomicidade sob falha e política de compactação continuam fora deste protótipo e não foram resolvidos.
 - Não selecionar agenda, largura temporal ou semântica física com base neste benchmark.
 
-**Próximo passo imediato:** validar fmt/Clippy/testes/build Release e executar o benchmark exclusivamente em Windows x64. Se passar, analisar os digests e medições e abrir uma unidade separada para contrato de capacidade/OOM, sem incorporar estrutura de produção.
+**Próximo passo imediato:** obter medição no hardware Windows local e abrir uma unidade separada para contrato de capacidade/OOM, sem incorporar estrutura de produção.
 
 ### Retificação — benchmark RationalInstant executado em Windows x64 (2026-12-01)
 
@@ -376,3 +376,18 @@ A PR #1391 foi integrada à `main`.
 - **Decisão:** manter os três candidatos descartáveis; nenhuma agenda, largura, grade ou fase foi selecionada. Capacidade/OOM, atomicidade sob falha, compactação, snapshot completo e replay permanecem abertos.
 
 **Próxima ação:** executar o script no hardware Windows local para obter comparação representativa; depois especificar contrato candidate-local de capacidade/reserva/OOM/atomicidade e compactação antes de avaliar qualquer estrutura para produção.
+
+### Retificação final — HEAD validado e artefato final (2026-12-01)
+
+Os resultados provisórios da retificação anterior (#46592864922/#46592864923) foram substituídos pela execução no HEAD final da PR #1396:
+
+- **HEAD:** `794233cda42aa13c723fc44212e9fd244b15dd8c`.
+- **CI Windows x64:** run #46593144586 SUCCESS — fmt, Clippy, workspace tests, Release build, PowerShell parse/audit, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3 e workflow validation SKIPPED.
+- **Benchmark Windows x64:** run #46593144570 SUCCESS; artefato SHA-256 `f3d99aaeede6cc2b34a6d646684143997772adec8435d3547860ce233840beec`.
+- **Digest:** 54/54 grupos equivalentes, 162 linhas CSV, zero divergências.
+- **p50 médio (ns/op):** sorted vector 461,72; binary heap 402,80; BTreeMap 370,20.
+- **Storage estimado médio:** sorted vector 33.109 B; heap 98.149 B (pico stale 301); BTreeMap 120.498 B.
+- **Ambiente:** Windows Server 2025 x64, AMD EPYC 7763, rustc 1.99.1. É runner hospedado, não hardware local representativo.
+- **Script local:** parse/audit PowerShell PASS no run #46593144586; execução local permanece NOT RUN.
+
+A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002_RATIONAL_AGENDA_BENCHMARK_2026-12-01.md`. Nenhuma agenda foi selecionada.
