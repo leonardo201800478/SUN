@@ -1,0 +1,826 @@
+//! Owner-managed deadline lifecycle primitives.
+//!
+//! This module owns deadline identity and lifecycle only. It deliberately does
+//! not choose an agenda, select the next timestamp, compute A(E), close a
+//! watermark, or infer physical ordering for simultaneous non-commutative
+//! effects. The admission/watermark layer issues the private proof tokens used
+//! by cancellation and claim operations.
+
+use core::fmt;
+
+use crate::{OwnedDeadline, TemporalIdentity};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeadlineStatus {
+    Scheduled,
+    CancelPending,
+    Cancelled,
+    Claimed,
+    Dispatched,
+    Completed,
+    Failed,
+}
+
+impl DeadlineStatus {
+    const fn is_terminal(self) -> bool {
+        matches!(self, Self::Cancelled | Self::Completed | Self::Failed)
+    }
+
+    const fn is_active(self) -> bool {
+        !self.is_terminal()
+    }
+}
+
+/// Owner-supplied metadata. The effect itself remains owned by the device;
+/// CHRONOS carries only its stable identity and temporal descriptor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeadlineRegistration {
+    pub deadline: OwnedDeadline,
+    pub microstep: u32,
+    pub commutative: bool,
+}
+
+impl DeadlineRegistration {
+    pub const fn new(deadline: OwnedDeadline) -> Self {
+        Self {
+            deadline,
+            microstep: 0,
+            commutative: false,
+        }
+    }
+
+    pub const fn with_microstep(mut self, microstep: u32) -> Self {
+        self.microstep = microstep;
+        self
+    }
+
+    pub const fn commutative(mut self, commutative: bool) -> Self {
+        self.commutative = commutative;
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeadlineError {
+    InvalidDescriptor,
+    GenerationNotIncreasing,
+    ActiveGenerationExists,
+    UnknownGeneration,
+    OwnerMismatch,
+    LateCancellation,
+    IndeterminateCausalOrder,
+    PendingCancellation,
+    NoDeadlineAtInstant,
+    NonCommutativeSimultaneousTie,
+    InvalidTransition,
+    MicrostepLimitExceeded,
+    CapacityExceeded,
+    AllocationFailed,
+    InvalidSnapshot,
+}
+
+impl fmt::Display for DeadlineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for DeadlineError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DeadlineRecord {
+    registration: DeadlineRegistration,
+    status: DeadlineStatus,
+    failure_code: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CancellationRecord {
+    identity: TemporalIdentity,
+    at: crate::MachineTime,
+    microstep: Option<u32>,
+}
+
+/// Admission proof created only by the coordinator's future A(E)/cancellation
+/// admission layer. A device cannot manufacture an admitted cancellation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AdmittedCancellation {
+    identity: TemporalIdentity,
+    at: crate::MachineTime,
+    microstep: Option<u32>,
+}
+
+impl AdmittedCancellation {
+    pub(crate) const fn new(
+        identity: TemporalIdentity,
+        at: crate::MachineTime,
+        microstep: Option<u32>,
+    ) -> Self {
+        Self {
+            identity,
+            at,
+            microstep,
+        }
+    }
+}
+
+/// Proof that the admission layer has closed a watermark covering the claimed
+/// timestamp and arbitrated every admitted cancellation that could suppress it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClosedWatermark {
+    at: crate::MachineTime,
+}
+
+impl ClosedWatermark {
+    pub(crate) const fn new(at: crate::MachineTime) -> Self {
+        Self { at }
+    }
+
+    pub const fn at(self) -> crate::MachineTime {
+        self.at
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimedDeadlines {
+    at: crate::MachineTime,
+    identities: Vec<TemporalIdentity>,
+}
+
+impl ClaimedDeadlines {
+    pub const fn at(&self) -> crate::MachineTime {
+        self.at
+    }
+
+    /// Identities are in canonical serialization order only. This order does
+    /// not assert physical precedence between simultaneous effects.
+    pub fn identities(&self) -> &[TemporalIdentity] {
+        &self.identities
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DispatchResult {
+    Dispatched,
+    AlreadyDispatched,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionResult {
+    Completed,
+    AlreadyCompleted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CancellationResult {
+    PendingArbitration,
+    AlreadyPending,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeadlineView {
+    pub registration: DeadlineRegistration,
+    pub status: DeadlineStatus,
+    pub failure_code: Option<u16>,
+}
+
+/// Serializable lifecycle state. Its fields remain private so restore always
+/// passes through structural validation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeadlineSnapshot {
+    records: Vec<DeadlineRecord>,
+    cancellations: Vec<CancellationRecord>,
+    max_deadlines: usize,
+    max_cancellations: usize,
+    max_microsteps: u32,
+}
+
+#[derive(Debug)]
+pub struct DeadlineBook {
+    records: Vec<DeadlineRecord>,
+    cancellations: Vec<CancellationRecord>,
+    max_deadlines: usize,
+    max_cancellations: usize,
+    max_microsteps: u32,
+}
+
+impl DeadlineBook {
+    pub fn new(
+        max_deadlines: usize,
+        max_cancellations: usize,
+        max_microsteps: u32,
+    ) -> Self {
+        Self {
+            records: Vec::new(),
+            cancellations: Vec::new(),
+            max_deadlines,
+            max_cancellations,
+            max_microsteps,
+        }
+    }
+
+    pub fn publish(
+        &mut self,
+        registration: DeadlineRegistration,
+    ) -> Result<(), DeadlineError> {
+        let identity = registration.deadline.identity;
+        if registration.microstep > self.max_microsteps {
+            return Err(DeadlineError::MicrostepLimitExceeded);
+        }
+        if self.records.iter().any(|record| {
+            record.registration.deadline.identity == identity
+        }) {
+            return Err(DeadlineError::InvalidDescriptor);
+        }
+
+        let mut highest_generation = None;
+        let mut active_generation_exists = false;
+        for record in &self.records {
+            let prior = record.registration.deadline.identity;
+            if prior.owner == identity.owner && prior.id == identity.id {
+                highest_generation = Some(
+                    highest_generation.map_or(prior.generation, |current: u64| {
+                        current.max(prior.generation)
+                    }),
+                );
+                active_generation_exists |= record.status.is_active();
+            }
+        }
+        if active_generation_exists {
+            return Err(DeadlineError::ActiveGenerationExists);
+        }
+        if highest_generation.is_some_and(|highest| identity.generation <= highest) {
+            return Err(DeadlineError::GenerationNotIncreasing);
+        }
+        if self.records.len() >= self.max_deadlines {
+            return Err(DeadlineError::CapacityExceeded);
+        }
+        self.records
+            .try_reserve(1)
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        self.records.push(DeadlineRecord {
+            registration,
+            status: DeadlineStatus::Scheduled,
+            failure_code: None,
+        });
+        Ok(())
+    }
+
+    /// Records a cancellation already admitted by the global causal-admission
+    /// layer. This method does not calculate A(E) or inspect participant progress.
+    pub fn request_cancel(
+        &mut self,
+        request: AdmittedCancellation,
+    ) -> Result<CancellationResult, DeadlineError> {
+        let index = self
+            .records
+            .iter()
+            .position(|record| record.registration.deadline.identity == request.identity)
+            .ok_or(DeadlineError::UnknownGeneration)?;
+        let record = self.records[index];
+        if record.registration.deadline.identity.owner != request.identity.owner {
+            return Err(DeadlineError::OwnerMismatch);
+        }
+        if record.status == DeadlineStatus::CancelPending {
+            return if self.cancellations.iter().any(|pending| {
+                pending.identity == request.identity && pending.at == request.at
+            }) {
+                Ok(CancellationResult::AlreadyPending)
+            } else {
+                Err(DeadlineError::InvalidDescriptor)
+            };
+        }
+        if record.status != DeadlineStatus::Scheduled {
+            return Err(DeadlineError::LateCancellation);
+        }
+
+        let deadline_at = record.registration.deadline.at;
+        if request.at > deadline_at {
+            return Err(DeadlineError::LateCancellation);
+        }
+        if request.at == deadline_at {
+            match request.microstep {
+                Some(level) if level > self.max_microsteps => {
+                    return Err(DeadlineError::MicrostepLimitExceeded);
+                }
+                Some(level) if level < record.registration.microstep => {}
+                Some(_) => return Err(DeadlineError::LateCancellation),
+                None => return Err(DeadlineError::IndeterminateCausalOrder),
+            }
+        }
+
+        if self.cancellations.len() >= self.max_cancellations {
+            return Err(DeadlineError::CapacityExceeded);
+        }
+        self.cancellations
+            .try_reserve(1)
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        self.cancellations.push(CancellationRecord {
+            identity: request.identity,
+            at: request.at,
+            microstep: request.microstep,
+        });
+        self.records[index].status = DeadlineStatus::CancelPending;
+        Ok(CancellationResult::PendingArbitration)
+    }
+
+    /// Applies all previously admitted cancellation requests as one atomic
+    /// lifecycle transition. Admission/frontier checks happen before this call.
+    pub fn arbitrate_cancellations(
+        &mut self,
+    ) -> Result<Vec<TemporalIdentity>, DeadlineError> {
+        for cancellation in &self.cancellations {
+            let Some(record) = self.records.iter().find(|record| {
+                record.registration.deadline.identity == cancellation.identity
+            }) else {
+                return Err(DeadlineError::InvalidSnapshot);
+            };
+            if record.status != DeadlineStatus::CancelPending
+                || cancellation.at > record.registration.deadline.at
+            {
+                return Err(DeadlineError::InvalidSnapshot);
+            }
+        }
+
+        let mut cancelled = Vec::new();
+        cancelled
+            .try_reserve(self.cancellations.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        for cancellation in &self.cancellations {
+            cancelled.push(cancellation.identity);
+        }
+        for identity in &cancelled {
+            let record = self
+                .records
+                .iter_mut()
+                .find(|record| record.registration.deadline.identity == *identity)
+                .ok_or(DeadlineError::InvalidSnapshot)?;
+            record.status = DeadlineStatus::Cancelled;
+        }
+        self.cancellations.clear();
+        cancelled.sort_by_key(|identity| (identity.owner, identity.id, identity.generation));
+        Ok(cancelled)
+    }
+
+    /// Claims every deadline at exactly `at` as one simultaneous batch.
+    /// Timestamp selection and watermark closure are owned by the admission
+    /// layer; this method never scans for or chooses the next agenda timestamp.
+    pub fn claim_at(
+        &mut self,
+        at: crate::MachineTime,
+        watermark: ClosedWatermark,
+    ) -> Result<ClaimedDeadlines, DeadlineError> {
+        if watermark.at < at {
+            return Err(DeadlineError::InvalidDescriptor);
+        }
+        if self.cancellations.iter().any(|cancellation| {
+            self.records.iter().any(|record| {
+                record.registration.deadline.identity == cancellation.identity
+                    && record.registration.deadline.at <= watermark.at
+            })
+        }) {
+            return Err(DeadlineError::PendingCancellation);
+        }
+
+        let mut indices = Vec::new();
+        for (index, record) in self.records.iter().enumerate() {
+            if record.registration.deadline.at == at
+                && record.status == DeadlineStatus::Scheduled
+            {
+                indices.push(index);
+            }
+        }
+        if indices.is_empty() {
+            return Err(DeadlineError::NoDeadlineAtInstant);
+        }
+        if indices.len() > 1
+            && indices.iter().any(|index| !self.records[*index].registration.commutative)
+        {
+            return Err(DeadlineError::NonCommutativeSimultaneousTie);
+        }
+
+        let mut identities = Vec::new();
+        identities
+            .try_reserve(indices.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        for index in &indices {
+            identities.push(self.records[*index].registration.deadline.identity);
+        }
+        identities.sort_by_key(|identity| (identity.owner, identity.id, identity.generation));
+
+        for index in indices {
+            self.records[index].status = DeadlineStatus::Claimed;
+        }
+        Ok(ClaimedDeadlines { at, identities })
+    }
+
+    pub fn dispatch(
+        &mut self,
+        identity: TemporalIdentity,
+    ) -> Result<DispatchResult, DeadlineError> {
+        let record = self
+            .records
+            .iter_mut()
+            .find(|record| record.registration.deadline.identity == identity)
+            .ok_or(DeadlineError::UnknownGeneration)?;
+        match record.status {
+            DeadlineStatus::Claimed => {
+                record.status = DeadlineStatus::Dispatched;
+                Ok(DispatchResult::Dispatched)
+            }
+            DeadlineStatus::Dispatched | DeadlineStatus::Completed => {
+                Ok(DispatchResult::AlreadyDispatched)
+            }
+            _ => Err(DeadlineError::InvalidTransition),
+        }
+    }
+
+    pub fn complete(
+        &mut self,
+        identity: TemporalIdentity,
+    ) -> Result<CompletionResult, DeadlineError> {
+        let record = self
+            .records
+            .iter_mut()
+            .find(|record| record.registration.deadline.identity == identity)
+            .ok_or(DeadlineError::UnknownGeneration)?;
+        match record.status {
+            DeadlineStatus::Dispatched => {
+                record.status = DeadlineStatus::Completed;
+                Ok(CompletionResult::Completed)
+            }
+            DeadlineStatus::Completed => Ok(CompletionResult::AlreadyCompleted),
+            _ => Err(DeadlineError::InvalidTransition),
+        }
+    }
+
+    /// Records terminal owner failure. Partial-effect/recovery semantics remain
+    /// with the owning transaction/ledger contract; this does not imply rollback.
+    pub fn fail(
+        &mut self,
+        identity: TemporalIdentity,
+        failure_code: u16,
+    ) -> Result<(), DeadlineError> {
+        let record = self
+            .records
+            .iter_mut()
+            .find(|record| record.registration.deadline.identity == identity)
+            .ok_or(DeadlineError::UnknownGeneration)?;
+        if !matches!(record.status, DeadlineStatus::Claimed | DeadlineStatus::Dispatched) {
+            return Err(DeadlineError::InvalidTransition);
+        }
+        record.status = DeadlineStatus::Failed;
+        record.failure_code = Some(failure_code);
+        Ok(())
+    }
+
+    pub fn status(&self, identity: TemporalIdentity) -> Option<DeadlineStatus> {
+        self.records
+            .iter()
+            .find(|record| record.registration.deadline.identity == identity)
+            .map(|record| record.status)
+    }
+
+    pub fn active_deadlines(&self) -> impl Iterator<Item = DeadlineView> + '_ {
+        self.records
+            .iter()
+            .filter(|record| record.status.is_active())
+            .map(|record| DeadlineView {
+                registration: record.registration,
+                status: record.status,
+                failure_code: record.failure_code,
+            })
+    }
+
+    pub fn try_snapshot(&self) -> Result<DeadlineSnapshot, DeadlineError> {
+        let mut records = Vec::new();
+        records
+            .try_reserve(self.records.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        records.extend_from_slice(&self.records);
+
+        let mut cancellations = Vec::new();
+        cancellations
+            .try_reserve(self.cancellations.len())
+            .map_err(|_| DeadlineError::AllocationFailed)?;
+        cancellations.extend_from_slice(&self.cancellations);
+
+        Ok(DeadlineSnapshot {
+            records,
+            cancellations,
+            max_deadlines: self.max_deadlines,
+            max_cancellations: self.max_cancellations,
+            max_microsteps: self.max_microsteps,
+        })
+    }
+
+    /// Validates a complete snapshot before replacing the active book.
+    pub fn restore(&mut self, snapshot: DeadlineSnapshot) -> Result<(), DeadlineError> {
+        validate_snapshot(&snapshot)?;
+        self.records = snapshot.records;
+        self.cancellations = snapshot.cancellations;
+        self.max_deadlines = snapshot.max_deadlines;
+        self.max_cancellations = snapshot.max_cancellations;
+        self.max_microsteps = snapshot.max_microsteps;
+        Ok(())
+    }
+
+    pub fn pending_cancellations(&self) -> usize {
+        self.cancellations.len()
+    }
+
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+}
+
+fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
+    if snapshot.records.len() > snapshot.max_deadlines
+        || snapshot.cancellations.len() > snapshot.max_cancellations
+    {
+        return Err(DeadlineError::InvalidSnapshot);
+    }
+    for (index, record) in snapshot.records.iter().enumerate() {
+        if record.registration.microstep > snapshot.max_microsteps {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+        if snapshot.records[..index].iter().any(|prior| {
+            prior.registration.deadline.identity == record.registration.deadline.identity
+        }) {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+        let identity = record.registration.deadline.identity;
+        let mut active_count = 0usize;
+        let mut highest_generation = identity.generation;
+        for other in &snapshot.records {
+            let other_id = other.registration.deadline.identity;
+            if other_id.owner == identity.owner && other_id.id == identity.id {
+                highest_generation = highest_generation.max(other_id.generation);
+                active_count += usize::from(other.status.is_active());
+            }
+        }
+        if active_count > 1 || identity.generation != highest_generation && record.status.is_active() {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+        let matching = snapshot.cancellations.iter().filter(|cancellation| {
+            cancellation.identity == identity
+        }).count();
+        if (record.status == DeadlineStatus::CancelPending) != (matching == 1) {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+        if matching > 1 {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+    }
+    for cancellation in &snapshot.cancellations {
+        let Some(record) = snapshot.records.iter().find(|record| {
+            record.registration.deadline.identity == cancellation.identity
+        }) else {
+            return Err(DeadlineError::InvalidSnapshot);
+        };
+        if record.status != DeadlineStatus::CancelPending
+            || cancellation.at > record.registration.deadline.at
+        {
+            return Err(DeadlineError::InvalidSnapshot);
+        }
+        if cancellation.at == record.registration.deadline.at {
+            let Some(level) = cancellation.microstep else {
+                return Err(DeadlineError::InvalidSnapshot);
+            };
+            if level >= record.registration.microstep || level > snapshot.max_microsteps {
+                return Err(DeadlineError::InvalidSnapshot);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::MachineTime;
+
+    fn time(ticks: u128) -> MachineTime {
+        MachineTime::new(ticks)
+    }
+
+    fn identity(owner: u64, id: u64, generation: u64) -> TemporalIdentity {
+        TemporalIdentity { owner, id, generation }
+    }
+
+    fn registration(
+        owner: u64,
+        id: u64,
+        generation: u64,
+        at: u128,
+    ) -> DeadlineRegistration {
+        DeadlineRegistration::new(OwnedDeadline {
+            identity: identity(owner, id, generation),
+            at: time(at),
+        })
+    }
+
+    fn closed(at: u128) -> ClosedWatermark {
+        ClosedWatermark::new(time(at))
+    }
+
+    fn admitted(
+        identity: TemporalIdentity,
+        at: u128,
+        microstep: Option<u32>,
+    ) -> AdmittedCancellation {
+        AdmittedCancellation::new(identity, time(at), microstep)
+    }
+
+    #[test]
+    fn generation_must_increase_after_a_terminal_generation() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let first = registration(1, 7, 1, 20);
+        let id1 = first.deadline.identity;
+        book.publish(first).unwrap();
+        assert_eq!(book.publish(registration(1, 7, 2, 30)), Err(DeadlineError::ActiveGenerationExists));
+        book.request_cancel(admitted(id1, 10, None)).unwrap();
+        book.arbitrate_cancellations().unwrap();
+        book.publish(registration(1, 7, 2, 30)).unwrap();
+        assert_eq!(book.publish(registration(1, 7, 2, 40)), Err(DeadlineError::InvalidDescriptor));
+        assert_eq!(book.publish(registration(1, 7, 1, 40)), Err(DeadlineError::GenerationNotIncreasing));
+    }
+
+    #[test]
+    fn cancellation_is_pending_until_arbitrated_and_suppresses_late_claim() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let item = registration(2, 9, 1, 20);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        assert_eq!(
+            book.request_cancel(admitted(identity, 12, None)),
+            Ok(CancellationResult::PendingArbitration)
+        );
+        assert_eq!(book.status(identity), Some(DeadlineStatus::CancelPending));
+        assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::PendingCancellation));
+        assert_eq!(book.arbitrate_cancellations().unwrap(), vec![identity]);
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
+        assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::NoDeadlineAtInstant));
+    }
+
+    #[test]
+    fn same_instant_cancellation_requires_an_explicit_earlier_microstep() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let item = registration(2, 10, 1, 20).with_microstep(3);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        assert_eq!(
+            book.request_cancel(admitted(identity, 20, None)),
+            Err(DeadlineError::IndeterminateCausalOrder)
+        );
+        assert_eq!(
+            book.request_cancel(admitted(identity, 20, Some(3))),
+            Err(DeadlineError::LateCancellation)
+        );
+        assert_eq!(
+            book.request_cancel(admitted(identity, 20, Some(2))),
+            Ok(CancellationResult::PendingArbitration)
+        );
+        book.arbitrate_cancellations().unwrap();
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
+    }
+
+    #[test]
+    fn cancellation_after_deadline_never_suppresses_the_event() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let item = registration(2, 11, 1, 20);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        assert_eq!(
+            book.request_cancel(admitted(identity, 21, None)),
+            Err(DeadlineError::LateCancellation)
+        );
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Scheduled));
+    }
+
+    #[test]
+    fn simultaneous_commutative_deadlines_are_claimed_as_one_identity_set() {
+        let mut left = DeadlineBook::new(8, 8, 8);
+        let mut right = DeadlineBook::new(8, 8, 8);
+        let a = registration(3, 2, 1, 40).commutative(true);
+        let b = registration(1, 9, 1, 40).commutative(true);
+        left.publish(a).unwrap();
+        left.publish(b).unwrap();
+        right.publish(b).unwrap();
+        right.publish(a).unwrap();
+        let l = left.claim_at(time(40), closed(40)).unwrap();
+        let r = right.claim_at(time(40), closed(40)).unwrap();
+        assert_eq!(l.identities(), r.identities());
+        assert_eq!(l.identities().len(), 2);
+    }
+
+    #[test]
+    fn simultaneous_noncommutative_deadlines_remain_indeterminate_atomically() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let a = registration(3, 2, 1, 40).commutative(false);
+        let b = registration(1, 9, 1, 40).commutative(true);
+        let a_id = a.deadline.identity;
+        let b_id = b.deadline.identity;
+        book.publish(a).unwrap();
+        book.publish(b).unwrap();
+        assert_eq!(
+            book.claim_at(time(40), closed(40)),
+            Err(DeadlineError::NonCommutativeSimultaneousTie)
+        );
+        assert_eq!(book.status(a_id), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.status(b_id), Some(DeadlineStatus::Scheduled));
+    }
+
+    #[test]
+    fn stale_generation_cannot_be_dispatched_after_replacement() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let old = registration(4, 5, 1, 20);
+        let old_id = old.deadline.identity;
+        book.publish(old).unwrap();
+        book.request_cancel(admitted(old_id, 10, None)).unwrap();
+        book.arbitrate_cancellations().unwrap();
+        let new = registration(4, 5, 2, 30);
+        let new_id = new.deadline.identity;
+        book.publish(new).unwrap();
+        assert_eq!(book.dispatch(old_id), Err(DeadlineError::InvalidTransition));
+        book.claim_at(time(30), closed(30)).unwrap();
+        assert_eq!(book.dispatch(new_id), Ok(DispatchResult::Dispatched));
+        assert_eq!(book.dispatch(new_id), Ok(DispatchResult::AlreadyDispatched));
+    }
+
+    #[test]
+    fn dispatch_and_completion_are_idempotent_and_exactly_once() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let item = registration(5, 6, 1, 12);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        book.claim_at(time(12), closed(12)).unwrap();
+        assert_eq!(book.complete(identity), Err(DeadlineError::InvalidTransition));
+        assert_eq!(book.dispatch(identity), Ok(DispatchResult::Dispatched));
+        assert_eq!(book.dispatch(identity), Ok(DispatchResult::AlreadyDispatched));
+        assert_eq!(book.complete(identity), Ok(CompletionResult::Completed));
+        assert_eq!(book.complete(identity), Ok(CompletionResult::AlreadyCompleted));
+    }
+
+    #[test]
+    fn snapshot_restore_preserves_pending_cancellation_and_generation_history() {
+        let mut original = DeadlineBook::new(8, 8, 8);
+        let item = registration(6, 7, 1, 50);
+        let identity = item.deadline.identity;
+        original.publish(item).unwrap();
+        original.request_cancel(admitted(identity, 30, None)).unwrap();
+        let snapshot = original.try_snapshot().unwrap();
+
+        let mut restored = DeadlineBook::new(1, 1, 1);
+        restored.restore(snapshot).unwrap();
+        assert_eq!(restored.status(identity), Some(DeadlineStatus::CancelPending));
+        assert_eq!(restored.pending_cancellations(), 1);
+        assert_eq!(restored.arbitrate_cancellations().unwrap(), vec![identity]);
+        restored.publish(registration(6, 7, 2, 70)).unwrap();
+    }
+
+    #[test]
+    fn invalid_snapshot_is_rejected_without_replacing_live_state() {
+        let mut source = DeadlineBook::new(8, 8, 8);
+        source.publish(registration(7, 8, 1, 20)).unwrap();
+        let mut snapshot = source.try_snapshot().unwrap();
+        snapshot.records[0].status = DeadlineStatus::CancelPending;
+
+        let mut target = DeadlineBook::new(8, 8, 8);
+        let sentinel = registration(9, 10, 1, 30);
+        let sentinel_id = sentinel.deadline.identity;
+        target.publish(sentinel).unwrap();
+        assert_eq!(target.restore(snapshot), Err(DeadlineError::InvalidSnapshot));
+        assert_eq!(target.status(sentinel_id), Some(DeadlineStatus::Scheduled));
+    }
+
+    #[test]
+    fn capacity_exhaustion_is_atomic() {
+        let mut book = DeadlineBook::new(1, 1, 4);
+        book.publish(registration(8, 1, 1, 10)).unwrap();
+        assert_eq!(
+            book.publish(registration(8, 2, 1, 20)),
+            Err(DeadlineError::CapacityExceeded)
+        );
+        assert_eq!(book.len(), 1);
+    }
+
+    #[test]
+    fn failure_is_terminal_and_preserved_by_snapshot() {
+        let mut book = DeadlineBook::new(4, 4, 4);
+        let item = registration(9, 1, 1, 10);
+        let identity = item.deadline.identity;
+        book.publish(item).unwrap();
+        book.claim_at(time(10), closed(10)).unwrap();
+        book.fail(identity, 0x21).unwrap();
+        assert_eq!(book.status(identity), Some(DeadlineStatus::Failed));
+        let snapshot = book.try_snapshot().unwrap();
+        let mut restored = DeadlineBook::new(0, 0, 0);
+        restored.restore(snapshot).unwrap();
+        assert_eq!(restored.status(identity), Some(DeadlineStatus::Failed));
+    }
+}
