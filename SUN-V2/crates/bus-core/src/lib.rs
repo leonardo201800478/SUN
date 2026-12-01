@@ -333,20 +333,35 @@ pub struct WaitSampleRecord {
 /// Immutable WAIT observation issued by the transaction ledger after validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WaitObservation {
-    pub key: TransactionKey,
-    pub sample_id: u32,
-    pub source: WaitSource,
-    pub boundary: WaitBoundary,
-    pub asserted: bool,
+    key: TransactionKey,
+    sample_id: u32,
+    source: WaitSource,
+    boundary: WaitBoundary,
+    asserted: bool,
+}
+
+impl WaitObservation {
+    pub const fn key(self) -> TransactionKey { self.key }
+    pub const fn sample_id(self) -> u32 { self.sample_id }
+    pub const fn source(self) -> WaitSource { self.source }
+    pub const fn boundary(self) -> WaitBoundary { self.boundary }
+    pub const fn asserted(self) -> bool { self.asserted }
 }
 
 /// Immutable bus value issued after the declared sample marker is recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BusSample {
-    pub key: TransactionKey,
-    pub marker_id: u8,
-    pub boundary: BusBoundary,
-    pub value: u64,
+    key: TransactionKey,
+    marker_id: u8,
+    boundary: BusBoundary,
+    value: u64,
+}
+
+impl BusSample {
+    pub const fn key(self) -> TransactionKey { self.key }
+    pub const fn marker_id(self) -> u8 { self.marker_id }
+    pub const fn boundary(self) -> BusBoundary { self.boundary }
+    pub const fn value(self) -> u64 { self.value }
 }
 
 impl PartialEq<u64> for BusSample {
