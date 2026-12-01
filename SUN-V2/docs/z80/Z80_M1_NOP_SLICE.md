@@ -1,4 +1,4 @@
-# Z80 V2 — fatia M1 + LD A,n sob CHRONOS
+# Z80 V2 — fatia M1 + LD A,n + LD (HL),A sob CHRONOS
 
 **Branch:** `feat/sun-v2-z80-chronos-m1-nop-20261201`
 **Crates:** `SUN-V2/crates/z80-core` e `SUN-V2/crates/bus-core`
@@ -30,6 +30,15 @@ O Z80 não depende de `sun-chronos-time` e não possui domínio de clock, agenda
 - Byte imediato amostrado em T3; A recebe o byte e PC avança nesse marco.
 - Fronteira da instrução emitida após a leitura.
 
+### Escrita de memória — LD (HL),A (0x77)
+
+- Usa HL como endereço e A como payload, sem alterar os registradores.
+- M-cycle de escrita T1/T2/Tw/T3, com MREQ e WR ativos em T2/Tw/T3.
+- WAIT externo/fixture observado em T2 e cada Tw; TW automático permanece separado.
+- WR permanece ativo durante T3; o adaptador aplica o efeito no marco WR deactivation e recebe do ledger um `CommitReceipt`.
+- A CPU só conclui o M-cycle ao consumir receipt com a chave/geração, marker e fronteira esperados.
+- Snapshot CPU em T3 + snapshot do ledger após commit permitem restore/retry sem reaplicar o efeito.
+
 NOP (0x00) continua suportado como instrução sem ciclo de operando.
 
 ## 3. Integração CPU–ledger
@@ -40,7 +49,7 @@ NOP (0x00) continua suportado como instrução sem ciclo de operando.
 - `BusSample` é emitido por `PendingBusTransaction::sample` após registro do marker e valor capturado.
 - Os campos dos tokens são privados. O Z80 valida owner/ID/generation, origem WAIT permitida, fronteira T2/Tw, marker e fronteira do sample.
 - WAIT externo e WAIT de fixture são fontes identificadas no ledger; TW automático permanece em API separada.
-- O contador/histórico WAIT foi removido do estado da CPU. Snapshot do Z80 preserva microsequência; snapshot do ledger preserva WAIT, samples e commits.
+- O contador/histórico WAIT foi removido do estado da CPU. Snapshot do Z80 preserva microsequência; snapshot do ledger preserva WAIT, samples e commits. A CPU consome o receipt de commit antes de encerrar LD (HL),A.
 
 Os testes criam o ledger, registram as observações e entregam ao Z80 somente os tokens resultantes. Isso comprova o contrato de tipos/identidade, mas ainda não é um adaptador de barramento SMS completo.
 
@@ -59,10 +68,9 @@ A CI deve ser vinculada ao SHA exato da versão corrente da branch. Execuções 
 
 ## 6. Próximos passos
 
-1. Implementar o adaptador runtime que mantém ledgers fora do Z80, incluindo criação/retirada, ciclo de vida e snapshot composto.
-2. Implementar escrita de memória com commit exactly-once na desativação de WR; latch interno do destino permanece específico/UNKNOWN sem evidência.
-3. Adicionar teste de geração obsoleta e replay composto CPU+barramento.
-4. Comparar traces com R1 e baseline V1 congelada.
-5. Só então expandir I/O, ciclos internos, HALT e IRQ/NMI.
+1. Implementar o adaptador runtime que mantém ledgers fora do Z80, incluindo criação/retirada, decode de endereço, ciclo de vida e snapshot composto.
+2. Adicionar testes de geração obsoleta e replay composto CPU+barramento no adaptador.
+3. Comparar traces com R1 e baseline V1 congelada.
+4. Só então expandir I/O, ciclos internos, HALT e IRQ/NMI.
 
 Nenhum resultado desta fatia equivale a PASS de compatibilidade SMS, precisão elétrica, performance ou frame pacing.
