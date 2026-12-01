@@ -82,10 +82,10 @@ r_{PAL} = \frac{10{,}640{,}684}{3{,}546{,}893}
 For a positive reduced ratio \\(n/d\\), initial phase \\(p\\) with \\(0\\le p<d\\), and a u128 local-cycle counter, the largest integer common-time coordinate whose converted cycle count is still representable is:
 
 \[
-H(n,d,p) = \left\lfloor\frac{(u128::MAX+1)d-1-p}{n}\right\rfloor
+H(n,d,p) = \min\left(u128::MAX,\left\lfloor\frac{(u128::MAX+1)d-1-p}{n}\right\rfloor\right)
 \]
 
-The expression is evaluated without forming the overflowing product \\((u128::MAX+1)d\\): write \\(u128::MAX=qn+r\\), then compute \\(qd+\lfloor(rd+d-1-p)/n\rfloor\\) with checked/clamped intermediate arithmetic.
+The outer minimum also enforces the `MachineTime` coordinate limit; for ratios below 1, the time-coordinate ceiling may be reached before the local-cycle counter. The expression is evaluated without forming the overflowing product \\((u128::MAX+1)d\\): write \\(u128::MAX=qn+r\\), then compute \\(qd+\lfloor(rd+d-1-p)/n\rfloor\\) with checked/clamped intermediate arithmetic.
 
 For the PAL service candidate with initial phase zero:
 
