@@ -114,6 +114,37 @@ jobs:
       - name: Build SUN V2 release workspace
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
 
+  windows-rust-workspace:
+    name: Windows Rust workspace regression — SUN V2 only
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain for Windows x64
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assert root Cargo discovery is disabled
+        shell: pwsh
+        run: |
+          if (Test-Path Cargo.toml -PathType Leaf) { throw "Root Cargo.toml must not exist." }
+          if (Test-Path Cargo.lock -PathType Leaf) { throw "Root Cargo.lock must not exist." }
+          if (-not (Test-Path SUN-V2/Cargo.toml -PathType Leaf)) { throw "SUN-V2 manifest missing." }
+          if (-not (Test-Path SUN-V2/Cargo.lock -PathType Leaf)) { throw "SUN-V2 lockfile missing." }
+      - name: Format SUN V2 workspace
+        run: cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+      - name: Clippy SUN V2 workspace on Windows x64
+        run: cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test SUN V2 workspace on Windows x64
+        run: cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked --target x86_64-pc-windows-msvc
+      - name: Build SUN V2 release workspace on Windows x64
+        run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
+
   legacy-isolation:
     name: V1 legacy isolation guard
     runs-on: ubuntu-latest
@@ -815,6 +846,7 @@ jobs:
     needs:
       - changes
       - rust-workspace
+      - windows-rust-workspace
       - legacy-isolation
       - docs-format
       - workflow-lint
@@ -831,6 +863,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RUST: ${{ needs.rust-workspace.result }}
+          WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
           DOCS: ${{ needs.docs-format.result }}
@@ -846,7 +879,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
-          [[ "$RUST" == "success" ]] || { echo "SUN V2 Rust validation: $RUST"; exit 1; }
+          [[ "$RUST" == "success" ]] || { echo "SUN V2 Linux Rust validation: $RUST"; exit 1; }
+          [[ "$WINDOWS_RUST" == "success" ]] || { echo "SUN V2 Windows Rust validation: $WINDOWS_RUST"; exit 1; }
           [[ "$LEGACY" == "success" ]] || { echo "V1 isolation guard: $LEGACY"; exit 1; }
           check_conditional() {
             local name="$1" expected="$2" actual="$3"
