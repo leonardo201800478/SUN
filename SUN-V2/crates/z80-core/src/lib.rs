@@ -355,7 +355,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP (0x00) and LD A,n (0x3E) are implemented in this initial slice.
+    /// NOP (0x00), LD A,n (0x3E), and LD (HL),A (0x77) are implemented in this slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -493,7 +493,10 @@ impl Z80 {
                 read.phase = MemoryReadPhase::T2;
             }
             MemoryReadPhase::T2 | MemoryReadPhase::Wait => {
-                if input.opcode_sample.is_some() || input.memory_sample.is_some() {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let observation = input
@@ -828,13 +831,15 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Registers,
+        M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
+        Z80Registers,
         Z80TStateInput,
     };
     use sun_bus_core::{
         BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
         WaitBoundary, WaitSource,
     };
+    use std::cell::Cell;
 
     fn key(id: u64) -> TransactionKey {
         TransactionKey {
@@ -884,6 +889,38 @@ mod tests {
             wait_observation: observation,
             opcode_sample: None,
             memory_sample: None,
+        memory_commit: None,
+        }
+    }
+
+    fn write_wait(transaction_id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        let transaction_key = key(transaction_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_write(transaction_key, 0xC000, 0x55).unwrap(),
+        )
+        .unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            observation = Some(
+                ledger
+                    .record_wait_sample(
+                        transaction_key,
+                        index,
+                        WaitSource::Fixture,
+                        if index == 0 {
+                            WaitBoundary::T2Falling
+                        } else {
+                            WaitBoundary::TwFalling
+                        },
+                        if index == sample_id { asserted } else { true },
+                    )
+                    .unwrap(),
+            );
+        }
+        Z80TStateInput {
+            wait_observation: observation,
+            ..Z80TStateInput::default()
         }
     }
 
@@ -901,6 +938,7 @@ mod tests {
             wait_observation: None,
             opcode_sample: None,
             memory_sample: Some(sample),
+        memory_commit: None,
         }
     }
 
@@ -918,6 +956,7 @@ mod tests {
             wait_observation: None,
             opcode_sample: Some(sample),
             memory_sample: None,
+        memory_commit: None,
         }
     }
 
@@ -926,6 +965,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x1234,
             a: 0,
+            hl: 0,
             i: 0xAB,
             r: 0xFE,
         });
@@ -1144,6 +1184,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x4567,
             a: 0,
+            hl: 0,
             i: 0x12,
             r: 0xFE,
         });
@@ -1163,6 +1204,7 @@ mod tests {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x1000,
             a: 0,
+            hl: 0,
             i: 0x34,
             r: 0x7F,
         });
@@ -1203,6 +1245,100 @@ mod tests {
     }
 
     #[test]
+    fn ld_hl_a_commits_only_at_wr_deassert_and_consumes_ledger_receipt() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            hl: 0xC123,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0x77)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryWrite(t1) = cpu.next_action().unwrap() else {
+            panic!("expected memory-write T1");
+        };
+        let write_id = t1.transaction_id;
+        assert_eq!((t1.address, t1.data), (0xC123, 0xA5));
+        assert!(t1.mreq_n && t1.wr_n && !t1.commit_boundary);
+
+        cpu.complete_memory_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_write_tstate(write_wait(write_id, 0, true))
+            .unwrap();
+        let Z80Action::MemoryWrite(tw) = cpu.next_action().unwrap() else {
+            panic!("expected memory-write Tw");
+        };
+        assert_eq!(tw.phase, MemoryWritePhase::Wait);
+        assert_eq!(tw.transaction_id, write_id);
+        cpu.complete_memory_write_tstate(write_wait(write_id, 1, false))
+            .unwrap();
+
+        let Z80Action::MemoryWrite(t3) = cpu.next_action().unwrap() else {
+            panic!("expected memory-write T3");
+        };
+        assert_eq!(t3.phase, MemoryWritePhase::T3);
+        assert!(!t3.mreq_n && !t3.wr_n && t3.commit_boundary);
+
+        let before = cpu.snapshot();
+        assert_eq!(
+            cpu.complete_memory_write_tstate(Z80TStateInput::default()),
+            Err(Z80Error::MissingMemoryCommit)
+        );
+        assert_eq!(cpu.snapshot(), before);
+
+        let transaction_key = cpu.transaction_key(write_id);
+        let mut ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_write(transaction_key, 0xC123, 0xA5).unwrap(),
+        )
+        .unwrap();
+        ledger.begin().unwrap();
+        let effects = Cell::new(0_u8);
+        let first_receipt = ledger
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                0xC123_A500,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        let retry_receipt = ledger
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                0xC123_A500,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(first_receipt, retry_receipt);
+        assert_eq!(effects.get(), 1);
+
+        cpu.complete_memory_write_tstate(Z80TStateInput {
+            memory_commit: Some(first_receipt),
+            ..Z80TStateInput::default()
+        })
+        .unwrap();
+        assert_eq!(cpu.registers().pc, 0x4001);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0x77 }
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x77));
+    }
+
+    #[test]
     fn stale_generation_sample_is_rejected_before_cpu_mutation() {
         let mut cpu = Z80::new_with_identity(Z80Registers::default(), 0x51, 7);
         let id = cpu.begin_instruction().unwrap();
@@ -1227,6 +1363,7 @@ mod tests {
             wait_observation: Some(wait),
             opcode_sample: None,
             memory_sample: None,
+        memory_commit: None,
         })
         .unwrap();
 
@@ -1249,6 +1386,7 @@ mod tests {
                 wait_observation: None,
                 opcode_sample: Some(stale_sample),
                 memory_sample: None,
+            memory_commit: None,
             }),
             Err(Z80Error::WrongTransactionKey {
                 expected: active_key,
