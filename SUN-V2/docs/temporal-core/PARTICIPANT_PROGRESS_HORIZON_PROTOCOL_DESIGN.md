@@ -221,7 +221,7 @@ O snapshot composto precisa preservar:
 - `H_d`, sua geração e estado válido/inválido;
 - geração atual `g_d` por domínio;
 - registro ordenado de admissões e invalidações;
-- grants emitidos e seus limites, se ainda puderem produzir efeitos;
+- grants emitidos, geração de validade, limite autorizado, estado de consumo/execução e eventual fencing, se ainda puderem produzir efeitos;
 - `W` e a evidência que sustentou seu fechamento;
 - deadlines, cancelamentos, claims, transações e ledger de efeitos;
 - cursor e identidade das entradas externas.
@@ -271,6 +271,12 @@ Interpretação:
 | PH-18 | W solicitado com obrigação pendente em T | Não fecha W através de T |
 | PH-19 | W solicitado sem relatório atual de participante relevante | Blocked |
 | PH-20 | W solicitado com relatórios válidos, mas dependência causal UNKNOWN | IndeterminateCausalOrder |
+| PH-21 | Grant G emitido na geração g; entrada admitida incrementa domínio para g+1 antes do consumo/commit de G | G é rejeitado/fenced; nenhum progresso adicional autorizado |
+| PH-22 | Grant G já está em execução quando entrada concorrente é linearizada | Coordenador estabelece fronteira de parada verificável, publica P_d efetivo e só então conclui admissão/invalidação |
+| PH-23 | Após fencing, P_d efetivo já ultrapassou o timestamp da entrada | Entrada é reavaliada contra o P_d atualizado e rejeitada como LateInput; sem rollback |
+| PH-24 | Commit do grant e admissão disputam o ponto de serialização | Uma ordem lógica única determina o resultado; nunca há commit sob geração obsoleta |
+| PH-25 | Snapshot contém grants emitidos ainda não consumidos ou parcialmente consumidos | Restore preserva identidade, geração, limite e estado de fencing; grant obsoleto não é reativado |
+| PH-26 | Domínio não consegue parar em fronteira segura ou comprovar que grant não cruza região afetada | Admissão permanece Blocked/Indeterminate; não invalidar de modo incompleto nem aceitar risco de avanço causal |
 
 ## 12. Modelo de referência independente — próxima atividade permitida
 
@@ -279,8 +285,9 @@ Antes de qualquer protótipo R3, este protocolo deve ser transformado em proprie
 1. adicionar geração de validade por domínio e relatórios identificados;
 2. modelar admissão e invalidação como transição imutável atômica;
 3. modelar grants como resultados de avaliação, sem executar dispositivos;
+   modelar seu ciclo de vida (emitido, consumido, concluído, fenced/rejeitado) e a geração de validade associada;
 4. testar concorrência por permutações explícitas de ordens lógicas, não por threads reais;
-5. provar que nenhum grant é emitido usando H obsoleto;
+5. provar que nenhum grant é consumido/commitado sob H obsoleto, não apenas que nenhum grant novo é emitido;
 6. modelar fechamento de W somente depois que as evidências de participante/dependência estiverem representadas;
 7. comparar o resultado com os contratos R1 aprovados e manter a emenda R1 v0.3.19 em trilha separada até sua aprovação.
 
