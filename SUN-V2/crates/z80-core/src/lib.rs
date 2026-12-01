@@ -889,14 +889,14 @@ mod tests {
             wait_observation: observation,
             opcode_sample: None,
             memory_sample: None,
-        memory_commit: None,
+            memory_commit: None,
         }
     }
 
-    fn write_wait(transaction_id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+    fn write_wait(transaction_id: u64, address: u16, data: u8, sample_id: u32, asserted: bool) -> Z80TStateInput {
         let transaction_key = key(transaction_id);
         let mut ledger = PendingBusTransaction::new(
-            TransactionDescriptor::memory_write(transaction_key, 0xC000, 0x55).unwrap(),
+            TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
         )
         .unwrap();
         ledger.begin().unwrap();
@@ -938,7 +938,7 @@ mod tests {
             wait_observation: None,
             opcode_sample: None,
             memory_sample: Some(sample),
-        memory_commit: None,
+            memory_commit: None,
         }
     }
 
@@ -956,7 +956,7 @@ mod tests {
             wait_observation: None,
             opcode_sample: Some(sample),
             memory_sample: None,
-        memory_commit: None,
+            memory_commit: None,
         }
     }
 
@@ -1268,14 +1268,14 @@ mod tests {
 
         cpu.complete_memory_write_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_memory_write_tstate(write_wait(write_id, 0, true))
+        cpu.complete_memory_write_tstate(write_wait(write_id, 0xC123, 0xA5, 0, true))
             .unwrap();
         let Z80Action::MemoryWrite(tw) = cpu.next_action().unwrap() else {
             panic!("expected memory-write Tw");
         };
         assert_eq!(tw.phase, MemoryWritePhase::Wait);
         assert_eq!(tw.transaction_id, write_id);
-        cpu.complete_memory_write_tstate(write_wait(write_id, 1, false))
+        cpu.complete_memory_write_tstate(write_wait(write_id, 0xC123, 0xA5, 1, false))
             .unwrap();
 
         let Z80Action::MemoryWrite(t3) = cpu.next_action().unwrap() else {
@@ -1363,7 +1363,7 @@ mod tests {
             wait_observation: Some(wait),
             opcode_sample: None,
             memory_sample: None,
-        memory_commit: None,
+            memory_commit: None,
         })
         .unwrap();
 
@@ -1386,7 +1386,7 @@ mod tests {
                 wait_observation: None,
                 opcode_sample: Some(stale_sample),
                 memory_sample: None,
-            memory_commit: None,
+                memory_commit: None,
             }),
             Err(Z80Error::WrongTransactionKey {
                 expected: active_key,
