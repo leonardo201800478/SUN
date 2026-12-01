@@ -478,3 +478,16 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **PR #1406:** fechada como superseded pela #1414; histórico e CI preservados.
 - **PR #1407:** continua draft e requer refresh/revisão independente. Sua branch diverge da main pós-merge e inclui mudanças no mesmo bridge; não integrar sem reconciliar os arquivos compartilhados e revalidar no novo SHA.
 - **Próxima ação única:** auditar a implementação owner-managed de deadlines da #1407, separando o módulo novo de alterações concorrentes na bridge/contratos, e preparar refresh em branch baseada neste merge SHA. Não assumir que a validação antiga da #1407 permanece aplicável.
+
+
+---
+
+## Continuidade — refresh final do lifecycle owner-managed de deadlines (2026-12-01)
+
+- **PR de origem:** #1407 (HEAD histórico `65899089b1775d60b3d9f00cf380cc31062f2a72`), depois refresh #1416 (HEAD `964db95594b792c16f402209e5ca0d136c64f2f6`).
+- **Baseline atual:** main após PR #1415, incluindo registro documental do handshake Z80/CHRONOS.
+- **Branch atual:** `feat/chronos-owner-deadline-lifecycle-main-refresh-2-20261201`, criada diretamente da main atual para eliminar divergência causada pela alteração concorrente de `WORK_STATE.md`.
+- **Reaplicado:** módulo `deadline.rs`, export no coordinator, documentação da fundação e este registro. A bridge e o contrato Z80 permanecem os já integrados pela #1414.
+- **Escopo:** lifecycle owner-managed; sem A(E), conjunto/progresso de participantes, watermark global, phase-evidence, dispatcher/agenda de produção, microstep child dispatch ou snapshot composto.
+- **Validação:** CI #46640119833 e #46713823250 pertencem a HEADs anteriores; não validam esta branch. Testes locais NOT RUN.
+- **Próxima ação:** revisar e validar o HEAD final desta branch em CI Windows x64. Não integrar até os jobs aplicáveis passarem.
