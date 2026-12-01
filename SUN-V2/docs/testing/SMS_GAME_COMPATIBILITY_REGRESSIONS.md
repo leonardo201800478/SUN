@@ -1,9 +1,9 @@
 # SMS-GAME-REG-001 — Road Rash title-screen regression guard
 
-**Status:** SPECIFIED / BLOCKED FOR EXECUTION — machine SMS V2 is not integrated.  
-**Priority:** P0 compatibility regression for the first complete SMS vertical slice.  
-**Primary target:** Sega Master System, Road Rash (SMS).  
-**Related input path:** physical console Pause → Z80 NMI.  
+**Status:** SPECIFIED / BLOCKED FOR EXECUTION — machine SMS V2 is not integrated.
+**Priority:** P0 compatibility regression for the first complete SMS vertical slice.
+**Primary target:** Sega Master System, Road Rash (SMS).
+**Related input path:** physical console Pause → Z80 NMI.
 **No ROM binary is stored in this repository.**
 
 ## 1. Why this regression is tracked
@@ -12,7 +12,7 @@ There are two distinct but related historical observations. They must not be col
 
 ### 1.1 SUN V1 symptom and Pause/NMI history
 
-The V1 planning record merged in PR #336 documented this Road Rash symptom:
+The V1 planning record merged in PR #336 documented this Road Rash symptom as a historical observation:
 
 - The intro/title lettering that should scroll from right to left does not visually progress.
 - Music continues while the visual animation appears stuck.
@@ -20,6 +20,8 @@ The V1 planning record merged in PR #336 documented this Road Rash symptom:
 - The record explicitly listed Pause/NMI delivery, frontend F5 pause, frame progression, VDP scanline timing and rendering as separate hypotheses, not conclusions.
 
 The V1 implementation history separately records SMS console Pause as a dedicated, edge-triggered Z80 NMI input (PR #284; later BIOS/pause integration PR #295 and commit `d8c65544f7ac126e7c2ff0cac991d51de194790a`). Its tests cover NMI vector entry and one NMI per press/release cycle. Preserve this behavior as a compatibility baseline; do not reinterpret frontend F5 as console Pause.
+
+**V1 disposition:** the user subsequently confirmed that Road Rash was tested on the V1 build and was working correctly; this confirmation was recorded in the closing discussion of PR #913 on 2026-11-16. The historical observation is therefore **not an open V1 defect**. The exact code PR/commit associated with the corrected V1 behavior has not yet been identified from the available history. Use the latest user-confirmed working V1 build as the compatibility reference when its exact SHA and ROM conditions can be recovered.
 
 ### 1.2 MAME Testers MT09493 — independent VDP timing evidence
 
@@ -40,6 +42,7 @@ MAME's value 12 is comparative implementation evidence only. It is **not** a har
 |---|---|---|
 | Road Rash V1 showed stalled title lettering while music continued; repeated Pause presses advanced it | **OBSERVATION** | V1 regression plan merged by PR #336; the exact ROM SHA and execution trace are not recorded there |
 | V1 has a dedicated edge-triggered SMS Pause → Z80 NMI path and unit/adapter tests | **FACT about V1 implementation** | PRs #284/#295 and commit `d8c65544...`; not proof of V2 support |
+| Road Rash was subsequently confirmed working on a V1 build | **USER-CONFIRMED OBSERVATION** | Closing discussion of PR #913 (2026-11-16); exact V1 SHA/ROM conditions and code-fix PR are not identified here |
 | MAME MT09493 reported wrong title-screen shift and hang | **OBSERVATION** | MAME Testers #09493; issue report is emulator regression evidence |
 | MAME fixed it by changing `DISPLAY_CB_HPOS` from 2 to 12 for line-counter reload timing | **FACT about MAME source change** | MAME PR #15837 / merge commit above |
 | The Z80 core change itself caused the defect | **UNKNOWN** | The issue report suspected correlation; the merged fix is in the VDP device |
@@ -116,6 +119,7 @@ Instrumentation must not add callbacks per instruction or advance virtual time. 
 |---|---|
 | External MAME regression evidence researched | **PASS — source reviewed** |
 | V1 Pause/NMI implementation history identified | **PASS — commits/PRs reviewed** |
+| V1 Road Rash disposition | **USER CONFIRMED WORKING — PR #913 discussion** |
 | V2 test specification | **SPECIFIED** |
 | V2 SMS machine / integrated VDP + Z80 + CHRONOS | **BLOCKED / NOT RUN** |
 | Road Rash ROM identity/hash in this campaign | **NOT RECORDED** |
