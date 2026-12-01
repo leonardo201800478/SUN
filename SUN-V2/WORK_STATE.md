@@ -362,3 +362,17 @@ A PR #1391 foi integrada à `main`.
 - Não selecionar agenda, largura temporal ou semântica física com base neste benchmark.
 
 **Próximo passo imediato:** validar fmt/Clippy/testes/build Release e executar o benchmark exclusivamente em Windows x64. Se passar, analisar os digests e medições e abrir uma unidade separada para contrato de capacidade/OOM, sem incorporar estrutura de produção.
+
+### Retificação — benchmark RationalInstant executado em Windows x64 (2026-12-01)
+
+- **PR:** #1396 (branch `bench/time-rep-002-rational-agenda-20261201`); HEAD medido `a3c05158ca019401665eb9f2616b2bf2e5454f9b`.
+- **CI Windows x64:** run #46592864922 SUCCESS — fmt, Clippy, workspace tests, Release build, PowerShell parse/audit, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3 e workflow lint SKIPPED por path filter.
+- **Benchmark Windows x64:** run #46592864923 SUCCESS; artefato SHA-256 `5abf7fe10dea69739d93a7f66b72db2f757845857dc4061e233a3fcd4dc1acc1`.
+- **Equivalência:** 54/54 grupos de digest idênticos (18 workloads × 3 processos), três agendas por grupo, 162 linhas CSV; nenhuma divergência.
+- **Médias p50 por algoritmo (ns/op):** sorted vector 461,50; binary heap 401,02; BTreeMap 371,37. Não há vencedor universal por workload.
+- **Memória estimada média:** sorted vector 33.109 B; heap 98.153 B (pico stale 301); BTreeMap 120.493 B. Storage BTreeMap é estimativa aproximada; alocações incluem snapshots/saídas do workload.
+- **Ambiente do runner:** Windows Server 2025 x64, AMD EPYC 7763, rustc 1.99.1. Resultado é comparação relativa de runner hospedado, não seleção de produção.
+- **Script local:** `benchmarks/temporal/run_windows_benchmark.ps1` gera três processos Release, 3 warmups/101 amostras e ZIP com metadados. Parse/audit PowerShell PASS; execução em hardware local ainda NOT RUN.
+- **Decisão:** manter os três candidatos descartáveis; nenhuma agenda, largura, grade ou fase foi selecionada. Capacidade/OOM, atomicidade sob falha, compactação, snapshot completo e replay permanecem abertos.
+
+**Próxima ação:** executar o script no hardware Windows local para obter comparação representativa; depois especificar contrato candidate-local de capacidade/reserva/OOM/atomicidade e compactação antes de avaliar qualquer estrutura para produção.
