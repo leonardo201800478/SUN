@@ -54,7 +54,7 @@ Os runners reportaram o mesmo modelo de CPU, mas são máquinas/VMs distintas. N
 | u64 edge ratio | 9.08 | 12.59 | 45.90 | 8.69 | 1.29 |
 | near u128::MAX | 8.65 | 12.13 | 9.91 | 8.76 | 1.29 |
 
-**Observação relevante:** `edge_time_after` com a razão `u64::MAX/(u64::MAX-1)` foi um outlier consistente: p50 de 41.68 ns no Linux e 45.90 ns no Windows, contra 6.67 ns e 10.23 ns, respectivamente, na razão 1/1. Isso identifica um caminho que merece profiling isolado. A causa interna ainda é **UNKNOWN**; não se presume que seja divisão 128/64 nem se autoriza otimização sem inspeção e benchmark A/B.
+**Observação relevante:** `edge_time_after` com a razão `u64::MAX/(u64::MAX-1)` foi um outlier consistente: p50 mediano de 41.68 ns no Linux (faixa 41.35–41.69) e 45.90 ns no Windows (45.10–47.31), contra 6.67 ns e 10.23 ns, respectivamente, na razão 1/1. Isso identifica um caminho que merece profiling isolado. A causa interna ainda é **UNKNOWN**; não se presume que seja divisão 128/64 nem se autoriza otimização sem inspeção e benchmark A/B.
 
 As operações temporais reportaram zero alocações no harness. As tabelas completas, incluindo p95/p99 e faixa por processo, permanecem nos CSVs dos artifacts.
 
@@ -82,22 +82,33 @@ As operações temporais reportaram zero alocações no harness. As tabelas comp
 | snapshot_heavy | **115.61** | 170.30 | 173.34 |
 | near_u128_limit | 184.44 | 181.75 | 236.19 |
 
-A diferença near-`u128` entre SortedVec e BinaryHeap no Windows não é conclusiva: as faixas de p50 entre processos se sobrepõem amplamente. Não selecionar um vencedor com base nesse caso.
+A diferença near-`u128` entre SortedVec e BinaryHeap no Windows não é conclusiva: SortedVec variou de 138.73–236.83 ns/op e BinaryHeap de 181.59–272.38 ns/op; as faixas se sobrepõem amplamente. No Windows também houve variação maior em burst/replacement/snapshot do que no Linux. Não selecionar um vencedor com base nesses casos.
 
 ## 4. Alocações e custo de memória
 
-Bytes alocados por execução do workload (mediana dos três processos; valores iguais nas três implementações de medição para cada plataforma):
+Alocações e bytes requisitados por execução do workload (mediana dos três processos por candidato; contagens/bytes podem variar ligeiramente entre processos):
+
+| Workload | SortedVec (allocs; bytes) | BinaryHeap lazy (allocs; bytes) | BTreeMap indexed (allocs; bytes) |
+|---|---:|---:|---:|
+| sparse | 1,047; 291,168 | 1,112; 554,636 | 1,279; 615,772 |
+| dense_ties | 615; 601,632 | 691; 1,071,308 | 788; 833,372 |
+| simultaneous_burst | 22; 294,768 | 40; 609,868 | 197; 691,820 |
+| replacement_heavy | 996; 345,072 | 1,102; 620,588 | 1,304; 676,108 |
+| snapshot_heavy | 742; 134,256 | 810; 161,692 | 875; 232,204 |
+| near_u128_limit | 702; 108,576 | 790; 153,180 | 859; 227,228 |
+
+### Pico de bytes vivos medido (whole workload)
 
 | Workload | SortedVec | BinaryHeap lazy | BTreeMap indexed |
 |---|---:|---:|---:|
-| sparse | 291,168 | 554,636 | 615,772 |
-| dense_ties | 601,632 | 1,071,308 | 833,372 |
-| simultaneous_burst | 294,768 | 609,868 | 691,820 |
-| replacement_heavy | 345,072 | 620,588 | 676,108 |
-| snapshot_heavy | 134,256 | 161,692 | 232,204 |
-| near_u128_limit | 108,576 | 153,180 | 227,228 |
+| sparse | 97,536 | 189,072 | 180,160 |
+| dense_ties | 58,656 | 92,720 | 97,376 |
+| simultaneous_burst | 147,648 | 280,784 | 361,456 |
+| replacement_heavy | 43,680 | 112,784 | 96,208 |
+| snapshot_heavy | 3,936 | 6,032 | 6,464 |
+| near_u128_limit | 5,280 | 15,584 | 21,184 |
 
-O SortedVec teve o menor volume de alocações em todos os workloads. O BinaryHeap apresentou entradas obsoletas por cancelamento lazy: pico de 72 (sparse), 87 (dense), 316 (replacement-heavy), 2 (snapshot-heavy) e 6 (near-limit). O BTreeMap tem estimativa de armazenamento aproximada; a biblioteca padrão não expõe capacidade dos nós.
+O SortedVec teve o menor volume de alocações e menor pico de bytes vivos em todos os workloads. O BinaryHeap apresentou entradas obsoletas por cancelamento lazy: pico de 72 (sparse), 87 (dense), 316 (replacement-heavy), 2 (snapshot-heavy) e 6 (near-limit). O BTreeMap tem estimativa de armazenamento de nós aproximada; a biblioteca padrão não expõe capacidade dos nós.
 
 ## 5. Interpretação
 
@@ -124,4 +135,3 @@ O SortedVec teve o menor volume de alocações em todos os workloads. O BinaryHe
 - Benchmark: run `46582515139` — Linux e Windows SUCCESS.
 - Linux artifact SHA-256: `cd8540c079d79e4b84091253b7c42d941d8b43ffe1a4af7568518365631f4a84`.
 - Windows artifact SHA-256: `283e6746c9d59848e12ee89e128680e7b021fc5aab78999b2e088e3ceb6c990d`.
-- O review automatizado Codex não foi concluído por limite de uso do serviço. A PR permanece aberta para revisão; não houve merge.
