@@ -1,0 +1,47 @@
+name: SUN V2 temporal benchmarks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "SUN-V2/benchmarks/temporal/**"
+      - "SUN-V2/crates/chronos-time/**"
+      - ".github/workflows/sun-v2-temporal-benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  temporal-bench:
+    name: Temporal microbench (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt && rustup default 1.99.1
+      - name: Record runner and toolchain
+        shell: bash
+        run: |
+          rustc --version
+          cargo --version
+          echo "runner_os=$RUNNER_OS"
+          echo "runner_arch=$RUNNER_ARCH"
+          uname -a || true
+          if [ -r /proc/cpuinfo ]; then grep -m1 "model name" /proc/cpuinfo || true; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then powershell -NoProfile -Command "Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name"; fi
+      - name: Run exact-time and agenda benchmarks
+        shell: bash
+        run: cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench | tee bench-results.csv
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-temporal-bench-${{ runner.os }}
+          path: bench-results.csv
+          if-no-files-found: error
