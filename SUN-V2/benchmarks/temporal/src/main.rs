@@ -290,7 +290,6 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
     }
 }
 
-
 trait WidthWord: Copy + Ord {
     const NAME: &'static str;
 
@@ -361,9 +360,7 @@ impl<W: WidthWord> WidthDomain<W> {
     }
 
     fn preview_advance_to(&self, target: W) -> Option<WidthSnapshot<W>> {
-        let elapsed = target
-            .to_u128()
-            .checked_sub(self.state.now.to_u128())?;
+        let elapsed = target.to_u128().checked_sub(self.state.now.to_u128())?;
         let numerator = u128::from(self.state.numerator);
         let denominator = u128::from(self.state.denominator);
         let whole = (elapsed / denominator).checked_mul(numerator)?;
@@ -414,11 +411,7 @@ impl<W: WidthWord> WidthDomain<W> {
                 .checked_add(edge_remainder)?
                 .checked_sub(phase_remainder)?
         };
-        let whole = self
-            .state
-            .now
-            .to_u128()
-            .checked_add(whole_offset)?;
+        let whole = self.state.now.to_u128().checked_add(whole_offset)?;
         let fractional_numerator = u64::try_from(fractional_numerator).ok()?;
         let fractional_denominator = self.state.numerator;
         let divisor = gcd_u64(fractional_numerator, fractional_denominator);
@@ -440,9 +433,8 @@ struct WidthRationalInstant<W> {
 impl<W: WidthWord> Ord for WidthRationalInstant<W> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.whole.cmp(&other.whole).then_with(|| {
-            (u128::from(self.numerator) * u128::from(other.denominator)).cmp(
-                &(u128::from(other.numerator) * u128::from(self.denominator)),
-            )
+            (u128::from(self.numerator) * u128::from(other.denominator))
+                .cmp(&(u128::from(other.numerator) * u128::from(self.denominator)))
         })
     }
 }
@@ -462,10 +454,7 @@ fn gcd_u64(mut left: u64, mut right: u64) -> u64 {
     left.max(1)
 }
 
-fn run_width_operation<W: WidthWord>(
-    operation: TimeOperation,
-    ratio: ClockRatio,
-) -> BenchOutput {
+fn run_width_operation<W: WidthWord>(operation: TimeOperation, ratio: ClockRatio) -> BenchOutput {
     let mut digest = 0x8422_2325_cbf2_9ce4_u64;
     let start = W::from_u128(0).unwrap();
     let domain = WidthDomain::<W>::new(ratio, start, 0).unwrap();
@@ -493,9 +482,7 @@ fn run_width_operation<W: WidthWord>(
                 let edge = domain
                     .edge_time_after(W::from_u128(index).unwrap())
                     .unwrap();
-                digest = digest.rotate_left(5)
-                    ^ edge.whole.to_u128() as u64
-                    ^ edge.numerator;
+                digest = digest.rotate_left(5) ^ edge.whole.to_u128() as u64 ^ edge.numerator;
             }
         }
         TimeOperation::SnapshotRestore => {
@@ -506,15 +493,12 @@ fn run_width_operation<W: WidthWord>(
             let snapshot = domain.snapshot();
             for _ in 0..OPERATIONS_PER_SAMPLE {
                 let restored = WidthDomain::<W>::restore(snapshot);
-                digest = digest.rotate_left(1)
-                    ^ restored.state.total_cycles.to_u128() as u64;
+                digest = digest.rotate_left(1) ^ restored.state.total_cycles.to_u128() as u64;
             }
         }
         TimeOperation::RationalCompare => {
             let phase = if ratio.denominator() > 1 { 1 } else { 0 };
-            let first = domain
-                .edge_time_after(W::from_u128(1).unwrap())
-                .unwrap();
+            let first = domain.edge_time_after(W::from_u128(1).unwrap()).unwrap();
             let second = if ratio.denominator() == 1 {
                 domain.edge_time_after(W::from_u128(2).unwrap()).unwrap()
             } else {
@@ -550,17 +534,11 @@ fn validate_width_candidate_boundaries() {
         Some(u64::MAX)
     );
     let terminal = narrow.snapshot();
-    assert_eq!(
-        narrow.advance_to(u64::try_from(horizon + 1).unwrap()),
-        None
-    );
+    assert_eq!(narrow.advance_to(u64::try_from(horizon + 1).unwrap()), None);
     assert_eq!(narrow.snapshot(), terminal);
 
     let mut wide = WidthDomain::<u128>::new(ratio, 0, 0).unwrap();
-    assert_eq!(
-        wide.advance_to(horizon + 1),
-        Some(u128::from(u64::MAX) + 3)
-    );
+    assert_eq!(wide.advance_to(horizon + 1), Some(u128::from(u64::MAX) + 3));
 }
 
 fn benchmark_width_candidates() {
@@ -603,7 +581,8 @@ fn benchmark_width_candidates() {
                 operation.label()
             );
             assert_eq!(
-                narrow.output.digest, wide.output.digest,
+                narrow.output.digest,
+                wide.output.digest,
                 "u64/u128 semantic mismatch: {scenario}/{}",
                 operation.label()
             );
@@ -624,13 +603,7 @@ fn benchmark_width_candidates() {
                 std::mem::size_of::<WidthSnapshot<u128>>(),
                 std::mem::size_of::<WidthRationalInstant<u128>>()
             );
-            print_row(
-                "width",
-                scenario,
-                &wide_label,
-                OPERATIONS_PER_SAMPLE,
-                &wide,
-            );
+            print_row("width", scenario, &wide_label, OPERATIONS_PER_SAMPLE, &wide);
         }
     }
 }
