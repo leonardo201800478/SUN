@@ -591,6 +591,17 @@ fn benchmark_width_candidates() {
             let wide = measure(OPERATIONS_PER_SAMPLE, SAMPLES, || {
                 run_width_operation::<u128>(operation, ratio)
             });
+            let production = run_time_operation(operation, ratio, 0);
+            assert_eq!(
+                wide.output.digest, production.digest,
+                "u128 candidate diverged from ClockDomain: {scenario}/{}",
+                operation.label()
+            );
+            assert_eq!(
+                narrow.output.digest, production.digest,
+                "u64 candidate diverged from ClockDomain: {scenario}/{}",
+                operation.label()
+            );
             assert_eq!(
                 narrow.output.digest, wide.output.digest,
                 "u64/u128 semantic mismatch: {scenario}/{}",
