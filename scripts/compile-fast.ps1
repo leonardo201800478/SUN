@@ -17,8 +17,10 @@ $manifest = Join-Path $repoRoot "SUN-V2\Cargo.toml"
 if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
     throw "Workspace ativo SUN V2 nao encontrado: $manifest"
 }
-if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.toml")) {
-    throw "Isolamento violado: Cargo.toml na raiz reativaria descoberta de crates V1."
+$outsideManifests = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideManifests.Count -gt 0) {
+    throw "Isolamento violado: foram encontrados manifests Cargo fora de SUN-V2: $($outsideManifests.FullName -join '; ')"
 }
 
 $env:CARGO_TARGET_DIR = Join-Path $repoRoot "SUN-V2\target"
