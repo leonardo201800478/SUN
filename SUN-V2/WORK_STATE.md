@@ -457,8 +457,8 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 - **PR:** [#1406 — preserve Z80 T-state at constrained endpoints](https://github.com/leonardo201800478/SUN/pull/1406).
 - **Branch:** `feat/z80-chronos-endpoint-handshake-20261201`.
-- **HEAD submetido:** `ca52bbfe955fc828c9024721e86a3f090ab52dd3`.
-- **Estado:** OPEN; CI inicialmente QUEUED no run #46631920738 (não declarar PASS até conclusão).
+- **HEAD inicial da PR:** `ca52bbfe955fc828c9024721e86a3f090ab52dd3`; SHA de código/testes validado: `f19ab1a60908dfac0ffe5579f2e33bab18052e97`.
+- **Estado:** OPEN, não merged. CI #46632368714 SUCCESS no SHA de código/testes: Rustfmt, Clippy, testes do workspace Windows x64, Release build, isolamento V1, tooling PowerShell e higiene documental PASS. R2, R3 e workflow validation = SKIPPED, não PASS. Duas execuções anteriores falharam somente por formatação; os diffs indicados pelo rustfmt foram corrigidos antes do run verde.
 - **Mudança:** bridge recebe `AdvanceConstraints` completo por API nova, mantendo `grant_next_tstate(safe_horizon)` como wrapper. Uma obrigação empatada com a próxima borda faz a bridge alcançar a coordenada sem grant CPU nem admissão de transação; mantém o edge pendente e libera o mesmo edge depois da resolução, sem novo avanço. Fronteiras anteriores à borda param sem consumir ciclo local.
 - **Testes adicionados:** deadline no endpoint, repetição sem double-advance, liberação do mesmo edge, empate de deadline/fronteira externa/limite causal e fronteira externa anterior à borda.
 - **Limites:** sem agenda/lifecycle de deadlines, watermark/admission, resolução de fase, microsteps, IRQ/NMI, I/O, snapshot composto ou máquina SMS. O chamador deve fornecer constraints atualizadas após processar a obrigação. R1/R2 normativos não foram alterados.
