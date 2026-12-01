@@ -146,6 +146,23 @@ A aceitação do relatório e a admissão de uma entrada precisam de um ponto de
 - Se o domínio já tiver progredido além do instante da entrada antes da linearização da admissão, a entrada deve ser reavaliada contra o novo P_d e pode tornar-se LateInput. Não há rollback implícito.
 - Ordem de chegada de threads ou conclusão de tarefas do host não decide a ordem causal. O ponto de ingestão registra a ordem lógica determinística.
 
+### 5.4 Corrida entre admissão e grant já emitido
+
+A invalidação de `H_d` não é suficiente se um grant antigo ainda puder ser consumido. O protocolo precisa definir dois pontos de linearização distintos, ambos serializados:
+
+1. **Commit de progresso:** o participante confirma o progresso local efetivamente concluído e publica o novo `P_d`.
+2. **Admissão:** o coordenador valida a entrada contra o `P_d` efetivo e, se aceita, incrementa as gerações afetadas e invalida os horizontes antigos.
+
+A ordem permitida resolve a corrida:
+
+- **Commit do avanço primeiro:** o novo `P_d` passa a ser autoridade. A admissão é então reavaliada contra esse progresso; se a entrada não for estritamente posterior à fronteira aplicável, retorna `LateInput`, sem rollback.
+- **Admissão primeiro:** a geração de validade muda antes de qualquer novo commit de progresso. Grants associados à geração anterior deixam de autorizar commits e devem ser rejeitados/fenced.
+- **Grant em execução sem ponto de commit/fencing observável:** a admissão não pode ser declarada concluída. Deve aguardar uma fronteira segura identificável e obter o `P_d` real; se não puder provar que o grant não cruzará a região afetada, o resultado permanece bloqueado/indeterminado conforme a causa.
+
+Um grant não pode ser uma autorização ilimitada que permita ao participante avançar além de uma entrada concorrente antes de reportar progresso. O modelo de referência deve comparar granularidades de grant e pontos de commit, sem assumir antecipadamente que um T-state, instrução, transação ou frame seja a fronteira correta. A granularidade é decisão de arquitetura sujeita a prova e medição, não fato temporal.
+
+**Invariante de segurança:** nenhum progresso pode ser confirmado usando uma geração de horizonte invalidada; nenhum input pode ser admitido usando um `P_d` anterior ao último progresso efetivamente comprometido. Não há rollback implícito nem correção baseada em relógio de parede.
+
 ## 6. Admissão de entrada e invalidação
 
 A admissão e a invalidação devem constituir uma única transição lógica observável:
