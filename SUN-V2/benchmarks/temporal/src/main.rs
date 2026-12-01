@@ -151,7 +151,10 @@ where
         let allocation_stats = read_allocation_stats(baseline);
 
         if let Some(expected) = expected_digest {
-            assert_eq!(output.digest, expected, "benchmark output changed across samples");
+            assert_eq!(
+                output.digest, expected,
+                "benchmark output changed across samples"
+            );
         } else {
             expected_digest = Some(output.digest);
         }
