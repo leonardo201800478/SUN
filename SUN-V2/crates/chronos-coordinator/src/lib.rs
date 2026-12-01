@@ -565,11 +565,7 @@ mod tests {
             let plan = plan_advance(time(10), time(20), constraints).unwrap();
             assert_eq!(plan.limit(), time(20));
             assert_eq!(
-                validate_outcome(
-                    time(10),
-                    plan,
-                    AdvanceOutcome::Reached { at: time(20) }
-                ),
+                validate_outcome(time(10), plan, AdvanceOutcome::Reached { at: time(20) }),
                 Err(OutcomeError::ReachedWhileConstrained)
             );
             assert_eq!(
@@ -602,11 +598,7 @@ mod tests {
         assert!(plan.limiting_sources().contains(LimitSource::SafeHorizon));
         assert!(plan.limiting_sources().contains(LimitSource::CausalLimit));
         assert_eq!(
-            validate_outcome(
-                time(10),
-                plan,
-                AdvanceOutcome::Reached { at: time(20) }
-            ),
+            validate_outcome(time(10), plan, AdvanceOutcome::Reached { at: time(20) }),
             Err(OutcomeError::ReachedWhileConstrained)
         );
         assert_eq!(
