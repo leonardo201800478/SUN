@@ -92,6 +92,7 @@ pub struct Z80ChronosBridge {
     adapter: Z80BusAdapter,
     next_grant_id: u64,
     pending_grant: Option<TStateGrant>,
+    identity_validated: bool,
     faulted: bool,
 }
 
@@ -103,6 +104,7 @@ impl Z80ChronosBridge {
             adapter,
             next_grant_id: 0,
             pending_grant: None,
+            identity_validated: false,
             faulted: false,
         }
     }
@@ -399,19 +401,22 @@ impl Z80ChronosBridge {
             .map_err(BridgeError::Z80)
     }
 
-    fn ensure_operational(&self) -> Result<(), BridgeError> {
+    fn ensure_operational(&mut self) -> Result<(), BridgeError> {
         if self.faulted {
             return Err(BridgeError::Faulted);
         }
-        let cpu = self.cpu.snapshot();
-        let adapter = self.adapter.snapshot();
-        if cpu.owner != adapter.owner || cpu.generation != adapter.generation {
-            return Err(BridgeError::IdentityMismatch);
+        if !self.identity_validated {
+            let cpu = self.cpu.snapshot();
+            let adapter = self.adapter.snapshot();
+            if cpu.owner != adapter.owner || cpu.generation != adapter.generation {
+                return Err(BridgeError::IdentityMismatch);
+            }
+            self.identity_validated = true;
         }
         Ok(())
     }
 
-    fn validate_grant(&self, grant: TStateGrant) -> Result<(), BridgeError> {
+    fn validate_grant(&mut self, grant: TStateGrant) -> Result<(), BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant == Some(grant) {
             Ok(())
