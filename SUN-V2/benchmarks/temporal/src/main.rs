@@ -290,7 +290,6 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
     }
 }
 
-
 trait WidthWord: Copy + Ord {
     fn from_u128(value: u128) -> Option<Self>;
     fn to_u128(self) -> u128;
@@ -530,8 +529,7 @@ fn run_width_operation<W: WidthWord>(operation: TimeOperation, ratio: ClockRatio
             let snapshot = domain.snapshot();
             for _ in 0..OPERATIONS_PER_SAMPLE {
                 let restored = WidthDomain::<W>::restore(snapshot);
-                digest = digest.rotate_left(1)
-                    ^ restored.state.total_cycles.to_u128() as u64;
+                digest = digest.rotate_left(1) ^ restored.state.total_cycles.to_u128() as u64;
             }
         }
         TimeOperation::RationalCompare => {
@@ -572,17 +570,11 @@ fn validate_width_candidate_boundaries() {
         Some(u64::MAX)
     );
     let terminal = narrow.snapshot();
-    assert_eq!(
-        narrow.advance_to(u64::try_from(horizon + 1).unwrap()),
-        None
-    );
+    assert_eq!(narrow.advance_to(u64::try_from(horizon + 1).unwrap()), None);
     assert_eq!(narrow.snapshot(), terminal);
 
     let mut wide = WidthDomain::<u128>::new(ratio, 0, 0).unwrap();
-    assert_eq!(
-        wide.advance_to(horizon + 1),
-        Some(u128::from(u64::MAX) + 3)
-    );
+    assert_eq!(wide.advance_to(horizon + 1), Some(u128::from(u64::MAX) + 3));
 }
 
 fn benchmark_width_candidates() {
