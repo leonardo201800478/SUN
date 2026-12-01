@@ -1440,6 +1440,24 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, book)
 
+    def test_phase_evidence_source_domain_must_be_profile_declared(self):
+        base = phase_fixture()
+        invalid_binding = replace(
+            base.phase_evidence_bindings[0], source_domain="vdp"
+        )
+        state = machine(
+            phase_relations=base.phase_relations,
+            phase_evidence_bindings=(invalid_binding,) + base.phase_evidence_bindings[1:],
+        )
+        initial = DeadlineBook()
+        rejected = publish(
+            initial, state, identity="invalid-domain", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-a",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, initial)
+
     def test_invalid_phase_relation_reference_is_rejected_without_mutation(self):
         state = phase_fixture()
         book = publish(DeadlineBook(), state, at=10).book
