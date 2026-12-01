@@ -1,8 +1,8 @@
 # CHRONOS — resolução candidata dos findings de admissão de deadlines
 
-**Status:** DESIGN CANDIDATE — NÃO NORMATIVO / NÃO APROVADO  
-**Data:** 2026-12-01  
-**Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)  
+**Status:** DESIGN CANDIDATE — NÃO NORMATIVO / NÃO APROVADO
+**Data:** 2026-12-01
+**Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)
 **Baselines preservadas:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
 
 Este documento registra uma proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. Não altera R1/R2, não aprova a emenda e não autoriza implementação de produção CHRONOS/V2.
