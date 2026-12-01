@@ -1,10 +1,10 @@
 # TIME-BENCH-001 — Resultados do benchmark temporal
 
-**Data:** 2026-12-01  
-**Estado:** `PARTIAL` — medições reproduzíveis concluídas; sem decisão arquitetural  
-**PR:** [#1389 — benchmark de aritmética temporal e candidatos de agenda](https://github.com/leonardo201800478/SUN/pull/1389)  
-**HEAD medido:** `d729ed484b24ef264a5688c2ae09e8a64bd09f86`  
-**CI principal:** [#46582515168 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46582515168)  
+**Data:** 2026-12-01
+**Estado:** `PARTIAL` — medições reproduzíveis concluídas; sem decisão arquitetural
+**PR:** [#1389 — benchmark de aritmética temporal e candidatos de agenda](https://github.com/leonardo201800478/SUN/pull/1389)
+**HEAD medido:** `d729ed484b24ef264a5688c2ae09e8a64bd09f86`
+**CI principal:** [#46582515168 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46582515168)
 **Workflow de benchmark:** [#46582515139 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46582515139)
 
 ## 1. Escopo e método
