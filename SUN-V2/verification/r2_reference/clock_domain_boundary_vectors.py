@@ -45,7 +45,7 @@ HEADER = (
 def render_vectors() -> str:
     """Render exact boundary expectations using the independent R2 Fraction model."""
     output = io.StringIO()
-    writer = csv.writer(output, lineterminator="\\n")
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow(HEADER)
 
     for name, numerator, denominator, phase, start, target, edge_index in SCENARIOS:
