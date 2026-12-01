@@ -1025,6 +1025,64 @@ mod tests {
     }
 
     #[test]
+    fn stale_generation_sample_is_rejected_before_cpu_mutation() {
+        let mut cpu = Z80::new_with_identity(Z80Registers::default(), 0x51, 7);
+        let id = cpu.begin_instruction().unwrap();
+        let active_key = cpu.transaction_key(id);
+
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let mut wait_ledger = PendingBusTransaction::new(
+            TransactionDescriptor::memory_read(active_key, 0).unwrap(),
+        )
+        .unwrap();
+        wait_ledger.begin().unwrap();
+        let wait = wait_ledger
+            .record_wait_sample(
+                active_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput {
+            wait_observation: Some(wait),
+            opcode_sample: None,
+            memory_sample: None,
+        })
+        .unwrap();
+
+        let stale_key = TransactionKey {
+            owner: active_key.owner,
+            id: active_key.id,
+            generation: active_key.generation + 1,
+        };
+        let mut stale_ledger = PendingBusTransaction::new(
+            TransactionDescriptor::opcode_fetch(stale_key, 0).unwrap(),
+        )
+        .unwrap();
+        stale_ledger.begin().unwrap();
+        let stale_sample = stale_ledger
+            .sample(stale_key, 0, BusBoundary::M1OpcodeT3, 0)
+            .unwrap();
+
+        let before = cpu.snapshot();
+        assert_eq!(
+            cpu.complete_m1_tstate(Z80TStateInput {
+                wait_observation: None,
+                opcode_sample: Some(stale_sample),
+                memory_sample: None,
+            }),
+            Err(Z80Error::WrongTransactionKey {
+                expected: active_key,
+                received: stale_key,
+            })
+        );
+        assert_eq!(cpu.snapshot(), before);
+    }
+
+    #[test]
     fn unsupported_opcode_faults_explicitly_after_m1() {
         let mut cpu = Z80::new(Z80Registers::default());
         let id = cpu.begin_instruction().unwrap();
