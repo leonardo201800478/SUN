@@ -396,6 +396,33 @@ pub struct CommitRecord {
     pub effect_id: u64,
 }
 
+/// Immutable proof that the ledger accepted a device effect at its declared edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommitReceipt {
+    key: TransactionKey,
+    marker_id: u8,
+    boundary: BusBoundary,
+    effect_id: u64,
+}
+
+impl CommitReceipt {
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+
+    pub const fn marker_id(self) -> u8 {
+        self.marker_id
+    }
+
+    pub const fn boundary(self) -> BusBoundary {
+        self.boundary
+    }
+
+    pub const fn effect_id(self) -> u64 {
+        self.effect_id
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct WaitState {
     sample_count: u32,
@@ -693,7 +720,7 @@ impl PendingBusTransaction {
         boundary: BusBoundary,
         effect_id: u64,
         apply: F,
-    ) -> Result<(), CommitError<E>>
+     ) -> Result<CommitReceipt, CommitError<E>>
     where
         F: FnOnce() -> Result<(), E>,
     {
@@ -709,7 +736,12 @@ impl PendingBusTransaction {
         }
         if let Some(previous) = self.commits[index] {
             if previous.boundary == boundary && previous.effect_id == effect_id {
-                return Ok(());
+                return Ok(CommitReceipt {
+                    key,
+                    marker_id,
+                    boundary,
+                    effect_id,
+                });
             }
             return Err(CommitError::Transaction(
                 TransactionError::ConflictingCommit,
@@ -732,7 +764,12 @@ impl PendingBusTransaction {
             effect_id,
         });
         self.refresh_state();
-        Ok(())
+        Ok(CommitReceipt {
+            key,
+            marker_id,
+            boundary,
+            effect_id,
+        })
     }
 
     pub fn complete(&mut self) -> Result<(), TransactionError> {
