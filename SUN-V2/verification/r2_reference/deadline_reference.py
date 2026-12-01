@@ -122,13 +122,30 @@ def _validate_reference_state(state: object) -> str | None:
         return "reference state has an invalid type"
     if not isinstance(state.profile, str) or not state.profile.strip():
         return "reference profile must be non-empty"
-    if not isinstance(state.domains, tuple) or not isinstance(state.expected_participants, frozenset):
+    if (not isinstance(state.domains, tuple)
+        or not isinstance(state.expected_participants, frozenset)
+        or not isinstance(state.input_participants, tuple)):
         return "participant containers have invalid types"
     if any(not isinstance(item, ClockDomain) for item in state.domains):
         return "domain collection contains an invalid object"
     if any(not isinstance(item, str) or not item.strip()
            for item in state.expected_participants):
         return "expected participant identity is invalid"
+    input_classes = []
+    for declaration in state.input_participants:
+        if (
+            not isinstance(declaration, tuple) or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or not isinstance(declaration[1], frozenset)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return "input participant declaration is invalid"
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(state.expected_participants):
+            return "input participant set contains an undeclared machine participant"
+    if len(input_classes) != len(set(input_classes)):
+        return "duplicate input participant class"
     if state.watermark_common is not None and not _exact(state.watermark_common):
         return "watermark is not exact"
     if any(not isinstance(item.domain_id, str) or not item.domain_id.strip()
