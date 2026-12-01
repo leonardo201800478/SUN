@@ -196,7 +196,7 @@ def _cancellation_precedes_deadline(
     request: Cancellation, deadline: Deadline, state: ReferenceState | None
 ) -> tuple[bool | None, DeadlineCode | None, str]:
     """Return profile-owned same-instant order; numeric microsteps alone do not prove it."""
-    if state is None:
+    if not isinstance(state, ReferenceState):
         return None, DeadlineCode.INDETERMINATE, "profile relation is required for C=D arbitration"
     return _compare_phase(
         state,
@@ -842,9 +842,11 @@ def cancel_deadline(
                               "cancellation admitted; arbitration pending")
 
 
-def arbitrate_cancellations(book: DeadlineBook) -> DeadlineEvaluation:
+def arbitrate_cancellations(
+    book: DeadlineBook, state: ReferenceState | None = None,
+) -> DeadlineEvaluation:
     """Apply only owner/identity/generation-consistent admitted cancellations."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     next_book = book
@@ -861,26 +863,77 @@ def arbitrate_cancellations(book: DeadlineBook) -> DeadlineEvaluation:
                               "all admitted cancellations arbitrated")
 
 
-def _causal_order_is_known(group: list[Deadline]) -> bool:
-    """Check each logical microstep independently; no insertion-order physics."""
-    levels = sorted({item.microstep for item in group})
-    for level in levels:
-        same_level = [item for item in group if item.microstep == level]
-        if len(same_level) < 2 or all(item.commutative for item in same_level):
-            continue
-        if any(
-            item.phase_order is None or item.phase_evidence is None
-            for item in same_level
-        ):
-            return False
-        if len({item.phase_order for item in same_level}) != len(same_level):
-            return False
-    return True
+def _causal_order_error(
+    group: list[Deadline], state: ReferenceState | None
+) -> tuple[DeadlineCode, str] | None:
+    """Require one profile-owned strict relation for every non-commutative pair."""
+    if len(group) < 2 or all(item.commutative for item in group):
+        return None
+    if not isinstance(state, ReferenceState):
+        return DeadlineCode.INDETERMINATE, "profile relation is required for simultaneous non-commutative events"
+    for index, left in enumerate(group):
+        for right in group[index + 1:]:
+            if left.commutative and right.commutative:
+                continue
+            _, code, detail = _compare_phase(
+                state,
+                left_relation_id=left.phase_relation_id,
+                left_order=left.phase_order,
+                left_evidence=left.phase_evidence,
+                right_relation_id=right.phase_relation_id,
+                right_order=right.phase_order,
+                right_evidence=right.phase_evidence,
+                scope="deadline_watermark_group",
+            )
+            if code is not None:
+                return code, detail
+    return None
 
 
-def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEvaluation:
-    """Close W only after cancellation arbitration and causal tie validation."""
-    book_error = _validate_book_state(book)
+def _order_deadline_group(
+    group: list[Deadline], state: ReferenceState | None
+) -> list[Deadline]:
+    """Topologically order declared precedence; identity breaks only commuting ties."""
+    remaining = list(group)
+    ordered: list[Deadline] = []
+    while remaining:
+        minima: list[Deadline] = []
+        for candidate in remaining:
+            has_predecessor = False
+            for other in remaining:
+                if other is candidate or (other.commutative and candidate.commutative):
+                    continue
+                assert isinstance(state, ReferenceState)
+                precedes, _, _ = _compare_phase(
+                    state,
+                    left_relation_id=other.phase_relation_id,
+                    left_order=other.phase_order,
+                    left_evidence=other.phase_evidence,
+                    right_relation_id=candidate.phase_relation_id,
+                    right_order=candidate.phase_order,
+                    right_evidence=candidate.phase_evidence,
+                    scope="deadline_watermark_group",
+                )
+                if precedes is True:
+                    has_predecessor = True
+                    break
+            if not has_predecessor:
+                minima.append(candidate)
+        if not minima:
+            break
+        minima.sort(key=lambda item: item.identity)
+        chosen = minima[0]
+        ordered.append(chosen)
+        remaining.remove(chosen)
+    return ordered
+
+
+def close_watermark(
+    book: DeadlineBook, target_common: Fraction,
+    state: ReferenceState | None = None,
+) -> DeadlineEvaluation:
+    """Close W only after cancellation arbitration and profile-owned tie validation."""
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     if not _exact(target_common):
@@ -901,19 +954,16 @@ def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEval
     instants = sorted({item.at_common for item in due})
     for instant in instants:
         group = [item for item in due if item.at_common == instant]
-        if not _causal_order_is_known(group):
-            return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                      "simultaneous non-commutative events have no proven causal order")
+        order_error = _causal_order_error(group, state)
+        if order_error is not None:
+            return DeadlineEvaluation(book, order_error[0], order_error[1])
     ordered: list[Deadline] = []
     for instant in instants:
         group = [item for item in due if item.at_common == instant]
-        for level in sorted({item.microstep for item in group}):
-            same_level = [item for item in group if item.microstep == level]
-            if len(same_level) > 1 and not all(item.commutative for item in same_level):
-                same_level.sort(key=lambda item: item.phase_order)
-            else:
-                same_level.sort(key=lambda item: item.identity)
-            ordered.extend(same_level)
+        if len(group) > 1 and not all(item.commutative for item in group):
+            ordered.extend(_order_deadline_group(group, state))
+        else:
+            ordered.extend(sorted(group, key=lambda item: item.identity))
     next_book = book
     for item in ordered:
         next_book = _replace_deadline(
