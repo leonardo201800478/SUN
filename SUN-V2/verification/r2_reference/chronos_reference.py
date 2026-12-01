@@ -61,6 +61,7 @@ class PhaseRelation:
     profile: str
     profile_revision: str
     scopes: frozenset[str]
+    source_domains: frozenset[str]
     phases: frozenset[int]
     precedes: frozenset[tuple[int, int]]
 
@@ -179,6 +180,8 @@ def _validate_state(state: ReferenceState) -> str | None:
             or relation.profile_revision != state.profile_revision
             or not isinstance(relation.scopes, frozenset) or not relation.scopes
             or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
+            or not isinstance(relation.source_domains, frozenset) or not relation.source_domains
+            or any(not isinstance(domain, str) or not domain.strip() for domain in relation.source_domains)
             or not isinstance(relation.phases, frozenset) or not relation.phases
             or any(not isinstance(value, int) or isinstance(value, bool) for value in relation.phases)
             or not isinstance(relation.precedes, frozenset)
@@ -510,8 +513,8 @@ def canonical_state(state: ReferenceState) -> tuple:
         ),
         tuple(sorted(
             (item.relation_id, item.profile, item.profile_revision,
-             tuple(sorted(item.scopes)), tuple(sorted(item.phases)),
-             tuple(sorted(item.precedes)))
+             tuple(sorted(item.scopes)), tuple(sorted(item.source_domains)),
+             tuple(sorted(item.phases)), tuple(sorted(item.precedes)))
             for item in state.phase_relations
         )),
         tuple(sorted(
