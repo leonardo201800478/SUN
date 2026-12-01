@@ -1,7 +1,7 @@
 # TIME-REP-002 — Bound proof and edge-grid analysis
 
 **Date:** 2026-12-01
-**Status:** IN PROGRESS — conditional arithmetic bound proven for the 3:1 ratio; profile/phase evidence and u64-vs-u128 comparison remain open.
+**Status:** IN PROGRESS — conditional arithmetic bound is tested on Linux/Windows and 2/1 + 3/1 benchmark coverage passed; profile/phase evidence, u64-vs-u128 and rational-agenda comparison remain open.
 **Scope:** SUN V2 temporal representation only. No production representation or profile clock is frozen by this note.
 
 ## 1. Evidence classification
@@ -86,7 +86,31 @@ For comparison, a u64 common coordinate under the same 3/1 bound would support \
 
 ## 4. Benchmark coverage and remaining gaps
 
-The existing TIME-BENCH-001 report measures u128 exact-time operations and integer-key agenda candidates. This follow-up adds explicit 2/1 (half-edge event rate) and 3/1 (nominal VDP rate) clock-ratio scenarios, so the next CI artifact covers the profile-relevant ratios as well as the earlier fractional and boundary stress cases.
+The existing TIME-BENCH-001 report measures u128 exact-time operations and integer-key agenda candidates. This follow-up adds explicit 2/1 (half-edge event rate) and 3/1 (nominal VDP rate) clock-ratio scenarios, alongside the earlier fractional and boundary stress cases.
+
+### Results on PR #1390
+
+- Exact measured HEAD: `89534a033daefa9ae563c1771ae7dbd4b5202f12`.
+- Main CI #46584353469: SUCCESS — fmt, Clippy, tests and release build Linux/Windows, PowerShell tooling, V1 isolation and docs hygiene PASS. Conditional R2/R3 jobs were SKIPPED.
+- Benchmark workflow #46584353378: SUCCESS on Linux and Windows; 53 unique result rows, three process runs per OS, 101 measured samples and three warm-ups per case.
+- All 53 digests were stable across the three processes. Linux/Windows digests matched in all 159 paired process comparisons. All time-operation rows reported zero allocations.
+- Artifact SHA-256:
+  - Linux: `29d5a3d18bf2d2a5017e18f674cb2b8b6421753bb8f1d68d17d809631a5c6748`
+  - Windows: `86dea482c0e3bc2091c4e946c0f1af7decb6df191b996e1127c149e935605c41`
+
+Median p50 ns/op for the new profile-relevant ratios:
+
+| Operation | Ratio 2/1 Linux | Ratio 2/1 Windows | Ratio 3/1 Linux | Ratio 3/1 Windows |
+|---|---:|---:|---:|---:|
+| advance | 8.21 | 11.11 | 8.22 | 11.11 |
+| preview | 18.21 | 17.98 | 18.21 | 17.97 |
+| future edge | 11.52 | 14.61 | 13.17 | 15.98 |
+| snapshot/restore | 7.46 | 11.73 | 7.47 | 11.68 |
+| rational compare | 1.18 | 1.19 | 1.80 | 1.91 |
+
+The 3/1 future-edge p50 range across the three processes was 13.17 ns on Linux and 15.98–16.03 ns on Windows. This is a measurement of the current u128 implementation, not a comparison against u64 and not a frame-time claim.
+
+The extreme `u64_edge_ratio` future-edge case varied between separate workflow runs (Linux p50 41.68 ns in TIME-BENCH-001 and 61.16 ns here; Windows 45.90 ns and 42.32 ns). Treat it as environment-sensitive until isolated profiling; do not infer a specific division bottleneck from these figures.
 
 Still not measured:
 
