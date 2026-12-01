@@ -264,7 +264,7 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
             }
         }
         TimeOperation::RationalCompare => {
-            let phase = if ratio.denominator() > 1 { 1 } else { 0 };
+            let phase = W::from_u128(if ratio.denominator() > 1 { 1 } else { 0 }).unwrap();
             let first_domain = ClockDomain::with_phase(ratio, start_time, 0).unwrap();
             let second_domain = ClockDomain::with_phase(ratio, start_time, phase).unwrap();
             let first = first_domain.edge_time_after(1).unwrap();
@@ -491,7 +491,8 @@ fn gcd_u64(mut left: u64, mut right: u64) -> u64 {
 fn run_width_operation<W: WidthWord>(operation: TimeOperation, ratio: ClockRatio) -> BenchOutput {
     let mut digest = 0x8422_2325_cbf2_9ce4_u64;
     let start = W::from_u128(0).unwrap();
-    let domain = WidthDomain::<W>::new(ratio, start, 0).unwrap();
+    let zero_phase = W::from_u128(0).unwrap();
+    let domain = WidthDomain::<W>::new(ratio, start, zero_phase).unwrap();
 
     match operation {
         TimeOperation::Advance => {
@@ -508,7 +509,7 @@ fn run_width_operation<W: WidthWord>(operation: TimeOperation, ratio: ClockRatio
                 let next = black_box(domain.preview_advance_to(target).unwrap());
                 digest = digest.rotate_left(3)
                     ^ next.total_cycles.to_u128() as u64
-                    ^ u64::from(next.phase);
+                    ^ next.phase.to_u128() as u64;
             }
         }
         TimeOperation::FutureEdge => {
