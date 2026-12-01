@@ -522,7 +522,6 @@ pub fn standard_workloads() -> Vec<Workload> {
     ]
 }
 
-
 type RationalOrderKey = (RationalInstant, u32, u64, u64, u64);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -564,9 +563,7 @@ pub struct RationalDispatchBatch {
 
 /// Groups deadlines at exactly equal rational instants. Identity ordering is
 /// canonical output only; it does not assign physical precedence.
-pub fn group_by_rational_time(
-    mut events: Vec<RationalDeadline>,
-) -> Vec<RationalDispatchBatch> {
+pub fn group_by_rational_time(mut events: Vec<RationalDeadline>) -> Vec<RationalDispatchBatch> {
     events.sort();
     let mut batches: Vec<RationalDispatchBatch> = Vec::new();
 
@@ -793,8 +790,7 @@ impl RationalAgenda for BTreeRationalAgenda {
     }
 
     fn storage_estimate_bytes(&self) -> usize {
-        self.events.len()
-            * (size_of::<RationalOrderKey>() + size_of::<RationalDeadline>() + 32)
+        self.events.len() * (size_of::<RationalOrderKey>() + size_of::<RationalDeadline>() + 32)
             + self.index.capacity() * size_of::<(EventKey, RationalOrderKey)>()
     }
 }
@@ -1010,15 +1006,15 @@ fn make_rational_workload(
         }
     }
 
-    operations.push(RationalOperation::Dispatch(rational_edge(&domain, max_index + 1)));
+    operations.push(RationalOperation::Dispatch(rational_edge(
+        &domain,
+        max_index + 1,
+    )));
     operations.push(RationalOperation::Snapshot);
     RationalWorkload { name, operations }
 }
 
-pub fn standard_rational_workloads(
-    ratio: ClockRatio,
-    phase: u128,
-) -> Vec<RationalWorkload> {
+pub fn standard_rational_workloads(ratio: ClockRatio, phase: u128) -> Vec<RationalWorkload> {
     let clock = RationalClock { ratio, phase };
     vec![
         make_rational_workload(
@@ -1210,10 +1206,7 @@ mod tests {
     fn all_rational_agendas_produce_identical_traces_for_fractional_profiles() {
         let scenarios = [
             (ClockRatio::new(3, 2).unwrap(), 1),
-            (
-                ClockRatio::new(10_640_684, 3_546_893).unwrap(),
-                3_546_892,
-            ),
+            (ClockRatio::new(10_640_684, 3_546_893).unwrap(), 3_546_892),
         ];
 
         for (ratio, phase) in scenarios {
@@ -1244,12 +1237,8 @@ mod tests {
 
     #[test]
     fn rational_simultaneous_events_group_exactly_without_collapsing_fractional_edges() {
-        let domain = ClockDomain::with_phase(
-            ClockRatio::new(3, 2).unwrap(),
-            MachineTime::ZERO,
-            1,
-        )
-        .unwrap();
+        let domain =
+            ClockDomain::with_phase(ClockRatio::new(3, 2).unwrap(), MachineTime::ZERO, 1).unwrap();
         let first = domain.edge_time_after(1).unwrap();
         let second = domain.edge_time_after(2).unwrap();
         assert_ne!(first, second);
