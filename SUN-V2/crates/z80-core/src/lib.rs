@@ -6,7 +6,8 @@
 //! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation,
+    WaitSource,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -838,8 +839,7 @@ fn m1_pins(m1: M1State) -> M1Pins {
 mod tests {
     use super::{
         M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
-        Z80Registers,
-        Z80TStateInput,
+        Z80Registers, Z80TStateInput,
     };
     use sun_bus_core::{
         BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
@@ -899,7 +899,13 @@ mod tests {
         }
     }
 
-    fn write_wait(transaction_id: u64, address: u16, data: u8, sample_id: u32, asserted: bool) -> Z80TStateInput {
+    fn write_wait(
+        transaction_id: u64,
+        address: u16,
+        data: u8,
+        sample_id: u32,
+        asserted: bool,
+    ) -> Z80TStateInput {
         let transaction_key = key(transaction_id);
         let mut ledger = PendingBusTransaction::new(
             TransactionDescriptor::memory_write(transaction_key, address, data).unwrap(),
