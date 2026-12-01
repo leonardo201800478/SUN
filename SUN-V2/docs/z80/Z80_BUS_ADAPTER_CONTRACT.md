@@ -1,6 +1,6 @@
 # SUN V2 — contrato do adaptador de barramento Z80/CHRONOS
 
-**Status:** contrato de integração candidato; não congela nomes de tipos, layout de crates, agenda de deadlines ou encoding numérico.
+**Status:** contrato de integração parcialmente implementado e publicado pela PR #1368. Os crates e tipos descritos existem no workspace V2; o documento não congela a agenda de deadlines nem a codificação temporal concreta. A integração com a máquina SMS, o mapa/decode e o snapshot composto permanecem pendentes.
 **Base normativa:** R1 temporal contracts, §§7.3–7.6, 8, 11, 12.1, 16.7 e 16.8; Zilog Z80 CPU User Manual UM008011-0816, pp. 8–12.
 **Relação:** complementa `Z80_CHRONOS_INTEGRATION_CONTRACT.md` e a fatia executável M1/LD A,n/LD (HL),A.
 
@@ -173,3 +173,9 @@ A fatia executável agora cobre M1, NOP, LD A,n e LD (HL),A. O crate `sun-z80-bu
 7. Só depois expandir I/O, HALT, IRQ/NMI e integração com VDP/PSG.
 
 Aceitação mínima: nenhum avanço de tempo pelo barramento/CPU; nenhum efeito repetido; nenhuma amostra repetida; transação pendente retomável; WAIT com origem preservada; snapshot válido ou explicitamente UnsupportedSnapshot; mesma entrada/replay produz mesmo trace. Compilar e passar testes unitários não equivale a compatibilidade SMS nem a frame pacing PASS.
+
+## 11. Estado da implementação publicada
+
+A fundação do ledger e o adapter transacional descritos neste contrato foram publicados pela PR #1368 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`). O CI da PR #46552335496 no HEAD `97a87c2c67935b7c12fca75fc104720013c060fc` aprovou o workspace Rust V2, incluindo fmt, Clippy e testes unitários/de integração.
+
+A implementação ainda não é o barramento SMS completo. Permanecem fora do escopo: mapa/decode de endereço, memória/cartucho, dispositivos reais, coordenador CHRONOS, snapshot composto CPU+adapter+CHRONOS e validação com VDP/PSG. A publicação não implica precisão elétrica nem compatibilidade de jogos.
