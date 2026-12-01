@@ -1119,4 +1119,125 @@ mod tests {
         check::<BinaryHeapAgenda>();
         check::<BTreeAgenda>();
     }
+
+    #[test]
+    fn all_rational_agendas_produce_identical_traces_for_fractional_profiles() {
+        let scenarios = [
+            (ClockRatio::new(3, 2).unwrap(), 1),
+            (ClockRatio::new(1, 3).unwrap(), 2),
+            (
+                ClockRatio::new(10_640_684, 3_546_893).unwrap(),
+                3_546_892,
+            ),
+        ];
+
+        for (ratio, phase) in scenarios {
+            for workload in standard_rational_workloads(ratio, phase) {
+                let sorted = run_rational_workload::<SortedVecRationalAgenda>(&workload);
+                let heap = run_rational_workload::<BinaryHeapRationalAgenda>(&workload);
+                let tree = run_rational_workload::<BTreeRationalAgenda>(&workload);
+
+                assert_eq!(
+                    sorted.digest, heap.digest,
+                    "rational heap diverged: {}",
+                    workload.name
+                );
+                assert_eq!(
+                    sorted.digest, tree.digest,
+                    "rational tree diverged: {}",
+                    workload.name
+                );
+                assert_eq!(sorted.final_pending, 0, "sorted pending: {}", workload.name);
+                assert_eq!(heap.final_pending, 0, "heap pending: {}", workload.name);
+                assert_eq!(tree.final_pending, 0, "tree pending: {}", workload.name);
+                assert_eq!(sorted.final_stale, 0, "sorted stale: {}", workload.name);
+                assert_eq!(heap.final_stale, 0, "heap stale: {}", workload.name);
+                assert_eq!(tree.final_stale, 0, "tree stale: {}", workload.name);
+            }
+        }
+    }
+
+    #[test]
+    fn rational_simultaneous_events_group_exactly_without_collapsing_fractional_edges() {
+        let domain = ClockDomain::with_phase(
+            ClockRatio::new(3, 2).unwrap(),
+            MachineTime::ZERO,
+            1,
+        )
+        .unwrap();
+        let first = domain.edge_time_after(1).unwrap();
+        let second = domain.edge_time_after(2).unwrap();
+        assert_ne!(first, second);
+
+        let mut agenda = SortedVecRationalAgenda::default();
+        for id in [30, 10, 20] {
+            assert!(agenda.schedule(RationalDeadline {
+                at: first,
+                owner: 1,
+                id,
+                generation: 1,
+                payload: id,
+            }));
+        }
+        assert!(agenda.schedule(RationalDeadline {
+            at: second,
+            owner: 1,
+            id: 40,
+            generation: 1,
+            payload: 40,
+        }));
+
+        let batches = group_by_rational_time(agenda.dispatch_through(first));
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0].at, first);
+        assert_eq!(
+            batches[0]
+                .events
+                .iter()
+                .map(|event| event.id)
+                .collect::<Vec<_>>(),
+            vec![10, 20, 30]
+        );
+        assert_eq!(agenda.pending_len(), 1);
+        assert_eq!(agenda.snapshot()[0].at, second);
+    }
+
+    #[test]
+    fn rational_generation_replacement_and_exact_cancel_are_consistent() {
+        let domain = ClockDomain::new(ClockRatio::new(3, 2).unwrap(), MachineTime::ZERO);
+        let first = domain.edge_time_after(1).unwrap();
+        let second = domain.edge_time_after(2).unwrap();
+
+        fn check<A: RationalAgenda + Default>(first: RationalInstant, second: RationalInstant) {
+            let mut agenda = A::default();
+            assert!(agenda.schedule(RationalDeadline {
+                at: first,
+                owner: 2,
+                id: 9,
+                generation: 1,
+                payload: 1,
+            }));
+            assert!(!agenda.schedule(RationalDeadline {
+                at: second,
+                owner: 2,
+                id: 9,
+                generation: 1,
+                payload: 2,
+            }));
+            assert!(agenda.schedule(RationalDeadline {
+                at: second,
+                owner: 2,
+                id: 9,
+                generation: 2,
+                payload: 3,
+            }));
+            assert!(!agenda.cancel(2, 9, 1));
+            assert!(agenda.cancel(2, 9, 2));
+            assert_eq!(agenda.pending_len(), 0);
+        }
+
+        check::<SortedVecRationalAgenda>(first, second);
+        check::<BinaryHeapRationalAgenda>(first, second);
+        check::<BTreeRationalAgenda>(first, second);
+    }
 }
