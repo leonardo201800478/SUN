@@ -140,6 +140,10 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 - A conclusão é condicional: 15 ticks/T-state não representa o meio-T-state como inteiro (7,5 ticks), mas continua válido como unidade com timestamp racional. Seis ticks alinham os intervalos matemáticos conhecidos sob fase alinhada; 30 é uma grade mais fina. Nenhuma foi selecionada.
 - Razão 3/1 é candidata nominal NTSC; PAL mantém discrepância de frequência e PAL-M permanece UNKNOWN. A fase de reset não foi provada.
 - Alterações deste passo são testes, benchmark e documentação; nenhum runtime de produção foi alterado.
+- PR #1390, commit medido `89534a033daefa9ae563c1771ae7dbd4b5202f12`: CI principal #46584353469 SUCCESS em Linux/Windows; benchmark #46584353378 SUCCESS nos dois OS.
+- Benchmark follow-up: 53 casos únicos, 3 processos/OS, 101 amostras e 3 warm-ups por caso; 53/53 digests estáveis e 159/159 comparações Linux/Windows iguais; zero alocações nos caminhos temporais.
+- Razões novas 2/1 e 3/1: advance p50 8.21/11.11 ns Linux/Windows; preview 18.21/17.98 ns; future edge 11.52/14.61 ns (2/1) e 13.17/15.98 ns (3/1); snapshot/restore 7.46/11.73 ns (2/1) e 7.47/11.68 ns (3/1); rational compare 1.18/1.19 ns (2/1) e 1.80/1.91 ns (3/1).
+- O outlier de `u64_edge_ratio` variou entre execuções de workflow; permanece OBSERVATION e exige profiling isolado antes de qualquer otimização.
 
 **Próximos critérios para fechar TIME-REP-002:**
 
