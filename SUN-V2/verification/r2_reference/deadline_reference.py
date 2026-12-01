@@ -426,6 +426,14 @@ def _validate_book(book: object) -> str | None:
             or (item.phase_relation_id is not None and (
                 not isinstance(item.phase_relation_id, str) or not item.phase_relation_id.strip()
             ))
+            or ((item.phase_profile is None) != (item.phase_relation_id is None))
+            or ((item.phase_profile_revision is None) != (item.phase_relation_id is None))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str) or not item.phase_profile_revision.strip()
+            ))
             or not isinstance(item.microstep, int) or isinstance(item.microstep, bool)
             or item.microstep < 0 or not isinstance(item.status, DeadlineStatus)):
             return "deadline entry is structurally invalid"
@@ -476,6 +484,14 @@ def _validate_book(book: object) -> str | None:
             or ((item.phase_relation_id is None) != (item.phase_order is None))
             or (item.phase_relation_id is not None and (
                 not isinstance(item.phase_relation_id, str) or not item.phase_relation_id.strip()
+            ))
+            or ((item.phase_profile is None) != (item.phase_relation_id is None))
+            or ((item.phase_profile_revision is None) != (item.phase_relation_id is None))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str) or not item.phase_profile_revision.strip()
             ))):
             return "pending cancellation entry is structurally invalid"
         key = (item.identity, item.generation)
@@ -681,7 +697,10 @@ def publish_deadline(
         )
     phase_error = _phase_binding_error(
         state, relation_id=phase_relation_id, phase_order=phase_order,
-        evidence_id=phase_evidence, scope="deadline_watermark_group",
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if phase_relation_id is not None else None,
+        scope="deadline_watermark_group",
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
@@ -734,6 +753,8 @@ def publish_deadline(
         commutative, phase_order, phase_evidence,
         (microstep_level if microstep_level is not None else (1 if microstep else 0)),
         phase_relation_id=phase_relation_id,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if phase_relation_id is not None else None,
     )
     return DeadlineEvaluation(
         replace(book, deadlines=book.deadlines + (deadline,)),
@@ -828,7 +849,10 @@ def cancel_deadline(
                                   "deadline is no longer cancellable")
     phase_error = _phase_binding_error(
         state, relation_id=phase_relation_id, phase_order=phase_order,
-        evidence_id=phase_evidence, scope="deadline_cancel_claim",
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if phase_relation_id is not None else None,
+        scope="deadline_cancel_claim",
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
@@ -836,6 +860,8 @@ def cancel_deadline(
         same_instant_request = Cancellation(
             owner, identity, generation, Fraction(at_common),
             microstep_level, phase_order, phase_evidence, phase_relation_id,
+            state.profile if phase_relation_id is not None else None,
+            state.profile_revision if phase_relation_id is not None else None,
         )
         precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
             same_instant_request, deadline, state
@@ -860,6 +886,8 @@ def cancel_deadline(
     pending = Cancellation(
         owner, identity, generation, Fraction(at_common),
         microstep_level, phase_order, phase_evidence, phase_relation_id,
+        state.profile if phase_relation_id is not None else None,
+        state.profile_revision if phase_relation_id is not None else None,
     )
     updated = replace(deadline, status=DeadlineStatus.CANCEL_PENDING)
     next_book = _replace_deadline(book, updated)
@@ -909,9 +937,13 @@ def _causal_order_error(
                 left_relation_id=left.phase_relation_id,
                 left_order=left.phase_order,
                 left_evidence=left.phase_evidence,
+                left_profile=left.phase_profile,
+                left_profile_revision=left.phase_profile_revision,
                 right_relation_id=right.phase_relation_id,
                 right_order=right.phase_order,
                 right_evidence=right.phase_evidence,
+                right_profile=right.phase_profile,
+                right_profile_revision=right.phase_profile_revision,
                 scope="deadline_watermark_group",
             )
             if code is not None:
@@ -938,9 +970,13 @@ def _order_deadline_group(
                     left_relation_id=other.phase_relation_id,
                     left_order=other.phase_order,
                     left_evidence=other.phase_evidence,
+                    left_profile=other.phase_profile,
+                    left_profile_revision=other.phase_profile_revision,
                     right_relation_id=candidate.phase_relation_id,
                     right_order=candidate.phase_order,
                     right_evidence=candidate.phase_evidence,
+                    right_profile=candidate.phase_profile,
+                    right_profile_revision=candidate.phase_profile_revision,
                     scope="deadline_watermark_group",
                 )
                 if precedes is True:
@@ -1103,6 +1139,8 @@ def replace_deadline(
     cancel_phase_error = _phase_binding_error(
         state, relation_id=cancel_phase_relation_id,
         phase_order=cancel_phase_order, evidence_id=cancel_phase_evidence,
+        phase_profile=state.profile if cancel_phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if cancel_phase_relation_id is not None else None,
         scope="deadline_cancel_claim",
     )
     if cancel_phase_error is not None:
@@ -1123,6 +1161,8 @@ def replace_deadline(
             owner, identity, generation, Fraction(cancel_at),
             cancel_microstep_level, cancel_phase_order, cancel_phase_evidence,
             cancel_phase_relation_id,
+            state.profile if cancel_phase_relation_id is not None else None,
+            state.profile_revision if cancel_phase_relation_id is not None else None,
         )
         precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
             request, predecessor, state
@@ -1150,7 +1190,10 @@ def replace_deadline(
 
     phase_error = _phase_binding_error(
         state, relation_id=new_phase_relation_id, phase_order=new_phase_order,
-        evidence_id=new_phase_evidence, scope="deadline_watermark_group",
+        evidence_id=new_phase_evidence,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if new_phase_relation_id is not None else None,
+        scope="deadline_watermark_group",
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
@@ -1172,6 +1215,8 @@ def replace_deadline(
         microstep=new_microstep_level,
         status=DeadlineStatus.SCHEDULED,
         phase_relation_id=new_phase_relation_id,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=state.profile_revision if new_phase_relation_id is not None else None,
     )
     # Immutable single-value construction: no intermediate cancellation or
     # publication can escape if any validation above rejects the replacement.
