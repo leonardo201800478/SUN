@@ -441,6 +441,24 @@ pub struct BusTransactionSnapshot {
     failure_code: Option<u16>,
 }
 
+impl BusTransactionSnapshot {
+    pub const fn key(&self) -> TransactionKey {
+        self.descriptor.key
+    }
+
+    pub const fn operation(&self) -> BusOperation {
+        self.descriptor.operation
+    }
+
+    pub const fn address(&self) -> u16 {
+        self.descriptor.address
+    }
+
+    pub const fn write_data(&self) -> Option<u8> {
+        self.descriptor.write_data
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PendingBusTransaction {
     descriptor: TransactionDescriptor,
