@@ -491,3 +491,19 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Escopo:** lifecycle owner-managed; sem A(E), conjunto/progresso de participantes, watermark global, phase-evidence, dispatcher/agenda de produção, microstep child dispatch ou snapshot composto.
 - **Validação:** CI #46640119833 e #46713823250 pertencem a HEADs anteriores; não validam esta branch. Testes locais NOT RUN.
 - **Próxima ação:** revisar e validar o HEAD final desta branch em CI Windows x64. Não integrar até os jobs aplicáveis passarem.
+
+
+---
+
+## Retificação — lifecycle owner-managed de deadlines integrado (2026-12-01)
+
+- **PR:** #1417 — https://github.com/leonardo201800478/SUN/pull/1417 — MERGED por squash.
+- **Merge SHA:** `555d5f0584b21b6c824ae80ebdae877fa86184bf`.
+- **Baseline:** `7c7726e604b2a747ecdb05ce39c672aca9f05b0c`.
+- **HEAD validado:** `e73260590787db6c6908285d4749a7e791a40bfb`.
+- **CI Windows x64:** #46714013909 SUCCESS no HEAD exato. PASS: fmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, change classification, docs hygiene e quality/unit regression. SKIPPED: R2, R3 e workflow validation.
+- **Testes locais:** NOT RUN. Nenhuma validação de ROM/máquina SMS foi executada.
+- **Implementado:** crate `sun-chronos-coordinator` agora exporta `DeadlineBook` e tipos de registro/lifecycle; estados Scheduled, CancelPending, Cancelled, Superseded, Claimed, Dispatched, Completed e Failed; cancelamento pendente/arbitrado; replace atômico; claim exato via token opaco; microsteps; ties comutativos/não comutativos; dispatch/complete idempotentes; snapshot/restore validado; capacidade explícita e erros de reserva.
+- **Limites:** não implementa A(E), conjunto/progresso de participantes, watermark global, phase-evidence, agenda/dispatcher de produção, microstep child dispatch ou snapshot composto. Não declarar R2-T06 completo nem CHRONOS completo. Terminal records permanecem retidos; compactação/reclaim não foi definida.
+- **PRs antigas:** #1407 e #1416 fechadas como superseded; #1417 é a implementação integrada.
+- **Próxima tarefa:** desenhar e validar o contrato de participantes + A(E) + admission/watermark, com modelo independente R2 executável e casos discriminantes antes de qualquer integração operacional/dispatcher. Não conectar ainda a agenda ou a máquina SMS.
