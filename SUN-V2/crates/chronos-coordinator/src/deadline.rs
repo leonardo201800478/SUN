@@ -397,6 +397,12 @@ impl DeadlineBook {
             return Err(DeadlineError::NoDeadlineAtInstant);
         }
         if self.records.iter().any(|record| {
+            record.status == DeadlineStatus::Scheduled
+                && record.registration.deadline.at < at
+        }) {
+            return Err(DeadlineError::InvalidTransition);
+        }
+        if self.records.iter().any(|record| {
             record.registration.deadline.at == at
                 && matches!(record.status, DeadlineStatus::Claimed | DeadlineStatus::Dispatched | DeadlineStatus::Completed | DeadlineStatus::Failed)
         }) {
@@ -588,7 +594,9 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
             let other_id = other.registration.deadline.identity;
             if other_id.owner == identity.owner && other_id.id == identity.id {
                 highest_generation = highest_generation.max(other_id.generation);
-                active_count += usize::from(other.status.is_active());
+                if other.status.is_active() {
+                    active_count += 1;
+                }
             }
         }
         if active_count > 1 || identity.generation != highest_generation && record.status.is_active() {
