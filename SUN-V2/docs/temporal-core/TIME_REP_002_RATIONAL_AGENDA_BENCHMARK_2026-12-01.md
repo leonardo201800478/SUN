@@ -33,7 +33,7 @@ Workloads: sparse, dense ties, simultaneous burst, replacement-heavy, snapshot-h
 
 ## 3. Equivalência
 
-<badge color="success">PASS</badge> **54/54 grupos de digest equivalentes** (18 workloads × 3 processos). Cada grupo contém os três candidatos; nenhuma divergência de digest foi observada. As três execuções produziram 162 linhas de resultado.
+**PASS — 54/54 grupos de digest equivalentes** (18 workloads × 3 processos). Cada grupo contém os três candidatos; nenhuma divergência de digest foi observada. As três execuções produziram 162 linhas de resultado.
 
 Os testes Rust também passaram para:
 - equivalência de digest das três agendas nos cenários fracionários;
