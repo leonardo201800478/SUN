@@ -29,7 +29,7 @@ A documentação oficial atual confirma:
 - `BinaryHeap::try_reserve` é estável desde Rust 1.63.0, com o mesmo contrato de reserva.
 - A API estável documentada de `BTreeMap` não oferece `try_reserve`. Seu `try_insert` é uma API nightly/experimental voltada a colisão de chave, não um caminho fallible de alocação.
 
-`TryReserveError` representa overflow de capacidade ou falha do allocator. A discriminação detalhada por `TryReserveErrorKind` permanece experimental; não depender dela no runtime estável. O runtime pode fazer pré-checagens aritméticas próprias e mapear o restante para um erro genérico de reserva.
+`TryReserveError` representa overflow de capacidade ou falha do allocator. A discriminação detalhada por `TryReserveErrorKind` permanece experimental; não depender dela no runtime estável. O runtime pode fazer pré-checagens aritméticas próprias e mapear o restante para um erro genérico de reserva. Para alocações infallible em binários que usam `std`, o comportamento padrão de `std::alloc::handle_alloc_error` imprime uma mensagem e aborta o processo. Portanto, operações de coleção que não oferecem reserva fallible não podem ser tratadas como falhas recuperáveis sob a configuração padrão; não usar o hook global de OOM, que também é experimental, como substituto.
 
 ### Consequência para os candidatos
 
@@ -157,4 +157,6 @@ As falhas devem ser simuladas por failpoints determinísticos antes de cada etap
 - [BinaryHeap::try_reserve](https://doc.rust-lang.org/1.99.1/std/collections/struct.BinaryHeap.html#method.try_reserve) — estável desde 1.63.0.
 - [HashMap::try_reserve](https://doc.rust-lang.org/1.99.1/std/collections/struct.HashMap.html#method.try_reserve) — estável desde 1.57.0.
 - [BTreeMap API](https://doc.rust-lang.org/1.99.1/std/collections/struct.BTreeMap.html) — lista de métodos estáveis sem `try_reserve`; `try_insert` é experimental e não trata falha de alocação.
+- [TryReserveError](https://doc.rust-lang.org/1.99.1/std/collections/struct.TryReserveError.html) — o método `kind()`/`TryReserveErrorKind` é experimental.
+- [std::alloc::handle_alloc_error](https://doc.rust-lang.org/1.99.1/std/alloc/fn.handle_alloc_error.html) — comportamento padrão de erro de alocação em binários `std`.
 - [std::collections](https://doc.rust-lang.org/1.99.1/std/collections/index.html) — `TryReserveError` e a estabilidade das APIs de reserva.
