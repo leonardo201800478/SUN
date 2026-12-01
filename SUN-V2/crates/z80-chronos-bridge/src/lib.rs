@@ -1,0 +1,568 @@
+#![forbid(unsafe_code)]
+
+//! Coarse-grained composition of CHRONOS grants, the resumable Z80 participant,
+//! and its bus transaction adapter.
+//!
+//! This bridge is intentionally limited to one Z80 T-state per grant. It does
+//! not add a global event queue, physical phase ordering, SMS memory map, or
+//! device implementation. A grant advances the exact common-time domain first;
+//! its CPU continuation must then be completed exactly once before another grant.
+
+use core::fmt;
+
+use sun_bus_core::{
+    BusBoundary, BusSample, CommitError, CommitReceipt, TransactionKey, WaitBoundary,
+    WaitObservation, WaitSource,
+};
+use sun_chronos_coordinator::{
+    AdvanceConstraints, AdvanceOutcome, StopReason, plan_advance, validate_outcome,
+};
+use sun_chronos_time::{
+    ClockDomain, ClockError, MachineTime, RationalInstant,
+};
+use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
+use sun_z80_core::{
+    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80TStateInput,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeError {
+    Clock(ClockError),
+    Plan,
+    Outcome,
+    Z80(Z80Error),
+    Adapter(AdapterError),
+    InstructionBoundaryPending,
+    GrantAlreadyPending,
+    StaleGrant,
+    NonIntegralEdge {
+        whole: MachineTime,
+        numerator: u64,
+        denominator: u64,
+    },
+    UnexpectedCycleCount {
+        expected: u128,
+        actual: u128,
+    },
+    GrantIdExhausted,
+    Faulted,
+}
+
+impl fmt::Display for BridgeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for BridgeError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TStateGrant {
+    id: u64,
+    at: MachineTime,
+    action: Z80Action,
+    key: Option<TransactionKey>,
+}
+
+impl TStateGrant {
+    pub const fn id(self) -> u64 {
+        self.id
+    }
+    pub const fn at(self) -> MachineTime {
+        self.at
+    }
+    pub const fn action(self) -> Z80Action {
+        self.action
+    }
+    pub const fn transaction_key(self) -> Option<TransactionKey> {
+        self.key
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GrantDecision {
+    Granted(TStateGrant),
+    StoppedAtHorizon { at: MachineTime },
+}
+
+/// Owns the common-time clock, CPU continuation and the single pending bus
+/// transaction adapter for the current Z80 M-cycle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Z80ChronosBridge {
+    clock: ClockDomain,
+    cpu: Z80,
+    adapter: Z80BusAdapter,
+    next_grant_id: u64,
+    pending_grant: Option<TStateGrant>,
+    faulted: bool,
+}
+
+impl Z80ChronosBridge {
+    pub const fn new(
+        clock: ClockDomain,
+        cpu: Z80,
+        adapter: Z80BusAdapter,
+    ) -> Self {
+        Self {
+            clock,
+            cpu,
+            adapter,
+            next_grant_id: 0,
+            pending_grant: None,
+            faulted: false,
+        }
+    }
+
+    pub const fn current_time(&self) -> MachineTime {
+        self.clock.current_time()
+    }
+    pub const fn clock(&self) -> &ClockDomain {
+        &self.clock
+    }
+    pub const fn cpu(&self) -> &Z80 {
+        &self.cpu
+    }
+    pub const fn adapter(&self) -> &Z80BusAdapter {
+        &self.adapter
+    }
+    pub const fn is_faulted(&self) -> bool {
+        self.faulted
+    }
+
+    pub fn begin_instruction(&mut self) -> Result<u64, BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some() {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+        self.cpu.begin_instruction().map_err(BridgeError::Z80)
+    }
+
+    /// Grant exactly one local T-state, bounded by the caller's common-time
+    /// safe horizon. Fractional edges are rejected rather than rounded.
+    ///
+    /// If the horizon is before the next CPU edge, common time may advance to
+    /// that horizon with zero local CPU cycles; no CPU grant is issued.
+    pub fn grant_next_tstate(
+        &mut self,
+        safe_horizon: MachineTime,
+    ) -> Result<GrantDecision, BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some() {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
+        if matches!(action, Z80Action::InstructionBoundary { .. }) {
+            return Err(BridgeError::InstructionBoundaryPending);
+        }
+
+        let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
+        let target = exact_machine_time(edge)?;
+        let current = self.clock.current_time();
+        let plan = plan_advance(
+            current,
+            target,
+            AdvanceConstraints::new(safe_horizon),
+        )
+        .map_err(|_| BridgeError::Plan)?;
+
+        if plan.limit() < target {
+            let preview = self
+                .clock
+                .preview_advance_to(plan.limit())
+                .map_err(BridgeError::Clock)?;
+            let cycles = preview.elapsed_cycles();
+            if cycles != 0 {
+                return Err(BridgeError::UnexpectedCycleCount {
+                    expected: 0,
+                    actual: cycles,
+                });
+            }
+            self.clock
+                .commit_advance(preview)
+                .map_err(BridgeError::Clock)?;
+            validate_outcome(
+                current,
+                plan,
+                AdvanceOutcome::StoppedAt {
+                    at: plan.limit(),
+                    reason: StopReason::SafeHorizon,
+                },
+            )
+            .map_err(|_| BridgeError::Outcome)?;
+            return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
+        }
+
+        let preview = self
+            .clock
+            .preview_advance_to(target)
+            .map_err(BridgeError::Clock)?;
+        let cycles = preview.elapsed_cycles();
+        if cycles != 1 {
+            return Err(BridgeError::UnexpectedCycleCount {
+                expected: 1,
+                actual: cycles,
+            });
+        }
+        self.clock
+            .commit_advance(preview)
+            .map_err(BridgeError::Clock)?;
+        validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
+            .map_err(|_| BridgeError::Outcome)?;
+
+        let id = self.next_grant_id;
+        self.next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
+        let key = match self.adapter.admit_action(action) {
+            Ok(key) => Some(key),
+            Err(error) => {
+                self.faulted = true;
+                return Err(BridgeError::Adapter(error));
+            }
+        };
+        let grant = TStateGrant {
+            id,
+            at: target,
+            action,
+            key,
+        };
+        self.pending_grant = Some(grant);
+        Ok(GrantDecision::Granted(grant))
+    }
+
+    /// Record WAIT at the falling edge identified by the current Z80 action.
+    pub fn record_wait_sample(
+        &mut self,
+        grant: TStateGrant,
+        sample_id: u32,
+        source: WaitSource,
+        asserted: bool,
+    ) -> Result<WaitObservation, BridgeError> {
+        self.validate_grant(grant)?;
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        let boundary = match grant.action {
+            Z80Action::M1(pins) => match pins.phase {
+                M1Phase::T2 => WaitBoundary::T2Falling,
+                M1Phase::Wait => WaitBoundary::TwFalling,
+                _ => return Err(BridgeError::StaleGrant),
+            },
+            Z80Action::MemoryRead(pins) => match pins.phase {
+                MemoryReadPhase::T2 => WaitBoundary::T2Falling,
+                MemoryReadPhase::Wait => WaitBoundary::TwFalling,
+                _ => return Err(BridgeError::StaleGrant),
+            },
+            Z80Action::MemoryWrite(pins) => match pins.phase {
+                MemoryWritePhase::T2 => WaitBoundary::T2Falling,
+                MemoryWritePhase::Wait => WaitBoundary::TwFalling,
+                _ => return Err(BridgeError::StaleGrant),
+            },
+            Z80Action::InstructionBoundary { .. } => return Err(BridgeError::StaleGrant),
+        };
+        self.adapter
+            .record_wait_sample(key, sample_id, source, boundary, asserted)
+            .map_err(|error| {
+                self.faulted = true;
+                BridgeError::Adapter(error)
+            })
+    }
+
+    /// Capture a byte at the sample boundary declared by the current action.
+    pub fn sample_read(
+        &mut self,
+        grant: TStateGrant,
+        value: u8,
+    ) -> Result<BusSample, BridgeError> {
+        self.validate_grant(grant)?;
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        let boundary = match grant.action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample => {
+                BusBoundary::M1OpcodeT3
+            }
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::MemoryReadT3
+            }
+            _ => return Err(BridgeError::StaleGrant),
+        };
+        self.adapter
+            .sample_read(key, 0, boundary, u64::from(value))
+            .map_err(|error| {
+                self.faulted = true;
+                BridgeError::Adapter(error)
+            })
+    }
+
+    /// Commit a memory write at WR deassertion. The closure must be atomic on
+    /// error; a failed commit poisons this bridge rather than replaying time.
+    pub fn commit_write<E, F>(
+        &mut self,
+        grant: TStateGrant,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        F: FnOnce() -> Result<(), E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::MemoryWrite(pins)
+                if pins.phase == MemoryWritePhase::T3 && pins.commit_boundary
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match self.adapter.commit_write(
+            key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            effect_id,
+            apply_effect,
+        ) {
+            Ok(receipt) => Ok(receipt),
+            Err(error) => {
+                self.faulted = true;
+                Err(error)
+            }
+        }
+    }
+
+    /// Complete the CPU continuation associated with a consumed grant.
+    /// Any CPU protocol error after time was committed is terminal; this bridge
+    /// will not issue another grant or replay the elapsed interval.
+    pub fn complete_grant(
+        &mut self,
+        grant: TStateGrant,
+        input: Z80TStateInput,
+    ) -> Result<(), BridgeError> {
+        self.ensure_operational()?;
+        self.validate_grant(grant)?;
+
+        let result = match grant.action {
+            Z80Action::M1(_) => self.cpu.complete_m1_tstate(input),
+            Z80Action::MemoryRead(_) => self.cpu.complete_memory_read_tstate(input),
+            Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
+            Z80Action::InstructionBoundary { .. } => {
+                return Err(BridgeError::InstructionBoundaryPending);
+            }
+        };
+        if let Err(error) = result {
+            self.faulted = true;
+            self.pending_grant = None;
+            return Err(BridgeError::Z80(error));
+        }
+
+        let transaction_complete = match grant.action {
+            Z80Action::M1(pins) => pins.phase == M1Phase::T4,
+            Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T3,
+            Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
+            Z80Action::InstructionBoundary { .. } => false,
+        };
+        if transaction_complete {
+            if let Some(key) = grant.key {
+                if let Err(error) = self.adapter.complete(key) {
+                    self.faulted = true;
+                    self.pending_grant = None;
+                    return Err(BridgeError::Adapter(error));
+                }
+            }
+        }
+
+        self.pending_grant = None;
+        Ok(())
+    }
+
+    pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant.is_some() {
+            return Err(BridgeError::GrantAlreadyPending);
+        }
+        self.cpu
+            .acknowledge_instruction_boundary()
+            .map_err(BridgeError::Z80)
+    }
+
+    fn ensure_operational(&self) -> Result<(), BridgeError> {
+        if self.faulted {
+            Err(BridgeError::Faulted)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn validate_grant(&self, grant: TStateGrant) -> Result<(), BridgeError> {
+        self.ensure_operational()?;
+        if self.pending_grant == Some(grant) {
+            Ok(())
+        } else {
+            Err(BridgeError::StaleGrant)
+        }
+    }
+}
+
+fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError> {
+    if edge.fractional_numerator() != 0 {
+        return Err(BridgeError::NonIntegralEdge {
+            whole: edge.whole_ticks(),
+            numerator: edge.fractional_numerator(),
+            denominator: edge.fractional_denominator(),
+        });
+    }
+    Ok(edge.whole_ticks())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BridgeError, GrantDecision, Z80ChronosBridge};
+    use sun_bus_core::{WaitSource};
+    use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+    use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+
+    fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
+        let ratio = ClockRatio::new(numerator, denominator).unwrap();
+        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(Z80Registers::default(), 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        Z80ChronosBridge::new(clock, cpu, adapter)
+    }
+
+    fn run_grant(bridge: &mut Z80ChronosBridge, horizon: u128, wait_id: u32) {
+        let grant = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(horizon))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        let mut input = Z80TStateInput::default();
+        if matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.wait_sample
+        ) {
+            input.wait_observation = Some(
+                bridge
+                    .record_wait_sample(grant, wait_id, WaitSource::Fixture, false)
+                    .unwrap(),
+            );
+        }
+        if matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.opcode_sample
+        ) {
+            input.opcode_sample = Some(bridge.sample_read(grant, 0x00).unwrap());
+        }
+        bridge.complete_grant(grant, input).unwrap();
+    }
+
+    #[test]
+    fn grants_one_m1_tstate_and_requires_completion_before_next_grant() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let grant = match bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap() {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        assert_eq!(grant.at(), MachineTime::from_ticks(3));
+        assert!(matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+        assert_eq!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(6)),
+            Err(BridgeError::GrantAlreadyPending)
+        );
+        bridge.complete_grant(grant, Z80TStateInput::default()).unwrap();
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T2
+        ));
+    }
+
+    #[test]
+    fn horizon_before_edge_advances_no_cpu_cycle_and_can_resume() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        assert_eq!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(2)).unwrap(),
+            GrantDecision::StoppedAtHorizon {
+                at: MachineTime::from_ticks(2)
+            }
+        );
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(2));
+        assert_eq!(bridge.clock().total_cycles(), 0);
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+        assert!(matches!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap(),
+            GrantDecision::Granted(_)
+        ));
+    }
+
+    #[test]
+    fn fractional_edge_is_rejected_without_mutating_clock_or_cpu() {
+        let mut bridge = bridge(2, 3);
+        bridge.begin_instruction().unwrap();
+        let before = bridge.clock().snapshot();
+        assert!(matches!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(2)),
+            Err(BridgeError::NonIntegralEdge { .. })
+        ));
+        assert_eq!(bridge.clock().snapshot(), before);
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+    }
+
+    #[test]
+    fn protocol_error_after_grant_poison_bridge_without_replaying_time() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let grant = match bridge.grant_next_tstate(MachineTime::from_ticks(3)).unwrap() {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        let invalid = Z80TStateInput {
+            opcode_sample: Some(bridge.sample_read(grant, 0).unwrap()),
+            ..Z80TStateInput::default()
+        };
+        assert!(bridge.complete_grant(grant, invalid).is_err());
+        assert!(bridge.is_faulted());
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(
+            bridge.grant_next_tstate(MachineTime::from_ticks(6)),
+            Err(BridgeError::Faulted)
+        );
+    }
+
+    #[test]
+    fn m1_nop_runs_under_exact_chronos_grants_and_adapter_samples() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        run_grant(&mut bridge, 100, 0);
+        run_grant(&mut bridge, 100, 0);
+        run_grant(&mut bridge, 100, 0);
+        run_grant(&mut bridge, 100, 0);
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x00));
+        assert_eq!(bridge.cpu().registers().pc, 1);
+        assert_eq!(bridge.cpu().registers().r, 1);
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(12));
+    }
+}
