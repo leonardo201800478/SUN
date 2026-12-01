@@ -616,6 +616,9 @@ mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
     use sun_bus_core::WaitSource;
+    use sun_chronos_coordinator::{
+        AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
+    };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
@@ -991,6 +994,164 @@ mod tests {
             bridge.cpu().next_action().unwrap(),
             Z80Action::M1(pins) if pins.phase == M1Phase::T3
         ));
+    }
+
+    #[test]
+    fn deadline_at_next_edge_stops_before_cpu_grant_and_releases_same_edge() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let deadline = OwnedDeadline {
+            identity: TemporalIdentity {
+                owner: 10,
+                id: 20,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(3),
+        };
+        let constrained = AdvanceConstraints::new(MachineTime::from_ticks(3))
+            .with_deadline(deadline);
+
+        let first = bridge
+            .grant_next_tstate_with_constraints(constrained)
+            .unwrap();
+        let plan = match first {
+            GrantDecision::StoppedAtEndpoint { at, plan } => {
+                assert_eq!(at, MachineTime::from_ticks(3));
+                plan
+            }
+            other => panic!("expected endpoint stop, got {other:?}"),
+        };
+        assert_eq!(plan.limiting_deadline(), Some(deadline.identity));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+
+        // The obligation is still present: retrying must not advance time.
+        assert!(matches!(
+            bridge
+                .grant_next_tstate_with_constraints(constrained)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+
+        // Once the owner removes the resolved deadline, the same edge is
+        // granted without another clock advance.
+        let released = bridge
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                MachineTime::from_ticks(3),
+            ))
+            .unwrap();
+        let grant = match released {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected released edge, got {other:?}"),
+        };
+        assert_eq!(grant.at(), MachineTime::from_ticks(3));
+        assert_eq!(grant.action(), Z80Action::M1(bridge.cpu().next_action().unwrap().into_m1().unwrap_or_else(|| panic!("expected M1"))));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        bridge
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+    }
+
+    #[test]
+    fn tied_endpoint_obligations_are_preserved_without_precedence() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let deadline = TemporalIdentity {
+            owner: 1,
+            id: 2,
+            generation: 3,
+        };
+        let external = TemporalIdentity {
+            owner: 4,
+            id: 5,
+            generation: 6,
+        };
+        let causal = TemporalIdentity {
+            owner: 7,
+            id: 8,
+            generation: 9,
+        };
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(3))
+            .with_deadline(OwnedDeadline {
+                identity: deadline,
+                at: MachineTime::from_ticks(3),
+            })
+            .with_external_boundary(OwnedBoundary {
+                identity: external,
+                at: MachineTime::from_ticks(3),
+            })
+            .with_causal_limit(OwnedBoundary {
+                identity: causal,
+                at: MachineTime::from_ticks(3),
+            });
+
+        let decision = bridge
+            .grant_next_tstate_with_constraints(constraints)
+            .unwrap();
+        let plan = match decision {
+            GrantDecision::StoppedAtEndpoint { plan, .. } => plan,
+            other => panic!("expected endpoint stop, got {other:?}"),
+        };
+        let sources = plan.limiting_sources();
+        assert!(sources.contains(LimitSource::AutonomousDeadline));
+        assert!(sources.contains(LimitSource::ExternalBoundary));
+        assert!(sources.contains(LimitSource::CausalLimit));
+        assert_eq!(plan.limiting_deadline(), Some(deadline));
+        assert_eq!(plan.limiting_external_boundary(), Some(external));
+        assert_eq!(plan.limiting_causal_boundary(), Some(causal));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn external_boundary_before_edge_stops_without_consuming_cpu_cycle() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let boundary = OwnedBoundary {
+            identity: TemporalIdentity {
+                owner: 22,
+                id: 23,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(2),
+        };
+        let decision = bridge
+            .grant_next_tstate_with_constraints(
+                AdvanceConstraints::new(MachineTime::from_ticks(3))
+                    .with_external_boundary(boundary),
+            )
+            .unwrap();
+        assert!(matches!(
+            decision,
+            GrantDecision::StoppedAtBoundary { at, .. }
+                if at == MachineTime::from_ticks(2)
+        ));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(2));
+        assert_eq!(bridge.clock().total_cycles(), 0);
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+
+        let released = bridge
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(
+                MachineTime::from_ticks(3),
+            ))
+            .unwrap();
+        assert!(matches!(
+            released,
+            GrantDecision::Granted(grant) if grant.at() == MachineTime::from_ticks(3)
+        ));
+        assert_eq!(bridge.clock().total_cycles(), 1);
     }
 
     #[test]
