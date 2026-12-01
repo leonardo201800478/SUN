@@ -1050,7 +1050,7 @@ mod tests {
         transaction.begin().unwrap();
         let effects = Cell::new(0_u8);
 
-        transaction
+        let first_receipt = transaction
             .commit_with(
                 transaction_key,
                 0,
@@ -1062,7 +1062,7 @@ mod tests {
                 },
             )
             .unwrap();
-        transaction
+        let retry_receipt = transaction
             .commit_with(
                 transaction_key,
                 0,
@@ -1074,6 +1074,11 @@ mod tests {
                 },
             )
             .unwrap();
+        assert_eq!(first_receipt, retry_receipt);
+        assert_eq!(first_receipt.key(), transaction_key);
+        assert_eq!(first_receipt.marker_id(), 0);
+        assert_eq!(first_receipt.boundary(), BusBoundary::MemoryWriteWrDeassert);
+        assert_eq!(first_receipt.effect_id(), 900);
 
         assert_eq!(effects.get(), 1);
         assert!(transaction.is_committed(0));
