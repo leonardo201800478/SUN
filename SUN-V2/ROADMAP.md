@@ -288,7 +288,7 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
-- CHRONOS híbrido mínimo continua como proposta; R5 ainda não aprovou implementação.
+- **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0/R1/R2 aprovados; R3 fechado como READY FOR R4, sem candidato selecionado.
 - R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; decisão do responsável de 30/11/2026 dispensa nova revisão Gemini e aceita limitações registradas.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
@@ -296,10 +296,10 @@ Estado atual:
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
 - R4-012/P2: CLOSED — canonicalização W09 e restore/replay aceitos com limites; P-D/P-E permanecem candidate-local, não snapshot integral SMS.
 - R4-003/W05 PARTIAL — ACCEPTED LIMITATION; R4-006 candidate-local aceito; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
-- Nenhum código de produção CHRONOS/V2 foi iniciado; R5 está em deliberação documental, não aprovado; implementação permanece bloqueada.
+- **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação:** integrar o candidato consolidado após auto-revisão e validação final; publicar o SHA exato em `main`; gerar ZIP completo desse SHA; solicitar revisão Gemini; registrar e dispor cada finding; emitir closeout R4 somente após os critérios de saída. Não alterar R1/R2 e não promover código a produção antes de R5.
+**Próxima ação histórica (concluída/supersedida):** as disposições R4 foram aceitas e o closeout R4/R5 foi emitido. O estado vigente e a publicação pós-R5 estão registrados no início e no final deste roadmap.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
@@ -317,7 +317,7 @@ O responsável aceitou formalmente, com limites, as disposições R4-010/C, R4-0
 
 O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; snapshots P-D/P-E permanecem candidate-local e não satisfazem R1 C11 isoladamente. Hardware, runtime Rust e frame pacing permanecem NOT VALIDATED.
 
-**Estado:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 BLOCKED / NOT STARTED; NO CANDIDATE SELECTED. Produção CHRONOS/V2 continua proibida antes da aprovação explícita de R5.
+**Estado histórico supersedido:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 foi posteriormente CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS pela decisão de 30/11/2026 e publicado pela PR #1364.
 
 
 ---
@@ -326,12 +326,12 @@ O parecer Gemini é CONDITIONAL; não aprova R4/R5 nem seleciona candidato. W05/
 
 O responsável encerrou R4 como **APPROVED WITH ACCEPTED LIMITATIONS** e R5 como **APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS**. Os addenda históricos abaixo permanecem como trilha de auditoria; os estados vigentes são os registrados no cabeçalho deste roadmap e no closeout R5.
 
-**R5:** BLOCKED / NOT STARTED. Exige seleção explícita do candidato, ADRs e plano de integração após deliberação arquitetural final.
+**R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004/0005 aceitos; PR #1364 merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`.
 
 
 ---
 
-## R5 — proposta de decisão (2026-12-01)
+## R5 — proposta de decisão (registro histórico supersedido pelo closeout R5 abaixo)
 
 A deliberação R5 foi iniciada após o closeout formal de R4. O dossiê e os ADRs propostos estão em:
 
