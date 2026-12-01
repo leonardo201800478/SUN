@@ -273,10 +273,20 @@ impl Z80BusAdapter {
                 return Err(AdapterError::SnapshotIncompatible);
             }
         }
-        if snapshot.pending_operation == Some(BusOperation::MemoryWrite)
+        if (snapshot.pending_operation == Some(BusOperation::MemoryWrite))
             != snapshot.pending_write_data.is_some()
         {
             return Err(AdapterError::SnapshotIncompatible);
+        }
+
+        if let Some(ledger_snapshot) = snapshot.pending {
+            if ledger_snapshot.key() != snapshot.pending_key.unwrap()
+                || Some(ledger_snapshot.operation()) != snapshot.pending_operation
+                || Some(ledger_snapshot.address()) != snapshot.pending_address
+                || ledger_snapshot.write_data() != snapshot.pending_write_data
+            {
+                return Err(AdapterError::SnapshotIncompatible);
+            }
         }
 
         let pending = match snapshot.pending {
