@@ -15,6 +15,7 @@ Isolated transaction-lifecycle primitive for the V2 bus adapter.
 - Fixed-capacity marker plans (four sample and four commit markers); no heap allocation in marker hot paths.
 - Explicit lifecycle: Created, InProgress, Waiting, Ready, Completed, Cancelled, Failed.
 - Independent exactly-once sample and commit markers.
+- Ledger-issued immutable `BusSample` and `WaitObservation` tokens; token fields are private and exposed through read-only getters.
 - Idempotent retries for recorded samples/commits, including after transaction completion.
 - Separate external WAIT/fixture WAIT observations and CPU-generated automatic TW accounting; the selected WAIT source remains stable within one transaction.
 - Snapshot/restore validation of transaction identity, markers, WAIT history, and control state.
@@ -22,4 +23,4 @@ Isolated transaction-lifecycle primitive for the V2 bus adapter.
 
 ## Limits
 
-This crate is a ledger primitive, not a memory bus implementation. It does not decode addresses, schedule time, assert physical pins, model DMA, or prove a device's internal latch edge. The current Z80 M1/LD A,n harness does not yet consume this ledger; CPU/bus integration is the next step. The four-marker limit is explicit and must be expanded only with a measured requirement and corresponding snapshot tests.
+This crate is a ledger primitive, not a memory bus implementation. It does not decode addresses, schedule time, assert physical pins, model DMA, or prove a device's internal latch edge. The Z80 M1/LD A,n slice now consumes the ledger-issued tokens for WAIT and read samples. The calling harness still creates and owns each `PendingBusTransaction`; there is no SMS runtime adapter, address decode, or composite CPU+bus snapshot yet. The four-marker limit is explicit and must be expanded only with a measured requirement and corresponding snapshot tests.
