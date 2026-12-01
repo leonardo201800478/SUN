@@ -27,7 +27,6 @@ function Invoke-Cargo {
         return $null
     }
     Write-Host "==> $Name" -ForegroundColor Cyan
-    Push-Location $repoRoot
     $stderrFile = [System.IO.Path]::GetTempFileName()
     try {
         Push-Location $repoRoot
