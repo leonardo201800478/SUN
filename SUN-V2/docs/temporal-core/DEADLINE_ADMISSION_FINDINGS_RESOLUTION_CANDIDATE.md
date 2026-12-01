@@ -24,15 +24,16 @@ O modelo atual aceita um grupo simultâneo não comutativo quando os eventos tê
 
 ### 2.2 Proposta
 
-Introduzir no modelo de referência uma declaração explícita de relação de fase pertencente ao perfil, independente dos identificadores de evidência individual. A declaração deve identificar, no mínimo:
+Introduzir no modelo de referência uma declaração explícita de relação de fase pertencente ao perfil, independente dos identificadores de evidência individual. Sua identidade deve ser estável e vinculada ao identificador **e à revisão** do perfil. A declaração deve identificar, no mínimo:
 
-- perfil ao qual pertence;
-- identidade estável da relação de ordenação;
-- domínio de valores de fase admitidos;
-- semântica da comparação (por exemplo, ordem estrita crescente dentro daquela relação);
-- associação verificável entre cada referência de evidência e a relação/domínio que ela sustenta.
+- identidade estável da relação e revisão do descritor;
+- escopo de aplicação: classes de evento/operação e fontes/domínios de fase para os quais a relação é válida;
+- domínio tipado dos valores de fase e sua unidade/normalização;
+- semântica matemática da relação (irreflexividade, transitividade e assimetria; se parcial, quais pares podem ser incomparáveis);
+- regra que exige comparabilidade estrita para todo par não comutativo que precise ser ordenado;
+- registro verificável que vincule cada referência de evidência à relação, revisão do perfil, fonte, domínio e escopo que ela sustenta.
 
-Cada deadline/cancelamento que use fase deve referenciar a relação declarada e preservar sua própria referência de evidência. A validação deve rejeitar referências ausentes, desconhecidas, incompatíveis com o perfil ou fora do domínio declarado.
+Cada deadline/cancelamento que use fase deve referenciar a relação declarada e preservar sua própria referência de evidência. Evidência individual continua sendo proveniência, não chave de comparação. O modelo deve validar a associação registrada; duas strings não se tornam comparáveis apenas por serem iguais, diferentes ou não vazias. Relações de perfil/revisão, escopo ou domínio incompatíveis não podem ser combinadas.
 
 ### 2.3 Regra de comparação
 
@@ -57,62 +58,87 @@ A mesma função de comparação deve ser usada pelo fechamento de watermark e p
 
 ## 3. BLOCKER 2 — semântica de substituição
 
-### 3.1 Decisão candidata
+### 3.1 Decisão candidata — replacement como classe própria
 
-Tratar `replace_deadline` como uma operação composta e atômica, com duas admissões independentes e obrigatórias:
+A substituição é uma única entrada causal externa e atômica, não duas entradas externas independentes. Portanto, a proposta passa a declarar a classe profile-owned `deadline_replace`, com conjunto completo de participantes próprio.
 
-1. cancelamento da geração anterior pela classe `deadline_cancel`;
-2. publicação da nova geração pela classe `deadline_publish`.
+Essa decisão é necessária para manter compatibilidade com a regra candidata de R1 v0.3.19 §16.1(15), que exclui explicitamente a substituição da exceção de igualdade reservada a `deadline_publish`. Compor chamadas internas a `deadline_cancel` e `deadline_publish` como se fossem duas admissões externas permitiria que a publicação sucessora herdasse incidentalmente a exceção owner-equality, contrariando essa exclusão.
 
-Não introduzir uma exceção de igualdade própria para substituição. Não criar uma classe `deadline_replace` nesta proposta: a operação composta deve satisfazer integralmente os contratos já definidos para cancelamento e publicação, cada qual com seu conjunto profile-owned de participantes/A(E). Se revisão normativa posterior concluir que a composição não representa corretamente a classe de entrada real, uma classe própria deverá ser especificada formalmente antes de alterar o modelo.
+A admissão externa de `deadline_replace` ocorre no instante causal C da operação e usa estritamente:
 
-### 3.2 Admissões e fronteiras
+`C > A(E_replace) = max(W, P_d convertido para todos os participantes de deadline_replace)`
 
-- A admissão do cancelamento usa somente os participantes completos declarados para `deadline_cancel`.
-- A admissão da publicação usa somente os participantes completos declarados para `deadline_publish`.
-- Nenhum conjunto pode ser inferido por ausência de domínio, por iteração ou pelo conjunto da outra classe.
-- A exceção de igualdade de proprietário proposta para publicação não se aplica ao cancelamento.
-- Para C=D, o cancelamento só pode suprimir o claim se a admissão temporal do cancelamento for válida e uma relação causal/microstep explícita do perfil provar que o cancelamento precede o claim.
-- Se C=D e essa relação for UNKNOWN/incomparável, retornar `IndeterminateCausalOrder`; se W já fechou D ou a relação provar que o cancelamento vem depois, retornar `LateInput`.
-- A nova geração deve ter instante estritamente posterior a C. `new_at_common < cancel_at` é retroativo (`LateInput`); igualdade permanece indeterminada até que exista contrato explícito que a autorize — esta proposta não cria tal exceção.
+W é omitido somente quando sua ausência estiver confirmada. A(E_replace) exige o conjunto completo, não vazio e declarado pelo perfil, incluindo o proprietário, e conversões exatas válidas para todos os participantes. Não há exceção de igualdade: `C <= A(E_replace)` é `LateInput`, antes de avaliar C=D ou qualquer fase/microstep.
+
+O conjunto `deadline_replace` deve cobrir todos os domínios cujo estado ou decisão causal possa ser afetado pela substituição. O perfil pode documentar sua relação com os conjuntos `deadline_cancel` e `deadline_publish`, mas o conjunto não pode ser inferido como união automática, interseção ou cópia de outros conjuntos. A declaração precisa ser explícita e completa para a semântica da operação.
+
+Depois da admissão única, a operação executa internamente e sem exposição intermediária:
+1. invalidação da geração predecessor, sujeita à regra causal C/D;
+2. criação da geração sucessora em instante estritamente posterior a C.
+
+A criação da geração sucessora é efeito interno da entrada `deadline_replace`, não uma segunda entrada externa `deadline_publish`; portanto, não recebe a exceção owner-equality de publicação. Isso não impede que o evento sucessor carregue evidência de fase própria para a futura arbitragem de simultaneidade em seu instante D_new.
+
+Não introduzir uma classe de substituição com exceção própria. A classe `deadline_replace` existe para identificar corretamente a admissão e seus participantes, não para relaxar a fronteira A(E).
+
+### 3.2 Admissão, causalidade C=D e fronteiras
+
+- A admissão de `deadline_replace` usa exclusivamente o conjunto completo de participantes declarado pelo perfil para essa classe.
+- A admissão é calculada uma única vez no instante C; nenhum cancelamento ou publicação parcial é registrado antes de sua conclusão.
+- Depois da admissão, se C<D, a geração predecessor pode ser suprimida, respeitada a arbitragem antes de fechar W através de D.
+- Se C=D, a substituição só pode suprimir o claim quando uma relação causal/microstep explicitamente definida pelo perfil provar que o cancelamento precede o claim.
+- Se C=D e a relação for UNKNOWN, incompatível ou insuficiente, retornar `IndeterminateCausalOrder`; se W>=D, ou a relação provar que o cancelamento vem depois do claim, retornar `LateInput`.
+- Se C>D, retornar `LateInput`; atraso operacional do dispatcher não reabre a janela de cancelamento.
+- A nova geração deve ter instante estritamente posterior a C. `new_at_common < C` é `LateInput`; igualdade é `IndeterminateCausalOrder` e não recebe exceção de microstep nesta proposta.
+- A exceção owner-equality de `deadline_publish` não se aplica à entrada `deadline_replace`, nem ao efeito interno de publicação da geração sucessora.
 
 ### 3.3 Separação dos metadados
 
-A API candidata de substituição deve separar nominalmente os dados causais:
+A API candidata de substituição deve separar nominalmente:
 
-- cancelamento predecessor: `cancel_microstep_level`, `cancel_phase_relation_id`, `cancel_phase_order`, `cancel_phase_evidence`;
-- publicação sucessora: `new_microstep_level`, `new_phase_relation_id`, `new_phase_order`, `new_phase_evidence`.
+- admissão da entrada: classe `deadline_replace`, identidade/revisão da declaração de participantes e relatórios completos usados para A(E);
+- cancelamento predecessor: `cancel_microstep_causality` (referência explícita à relação/dependência lógica), `cancel_phase_relation_id`, `cancel_phase_order`, `cancel_phase_evidence`;
+- evento sucessor: `new_phase_relation_id`, `new_phase_order`, `new_phase_evidence`, quando houver evidência aplicável à futura ordenação de eventos em D_new.
 
-Um booleano `microstep` da publicação sucessora não pode ser reutilizado como prova de que o cancelamento predecessor precede o claim em C=D.
+A metadata de fase do evento sucessor não pode ser reutilizada como prova de que o cancelamento predecessor precede o claim em C=D. Tampouco um booleano genérico `microstep` pode provar causalidade: microstep só ordena dependências lógicas já estabelecidas dentro do escopo declarado, não conflitos físicos não comutativos com fase UNKNOWN.
 
 ### 3.4 Atomicidade
 
-A substituição deve validar, sem expor estado intermediário:
+A substituição deve validar e preparar, sem expor estado intermediário:
 
-1. identidade, proprietário e geração antiga;
+1. identidade, proprietário e geração predecessor;
 2. monotonicidade da geração sucessora;
-3. descritores e metadados de fase de ambos os lados;
-4. completude e validade dos conjuntos de participantes das duas classes;
-5. admissão temporal do cancelamento e sua relação com o claim quando C=D;
-6. admissão temporal da publicação sucessora;
-7. relação estrita `new_at_common > cancel_at`.
+3. classe `deadline_replace` e declaração profile-owned de participantes;
+4. completude, unicidade e validade de todos os relatórios/ conversões usados em A(E);
+5. admissão estrita C>A(E), incluindo precedência de `LateInput` sobre qualquer desempate C=D;
+6. relação causal C/D quando C=D;
+7. validade dos metadados do evento sucessor;
+8. relação estrita `new_at_common > C`;
+9. invariantes de geração, lifecycle e watermark.
 
-Somente após todas as verificações terem sucesso a transição composta pode ser aplicada ao livro. Se qualquer etapa falhar, o resultado deve conter exatamente o livro original, sem geração cancelada, nova geração publicada, claim, watermark ou registro parcial.
+Somente após todas as verificações terem sucesso a transição composta pode ser aplicada ao livro. Se qualquer etapa falhar, o resultado deve conter exatamente o livro original, sem geração cancelada, nova geração publicada, claim, watermark ou registro parcial. A implementação do modelo pode preparar um valor candidato local e descartá-lo em qualquer erro; nenhum estado intermediário pode escapar pela API.
 
 ## 4. Matriz mínima de regressão
 
 | Caso | Resultado esperado | Mutação |
 |---|---|---|
-| Fase numérica distinta, mas relações de evidência incompatíveis | `IndeterminateCausalOrder` | Nenhuma |
-| Fases distintas cobertas pela mesma relação profile-owned | Ordem causal definida | Claim permitido |
-| C=D, cancelamento admitido e relação explícita anterior ao claim | Cancelamento aceito | Geração antiga suprimida; sucessora publicada se sua admissão passar |
-| C=D, relação UNKNOWN/incomparável | `IndeterminateCausalOrder` | Nenhuma |
+| Evidências distintas ligadas a relações profile-owned incompatíveis | `IndeterminateCausalOrder` | Nenhuma |
+| Evidências distintas reconhecidas pela mesma relação profile-owned e domínio, com ordem estrita válida | Ordem causal definida | Claim permitido |
+| Relação ausente, desconhecida, de outra revisão de perfil ou fora do escopo declarado | `InvalidInput` ou `IndeterminateCausalOrder`, conforme taxonomia R1 | Nenhuma |
+| Mesma relação, fases iguais para efeitos não comutativos | `IndeterminateCausalOrder` | Nenhuma |
+| Relação parcial que não compara algum par não comutativo do grupo | `IndeterminateCausalOrder` | Nenhuma |
+| Permutação de inserção do mesmo grupo | Resultado idêntico | Igual |
+| Eventos comutativos sem relação de fase | Admissíveis sem inferir precedência física | Claim determinístico, sem alegação de ordem física |
+| C=D, admissão `deadline_replace` válida e relação causal/microstep explícita anterior ao claim | Cancelamento aceito | Geração antiga suprimida; sucessora criada se todas as validações passarem |
+| C=D, relação UNKNOWN/incomparável ou microstep sem dependência lógica declarada | `IndeterminateCausalOrder` | Nenhuma |
 | C=D, relação prova cancelamento posterior ao claim | `LateInput` | Nenhuma |
-| Cancelamento aceito, publicação sucessora rejeitada | Erro da publicação propagado | Livro original preservado |
-| Participantes incompletos em qualquer uma das classes | `Blocked` | Livro original preservado |
-| Nova geração em instante anterior a C | `LateInput` | Livro original preservado |
-| Nova geração em instante igual a C, sem contrato explícito | `IndeterminateCausalOrder` | Livro original preservado |
-| Permutação da ordem de inserção | Mesmo resultado | Igual |
+| C<=A(E_replace), mesmo com evidência C=D que alegaria precedência | `LateInput` antes da comparação de fase | Nenhuma |
+| W>=D em C=D | `LateInput` | Nenhuma |
+| Participantes `deadline_replace` incompletos, vazios ou com conversão inválida | `Blocked` ou `IndeterminateCausalOrder` | Nenhuma |
+| Nova geração em instante anterior a C | `LateInput` | Nenhuma |
+| Nova geração em instante igual a C | `IndeterminateCausalOrder` | Nenhuma |
+| Falha após preparar cancelamento predecessor, antes de criar sucessor | Erro correspondente | Livro original integralmente preservado |
+| Falha de qualquer validação final/invariante | Erro correspondente | Livro original integralmente preservado |
+| Permutação da ordem de inserção de entradas independentes | Mesmo resultado | Igual |
 
 ## 5. Limites e próximos passos
 
