@@ -141,8 +141,8 @@ impl<const N: usize> DiagnosticRing<N> {
         for (offset, destination) in output.iter_mut().take(count).enumerate() {
             let index = (start_index + offset) % N;
             // The ring invariant guarantees every retained slot is populated.
-            let event = self.events[index]
-                .expect("retained diagnostic ring slot must be populated");
+            let event =
+                self.events[index].expect("retained diagnostic ring slot must be populated");
             *destination = event;
         }
 
@@ -182,9 +182,7 @@ impl<const N: usize> Default for DiagnosticRing<N> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        DiagnosticEvent, DiagnosticEventData, DiagnosticRing, EventKind, Subsystem,
-    };
+    use super::{DiagnosticEvent, DiagnosticEventData, DiagnosticRing, EventKind, Subsystem};
 
     fn event(code: u16) -> DiagnosticEventData {
         DiagnosticEventData {
@@ -230,11 +228,17 @@ mod tests {
         let mut output = [empty_event(); 4];
         assert_eq!(ring.copy_recent_into(&mut output), 3);
         assert_eq!(
-            output[..3].iter().map(|item| item.sequence).collect::<Vec<_>>(),
+            output[..3]
+                .iter()
+                .map(|item| item.sequence)
+                .collect::<Vec<_>>(),
             vec![1, 2, 3]
         );
         assert_eq!(
-            output[..3].iter().map(|item| item.data.code).collect::<Vec<_>>(),
+            output[..3]
+                .iter()
+                .map(|item| item.data.code)
+                .collect::<Vec<_>>(),
             vec![10, 20, 30]
         );
     }
