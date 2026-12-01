@@ -291,15 +291,11 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
 }
 
 trait WidthWord: Copy + Ord {
-    const NAME: &'static str;
-
     fn from_u128(value: u128) -> Option<Self>;
     fn to_u128(self) -> u128;
 }
 
 impl WidthWord for u64 {
-    const NAME: &'static str = "u64";
-
     fn from_u128(value: u128) -> Option<Self> {
         u64::try_from(value).ok()
     }
@@ -310,8 +306,6 @@ impl WidthWord for u64 {
 }
 
 impl WidthWord for u128 {
-    const NAME: &'static str = "u128";
-
     fn from_u128(value: u128) -> Option<Self> {
         Some(value)
     }
