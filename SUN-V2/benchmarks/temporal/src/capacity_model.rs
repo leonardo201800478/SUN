@@ -360,7 +360,7 @@ mod tests {
         assert!(agenda.logical_snapshot().contains(&replacement));
         assert!(!agenda.cancel(1, 1, 1));
         assert!(agenda.cancel(1, 1, 2));
-        assert!(agenda.logical_snapshot().is_empty());
+        assert_eq!(agenda.logical_snapshot(), vec![second]);
     }
 
     #[test]
