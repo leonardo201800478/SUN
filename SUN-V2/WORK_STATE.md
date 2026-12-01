@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `bench/time-rep-002-rational-agenda-20261201`
-**Baseline consultada:** `main` em `7bf5ee48f280c74e5c342b09c40942e4141f987b`
+**Branch desta atualização documental:** `docs/time-rep-002-capacity-contract-20261201`
+**Baseline consultada:** `main` em `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. TIME-REP-002 avançou pela PR #1394 (merge SHA `895979a20137cc868ce36326ce87c3aaa8a86a85`): prova condicional u128, PAL candidate/fase máxima e A/B mínimo u64/u128 foram integrados; CI Windows x64 #46591288395 e microbenchmark Windows #46591288406 SUCCESS. Nenhuma largura, grade, fase ou agenda foi selecionada. Permanecem abertos: chave `RationalInstant` nas três agendas, horizonte operacional de sessão/snapshot completo, capacidade/OOM e evidência física PAL/PAL-M/fases. Próxima tarefa: `TIME-REP-002` — agenda racional e contrato de capacidade.
+**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`). Testes bounded e nove vetores u128/u64 de fronteira foram publicados pelas PRs #1382 e #1387 (merge SHAs `a0506fa99730e0a372fdb992e78f5c125706c1be` e `9d15b4494e8e73a27612fd6f69e8ee285e353db9`). CI #46579877617 SUCCESS no commit de integração `29ffb6357c421d54fe163035f482b6ebda4b81c6`: R2 261/261 Linux/Windows, mutation PASS, Rust fmt/Clippy/tests/release Linux/Windows PASS. O benchmark TIME-BENCH-001 foi executado em Linux/Windows pela PR #1389, mas permanece `PARTIAL`: não define política de capacidade/OOM e não seleciona representação ou agenda. TIME-REP-002 avançou pelas PRs #1394 e #1396 (merge SHAs `895979a20137cc868ce36326ce87c3aaa8a86a85` e `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`): limites u128/PAL e A/B mínimo u64/u128 foram integrados; três agendas candidate-local usam `RationalInstant` real como chave e passaram equivalência de digest 54/54. CI Windows x64 #46593428061 e microbenchmark Windows #46593428055 SUCCESS. Nenhuma largura, grade, fase ou agenda foi selecionada. Permanecem abertos: medição em hardware local, contrato de capacidade/OOM/atomicidade/compactação, snapshots completos/replay e evidência física PAL/PAL-M/fases. Próxima tarefa: `TIME-REP-002` — capacidade/OOM e validação local.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -391,3 +391,19 @@ Os resultados provisórios da retificação anterior (#46592864922/#46592864923)
 - **Script local:** parse/audit PowerShell PASS no run #46593144586; execução local permanece NOT RUN.
 
 A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002_RATIONAL_AGENDA_BENCHMARK_2026-12-01.md`. Nenhuma agenda foi selecionada.
+
+---
+
+## Retificação — PR #1396 integrada à main e capacidade/OOM em análise (2026-12-01)
+
+- **PR #1396:** [compare RationalInstant agenda candidates](https://github.com/leonardo201800478/SUN/pull/1396), branch `bench/time-rep-002-rational-agenda-20261201`.
+- **HEAD validado:** `5a1864ec925b7e3247da9608eb725e111c97f558`.
+- **Merge SHA / main atual:** `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`.
+- **CI Windows x64:** run #46593428061 SUCCESS — fmt, Clippy, workspace tests, Release build, PowerShell parse/audit, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3 e workflow validation SKIPPED.
+- **Benchmark temporal Windows x64:** run #46593428055 SUCCESS. A análise de resultado/artefato está em `docs/temporal-core/TIME_REP_002_RATIONAL_AGENDA_BENCHMARK_2026-12-01.md`.
+- **Resultado:** 54/54 grupos de digest equivalentes, zero divergências; nenhum candidato vence todos os workloads. Sorted vector tem menor storage estimado, heap vence bursts/replacement e BTreeMap tem melhor média de p50 mas maior storage/alocações.
+- **Script local:** `SUN-V2/benchmarks/temporal/run_windows_benchmark.ps1` está na main. Parse/audit PowerShell PASS; execução em hardware local NOT RUN.
+- **Semântica:** nenhuma agenda, largura, grade ou fase foi selecionada. Nenhum runtime CHRONOS foi alterado.
+- **Capacidade/OOM:** novo documento candidate-local `docs/temporal-core/AGENDA_CAPACITY_OOM_CONTRACT_CANDIDATE.md` nesta branch. A documentação Rust 1.99.1 confirma `try_reserve` estável em Vec/BinaryHeap/HashMap; BTreeMap std não lista reserva fallible estável. Isso é evidência de API, não seleção final de estrutura.
+
+**Próximo passo:** revisar e publicar o contrato candidate-local de capacidade/OOM; executar o script local no Windows representativo; depois definir limites a partir de workloads SMS e orçamento de memória. Não escolher max_pending, max_stale ou agenda sem essa evidência.
