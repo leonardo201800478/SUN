@@ -18,13 +18,7 @@ fn drive_m1(cpu: &mut Z80, adapter: &mut Z80BusAdapter, opcode: u8) {
             M1Phase::T1 => cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap(),
             M1Phase::T2 => {
                 let wait = adapter
-                    .record_wait_sample(
-                        key,
-                        0,
-                        WaitSource::Fixture,
-                        WaitBoundary::T2Falling,
-                        false,
-                    )
+                    .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
                     .unwrap();
                 cpu.complete_m1_tstate(Z80TStateInput {
                     wait_observation: Some(wait),
