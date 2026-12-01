@@ -123,7 +123,8 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 |---|---|---|
 | Evidências distintas ligadas a relações profile-owned incompatíveis | `IndeterminateCausalOrder` | Nenhuma |
 | Evidências distintas reconhecidas pela mesma relação profile-owned e domínio, com ordem estrita válida | Ordem causal definida | Claim permitido |
-| Relação/ID malformado, inexistente, de outra revisão ou fase fora do domínio | `InvalidInput` | Nenhuma |\n| Relação válida, mas sem relação estrita para o par não comutativo ou evidência sem sustentação suficiente | `IndeterminateCausalOrder` | Nenhuma |
+| Relação/ID malformado, inexistente, de outra revisão ou fase fora do domínio | `InvalidInput` | Nenhuma |
+| Relação válida, mas sem relação estrita para o par não comutativo ou evidência sem sustentação suficiente | `IndeterminateCausalOrder` | Nenhuma |
 | Mesma relação, fases iguais para efeitos não comutativos | `IndeterminateCausalOrder` | Nenhuma |
 | Relação parcial que não compara algum par não comutativo do grupo | `IndeterminateCausalOrder` | Nenhuma |
 | Permutação de inserção do mesmo grupo | Resultado idêntico | Igual |
