@@ -625,7 +625,8 @@ fn benchmark_width_candidates() {
                 operation.label()
             );
             let narrow_label = format!(
-                "u64_snap{}_rational{}",
+                "u64_{}_snap{}_rational{}",
+                operation.label(),
                 std::mem::size_of::<WidthSnapshot<u64>>(),
                 std::mem::size_of::<WidthRationalInstant<u64>>()
             );
@@ -637,7 +638,8 @@ fn benchmark_width_candidates() {
                 &narrow,
             );
             let wide_label = format!(
-                "u128_snap{}_rational{}",
+                "u128_{}_snap{}_rational{}",
+                operation.label(),
                 std::mem::size_of::<WidthSnapshot<u128>>(),
                 std::mem::size_of::<WidthRationalInstant<u128>>()
             );
