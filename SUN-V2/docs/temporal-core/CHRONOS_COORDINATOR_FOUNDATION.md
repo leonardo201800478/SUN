@@ -48,6 +48,6 @@ The shared fixture `SUN-V2/verification/r2_reference/advance_vectors.csv` is con
 - the R2 Python oracle test `test_coordinator_conformance.py`;
 - the Rust integration test `crates/chronos-coordinator/tests/r2_conformance.rs`.
 
-The fixture covers the overlapping R2-A/R2-T04 semantics only: target versus inclusive safe horizon, pending causal obligation before/at/after the target, and endpoint cases where the requested target equals the horizon or current time. The Python oracle computes the normative result; the Rust test checks the coordinator's selected limit and validates the corresponding outcome.
+The fixture covers the overlapping R2-A/R2-T04 semantics only: target versus inclusive safe horizon, pending causal obligation before/at/after the target, and endpoint cases where the requested target equals the horizon or current time. The Python oracle computes the normative result; the Rust test checks the coordinator's selected limit and validates the corresponding outcome. The Rust cross-check also verifies the negative case: a pending deadline, external boundary, or causal obligation tied at the requested endpoint must reject `Reached(T)`, while an inclusive safe horizon alone does not.
 
 This is a bounded cross-check, not a proof of complete CHRONOS conformance. It does not validate deadline lifecycle, participant-set completeness, clock conversion, partial-order resolution, transactions, WAIT, IRQ/NMI, snapshots, replay, microsteps, or performance. Those remain outside this slice.
