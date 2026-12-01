@@ -273,7 +273,7 @@ impl FallibleBinaryHeapAgenda {
         }
         let start = output.len();
         output.extend(self.active.values().cloned());
-        output[start..].sort();
+        output[start..].sort_unstable();
         Ok(())
     }
 
