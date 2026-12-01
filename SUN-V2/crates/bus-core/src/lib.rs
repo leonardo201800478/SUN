@@ -382,12 +382,6 @@ impl BusSample {
     }
 }
 
-impl PartialEq<u64> for BusSample {
-    fn eq(&self, other: &u64) -> bool {
-        self.value == *other
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleRecord {
     pub marker_id: u8,
@@ -978,8 +972,11 @@ mod tests {
             Err(TransactionError::WrongBoundary)
         );
         assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A),
-            Ok(0x5A)
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
         );
         assert_eq!(
             transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A),
