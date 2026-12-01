@@ -62,6 +62,15 @@ if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.lock")) {
 }
 else { Add-Result "root Cargo.lock absent" "PASS" "Nenhum lockfile Cargo ativo na raiz." }
 
+$outsideLockfiles = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.lock" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideLockfiles.Count -eq 0) {
+    Add-Result "no active Cargo lockfiles outside SUN-V2" "PASS" "Nenhum lockfile V1 permanece ativo."
+}
+else {
+    Add-Result "no active Cargo lockfiles outside SUN-V2" "FAIL" (($outsideLockfiles | ForEach-Object FullName) -join "; ")
+}
+
 if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
     Add-Result "SUN-V2/Cargo.toml" "FAIL" "Manifest ativo nao encontrado."
 }
