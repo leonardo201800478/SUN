@@ -18,7 +18,7 @@ scheduler and it does not select a deadline data structure.
 - Sparse, dense/tied, simultaneous-burst, replacement-heavy, snapshot-heavy,
   and near-u128-limit event workloads.
 
-The width comparison is a minimal arithmetic candidate, not a full copy of `ClockDomain` or its complete production snapshot contract. Both widths use the same u128 intermediates for exact ratio conversion; the benchmark compares stored widths, checked representability, rational whole-coordinate comparisons and layout. It does not benchmark a new production implementation or select a width.
+The width comparison is a minimal arithmetic candidate, not a full copy of `ClockDomain` or its complete production snapshot contract. It applies the same checked quotient/remainder algorithm using native u64 or u128 arithmetic for the selected width; rational fractional comparison retains u128 cross-products because each fraction component is u64. The benchmark compares arithmetic, checked representability, rational ordering and candidate layout. It does not benchmark a new production implementation or select a width.
 
 Same-time events are returned as a single bucket. Canonical identity ordering
 inside a bucket exists only for deterministic comparison; it is not physical
