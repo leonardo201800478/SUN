@@ -22,8 +22,10 @@ precedence. The benchmark does not emulate SMS clocks or infer hardware phases.
 The executable reports p50/p95/p99 nanoseconds per operation, operation count per
 sample, allocation count/bytes per run and peak live bytes measured by a
 benchmark-only global allocator, plus an estimated container-storage high-water
-mark. The BTreeMap
-storage estimate is approximate because the standard library does not expose
+mark. Each case performs three unmeasured warm-up runs and verifies that
+measured samples retain the same result digest. The p99 value is a nearest-rank
+estimate from 101 samples and is indicative, not a high-confidence tail bound.
+The BTreeMap storage estimate is approximate because the standard library does not expose
 node capacities. Workloads and PRNG seeds are fixed. The CI workflow executes three independent
 process runs per platform; each process takes 101 samples per case. Compare the
 median of run-level percentiles and retain the range, not only a single run.
