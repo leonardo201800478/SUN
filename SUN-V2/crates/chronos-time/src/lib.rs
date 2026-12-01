@@ -715,5 +715,23 @@ mod tests {
             Err(ClockError::ArithmeticOverflow)
         );
         assert_eq!(domain.snapshot(), snapshot);
+
+        // Reset phase is UNKNOWN for PAL. The maximum legal initial remainder
+        // is the conservative phase bound and must also fail atomically next.
+        let worst_phase = u128::from(clock.denominator() - 1);
+        let conservative_horizon =
+            113_427_402_341_363_411_364_250_564_294_314_787_172_u128;
+        let mut worst_phase_domain =
+            ClockDomain::with_phase(clock, MachineTime::ZERO, worst_phase).unwrap();
+        assert_eq!(
+            worst_phase_domain.advance_to(MachineTime::from_ticks(conservative_horizon)),
+            Ok(u128::MAX - 2)
+        );
+        let worst_snapshot = worst_phase_domain.snapshot();
+        assert_eq!(
+            worst_phase_domain.advance_to(MachineTime::from_ticks(conservative_horizon + 1)),
+            Err(ClockError::ArithmeticOverflow)
+        );
+        assert_eq!(worst_phase_domain.snapshot(), worst_snapshot);
     }
 }
