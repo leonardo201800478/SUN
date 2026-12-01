@@ -41,16 +41,16 @@ function Invoke-Cargo {
     return $null
 }
 
-# Fail-closed: a raiz e os manifests V1 independentes nao podem voltar a ser workspaces ativos.
+# Fail-closed checks: only SUN-V2 may contain active Cargo manifests.
 if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.toml")) {
     Add-Result "root Cargo.toml absent" "FAIL" "A raiz nao pode declarar workspace Cargo."
 }
-else { Add-Result "root Cargo.toml absent" "PASS" "Nenhum workspace Cargo V1 na raiz." }
+else { Add-Result "root Cargo.toml absent" "PASS" "Nenhum workspace Cargo na raiz." }
 
 if (Test-Path -LiteralPath (Join-Path $repoRoot "Cargo.lock")) {
     Add-Result "root Cargo.lock absent" "FAIL" "O lockfile ativo deve pertencer somente a SUN-V2."
 }
-else { Add-Result "root Cargo.lock absent" "PASS" "Lockfile raiz removido do fluxo ativo." }
+else { Add-Result "root Cargo.lock absent" "PASS" "Nenhum lockfile Cargo ativo na raiz." }
 
 if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
     Add-Result "SUN-V2/Cargo.toml" "FAIL" "Manifest ativo nao encontrado."
@@ -62,12 +62,19 @@ if (-not (Test-Path -LiteralPath $lockfile -PathType Leaf)) {
 }
 else { Add-Result "SUN-V2/Cargo.lock" "PASS" "Lockfile V2 presente." }
 
-if (Test-Path -LiteralPath (Join-Path $repoRoot "native\audio_output\Cargo.toml")) {
-    Add-Result "V1 standalone audio workspace disabled" "FAIL" "Manifest independente legado ainda ativo."
+$outsideManifests = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -Recurse |
+    Where-Object { $_.FullName -notmatch '[\\/](SUN-V2|target|\.git)[\\/]' })
+if ($outsideManifests.Count -eq 0) {
+    Add-Result "no active Cargo manifests outside SUN-V2" "PASS" "Nenhum manifest V1 permanece compilavel."
 }
-else { Add-Result "V1 standalone audio workspace disabled" "PASS" "Workspace CPAL legado desativado." }
+else {
+    Add-Result "no active Cargo manifests outside SUN-V2" "FAIL" (($outsideManifests | ForEach-Object FullName) -join "; ")
+}
 
-if ($Command -eq "audit" -or $Command -eq "locks") {
+$archivedManifests = @(Get-ChildItem -Path (Join-Path $repoRoot "legacy\v1") -Filter "Cargo.toml.legacy" -File -Recurse -ErrorAction SilentlyContinue)
+Add-Result "archived V1 manifests" "NOT RUN" ("Manifests preservados fora do sistema de build: " + $archivedManifests.Count)
+
+if ($Command -eq "audit" -or $Command -eq "locks" -or $Command -eq "validate") {
     $metadataText = Invoke-Cargo -Name "Cargo metadata SUN V2 (locked)" -Arguments @(
         "metadata", "--locked", "--format-version", "1", "--manifest-path", $manifest
     )
@@ -89,10 +96,6 @@ if ($Command -eq "audit" -or $Command -eq "locks") {
             Add-Result "local dependency boundary" "FAIL" "Falha ao validar metadata: $($_.Exception.Message)"
         }
     }
-
-    $legacyManifests = @(Get-ChildItem -Path $repoRoot -Filter "Cargo.toml" -File -Recurse |
-        Where-Object { $_.FullName -notmatch "[\\/](SUN-V2|target|\.git)[\\/]" })
-    Add-Result "legacy manifest inventory" "NOT RUN" ("Manifests fora de SUN-V2 preservados, mas nao pertencem ao workspace ativo: " + $legacyManifests.Count)
 }
 
 if ($Command -eq "validate") {
