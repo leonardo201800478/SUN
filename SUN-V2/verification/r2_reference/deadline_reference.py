@@ -847,6 +847,9 @@ def cancel_deadline(
     if deadline.status is not DeadlineStatus.SCHEDULED:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "deadline is no longer cancellable")
+    if at_common > deadline.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C>D cannot suppress the deadline")
     phase_error = _phase_binding_error(
         state, relation_id=phase_relation_id, phase_order=phase_order,
         evidence_id=phase_evidence,
@@ -877,9 +880,6 @@ def cancel_deadline(
                 book, DeadlineCode.LATE_INPUT,
                 "same-instant cancellation follows the deadline claim",
             )
-    if at_common > deadline.at_common:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C>D cannot suppress the deadline")
     if book.watermark_common is not None and book.watermark_common >= deadline.at_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "W already closed the deadline instant")
