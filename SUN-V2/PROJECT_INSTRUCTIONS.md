@@ -186,7 +186,7 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 
 **Obrigação ainda aberta:** a política da seção 6 exige revisão externa do ZIP completo do SHA exato publicado em `main`. Portanto, o relatório CONDITIONAL anterior não satisfaz R4-001 para o merge commit. O pacote de revisão deverá identificar o SHA `b4a3659a98cfd7efdae27e0f68591fca34f2fc40`, incluir o repositório completo e pedir revisão adversarial do diff/arquivos/evidências. ZIP de referência: https://github.com/leonardo201800478/SUN/archive/b4a3659a98cfd7efdae27e0f68591fca34f2fc40.zip
 
-**Estado normativo vigente após este addendum:** R4 IN PROGRESS — NOT APPROVED; R4-001 BLOCKER até review Gemini no SHA publicado; R4-003/W05 PARTIAL; R4-006 candidate-local; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/011/012 aguardam aceitação formal após revisão do SHA publicado. R5 BLOCKED. Nenhum código de produção CHRONOS/V2 está autorizado. Este addendum prevalece sobre referências históricas anteriores a `d2425744`, `a00ef5e` e demais SHAs supersedidos.
+**Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
@@ -197,7 +197,7 @@ O aceite não aprova R4 ou R5. W05/FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UN
 
 FINDING-R4-PUB-01 foi mitigado por manifesto de proveniência no dossiê R4, com compare do GitHub, patch da PR #1353, run #46420151895, SHA esperado e inventário de IDs/digests dos artefatos. Isso não transforma o ZIP em pacote autossuficiente nem promove resultados SKIPPED a PASS.
 
-**Estado vigente:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED naquele momento. O closeout R4/R5 posterior prevalece.
 
 
 ## Addendum de governança — closeout R4 por decisão do responsável (30/11/2026)
@@ -209,8 +209,8 @@ O responsável encerrou R4 como **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS*
 - R4-010/C, R4-011 e R4-012: aceitos formalmente com os limites descritos no closeout R4.
 - W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 P-D/P-E candidate-local; hardware/runtime Rust/frame pacing NOT VALIDATED.
 - NO CANDIDATE SELECTED permanece. R4 não escolhe P-A/P-D/P-E e não aprova arquitetura final.
-- **R5 permanece BLOCKED / NOT STARTED** até seleção arquitetural explícita, ADRs e plano de integração.
-- Nenhum código de produção CHRONOS/V2 é autorizado antes da aprovação R5.
+- **R5 estava BLOCKED / NOT STARTED naquele momento; foi posteriormente aprovado no closeout R5 abaixo.**
+- A regra de não iniciar produção antes de R5 foi satisfeita pelo closeout formal R5 em 30/11/2026.
 
 Não solicitar nova revisão Gemini para repetir os findings já conhecidos. Reabrir R4 somente diante de evidência nova/material que altere a decisão ou revele defeito reproduzível.
 
@@ -224,8 +224,8 @@ Após R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS, a deliberação document
 - ADR-0005: política semântica de tempo exato; status PROPOSED, codificação concreta ainda não decidida.
 - A proposta não declara P-F prototipado/medido nem seleciona P-A/P-D/P-E como implementação.
 - P-F ausente, representação numérica concreta, estrutura da agenda e restrições decorrentes de W05/W06/W07/W09 permanecem itens explícitos de deliberação.
-- **R5: IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED.**
-- **Produção CHRONOS/V2: BLOCKED** até aceite explícito dos ADRs, riscos, estratégia de validação e plano de integração e closeout formal R5.
+- **Estado histórico:** R5 estava IN PROGRESS — PROPOSAL UNDER REVIEW / NOT APPROVED no momento deste addendum; foi posteriormente aprovado e encerrado.
+- **Estado histórico:** produção CHRONOS/V2 estava BLOCKED até o aceite dos ADRs e closeout R5; essa condição foi satisfeita em 30/11/2026.
 - Nenhum código de produção foi criado nesta etapa; somente documentação.
 
 
