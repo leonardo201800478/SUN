@@ -264,7 +264,273 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
             }
         }
         TimeOperation::RationalCompare => {
-            let phase = W::from_u128(if ratio.denominator() > 1 { 1 } else { 0 }).unwrap();
+            use std::alloc::{GlobalAlloc, Layout, System};
+use std::hint::black_box;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+
+use sun_chronos_bench::{
+    BTreeAgenda, BinaryHeapAgenda, SortedVecAgenda, WorkloadResult, run_workload,
+    standard_workloads,
+};
+use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
+
+const OPERATIONS_PER_SAMPLE: u64 = 10_000;
+const WARMUP_RUNS: usize = 3;
+const SAMPLES: usize = 101;
+
+static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+static ALLOCATED_BYTES: AtomicUsize = AtomicUsize::new(0);
+static CURRENT_BYTES: AtomicUsize = AtomicUsize::new(0);
+static PEAK_BYTES: AtomicUsize = AtomicUsize::new(0);
+
+struct CountingAllocator;
+
+#[global_allocator]
+static GLOBAL_ALLOCATOR: CountingAllocator = CountingAllocator;
+
+fn update_peak(value: usize) {
+    let mut peak = PEAK_BYTES.load(Ordering::Relaxed);
+    while value > peak {
+        match PEAK_BYTES.compare_exchange_weak(peak, value, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => break,
+            Err(observed) => peak = observed,
+        }
+    }
+}
+
+fn record_allocation(size: usize) {
+    ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+    ALLOCATED_BYTES.fetch_add(size, Ordering::Relaxed);
+    let current = CURRENT_BYTES.fetch_add(size, Ordering::Relaxed) + size;
+    update_peak(current);
+}
+
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let pointer = unsafe { System.alloc(layout) };
+        if !pointer.is_null() {
+            record_allocation(layout.size());
+        }
+        pointer
+    }
+
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(pointer, layout) };
+        CURRENT_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+    }
+
+    unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let new_pointer = unsafe { System.realloc(pointer, layout, new_size) };
+        if !new_pointer.is_null() {
+            ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+            ALLOCATED_BYTES.fetch_add(new_size, Ordering::Relaxed);
+            if new_size >= layout.size() {
+                let delta = new_size - layout.size();
+                let current = CURRENT_BYTES.fetch_add(delta, Ordering::Relaxed) + delta;
+                update_peak(current);
+            } else {
+                CURRENT_BYTES.fetch_sub(layout.size() - new_size, Ordering::Relaxed);
+            }
+        }
+        new_pointer
+    }
+}
+
+#[derive(Clone, Copy)]
+struct AllocationStats {
+    allocations: usize,
+    allocated_bytes: usize,
+    peak_live_bytes: usize,
+}
+
+fn reset_allocation_stats() -> usize {
+    let baseline = CURRENT_BYTES.load(Ordering::Relaxed);
+    ALLOCATIONS.store(0, Ordering::Relaxed);
+    ALLOCATED_BYTES.store(0, Ordering::Relaxed);
+    PEAK_BYTES.store(baseline, Ordering::Relaxed);
+    baseline
+}
+
+fn read_allocation_stats(baseline: usize) -> AllocationStats {
+    AllocationStats {
+        allocations: ALLOCATIONS.load(Ordering::Relaxed),
+        allocated_bytes: ALLOCATED_BYTES.load(Ordering::Relaxed),
+        peak_live_bytes: PEAK_BYTES.load(Ordering::Relaxed).saturating_sub(baseline),
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct BenchOutput {
+    digest: u64,
+    storage_estimate_bytes: usize,
+    peak_pending: usize,
+    peak_stale: usize,
+}
+
+impl From<WorkloadResult> for BenchOutput {
+    fn from(result: WorkloadResult) -> Self {
+        Self {
+            digest: result.digest,
+            storage_estimate_bytes: result.peak_storage_estimate_bytes,
+            peak_pending: result.peak_pending,
+            peak_stale: result.peak_stale,
+        }
+    }
+}
+
+struct BenchStats {
+    p50_ns_per_op: f64,
+    p95_ns_per_op: f64,
+    p99_ns_per_op: f64,
+    average_allocations: f64,
+    average_allocated_bytes: f64,
+    peak_live_bytes: usize,
+    output: BenchOutput,
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    let index = ((sorted.len() - 1) as f64 * fraction).ceil() as usize;
+    sorted[index]
+}
+
+fn measure<F>(operations: u64, samples: usize, mut run: F) -> BenchStats
+where
+    F: FnMut() -> BenchOutput,
+{
+    let mut durations = Vec::with_capacity(samples);
+    let mut allocations = Vec::with_capacity(samples);
+    let mut allocated_bytes = Vec::with_capacity(samples);
+    let mut peak_live_bytes = Vec::with_capacity(samples);
+    let mut last_output = None;
+    let mut expected_digest = None;
+
+    for _ in 0..WARMUP_RUNS {
+        black_box(run());
+    }
+
+    for _ in 0..samples {
+        let baseline = reset_allocation_stats();
+        let started = Instant::now();
+        let output = black_box(run());
+        let elapsed = started.elapsed();
+        let allocation_stats = read_allocation_stats(baseline);
+
+        if let Some(expected) = expected_digest {
+            assert_eq!(
+                output.digest, expected,
+                "benchmark output changed across samples"
+            );
+        } else {
+            expected_digest = Some(output.digest);
+        }
+        last_output = Some(output);
+
+        durations.push(elapsed.as_nanos() as f64 / operations as f64);
+        allocations.push(allocation_stats.allocations as f64);
+        allocated_bytes.push(allocation_stats.allocated_bytes as f64);
+        peak_live_bytes.push(allocation_stats.peak_live_bytes);
+    }
+
+    durations.sort_by(f64::total_cmp);
+    allocations.sort_by(f64::total_cmp);
+    allocated_bytes.sort_by(f64::total_cmp);
+    peak_live_bytes.sort_unstable();
+
+    BenchStats {
+        p50_ns_per_op: percentile(&durations, 0.50),
+        p95_ns_per_op: percentile(&durations, 0.95),
+        p99_ns_per_op: percentile(&durations, 0.99),
+        average_allocations: allocations.iter().sum::<f64>() / samples as f64,
+        average_allocated_bytes: allocated_bytes.iter().sum::<f64>() / samples as f64,
+        peak_live_bytes: *peak_live_bytes.last().unwrap_or(&0),
+        output: last_output.unwrap_or_default(),
+    }
+}
+
+fn print_row(kind: &str, scenario: &str, candidate: &str, operations: u64, stats: &BenchStats) {
+    println!(
+        "{kind},{scenario},{candidate},{operations},{SAMPLES},{:.2},{:.2},{:.2},{:.2},{:.2},{},{},{},{},{}",
+        stats.p50_ns_per_op,
+        stats.p95_ns_per_op,
+        stats.p99_ns_per_op,
+        stats.average_allocations,
+        stats.average_allocated_bytes,
+        stats.peak_live_bytes,
+        stats.output.storage_estimate_bytes,
+        stats.output.peak_pending,
+        stats.output.peak_stale,
+        stats.output.digest
+    );
+}
+
+#[derive(Clone, Copy)]
+enum TimeOperation {
+    Advance,
+    Preview,
+    FutureEdge,
+    SnapshotRestore,
+    RationalCompare,
+}
+
+impl TimeOperation {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Advance => "advance",
+            Self::Preview => "preview",
+            Self::FutureEdge => "future_edge",
+            Self::SnapshotRestore => "snapshot_restore",
+            Self::RationalCompare => "rational_compare",
+        }
+    }
+}
+
+fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) -> BenchOutput {
+    let start_time = MachineTime::from_ticks(start);
+    let mut digest = 0x8422_2325_cbf2_9ce4_u64;
+
+    match operation {
+        TimeOperation::Advance => {
+            let mut domain = ClockDomain::new(ratio, start_time);
+            for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
+                let target = MachineTime::from_ticks(start + index);
+                let cycles = domain.advance_to(target).unwrap();
+                digest = digest.rotate_left(7) ^ cycles as u64;
+            }
+        }
+        TimeOperation::Preview => {
+            let domain = ClockDomain::new(ratio, start_time);
+            for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
+                let target = MachineTime::from_ticks(start + index);
+                let preview = black_box(domain.preview_advance_to(target).unwrap());
+                let next = preview.snapshot();
+                digest = digest.rotate_left(3) ^ next.total_cycles as u64 ^ next.phase as u64;
+            }
+        }
+        TimeOperation::FutureEdge => {
+            let domain = ClockDomain::new(ratio, start_time);
+            for index in 1..=u128::from(OPERATIONS_PER_SAMPLE) {
+                let edge = domain.edge_time_after(index).unwrap();
+                digest = digest.rotate_left(5)
+                    ^ edge.whole_ticks().ticks() as u64
+                    ^ edge.fractional_numerator();
+            }
+        }
+        TimeOperation::SnapshotRestore => {
+            let mut domain = ClockDomain::new(ratio, start_time);
+            domain
+                .advance_to(MachineTime::from_ticks(
+                    start + u128::from(OPERATIONS_PER_SAMPLE),
+                ))
+                .unwrap();
+            let snapshot = domain.snapshot();
+            for _ in 0..OPERATIONS_PER_SAMPLE {
+                let restored = ClockDomain::restore(snapshot).unwrap();
+                digest = digest.rotate_left(1) ^ restored.total_cycles() as u64;
+            }
+        }
+        TimeOperation::RationalCompare => {
+            let phase = if ratio.denominator() > 1 { 1 } else { 0 };
             let first_domain = ClockDomain::with_phase(ratio, start_time, 0).unwrap();
             let second_domain = ClockDomain::with_phase(ratio, start_time, phase).unwrap();
             let first = first_domain.edge_time_after(1).unwrap();
