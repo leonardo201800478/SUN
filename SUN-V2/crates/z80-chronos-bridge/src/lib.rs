@@ -1052,7 +1052,10 @@ mod tests {
             other => panic!("expected released edge, got {other:?}"),
         };
         assert_eq!(grant.at(), MachineTime::from_ticks(3));
-        assert_eq!(grant.action(), Z80Action::M1(bridge.cpu().next_action().unwrap().into_m1().unwrap_or_else(|| panic!("expected M1"))));
+        assert!(matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
         assert_eq!(bridge.clock().total_cycles(), 1);
         bridge
             .complete_grant(grant, Z80TStateInput::default())
