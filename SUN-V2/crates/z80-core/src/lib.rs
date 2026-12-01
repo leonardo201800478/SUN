@@ -517,7 +517,7 @@ impl Z80 {
                 let phase_valid = match state.phase {
                     M1Phase::T1 | M1Phase::T2 | M1Phase::Wait | M1Phase::T3 => {
                         state.opcode.is_none()
-                    },
+                    }
                     M1Phase::T4 => state.opcode.is_some(),
                 };
                 let expected_next_transaction_id = state
@@ -1032,10 +1032,9 @@ mod tests {
 
         cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
 
-        let mut wait_ledger = PendingBusTransaction::new(
-            TransactionDescriptor::memory_read(active_key, 0).unwrap(),
-        )
-        .unwrap();
+        let mut wait_ledger =
+            PendingBusTransaction::new(TransactionDescriptor::memory_read(active_key, 0).unwrap())
+                .unwrap();
         wait_ledger.begin().unwrap();
         let wait = wait_ledger
             .record_wait_sample(
@@ -1058,10 +1057,9 @@ mod tests {
             id: active_key.id,
             generation: active_key.generation + 1,
         };
-        let mut stale_ledger = PendingBusTransaction::new(
-            TransactionDescriptor::opcode_fetch(stale_key, 0).unwrap(),
-        )
-        .unwrap();
+        let mut stale_ledger =
+            PendingBusTransaction::new(TransactionDescriptor::opcode_fetch(stale_key, 0).unwrap())
+                .unwrap();
         stale_ledger.begin().unwrap();
         let stale_sample = stale_ledger
             .sample(stale_key, 0, BusBoundary::M1OpcodeT3, 0)
