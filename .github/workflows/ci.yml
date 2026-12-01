@@ -145,6 +145,45 @@ jobs:
       - name: Build SUN V2 release workspace on Windows x64
         run: cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked --target x86_64-pc-windows-msvc
 
+  windows-tooling:
+    name: Windows PowerShell tooling — SUN V2 only
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Parse active PowerShell scripts
+        shell: pwsh
+        run: |
+          $paths = @(
+            "scripts/common.ps1",
+            "scripts/compile-fast.ps1",
+            "scripts/project.ps1"
+          )
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $path), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$path : $_" }
+              exit 1
+            }
+            Write-Host "PASS PowerShell syntax: $path"
+          }
+      - name: Run V2 project audit wrapper
+        shell: pwsh
+        run: ./scripts/project.ps1 audit
+
   legacy-isolation:
     name: V1 legacy isolation guard
     runs-on: ubuntu-latest
@@ -847,6 +886,7 @@ jobs:
       - changes
       - rust-workspace
       - windows-rust-workspace
+      - windows-tooling
       - legacy-isolation
       - docs-format
       - workflow-lint
@@ -864,6 +904,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           RUST: ${{ needs.rust-workspace.result }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
+          WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
           DOCS: ${{ needs.docs-format.result }}
@@ -881,6 +922,7 @@ jobs:
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
           [[ "$RUST" == "success" ]] || { echo "SUN V2 Linux Rust validation: $RUST"; exit 1; }
           [[ "$WINDOWS_RUST" == "success" ]] || { echo "SUN V2 Windows Rust validation: $WINDOWS_RUST"; exit 1; }
+          [[ "$WINDOWS_TOOLING" == "success" ]] || { echo "SUN V2 PowerShell tooling validation: $WINDOWS_TOOLING"; exit 1; }
           [[ "$LEGACY" == "success" ]] || { echo "V1 isolation guard: $LEGACY"; exit 1; }
           check_conditional() {
             local name="$1" expected="$2" actual="$3"
