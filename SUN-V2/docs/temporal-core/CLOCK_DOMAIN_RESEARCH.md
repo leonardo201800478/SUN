@@ -141,6 +141,8 @@ A coincidência é útil para prototipagem matemática. Não aprova:
 
 PAL e PAL-M precisam ser avaliados com suas frequências e tolerâncias próprias. Quando a fonte não publica tolerância, registrar UNKNOWN. Um modelo que só fecha NTSC não fecha o requisito regional.
 
+**Análise adicional (2026-12-01):** a hipótese de 15 ticks/T-state não elimina a fração do meio-T-state observável pelo Z80: seriam 7,5 ticks, se o objetivo for representar ambas as bordas como inteiros. Isso não invalida 15 como unidade com timestamps racionais; invalida apenas tratá-la como grade inteira suficiente. Uma grade matemática de 6 ticks/T-state alinha meio-T-state, VDP 3:1 e pixel 3:2 sob fase alinhada; 30 ticks/T-state é outra hipótese mais fina. Nenhuma dessas grades foi selecionada, pois a fase relativa de reset continua UNKNOWN. Ver [TIME-REP-002 — bound proof and edge-grid analysis](TIME_REP_002_BOUNDS_AND_EDGE_GRID_2026-12-01.md).
+
 ## 8. Z80 — granularidade temporal
 
 O manual Zilog UM008011-0816 define:
