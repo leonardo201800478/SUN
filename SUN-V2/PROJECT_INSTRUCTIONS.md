@@ -289,3 +289,30 @@ As instruções históricas que dizem "não iniciar produção antes de R5" deve
 O crate `sun-chronos-coordinator` foi adicionado ao workspace V2 para concentrar a política de seleção de limite de avanço e validação dos resultados dos participantes. A camada depende de `sun-chronos-time`; todos os limites recebidos já devem estar convertidos para a linha temporal comum do perfil.
 
 Esta fundação não seleciona estrutura física de agenda, não despacha eventos, não resolve empates físicos, não executa dispositivos e não fornece snapshot integral. Esses itens continuam sujeitos aos contratos R1, comparação independente R2 e benchmark antes de congelamento. Não contar esta fatia como máquina SMS integrada ou Gate F2.
+
+
+## 12. Plataforma primária e política de adoção de JIT (decisão do responsável — 2026-12-01)
+
+### Plataforma de validação
+
+- **Windows x64 é a plataforma primária e exclusiva para testes de runtime, regressão, compatibilidade, benchmarks e critérios de aceitação do SUN V2.**
+- CI de Rust, testes diferenciais, testes CHRONOS, testes de CPU/barramento/dispositivos, smoke tests de JIT e benchmarks executáveis devem rodar em Windows x64/MSVC.
+- **Não executar nem exigir testes Linux.** Resultados Linux anteriores permanecem no histórico como evidência histórica, mas não serão repetidos nem usados como gate futuro.
+- Jobs Linux que não executem testes ou benchmarks (por exemplo, classificação de paths, validação estática de workflows ou higiene documental) podem permanecer temporariamente como infraestrutura. Isso não autoriza testes de runtime Linux.
+- A portabilidade Linux é consequência futura, não fator de decisão de arquitetura ou critério de aceite.
+- Benchmarks finais de performance devem ser reproduzíveis em Windows x64 e, quando possível, confirmados no hardware-alvo do usuário. Runner hospedado serve para regressão relativa, não como substituto automático do ambiente-alvo.
+
+### Política de avaliação e adoção do JIT
+
+- O interpretador Rust otimizado permanece a baseline obrigatória, referência funcional e fallback.
+- O protótipo LLVM ORC legado (C++/V1) é somente evidência de pesquisa. Não copiar código automaticamente, não adicionar dependência V1 e não integrar sua ABI provisória ao SUN V2.
+- Qualquer candidato JIT V2 deve permanecer opt-in durante a avaliação e respeitar CHRONOS, barramento, side exits, interrupções, snapshots/replay e determinismo.
+- Comparar JIT e interpretador com workloads representativos idênticos, estados/saídas equivalentes e compilação/warm-up separados do throughput steady-state. Medir ganho líquido, custo de compilação, memória/cache, cold-start, p50/p95/p99 e regressões de frame pacing quando a máquina integrada estiver disponível.
+- **Ganho superior a 30%:** pode justificar esforço de implementação mais amplo, desde que o ganho líquido seja reproduzível e a complexidade/manutenção permaneçam proporcionais.
+- **Ganho de até 10%:** pode ser aceito quando a implementação for rápida, simples, de baixo risco e baixo custo de manutenção, sem comprometer precisão ou estabilidade.
+- **Ganho entre 10% e 30%:** decisão caso a caso; exigir justificativa quantitativa do custo de implementação, manutenção, distribuição e risco. Não adotar por padrão apenas por esse ganho.
+- Percentuais devem ser calculados contra o interpretador Rust otimizado, em workload equivalente, com a mesma carga e critérios de validade. Não usar microbench sintético isolado como prova de ganho no emulador.
+- JIT somente poderá se tornar padrão após equivalência funcional e temporal demonstrada no escopo suportado, testes diferenciais independentes, fallback seguro, invalidação correta de código executável, tratamento de side exits/IRQ/NMI e ausência de regressões de compatibilidade.
+- Se o ganho não atingir o critério aplicável, ou se o custo/risco for desproporcional, manter o interpretador como padrão e encerrar/deferir o JIT sem prejuízo ao roadmap SMS.
+
+A política detalhada e a matriz de decisão ficam em `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`.
