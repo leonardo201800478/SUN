@@ -7,7 +7,7 @@
 
 ## 1. Limite da atividade
 
-Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Não modifica os módulos normativos `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
+Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Preserva R1 v0.3.18 (baseline SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`) e R2 aprovado (baseline SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`). A conversão afim abstrata usa como referência matemática o `ClockDomain` do oráculo R2 aprovado (blob SHA `d644b824c9d7fc182a1c0688f1675d6d39f9c1b4`), sem alterar esse módulo. Não modifica os módulos normativos `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
 
 O modelo usa operações serializadas explícitas para estudar duas ordens:
 - commit de progresso antes da admissão: o novo P_d é autoridade e a entrada é reavaliada;
@@ -30,7 +30,7 @@ Arquivo: `SUN-V2/verification/r2_reference/progress_horizon_candidate.py`.
 
 ## 3. Cobertura experimental
 
-O módulo `test_progress_horizon_candidate.py` contém 62 testes exploratórios. Eles cobrem: relatórios de progresso identificados e monotônicos; rejeição de H obsoleto; H abaixo de P; grants limitados ao H atual; transições do ciclo de vida; admissão em/atrás de P ou W; invalidação seletiva segundo o contrato fornecido; fencing de grants emitidos; as duas ordens serializadas commit/admissão; bloqueio conservador diante de grant em execução; e round-trip de snapshot.
+O módulo `test_progress_horizon_candidate.py` contém 62 testes exploratórios. Eles cobrem: relatórios P/H identificados e idempotentes; declaração de conjunto de participantes vinculada ao perfil/revisão; owner e presença dos membros; conversão local→comum racional exata e rejeição de evidência ausente/inválida/obsoleta; H abaixo de P; grants limitados ao H atual; ciclo de vida, invalidação/fencing e ordens seriais de admissão/commit; bloqueio conservador diante de grant em execução; e round-trip básico de snapshot.
 
 Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH-01–PH-26 estejam todos implementados ou provados**.
 
@@ -38,14 +38,14 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 
 | Área do desenho | Estado deste candidato |
 |---|---|
-| PH-01/02: aceitação/rejeição de H por geração/revisão | Parcial: H está vinculado à geração/revisão e o grant valida esse vínculo; publicação de H ainda não possui identidade própria de relatório |
+| PH-01/02: aceitação/rejeição de H por geração/revisão | Parcial: H está vinculado à geração/revisão; relatórios H têm identidade global, retry idempotente e payload divergente com mesma identidade é rejeitado. Ainda faltam pré-condições de conversão do H, vínculo completo à revisão do perfil e corrida concorrente publication/admission |
 | PH-03: admissão + invalidação atômica | Modelado para os participantes declarados no contrato |
 | PH-04/05/06: completude e independência por perfil | Parcial: a admissão exige estado `COMPLETE`, perfil/revisão compatíveis, declaração identificada/referenciada, conjunto não vazio, owner incluído e todos os participantes presentes; `INCOMPLETE`, `UNKNOWN`, declaração ausente/obsoleta, owner omitido ou membro ausente retornam `Blocked`. O modelo não prova que a declaração `COMPLETE` é verdadeira nem a completude de `Affected(k)`/dependências; silêncio continua não sendo evidência de independência |
 | PH-07: H abaixo de P | Rejeitado como violação de invariante |
 | PH-08: H abaixo de W | Não implementado |
 | PH-09: conversão inválida/ausente | Parcial: a admissão exige conversão afim racional exata e positiva, vinculada ao perfil/revisão; ausência, duplicidade, status inválido, razão não positiva/não exata, offset não exato ou perfil/revisão incompatível retorna `IndeterminateCausalOrder` sem mutação. Não há ainda evidência de conversor físico/medido por perfil nem modelagem explícita de fase/resíduo de hardware |
 | PH-10: corrida publicação/admissão | Parcial: as ordens são operações sequenciais explícitas; não há publicação de H identificada nem interleavings concorrentes exaustivos |
-| PH-11/12: identidade/idempotência de relatório H | Não implementado; apenas relatórios P têm identidade |
+| PH-11/12: identidade/idempotência de relatório H | Parcialmente modelado: identidade global, retry idêntico idempotente, identidade reutilizada com payload divergente rejeitada; faltam interleavings concorrentes e replay completo do ledger |
 | PH-13: P regressivo | Rejeitado como violação de invariante |
 | PH-14: grant com H inválido | Bloqueado |
 | PH-15: avanço independente provado pelo perfil | Apenas ilustrado por participante fora do contrato; prova de independência ausente |
