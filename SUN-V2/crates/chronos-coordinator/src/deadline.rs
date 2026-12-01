@@ -490,7 +490,13 @@ impl DeadlineBook {
         }
         if self.records.iter().any(|record| {
             record.registration.deadline.at == at
-                && matches!(record.status, DeadlineStatus::Claimed | DeadlineStatus::Dispatched | DeadlineStatus::Completed | DeadlineStatus::Failed)
+                && matches!(
+                    record.status,
+                    DeadlineStatus::Claimed
+                        | DeadlineStatus::Dispatched
+                        | DeadlineStatus::Completed
+                        | DeadlineStatus::Failed
+                )
         }) {
             return Err(DeadlineError::InvalidTransition);
         }
@@ -685,7 +691,9 @@ fn validate_snapshot(snapshot: &DeadlineSnapshot) -> Result<(), DeadlineError> {
                 }
             }
         }
-        if active_count > 1 || identity.generation != highest_generation && record.status.is_active() {
+        if active_count > 1
+            || (identity.generation != highest_generation && record.status.is_active())
+        {
             return Err(DeadlineError::InvalidSnapshot);
         }
         let matching = snapshot.cancellations.iter().filter(|cancellation| {
@@ -768,12 +776,18 @@ mod tests {
         let first = registration(1, 7, 1, 20);
         let id1 = first.deadline.identity;
         book.publish(first).unwrap();
-        assert_eq!(book.publish(registration(1, 7, 2, 30)), Err(DeadlineError::ActiveGenerationExists));
+        assert_eq!(
+            book.publish(registration(1, 7, 2, 30)),
+            Err(DeadlineError::ActiveGenerationExists)
+        );
         book.request_cancel(admitted(id1, 10, None)).unwrap();
         book.arbitrate_cancellations().unwrap();
         book.publish(registration(1, 7, 2, 30)).unwrap();
         assert_eq!(book.publish(registration(1, 7, 2, 40)), Err(DeadlineError::InvalidDescriptor));
-        assert_eq!(book.publish(registration(1, 7, 1, 40)), Err(DeadlineError::GenerationNotIncreasing));
+        assert_eq!(
+            book.publish(registration(1, 7, 1, 40)),
+            Err(DeadlineError::GenerationNotIncreasing)
+        );
     }
 
     #[test]
@@ -809,7 +823,10 @@ mod tests {
             Ok(CancellationResult::PendingArbitration)
         );
         assert_eq!(book.status(identity), Some(DeadlineStatus::CancelPending));
-        assert_eq!(book.claim_at(time(20), claim_permit(20)), Err(DeadlineError::PendingCancellation));
+        assert_eq!(
+            book.claim_at(time(20), claim_permit(20)),
+            Err(DeadlineError::PendingCancellation)
+        );
         assert_eq!(book.arbitrate_cancellations().unwrap(), vec![identity]);
         assert_eq!(book.status(identity), Some(DeadlineStatus::Cancelled));
         assert_eq!(book.claim_at(time(20), closed(20)), Err(DeadlineError::NoDeadlineAtInstant));
