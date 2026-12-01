@@ -1,0 +1,1398 @@
+#![forbid(unsafe_code)]
+
+//! Transaction lifecycle and exactly-once marker ledger for SUN V2 buses.
+//!
+//! This crate owns no clock, scheduler, address map, or device implementation.
+//! CHRONOS decides when a declared boundary is reached; the bus adapter records
+//! the transaction observation or commit at that boundary.
+
+pub const MAX_MARKERS: usize = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TransactionKey {
+    pub owner: u64,
+    pub id: u64,
+    pub generation: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BusOperation {
+    OpcodeFetch,
+    MemoryRead,
+    MemoryWrite,
+    IoRead,
+    IoWrite,
+    Refresh,
+    InterruptAcknowledge,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BusBoundary {
+    M1OpcodeT3,
+    MemoryReadT3,
+    MemoryWriteWrDeassert,
+    IoReadT3Inference,
+    InterruptSampleInstructionEnd,
+    DeviceSpecific(u16),
+    Unresolved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvidenceClass {
+    Fact,
+    Inference,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SamplePlan {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub evidence: EvidenceClass,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommitPlan {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub evidence: EvidenceClass,
+}
+
+fn boundary_evidence_valid(boundary: BusBoundary, evidence: EvidenceClass) -> bool {
+    match boundary {
+        BusBoundary::M1OpcodeT3
+        | BusBoundary::MemoryWriteWrDeassert
+        | BusBoundary::InterruptSampleInstructionEnd => evidence == EvidenceClass::Fact,
+        BusBoundary::MemoryReadT3 | BusBoundary::IoReadT3Inference => {
+            evidence == EvidenceClass::Inference
+        }
+        BusBoundary::DeviceSpecific(_) => evidence != EvidenceClass::Unknown,
+        BusBoundary::Unresolved => false,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransactionDescriptor {
+    key: TransactionKey,
+    operation: BusOperation,
+    address: u16,
+    write_data: Option<u8>,
+    sample_plans: [Option<SamplePlan>; MAX_MARKERS],
+    commit_plans: [Option<CommitPlan>; MAX_MARKERS],
+    sample_count: u8,
+    commit_count: u8,
+    cancellable_after_sample: bool,
+}
+
+impl TransactionDescriptor {
+    pub fn new(
+        key: TransactionKey,
+        operation: BusOperation,
+        address: u16,
+        write_data: Option<u8>,
+        sample_plans: &[SamplePlan],
+        commit_plans: &[CommitPlan],
+        cancellable_after_sample: bool,
+    ) -> Result<Self, TransactionError> {
+        if sample_plans.len() > MAX_MARKERS || commit_plans.len() > MAX_MARKERS {
+            return Err(TransactionError::TooManyMarkers);
+        }
+        let write_operation =
+            matches!(operation, BusOperation::MemoryWrite | BusOperation::IoWrite);
+        if write_operation != write_data.is_some() {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        match operation {
+            BusOperation::OpcodeFetch
+            | BusOperation::MemoryRead
+            | BusOperation::IoRead
+            | BusOperation::InterruptAcknowledge
+                if sample_plans.is_empty() =>
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            BusOperation::MemoryWrite | BusOperation::IoWrite if commit_plans.is_empty() => {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            _ => {}
+        }
+
+        let mut samples = [None; MAX_MARKERS];
+        for (index, plan) in sample_plans.iter().copied().enumerate() {
+            if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                || sample_plans[..index]
+                    .iter()
+                    .any(|previous| previous.marker_id == plan.marker_id)
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            samples[index] = Some(plan);
+        }
+
+        let mut commits = [None; MAX_MARKERS];
+        for (index, plan) in commit_plans.iter().copied().enumerate() {
+            if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                || commit_plans[..index]
+                    .iter()
+                    .any(|previous| previous.marker_id == plan.marker_id)
+            {
+                return Err(TransactionError::InvalidDescriptor);
+            }
+            commits[index] = Some(plan);
+        }
+
+        Ok(Self {
+            key,
+            operation,
+            address,
+            write_data,
+            sample_plans: samples,
+            commit_plans: commits,
+            sample_count: sample_plans.len() as u8,
+            commit_count: commit_plans.len() as u8,
+            cancellable_after_sample,
+        })
+    }
+
+    pub fn opcode_fetch(key: TransactionKey, address: u16) -> Result<Self, TransactionError> {
+        Self::new(
+            key,
+            BusOperation::OpcodeFetch,
+            address,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::M1OpcodeT3,
+                evidence: EvidenceClass::Fact,
+            }],
+            &[],
+            false,
+        )
+    }
+
+    pub fn memory_read(key: TransactionKey, address: u16) -> Result<Self, TransactionError> {
+        Self::new(
+            key,
+            BusOperation::MemoryRead,
+            address,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::MemoryReadT3,
+                evidence: EvidenceClass::Inference,
+            }],
+            &[],
+            false,
+        )
+    }
+
+    pub fn memory_write(
+        key: TransactionKey,
+        address: u16,
+        data: u8,
+    ) -> Result<Self, TransactionError> {
+        Self::new(
+            key,
+            BusOperation::MemoryWrite,
+            address,
+            Some(data),
+            &[],
+            &[CommitPlan {
+                marker_id: 0,
+                boundary: BusBoundary::MemoryWriteWrDeassert,
+                evidence: EvidenceClass::Fact,
+            }],
+            false,
+        )
+    }
+
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+
+    pub const fn operation(self) -> BusOperation {
+        self.operation
+    }
+
+    pub const fn address(self) -> u16 {
+        self.address
+    }
+
+    pub const fn write_data(self) -> Option<u8> {
+        self.write_data
+    }
+
+    pub const fn sample_count(self) -> u8 {
+        self.sample_count
+    }
+
+    pub const fn commit_count(self) -> u8 {
+        self.commit_count
+    }
+
+    fn sample_plan(&self, marker_id: u8) -> Option<(usize, SamplePlan)> {
+        self.sample_plans
+            .iter()
+            .enumerate()
+            .find_map(|(index, plan)| match plan {
+                Some(plan) if plan.marker_id == marker_id => Some((index, *plan)),
+                _ => None,
+            })
+    }
+
+    fn commit_plan(&self, marker_id: u8) -> Option<(usize, CommitPlan)> {
+        self.commit_plans
+            .iter()
+            .enumerate()
+            .find_map(|(index, plan)| match plan {
+                Some(plan) if plan.marker_id == marker_id => Some((index, *plan)),
+                _ => None,
+            })
+    }
+
+    fn plans_valid(&self) -> bool {
+        if self.sample_count as usize > MAX_MARKERS || self.commit_count as usize > MAX_MARKERS {
+            return false;
+        }
+        let write_operation = matches!(
+            self.operation,
+            BusOperation::MemoryWrite | BusOperation::IoWrite
+        );
+        if write_operation != self.write_data.is_some() {
+            return false;
+        }
+        for index in 0..MAX_MARKERS {
+            if index < self.sample_count as usize {
+                let Some(plan) = self.sample_plans[index] else {
+                    return false;
+                };
+                if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                    || self.sample_plans[..index]
+                        .iter()
+                        .flatten()
+                        .any(|previous| previous.marker_id == plan.marker_id)
+                {
+                    return false;
+                }
+            } else if self.sample_plans[index].is_some() {
+                return false;
+            }
+
+            if index < self.commit_count as usize {
+                let Some(plan) = self.commit_plans[index] else {
+                    return false;
+                };
+                if !boundary_evidence_valid(plan.boundary, plan.evidence)
+                    || self.commit_plans[..index]
+                        .iter()
+                        .flatten()
+                        .any(|previous| previous.marker_id == plan.marker_id)
+                {
+                    return false;
+                }
+            } else if self.commit_plans[index].is_some() {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionState {
+    Created,
+    InProgress,
+    Waiting,
+    Ready,
+    Completed,
+    Cancelled,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitSource {
+    External,
+    Fixture,
+    AutomaticTw,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitBoundary {
+    T2Falling,
+    TwFalling,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitSampleRecord {
+    pub sample_id: u32,
+    pub source: WaitSource,
+    pub boundary: WaitBoundary,
+    pub asserted: bool,
+}
+
+/// Immutable WAIT observation issued by the transaction ledger after validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitObservation {
+    key: TransactionKey,
+    sample_id: u32,
+    source: WaitSource,
+    boundary: WaitBoundary,
+    asserted: bool,
+}
+
+impl WaitObservation {
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+    pub const fn sample_id(self) -> u32 {
+        self.sample_id
+    }
+    pub const fn source(self) -> WaitSource {
+        self.source
+    }
+    pub const fn boundary(self) -> WaitBoundary {
+        self.boundary
+    }
+    pub const fn asserted(self) -> bool {
+        self.asserted
+    }
+}
+
+/// Immutable bus value issued after the declared sample marker is recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BusSample {
+    key: TransactionKey,
+    marker_id: u8,
+    boundary: BusBoundary,
+    value: u64,
+}
+
+impl BusSample {
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+    pub const fn marker_id(self) -> u8 {
+        self.marker_id
+    }
+    pub const fn boundary(self) -> BusBoundary {
+        self.boundary
+    }
+    pub const fn value(self) -> u64 {
+        self.value
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SampleRecord {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub value: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommitRecord {
+    pub marker_id: u8,
+    pub boundary: BusBoundary,
+    pub effect_id: u64,
+}
+
+/// Immutable proof that the ledger accepted a device effect at its declared edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommitReceipt {
+    key: TransactionKey,
+    marker_id: u8,
+    boundary: BusBoundary,
+    effect_id: u64,
+}
+
+impl CommitReceipt {
+    pub const fn key(self) -> TransactionKey {
+        self.key
+    }
+
+    pub const fn marker_id(self) -> u8 {
+        self.marker_id
+    }
+
+    pub const fn boundary(self) -> BusBoundary {
+        self.boundary
+    }
+
+    pub const fn effect_id(self) -> u64 {
+        self.effect_id
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct WaitState {
+    sample_count: u32,
+    last_sample: Option<WaitSampleRecord>,
+    asserted: bool,
+    automatic_tw_count: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BusTransactionSnapshot {
+    descriptor: TransactionDescriptor,
+    state: TransactionState,
+    wait: WaitState,
+    samples: [Option<SampleRecord>; MAX_MARKERS],
+    commits: [Option<CommitRecord>; MAX_MARKERS],
+    failure_code: Option<u16>,
+}
+
+impl BusTransactionSnapshot {
+    pub const fn key(&self) -> TransactionKey {
+        self.descriptor.key
+    }
+
+    pub const fn operation(&self) -> BusOperation {
+        self.descriptor.operation
+    }
+
+    pub const fn address(&self) -> u16 {
+        self.descriptor.address
+    }
+
+    pub const fn write_data(&self) -> Option<u8> {
+        self.descriptor.write_data
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingBusTransaction {
+    descriptor: TransactionDescriptor,
+    state: TransactionState,
+    wait: WaitState,
+    samples: [Option<SampleRecord>; MAX_MARKERS],
+    commits: [Option<CommitRecord>; MAX_MARKERS],
+    failure_code: Option<u16>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionError {
+    InvalidDescriptor,
+    TooManyMarkers,
+    StaleTransaction,
+    InvalidState,
+    Blocked,
+    UnknownSampleMarker,
+    UnknownCommitMarker,
+    WrongBoundary,
+    ConflictingSample,
+    ConflictingCommit,
+    InvalidWaitSource,
+    InvalidWaitBoundary,
+    ConflictingWaitSample,
+    StaleWaitSample,
+    OutOfOrderWaitSample,
+    WaitCounterOverflow,
+    AutomaticTwOverflow,
+    IncompleteTransaction,
+    LateInput,
+    SnapshotIncompatible,
+}
+
+#[derive(Debug)]
+pub enum CommitError<E> {
+    Transaction(TransactionError),
+    Effect(E),
+}
+
+impl PendingBusTransaction {
+    pub fn new(descriptor: TransactionDescriptor) -> Result<Self, TransactionError> {
+        if !descriptor.plans_valid() {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        Ok(Self {
+            descriptor,
+            state: TransactionState::Created,
+            wait: WaitState::default(),
+            samples: [None; MAX_MARKERS],
+            commits: [None; MAX_MARKERS],
+            failure_code: None,
+        })
+    }
+
+    pub const fn descriptor(&self) -> &TransactionDescriptor {
+        &self.descriptor
+    }
+
+    pub const fn state(&self) -> TransactionState {
+        self.state
+    }
+
+    pub const fn wait_sample_count(&self) -> u32 {
+        self.wait.sample_count
+    }
+
+    pub const fn automatic_tw_count(&self) -> u8 {
+        self.wait.automatic_tw_count
+    }
+
+    pub const fn wait_asserted(&self) -> bool {
+        self.wait.asserted
+    }
+
+    pub const fn last_wait_source(&self) -> Option<WaitSource> {
+        match self.wait.last_sample {
+            Some(sample) => Some(sample.source),
+            None => None,
+        }
+    }
+
+    pub fn sampled_value(&self, marker_id: u8) -> Option<u64> {
+        self.descriptor
+            .sample_plan(marker_id)
+            .and_then(|(index, _)| self.samples[index].map(|record| record.value))
+    }
+
+    pub fn is_committed(&self, marker_id: u8) -> bool {
+        self.descriptor
+            .commit_plan(marker_id)
+            .is_some_and(|(index, _)| self.commits[index].is_some())
+    }
+
+    pub fn begin(&mut self) -> Result<(), TransactionError> {
+        match self.state {
+            TransactionState::Created => {
+                self.state = TransactionState::InProgress;
+                self.refresh_state();
+                Ok(())
+            }
+            TransactionState::InProgress
+            | TransactionState::Waiting
+            | TransactionState::Ready
+            | TransactionState::Completed => Ok(()),
+            TransactionState::Cancelled | TransactionState::Failed => {
+                Err(TransactionError::InvalidState)
+            }
+        }
+    }
+
+    pub fn record_wait_sample(
+        &mut self,
+        key: TransactionKey,
+        sample_id: u32,
+        source: WaitSource,
+        boundary: WaitBoundary,
+        asserted: bool,
+    ) -> Result<WaitObservation, TransactionError> {
+        self.validate_key(key)?;
+        if source == WaitSource::AutomaticTw {
+            return Err(TransactionError::InvalidWaitSource);
+        }
+
+        if let Some(previous) = self.wait.last_sample {
+            if sample_id == previous.sample_id {
+                if previous.source == source
+                    && previous.boundary == boundary
+                    && previous.asserted == asserted
+                {
+                    return Ok(WaitObservation {
+                        key,
+                        sample_id,
+                        source,
+                        boundary,
+                        asserted,
+                    });
+                }
+                return Err(TransactionError::ConflictingWaitSample);
+            }
+            if sample_id < previous.sample_id {
+                return Err(TransactionError::StaleWaitSample);
+            }
+            if previous.source != source {
+                return Err(TransactionError::InvalidWaitSource);
+            }
+            let expected = previous
+                .sample_id
+                .checked_add(1)
+                .ok_or(TransactionError::WaitCounterOverflow)?;
+            if sample_id != expected {
+                return Err(TransactionError::OutOfOrderWaitSample);
+            }
+            if !previous.asserted || boundary != WaitBoundary::TwFalling {
+                return Err(TransactionError::InvalidWaitBoundary);
+            }
+        } else if sample_id != 0 || boundary != WaitBoundary::T2Falling {
+            return Err(TransactionError::InvalidWaitBoundary);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+
+        self.wait.sample_count = self
+            .wait
+            .sample_count
+            .checked_add(1)
+            .ok_or(TransactionError::WaitCounterOverflow)?;
+        self.wait.last_sample = Some(WaitSampleRecord {
+            sample_id,
+            source,
+            boundary,
+            asserted,
+        });
+        self.wait.asserted = asserted;
+        self.refresh_state();
+        Ok(WaitObservation {
+            key,
+            sample_id,
+            source,
+            boundary,
+            asserted,
+        })
+    }
+
+    /// Record a CPU-generated automatic TW. This is not an external WAIT sample.
+    pub fn record_automatic_tw(
+        &mut self,
+        key: TransactionKey,
+        tw_index: u8,
+    ) -> Result<(), TransactionError> {
+        self.validate_key(key)?;
+        if tw_index < self.wait.automatic_tw_count {
+            return if tw_index + 1 == self.wait.automatic_tw_count {
+                Ok(())
+            } else {
+                Err(TransactionError::StaleWaitSample)
+            };
+        }
+        if tw_index != self.wait.automatic_tw_count {
+            return Err(TransactionError::OutOfOrderWaitSample);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+        self.wait.automatic_tw_count = self
+            .wait
+            .automatic_tw_count
+            .checked_add(1)
+            .ok_or(TransactionError::AutomaticTwOverflow)?;
+        Ok(())
+    }
+
+    pub fn sample(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        value: u64,
+    ) -> Result<BusSample, TransactionError> {
+        self.validate_key(key)?;
+        let (index, plan) = self
+            .descriptor
+            .sample_plan(marker_id)
+            .ok_or(TransactionError::UnknownSampleMarker)?;
+        if plan.boundary != boundary {
+            return Err(TransactionError::WrongBoundary);
+        }
+        if let Some(previous) = self.samples[index] {
+            if previous.boundary == boundary && previous.value == value {
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
+            }
+            return Err(TransactionError::ConflictingSample);
+        }
+        if self.wait.asserted {
+            return Err(TransactionError::Blocked);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+
+        self.samples[index] = Some(SampleRecord {
+            marker_id,
+            boundary,
+            value,
+        });
+        self.refresh_state();
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
+    }
+
+    /// Apply a device effect and record its commit in the same caller-owned
+    /// atomic section. The closure must itself be atomic: on Err it must not
+    /// leave a partial device mutation.
+    pub fn commit_with<E, F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        F: FnOnce() -> Result<(), E>,
+    {
+        self.validate_key(key).map_err(CommitError::Transaction)?;
+        let (index, plan) =
+            self.descriptor
+                .commit_plan(marker_id)
+                .ok_or(CommitError::Transaction(
+                    TransactionError::UnknownCommitMarker,
+                ))?;
+        if plan.boundary != boundary {
+            return Err(CommitError::Transaction(TransactionError::WrongBoundary));
+        }
+        if let Some(previous) = self.commits[index] {
+            if previous.boundary == boundary && previous.effect_id == effect_id {
+                return Ok(CommitReceipt {
+                    key,
+                    marker_id,
+                    boundary,
+                    effect_id,
+                });
+            }
+            return Err(CommitError::Transaction(
+                TransactionError::ConflictingCommit,
+            ));
+        }
+        if self.wait.asserted {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(CommitError::Transaction(TransactionError::InvalidState));
+        }
+
+        apply().map_err(CommitError::Effect)?;
+        self.commits[index] = Some(CommitRecord {
+            marker_id,
+            boundary,
+            effect_id,
+        });
+        self.refresh_state();
+        Ok(CommitReceipt {
+            key,
+            marker_id,
+            boundary,
+            effect_id,
+        })
+    }
+
+    pub fn complete(&mut self) -> Result<(), TransactionError> {
+        match self.state {
+            TransactionState::Completed => Ok(()),
+            TransactionState::Ready => {
+                self.state = TransactionState::Completed;
+                Ok(())
+            }
+            TransactionState::Waiting => Err(TransactionError::Blocked),
+            _ => Err(TransactionError::IncompleteTransaction),
+        }
+    }
+
+    pub fn cancel(&mut self) -> Result<(), TransactionError> {
+        match self.state {
+            TransactionState::Cancelled => return Ok(()),
+            TransactionState::Completed | TransactionState::Failed => {
+                return Err(TransactionError::InvalidState);
+            }
+            _ => {}
+        }
+        if self.commits.iter().any(Option::is_some)
+            || (!self.descriptor.cancellable_after_sample
+                && self.samples.iter().any(Option::is_some))
+        {
+            return Err(TransactionError::LateInput);
+        }
+        self.state = TransactionState::Cancelled;
+        Ok(())
+    }
+
+    pub fn fail(&mut self, failure_code: u16) -> Result<(), TransactionError> {
+        if self.state == TransactionState::Failed {
+            return if self.failure_code == Some(failure_code) {
+                Ok(())
+            } else {
+                Err(TransactionError::InvalidState)
+            };
+        }
+        if matches!(
+            self.state,
+            TransactionState::Completed | TransactionState::Cancelled
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+        self.failure_code = Some(failure_code);
+        self.state = TransactionState::Failed;
+        Ok(())
+    }
+
+    pub const fn failure_code(&self) -> Option<u16> {
+        self.failure_code
+    }
+
+    pub const fn snapshot(&self) -> BusTransactionSnapshot {
+        BusTransactionSnapshot {
+            descriptor: self.descriptor,
+            state: self.state,
+            wait: self.wait,
+            samples: self.samples,
+            commits: self.commits,
+            failure_code: self.failure_code,
+        }
+    }
+
+    pub fn restore(snapshot: BusTransactionSnapshot) -> Result<Self, TransactionError> {
+        if !snapshot_is_valid(&snapshot) {
+            return Err(TransactionError::SnapshotIncompatible);
+        }
+        Ok(Self {
+            descriptor: snapshot.descriptor,
+            state: snapshot.state,
+            wait: snapshot.wait,
+            samples: snapshot.samples,
+            commits: snapshot.commits,
+            failure_code: snapshot.failure_code,
+        })
+    }
+
+    fn validate_key(&self, key: TransactionKey) -> Result<(), TransactionError> {
+        if key == self.descriptor.key {
+            Ok(())
+        } else {
+            Err(TransactionError::StaleTransaction)
+        }
+    }
+
+    fn refresh_state(&mut self) {
+        if matches!(
+            self.state,
+            TransactionState::Completed | TransactionState::Cancelled | TransactionState::Failed
+        ) {
+            return;
+        }
+        if self.wait.asserted {
+            self.state = TransactionState::Waiting;
+        } else if self.all_markers_complete() {
+            self.state = TransactionState::Ready;
+        } else {
+            self.state = TransactionState::InProgress;
+        }
+    }
+
+    fn all_markers_complete(&self) -> bool {
+        self.samples
+            .iter()
+            .filter(|record| record.is_some())
+            .count()
+            == self.descriptor.sample_count as usize
+            && self
+                .commits
+                .iter()
+                .filter(|record| record.is_some())
+                .count()
+                == self.descriptor.commit_count as usize
+    }
+}
+
+fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
+    if !snapshot.descriptor.plans_valid() {
+        return false;
+    }
+
+    if snapshot.wait.sample_count == 0 {
+        if snapshot.wait.last_sample.is_some() || snapshot.wait.asserted {
+            return false;
+        }
+    } else {
+        let Some(last) = snapshot.wait.last_sample else {
+            return false;
+        };
+        if last.sample_id.checked_add(1) != Some(snapshot.wait.sample_count)
+            || last.asserted != snapshot.wait.asserted
+            || last.source == WaitSource::AutomaticTw
+            || (last.sample_id == 0 && last.boundary != WaitBoundary::T2Falling)
+            || (last.sample_id > 0 && last.boundary != WaitBoundary::TwFalling)
+        {
+            return false;
+        }
+    }
+
+    for index in 0..MAX_MARKERS {
+        match (
+            snapshot.descriptor.sample_plans[index],
+            snapshot.samples[index],
+        ) {
+            (Some(plan), Some(record))
+                if plan.marker_id == record.marker_id && plan.boundary == record.boundary => {}
+            (Some(_), None) | (None, None) => {}
+            _ => return false,
+        }
+        match (
+            snapshot.descriptor.commit_plans[index],
+            snapshot.commits[index],
+        ) {
+            (Some(plan), Some(record))
+                if plan.marker_id == record.marker_id && plan.boundary == record.boundary => {}
+            (Some(_), None) | (None, None) => {}
+            _ => return false,
+        }
+    }
+
+    let samples_complete = snapshot
+        .samples
+        .iter()
+        .filter(|record| record.is_some())
+        .count()
+        == snapshot.descriptor.sample_count as usize;
+    let commits_complete = snapshot
+        .commits
+        .iter()
+        .filter(|record| record.is_some())
+        .count()
+        == snapshot.descriptor.commit_count as usize;
+    let all_complete = samples_complete && commits_complete;
+
+    match snapshot.state {
+        TransactionState::Created => {
+            snapshot.wait.sample_count == 0
+                && snapshot.wait.automatic_tw_count == 0
+                && !snapshot.wait.asserted
+                && !snapshot.samples.iter().any(Option::is_some)
+                && !snapshot.commits.iter().any(Option::is_some)
+                && snapshot.failure_code.is_none()
+        }
+        TransactionState::InProgress => {
+            !snapshot.wait.asserted && !all_complete && snapshot.failure_code.is_none()
+        }
+        TransactionState::Waiting => snapshot.wait.asserted && snapshot.failure_code.is_none(),
+        TransactionState::Ready => {
+            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
+        }
+        TransactionState::Completed => {
+            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
+        }
+        TransactionState::Cancelled => {
+            !snapshot.commits.iter().any(Option::is_some)
+                && (snapshot.descriptor.cancellable_after_sample
+                    || !snapshot.samples.iter().any(Option::is_some))
+                && snapshot.failure_code.is_none()
+        }
+        TransactionState::Failed => snapshot.failure_code.is_some(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        BusBoundary, BusOperation, CommitError, CommitPlan, EvidenceClass, PendingBusTransaction,
+        SamplePlan, TransactionDescriptor, TransactionError, TransactionKey, TransactionState,
+        WaitBoundary, WaitSource,
+    };
+    use std::cell::Cell;
+
+    fn key(generation: u64) -> TransactionKey {
+        TransactionKey {
+            owner: 7,
+            id: 42,
+            generation,
+        }
+    }
+
+    #[test]
+    fn read_sample_is_exactly_once_and_keyed_by_generation() {
+        let transaction_key = key(3);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xC000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+
+        assert_eq!(
+            transaction.sample(key(4), 0, BusBoundary::MemoryReadT3, 0x5A),
+            Err(TransactionError::StaleTransaction)
+        );
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::M1OpcodeT3, 0x5A),
+            Err(TransactionError::WrongBoundary)
+        );
+        assert_eq!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
+        );
+        assert_eq!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
+        );
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0xA5),
+            Err(TransactionError::ConflictingSample)
+        );
+        assert_eq!(transaction.sampled_value(0), Some(0x5A));
+        assert_eq!(transaction.state(), TransactionState::Ready);
+        transaction.complete().unwrap();
+        assert_eq!(transaction.state(), TransactionState::Completed);
+        assert_eq!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
+        );
+    }
+
+    #[test]
+    fn memory_write_commit_applies_effect_once() {
+        let transaction_key = key(1);
+        let descriptor =
+            TransactionDescriptor::memory_write(transaction_key, 0xC100, 0x77).unwrap();
+        assert_eq!(descriptor.operation(), BusOperation::MemoryWrite);
+        assert_eq!(descriptor.write_data(), Some(0x77));
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let effects = Cell::new(0_u8);
+
+        let first_receipt = transaction
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        let retry_receipt = transaction
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(first_receipt, retry_receipt);
+        assert_eq!(first_receipt.key(), transaction_key);
+        assert_eq!(first_receipt.marker_id(), 0);
+        assert_eq!(first_receipt.boundary(), BusBoundary::MemoryWriteWrDeassert);
+        assert_eq!(first_receipt.effect_id(), 900);
+
+        assert_eq!(effects.get(), 1);
+        assert!(transaction.is_committed(0));
+        assert_eq!(transaction.state(), TransactionState::Ready);
+        transaction.complete().unwrap();
+        transaction
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                900,
+                || {
+                    effects.set(effects.get() + 1);
+                    Ok::<(), ()>(())
+                },
+            )
+            .unwrap();
+        assert_eq!(effects.get(), 1);
+    }
+
+    #[test]
+    fn failed_effect_does_not_record_commit_and_can_be_retried_explicitly() {
+        let transaction_key = key(2);
+        let descriptor =
+            TransactionDescriptor::memory_write(transaction_key, 0xC200, 0x33).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+
+        let failed = transaction.commit_with(
+            transaction_key,
+            0,
+            BusBoundary::MemoryWriteWrDeassert,
+            901,
+            || Err("device refused"),
+        );
+        assert!(matches!(failed, Err(CommitError::Effect("device refused"))));
+        assert!(!transaction.is_committed(0));
+        assert_eq!(transaction.state(), TransactionState::InProgress);
+
+        transaction
+            .commit_with(
+                transaction_key,
+                0,
+                BusBoundary::MemoryWriteWrDeassert,
+                901,
+                || Ok::<(), ()>(()),
+            )
+            .unwrap();
+        assert!(transaction.is_committed(0));
+    }
+
+    #[test]
+    fn external_fixture_wait_and_automatic_tw_remain_distinct() {
+        let transaction_key = key(1);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0x8000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::External,
+                WaitBoundary::T2Falling,
+                true,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x11),
+            Err(TransactionError::Blocked)
+        );
+
+        assert_eq!(
+            transaction.record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::InProgress);
+        assert_eq!(transaction.wait_sample_count(), 2);
+        assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
+
+        let fixture_key = key(2);
+        let fixture_descriptor = TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
+        let mut fixture_transaction = PendingBusTransaction::new(fixture_descriptor).unwrap();
+        fixture_transaction.begin().unwrap();
+        fixture_transaction
+            .record_wait_sample(
+                fixture_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(
+            fixture_transaction.last_wait_source(),
+            Some(WaitSource::Fixture)
+        );
+
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        assert_eq!(transaction.automatic_tw_count(), 1);
+        assert_eq!(
+            transaction.record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::AutomaticTw,
+                WaitBoundary::TwFalling,
+                false
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
+    }
+
+    #[test]
+    fn wait_snapshot_restores_pending_transaction_without_resampling() {
+        let transaction_key = key(5);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0x9000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::External,
+                WaitBoundary::T2Falling,
+                true,
+            )
+            .unwrap();
+
+        let restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        assert_eq!(restored.state(), TransactionState::Waiting);
+        assert_eq!(restored.wait_sample_count(), 1);
+
+        let mut restored = restored;
+        restored
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        restored
+            .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0xC3)
+            .unwrap();
+        restored.complete().unwrap();
+        assert_eq!(restored.state(), TransactionState::Completed);
+    }
+
+    #[test]
+    fn cancellation_after_irreversible_sample_is_rejected() {
+        let transaction_key = key(1);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0xA000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x19)
+            .unwrap();
+        assert_eq!(transaction.cancel(), Err(TransactionError::LateInput));
+    }
+
+    #[test]
+    fn descriptor_rejects_unresolved_boundaries_and_duplicate_markers() {
+        let unresolved = TransactionDescriptor::new(
+            key(1),
+            BusOperation::MemoryRead,
+            0x8000,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::Unresolved,
+                evidence: EvidenceClass::Unknown,
+            }],
+            &[],
+            false,
+        );
+        assert_eq!(unresolved, Err(TransactionError::InvalidDescriptor));
+
+        let duplicate = TransactionDescriptor::new(
+            key(1),
+            BusOperation::MemoryRead,
+            0x8000,
+            None,
+            &[
+                SamplePlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::MemoryReadT3,
+                    evidence: EvidenceClass::Inference,
+                },
+                SamplePlan {
+                    marker_id: 0,
+                    boundary: BusBoundary::DeviceSpecific(1),
+                    evidence: EvidenceClass::Fact,
+                },
+            ],
+            &[],
+            false,
+        );
+        assert_eq!(duplicate, Err(TransactionError::InvalidDescriptor));
+    }
+
+    #[test]
+    fn snapshot_rejects_control_state_that_disagrees_with_markers() {
+        let transaction_key = key(1);
+        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0x8000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        let mut snapshot = transaction.snapshot();
+        snapshot.state = TransactionState::Ready;
+        assert_eq!(
+            PendingBusTransaction::restore(snapshot),
+            Err(TransactionError::SnapshotIncompatible)
+        );
+    }
+
+    #[test]
+    fn interrupt_acknowledge_requires_an_evidence_backed_vector_sample_boundary() {
+        let unresolved = TransactionDescriptor::new(
+            key(1),
+            BusOperation::InterruptAcknowledge,
+            0xFFFF,
+            None,
+            &[],
+            &[],
+            false,
+        );
+        assert_eq!(unresolved, Err(TransactionError::InvalidDescriptor));
+
+        let evidenced = TransactionDescriptor::new(
+            key(1),
+            BusOperation::InterruptAcknowledge,
+            0xFFFF,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::DeviceSpecific(17),
+                evidence: EvidenceClass::Fact,
+            }],
+            &[],
+            false,
+        );
+        assert!(evidenced.is_ok());
+    }
+
+    #[test]
+    fn failure_state_is_preserved_and_same_failure_is_idempotent() {
+        let descriptor = TransactionDescriptor::memory_read(key(1), 0x8000).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction.fail(0x21).unwrap();
+        transaction.fail(0x21).unwrap();
+        assert_eq!(transaction.failure_code(), Some(0x21));
+        assert_eq!(transaction.state(), TransactionState::Failed);
+        assert_eq!(transaction.fail(0x22), Err(TransactionError::InvalidState));
+        let restored = PendingBusTransaction::restore(transaction.snapshot()).unwrap();
+        assert_eq!(restored.failure_code(), Some(0x21));
+    }
+
+    #[test]
+    fn commit_plan_is_not_confused_with_sample_plan() {
+        let transaction_key = key(1);
+        let descriptor = TransactionDescriptor::new(
+            transaction_key,
+            BusOperation::MemoryWrite,
+            0xC000,
+            Some(0x42),
+            &[],
+            &[CommitPlan {
+                marker_id: 3,
+                boundary: BusBoundary::MemoryWriteWrDeassert,
+                evidence: EvidenceClass::Fact,
+            }],
+            false,
+        )
+        .unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        assert_eq!(
+            transaction.sample(transaction_key, 3, BusBoundary::MemoryWriteWrDeassert, 0),
+            Err(TransactionError::UnknownSampleMarker)
+        );
+    }
+}

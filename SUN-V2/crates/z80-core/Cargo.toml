@@ -1,0 +1,13 @@
+[package]
+name = "sun-z80-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+sun-bus-core = { path = "../bus-core" }
+
+[lib]
+name = "sun_z80_core"
+path = "src/lib.rs"

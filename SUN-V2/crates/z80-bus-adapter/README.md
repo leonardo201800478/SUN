@@ -1,0 +1,23 @@
+# SUN V2 — Z80 bus transaction adapter
+
+Primeira camada de integração entre as intenções do `sun-z80-core` e o ledger de `sun-bus-core`.
+
+## Responsabilidade
+
+- Admite ações M1, leitura de memória e escrita de memória.
+- Cria e mantém um único `PendingBusTransaction` por M-cycle; T-states repetidos reutilizam a mesma chave. O refresh T4 do M1 permanece sob a identidade do fetch, embora o endereço de refresh mude.
+- Emite `WaitObservation`, `BusSample` e `CommitReceipt` por meio do ledger.
+- Mantém WAIT externo/fixture separado de TW automático.
+- Suporta complete/cancel e snapshot/restore do ledger pendente.
+
+## Fora do escopo
+
+Este crate não é o barramento SMS completo. Não implementa mapa/decode de memória, cartridge, RAM, I/O, dispositivos, clock, agenda, scheduler ou avanço CHRONOS. O chamador fornece o efeito do dispositivo em `commit_write`; a closure precisa ser atômica em caso de erro. O chamador também deve compor o snapshot do adapter com o snapshot da CPU e restaurar ambos no mesmo corte.
+
+A camada não decide quando o CHRONOS concede tempo. Ela apenas preserva a identidade e os marcos causais de cada transação.
+
+## Integração
+
+O chamador obtém `Z80Action` via `Z80::next_action`, chama `admit_action` para obter a chave, registra WAIT/sample/commit nos pontos declarados e entrega os tokens ao Z80 por `Z80TStateInput`. Depois que a CPU consome o resultado e avança, o chamador chama `complete` para encerrar o ledger anterior.
+
+Esta é uma camada transacional candidata, não uma alegação de compatibilidade SMS ou de integração completa CHRONOS.

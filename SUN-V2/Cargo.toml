@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["crates/chronos-time", "crates/z80-core", "crates/bus-core", "crates/z80-bus-adapter"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false

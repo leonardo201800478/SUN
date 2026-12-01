@@ -26,7 +26,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current candidate contains **256 deterministic tests** across 13 modules. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The current candidate contains **258 deterministic tests** across 14 modules, including two bridge-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -43,11 +43,12 @@ The current candidate contains **256 deterministic tests** across 13 modules. Th
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
 | `test_atomicity.py` | 10 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
-| **Total** | **256** | **R2-T01–T15 candidate validated by CI #10790 on reviewed code HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`; 256/256 Linux and Windows. Latest documentation-only updates are awaiting their own CI.** |
+| `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
+| **Total** | **258** | Previous 256-test R2 baseline validated by CI #10790 on reviewed code HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`; the expanded 258-test candidate (including both bridge-fixture tests) passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`, Linux and Windows. |
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
-**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The strengthened 256-test candidate is awaiting its own CI; do not reuse the prior PASS for the new SHA. This does **not** constitute formal R2 gate approval: independent external review and explicit owner approval remain pending. R3–R5 remain blocked; PR #1283 remains Draft and unmerged.
+**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The expanded 258-test suite passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. This validates the implemented oracle cases and bridge fixture only; it does not alter R2 gate status. This does **not** constitute formal R2 gate approval: independent external review and explicit owner approval remain pending. R3–R5 remain blocked; PR #1283 remains Draft and unmerged.
 
 **Earlier executed candidate:** 24 tests PASS in CI #10619 on Git SHA `a0c0782ff4d8e9886144b20bde36e42bcc6f1eff`, with oracle SHA-256 `160489b753575f0e7fcb12892eb58f7199a1dc5828c5bb4f13c266f557ba001a`, Python 3.14.4, Linux x86_64. This is historical evidence for that exact candidate only.
 
@@ -84,3 +85,10 @@ The runner sets `sys.dont_write_bytecode` before test discovery. CI invokes it t
 ## Current independent review and documentary closeout (2026-11-25)
 
 The owner’s independent review was posted on PR #1283 at 2026-11-25 18:55 UTC against exact HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`. It reported no functional blocking finding and identified two P2 documentation issues: the stale R2 status header and stale closeout SHA/artifact attribution. The status header was corrected in commit `413a81d3bb6ec162e133a2ec78e9d78f05d0785b`; the closeout review/history and current evidence attribution were updated in subsequent commits. CI #10790 passed the exact reviewed code HEAD on Linux and Windows (256/256 each, mutation PASS, clean worktrees): https://github.com/leonardo201800478/SUN/actions/runs/45612059123. The README edit and later closeout edits are documentation-only follow-ups; their current branch HEAD still requires CI validation before merging. R2 owner approval is recorded in the conversation; do not begin production CHRONOS/V2 work before R5. R3, once the final documentation CI passes and PR #1283 merges, is limited to disposable prototypes and comparative benchmarks.
+
+
+## Rust candidate bridge vectors
+
+`clock_domain_vectors.py` generates `clock_domain_vectors.csv` from this independent oracle using `fractions.Fraction`. `test_candidate_clock_vectors.py` verifies that the committed fixture is exactly reproducible. The Rust `sun-chronos-time` integration test consumes the same CSV and checks candidate cycle counts, retained phase, future rational edge coordinates, and chunk invariance. The two tests remain separate: the Python oracle does not import production Rust code, and the Rust test does not reimplement the oracle formulas.
+
+The 96 vectors are candidate-comparison evidence, not a new R2 gate approval or proof of every supported profile/session bound.
