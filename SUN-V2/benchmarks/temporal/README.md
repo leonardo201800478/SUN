@@ -7,6 +7,9 @@ scheduler and it does not select a deadline data structure.
 
 - Exact clock-domain operations: advance, preview, future rational edge,
   snapshot/restore, and rational-instant comparison.
+- Nominal ratio candidates 1/1, 2/1, 3/1, 3/2, and the PAL service-reference
+  VDP/CPU ratio 10,640,684 / 3,546,893. The PAL ratio is a source-derived
+  candidate for arithmetic coverage, not a claim about every PAL board.
 - Three agenda candidates with identical owner/identity/generation semantics:
   sorted vector, binary heap with lazy stale-generation removal, and BTreeMap
   with an identity index.
