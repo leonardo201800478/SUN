@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current candidate contains **261 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The approved R2 semantic core contains **261 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. This branch adds 16 auxiliary Z80/CHRONOS boundary-handshake tests in a separate reference model: the combined runner discovers 277 tests across 17 test modules. The 16 auxiliary cases are integration-candidate evidence, not new normative R2 properties. All suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -54,7 +54,8 @@ The current candidate contains **261 deterministic tests** across 16 modules, in
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **261** | Historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`; current discovery includes the coordinator conformance case and two new boundary-fixture tests. |
+| `test_z80_bridge_boundary_model.py` | 16 | Auxiliary Z80/CHRONOS candidate model: safe horizon, pre-edge boundaries, endpoint ties, explicit resolution, no double-advance, stale grants and fractional-edge rejection; not a new R2 semantic property |
+| **Total discovered** | **277** | 261 approved R2 core cases + 16 auxiliary Z80 bridge-handshake cases. The 261-case R2 baseline passed CI #46579877617; the new auxiliary model awaits its own Windows CI run. |
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
