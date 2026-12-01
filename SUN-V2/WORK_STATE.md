@@ -506,7 +506,7 @@ Novo módulo `crates/chronos-coordinator/src/deadline.rs`, exportado pelo crate:
 - Estado `Failed` terminal preserva código de falha, sem alegar rollback ou recuperação de efeitos parciais.
 - Snapshot/restore com validação integral prévia, cancelamentos pendentes e capacidade explícita; `try_reserve` antes de mutações.
 
-**Testes adicionados no módulo:** 16 casos discriminantes para geração, substituição atômica, cancelamento, C=D/microstep, C>D, empates, stale dispatch, exactly-once, snapshot/restore, snapshot inválido e capacidade.
+**Testes adicionados no módulo:** 17 casos discriminantes para geração, substituição atômica, cancelamento, C=D/microstep, C>D, empates, stale dispatch, exactly-once, snapshot/restore, snapshot inválido e capacidade.
 
 ### Limites deliberados — ainda NÃO implementados
 
