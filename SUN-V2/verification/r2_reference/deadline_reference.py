@@ -839,6 +839,9 @@ def cancel_deadline(
     if at_common <= admission_frontier:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "C<=A(E) is retroactive")
+    if at_common > deadline.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C>D cannot suppress the deadline")
     if microstep_level is not None and microstep_level > book.max_microsteps:
         return DeadlineEvaluation(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
@@ -847,9 +850,6 @@ def cancel_deadline(
     if deadline.status is not DeadlineStatus.SCHEDULED:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "deadline is no longer cancellable")
-    if at_common > deadline.at_common:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C>D cannot suppress the deadline")
     phase_error = _phase_binding_error(
         state, relation_id=phase_relation_id, phase_order=phase_order,
         evidence_id=phase_evidence,
@@ -1129,12 +1129,6 @@ def replace_deadline(
     if cancel_at <= admission_frontier:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "replacement C<=A(E_replace) is retroactive")
-    if (
-        cancel_microstep_level is not None
-        and cancel_microstep_level > book.max_microsteps
-    ):
-        return DeadlineEvaluation(book, DeadlineCode.RESOURCE_EXHAUSTED,
-                                  "replacement cancellation microstep exceeds the finite book limit")
 
     predecessor = _find(book, identity, generation)
     if predecessor is None or predecessor.owner != owner:
@@ -1146,6 +1140,12 @@ def replace_deadline(
     if cancel_at > predecessor.at_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "replacement cancellation is after the logical claim")
+    if (
+        cancel_microstep_level is not None
+        and cancel_microstep_level > book.max_microsteps
+    ):
+        return DeadlineEvaluation(book, DeadlineCode.RESOURCE_EXHAUSTED,
+                                  "replacement cancellation microstep exceeds the finite book limit")
     cancel_phase_error = _phase_binding_error(
         state, relation_id=cancel_phase_relation_id,
         phase_order=cancel_phase_order, evidence_id=cancel_phase_evidence,
