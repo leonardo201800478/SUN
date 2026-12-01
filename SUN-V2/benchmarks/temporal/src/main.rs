@@ -4,8 +4,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use sun_chronos_bench::{
-    BTreeAgenda, BinaryHeapAgenda, SortedVecAgenda, WorkloadResult, run_workload,
-    standard_workloads,
+    BTreeAgenda, BTreeRationalAgenda, BinaryHeapAgenda, BinaryHeapRationalAgenda,
+    RationalAgenda, SortedVecAgenda, SortedVecRationalAgenda, WorkloadResult,
+    run_rational_workload, run_workload, standard_rational_workloads, standard_workloads,
 };
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 
@@ -743,6 +744,85 @@ fn benchmark_agenda_candidates() {
     }
 }
 
+
+fn benchmark_rational_agenda_candidates() {
+    let pal_ratio = ClockRatio::new(10_640_684, 3_546_893).unwrap();
+    let scenarios = [
+        ("ntsc_vdp_z80_3_1_phase_zero", ClockRatio::new(3, 1).unwrap(), 0),
+        ("ntsc_pixel_z80_3_2_phase_one", ClockRatio::new(3, 2).unwrap(), 1),
+        (
+            "pal_service_candidate_phase_max",
+            pal_ratio,
+            u128::from(pal_ratio.denominator() - 1),
+        ),
+    ];
+
+    for (scenario, ratio, phase) in scenarios {
+        for workload in standard_rational_workloads(ratio, phase) {
+            let sorted_reference =
+                run_rational_workload::<SortedVecRationalAgenda>(&workload);
+            let heap_reference =
+                run_rational_workload::<BinaryHeapRationalAgenda>(&workload);
+            let tree_reference = run_rational_workload::<BTreeRationalAgenda>(&workload);
+
+            assert_eq!(
+                sorted_reference.digest, heap_reference.digest,
+                "rational heap semantic mismatch in {scenario}/{}",
+                workload.name
+            );
+            assert_eq!(
+                sorted_reference.digest, tree_reference.digest,
+                "rational tree semantic mismatch in {scenario}/{}",
+                workload.name
+            );
+            assert_eq!(
+                sorted_reference.peak_pending, heap_reference.peak_pending,
+                "rational heap pending mismatch in {scenario}/{}",
+                workload.name
+            );
+            assert_eq!(
+                sorted_reference.peak_pending, tree_reference.peak_pending,
+                "rational tree pending mismatch in {scenario}/{}",
+                workload.name
+            );
+
+            let label = format!("{scenario}_{}", workload.name);
+            let sorted = measure(workload.operations.len() as u64, SAMPLES, || {
+                run_rational_workload::<SortedVecRationalAgenda>(&workload).into()
+            });
+            print_row(
+                "rational_agenda",
+                &label,
+                "sorted_vec_rational",
+                workload.operations.len() as u64,
+                &sorted,
+            );
+
+            let heap = measure(workload.operations.len() as u64, SAMPLES, || {
+                run_rational_workload::<BinaryHeapRationalAgenda>(&workload).into()
+            });
+            print_row(
+                "rational_agenda",
+                &label,
+                "binary_heap_lazy_generation_rational",
+                workload.operations.len() as u64,
+                &heap,
+            );
+
+            let tree = measure(workload.operations.len() as u64, SAMPLES, || {
+                run_rational_workload::<BTreeRationalAgenda>(&workload).into()
+            });
+            print_row(
+                "rational_agenda",
+                &label,
+                "btree_map_indexed_rational",
+                workload.operations.len() as u64,
+                &tree,
+            );
+        }
+    }
+}
+
 fn main() {
     println!(
         "# os={},arch={},warmup_runs={},samples={},time_operations_per_sample={}",
@@ -758,4 +838,5 @@ fn main() {
     benchmark_time_operations();
     benchmark_width_candidates();
     benchmark_agenda_candidates();
+    benchmark_rational_agenda_candidates();
 }
