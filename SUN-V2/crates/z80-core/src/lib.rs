@@ -650,8 +650,8 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
-        Z80Registers, Z80TStateInput,
+        M1Phase, MemoryReadPhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot, Z80Registers,
+        Z80TStateInput,
     };
     use sun_bus_core::{
         BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
