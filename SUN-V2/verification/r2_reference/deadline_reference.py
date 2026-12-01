@@ -847,16 +847,16 @@ def cancel_deadline(
     if deadline.status is not DeadlineStatus.SCHEDULED:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "deadline is no longer cancellable")
-    phase_error = _phase_binding_error(
-        state, relation_id=phase_relation_id, phase_order=phase_order,
-        evidence_id=phase_evidence,
-        phase_profile=state.profile if phase_relation_id is not None else None,
-        phase_profile_revision=state.profile_revision if phase_relation_id is not None else None,
-        scope="deadline_cancel_claim",
-    )
-    if phase_error is not None:
-        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
     if at_common == deadline.at_common:
+        phase_error = _phase_binding_error(
+            state, relation_id=phase_relation_id, phase_order=phase_order,
+            evidence_id=phase_evidence,
+            phase_profile=state.profile if phase_relation_id is not None else None,
+            phase_profile_revision=state.profile_revision if phase_relation_id is not None else None,
+            scope="deadline_cancel_claim",
+        )
+        if phase_error is not None:
+            return DeadlineEvaluation(book, phase_error[0], phase_error[1])
         same_instant_request = Cancellation(
             owner, identity, generation, Fraction(at_common),
             microstep_level, phase_order, phase_evidence, phase_relation_id,
@@ -1136,16 +1136,6 @@ def replace_deadline(
         return DeadlineEvaluation(book, DeadlineCode.RESOURCE_EXHAUSTED,
                                   "replacement cancellation microstep exceeds the finite book limit")
 
-    cancel_phase_error = _phase_binding_error(
-        state, relation_id=cancel_phase_relation_id,
-        phase_order=cancel_phase_order, evidence_id=cancel_phase_evidence,
-        phase_profile=state.profile if cancel_phase_relation_id is not None else None,
-        phase_profile_revision=state.profile_revision if cancel_phase_relation_id is not None else None,
-        scope="deadline_cancel_claim",
-    )
-    if cancel_phase_error is not None:
-        return DeadlineEvaluation(book, cancel_phase_error[0], cancel_phase_error[1])
-
     predecessor = _find(book, identity, generation)
     if predecessor is None or predecessor.owner != owner:
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
@@ -1157,6 +1147,15 @@ def replace_deadline(
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "replacement cancellation is after the logical claim")
     if cancel_at == predecessor.at_common:
+        cancel_phase_error = _phase_binding_error(
+            state, relation_id=cancel_phase_relation_id,
+            phase_order=cancel_phase_order, evidence_id=cancel_phase_evidence,
+            phase_profile=state.profile if cancel_phase_relation_id is not None else None,
+            phase_profile_revision=state.profile_revision if cancel_phase_relation_id is not None else None,
+            scope="deadline_cancel_claim",
+        )
+        if cancel_phase_error is not None:
+            return DeadlineEvaluation(book, cancel_phase_error[0], cancel_phase_error[1])
         request = Cancellation(
             owner, identity, generation, Fraction(cancel_at),
             cancel_microstep_level, cancel_phase_order, cancel_phase_evidence,
