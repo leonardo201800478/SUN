@@ -265,3 +265,26 @@ Validar a alteração do workflow no Windows x64, revisar dependências e gates 
 - R2 e R3 Windows ficaram `SKIPPED` por não haver alteração em seus paths de impacto; não contam como PASS.
 - A última revisão da política JIT (commit `42a81d0b608b6ccd3d6bad32061bfc7cce7dfd01`) apenas esclareceu que uma otimização simples de metadados pré-decodificados pode ser avaliada antes do JIT se o profiling identificar decode/dispatch como gargalo. Essa nota não introduz código nem altera o workflow; a validação documental final deve permanecer vinculada ao HEAD definitivo da PR.
 - A primeira execução #46589250513 falhou somente em `git diff --check` por whitespace no README/WORK_STATE/política; o whitespace foi removido e a execução subsequente passou.
+
+
+---
+
+## Retificação de continuidade — política Windows/JIT integrada (2026-12-01)
+
+A PR #1391 foi integrada à `main`.
+
+- **PR:** #1391 — https://github.com/leonardo201800478/SUN/pull/1391
+- **Merge SHA:** `db4dbf1dde7f91b377ed8ccd3c6db24ad23c5fed`
+- **HEAD da PR validado:** `a528bd2ffa7601a127f71a4a0108d286bbcfb8a0`
+- **CI final:** run #46589771667; merge ref validado `0382122c0b745e06f21f38e82c68b5f9e3aaea56`.
+- Windows x64 Rust workspace: **PASS** — fmt, Clippy, testes e build Release.
+- Windows PowerShell tooling: **PASS**.
+- Isolamento V1 no Windows x64: **PASS**.
+- Documentation patch hygiene: **PASS**.
+- GitHub Actions workflow validation: **PASS**.
+- Quality gate: **PASS**.
+- R2 e R3 Windows: **SKIPPED** por ausência de alterações nos respectivos paths; não contar como PASS.
+- Nenhum teste de runtime ou benchmark Linux foi executado nesta validação.
+- Nenhum código de runtime/JIT foi alterado. O JIT V2 permanece **DEFERRED** até profiling de uma máquina SMS representativa e avaliação da baseline interpretada.
+
+**Estado vigente:** política Windows x64-only para testes executáveis e política de adoção JIT estão publicadas na main. A próxima tarefa de runtime continua `TIME-REP-002`, seguida pela ampliação da integração Z80/CHRONOS. A avaliação de JIT só será retomada quando houver baseline suficiente para medir ganho líquido e acurácia.
