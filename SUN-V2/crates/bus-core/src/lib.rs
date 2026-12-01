@@ -979,8 +979,11 @@ mod tests {
             0x5A
         );
         assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A),
-            Ok(0x5A)
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
         );
         assert_eq!(
             transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0xA5),
@@ -991,8 +994,11 @@ mod tests {
         transaction.complete().unwrap();
         assert_eq!(transaction.state(), TransactionState::Completed);
         assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A),
-            Ok(0x5A)
+            transaction
+                .sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x5A)
+                .unwrap()
+                .value(),
+            0x5A
         );
     }
 
