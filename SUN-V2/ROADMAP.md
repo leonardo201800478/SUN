@@ -132,7 +132,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 5 — primeira fatia vertical mínima de produção (pós-R5)
 
-**Status em 01/12/2026:** a PR #1368 publicou a fatia técnica inicial CHRONOS/Z80 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`). Ela cobre fundação temporal, ledger de barramento, M1/NOP, LD A,n e LD (HL),A. Ainda não existe máquina SMS integrada: faltam coordenador CHRONOS, mapa/decode de memória/cartucho, snapshot composto, VDP SMS e PSG. F2 permanece NOT RUN/BLOCKED até essa integração e validação.
+**Status em 01/12/2026:** a PR #1368 publicou a fatia técnica inicial CHRONOS/Z80 (merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1`); a PR #1371 publicou a fundação `sun-chronos-coordinator` (main SHA `f523b8ece9ec3e94f5fcedbe5b935b77de5cd0b5`); a PR #1372 adicionou o cross-check independente de 12 vetores R2 (squash SHA `8d5546f3215376378f587d7be835b1f710e63e6c`). O coordenador ainda não orquestra participantes nem executa dispositivos. Esta fatia também endurece `validate_outcome`: um deadline, boundary externo ou limite causal pendente no endpoint impede `Reached(T)`, mesmo quando o limite selecionado é igual ao alvo. Ainda não existe máquina SMS integrada: faltam integração do coordenador com Z80/adapter, mapa/decode de memória/cartucho, snapshot composto, VDP SMS e PSG. F2 permanece NOT RUN/BLOCKED.
 
 A primeira fatia completa será pequena, mas conterá os quatro elementos conectados:
 
@@ -368,4 +368,4 @@ A primeira fatia do coordenador foi iniciada no crate independente `sun-chronos-
 
 **Limite desta fatia:** não há agenda física, dispatch, cancelamento/substituição, microsteps, coordenação efetiva de participantes, avanço da CPU, snapshot composto ou integração da máquina SMS. A escolha da agenda continua aberta e exige benchmark Rust direcionado. F2 permanece NOT RUN/BLOCKED.
 
-Próxima etapa: validar esta camada contra o modelo R2, depois integrar avanço temporal e transações Z80/barramento sob uma única coordenação; em paralelo, preparar o mapa/memória/cartucho SMS com escopo mínimo e snapshot composto validado.
+A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi validada pela PR #1372; ela não cobre lifecycle de deadlines, clock conversion, WAIT, IRQ/NMI, snapshots, replay ou performance. A validação de `Reached(T)` também precisa rejeitar qualquer obrigação pendente que empate o endpoint, sem confundir isso com o horizonte seguro inclusivo isolado. Após esta correção, a próxima fatia é integrar a concessão de avanço CHRONOS às transações retomáveis do Z80/adapter; em seguida, implementar mapa/memória/cartucho e snapshot composto. VDP SMS1 e PSG devem entrar na mesma primeira máquina vertical; F2 só poderá ser avaliado após todos os quatro elementos estarem conectados e testados.
