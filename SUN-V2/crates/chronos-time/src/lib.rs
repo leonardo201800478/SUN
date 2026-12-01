@@ -668,5 +668,4 @@ mod tests {
         let second = RationalInstant::new(whole, u64::MAX - 2, u64::MAX - 1);
         assert_eq!(first.cmp(&second), Ordering::Greater);
     }
-
 }
