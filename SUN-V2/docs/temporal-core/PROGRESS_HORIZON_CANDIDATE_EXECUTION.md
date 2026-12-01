@@ -1,8 +1,8 @@
 # CHRONOS — execução candidata de P_d / H_d / grants
 
-**Status:** CANDIDATO EXPERIMENTAL — NÃO NORMATIVO, NÃO APROVADO  
-**Branch:** `verification/chronos-progress-horizon-candidate-20261201`  
-**Base:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`  
+**Status:** CANDIDATO EXPERIMENTAL — NÃO NORMATIVO, NÃO APROVADO
+**Branch:** `verification/chronos-progress-horizon-candidate-20261201`
+**Base:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`
 **Desenho de origem:** PR #1410, arquivo `PARTICIPANT_PROGRESS_HORIZON_PROTOCOL_DESIGN.md`, blob `81348a764c39ae57c925a0575aa2a1d37210c400`.
 
 ## 1. Limite da atividade
