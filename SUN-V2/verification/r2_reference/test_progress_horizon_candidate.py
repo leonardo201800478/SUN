@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction as F
 
 from progress_horizon_candidate import (
-    Code, Contract, GrantStatus, Input, Participant, State, begin_grant,
+    Code, Contract, GrantStatus, HorizonReport, Input, Participant, State, begin_grant,
     commit_grant, complete_grant, issue_grant, admit_input, publish_horizon,
     report_progress, restore, snapshot,
 )
