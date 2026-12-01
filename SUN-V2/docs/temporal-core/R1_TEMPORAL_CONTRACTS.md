@@ -6,7 +6,7 @@
 
 **Gate:** R1 — especificação verificável
 
-**Status:** **EMENDA PROPOSTA v0.3.19** — a baseline normativa v0.3.18 foi aprovada explicitamente em 2026-11-24 e publicada em `main` pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; conteúdo aprovado SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`). Esta emenda esclarece o escopo da exceção de publicação de deadline e os conjuntos de participantes por classe de entrada; permanece proposta até revisão/aceitação formal da PR de emenda.
+**Status:** **EMENDA PROPOSTA v0.3.19** — a baseline normativa v0.3.18 foi aprovada explicitamente em 2026-11-24 e publicada em `main` pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; conteúdo aprovado SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`). Esta emenda esclarece a exceção de publicação, declara a classe estrita `deadline_replace` e formaliza relações de fase profile-owned com proveniência comparável; permanece proposta até revisão/aceitação formal.
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
@@ -684,7 +684,7 @@ Regras adicionais de proveniência:
 | R1-C03 | Chunk invariance | R2-T02 |
 | R1-C04 | Avanço limitado e horizonte seguro | R2-T01, R2-T04 |
 | R1-C05 | Sincronização antes de observação/efeito causal | R2-T05 |
-| R1-C06 | Propriedade, identidade, geração e cancelamento de deadlines | R2-T04, R2-T06, R2-T11, R2-T14 |
+| R1-C06 | Propriedade, identidade, geração, cancelamento e substituição atômica de deadlines | R2-T04, R2-T06, R2-T11, R2-T14 |
 | R1-C07 | Ordenação causal e tratamento de fase UNKNOWN | R2-T06, R2-T07 |
 | R1-C08 | Transação suspensível com amostragem/commit exactly-once | R2-T08, R2-T11, R2-T15 |
 | R1-C09 | TW automático, WAIT externo e fixture separados | R2-T09 |
@@ -792,7 +792,7 @@ Limites da revisão:
 
 ## 20. Próximos passos
 
-A v0.3.10 incorporou a fronteira de commit de INT acknowledge por perfil; a v0.3.11 alinhou R2-T10 à classe `UnsupportedSnapshot`. A v0.3.12 separou retry idêntico de aplicação duplicada de marco; a v0.3.13 fixou a resposta idempotente na regra geral, mas deixou §16.7(2)/(8) com alternativa de erro de duplicidade/definição local. A v0.3.14 alinhou os retries de transação e marco. A v0.3.15 esclarece a terminalidade de Falha: só recuperação explícita do proprietário reabre a transação; Cancelada permanece terminal e retry não recupera Falha. A v0.3.16 incorpora os quatro achados da auditoria: escopo de snapshot suportado, H_d inclusivo com obrigação explícita, cálculo integral de A(E) e arbitragem de cancelamento anterior ao fechamento de W. A v0.3.17 define `StoppedAt(T)` no endpoint com obrigação pendente. A v0.3.18 esclarece que esse resultado confirma a chegada à coordenada T, mas não a conclusão semântica do avanço nem a resolução da obrigação; `Reached(T)` é a única classe que confirma ambos. Esta atualização documental não constitui aprovação formal de R1.
+A v0.3.10 incorporou a fronteira de commit de INT acknowledge por perfil; a v0.3.11 alinhou R2-T10 à classe `UnsupportedSnapshot`. A v0.3.12 separou retry idêntico de aplicação duplicada de marco; a v0.3.13 fixou a resposta idempotente na regra geral, mas deixou §16.7(2)/(8) com alternativa de erro de duplicidade/definição local. A v0.3.14 alinhou os retries de transação e marco. A v0.3.15 esclarece a terminalidade de Falha: só recuperação explícita do proprietário reabre a transação; Cancelada permanece terminal e retry não recupera Falha. A v0.3.16 incorpora os quatro achados da auditoria: escopo de snapshot suportado, H_d inclusivo com obrigação explícita, cálculo integral de A(E) e arbitragem de cancelamento anterior ao fechamento de W. A v0.3.17 define `StoppedAt(T)` no endpoint com obrigação pendente. A v0.3.18 esclarece que esse resultado confirma a chegada à coordenada T, mas não a conclusão semântica do avanço nem a resolução da obrigação; `Reached(T)` é a única classe que confirma ambos. A emenda candidata v0.3.19 acrescenta participantes por classe de entrada, admissão estrita de `deadline_replace` e comparabilidade profile-owned de fase. Esta atualização documental não constitui aprovação formal de R1.
 
 1. Revisar adversarialmente a v0.3.18 no SHA exato, conferindo §§3.2, 7.4, 7.6, 11, 12.1, 13, 14, 16.1–16.7, 16.12, 16.15 e matrizes C01–C16/R2.
 2. Confirmar que H_d, parada no endpoint T=H_d, conjunto completo de participantes/conversões de A(E), cancelamento admitido C<D e corte W possuem semântica explícita, sem igualdade ou fechamento implícitos.
