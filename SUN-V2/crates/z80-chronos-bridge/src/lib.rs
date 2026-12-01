@@ -166,6 +166,15 @@ impl Z80ChronosBridge {
         .map_err(|_| BridgeError::Plan)?;
 
         if plan.limit() < target {
+            validate_outcome(
+                current,
+                plan,
+                AdvanceOutcome::StoppedAt {
+                    at: plan.limit(),
+                    reason: StopReason::SafeHorizon,
+                },
+            )
+            .map_err(|_| BridgeError::Outcome)?;
             let preview = self
                 .clock
                 .preview_advance_to(plan.limit())
@@ -180,18 +189,13 @@ impl Z80ChronosBridge {
             self.clock
                 .commit_advance(preview)
                 .map_err(BridgeError::Clock)?;
-            validate_outcome(
-                current,
-                plan,
-                AdvanceOutcome::StoppedAt {
-                    at: plan.limit(),
-                    reason: StopReason::SafeHorizon,
-                },
-            )
-            .map_err(|_| BridgeError::Outcome)?;
             return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
         }
 
+        let id = self.next_grant_id;
+        let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
+        validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
+            .map_err(|_| BridgeError::Outcome)?;
         let preview = self
             .clock
             .preview_advance_to(target)
@@ -206,11 +210,7 @@ impl Z80ChronosBridge {
         self.clock
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
-        validate_outcome(current, plan, AdvanceOutcome::Reached { at: target })
-            .map_err(|_| BridgeError::Outcome)?;
-
-        let id = self.next_grant_id;
-        self.next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
+        self.next_grant_id = next_grant_id;
         let key = match self.adapter.admit_action(action) {
             Ok(key) => Some(key),
             Err(error) => {
@@ -242,19 +242,31 @@ impl Z80ChronosBridge {
             Z80Action::M1(pins) => match pins.phase {
                 M1Phase::T2 => WaitBoundary::T2Falling,
                 M1Phase::Wait => WaitBoundary::TwFalling,
-                _ => return Err(BridgeError::StaleGrant),
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
             },
             Z80Action::MemoryRead(pins) => match pins.phase {
                 MemoryReadPhase::T2 => WaitBoundary::T2Falling,
                 MemoryReadPhase::Wait => WaitBoundary::TwFalling,
-                _ => return Err(BridgeError::StaleGrant),
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
             },
             Z80Action::MemoryWrite(pins) => match pins.phase {
                 MemoryWritePhase::T2 => WaitBoundary::T2Falling,
                 MemoryWritePhase::Wait => WaitBoundary::TwFalling,
-                _ => return Err(BridgeError::StaleGrant),
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
             },
-            Z80Action::InstructionBoundary { .. } => return Err(BridgeError::StaleGrant),
+            Z80Action::InstructionBoundary { .. } => {
+                self.faulted = true;
+                return Err(BridgeError::StaleGrant);
+            }
         };
         self.adapter
             .record_wait_sample(key, sample_id, source, boundary, asserted)
@@ -281,7 +293,10 @@ impl Z80ChronosBridge {
             {
                 BusBoundary::MemoryReadT3
             }
-            _ => return Err(BridgeError::StaleGrant),
+            _ => {
+                self.faulted = true;
+                return Err(BridgeError::StaleGrant);
+            }
         };
         self.adapter
             .sample_read(key, 0, boundary, u64::from(value))
@@ -539,11 +554,7 @@ mod tests {
             GrantDecision::Granted(grant) => grant,
             other => panic!("expected grant, got {other:?}"),
         };
-        let invalid = Z80TStateInput {
-            opcode_sample: Some(bridge.sample_read(grant, 0).unwrap()),
-            ..Z80TStateInput::default()
-        };
-        assert!(bridge.complete_grant(grant, invalid).is_err());
+        assert_eq!(bridge.sample_read(grant, 0), Err(BridgeError::StaleGrant));
         assert!(bridge.is_faulted());
         assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
         assert_eq!(
