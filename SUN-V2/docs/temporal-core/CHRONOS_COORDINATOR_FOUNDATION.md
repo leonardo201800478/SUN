@@ -25,18 +25,34 @@ All supplied timestamps must already be converted to the active profile's common
 
 ## Explicitly not implemented
 
-- No deadline storage/agenda implementation; heap, vector, timing wheel, or other representation remains open pending a Rust workload benchmark.
-- No event dispatch, cancellation, replacement, or microstep execution.
-- No phase ordering for simultaneous physical events. A tie is reported as a set, not resolved.
+- No production agenda or next-event selection; heap, vector, timing wheel, or other representation remains open pending a Rust workload benchmark.
+- No global dispatcher or device callbacks. The owner-managed lifecycle book below records transitions but does not execute device effects.
+- No physical phase ordering for simultaneous events. Commutative ties may be claimed as a set; non-commutative ties without evidence remain indeterminate.
 - No device advancement, device callbacks, CPU instruction execution, or bus transaction effects.
 - No WAIT, IRQ/NMI, snapshot/replay orchestration, VDP, PSG, or SMS address map.
 
 These exclusions are intentional. This crate does not claim to complete CHRONOS integration or Gate F2.
 
+## Owner-managed deadline lifecycle — first implementation slice
+
+The crate now contains an agenda-independent `DeadlineBook` lifecycle ledger:
+
+- Owner/ID/generation identity and monotonic generation admission.
+- Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
+- Atomic predecessor cancellation + successor publication.
+- Cancellation admission and closed-watermark proof tokens are opaque and can only be minted inside the coordinator crate. The future admission layer owns A(E) and watermark validation.
+- `claim_at` receives an exact timestamp from its caller; it does not choose the next event or scan/select an agenda timestamp.
+- Commutative simultaneous deadlines are claimed as one identity set. A non-commutative tie without a causal basis remains indeterminate; canonical identity ordering is serialization only.
+- Dispatch and completion retries are idempotent; cancelled/obsolete generations cannot dispatch.
+- Snapshot/restore preserves pending cancellations and lifecycle state, validating the complete snapshot before replacing live state.
+- Capacity is explicit and reservation failures are surfaced; no deadline is silently dropped.
+
+This is a lifecycle primitive, not the complete R1/R2 deadline subsystem. It does not implement A(E), participant registration/progress, global watermark closure, phase-evidence comparison, microstep dispatch, production agenda selection, or composed machine snapshot/replay. The bounded ledger currently retains terminal records; reclamation/compaction policy remains open and must be validated before long-running machine integration.
+
 ## Validation required for the next slices
 
-1. Differentially compare limit selection and progress validation against the independent R2 model where the semantics overlap.
-2. Add owner-managed deadline lifecycle only behind an agenda-independent semantic interface.
+1. Validate this lifecycle implementation on Windows x64 and add discriminating tests against the R1/R2 lifecycle contract; do not claim full R2-T06 equivalence.
+2. Implement participant registration/progress, A(E), watermark closure and cancellation admission around the opaque proof tokens.
 3. Benchmark candidate agenda representations on Rust workloads before selecting one.
 4. Integrate the coordinator with the Z80/bus adapter without allowing CPU or host code to advance common machine time.
 5. Extend snapshots atomically across coordinator, CPU, and adapter before claiming composite restore/replay support.
