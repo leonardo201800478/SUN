@@ -444,7 +444,8 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 #[cfg(test)]
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
-    use sun_bus_core::{WaitSource};
+    use std::cell::Cell;
+    use sun_bus_core::WaitSource;
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
@@ -576,4 +577,173 @@ mod tests {
         assert_eq!(bridge.cpu().registers().r, 1);
         assert_eq!(bridge.current_time(), MachineTime::from_ticks(12));
     }
+    #[test]
+    fn ld_a_immediate_uses_adapter_sample_under_chronos_grants() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            let grant = match bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap()
+            {
+                GrantDecision::Granted(grant) => grant,
+                other => panic!("expected grant, got {other:?}"),
+            };
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::M1(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::M1(pins) if pins.opcode_sample => {
+                    input.opcode_sample = Some(bridge.sample_read(grant, 0x3E).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
+
+        for phase in 0..3 {
+            let grant = match bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap()
+            {
+                GrantDecision::Granted(grant) => grant,
+                other => panic!("expected grant, got {other:?}"),
+            };
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::MemoryRead(pins) if pins.data_sample => {
+                    input.memory_sample = Some(bridge.sample_read(grant, 0x42).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+            if phase == 2 {
+                break;
+            }
+        }
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x3E));
+        assert_eq!(bridge.cpu().registers().a, 0x42);
+        assert_eq!(bridge.cpu().registers().pc, 2);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn ld_hl_a_commits_write_effect_exactly_once() {
+        let mut initial = Z80Registers::default();
+        initial.a = 0xA5;
+        initial.hl = 0xC123;
+        let ratio = ClockRatio::new(1, 3).unwrap();
+        let clock = ClockDomain::new(ratio, MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        bridge.begin_instruction().unwrap();
+
+        for _ in 0..4 {
+            let grant = match bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap()
+            {
+                GrantDecision::Granted(grant) => grant,
+                other => panic!("expected grant, got {other:?}"),
+            };
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::M1(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::M1(pins) if pins.opcode_sample => {
+                    input.opcode_sample = Some(bridge.sample_read(grant, 0x77).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
+
+        let first = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        bridge
+            .complete_grant(first, Z80TStateInput::default())
+            .unwrap();
+
+        let second = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        let wait = bridge
+            .record_wait_sample(second, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                second,
+                Z80TStateInput {
+                    wait_observation: Some(wait),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let third = match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        };
+        let effects = Cell::new(0_u8);
+        let receipt = bridge
+            .commit_write(third, 0xC123_A500, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        let retry = bridge
+            .commit_write(third, 0xC123_A500, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        assert_eq!(receipt, retry);
+        assert_eq!(effects.get(), 1);
+        bridge
+            .complete_grant(
+                third,
+                Z80TStateInput {
+                    memory_commit: Some(receipt),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(effects.get(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
 }
