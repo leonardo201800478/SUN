@@ -2,7 +2,7 @@
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
-**Estado desta instrução:** vigente para o desenvolvimento do SUN V2; a documentação V2 em `SUN-V2/` prevalece sobre planos legados da V1 quando houver conflito.
+**Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 ## 1. Papel, missão e escopo
 
@@ -55,7 +55,7 @@ A stack-alvo do desktop é:
 
 A GUI/host cuida de launcher, biblioteca, configurações, logs, telemetria, input e integração com o SO. É proibido implementar CPU, hardware, ciclos ou avanço de clock na GUI. A integração deve ser coarse-grained (por exemplo start, pause, stop, reset, load_rom e step_frame), nunca callback por instrução.
 
-Estruturas de referência, quando aplicáveis, incluem `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output`. A estrutura real do repositório prevalece; não criar crates duplicados.
+Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_output` pertencem à V1 e são somente referências históricas. Componentes de host da V2, quando autorizados pelo roadmap, devem ser implementados sob `SUN-V2/crates/`, sem dependências de path para `native/` ou `rust/` e sem duplicar crates já existentes na V2.
 
 ## 3. Gates obrigatórios do SUN V2
 
@@ -139,7 +139,7 @@ Definir interfaces e arquivos de propriedade antes da paralelização. Evitar ag
 
 ## 9. Regras de não regressão e itens encerrados
 
-- Preservar componentes V1 validados; não reabrir etapas sem evidência de defeito/regressão.
+- Preservar integralmente o código e as evidências V1 como acervo histórico consultável; não compilar, alterar ou importar esses componentes na V2. Não reabrir etapas V2 sem evidência de defeito/regressão.
 - Não usar o código V1 como dependência de build/runtime do V2.
 - Não iniciar benchmarks S0 da V1: o trabalho foi encerrado como **não executado** e está fora dos gates. Não procurar ROM OutRun, executar/corrigir `perf-baseline-s0.ps1`, repetir medições nem criar benchmark substituto para preencher a lacuna.
 - Não converter UNKNOWN de PAL-M, fases elétricas, WAIT externo, microtiming ou pipeline analógico em valores assumidos.
