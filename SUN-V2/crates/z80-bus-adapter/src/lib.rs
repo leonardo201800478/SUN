@@ -347,7 +347,7 @@ mod tests {
     use super::{AdapterError, Z80BusAdapter};
     use std::cell::Cell;
     use sun_bus_core::{BusBoundary, TransactionKey, WaitBoundary, WaitSource};
-    use sun_z80_core::{MemoryWritePhase, Z80, Z80Action, Z80Registers};
+    use sun_z80_core::{M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80Registers};
 
     #[test]
     fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
@@ -369,6 +369,43 @@ mod tests {
         assert_eq!(sample.value(), 0x00);
         adapter.complete(key).unwrap();
         assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
+    fn m1_refresh_t4_reuses_opcode_fetch_identity_and_keeps_fetch_address() {
+        let mut adapter = Z80BusAdapter::new(0x41, 2);
+        let fetch = Z80Action::M1(M1Pins {
+            transaction_id: 12,
+            phase: M1Phase::T1,
+            address: 0x4000,
+            m1_n: false,
+            mreq_n: true,
+            rd_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            opcode_sample: false,
+        });
+        let refresh = Z80Action::M1(M1Pins {
+            transaction_id: 12,
+            phase: M1Phase::T4,
+            address: 0x1234,
+            m1_n: true,
+            mreq_n: false,
+            rd_n: true,
+            rfsh_n: false,
+            wait_sample: false,
+            opcode_sample: false,
+        });
+
+        let key = adapter.admit_action(fetch).unwrap();
+        assert_eq!(adapter.admit_action(refresh), Ok(key));
+        assert_eq!(adapter.snapshot().pending_address, Some(0x4000));
+
+        let mut empty = Z80BusAdapter::new(0x41, 2);
+        assert_eq!(
+            empty.admit_action(refresh),
+            Err(AdapterError::NoPendingTransaction)
+        );
     }
 
     #[test]
