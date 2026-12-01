@@ -92,7 +92,7 @@ Cada etapa deve ser pequena e manter os estados PASS limitados à evidência exe
 
 A crate `sun-z80-chronos-bridge` foi criada em `SUN-V2/crates/z80-chronos-bridge/` e adicionada ao workspace e lockfile.
 
-**PR:** #1377. **HEAD atual no momento desta atualização:** `0ecda5f66b26694d27e8b4d5340816d27af59122`.
+**PR:** #1377. **PR:** #1377. O SHA de validação é mantido no registro operacional `SUN-V2/WORK_STATE.md`.
 
 ### Interface implementada
 
