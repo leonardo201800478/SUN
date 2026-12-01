@@ -987,14 +987,21 @@ def replace_deadline(
     new_generation: int,
     new_at_common: Fraction,
     new_effect_id: str,
-    microstep: bool = False,
-    commutative: bool = False,
+    cancel_microstep_level: int | None = None,
+    cancel_phase_relation_id: str | None = None,
+    cancel_phase_order: int | None = None,
+    cancel_phase_evidence: str | None = None,
+    new_commutative: bool = False,
+    new_phase_relation_id: str | None = None,
+    new_phase_order: int | None = None,
+    new_phase_evidence: str | None = None,
+    new_microstep_level: int = 0,
 ) -> DeadlineEvaluation:
-    """Atomically replace a generation without backdating the new deadline.
+    """Atomically admit one deadline_replace input and commit both generations.
 
-    The replacement is one causal operation at cancel_at. A new deadline
-    strictly before that instant is retroactive (LateInput); equality has no
-    profile causal/microstep relation in this API (Indeterminate).
+    The replacement has its own strict participant frontier. The predecessor
+    cancellation and successor creation are internal effects of that one
+    admitted input; neither is re-admitted as deadline_cancel/deadline_publish.
     """
     if (
         not isinstance(owner, str) or not owner.strip()
@@ -1005,57 +1012,138 @@ def replace_deadline(
         or new_generation < 0 or new_generation <= generation
         or not _exact(cancel_at) or not _exact(new_at_common)
         or not isinstance(new_effect_id, str) or not new_effect_id.strip()
-        or not isinstance(microstep, bool)
-        or not isinstance(commutative, bool)
+        or (cancel_microstep_level is not None and (
+            not isinstance(cancel_microstep_level, int)
+            or isinstance(cancel_microstep_level, bool)
+            or cancel_microstep_level < 0
+        ))
+        or (cancel_phase_order is not None and (
+            not isinstance(cancel_phase_order, int) or isinstance(cancel_phase_order, bool)
+        ))
+        or (cancel_phase_evidence is not None and (
+            not isinstance(cancel_phase_evidence, str) or not cancel_phase_evidence.strip()
+        ))
+        or ((cancel_phase_order is None) != (cancel_phase_evidence is None))
+        or ((cancel_phase_relation_id is None) != (cancel_phase_order is None))
+        or not isinstance(new_commutative, bool)
+        or (new_phase_order is not None and (
+            not isinstance(new_phase_order, int) or isinstance(new_phase_order, bool)
+        ))
+        or (new_phase_evidence is not None and (
+            not isinstance(new_phase_evidence, str) or not new_phase_evidence.strip()
+        ))
+        or ((new_phase_order is None) != (new_phase_evidence is None))
+        or ((new_phase_relation_id is None) != (new_phase_order is None))
+        or not isinstance(new_microstep_level, int)
+        or isinstance(new_microstep_level, bool)
+        or new_microstep_level < 0
     ):
-        return DeadlineEvaluation(
-            book, DeadlineCode.INVALID_INPUT, "invalid replacement descriptor"
-        )
-    book_error = _validate_book_state(book)
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "invalid replacement descriptor")
+
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(book, _reference_state_error_code(state_error), state_error)
+    if state.watermark_common != book.watermark_common:
+        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
+                                  "deadline and reference watermarks disagree")
+
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_replace", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    frontier_values = [Fraction(item.progress_common()) for item in participants]
+    if book.watermark_common is not None:
+        frontier_values.append(Fraction(book.watermark_common))
+    admission_frontier = max(frontier_values)
+    if cancel_at <= admission_frontier:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "replacement C<=A(E_replace) is retroactive")
+
+    predecessor = _find(book, identity, generation)
+    if predecessor is None or predecessor.owner != owner:
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "unknown replacement owner, identity or predecessor generation")
+    if predecessor.status is not DeadlineStatus.SCHEDULED:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "predecessor generation is no longer replaceable")
+    if cancel_at > predecessor.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "replacement cancellation is after the logical claim")
+    if cancel_at == predecessor.at_common:
+        request = Cancellation(
+            owner, identity, generation, Fraction(cancel_at),
+            cancel_microstep_level, cancel_phase_order, cancel_phase_evidence,
+            cancel_phase_relation_id,
+        )
+        precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+            request, predecessor, state
+        )
+        if phase_code is DeadlineCode.INVALID_INPUT:
+            return DeadlineEvaluation(book, phase_code, phase_detail)
+        if precedes is None:
+            return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE, phase_detail)
+        if not precedes:
+            return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                      "replacement cancellation follows the logical claim")
+    if book.watermark_common is not None and book.watermark_common >= predecessor.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "watermark already closed the predecessor claim")
+
+    if new_at_common < cancel_at:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "successor deadline precedes the replacement operation")
+    if new_at_common == cancel_at:
+        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
+                                  "successor deadline coincides with replacement without an ordering contract")
+    if new_microstep_level > book.max_microsteps:
+        return DeadlineEvaluation(book, DeadlineCode.RESOURCE_EXHAUSTED,
+                                  "successor microstep exceeds the finite book limit")
+
+    phase_error = _phase_binding_error(
+        state, relation_id=new_phase_relation_id, phase_order=new_phase_order,
+        evidence_id=new_phase_evidence, scope="deadline_watermark_group",
+    )
+    if phase_error is not None:
+        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
+
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
-        return DeadlineEvaluation(
-            book, DeadlineCode.INVALID_INPUT,
-            "replacement generation must increase monotonically",
-        )
-    cancelled = cancel_deadline(
-        book, state, owner=owner, identity=identity, generation=generation,
-        at_common=cancel_at,
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "replacement generation must increase monotonically")
+
+    successor = Deadline(
+        owner=owner,
+        identity=identity,
+        generation=new_generation,
+        at_common=Fraction(new_at_common),
+        effect_id=new_effect_id,
+        commutative=new_commutative,
+        phase_order=new_phase_order,
+        phase_evidence=new_phase_evidence,
+        microstep=new_microstep_level,
+        status=DeadlineStatus.SCHEDULED,
+        phase_relation_id=new_phase_relation_id,
     )
-    if cancelled.code is not DeadlineCode.ACCEPTED:
-        return cancelled
-    arbitrated = arbitrate_cancellations(cancelled.book)
-    if arbitrated.code is not DeadlineCode.ACCEPTED:
-        return DeadlineEvaluation(book, arbitrated.code, arbitrated.detail)
-    published = publish_deadline(
-        arbitrated.book, state, owner=owner, identity=identity,
-        generation=new_generation, at_common=new_at_common,
-        effect_id=new_effect_id, microstep=microstep,
-        commutative=commutative,
+    # Immutable single-value construction: no intermediate cancellation or
+    # publication can escape if any validation above rejects the replacement.
+    next_book = replace(
+        book,
+        deadlines=tuple(
+            replace(item, status=DeadlineStatus.CANCELLED)
+            if (item.identity, item.generation) == (identity, generation)
+            else item
+            for item in book.deadlines
+        ) + (successor,),
     )
-    if published.code is not DeadlineCode.ACCEPTED:
-        # The replacement is one logical operation: no half-cancellation.
-        return DeadlineEvaluation(
-            book, published.code,
-            f"replacement rejected atomically: {published.detail}",
-        )
-    # Validate the new publication descriptor and its owner/W admission first.
-    # Only then classify its ordering relative to the replacement's C instant.
-    if new_at_common < cancel_at:
-        return DeadlineEvaluation(
-            book, DeadlineCode.LATE_INPUT,
-            "replacement deadline precedes the replacement operation",
-        )
-    if new_at_common == cancel_at:
-        return DeadlineEvaluation(
-            book, DeadlineCode.INDETERMINATE,
-            "replacement deadline coincides with cancellation without an explicit causal relation",
-        )
     return DeadlineEvaluation(
-        published.book, DeadlineCode.ACCEPTED,
-        "old generation cancelled and replacement published atomically",
+        next_book, DeadlineCode.ACCEPTED,
+        "deadline_replace admitted and both generations committed atomically",
     )
 
 
