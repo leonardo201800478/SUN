@@ -1331,6 +1331,39 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, book)
 
+    def test_phase_relation_revision_change_rejects_stale_event_reference(self):
+        old_state = phase_fixture()
+        old_book = publish(
+            DeadlineBook(), old_state, identity="old", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=1, phase_evidence="deadline-a",
+        ).book
+        new_revision = "candidate-r1-0.3.20"
+        new_relation = replace(
+            old_state.phase_relations[0], profile_revision=new_revision
+        )
+        new_bindings = tuple(
+            replace(item, profile_revision=new_revision)
+            for item in old_state.phase_evidence_bindings
+        )
+        new_state = make_state(
+            profile=old_state.profile,
+            profile_revision=new_revision,
+            domains=old_state.domains,
+            expected_participants=old_state.expected_participants,
+            input_participants=old_state.input_participants,
+            phase_relations=(new_relation,),
+            phase_evidence_bindings=new_bindings,
+        )
+        new_book = publish(
+            old_book, new_state, identity="new", at=10,
+            phase_relation_id="sms-deadline-order",
+            phase_order=2, phase_evidence="deadline-b",
+        ).book
+        result = close_watermark(new_book, Fraction(10), new_state)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, new_book)
+
     def test_partial_profile_relation_cannot_order_noncommutative_pair(self):
         base = phase_fixture()
         partial = PhaseRelation(
