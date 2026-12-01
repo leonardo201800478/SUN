@@ -5,7 +5,9 @@ from fractions import Fraction
 
 from causal_reference import CausalState, Device, SyncCode, Transition, synchronize
 
-from chronos_reference import ClockDomain, make_state
+from chronos_reference import (
+    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from deadline_reference import (
     DeadlineBook, DeadlineCode, cancel_deadline, close_watermark,
     publish_deadline,
@@ -30,17 +32,63 @@ def device(name, *, progress=0, transitions=(), applied=()):
 
 
 class R2T07PartialOrderTests(unittest.TestCase):
-    def test_phase_order_without_matching_evidence_does_not_create_precedence(self):
+    def test_incompatible_profile_relations_do_not_create_precedence(self):
+        scopes = frozenset({"deadline_watermark_group", "deadline_cancel_claim"})
+        relation_a = PhaseRelation(
+            relation_id="capture-relation-A",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=scopes,
+            source_domains=frozenset({"cpu"}),
+            phases=frozenset({1, 2}),
+            precedes=frozenset({(1, 2)}),
+        )
+        relation_b = PhaseRelation(
+            relation_id="capture-relation-B",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=scopes,
+            source_domains=frozenset({"cpu"}),
+            phases=frozenset({1, 2}),
+            precedes=frozenset({(1, 2)}),
+        )
+        bindings = (
+            PhaseEvidenceBinding(
+                evidence_id="capture-A", relation_id=relation_a.relation_id,
+                profile=relation_a.profile,
+                profile_revision=relation_a.profile_revision,
+                scopes=scopes, source="synthetic fixture", source_domain="cpu",
+            ),
+            PhaseEvidenceBinding(
+                evidence_id="capture-B", relation_id=relation_b.relation_id,
+                profile=relation_b.profile,
+                profile_revision=relation_b.profile_revision,
+                scopes=scopes, source="synthetic fixture", source_domain="cpu",
+            ),
+        )
+        profile_state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(ClockDomain(
+                "cpu", Fraction(1), progress_local=Fraction(2),
+                horizon_local=Fraction(100),
+            ),),
+            expected_participants=("cpu",),
+            profile_revision="candidate-r1-0.3.19",
+            phase_relations=(relation_a, relation_b),
+            phase_evidence_bindings=bindings,
+        )
         published = publish_deadline(
-            DeadlineBook(), machine(), owner="cpu", identity="evt",
+            DeadlineBook(), profile_state, owner="cpu", identity="evt",
             generation=1, at_common=Fraction(10), effect_id="effect:evt:1",
             phase_order=2, phase_evidence="capture-A",
+            phase_relation_id=relation_a.relation_id,
         )
         self.assertEqual(published.code, DeadlineCode.ACCEPTED)
         cancellation = cancel_deadline(
-            published.book, machine(), owner="cpu", identity="evt",
+            published.book, profile_state, owner="cpu", identity="evt",
             generation=1, at_common=Fraction(10), phase_order=1,
             phase_evidence="capture-B",
+            phase_relation_id=relation_b.relation_id,
         )
         self.assertEqual(cancellation.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(cancellation.book, published.book)
