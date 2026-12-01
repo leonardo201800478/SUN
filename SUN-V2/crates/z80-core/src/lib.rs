@@ -62,8 +62,11 @@ pub struct MemoryWritePins {
     pub phase: MemoryWritePhase,
     pub address: u16,
     pub data: u8,
+    pub m1_n: bool,
     pub mreq_n: bool,
+    pub rd_n: bool,
     pub wr_n: bool,
+    pub rfsh_n: bool,
     pub wait_sample: bool,
     pub commit_boundary: bool,
 }
@@ -775,8 +778,11 @@ fn memory_write_pins(write: MemoryWriteState) -> MemoryWritePins {
         phase: write.phase,
         address: write.address,
         data: write.data,
+        m1_n: true,
         mreq_n,
+        rd_n: true,
         wr_n,
+        rfsh_n: true,
         wait_sample,
         commit_boundary,
     }
@@ -1310,7 +1316,9 @@ mod tests {
                 },
             )
             .unwrap();
-        let retry_receipt = ledger
+        let ledger_snapshot = ledger.snapshot();
+        let mut restored_ledger = PendingBusTransaction::restore(ledger_snapshot).unwrap();
+        let retry_receipt = restored_ledger
             .commit_with(
                 transaction_key,
                 0,
@@ -1325,17 +1333,19 @@ mod tests {
         assert_eq!(first_receipt, retry_receipt);
         assert_eq!(effects.get(), 1);
 
-        cpu.complete_memory_write_tstate(Z80TStateInput {
-            memory_commit: Some(first_receipt),
-            ..Z80TStateInput::default()
-        })
-        .unwrap();
-        assert_eq!(cpu.registers().pc, 0x4001);
+        let mut restored_cpu = Z80::restore(before).unwrap();
+        restored_cpu
+            .complete_memory_write_tstate(Z80TStateInput {
+                memory_commit: Some(retry_receipt),
+                ..Z80TStateInput::default()
+            })
+            .unwrap();
+        assert_eq!(restored_cpu.registers().pc, 0x4001);
         assert_eq!(
-            cpu.next_action().unwrap(),
+            restored_cpu.next_action().unwrap(),
             Z80Action::InstructionBoundary { opcode: 0x77 }
         );
-        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(restored_cpu.acknowledge_instruction_boundary(), Ok(0x77));
     }
 
     #[test]
