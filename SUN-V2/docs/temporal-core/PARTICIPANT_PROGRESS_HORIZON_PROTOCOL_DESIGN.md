@@ -1,9 +1,9 @@
 # CHRONOS — desenho independente do protocolo P_d / H_d
 
-**Projeto:** SUN V2  
-**Gate:** estudo de arquitetura anterior a R3  
-**Status:** PROPOSTA DE DESENHO — não normativa, não aprovada  
-**Baseline consultada:** R1 v0.3.18 aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.  
+**Projeto:** SUN V2
+**Gate:** estudo de arquitetura anterior a R3
+**Status:** PROPOSTA DE DESENHO — não normativa, não aprovada
+**Baseline consultada:** R1 v0.3.18 aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
 **Contexto candidato separado:** R1 v0.3.19 / R2-B na PR #1408 continua pendente de revisão formal. Este documento não depende de sua aprovação e não altera sua semântica.
 
 > Este artefato organiza obrigações já presentes na baseline aprovada e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
