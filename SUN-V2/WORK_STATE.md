@@ -308,3 +308,5 @@ A PR #1391 foi integrada à `main`.
 - Política de validação atual: somente Windows x64 para execução Rust. Nenhum teste Linux será usado como aceitação.
 
 **Próximo passo:** abrir PR e validar fmt/Clippy/testes/build Release no Windows x64. Após CI, revisar o comportamento do teste de borda racional e ampliar a comparação u64/u128; não congelar a codificação nem selecionar agenda nesta etapa.
+
+**Correção de CI nesta mesma PR:** a auditoria dos checks revelou que `.github/workflows/sun-v2-temporal-benchmarks.yml` ainda executava o microbenchmark em `ubuntu-latest` e `windows-latest`, contrariando a política Windows x64-only publicada na PR #1391. A matriz foi removida e o benchmark passou a executar exclusivamente em `windows-latest`. A CI do novo HEAD precisa confirmar a alteração; a execução Linux já iniciada no HEAD anterior é evidência histórica, não aceitação.
