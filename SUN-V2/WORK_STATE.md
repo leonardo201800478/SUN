@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** validar a primeira bridge operacional entre concessões CHRONOS, continuação Z80 e adapter transacional.
-**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`a2e958a550dc983e29515cd16e00d90ef82f0786`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
+**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`8d731114812ad2aef27920e2b1ce7da41b504a03`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -52,7 +52,7 @@ Os estados são deliberadamente estritos:
 | `COORD-001` | Fundação do coordenador | `PASS` delimitado | PRs #1371–#1373; cross-check R2 limitado, sem agenda/dispatch |
 | `Z80-001` | Fatia mínima de CPU + M1 | `PASS` delimitado | PR #1368; NOP, LD A,n, LD (HL),A e testes de integração |
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
-| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; bridge e testes implementados; CI #46577009881 SUCCESS |
+| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; bridge e testes implementados; CI #46577212418 SUCCESS |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -205,6 +205,6 @@ Não fazer / fora de escopo:
 |---|---|---|---|---|
 | 2026-12-01 | `TRACK-001` — criar método de continuidade e registrar baseline | `IN PROGRESS` até merge desta documentação | Branch `docs/sun-v2-work-continuity`; base `7910c9c...` | Revisar/mergear PR documental |
 | 2026-12-01 | `Z80-INT-001A` — reconstrução de interfaces e plano de integração | `IN PROGRESS`; plano documental | Branch `feat/sun-v2-z80-chronos-bridge`; plano `Z80_INT_001_INTEGRATION_PLAN.md` | Implementar composição CHRONOS/Z80 |
-| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; bridge slice CI PASS | PR #1377; HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; run #46577009881 SUCCESS | Revisar diff final e planejar extensão causal/agenda; sem merge até autorização explícita |
+| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; bridge slice CI PASS | PR #1377; HEAD `a2e958a550dc983e29515cd16e00d90ef82f0786`; run #46577212418 SUCCESS | Revisar diff final e planejar extensão causal/agenda; sem merge até autorização explícita |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
