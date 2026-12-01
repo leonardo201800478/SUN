@@ -6,13 +6,14 @@
 //! bus adapter supplies typed WAIT observations and sampled bus values at declared edges.
 
 use sun_bus_core::{
-    BusBoundary, BusSample, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitReceipt, TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80Registers {
     pub pc: u16,
     pub a: u8,
+    pub hl: u16,
     pub i: u8,
     pub r: u8,
 }
@@ -48,6 +49,26 @@ pub struct MemoryReadPins {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemoryWritePhase {
+    T1,
+    T2,
+    Wait,
+    T3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoryWritePins {
+    pub transaction_id: u64,
+    pub phase: MemoryWritePhase,
+    pub address: u16,
+    pub data: u8,
+    pub mreq_n: bool,
+    pub wr_n: bool,
+    pub wait_sample: bool,
+    pub commit_boundary: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Pins {
     pub transaction_id: u64,
     pub phase: M1Phase,
@@ -64,6 +85,7 @@ pub struct M1Pins {
 pub enum Z80Action {
     M1(M1Pins),
     MemoryRead(MemoryReadPins),
+    MemoryWrite(MemoryWritePins),
     InstructionBoundary { opcode: u8 },
 }
 
@@ -75,6 +97,8 @@ pub struct Z80TStateInput {
     pub opcode_sample: Option<BusSample>,
     /// Required only at the end of a standard memory-read T3.
     pub memory_sample: Option<BusSample>,
+    /// Required at WR deactivation for a memory-write M-cycle.
+    pub memory_commit: Option<CommitReceipt>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +118,8 @@ pub enum Z80Error {
     },
     MissingOpcodeSample,
     MissingMemorySample,
+    MissingMemoryCommit,
+    InvalidMemoryCommit,
     UnsupportedOpcode {
         opcode: u8,
         address: u16,
@@ -115,6 +141,14 @@ pub struct MemoryReadSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoryWriteSnapshot {
+    pub transaction_id: u64,
+    pub address: u16,
+    pub data: u8,
+    pub phase: MemoryWritePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Snapshot {
     pub transaction_id: u64,
     pub operand_transaction_id: u64,
@@ -130,6 +164,7 @@ pub enum Z80ExecutionSnapshot {
     Ready,
     M1(M1Snapshot),
     MemoryRead(MemoryReadSnapshot),
+    MemoryWrite(MemoryWriteSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -141,6 +176,25 @@ pub struct Z80Snapshot {
     pub generation: u64,
     pub next_transaction_id: u64,
     pub execution: Z80ExecutionSnapshot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct MemoryWriteState {
+    transaction_id: u64,
+    address: u16,
+    data: u8,
+    phase: MemoryWritePhase,
+}
+
+impl From<MemoryWriteState> for MemoryWriteSnapshot {
+    fn from(value: MemoryWriteState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            address: value.address,
+            data: value.data,
+            phase: value.phase,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -192,6 +246,7 @@ enum Execution {
     Ready,
     M1(M1State),
     MemoryRead(MemoryReadState),
+    MemoryWrite(MemoryWriteState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -283,6 +338,7 @@ impl Z80 {
         match self.execution {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
             Execution::MemoryRead(read) => Ok(Z80Action::MemoryRead(memory_read_pins(read))),
+            Execution::MemoryWrite(write) => Ok(Z80Action::MemoryWrite(memory_write_pins(write))),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
@@ -313,7 +369,10 @@ impl Z80 {
                 m1.phase = M1Phase::T2;
             }
             M1Phase::T2 | M1Phase::Wait => {
-                if input.opcode_sample.is_some() || input.memory_sample.is_some() {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let observation = input
@@ -338,7 +397,10 @@ impl Z80 {
                 }
             }
             M1Phase::T3 => {
-                if input.wait_observation.is_some() || input.memory_sample.is_some() {
+                if input.wait_observation.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let sample = input.opcode_sample.ok_or(Z80Error::MissingOpcodeSample)?;
@@ -375,6 +437,17 @@ impl Z80 {
                         address: next_pc,
                         phase: MemoryReadPhase::T1,
                         purpose: MemoryReadPurpose::LoadAImmediate,
+                    });
+                    return Ok(());
+                }
+                if opcode == 0x77 {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryWrite(MemoryWriteState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: self.registers.hl,
+                        data: self.registers.a,
+                        phase: MemoryWritePhase::T1,
                     });
                     return Ok(());
                 }
@@ -445,7 +518,10 @@ impl Z80 {
                 }
             }
             MemoryReadPhase::T3 => {
-                if input.wait_observation.is_some() || input.opcode_sample.is_some() {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_commit.is_some()
+                {
                     return Err(Z80Error::UnexpectedInput);
                 }
                 let sample = input.memory_sample.ok_or(Z80Error::MissingMemorySample)?;
@@ -477,6 +553,75 @@ impl Z80 {
         Ok(())
     }
 
+    /// Complete a memory-write T-state; the device effect must already have been
+    /// committed by the bus ledger at the WR deactivation boundary in T3.
+    pub fn complete_memory_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::MemoryWrite(mut write) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+
+        match write.phase {
+            MemoryWritePhase::T1 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                write.phase = MemoryWritePhase::T2;
+            }
+            MemoryWritePhase::T2 | MemoryWritePhase::Wait => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    write.phase == MemoryWritePhase::Wait,
+                )?;
+                if write.phase == MemoryWritePhase::T2 {
+                    write.phase = if observation.asserted() {
+                        MemoryWritePhase::Wait
+                    } else {
+                        MemoryWritePhase::T3
+                    };
+                } else if !observation.asserted() {
+                    write.phase = MemoryWritePhase::T3;
+                }
+            }
+            MemoryWritePhase::T3 => {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let receipt = input
+                    .memory_commit
+                    .ok_or(Z80Error::MissingMemoryCommit)?;
+                if receipt.key() != self.transaction_key(write.transaction_id) {
+                    return Err(Z80Error::WrongTransactionKey {
+                        expected: self.transaction_key(write.transaction_id),
+                        received: receipt.key(),
+                    });
+                }
+                if receipt.marker_id() != 0
+                    || receipt.boundary() != BusBoundary::MemoryWriteWrDeassert
+                {
+                    return Err(Z80Error::InvalidMemoryCommit);
+                }
+                self.execution = Execution::InstructionBoundary { opcode: 0x77 };
+                return Ok(());
+            }
+        }
+
+        self.execution = Execution::MemoryWrite(write);
+        Ok(())
+    }
+
     /// Consume the boundary after CHRONOS performs the required observation.
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, Z80Error> {
         match self.execution {
@@ -493,6 +638,7 @@ impl Z80 {
             Execution::Ready => Z80ExecutionSnapshot::Ready,
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
             Execution::MemoryRead(read) => Z80ExecutionSnapshot::MemoryRead(read.into()),
+            Execution::MemoryWrite(write) => Z80ExecutionSnapshot::MemoryWrite(write.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -562,8 +708,22 @@ impl Z80 {
                     purpose: state.purpose,
                 })
             }
+            Z80ExecutionSnapshot::MemoryWrite(state) => {
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || state.address != snapshot.registers.hl
+                    || state.data != snapshot.registers.a
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::MemoryWrite(MemoryWriteState {
+                    transaction_id: state.transaction_id,
+                    address: state.address,
+                    data: state.data,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
-                if opcode == 0x00 || opcode == 0x3E =>
+                if opcode == 0x00 || opcode == 0x3E || opcode == 0x77 =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -599,6 +759,24 @@ fn validate_wait_observation(
         return Err(Z80Error::InvalidWaitObservation);
     }
     Ok(())
+}
+
+fn memory_write_pins(write: MemoryWriteState) -> MemoryWritePins {
+    let (mreq_n, wr_n, wait_sample, commit_boundary) = match write.phase {
+        MemoryWritePhase::T1 => (true, true, false, false),
+        MemoryWritePhase::T2 | MemoryWritePhase::Wait => (false, false, true, false),
+        MemoryWritePhase::T3 => (false, false, false, true),
+    };
+    MemoryWritePins {
+        transaction_id: write.transaction_id,
+        phase: write.phase,
+        address: write.address,
+        data: write.data,
+        mreq_n,
+        wr_n,
+        wait_sample,
+        commit_boundary,
+    }
 }
 
 fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
