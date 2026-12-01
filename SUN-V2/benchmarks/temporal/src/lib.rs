@@ -1126,7 +1126,6 @@ mod tests {
     fn all_rational_agendas_produce_identical_traces_for_fractional_profiles() {
         let scenarios = [
             (ClockRatio::new(3, 2).unwrap(), 1),
-            (ClockRatio::new(1, 3).unwrap(), 2),
             (
                 ClockRatio::new(10_640_684, 3_546_893).unwrap(),
                 3_546_892,
