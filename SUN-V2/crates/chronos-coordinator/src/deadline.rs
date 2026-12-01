@@ -69,6 +69,7 @@ pub enum DeadlineError {
     UnknownGeneration,
     OwnerMismatch,
     LateCancellation,
+    LateInput,
     IndeterminateCausalOrder,
     PendingCancellation,
     NoDeadlineAtInstant,
@@ -346,7 +347,6 @@ impl DeadlineBook {
             || new_identity.id != old_identity.id
             || new_identity.generation <= old_identity.generation
             || successor.microstep > self.max_microsteps
-            || successor.deadline.at <= request.at
         {
             return Err(DeadlineError::InvalidDescriptor);
         }
@@ -377,6 +377,12 @@ impl DeadlineBook {
                 Some(_) => return Err(DeadlineError::LateCancellation),
                 None => return Err(DeadlineError::IndeterminateCausalOrder),
             }
+        }
+        if successor.deadline.at < request.at {
+            return Err(DeadlineError::LateInput);
+        }
+        if successor.deadline.at == request.at {
+            return Err(DeadlineError::IndeterminateCausalOrder);
         }
         if self.records.len() >= self.max_deadlines {
             return Err(DeadlineError::CapacityExceeded);
@@ -767,7 +773,7 @@ mod tests {
         let invalid_successor = registration(1, 12, 2, 9);
         assert_eq!(
             book.replace(admitted(old_id, 10, None), invalid_successor),
-            Err(DeadlineError::InvalidDescriptor)
+            Err(DeadlineError::LateInput)
         );
         assert_eq!(book.status(old_id), Some(DeadlineStatus::Scheduled));
 
