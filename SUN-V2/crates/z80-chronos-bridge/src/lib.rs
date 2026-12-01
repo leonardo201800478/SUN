@@ -273,7 +273,7 @@ impl Z80ChronosBridge {
             }
             if plan.limiting_sources().contains(LimitSource::SafeHorizon)
                 && !has_endpoint_obligation(plan)
-                && plan.limiting_sources().contains(LimitSource::RequestedTarget) == false
+                && !plan.limiting_sources().contains(LimitSource::RequestedTarget)
             {
                 return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
             }
