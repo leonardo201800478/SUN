@@ -28,15 +28,26 @@ function Invoke-Cargo {
     }
     Write-Host "==> $Name" -ForegroundColor Cyan
     Push-Location $repoRoot
+    $stderrFile = [System.IO.Path]::GetTempFileName()
     try {
-        $output = & $cargo.Source @Arguments 2>&1
-        $code = $LASTEXITCODE
+        Push-Location $repoRoot
+        try {
+            $output = & $cargo.Source @Arguments 2> $stderrFile
+            $code = $LASTEXITCODE
+        }
+        finally { Pop-Location }
+        $stderr = Get-Content -LiteralPath $stderrFile -Raw -ErrorAction SilentlyContinue
     }
-    finally { Pop-Location }
+    finally {
+        Remove-Item -LiteralPath $stderrFile -Force -ErrorAction SilentlyContinue
+    }
     $text = ($output | Out-String).Trim()
     $status = if ($code -eq 0) { "PASS" } else { "FAIL" }
     Add-Result -Name $Name -Status $status -Output $text
-    if ($status -ne "PASS" -and $text) { Write-Host $text }
+    if ($status -ne "PASS") {
+        if ($stderr) { Write-Host $stderr }
+        if ($text) { Write-Host $text }
+    }
     if ($code -eq 0) { return $text }
     return $null
 }
