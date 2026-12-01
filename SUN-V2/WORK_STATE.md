@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** validar a primeira bridge operacional entre concessões CHRONOS, continuação Z80 e adapter transacional.
-**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`634bde96301ab50ef1e52eb3afd5e6c4aa74641b`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
+**Estado da subetapa:** `IN PROGRESS` — primeira bridge operacional implementada e validada por CI Linux/Windows no HEAD da PR #1377 (`e98dff5f37ed0c3a6442df329227ac426c6affec`). A tarefa continua aberta pelas limitações de agenda/fronteiras e integração SMS. Tarefa ativa: `Z80-INT-001`.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
 
 ### Resumo do que existe
@@ -52,7 +52,7 @@ Os estados são deliberadamente estritos:
 | `COORD-001` | Fundação do coordenador | `PASS` delimitado | PRs #1371–#1373; cross-check R2 limitado, sem agenda/dispatch |
 | `Z80-001` | Fatia mínima de CPU + M1 | `PASS` delimitado | PR #1368; NOP, LD A,n, LD (HL),A e testes de integração |
 | `BUS-001` | Ledger e adapter transacional | `PASS` como primitiva | PR #1368; WAIT tipado, sample, commit exactly-once e snapshots locais |
-| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; bridge e testes implementados; CI #46576652342 SUCCESS (Linux/Windows) |
+| `Z80-INT-001` | Integrar concessões CHRONOS ao Z80/adapter | `IN PROGRESS` | PR #1377, HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; bridge e testes implementados; CI #46576652342 SUCCESS no SHA anterior; nova CI pendente para HEAD atual |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
