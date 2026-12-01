@@ -28,13 +28,7 @@ impl Deadline {
     }
 
     fn order_key(&self) -> OrderKey {
-        (
-            self.at,
-            self.owner,
-            self.id,
-            self.generation,
-            self.payload,
-        )
+        (self.at, self.owner, self.id, self.generation, self.payload)
     }
 }
 
@@ -96,14 +90,21 @@ pub struct SortedVecAgenda {
 impl Agenda for SortedVecAgenda {
     fn schedule(&mut self, event: Deadline) -> bool {
         let key = event.event_key();
-        if let Some(index) = self.events.iter().position(|current| current.event_key() == key) {
+        if let Some(index) = self
+            .events
+            .iter()
+            .position(|current| current.event_key() == key)
+        {
             if self.events[index].generation >= event.generation {
                 return false;
             }
             self.events.remove(index);
         }
 
-        let index = self.events.binary_search(&event).unwrap_or_else(|index| index);
+        let index = self
+            .events
+            .binary_search(&event)
+            .unwrap_or_else(|index| index);
         self.events.insert(index, event);
         true
     }
@@ -255,7 +256,10 @@ impl Agenda for BTreeAgenda {
             .first_key_value()
             .is_some_and(|(order, _)| order.0 <= horizon)
         {
-            let (_, event) = self.events.pop_first().expect("first tree entry must exist");
+            let (_, event) = self
+                .events
+                .pop_first()
+                .expect("first tree entry must exist");
             self.index.remove(&event.event_key());
             due.push(event);
         }
@@ -327,7 +331,11 @@ pub fn run_workload<A: Agenda>(workload: &Workload) -> WorkloadResult {
             } => {
                 digest = mix(
                     digest,
-                    if agenda.cancel(*owner, *id, *generation) { 1 } else { 0 },
+                    if agenda.cancel(*owner, *id, *generation) {
+                        1
+                    } else {
+                        0
+                    },
                 );
             }
             Operation::Dispatch(horizon) => {
@@ -478,9 +486,7 @@ fn make_workload(
                 Density::Burst => 0,
                 Density::Replacement => u128::from(index * 256 / count),
                 Density::Snapshot => u128::from(index * 3),
-                Density::NearLimit => {
-                    u128::MAX - u128::from(count.saturating_sub(index) * 8)
-                }
+                Density::NearLimit => u128::MAX - u128::from(count.saturating_sub(index) * 8),
             };
             operations.push(Operation::Dispatch(horizon));
         }
@@ -500,7 +506,15 @@ pub fn standard_workloads() -> Vec<Workload> {
         make_workload("sparse", 1_024, Density::Sparse, 13, 17, 64, 257),
         make_workload("dense_ties", 1_024, Density::Dense, 7, 11, 128, 31),
         make_workload("simultaneous_burst", 1_024, Density::Burst, 0, 0, 0, 0),
-        make_workload("replacement_heavy", 1_024, Density::Replacement, 0, 1, 32, 128),
+        make_workload(
+            "replacement_heavy",
+            1_024,
+            Density::Replacement,
+            0,
+            1,
+            32,
+            128,
+        ),
         make_workload("snapshot_heavy", 512, Density::Snapshot, 19, 23, 16, 4),
         make_workload("near_u128_limit", 512, Density::NearLimit, 17, 31, 8, 128),
     ]
@@ -517,13 +531,41 @@ mod tests {
             let heap = run_workload::<BinaryHeapAgenda>(&workload);
             let tree = run_workload::<BTreeAgenda>(&workload);
 
-            assert_eq!(sorted.digest, heap.digest, "heap diverged: {}", workload.name);
-            assert_eq!(sorted.digest, tree.digest, "tree diverged: {}", workload.name);
-            assert_eq!(sorted.peak_pending, heap.peak_pending, "heap pending: {}", workload.name);
-            assert_eq!(sorted.peak_pending, tree.peak_pending, "tree pending: {}", workload.name);
-            assert_eq!(sorted.final_pending, 0, "sorted final pending: {}", workload.name);
-            assert_eq!(heap.final_pending, 0, "heap final pending: {}", workload.name);
-            assert_eq!(tree.final_pending, 0, "tree final pending: {}", workload.name);
+            assert_eq!(
+                sorted.digest, heap.digest,
+                "heap diverged: {}",
+                workload.name
+            );
+            assert_eq!(
+                sorted.digest, tree.digest,
+                "tree diverged: {}",
+                workload.name
+            );
+            assert_eq!(
+                sorted.peak_pending, heap.peak_pending,
+                "heap pending: {}",
+                workload.name
+            );
+            assert_eq!(
+                sorted.peak_pending, tree.peak_pending,
+                "tree pending: {}",
+                workload.name
+            );
+            assert_eq!(
+                sorted.final_pending, 0,
+                "sorted final pending: {}",
+                workload.name
+            );
+            assert_eq!(
+                heap.final_pending, 0,
+                "heap final pending: {}",
+                workload.name
+            );
+            assert_eq!(
+                tree.final_pending, 0,
+                "tree final pending: {}",
+                workload.name
+            );
         }
     }
 
@@ -544,7 +586,11 @@ mod tests {
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].at, 7);
         assert_eq!(
-            batches[0].events.iter().map(|event| event.id).collect::<Vec<_>>(),
+            batches[0]
+                .events
+                .iter()
+                .map(|event| event.id)
+                .collect::<Vec<_>>(),
             vec![10, 20, 30]
         );
     }
