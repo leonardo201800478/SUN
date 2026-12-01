@@ -296,8 +296,8 @@ trait WidthWord: Copy + Ord {
     fn checked_add(self, rhs: Self) -> Option<Self>;
     fn checked_sub(self, rhs: Self) -> Option<Self>;
     fn checked_mul(self, rhs: Self) -> Option<Self>;
-    fn div(self, rhs: Self) -> Self;
-    fn rem(self, rhs: Self) -> Self;
+    fn div_word(self, rhs: Self) -> Self;
+    fn rem_word(self, rhs: Self) -> Self;
 }
 
 impl WidthWord for u64 {
@@ -321,11 +321,11 @@ impl WidthWord for u64 {
         u64::checked_mul(self, rhs)
     }
 
-    fn div(self, rhs: Self) -> Self {
+    fn div_word(self, rhs: Self) -> Self {
         self / rhs
     }
 
-    fn rem(self, rhs: Self) -> Self {
+    fn rem_word(self, rhs: Self) -> Self {
         self % rhs
     }
 }
@@ -351,11 +351,11 @@ impl WidthWord for u128 {
         u128::checked_mul(self, rhs)
     }
 
-    fn div(self, rhs: Self) -> Self {
+    fn div_word(self, rhs: Self) -> Self {
         self / rhs
     }
 
-    fn rem(self, rhs: Self) -> Self {
+    fn rem_word(self, rhs: Self) -> Self {
         self % rhs
     }
 }
@@ -402,17 +402,17 @@ impl<W: WidthWord> WidthDomain<W> {
         let numerator = W::from_u128(u128::from(self.state.numerator))?;
         let denominator = W::from_u128(u128::from(self.state.denominator))?;
         let elapsed = target.checked_sub(self.state.now)?;
-        let whole = elapsed.div(denominator).checked_mul(numerator)?;
+        let whole = elapsed.div_word(denominator).checked_mul(numerator)?;
         let tail = elapsed
-            .rem(denominator)
+            .rem_word(denominator)
             .checked_mul(numerator)?
             .checked_add(self.state.phase)?;
-        let delta_cycles = whole.checked_add(tail.div(denominator))?;
+        let delta_cycles = whole.checked_add(tail.div_word(denominator))?;
         let total_cycles = self.state.total_cycles.checked_add(delta_cycles)?;
         Some(WidthSnapshot {
             now: target,
             total_cycles,
-            phase: tail.rem(denominator),
+            phase: tail.rem_word(denominator),
             ..self.state
         })
     }
@@ -427,15 +427,15 @@ impl<W: WidthWord> WidthDomain<W> {
     fn edge_time_after(&self, index: W) -> Option<WidthRationalInstant<W>> {
         let numerator = W::from_u128(u128::from(self.state.numerator))?;
         let denominator = W::from_u128(u128::from(self.state.denominator))?;
-        let quotient = index.div(numerator);
-        let remainder = index.rem(numerator);
+        let quotient = index.div_word(numerator);
+        let remainder = index.rem_word(numerator);
         let scaled_remainder = remainder.checked_mul(denominator)?;
         let base = quotient
             .checked_mul(denominator)?
-            .checked_add(scaled_remainder.div(numerator))?;
-        let edge_remainder = scaled_remainder.rem(numerator);
-        let phase_quotient = self.state.phase.div(numerator);
-        let phase_remainder = self.state.phase.rem(numerator);
+            .checked_add(scaled_remainder.div_word(numerator))?;
+        let edge_remainder = scaled_remainder.rem_word(numerator);
+        let phase_quotient = self.state.phase.div_word(numerator);
+        let phase_remainder = self.state.phase.rem_word(numerator);
         let mut whole_offset = base.checked_sub(phase_quotient)?;
         let fractional_numerator = if edge_remainder >= phase_remainder {
             edge_remainder.checked_sub(phase_remainder)?
@@ -532,7 +532,7 @@ fn run_width_operation<W: WidthWord>(operation: TimeOperation, ratio: ClockRatio
             }
         }
         TimeOperation::RationalCompare => {
-            let phase = if ratio.denominator() > 1 { 1 } else { 0 };
+            let phase = W::from_u128(if ratio.denominator() > 1 { 1 } else { 0 }).unwrap();
             let first = domain.edge_time_after(W::from_u128(1).unwrap()).unwrap();
             let second = if ratio.denominator() == 1 {
                 domain.edge_time_after(W::from_u128(2).unwrap()).unwrap()
