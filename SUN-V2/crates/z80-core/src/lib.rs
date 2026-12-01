@@ -67,7 +67,7 @@ pub enum Z80Action {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80TStateInput {
-    /// Required only at T2 and each Tw. true inserts/continues WAIT.
+    /// Required only at T2 and each Tw; issued by the bus transaction ledger.
     pub wait_observation: Option<WaitObservation>,
     /// Required only at the end of M1 T3, with the active transaction identity.
     pub opcode_sample: Option<BusSample>,
@@ -395,7 +395,7 @@ impl Z80 {
                 }
                 let observation = input.wait_observation.ok_or(Z80Error::MissingWaitObservation)?;
                 validate_wait_observation(self.transaction_key(read.transaction_id), observation, read.phase == MemoryReadPhase::Wait)?;
-                let wait_asserted = observation.asserted;
+                let wait_asserted = observation.asserted();
                 if read.phase == MemoryReadPhase::T2 {
                     read.phase = if wait_asserted {
                         MemoryReadPhase::Wait
