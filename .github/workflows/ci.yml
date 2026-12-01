@@ -120,6 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Reject active V1 build entry points
         shell: bash
@@ -128,6 +129,12 @@ jobs:
           test ! -e Cargo.toml
           test ! -e Cargo.lock
           test ! -e native/audio_output/Cargo.toml
+          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print | grep -q .; then
+            echo "Found an active Cargo.toml outside SUN-V2"
+            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print
+            exit 1
+          fi
+          test "$(find legacy/v1/manifests -name 'Cargo.toml.legacy' | wc -l)" -ge 24
           test -f legacy/v1/build-system/Cargo.toml.legacy
           test -f legacy/v1/build-system/Cargo.lock.legacy
           test -f legacy/v1/build-system/native-audio-output-Cargo.toml.legacy
