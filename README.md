@@ -1,54 +1,48 @@
-# SUN — Strife Uranus Neptune — Rust / Slint + WGPU + CPAL
+# SUN — Strife Uranus Neptune
 
-Emulador multissistema independente para plataformas clássicas de 8 e 16 bits, com runtime de hardware integralmente em Rust. A arquitetura desktop ativa utiliza **Slint 1.18.x + WGPU 30.x/Vulkan + CPAL 0.18.2**, com SDL3/input runtime para gamepads.
+**SUN V2 é a única linha ativa de desenvolvimento e o único código Rust compilável do projeto.** A V1 foi congelada como legado: seu código-fonte e seus registros permanecem consultáveis, mas não fazem parte de builds, testes, dependências ou CI ativos.
 
-**Baseline remota consultada:** `f8315ed5a95d6ef1d7cc02aa2edd813bb1d6b434` (2026-11-16).
+## Projeto principal
 
-## Linha ativa de desenvolvimento
+- **[SUN V2 — documentação e estado atual](SUN-V2/README.md)**
+- [Instruções permanentes e arquitetura](SUN-V2/PROJECT_INSTRUCTIONS.md)
+- [Roadmap de execução](SUN-V2/ROADMAP.md)
 
-O desenvolvimento arquitetural atual ocorre no **SUN V2**, isolado em `SUN-V2/`. O conteúdo histórico abaixo descreve principalmente a linha V1 e deve ser lido como inventário/registro legado, não como autorização para novas alterações de runtime.
+O primeiro alvo é o **Sega Master System (SMS)**. A V2 utiliza Rust no backend e mantém a separação entre hardware/emulação e hosts. CHRONOS é a autoridade temporal. R0–R5 foram encerrados conforme seus closeouts, com limitações explicitamente aceitas; a primeira fatia técnica CHRONOS/Z80 já existe, mas a máquina SMS integrada e o Gate F2 continuam pendentes.
 
-- [SUN V2 — estado e gates atuais](SUN-V2/README.md)
-- [Instruções permanentes do SUN V2](SUN-V2/PROJECT_INSTRUCTIONS.md)
-- [Roadmap de execução V2](SUN-V2/ROADMAP.md)
+## Workspace e comandos oficiais
 
-A V2 começa pelo SMS e segue os gates R0–R5. R0 está aprovado documentalmente; R1 foi aprovado formalmente em 24/11/2026; R2 está em andamento; R3–R5 permanecem bloqueados. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação R5. A stack de host prevista para a V2 é Slint 1.18.x + WGPU 30.x/Vulkan + CPAL 0.18.2; SDL3 depende de auditoria.
+O único workspace ativo é `SUN-V2/Cargo.toml`, com lockfile próprio em `SUN-V2/Cargo.lock`. **Não existe workspace Cargo na raiz.** Essa ausência é intencional: executar Cargo na raiz sem informar o manifest deve falhar, em vez de descobrir e compilar código legado.
 
----
+A partir da raiz do repositório:
 
-## Identidade do projeto
+```powershell
+cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+cargo clippy --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
+cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
+```
 
-**SUN — Strife Uranus Neptune** é um projeto independente de emulação e pesquisa de compatibilidade. Não é afiliado, patrocinado ou endossado pela SEGA. Nomes de consoles, chips e tecnologias de terceiros são utilizados de forma nominativa para identificar os sistemas e a compatibilidade pretendida. O projeto não distribui ROMs comerciais, firmware proprietário ou dumps protegidos. Esta declaração não substitui a análise de licenças, marcas, direitos autorais e proveniência de cada componente.
+Ou, no Windows, use os wrappers atualizados em `scripts/compile-fast.ps1` e `scripts/project.ps1`.
 
-## Estado resumido
+## Legado V1 — preservado e isolado
 
-- SMS1/SMS2: runtime integrado; Road Rash e alinhamento de sprites reportados pelo usuário como resolvidos. BIOS boot ainda aguarda validação física.
-- Z80 compartilhado: encerrado com limitações explícitas no perfil NMOS praticável; E8/ZEXDOC/ZEXALL é complementar.
-- SG-1000: P2 iniciada; a PR #981 é candidata P2.1 para PortRead/PortWrite no barramento temporal, ainda não integrada. Na main, Sg1000Machine continua usando cpu.step() e avançando VDP/PSG em fronteiras de instrução.
-- Game Gear: após SG-1000, como sistema próprio.
-- Após Game Gear: somente YM2413 integrado do Master System japonês; Sega Card/My Card como mídia; 3D Glasses/SegaScope e periféricos compatíveis. Mark III FM Sound Unit externo e Card Catcher C-1000 estão fora do escopo de implementação.
-- 16-bit: Mega Drive/Genesis → Sega CD → 32X, somente após a fase 8-bit.
-- Debugger: melhoria contínua e independente, sem bloquear hardware.
-- Host gráfico anterior: não está em uso ativo; remanescentes são legado a inventariar.
+O código V1 não foi apagado. Suas fontes permanecem nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos históricos também permanecem consultáveis. O índice e as regras de isolamento estão em [legacy/v1/README.md](legacy/v1/README.md).
 
-## Arquitetura
+- Os manifests/lockfiles V1 foram retirados dos pontos de descoberta ativos e preservados como arquivos `.legacy`.
+- O workspace independente legado de `native/audio_output` foi desativado.
+- Workflows que compilavam ou testavam V1 foram arquivados em `legacy/v1/workflows/`.
+- Scripts de benchmark/build V1 foram arquivados em `legacy/v1/scripts/`.
+- Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática.
+- A V1 serve somente como fonte de evidência e comparação; qualquer comportamento reutilizado deve ser criticado, rastreado e reimplementado de forma independente na V2.
 
-MachineScheduler é a autoridade temporal. Runtime, CPU, VDP, PSG/FM, barramentos, mappers, periféricos e estados são Rust. GUI Slint, vídeo WGPU/Vulkan, áudio físico CPAL e input SDL3. A GUI não executa instruções nem avança clocks. Não duplicar componentes validados.
+## Princípios do projeto
 
-Consulte:
-- [Escopo](docs/project-scope.md)
-- [Roadmap mestre](docs/project-roadmap.md)
-- [Status dos componentes](docs/component-status.md)
-- [Reorganização e reconciliação de 2026-11-16](docs/project-reconciliation-2026-11-16.md)
-- [Expansões e acessórios 8-bit](docs/hardware/sms-expansion-accessories-roadmap.md)
-- [YM2413/FM model](docs/architecture/ym2413-fm-model.md)
-- [Documentação principal](docs/README.md)
+- Gameplay e compatibilidade do SMS antes da expansão para outros sistemas.
+- Evidência classificada como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
+- Determinismo e causalidade sob uma única autoridade temporal.
+- Compilar não significa concluir: testes, compatibilidade e desempenho são gates separados.
+- Não versionar ROMs comerciais, BIOS proprietárias ou dumps protegidos.
+- Toda alteração segue branch, PR, validação no SHA exato e revisão do diff.
 
-## Build e validação
-
-Builds e benchmarks de aplicação devem usar Release. Validar workspaces/targets específicos separadamente. Gates de referência:
-- `cargo fmt --all -- --check`
-- `cargo clippy --release --workspace --all-targets --locked -- -D warnings`
-- `cargo test --release --workspace --locked`
-
-Classificar PASS, FAIL, BLOCKED ou NOT RUN; SKIPPED nunca é PASS. Todo resultado pertence ao SHA exato. Não versionar ROMs comerciais, BIOS proprietárias ou dumps protegidos. Projeto independente, sem afiliação à SEGA.
+Consulte [SUN-V2/README.md](SUN-V2/README.md) para o estado técnico vigente. Documentos em `docs/` são registros históricos da V1, salvo indicação explícita em contrário.
