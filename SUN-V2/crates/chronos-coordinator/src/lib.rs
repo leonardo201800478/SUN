@@ -3,7 +3,8 @@
 //! CHRONOS coordination policy primitives.
 //!
 //! This crate selects a conservative advance limit from already-converted common
-//! timestamps. It deliberately does not own a deadline queue, choose event
+//! timestamps. It owns an agenda-independent deadline lifecycle ledger, but no
+//! production agenda or global dispatcher. It does not choose physical event
 //! precedence, advance devices, or assign physical phases. Those responsibilities
 //! remain separate until their semantics and implementation costs are validated.
 
