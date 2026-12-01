@@ -1,8 +1,8 @@
 # Z80-INT-002A — auditoria de lacunas de deadlines, causalidade e fronteiras
 
-**Estado:** auditoria documental concluída; implementação NÃO iniciada.  
-**Baseline:** `main` em `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.  
-**Escopo:** comparar os requisitos normativos R1 com as APIs publicadas de `sun-chronos-coordinator` e `sun-z80-chronos-bridge`.  
+**Estado:** auditoria documental concluída; implementação NÃO iniciada.
+**Baseline:** `main` em `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+**Escopo:** comparar os requisitos normativos R1 com as APIs publicadas de `sun-chronos-coordinator` e `sun-z80-chronos-bridge`.
 **Não escopo:** implementar agenda, watermark, dispatcher, nova representação temporal, IRQ/NMI, I/O, VDP, PSG ou snapshot composto.
 
 ## 1. Fontes e proveniência
@@ -132,4 +132,3 @@ Até que as lacunas sejam resolvidas:
 - `Z80-INT-001`: permanece **IN PROGRESS**.
 - `TIME-REP-002`: permanece **IN PROGRESS**; medição local concluída, horizonte operacional e evidência de perfil/fase continuam abertos.
 - `F2-SMS-001`: **BLOCKED / NOT RUN**.
-
