@@ -557,14 +557,9 @@ mod tests {
                 let denominator = clock.denominator();
                 for initial_phase in 0_u64..denominator {
                     for elapsed in 0_u64..=48 {
-                        let expected =
-                            tick_oracle(numerator, denominator, initial_phase, elapsed);
+                        let expected = tick_oracle(numerator, denominator, initial_phase, elapsed);
                         assert_eq!(
-                            convert_elapsed(
-                                u128::from(elapsed),
-                                clock,
-                                u128::from(initial_phase),
-                            ),
+                            convert_elapsed(u128::from(elapsed), clock, u128::from(initial_phase),),
                             Ok(expected),
                             "ratio={numerator}/{denominator}, phase={initial_phase}, elapsed={elapsed}"
                         );
@@ -605,9 +600,7 @@ mod tests {
                             "chunked ratio={numerator}/{denominator}, phase={initial_phase}, elapsed={elapsed}"
                         );
                         assert_eq!(
-                            ClockDomain::restore(chunked.snapshot())
-                                .unwrap()
-                                .snapshot(),
+                            ClockDomain::restore(chunked.snapshot()).unwrap().snapshot(),
                             chunked.snapshot()
                         );
                     }
@@ -633,8 +626,8 @@ mod tests {
                     for edge_index in 1_u128..=32 {
                         // An edge k local cycles ahead is exactly
                         // (k * denominator - phase) / numerator common ticks.
-                        let scaled = edge_index * u128::from(denominator)
-                            - u128::from(initial_phase);
+                        let scaled =
+                            edge_index * u128::from(denominator) - u128::from(initial_phase);
                         let whole = scaled / u128::from(numerator);
                         let remainder = scaled % u128::from(numerator);
                         let expected = RationalInstant::new(
@@ -652,5 +645,4 @@ mod tests {
             }
         }
     }
-
 }
