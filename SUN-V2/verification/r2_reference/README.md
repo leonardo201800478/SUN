@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current candidate contains **260 deterministic tests** across 15 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The current candidate contains **261 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -51,13 +51,14 @@ The current candidate contains **260 deterministic tests** across 15 modules, in
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
 | `test_atomicity.py` | 10 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
+| `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **260** | Historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`; the two new boundary-fixture tests are validated by the current PR CI. |
+| **Total** | **261** | Historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`; current discovery includes the coordinator conformance case and two new boundary-fixture tests. |
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
-**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two new boundary-fixture tests and nine Rust boundary vectors are being validated in PR #1384. R2 gate approval is recorded in R2_CLOSEOUT and was published by PR #1283. R3 is CLOSED with no candidate selected; R4/R5 are CLOSED with accepted limitations. Production CHRONOS/V2 work is authorized after R5, subject to remaining implementation proofs, benchmarks and first integrated SMS validation.
+**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two boundary-fixture tests and nine Rust boundary vectors are being validated in the current boundary-test PR. R2 gate approval is recorded in R2_CLOSEOUT and was published by PR #1283. R3 is CLOSED with no candidate selected; R4/R5 are CLOSED with accepted limitations. Production CHRONOS/V2 work is authorized after R5, subject to remaining implementation proofs, benchmarks and first integrated SMS validation.
 
 **Earlier executed candidate:** 24 tests PASS in CI #10619 on Git SHA `a0c0782ff4d8e9886144b20bde36e42bcc6f1eff`, with oracle SHA-256 `160489b753575f0e7fcb12892eb58f7199a1dc5828c5bb4f13c266f557ba001a`, Python 3.14.4, Linux x86_64. This is historical evidence for that exact candidate only.
 
