@@ -85,7 +85,7 @@ pub enum GrantDecision {
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
 /// transaction adapter for the current Z80 M-cycle.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Z80ChronosBridge {
     clock: ClockDomain,
     cpu: Z80,
