@@ -253,7 +253,7 @@ fn run_time_operation(operation: TimeOperation, ratio: ClockRatio, start: u128) 
             let first = first_domain.edge_time_after(1).unwrap();
             let second = second_domain.edge_time_after(1).unwrap();
             for _ in 0..OPERATIONS_PER_SAMPLE {
-                let value = match black_box(first.cmp(&second)) {
+                let value = match black_box(&first).cmp(black_box(&second)) {
                     std::cmp::Ordering::Less => 1,
                     std::cmp::Ordering::Equal => 2,
                     std::cmp::Ordering::Greater => 3,
