@@ -57,11 +57,11 @@ pub fn group_by_time(mut events: Vec<Deadline>) -> Vec<DispatchBatch> {
     let mut batches: Vec<DispatchBatch> = Vec::new();
 
     for event in events {
-        if let Some(last) = batches.last_mut() {
-            if last.at == event.at {
-                last.events.push(event);
-                continue;
-            }
+        if let Some(last) = batches.last_mut()
+            && last.at == event.at
+        {
+            last.events.push(event);
+            continue;
         }
         batches.push(DispatchBatch {
             at: event.at,
