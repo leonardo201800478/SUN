@@ -1070,6 +1070,12 @@ def replace_deadline(
     if cancel_at <= admission_frontier:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "replacement C<=A(E_replace) is retroactive")
+    if (
+        cancel_microstep_level is not None
+        and cancel_microstep_level > book.max_microsteps
+    ):
+        return DeadlineEvaluation(book, DeadlineCode.RESOURCE_EXHAUSTED,
+                                  "replacement cancellation microstep exceeds the finite book limit")
 
     cancel_phase_error = _phase_binding_error(
         state, relation_id=cancel_phase_relation_id,
