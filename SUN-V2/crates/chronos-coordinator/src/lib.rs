@@ -175,10 +175,7 @@ pub enum AdvanceOutcome {
     /// The requested target was reached and all obligations through it were resolved.
     Reached { at: MachineTime },
     /// Progress stopped at a boundary; reaching its coordinate does not imply completion.
-    StoppedAt {
-        at: MachineTime,
-        reason: StopReason,
-    },
+    StoppedAt { at: MachineTime, reason: StopReason },
     /// A dependency prevents further progress.
     Blocked {
         at: MachineTime,
@@ -341,9 +338,7 @@ pub fn validate_outcome(
         AdvanceOutcome::Reached { .. } => {}
         AdvanceOutcome::StoppedAt { at, reason } if at == plan.limit => {
             let matches_limit = match reason {
-                StopReason::SafeHorizon => plan
-                    .limiting_sources
-                    .contains(LimitSource::SafeHorizon),
+                StopReason::SafeHorizon => plan.limiting_sources.contains(LimitSource::SafeHorizon),
                 StopReason::AutonomousDeadline(identity) => {
                     plan.limiting_sources
                         .contains(LimitSource::AutonomousDeadline)
@@ -392,9 +387,10 @@ mod tests {
     fn requested_target_wins_when_all_constraints_are_later() {
         let plan = plan_advance(time(10), time(20), AdvanceConstraints::new(time(30))).unwrap();
         assert_eq!(plan.limit(), time(20));
-        assert!(plan
-            .limiting_sources()
-            .contains(LimitSource::RequestedTarget));
+        assert!(
+            plan.limiting_sources()
+                .contains(LimitSource::RequestedTarget)
+        );
         assert!(!plan.is_limited_before_target());
     }
 
@@ -403,15 +399,9 @@ mod tests {
         let plan = plan_advance(time(10), time(30), AdvanceConstraints::new(time(20))).unwrap();
         assert_eq!(plan.limit(), time(20));
         assert!(plan.is_limited_before_target());
-        assert!(plan
-            .limiting_sources()
-            .contains(LimitSource::SafeHorizon));
+        assert!(plan.limiting_sources().contains(LimitSource::SafeHorizon));
         assert_eq!(
-            validate_outcome(
-                time(10),
-                plan,
-                AdvanceOutcome::Reached { at: time(20) }
-            ),
+            validate_outcome(time(10), plan, AdvanceOutcome::Reached { at: time(20) }),
             Err(OutcomeError::ReachedWhileConstrained)
         );
         assert_eq!(
@@ -500,8 +490,8 @@ mod tests {
 
     #[test]
     fn reached_requires_target_and_no_stricter_limit() {
-        let unconstrained = plan_advance(time(10), time(20), AdvanceConstraints::new(time(20)))
-            .unwrap();
+        let unconstrained =
+            plan_advance(time(10), time(20), AdvanceConstraints::new(time(20))).unwrap();
         assert_eq!(
             validate_outcome(
                 time(10),
@@ -511,8 +501,8 @@ mod tests {
             Ok(())
         );
 
-        let constrained = plan_advance(time(10), time(20), AdvanceConstraints::new(time(19)))
-            .unwrap();
+        let constrained =
+            plan_advance(time(10), time(20), AdvanceConstraints::new(time(19))).unwrap();
         assert_eq!(
             validate_outcome(
                 time(10),
@@ -559,10 +549,7 @@ mod tests {
                 plan,
                 AdvanceOutcome::StoppedAt {
                     at: time(20),
-                    reason: StopReason::DeviceBoundary {
-                        owner: 3,
-                        code: 4,
-                    },
+                    reason: StopReason::DeviceBoundary { owner: 3, code: 4 },
                 }
             ),
             Ok(())
