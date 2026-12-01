@@ -199,6 +199,11 @@ jobs:
           test ! -e Cargo.toml
           test ! -e Cargo.lock
           test ! -e native/audio_output/Cargo.toml
+          if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print | grep -q .; then
+            echo "Found an active Cargo.lock outside SUN-V2"
+            find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.lock -print
+            exit 1
+          fi
           if find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print | grep -q .; then
             echo "Found an active Cargo.toml outside SUN-V2"
             find . -path './.git' -prune -o -path './SUN-V2' -prune -o -name Cargo.toml -print
@@ -208,6 +213,7 @@ jobs:
           test -f legacy/v1/build-system/Cargo.toml.legacy
           test -f legacy/v1/build-system/Cargo.lock.legacy
           test -f legacy/v1/build-system/native-audio-output-Cargo.toml.legacy
+          test -f legacy/v1/build-system/native-audio-output-Cargo.lock.legacy
           test -f legacy/v1/README.md
           if grep -RInE 'cargo[[:space:]]+(fmt|check|build|test|clippy|run|metadata).*([[:space:]]|--manifest-path[=[:space:]])(native/|rust/runtime/)' .github/workflows --exclude=ci.yml scripts/compile-fast.ps1 scripts/project.ps1; then
             echo "An active workflow or build helper still targets V1"
