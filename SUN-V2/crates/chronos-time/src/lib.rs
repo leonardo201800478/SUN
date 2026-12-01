@@ -529,4 +529,120 @@ mod tests {
             Err(ClockError::ArithmeticOverflow)
         );
     }
+
+    // Deliberately simple, per-common-tick oracle. This is independent of the
+    // quotient/remainder decomposition used by convert_elapsed.
+    fn tick_oracle(
+        numerator: u64,
+        denominator: u64,
+        initial_phase: u64,
+        elapsed: u64,
+    ) -> (u128, u128) {
+        let mut cycles = 0_u128;
+        let mut phase = u128::from(initial_phase);
+        for _ in 0..elapsed {
+            phase += u128::from(numerator);
+            cycles += phase / u128::from(denominator);
+            phase %= u128::from(denominator);
+        }
+        (cycles, phase)
+    }
+
+    #[test]
+    fn exhaustive_small_ratios_match_independent_per_tick_oracle() {
+        for raw_numerator in 1_u64..=9 {
+            for raw_denominator in 1_u64..=9 {
+                let clock = ratio(raw_numerator, raw_denominator);
+                let numerator = clock.numerator();
+                let denominator = clock.denominator();
+                for initial_phase in 0_u64..denominator {
+                    for elapsed in 0_u64..=48 {
+                        let expected = tick_oracle(numerator, denominator, initial_phase, elapsed);
+                        assert_eq!(
+                            convert_elapsed(u128::from(elapsed), clock, u128::from(initial_phase),),
+                            Ok(expected),
+                            "ratio={numerator}/{denominator}, phase={initial_phase}, elapsed={elapsed}"
+                        );
+
+                        let mut one_shot = ClockDomain::with_phase(
+                            clock,
+                            MachineTime::ZERO,
+                            u128::from(initial_phase),
+                        )
+                        .unwrap();
+                        one_shot
+                            .advance_to(MachineTime::from_ticks(u128::from(elapsed)))
+                            .unwrap();
+                        assert_eq!(
+                            (one_shot.total_cycles(), one_shot.phase()),
+                            expected,
+                            "one-shot ratio={numerator}/{denominator}, phase={initial_phase}, elapsed={elapsed}"
+                        );
+
+                        let mut chunked = ClockDomain::with_phase(
+                            clock,
+                            MachineTime::ZERO,
+                            u128::from(initial_phase),
+                        )
+                        .unwrap();
+                        let mut at = 0_u64;
+                        let mut stride = 1_u64;
+                        while at < elapsed {
+                            at = (at + stride).min(elapsed);
+                            chunked
+                                .advance_to(MachineTime::from_ticks(u128::from(at)))
+                                .unwrap();
+                            stride = (stride % 7) + 1;
+                        }
+                        assert_eq!(
+                            chunked.snapshot(),
+                            one_shot.snapshot(),
+                            "chunked ratio={numerator}/{denominator}, phase={initial_phase}, elapsed={elapsed}"
+                        );
+                        assert_eq!(
+                            ClockDomain::restore(chunked.snapshot()).unwrap().snapshot(),
+                            chunked.snapshot()
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn exhaustive_small_future_edges_match_independent_rational_equation() {
+        for raw_numerator in 1_u64..=9 {
+            for raw_denominator in 1_u64..=9 {
+                let clock = ratio(raw_numerator, raw_denominator);
+                let numerator = clock.numerator();
+                let denominator = clock.denominator();
+                for initial_phase in 0_u64..denominator {
+                    let domain = ClockDomain::with_phase(
+                        clock,
+                        MachineTime::from_ticks(100),
+                        u128::from(initial_phase),
+                    )
+                    .unwrap();
+                    for edge_index in 1_u128..=32 {
+                        // An edge k local cycles ahead is exactly
+                        // (k * denominator - phase) / numerator common ticks.
+                        let scaled =
+                            edge_index * u128::from(denominator) - u128::from(initial_phase);
+                        let whole = scaled / u128::from(numerator);
+                        let remainder = scaled % u128::from(numerator);
+                        let expected = RationalInstant::new(
+                            MachineTime::from_ticks(100 + whole),
+                            u64::try_from(remainder).unwrap(),
+                            numerator,
+                        );
+                        assert_eq!(
+                            domain.edge_time_after(edge_index),
+                            Ok(expected),
+                            "ratio={numerator}/{denominator}, phase={initial_phase}, edge={edge_index}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
