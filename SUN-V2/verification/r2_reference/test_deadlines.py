@@ -675,6 +675,8 @@ class R2BCancellationRaceTests(unittest.TestCase):
         rejected = cancel_deadline(
             deadline, machine(progress=10), owner="cpu", identity="evt",
             generation=1, at_common=Fraction(10), microstep_level=1,
+            phase_relation_id="not-registered",
+            phase_order=1, phase_evidence="not-registered-evidence",
         )
         self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(rejected.book, deadline)
@@ -1019,6 +1021,17 @@ class R2BReplacementTests(unittest.TestCase):
         self.assertEqual(result.book.pending_cancellations, ())
         self.assertIsNone(result.book.watermark_common)
 
+    def test_replacement_admission_precedes_invalid_causal_metadata(self):
+        rejected = replace_deadline(
+            self.initial, machine(progress=4), owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="replacement-effect",
+            cancel_phase_relation_id="not-registered",
+            cancel_phase_order=1, cancel_phase_evidence="not-registered-evidence",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(rejected.book, self.initial)
+
     def test_replacement_has_strict_admission_and_own_participant_set(self):
         initial_state = machine(
             participants=("cpu", "vdp"),
@@ -1258,6 +1271,46 @@ class R2BCausalTieTests(unittest.TestCase):
             book, state, identity="b", at=10,
             phase_relation_id="sms-other-order",
             phase_order=2, phase_evidence="other-evidence",
+        ).book
+        result = close_watermark(book, Fraction(10), state)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, book)
+
+    def test_partial_profile_relation_cannot_order_noncommutative_pair(self):
+        base = phase_fixture()
+        partial = PhaseRelation(
+            relation_id="sms-partial-order",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
+            phases=frozenset({1, 2, 3}),
+            precedes=frozenset({(1, 2)}),
+        )
+        bindings = tuple(
+            PhaseEvidenceBinding(
+                evidence_id=f"partial-{suffix}",
+                relation_id=partial.relation_id,
+                profile=partial.profile,
+                profile_revision=partial.profile_revision,
+                scopes=partial.scopes,
+                source="partial-order fixture",
+                source_domain="cpu",
+            )
+            for suffix in ("one", "three")
+        )
+        state = machine(
+            phase_relations=base.phase_relations + (partial,),
+            phase_evidence_bindings=base.phase_evidence_bindings + bindings,
+        )
+        book = publish(
+            DeadlineBook(), state, identity="one", at=10,
+            phase_relation_id=partial.relation_id,
+            phase_order=1, phase_evidence="partial-one",
+        ).book
+        book = publish(
+            book, state, identity="three", at=10,
+            phase_relation_id=partial.relation_id,
+            phase_order=3, phase_evidence="partial-three",
         ).book
         result = close_watermark(book, Fraction(10), state)
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
