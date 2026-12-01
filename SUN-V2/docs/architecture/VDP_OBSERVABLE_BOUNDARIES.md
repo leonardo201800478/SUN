@@ -58,6 +58,19 @@ Entretanto, há um comentário em `read_port()` afirmando que “SMS1 collision 
 8. **PAL-M:** o perfil VDP V1 retorna 3.579545 MHz para PAL-M, em conflito com o modelo MAME de 3.575611 MHz no Z80/PSG. A placa TecToy usa MC1377P; há candidato comunitário de XTAL 10.726834 MHz e relato não confirmado de 10.746168 MHz. A subportadora 3.575611 MHz pode ser separada do clock CPU/VDP. O VDP PAL-M também usa 262 linhas no V1. Clock e perfil precisam de esquema/medição TecToy.
 9. **HCounter report:** o comparativo fornecido em 15/11 registra início de sequência HCounter diferente entre Sega Emulator e ares, embora ambos apresentem salto `$93 → $E9`. O relatório não fixa SHA/ROM hash/ambiente, logo precisa ser reexecutado.
 
+## 4.1 Evidência comparativa de regressão — Road Rash / MT09493
+
+MAME Testers MT09493 reportou Road Rash SMS com o título deslocando a região errada da tela e travando durante o desenho do logo. O relato associou temporalmente a regressão à entrada do novo Z80 core no MAME 0.267, mas isso não estabeleceu causalidade no Z80/NMI.
+
+A correção efetivamente merged pelo MAME em PR #15837 (commit `31aa54d2661b9e2c02919f1d69d910702196bb19`) alterou em `video/315_5124.cpp`:
+
+- `DISPLAY_CB_HPOS`: 2 → 12;
+- comentário da alteração: scroll do título de Road Rash corrigido por timing de reload do line counter.
+
+**Classificação:** FACT sobre o diff do MAME; OBSERVATION sobre a regressão reportada; UNKNOWN sobre a posição física exata do reload e sobre qualquer causalidade NMI. O diff não modifica o caminho Z80/NMI.
+
+**Regra para SUN V2:** usar esse caso como vetor discriminante de line-counter reload e interação temporal VDP/CPU. Não importar HPos 12 como constante física, nem atribuir o problema a NMI sem trace que demonstre a divergência. O documento [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](../testing/SMS_GAME_COMPATIBILITY_REGRESSIONS.md) define RR-SMS-01/02/03 e exige progressão autônoma sem Pause/F5.
+
 ## 5. Priorização por impacto em jogos
 
 | Prioridade | Efeito | Justificativa |
