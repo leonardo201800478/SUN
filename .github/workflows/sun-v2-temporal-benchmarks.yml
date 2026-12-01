@@ -42,10 +42,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench | tee bench-results.csv
+          for repetition in 1 2 3; do
+            cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-chronos-bench --bin temporal-bench | tee "bench-results-${repetition}.csv"
+          done
       - name: Upload benchmark results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sun-v2-temporal-bench-${{ runner.os }}
-          path: bench-results.csv
+          path: bench-results-*.csv
           if-no-files-found: error
