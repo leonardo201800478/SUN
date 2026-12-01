@@ -14,8 +14,9 @@ A CPU retém a identidade lógica da operação (`transaction_id`) e a fase da m
 
 - `WaitObservation`: token imutável emitido por `PendingBusTransaction::record_wait_sample`, com chave, sequência, origem (External/Fixture) e fronteira (T2/Tw falling).
 - `BusSample`: token imutável emitido por `PendingBusTransaction::sample`, com chave, marker, fronteira e valor capturado.
+- `CommitReceipt`: token imutável emitido por `commit_with` após o efeito do dispositivo ser aplicado no marco declarado; retry idempotente devolve o mesmo receipt sem reaplicar o efeito.
 
-Os campos dos tokens são privados; o consumidor usa getters. O Z80 valida owner/ID/generation, marker e fronteira esperada antes de alterar o estado arquitetural. TW automático não pode ser enviado como WAIT externo. A CPU não mantém contador de WAIT: sequência, origem e histórico de amostras pertencem ao ledger do barramento e são preservados no snapshot desse ledger.
+Os campos dos tokens são privados; o consumidor usa getters. O Z80 valida owner/ID/generation, marker e fronteira esperada antes de alterar o estado arquitetural. TW automático não pode ser enviado como WAIT externo. A CPU não mantém contador de WAIT: sequência, origem e histórico de amostras pertencem ao ledger do barramento e são preservados no snapshot desse ledger. Para escrita, o ledger aplica o efeito exactly-once em WR deactivation e emite `CommitReceipt`; a CPU só encerra o M-cycle ao consumir esse receipt.
 
 O harness dos testes cria um `PendingBusTransaction`, registra a observação/amostra no ledger e só então entrega o token à CPU. O Z80 não constrói nem possui o ledger. O chamador do runtime deverá manter o ledger por transação e compor seu snapshot com o snapshot da CPU.
 
@@ -30,7 +31,7 @@ O harness dos testes cria um `PendingBusTransaction`, registra a observação/am
 
 ## Limitações
 
-- Não implementa escrita de memória, I/O, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- Implementa somente o ciclo de escrita necessário a LD (HL),A; não implementa outros writes, I/O, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
 - Ainda não existe adaptador integrado que crie/gerencie os ledgers, faça decode de endereço e componha snapshots CPU+barramento.
@@ -40,4 +41,4 @@ Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
 
 ## Contrato do adaptador
 
-O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é implementar o adaptador que mantém os ledgers fora do Z80, seguido por escrita de memória com commit na desativação de WR.
+O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é implementar o adaptador runtime que mantém os ledgers fora do Z80, faz decode de endereço e compõe snapshots CPU+barramento.
