@@ -15,7 +15,8 @@ Isolated transaction-lifecycle primitive for the V2 bus adapter.
 - Fixed-capacity marker plans (four sample and four commit markers); no heap allocation in marker hot paths.
 - Explicit lifecycle: Created, InProgress, Waiting, Ready, Completed, Cancelled, Failed.
 - Independent exactly-once sample and commit markers.
-- Ledger-issued immutable `BusSample` and `WaitObservation` tokens; token fields are private and exposed through read-only getters.
+- Ledger-issued immutable `BusSample`, `WaitObservation`, and `CommitReceipt` tokens; token fields are private and exposed through read-only getters.
+- `commit_with` returns the same receipt on an idempotent retry and does not reapply the device effect.
 - Idempotent retries for recorded samples/commits, including after transaction completion.
 - Separate external WAIT/fixture WAIT observations and CPU-generated automatic TW accounting; the selected WAIT source remains stable within one transaction.
 - Snapshot/restore validation of transaction identity, markers, WAIT history, and control state.
