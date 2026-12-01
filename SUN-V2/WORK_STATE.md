@@ -205,6 +205,6 @@ Não fazer / fora de escopo:
 |---|---|---|---|---|
 | 2026-12-01 | `TRACK-001` — criar método de continuidade e registrar baseline | `IN PROGRESS` até merge desta documentação | Branch `docs/sun-v2-work-continuity`; base `7910c9c...` | Revisar/mergear PR documental |
 | 2026-12-01 | `Z80-INT-001A` — reconstrução de interfaces e plano de integração | `IN PROGRESS`; plano documental | Branch `feat/sun-v2-z80-chronos-bridge`; plano `Z80_INT_001_INTEGRATION_PLAN.md` | Implementar composição CHRONOS/Z80 |
-| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; CI NOT RUN/PENDING | PR #1377; HEAD `c8642483960b15425c8fe8c15946506853337bd7`; run #46576317947 | Analisar CI Linux/Windows e corrigir falhas; sem merge até autorização explícita |
+| 2026-12-01 | `Z80-INT-001B/C/D` — bridge T-state, leitura/escrita e WAIT inicial | `IN PROGRESS`; CI NOT RUN/PENDING | PR #1377; HEAD `634bde96301ab50ef1e52eb3afd5e6c4aa74641b`; run #46576652342 | Analisar CI Linux/Windows e corrigir falhas; sem merge até autorização explícita |
 
 > Ao atualizar este histórico, não apagar entradas anteriores. Corrigir erros por nova entrada de retificação, preservando a trilha de auditoria.
