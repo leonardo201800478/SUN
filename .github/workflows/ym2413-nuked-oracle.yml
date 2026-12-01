@@ -1,4 +1,4 @@
-name: YM2413 external Nuked oracle adapter
+name: SUN V2 — external YM2413 reference oracle (research only)
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ jobs:
   build-and-smoke-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Sega Emulator
+      - name: Checkout SUN repository
         uses: actions/checkout@v4
 
       - name: Checkout pinned Nuked-OPLL reference
