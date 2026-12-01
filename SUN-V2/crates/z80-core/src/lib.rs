@@ -606,9 +606,7 @@ impl Z80 {
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
-                let receipt = input
-                    .memory_commit
-                    .ok_or(Z80Error::MissingMemoryCommit)?;
+                let receipt = input.memory_commit.ok_or(Z80Error::MissingMemoryCommit)?;
                 if receipt.key() != self.transaction_key(write.transaction_id) {
                     return Err(Z80Error::WrongTransactionKey {
                         expected: self.transaction_key(write.transaction_id),
