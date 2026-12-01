@@ -40,7 +40,7 @@ The crate now contains an agenda-independent `DeadlineBook` lifecycle ledger:
 - Owner/ID/generation identity and monotonic generation admission.
 - Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Superseded`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
 - Atomic predecessor supersession + successor publication.
-- Cancellation admission and closed-watermark proof tokens are opaque and can only be minted inside the coordinator crate. The future admission layer owns A(E) and watermark validation.
+- Admitted-cancellation and exact-instant `ClaimPermit` tokens are opaque and can only be minted inside the coordinator crate. A claim permit authorizes the logical claim before W closes; the future admission layer owns A(E), participant validation and watermark closure.
 - `claim_at` receives an exact timestamp and opaque `ClaimPermit` from its caller; it does not choose the next event or scan/select an agenda timestamp.
 - Commutative simultaneous deadlines are claimed as one identity set. A non-commutative tie without a causal basis remains indeterminate; canonical identity ordering is serialization only.
 - Dispatch and completion retries are idempotent; cancelled/obsolete generations cannot dispatch.
