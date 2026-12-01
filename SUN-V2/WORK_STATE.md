@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `docs/time-rep-002-capacity-contract-20261201`
-**Baseline consultada:** `main` em `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`
+**Branch desta atualização documental:** `bench/time-rep-002-capacity-failpoints-20261201`
+**Baseline consultada:** `main` em `f147053a9b6f26084e212a71d86d39c03a219c61`
 **Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
 
 ---
@@ -407,3 +407,19 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Capacidade/OOM:** novo documento candidate-local `docs/temporal-core/AGENDA_CAPACITY_OOM_CONTRACT_CANDIDATE.md` nesta branch. A documentação Rust 1.99.1 confirma `try_reserve` estável em Vec/BinaryHeap/HashMap; BTreeMap std não lista reserva fallible estável. Isso é evidência de API, não seleção final de estrutura.
 
 **Próximo passo:** revisar e publicar o contrato candidate-local de capacidade/OOM; executar o script local no Windows representativo; depois definir limites a partir de workloads SMS e orçamento de memória. Não escolher max_pending, max_stale ou agenda sem essa evidência.
+
+---
+
+## TIME-REP-002 — failpoints de capacidade em harness descartável (2026-12-01)
+
+- **PR #1397:** [candidate capacity/OOM contract](https://github.com/leonardo201800478/SUN/pull/1397), merge SHA `f147053a9b6f26084e212a71d86d39c03a219c61`; documento candidate-local integrado, não ADR aprovado.
+- **Branch atual:** `bench/time-rep-002-capacity-failpoints-20261201`.
+- **Escopo:** módulo somente de teste `benchmarks/temporal/src/capacity_model.rs`; nenhuma estrutura de runtime CHRONOS.
+- **Candidatos modelados:** sorted vector e binary heap + índice HashMap, com `max_pending`, `max_heap_entries`, `max_stale`, `try_reserve` e failpoints determinísticos.
+- **Falhas cobertas no protótipo:** reserva do vetor, heap, índice ativo, compactação, buffer de dispatch e buffer de snapshot; asserts preservam o conjunto lógico anterior. Também cobre limite de capacidade, substituição por geração e cancelamento exato.
+- **OOM real:** NOT RUN (intencional). Falhas são injetadas antes das chamadas de reserva; não exaurir memória no processo de teste.
+- **BTreeMap:** permanece candidato de desempenho; não implementado no modelo recoverable-OOM devido à ausência de `try_reserve` estável em BTreeMap std.
+- **Estado:** aguardando fmt/Clippy/testes Windows x64. Nenhuma capacidade numérica nem agenda selecionada.
+- **Medição local:** script `run_windows_benchmark.ps1` disponível na main; execução em hardware local ainda NOT RUN.
+
+**Próximo passo:** validar o modelo de failpoints no Windows x64; depois pedir execução local do benchmark para comparar as agendas no hardware-alvo e, com workloads SMS, definir se a política de OOM será recuperável ou fatal.
