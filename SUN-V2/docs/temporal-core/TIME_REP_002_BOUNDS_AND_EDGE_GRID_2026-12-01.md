@@ -139,6 +139,30 @@ The 3/1 future-edge p50 range across the three processes was 13.17 ns on Linux a
 
 The extreme `u64_edge_ratio` future-edge case varied between separate workflow runs (Linux p50 41.68 ns in TIME-BENCH-001 and 61.16 ns here; Windows 45.90 ns and 42.32 ns). Treat it as environment-sensitive until isolated profiling; do not infer a specific division bottleneck from these figures.
 
+### PAL service-candidate follow-up
+
+- Exact measured HEAD: `2739ae91db04a6b76627a474d9c89c27a151bb0d`.
+- Main CI #46585119943: SUCCESS — Linux/Windows Rust workspace regression, fmt/Clippy/tests/release, PowerShell tooling, V1 isolation, change classification and documentation hygiene PASS. Conditional R2/R3 jobs and workflow validation were SKIPPED, not PASS.
+- Benchmark workflow #46585119912: SUCCESS on Linux and Windows; 58 unique result rows, three process runs per OS, 101 measured samples and three warm-ups per case. This produced 174 rows per OS / 348 process-result rows.
+- All 58 case digests were identical across all six process runs (three Linux + three Windows); zero digest mismatches. All time-operation rows reported zero allocations.
+- Toolchain: Rust/Cargo 1.99.1. Runner CPU differed: Linux Intel Xeon Platinum 8370C @ 2.80 GHz; Windows AMD EPYC 9V74 80-Core. Absolute Linux/Windows timings are not an OS-only comparison.
+- Artifact SHA-256:
+  - Linux: `e9bec935a076febeb85788555660783e01b340f3bb8864a046b3c9b260f181dd`
+  - Windows: `f06c234524361fbaeabcf602c9c1efa8cb77a2edba29a2ddaa946a50f1adc937`
+
+Median run-level percentiles for the PAL service candidate ratio `10,640,684 / 3,546,893` (ns/op):
+
+| Operation | Linux p50 | Linux p95 | Linux p99 | Windows p50 | Windows p95 | Windows p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| advance | 11.28 | 11.82 | 12.26 | 11.11 | 12.25 | 20.39 |
+| preview | 15.61 | 16.89 | 17.38 | 17.73 | 19.35 | 21.15 |
+| future_edge | 74.34 | 75.19 | 75.72 | 51.78 | 54.99 | 56.85 |
+| snapshot_restore | 11.34 | 12.36 | 12.79 | 11.72 | 13.83 | 13.96 |
+| rational_compare | 2.64 | 2.73 | 3.72 | 1.91 | 1.91 | 2.70 |
+
+Within the same run and runner, `future_edge` p50 for the PAL service candidate was about 3.83× the integer 3/1 candidate on Linux (74.34 vs 19.42 ns/op) and 3.21× on Windows (51.78 vs 16.10 ns/op). This is a repeatable **OBSERVATION** for the current u128 implementation and candidate ratio. It does not establish the cause, nor justify optimizing before isolated profiling and a u64/u128 A/B comparison. The Windows `advance` p50 range was 11.10–19.82 ns across processes, so its median hides one outlier.
+
+
 Still not measured:
 
 - u64 versus u128 counter, phase, and rational-instant representations;
