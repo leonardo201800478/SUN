@@ -441,6 +441,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ("claim", "root-a", 1, "", -1, 0, 0),
                 ("begin", "root-a", 1, "", -1, 1, 0),
             ),
+            authorization_state=state,
         )
         result = emit_child(
             forged, forged.active_tokens[0], state, owner="cpu",
@@ -600,8 +601,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         forged = replace(
             cycle,
+            authorization_state=state,
             root_events=(("root-a", 1),),
-            parent_links=(("root-b", 1, "root-a", 1),),
+            parent_links=(("root-b", 1, "root-a", 1),)
             next_token_id=3,
             event_states=(
                 ("root-a", 1, DispatchEventStatus.COMPLETED),
@@ -639,6 +641,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         forged = replace(
             cycle,
+            authorization_state=state,
             next_token_id=3,
             event_states=(
                 ("root-a", 1, DispatchEventStatus.COMPLETED),
