@@ -5,6 +5,7 @@ from fractions import Fraction
 from chronos_reference import ClockDomain, make_state
 from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
+    DispatchEventStatus,
     DispatchToken,
     active_dispatch_token,
     begin_dispatch,
@@ -91,7 +92,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(finished_root.code, DeadlineCode.ACCEPTED)
         root = next(item for item in finished_root.cycle.book.deadlines
                     if item.identity == "root")
-        self.assertEqual(root.status, DeadlineStatus.COMPLETED)
+        self.assertEqual(root.status, DeadlineStatus.SCHEDULED)
+        self.assertIn(("root", 1, DispatchEventStatus.COMPLETED),
+                      finished_root.cycle.event_states)
         self.assertEqual(finish_dispatch(finished_root.cycle, token).code,
                          DeadlineCode.STALE_IGNORED)
 
@@ -116,6 +119,12 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
         self.assertEqual(closed.cycle.book.watermark_common, Fraction(10))
+        completed = {
+            (item.identity, item.generation): item.status
+            for item in closed.cycle.book.deadlines
+        }
+        self.assertEqual(completed[("root", 1)], DeadlineStatus.COMPLETED)
+        self.assertEqual(completed[("child", 1)], DeadlineStatus.COMPLETED)
 
     def test_unrelated_roots_at_different_microsteps_are_not_ordered_by_number(self):
         cycle, state = published_roots(
