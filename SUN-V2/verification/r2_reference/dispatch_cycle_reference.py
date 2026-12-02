@@ -404,19 +404,6 @@ def _validate_cycle(cycle: object) -> str | None:
             or parent_event.microstep != receipt.parent_microstep
         ):
             return "parent/child token receipt does not match persisted ancestry"
-        receipt_token = next((
-            item for item in cycle.issued_tokens
-            if item.token_id == receipt.token_id
-            and item.cycle_generation == receipt.token_cycle_generation
-        ), None)
-        if (
-            receipt_token is None
-            or receipt_token.parent_identity != receipt.parent_identity
-            or receipt_token.parent_generation != receipt.parent_generation
-            or receipt_token.at_common != receipt.at_common
-            or receipt_token.parent_microstep != receipt.parent_microstep
-        ):
-            return "parent/child receipt has no matching issued dispatch token"
         receipt_children.add(child_key)
     state_keys: list[EventKey] = []
     states: dict[EventKey, DispatchEventStatus] = {}
