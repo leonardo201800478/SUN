@@ -702,6 +702,29 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
 
 
+    def test_active_dispatch_token_rejects_boolean_cycle_generation(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        captured = snapshot_dispatch_cycle(begun.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        token = active_dispatch_token(
+            restored.cycle, identity="root", generation=1
+        )
+        forged_token = replace(token, cycle_generation=True)
+        forged_cycle = replace(
+            restored.cycle, active_tokens=(forged_token,)
+        )
+        rejected = snapshot_dispatch_cycle(forged_cycle)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("active dispatch token descriptor", rejected.detail)
+
+
 
 if __name__ == "__main__":
     unittest.main()
