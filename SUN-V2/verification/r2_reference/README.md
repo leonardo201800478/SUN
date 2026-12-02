@@ -2,13 +2,14 @@
 
 This directory contains an independent, test-only reference model for R2.
 
-## Current gate status (2026-12-01)
+## Current gate status — active SUN V2 governance (2026-12-02)
 
-- **R2:** APPROVED and merged by PR #1283; this directory remains an independent test-only oracle, not production code.
-- **R3:** CLOSED — NO CANDIDATE SELECTED.
-- **R4/R5:** CLOSED with accepted limitations; consult their closeouts and the R5 decision dossier.
-- **Production:** authorized after R5. Concrete time representation and deadline agenda remain open to evidence/benchmark; the boundary vectors below do not freeze either choice.
-- Older status statements below are historical snapshots tied to their cited SHAs and CI runs, not current gate status.
+- **R0:** APPROVED (2026-11-24).
+- **R1:** IN ELABORATION / DRAFT; not approved.
+- **R2:** PENDING R1 approval and the required subsequent gates. The historical merge of the reference oracle by PR #1283 is evidence for that test artifact, not active gate approval in this sequence.
+- **R3, R4 and R5:** PENDING; none is approved or closed under the active project sequence.
+- **Production:** no production CHRONOS/V2 implementation before formal R5 approval.
+- This status follows active SUN V2 project governance. Historical repository closeouts remain historical evidence and do not promote gates.
 
 ## Reproducible run
 
@@ -59,7 +60,7 @@ The current branch discovers **323 deterministic tests** across 17 modules, incl
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
-**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two boundary-fixture tests and nine Rust boundary vectors passed in PR #1387, CI #46579877617, on integration HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 R2 tests Linux/Windows, mutation PASS; Rust fmt/Clippy/tests/release Linux/Windows PASS. R3/workflow lint were SKIPPED. R2 gate approval is recorded in R2_CLOSEOUT and was published by PR #1283. R3 is CLOSED with no candidate selected; R4/R5 are CLOSED with accepted limitations. Production CHRONOS/V2 work is authorized after R5, subject to remaining implementation proofs, benchmarks and first integrated SMS validation.
+**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two boundary-fixture tests and nine Rust boundary vectors passed in PR #1387, CI #46579877617, on integration HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 R2 tests Linux/Windows, mutation PASS; Rust fmt/Clippy/tests/release Linux/Windows PASS. R3/workflow lint were SKIPPED. Historical repository closeouts and PR #1283 record the merge of the reference-oracle test artifact. They remain historical repository records; under the active project governance, R1 is still in elaboration and R2–R5 remain pending. No production CHRONOS/V2 work is authorized before formal R5 approval.
 
 **Earlier executed candidate:** 24 tests PASS in CI #10619 on Git SHA `a0c0782ff4d8e9886144b20bde36e42bcc6f1eff`, with oracle SHA-256 `160489b753575f0e7fcb12892eb58f7199a1dc5828c5bb4f13c266f557ba001a`, Python 3.14.4, Linux x86_64. This is historical evidence for that exact candidate only.
 
