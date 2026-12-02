@@ -264,3 +264,21 @@ CI [#46974279942](https://github.com/leonardo201800478/SUN/actions/runs/46974279
 ### 8.5 Limites de aceitação
 
 Este resultado valida apenas o conjunto de testes executado no SHA citado e não aprova automaticamente R1 v0.3.19, R2 ou qualquer gate. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(17–22), a separação dos ledgers, a proveniência token-backed e a rastreabilidade de cada recibo ao ledger de tokens emitidos, o fechamento atômico e os testes antes de qualquer aceitação formal. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes; R3 SKIPPED não é PASS.
+
+
+## 9. Refinamento empilhado — PR #1422 (replay do dispatch_log)
+
+**Estado:** IMPLEMENTADO E VALIDADO COMO CANDIDATO no SHA `b5addf5e21d68f7f4a410f1643acf84acccab8c5`; aceitação formal e revisão adversarial independente continuam pendentes.
+
+A PR #1422 preserva o modelo de lifecycle/proveniência mais rigoroso e incorpora A/B sem substituir o replay por um ledger paralelo:
+
+- `DispatchLogEntry` passa a ter oito campos; o oitavo é `relation_id`, vazio para claim/begin/finish/renew/restore e preenchido somente no evento `emit`.
+- O replay de `dispatch_log` continua reconstruindo claim, token ativo, emissão, ancestry, finish e restore. O evento `emit` funciona como recibo token-backed porque o replay valida token id/generation, parent identity/generation e a ordem das transições.
+- `emit_child` exige exatamente uma `DispatchParentChildRelation` profile-owned aplicável e grava seu `relation_id` no registro de emissão.
+- A verificação de ancestry percorre cada aresta da cadeia transitiva e exige, para cada filho, um registro `emit` com token válido e relação declarada que cubra escopo e owners. Ausência de recibo/relação ou incompatibilidade de escopo/owner produz `IndeterminateCausalOrder`; descriptor de perfil/revisão inválido produz `InvalidInput`.
+- A validação de ancestry precede o bypass por comutatividade; ancestry fabricada não ganha precedência pelo vínculo isolado.
+- `DispatchEvaluation` expõe `DispatchDiagnostic` tipado com instante, operação/código, owner e estado, identidade/generation do evento, cadeia causal e token/cycle generation. O texto de apresentação deriva dos campos.
+
+**Cobertura e CI:** [#46976578919 — SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46976578919), SHA exato acima: **331/331 testes, 0 falhas/erros**, pinned runner duas vezes; mutation PASS; worktree CLEAN; Rust workspace, PowerShell, isolamento V1, classificação V2 e quality/unit regression PASS. R3, docs hygiene e workflow validation: SKIPPED.
+
+**Limite:** o resultado valida o candidato de referência e não prova comportamento físico, não aprova R1/R2 e não promove gates. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes. Nenhum código de produção CHRONOS/V2 está autorizado antes de R5.
