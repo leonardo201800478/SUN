@@ -121,7 +121,7 @@ def _is_ancestor(cycle: DispatchCycle, ancestor: EventKey, descendant: EventKey)
     return False
 
 
-def _validate_cycle(cycle: object) -> str | None:
+def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str | None:
     """Validate the cycle by replaying its persisted dispatch transition log."""
     if not isinstance(cycle, DispatchCycle):
         return "dispatch cycle has an invalid type"
@@ -142,6 +142,10 @@ def _validate_cycle(cycle: object) -> str | None:
     book_error = _validate_book_state(cycle.book)
     if book_error is not None:
         return book_error[1]
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return state_error
 
     keys = [
         (item.identity, item.generation)
@@ -266,6 +270,12 @@ def _validate_cycle(cycle: object) -> str | None:
         if action == "claim":
             if token_id != 0 or current is not DispatchEventStatus.PENDING:
                 return "claim receipt does not follow a pending event"
+            if state is not None:
+                authorization_error = _claim_authorization_error(
+                    cycle, states, key, state
+                )
+                if authorization_error is not None:
+                    return authorization_error
             if event.status not in (DeadlineStatus.SCHEDULED, DeadlineStatus.COMPLETED):
                 return "claim receipt conflicts with publication lifecycle"
             states[key] = DispatchEventStatus.CLAIMED
@@ -443,11 +453,62 @@ def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
     return None
 
 
+def _claim_authorization_error(
+    cycle: DispatchCycle,
+    states: dict[EventKey, DispatchEventStatus],
+    key: EventKey,
+    state: ReferenceState,
+) -> str | None:
+    """Recheck every claim's causal and profile-order preconditions during replay."""
+    deadline = _find(cycle.book, *key)
+    if deadline is None:
+        return "claim receipt references an absent deadline"
+    for other in cycle.book.deadlines:
+        other_key = (other.identity, other.generation)
+        if (
+            other_key == key or other.at_common != cycle.at_common
+            or other.status in (DeadlineStatus.CANCELLED, DeadlineStatus.FAILED)
+        ):
+            continue
+        pair_error = _pair_order_error(cycle, other, deadline, state)
+        if pair_error is not None:
+            return "claim receipt bypasses causal/profile ordering: " + pair_error[1]
+        other_state = states.get(other_key)
+        if _is_ancestor(cycle, other_key, key):
+            if other_state is not DispatchEventStatus.COMPLETED:
+                return "claim receipt precedes completion of its causal parent"
+        elif _is_ancestor(cycle, key, other_key):
+            if other_state is DispatchEventStatus.COMPLETED:
+                return "claim receipt follows completion of its causal child"
+        else:
+            precedes, code, detail = _compare_phase(
+                state,
+                left_relation_id=other.phase_relation_id, left_order=other.phase_order,
+                left_evidence=other.phase_evidence, left_profile=other.phase_profile,
+                left_profile_revision=other.phase_profile_revision,
+                right_relation_id=deadline.phase_relation_id, right_order=deadline.phase_order,
+                right_evidence=deadline.phase_evidence, right_profile=deadline.phase_profile,
+                right_profile_revision=deadline.phase_profile_revision,
+                scope="deadline_watermark_group",
+            )
+            if code is DeadlineCode.INVALID_INPUT:
+                return "claim receipt has invalid profile-order evidence: " + detail
+            if code is not None or precedes is None:
+                if other.commutative and deadline.commutative:
+                    continue
+                return "claim receipt has indeterminate independent-event order: " + detail
+            if precedes and other_state is not DispatchEventStatus.COMPLETED:
+                return "claim receipt precedes an unfinished profile-ordered event"
+            if not precedes and other_state is DispatchEventStatus.COMPLETED:
+                return "claim receipt follows a completed profile-ordered successor"
+    return None
+
+
 def claim_dispatch_event(
     cycle: DispatchCycle, state: ReferenceState, *, identity: str, generation: int
 ) -> DispatchEvaluation:
     """Claim one event in the separate ledger while the global watermark stays open."""
-    invalid = _validate_cycle(cycle)
+    invalid = _validate_cycle(cycle, state)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
     book_error = _validate_book_state(cycle.book, state)
@@ -646,7 +707,7 @@ def finalize_dispatch_watermark(
     cycle: DispatchCycle, state: ReferenceState, *, target_common: Fraction
 ) -> DispatchEvaluation:
     """Close W only after the entire same-instant causal set is logically resolved."""
-    invalid = _validate_cycle(cycle)
+    invalid = _validate_cycle(cycle, state)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
     if not _exact(target_common) or target_common != cycle.at_common:
