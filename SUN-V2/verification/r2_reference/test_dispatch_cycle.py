@@ -911,6 +911,34 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIn("exactly one applicable", rejected.detail)
         self.assertEqual(rejected.cycle, forged)
 
+    def test_parent_owner_mismatch_cannot_authenticate_child_receipt(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        wrong_parent_owner = DispatchParentChildRelation(
+            relation_id="cpu-parent-child",
+            profile=state.profile,
+            profile_revision=state.profile_revision,
+            scopes=frozenset({"deadline_watermark_group"}),
+            parent_owners=frozenset({"vdp"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        changed_state = replace(
+            state, dispatch_parent_child_relations=(wrong_parent_owner,)
+        )
+        forged = replace(finished.cycle, authorization_state=changed_state)
+        rejected = claim_dispatch_event(
+            forged, changed_state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertIn("exactly one applicable", rejected.detail)
+        self.assertEqual(rejected.cycle, forged)
+
     def test_profile_scope_mismatch_is_indeterminate(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
