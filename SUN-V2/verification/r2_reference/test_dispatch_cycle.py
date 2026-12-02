@@ -357,6 +357,16 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
         self.assertIn("active dispatch token descriptor", rejected.detail)
 
+    def test_first_claim_rejects_reference_watermark_not_bound_to_initial_book(self):
+        cycle, _state = published_roots()
+        mismatched_state = machine(watermark=5)
+        rejected = claim_dispatch_event(
+            cycle, mismatched_state, identity="root", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, cycle)
+        self.assertIsNone(rejected.cycle.authorization_state)
+
     def test_authorization_state_watermark_is_bound_to_initial_publication(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
