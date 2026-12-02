@@ -486,6 +486,9 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or not isinstance(token.token_id, int) or isinstance(token.token_id, bool)
             or token.token_id <= 0 or token.token_id >= cycle.next_token_id
             or token.token_id in tokens_by_id
+            or not isinstance(token.cycle_generation, int)
+            or isinstance(token.cycle_generation, bool)
+            or token.cycle_generation < 0
             or token.cycle_generation != cycle.cycle_generation
             or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
             or not isinstance(token.parent_generation, int)
