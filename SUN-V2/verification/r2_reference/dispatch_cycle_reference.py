@@ -136,15 +136,18 @@ def _diagnosed(function):
         if not isinstance(result, DispatchEvaluation) or result.diagnostic is not None:
             return result
         cycle = result.cycle
+        valid_cycle = isinstance(cycle, DispatchCycle)
         token = params.get("token") or result.token
+        if not isinstance(token, DispatchToken):
+            token = None
         identity = params.get("identity")
         generation = params.get("generation")
         if token is not None and identity is None:
             identity, generation = token.parent_identity, token.parent_generation
-        if identity is None and cycle.active_tokens:
+        if valid_cycle and identity is None and cycle.active_tokens:
             token = cycle.active_tokens[0]
             identity, generation = token.parent_identity, token.parent_generation
-        if identity is None and function.__name__ == "finalize_dispatch_watermark":
+        if valid_cycle and identity is None and function.__name__ == "finalize_dispatch_watermark":
             unresolved = sorted(
                 (key for key, status in _state_map(cycle).items()
                  if status not in (DispatchEventStatus.COMPLETED,
@@ -154,8 +157,14 @@ def _diagnosed(function):
             if unresolved:
                 identity, generation = unresolved[0]
         event = None
-        if isinstance(identity, str) and isinstance(generation, int) and not isinstance(generation, bool):
-            event = _find(cycle.book, identity, generation)
+        if (
+            valid_cycle and isinstance(identity, str)
+            and isinstance(generation, int) and not isinstance(generation, bool)
+        ):
+            try:
+                event = _find(cycle.book, identity, generation)
+            except (AttributeError, TypeError):
+                event = None
         owner = params.get("owner")
         if not isinstance(owner, str) or not owner.strip():
             owner = event.owner if event is not None else None
@@ -178,11 +187,15 @@ def _diagnosed(function):
             chain = tuple(reversed(reverse_chain))
         if function.__name__ == "emit_child" and token is not None:
             parent_key = (token.parent_identity, token.parent_generation)
-            child_key = (identity, generation) if isinstance(identity, str) and isinstance(generation, int) else None
+            child_key = (
+                (identity, generation)
+                if isinstance(identity, str) and isinstance(generation, int)
+                and not isinstance(generation, bool) else None
+            )
             if child_key is not None and child_key not in chain:
                 chain = (parent_key, child_key)
         diagnostic = DispatchDiagnostic(
-            at_common=cycle.at_common,
+            at_common=cycle.at_common if valid_cycle else Fraction(0),
             operation=function.__name__,
             code=result.code,
             owner=owner,
@@ -191,7 +204,10 @@ def _diagnosed(function):
             event_generation=generation if isinstance(generation, int) and not isinstance(generation, bool) else None,
             causal_chain=chain,
             token_id=token.token_id if token is not None else None,
-            cycle_generation=token.cycle_generation if token is not None else cycle.cycle_generation,
+            cycle_generation=(
+                token.cycle_generation if token is not None
+                else cycle.cycle_generation if valid_cycle else None
+            ),
             explanation=result.detail,
         )
         return replace(result, diagnostic=diagnostic)
@@ -513,10 +529,10 @@ def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEv
 def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
     """Require commutativity, authenticated protocol ancestry, or physical phase order."""
     left_key, right_key = (left.identity, left.generation), (right.identity, right.generation)
-    if _is_ancestor(cycle, left_key, right_key) or _is_ancestor(cycle, right_key, left_key):
-        return _parent_child_protocol_error(cycle, left, right, state)
     if left.commutative and right.commutative:
         return None
+    if _is_ancestor(cycle, left_key, right_key) or _is_ancestor(cycle, right_key, left_key):
+        return _parent_child_protocol_error(cycle, left, right, state)
     precedes, code, detail = _compare_phase(
         state,
         left_relation_id=left.phase_relation_id, left_order=left.phase_order,

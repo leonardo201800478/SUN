@@ -280,6 +280,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
         self.assertEqual(stale.cycle, finished.cycle)
+        self.assertEqual(stale.diagnostic.operation, "emit_child")
+        self.assertEqual(stale.diagnostic.token_id, token.token_id)
+        self.assertEqual(stale.diagnostic.cycle_generation, token.cycle_generation)
 
     def test_snapshot_restore_preserves_dispatch_and_invalidates_old_token(self):
         cycle, state = published_roots()
@@ -369,6 +372,47 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.diagnostic.owner, "cpu")
         self.assertEqual(rejected.diagnostic.causal_chain, (("root", 1), ("child", 1)))
 
+    def test_existing_ancestry_without_profile_declaration_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        no_declaration = machine(dispatch_parent_child_relations=())
+        rejected = claim_dispatch_event(
+            finished.cycle, no_declaration, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, finished.cycle)
+        self.assertEqual(rejected.diagnostic.causal_chain, (("root", 1), ("child", 1)))
+
+    def test_existing_ancestry_with_incompatible_profile_scope_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        incompatible = DispatchParentChildRelation(
+            relation_id="other-scope",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"some_other_scope"}),
+            parent_owners=frozenset({"cpu"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        incompatible_state = machine(dispatch_parent_child_relations=(incompatible,))
+        rejected = claim_dispatch_event(
+            finished.cycle, incompatible_state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, finished.cycle)
+
     def test_protocol_declaration_scope_mismatch_is_indeterminate(self):
         relation = DispatchParentChildRelation(
             relation_id="wrong-scope",
@@ -447,6 +491,20 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(stale.diagnostic.event_identity, "orphan")
         self.assertEqual(stale.diagnostic.token_id, 99)
         self.assertEqual(stale.diagnostic.cycle_generation, 0)
+
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        wrong_generation = replace(begun.token, cycle_generation=begun.token.cycle_generation + 1)
+        generation_rejected = emit_child(
+            begun.cycle, wrong_generation, state, owner="cpu", identity="wrong-generation",
+            generation=1, effect_id="effect:wrong-generation:1",
+        )
+        self.assertEqual(generation_rejected.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(generation_rejected.cycle, begun.cycle)
+        self.assertEqual(
+            generation_rejected.diagnostic.cycle_generation,
+            wrong_generation.cycle_generation,
+        )
 
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
         begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
