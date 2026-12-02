@@ -78,6 +78,6 @@ Mesmo que todos os testes passem, o resultado demonstra apenas a consistência d
 2. Ampliar a declaração de perfil para evidência verificável de completude de dependências/Affected(k); o status `COMPLETE` permanece apenas uma afirmação tipada.
 3. Modelar safe-boundary proof para grants em execução, incluindo os dois resultados: admissão válida após P_d observado e LateInput sem rollback quando P_d já ultrapassou a entrada.
 4. Modelar replay/snapshot completo do ledger e somente então estudar fechamento W com evidências compostas.
-5. Submeter o candidato a revisão adversarial independente, mantendo a baseline R2 aprovada intacta.
+5. Submeter o candidato a revisão adversarial independente, mantendo intacto o artefato histórico do oracle R2.
 
 **Decisão:** manter como draft/candidato. Nenhum merge, nenhuma alteração de baseline e nenhuma autorização de implementação de produção são solicitados por este incremento.
