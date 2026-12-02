@@ -189,7 +189,7 @@ def _validate_cycle(cycle: object) -> str | None:
         if key not in key_set:
             return "dispatch transition receipt references an absent event"
         history_keys.add(key)
-        if action in ("claim", "begin", "finish"):
+        if action in ("claim", "begin", "finish", "renew"):
             if parent_id != "" or parent_generation != -1:
                 return "non-emission transition contains parent provenance"
         elif action == "emit":
@@ -257,6 +257,7 @@ def _validate_cycle(cycle: object) -> str | None:
             return "deadline publication status cannot enter this dispatch cycle"
 
     active: dict[int, tuple[EventKey, int, int]] = {}
+    used_token_ids: set[int] = set()
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
         key = (identity, generation)
@@ -270,10 +271,13 @@ def _validate_cycle(cycle: object) -> str | None:
             states[key] = DispatchEventStatus.CLAIMED
         elif action == "begin":
             if (
-                token_id <= 0 or token_id >= cycle.next_token_id or token_id in active
+                token_id <= 0 or token_id >= cycle.next_token_id
+                or token_id in used_token_ids
+                or token_generation > cycle.cycle_generation
                 or current is not DispatchEventStatus.CLAIMED
             ):
                 return "begin receipt does not follow a unique logical claim"
+            used_token_ids.add(token_id)
             active[token_id] = (key, event.microstep, token_generation)
             states[key] = DispatchEventStatus.DISPATCHING
         elif action == "emit":
