@@ -393,9 +393,10 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 return "claim receipt conflicts with publication lifecycle"
             states[key] = DispatchEventStatus.CLAIMED
         elif action == "begin":
+            if token_id != replay_next_token_id:
+                return "begin receipt token identity is not sequential"
             if (
-                token_id != replay_next_token_id
-                or token_id in used_token_ids
+                token_id in used_token_ids
                 or token_generation != replay_generation
                 or current is not DispatchEventStatus.CLAIMED
             ):
