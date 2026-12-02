@@ -159,3 +159,25 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 - A validação R2-B no Windows x64 foi concluída no HEAD `f5f15837933baebbbab7cbe631eb866186af05d7`, CI [#46780147769](https://github.com/leonardo201800478/SUN/actions/runs/46780147769): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Os demais jobs aplicáveis de Rust, PowerShell, isolamento V1, workflow validation, classificação de impacto e higiene documental também passaram; R3 permaneceu SKIPPED.
 - R3 não foi reaberto para esta proposta. A aprovação histórica de R4/R5 permanece válida para o baseline anteriormente aprovado; ela não representa aprovação automática desta emenda posterior. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
 - Até aprovação formal, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
+
+## 6. BLOCKER 3 — proveniência causal de microsteps (revisão adversarial)
+
+**Estado:** ABERTO — impede aceitação da emenda até resolução documental e R2 discriminante.
+
+A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b5cd7bebfabb8ba9b` identificou uma lacuna entre R1 §16.6(2) e o modelo de deadline:
+
+1. R1 §16.6(2) limita a ordenação por microsteps a dependências causais **já estabelecidas** ou efeitos comutativos. Microstep não pode resolver conflito físico não comutativo cuja fase seja UNKNOWN.
+2. Em `deadline_reference.py`, `_causal_order_error` aceita automaticamente pares não comutativos quando seus níveis de microstep diferem; `_order_deadline_group` converte a diferença numérica em precedência. Esses caminhos não verificam uma dependência causal que justifique a diferença.
+3. `schedule_microstep` recebe apenas `current_microstep`; não recebe identidade/generation do evento pai nem prova de que a emissão ocorreu durante o despacho desse pai. Portanto, o modelo não distingue uma criança causalmente emitida de um evento independente com nível numérico maior.
+4. `test_distinct_microsteps_order_noncommutative_same_instant_events` valida root→child criados antes do fechamento de W. Não demonstra o ciclo de §16.6(3), no qual um evento é criado durante o despacho no mesmo instante. `close_watermark` combina claim e fechamento de W, enquanto `schedule_microstep` rejeita publicação em D<=W; o ciclo completo não está representado de ponta a ponta.
+
+**Impacto:** o protótipo pode tratar um número de microstep como prova causal sem dependência estabelecida. Isso conflita com §16.6(2). O resultado CI/R2 PASS no SHA acima não cobre essa lacuna semântica.
+
+**Resolução exigida antes de aceitar R1 v0.3.19/R2-B:**
+- definir no contrato como uma dependência lógica é estabelecida, identificada e preservada no mesmo instante;
+- representar no R2 a proveniência pai→filho (identidade/generation e contexto/corte de despacho ou token causal equivalente), não apenas `current_microstep`;
+- permitir que microsteps distintos ordenem eventos somente quando a dependência estiver validada; eventos não relacionados e não comutativos permanecem `IndeterminateCausalOrder` sem relação profile-owned comparável;
+- modelar o ciclo claim/dispatch do pai → emissão do filho → processamento do próximo microstep → fechamento de W, incluindo snapshot/restore;
+- adicionar testes negativos para pai ausente/obsoleto, emissão fora do despacho, microstep maior sem dependência, duas raízes não relacionadas e permutações de inserção.
+
+A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até a resolução e nova validação, a emenda permanece não aprovada; R1 v0.3.18 e R2 mergeado continuam normativos.
