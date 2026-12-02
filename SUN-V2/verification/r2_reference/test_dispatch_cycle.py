@@ -329,6 +329,59 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_restore_must_renew_every_active_token(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        captured = snapshot_dispatch_cycle(begun.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        token = active_dispatch_token(
+            restored.cycle, identity="root", generation=1
+        )
+        forged = replace(
+            restored.cycle,
+            dispatch_log=restored.cycle.dispatch_log[:-1],
+        )
+        rejected = finish_dispatch(forged, token)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, forged)
+
+    def test_restore_renews_all_active_tokens_in_one_generation(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
+        )
+        first_claim = claim_dispatch_event(
+            cycle, state, identity="root-a", generation=1
+        )
+        first_begin = begin_dispatch(
+            first_claim.cycle, identity="root-a", generation=1
+        )
+        second_claim = claim_dispatch_event(
+            first_begin.cycle, state, identity="root-b", generation=1
+        )
+        second_begin = begin_dispatch(
+            second_claim.cycle, identity="root-b", generation=1
+        )
+        captured = snapshot_dispatch_cycle(second_begin.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            {token.cycle_generation for token in restored.cycle.active_tokens},
+            {1},
+        )
+        current = restored.cycle
+        for identity in ("root-a", "root-b"):
+            token = active_dispatch_token(
+                current, identity=identity, generation=1
+            )
+            finished = finish_dispatch(current, token)
+            self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+            current = finished.cycle
+
     def test_snapshot_after_child_emission_restores_ancestry_without_duplicate_child(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
