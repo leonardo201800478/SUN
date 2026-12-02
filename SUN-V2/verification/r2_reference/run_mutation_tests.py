@@ -177,17 +177,16 @@ def main() -> int:
             ),
         },
         {
-            "name": "A_snapshot_skips_profile_bound_ancestry_validation",
+            "name": "A_commutativity_bypasses_ancestry_authentication",
             "source_relative": "dispatch_cycle_reference.py",
             "old": (
-                "provenance_error = _parent_child_protocol_error(\n"
-                "                cycle, event_by_key[parent], event_by_key[child], effective_state\n"
-                "            )"
+                "if _is_ancestor(cycle, left_key, right_key) or "
+                "_is_ancestor(cycle, right_key, left_key):"
             ),
-            "new": "provenance_error = None",
+            "new": "if False:",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_replay_rejects_child_receipt_from_another_profile_revision"
+                "test_commutative_ancestry_without_relation_receipt_is_indeterminate"
             ),
         },
         {

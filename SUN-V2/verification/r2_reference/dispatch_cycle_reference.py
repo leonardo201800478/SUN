@@ -495,17 +495,6 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             seen.add(current)
             current = emitted_parents[current]
 
-    if effective_state is not None:
-        for child, parent in emitted_parents.items():
-            provenance_error = _parent_child_protocol_error(
-                cycle, event_by_key[parent], event_by_key[child], effective_state
-            )
-            if provenance_error is not None:
-                code, detail = provenance_error
-                if code is DeadlineCode.INDETERMINATE:
-                    return "IndeterminateCausalOrder: " + detail
-                return detail
-
     # A finalized publication book has COMPLETED statuses. Replay starts those
     # events at PENDING only when the log proves they were dispatched in this cut.
     states: dict[EventKey, DispatchEventStatus] = {}
