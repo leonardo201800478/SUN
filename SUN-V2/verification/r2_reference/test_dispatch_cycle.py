@@ -47,7 +47,8 @@ def published_roots(*, descriptors=(("root", 1, 0, False),), max_microsteps=4):
         result = publish_deadline(
             book, state, owner="cpu", identity=identity, generation=generation,
             at_common=Fraction(10), effect_id=f"effect:{identity}:{generation}",
-            microstep=microstep > 0, microstep_level=microstep,
+            microstep=microstep > 0,
+            microstep_level=microstep if microstep > 0 else None,
             commutative=commutative,
         )
         if result.code is not DeadlineCode.ACCEPTED:
