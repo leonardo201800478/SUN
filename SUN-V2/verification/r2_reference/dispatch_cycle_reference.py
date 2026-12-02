@@ -226,6 +226,14 @@ def _exact(value: object) -> bool:
     return isinstance(value, (int, Fraction)) and not isinstance(value, bool)
 
 
+def _validation_failure(detail: str) -> tuple[DeadlineCode, str]:
+    """Preserve causal indeterminacy found while replaying a persisted claim log."""
+    marker = "IndeterminateCausalOrder: "
+    if detail.startswith(marker):
+        return DeadlineCode.INDETERMINATE, detail[len(marker):]
+    return DeadlineCode.INVALID_INPUT, detail
+
+
 def _state_map(cycle: DispatchCycle) -> dict[EventKey, DispatchEventStatus]:
     """Read the independent logical lifecycle ledger."""
     return {
@@ -860,7 +868,16 @@ def _claim_authorization_error(
             continue
         pair_error = _pair_order_error(cycle, other, deadline, state)
         if pair_error is not None:
-            return "claim receipt bypasses causal/profile ordering: " + pair_error[1]
+            detail = "claim receipt bypasses causal/profile ordering: " + pair_error[1]
+            if (
+                pair_error[0] is DeadlineCode.INDETERMINATE
+                and (
+                    _is_ancestor(cycle, other_key, key)
+                    or _is_ancestor(cycle, key, other_key)
+                )
+            ):
+                return "IndeterminateCausalOrder: " + detail
+            return detail
         other_state = states.get(other_key)
         if _is_ancestor(cycle, other_key, key):
             if other_state is not DispatchEventStatus.COMPLETED:
@@ -899,7 +916,8 @@ def claim_dispatch_event(
     """Claim one event in the separate ledger while the global watermark stays open."""
     invalid = _validate_cycle(cycle, state)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     book_error = _validate_book_state(cycle.book, state)
     if book_error is not None:
         return DispatchEvaluation(cycle, book_error[0], book_error[1])
@@ -979,7 +997,8 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
     """Open a dispatch context only for an event claimed in the logical ledger."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     if (
         not isinstance(identity, str) or not identity.strip()
         or not isinstance(generation, int) or isinstance(generation, bool)
@@ -1072,7 +1091,8 @@ def emit_child(
     """Publish a child at parent.microstep+1 only inside its active dispatch context."""
     invalid = _validate_cycle(cycle, state)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     book_error = _validate_book_state(cycle.book, state)
     if book_error is not None:
         return DispatchEvaluation(cycle, book_error[0], book_error[1])
@@ -1142,7 +1162,8 @@ def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvalu
     """Complete the logical parent dispatch and consume its active token exactly once."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     if not _is_active_token(cycle, token):
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED,
                                   "dispatch token is absent, malformed, already consumed or stale")
@@ -1169,7 +1190,8 @@ def finalize_dispatch_watermark(
     """Close W only after the entire same-instant causal set is logically resolved."""
     invalid = _validate_cycle(cycle, state)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     if not _exact(target_common) or target_common != cycle.at_common:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT,
                                   "this dispatch-cycle finalizer closes exactly its represented instant")
@@ -1254,7 +1276,8 @@ def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
     """Capture publication book, event lifecycle, ancestry and active token atomically."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(cycle, code, detail)
     return DispatchEvaluation(cycle, DeadlineCode.ACCEPTED, "dispatch cycle snapshot captured",
                               snapshot=DispatchSnapshot(cycle))
 
@@ -1267,7 +1290,8 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
         return DispatchEvaluation(empty, DeadlineCode.INVALID_INPUT, "dispatch snapshot has an invalid type")
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
-        return DispatchEvaluation(snapshot.cycle, DeadlineCode.INVALID_INPUT, invalid)
+        code, detail = _validation_failure(invalid)
+        return DispatchEvaluation(snapshot.cycle, code, detail)
     generation = snapshot.cycle.cycle_generation + 1
     tokens = tuple(replace(item, cycle_generation=generation)
                    for item in snapshot.cycle.active_tokens)
