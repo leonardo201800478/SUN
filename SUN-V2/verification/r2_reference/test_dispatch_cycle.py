@@ -1,9 +1,11 @@
 """R2-T14 tests for parent-provenance dispatch and same-instant watermark closure."""
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from chronos_reference import (
-    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
+    ClockDomain, DispatchParentChildRelation, PhaseEvidenceBinding,
+    PhaseRelation, make_state,
 )
 from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
@@ -22,7 +24,7 @@ from dispatch_cycle_reference import (
 
 
 def machine(*, progress=0, watermark=None, phase_relations=(),
-            phase_evidence_bindings=()):
+            phase_evidence_bindings=(), dispatch_parent_child_relations=None):
     """Build a one-domain abstract fixture with complete deadline input classes."""
     return make_state(
         profile="SMS-NTSC-ABSTRACT",
@@ -42,6 +44,18 @@ def machine(*, progress=0, watermark=None, phase_relations=(),
         profile_revision="candidate-r1-0.3.19",
         phase_relations=phase_relations,
         phase_evidence_bindings=phase_evidence_bindings,
+        dispatch_parent_child_relations=(
+            dispatch_parent_child_relations
+            if dispatch_parent_child_relations is not None
+            else (DispatchParentChildRelation(
+                relation_id="cpu-parent-child",
+                profile="SMS-NTSC-ABSTRACT",
+                profile_revision="candidate-r1-0.3.19",
+                scopes=frozenset({"deadline_watermark_group"}),
+                parent_owners=frozenset({"cpu"}),
+                child_owners=frozenset({"cpu"}),
+            ),)
+        ),
     )
 
 
@@ -91,6 +105,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                            if item.identity == "child")
         self.assertEqual(child_event.microstep, 1)
         self.assertEqual(child.cycle.parent_links, (("child", 1, "root", 1),))
+        self.assertEqual(len(child.cycle.parent_receipts), 1)
+        self.assertEqual(child.cycle.parent_receipts[0].relation_id, "cpu-parent-child")
+        self.assertEqual(child.cycle.parent_receipts[0].token_id, token.token_id)
         self.assertIsNone(child.cycle.book.watermark_common)
 
         finished_root = finish_dispatch(child.cycle, token)
@@ -306,6 +323,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         restored = restore_dispatch_cycle(captured.snapshot)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.parent_links, (("child", 1, "root", 1),))
+        self.assertEqual(len(restored.cycle.parent_receipts), 1)
         token = active_dispatch_token(restored.cycle, identity="root", generation=1)
         duplicate = emit_child(
             restored.cycle, token, state, owner="cpu", identity="child",
@@ -313,6 +331,133 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertNotEqual(duplicate.code, DeadlineCode.ACCEPTED)
         self.assertEqual(duplicate.cycle, restored.cycle)
+
+    def test_child_emission_requires_profile_owned_protocol_declaration(self):
+        cycle, _ = published_roots()
+        state = machine(dispatch_parent_child_relations=())
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        rejected = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, begun.cycle)
+        self.assertEqual(rejected.diagnostic.operation, "emit_child")
+        self.assertEqual(rejected.diagnostic.owner, "cpu")
+        self.assertEqual(rejected.diagnostic.event_identity, "child")
+        self.assertEqual(rejected.diagnostic.token_id, begun.token.token_id)
+
+    def test_ancestry_without_token_receipt_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        forged = replace(child.cycle, parent_receipts=())
+        finished = finish_dispatch(forged, begun.token)
+        rejected = claim_dispatch_event(
+            finished.cycle, state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, finished.cycle)
+        self.assertEqual(rejected.diagnostic.operation, "claim_dispatch_event")
+        self.assertEqual(rejected.diagnostic.event_identity, "child")
+        self.assertEqual(rejected.diagnostic.event_generation, 1)
+        self.assertEqual(rejected.diagnostic.owner, "cpu")
+        self.assertEqual(rejected.diagnostic.causal_chain, (("root", 1), ("child", 1)))
+
+    def test_protocol_declaration_scope_mismatch_is_indeterminate(self):
+        relation = DispatchParentChildRelation(
+            relation_id="wrong-scope",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"some_other_scope"}),
+            parent_owners=frozenset({"cpu"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        state = machine(dispatch_parent_child_relations=(relation,))
+        cycle, _ = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        rejected = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, begun.cycle)
+
+    def test_invalid_profile_protocol_declaration_is_invalid_input(self):
+        relation = DispatchParentChildRelation(
+            relation_id="wrong-profile",
+            profile="OTHER-PROFILE",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"deadline_watermark_group"}),
+            parent_owners=frozenset({"cpu"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        state = machine(dispatch_parent_child_relations=(relation,))
+        cycle, _ = published_roots()
+        rejected = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, cycle)
+        self.assertEqual(rejected.diagnostic.code, DeadlineCode.INVALID_INPUT)
+
+    def test_dispatch_diagnostic_fields_cover_missing_token_and_blocked_watermark(self):
+        cycle, state = published_roots()
+        missing = begin_dispatch(cycle, identity="missing", generation=7)
+        self.assertEqual(missing.code, DeadlineCode.STALE_IGNORED)
+        diag = missing.diagnostic
+        self.assertEqual(diag.at_common, Fraction(10))
+        self.assertEqual(diag.operation, "begin_dispatch")
+        self.assertEqual(diag.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(diag.owner_state.value, "Unknown")
+        self.assertEqual(diag.event_identity, "missing")
+        self.assertEqual(diag.event_generation, 7)
+
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        blocked = finalize_dispatch_watermark(
+            begun.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
+        diag = blocked.diagnostic
+        self.assertEqual(diag.operation, "finalize_dispatch_watermark")
+        self.assertEqual(diag.owner, "cpu")
+        self.assertEqual(diag.owner_state.value, "Known")
+        self.assertEqual(diag.event_identity, "root")
+        self.assertEqual(diag.event_generation, 1)
+        self.assertEqual(diag.token_id, begun.token.token_id)
+        self.assertEqual(diag.cycle_generation, begun.token.cycle_generation)
+        self.assertIn("finalize_dispatch_watermark", diag.presentation)
+
+    def test_dispatch_diagnostic_identifies_stale_token_and_invalid_child_descriptor(self):
+        cycle, state = published_roots()
+        forged = DispatchToken(99, 0, "root", 1, Fraction(10), 0)
+        stale = emit_child(
+            cycle, forged, state, owner="cpu", identity="orphan",
+            generation=1, effect_id="effect:orphan:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, cycle)
+        self.assertEqual(stale.diagnostic.operation, "emit_child")
+        self.assertEqual(stale.diagnostic.owner, "cpu")
+        self.assertEqual(stale.diagnostic.event_identity, "orphan")
+        self.assertEqual(stale.diagnostic.token_id, 99)
+        self.assertEqual(stale.diagnostic.cycle_generation, 0)
+
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        invalid = emit_child(
+            begun.cycle, begun.token, state, owner="", identity="bad",
+            generation=1, effect_id="effect:bad:1",
+        )
+        self.assertEqual(invalid.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(invalid.cycle, begun.cycle)
+        self.assertEqual(invalid.diagnostic.owner_state.value, "Unknown")
+        self.assertEqual(invalid.diagnostic.event_identity, "bad")
 
     def test_watermark_cannot_close_with_active_dispatch_or_pending_child(self):
         cycle, state = published_roots()

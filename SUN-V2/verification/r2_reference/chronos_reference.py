@@ -80,6 +80,18 @@ class PhaseEvidenceBinding:
 
 
 @dataclass(frozen=True)
+class DispatchParentChildRelation:
+    """Profile-owned logical dispatch dependency, not a physical phase relation."""
+
+    relation_id: str
+    profile: str
+    profile_revision: str
+    scopes: frozenset[str]
+    parent_owners: frozenset[str]
+    child_owners: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Obligation:
     """A causal obligation known to the reference model."""
 
@@ -103,6 +115,7 @@ class ReferenceState:
     profile_revision: str = "candidate-r1-0.3.19"
     phase_relations: tuple[PhaseRelation, ...] = ()
     phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
+    dispatch_parent_child_relations: tuple[DispatchParentChildRelation, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -199,6 +212,33 @@ def _validate_state(state: ReferenceState) -> str | None:
             for start, right in relation.precedes:
                 if middle == start and (left, right) not in relation.precedes:
                     return "phase relation is not transitive"
+    if not isinstance(state.dispatch_parent_child_relations, tuple) or any(
+        not isinstance(item, DispatchParentChildRelation)
+        for item in state.dispatch_parent_child_relations
+    ):
+        return "dispatch parent/child relation registry is invalid"
+    dispatch_relation_ids = [
+        item.relation_id for item in state.dispatch_parent_child_relations
+    ]
+    if (
+        any(not isinstance(item, str) or not item.strip() for item in dispatch_relation_ids)
+        or len(dispatch_relation_ids) != len(set(dispatch_relation_ids))
+    ):
+        return "dispatch parent/child relation identity is invalid or duplicated"
+    for relation in state.dispatch_parent_child_relations:
+        if (
+            relation.profile != state.profile
+            or relation.profile_revision != state.profile_revision
+            or not isinstance(relation.scopes, frozenset) or not relation.scopes
+            or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
+            or not isinstance(relation.parent_owners, frozenset) or not relation.parent_owners
+            or any(not isinstance(owner, str) or not owner.strip() for owner in relation.parent_owners)
+            or not isinstance(relation.child_owners, frozenset) or not relation.child_owners
+            or any(not isinstance(owner, str) or not owner.strip() for owner in relation.child_owners)
+            or not relation.parent_owners.issubset(state.expected_participants)
+            or not relation.child_owners.issubset(state.expected_participants)
+        ):
+            return "dispatch parent/child relation descriptor is invalid for this profile revision"
     if not isinstance(state.phase_evidence_bindings, tuple) or any(
         not isinstance(item, PhaseEvidenceBinding)
         for item in state.phase_evidence_bindings
@@ -523,6 +563,12 @@ def canonical_state(state: ReferenceState) -> tuple:
              item.profile_revision, tuple(sorted(item.scopes)), item.source, item.source_domain)
             for item in state.phase_evidence_bindings
         )),
+        tuple(sorted(
+            (item.relation_id, item.profile, item.profile_revision,
+             tuple(sorted(item.scopes)), tuple(sorted(item.parent_owners)),
+             tuple(sorted(item.child_owners)))
+            for item in state.dispatch_parent_child_relations
+        )),
         state.watermark_common,
         obligations,
     )
@@ -544,6 +590,7 @@ def make_state(
     profile_revision: str = "candidate-r1-0.3.19",
     phase_relations: Iterable[PhaseRelation] = (),
     phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
+    dispatch_parent_child_relations: Iterable[DispatchParentChildRelation] = (),
 ) -> ReferenceState:
     """Create a state with explicit participants and profile-owned relations.
 
@@ -579,4 +626,5 @@ def make_state(
         profile_revision=profile_revision,
         phase_relations=tuple(phase_relations),
         phase_evidence_bindings=tuple(phase_evidence_bindings),
+        dispatch_parent_child_relations=tuple(dispatch_parent_child_relations),
     )
