@@ -6,13 +6,13 @@
 
 **Gate:** R1 — especificação verificável
 
-**Status:** **EMENDA PROPOSTA v0.3.19** — a baseline normativa v0.3.18 foi aprovada explicitamente em 2026-11-24 e publicada em `main` pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; conteúdo aprovado SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`). Esta emenda esclarece a exceção de publicação, declara a classe estrita `deadline_replace`, formaliza relações de fase profile-owned com proveniência comparável e detalha a proveniência pai→filho, o token de dispatch e o fechamento de W para eventos no mesmo instante; permanece proposta até revisão/aceitação formal.
+**Status:** **R1 EM ELABORAÇÃO — EMENDA PROPOSTA v0.3.19 / NÃO APROVADA**. A versão v0.3.18 (`ac912f342ff303b3fdc554b90d00e85b23d86c76`) é preservada como texto-base histórico de referência no repositório, mas a governança ativa do SUN V2 (02/12/2026) mantém R1 em elaboração e não reconhece aprovação normativa nesta linha de trabalho. Esta emenda esclarece a exceção de publicação, declara a classe estrita `deadline_replace`, formaliza relações de fase profile-owned com proveniência comparável e detalha a proveniência pai→filho, o token de dispatch e o fechamento de W para eventos no mesmo instante; permanece proposta até revisão e aprovação formal do gate R1.
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
 **Pré-requisito:** [R0 aprovado](R0_CLOSEOUT.md) em 2026-11-24
 
-**Escopo:** contratos normativos, independentes da estrutura de dados e da representação temporal final
+**Escopo:** proposta de contratos verificáveis, ainda em elaboração e sem autoridade normativa até aprovação formal de R1; independente da estrutura de dados e da representação temporal final
 
 > Este documento define o que o CHRONOS deve garantir. Não escolhe heap, vetor, timing wheel, corrotinas, quantum, tipo inteiro, largura de timestamp, epoch ou fase elétrica. Nenhum código de produção é autorizado por este rascunho.
 
