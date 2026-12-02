@@ -117,6 +117,19 @@ class R2BPublicationTests(unittest.TestCase):
         result = publish(DeadlineBook(), machine(progress=5), at=4)
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
 
+    def test_closed_watermark_precedes_publication_participants_phase_and_microstep(self):
+        state = machine(
+            progress=0, watermark=5, publication_participants=(),
+        )
+        book = DeadlineBook(watermark_common=Fraction(5))
+        rejected = publish(
+            book, state, at=5, microstep=True, microstep_level=999,
+            phase_relation_id="not-registered",
+            phase_order=1, phase_evidence="not-registered-evidence",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(rejected.book, book)
+
     def test_deadline_at_or_before_closed_watermark_is_late(self):
         for instant in (4, 5):
             with self.subTest(instant=instant):
