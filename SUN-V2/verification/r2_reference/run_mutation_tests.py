@@ -1,4 +1,4 @@
-"""Deliberate mutation checks for critical R2 temporal boundaries."""
+"""Targeted mutation checks for CHRONOS R2 temporal and dispatch contracts."""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +12,6 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "deadline_reference.py"
 
 
 def sha256(data: bytes) -> str:
@@ -23,18 +22,21 @@ def sha256(data: bytes) -> str:
 def run_mutant(
     *,
     name: str,
+    source_relative: str,
     old: str,
     new: str,
     target_test: str,
 ) -> dict[str, object]:
-    """Run one targeted regression against an isolated, deliberately mutated oracle."""
-    original = SOURCE.read_text(encoding="utf-8")
+    """Run one targeted regression against an isolated mutated reference module."""
+    source = HERE / source_relative
+    original = source.read_text(encoding="utf-8")
     occurrences = original.count(old)
     if occurrences != 1:
         return {
             "name": name,
             "status": "BLOCKED",
             "reason": f"expected one mutation anchor, found {occurrences}",
+            "source": source_relative,
             "target_test": target_test,
         }
     mutated = original.replace(old, new, 1)
@@ -43,9 +45,9 @@ def run_mutant(
     environment["PYTHONHASHSEED"] = "0"
     with tempfile.TemporaryDirectory(prefix="sun-r2-mutant-") as temporary:
         destination = Path(temporary)
-        for source in HERE.glob("*.py"):
-            shutil.copy2(source, destination / source.name)
-        mutant_path = destination / SOURCE.name
+        for module in HERE.glob("*.py"):
+            shutil.copy2(module, destination / module.name)
+        mutant_path = destination / source.name
         mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", "-v"],
@@ -59,7 +61,10 @@ def run_mutant(
     target_name = target_test.rsplit(".", 1)[-1]
     target_marker = f"FAIL: {target_name} ("
     target_position = output.find(target_marker)
-    next_failure = output.find("\nFAIL: ", target_position + 1) if target_position >= 0 else -1
+    next_failure = (
+        output.find("\nFAIL: ", target_position + 1)
+        if target_position >= 0 else -1
+    )
     target_failure = (
         output[target_position:next_failure if next_failure >= 0 else None]
         if target_position >= 0 else ""
@@ -74,9 +79,14 @@ def run_mutant(
     return {
         "name": name,
         "status": "KILLED" if killed else "SURVIVED",
+        "source": source_relative,
         "target_test": target_test,
         "scope": "full unittest discovery suite",
-        "tests_run": next((line.strip() for line in output.splitlines() if line.strip().startswith("Ran ")), None),
+        "tests_run": next(
+            (line.strip() for line in output.splitlines()
+             if line.strip().startswith("Ran ")),
+            None,
+        ),
         "mutant_sha256": sha256(mutated.encode("utf-8")),
         "exit_code": completed.returncode,
         "first_divergence": diagnostic_lines[:3],
@@ -84,18 +94,19 @@ def run_mutant(
         "target_test_failure_excerpt": target_failure[-1800:],
         "trace": ["full-suite", target_test],
         "minimal_state": {
-            "kind": "hand-authored boundary fixture",
+            "kind": "hand-authored deterministic contract fixture",
             "test_id": target_test,
-            "reduction": "the named test is the minimal deterministic fixture for this mutation",
+            "reduction": "the named test is the minimal fixture for this mutation",
         },
     }
 
 
 def main() -> int:
-    """Execute all required mutants and emit a machine-readable report."""
+    """Execute every required mutant and emit a machine-readable report."""
     mutants = (
         {
             "name": "C_equals_D_is_not_strictly_before_deadline",
+            "source_relative": "deadline_reference.py",
             "old": "if request.at_common < deadline.at_common:",
             "new": "if request.at_common <= deadline.at_common:",
             "target_test": (
@@ -105,22 +116,74 @@ def main() -> int:
         },
         {
             "name": "C_equals_D_unknown_is_not_late_input",
-            "old": (
-                'book, DeadlineCode.INDETERMINATE, phase_detail,'
-            ),
-            "new": (
-                'book, DeadlineCode.LATE_INPUT, phase_detail,'
-            ),
+            "source_relative": "deadline_reference.py",
+            "old": "book, DeadlineCode.INDETERMINATE, phase_detail,",
+            "new": "book, DeadlineCode.LATE_INPUT, phase_detail,",
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_without_causal_relation_is_indeterminate"
             ),
         },
+        {
+            "name": "A_replay_accepts_multiple_applicable_parent_child_relations",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": (
+                'if len(applicable_relations) != 1:\\n'
+                '            return (\\n'
+                '                DeadlineCode.INDETERMINATE,\\n'
+                '                "ancestry receipt requires exactly one applicable '
+                'profile-owned parent/child declaration",'
+            ),
+            "new": (
+                'if len(applicable_relations) == 0:\\n'
+                '            return (\\n'
+                '                DeadlineCode.INDETERMINATE,\\n'
+                '                "ancestry receipt requires exactly one applicable '
+                'profile-owned parent/child declaration",'
+            ),
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_replay_rejects_multiple_applicable_parent_child_relations"
+            ),
+        },
+        {
+            "name": "A_replay_ignores_recorded_relation_identity",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "if relation.relation_id != emission[7]:",
+            "new": "if False and relation.relation_id != emission[7]:",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_replay_rejects_wrong_parent_child_relation_receipt_identity"
+            ),
+        },
+        {
+            "name": "A_commutativity_bypasses_ancestry_authentication",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": (
+                "if _is_ancestor(cycle, left_key, right_key) or "
+                "_is_ancestor(cycle, right_key, left_key):"
+            ),
+            "new": "if False:",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_commutative_ancestry_without_relation_receipt_is_indeterminate"
+            ),
+        },
+        {
+            "name": "B_restore_does_not_advance_token_generation",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "generation = snapshot.cycle.cycle_generation + 1",
+            "new": "generation = snapshot.cycle.cycle_generation",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_snapshot_restore_preserves_dispatch_and_invalidates_old_token"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
-        "schema_version": 1,
-        "suite": "SUN CHRONOS R2 deliberate boundary mutation checks",
+        "schema_version": 2,
+        "suite": "SUN CHRONOS R2 temporal and dispatch contract mutation checks",
         "mutants": results,
         "status": (
             "PASS"
