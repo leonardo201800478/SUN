@@ -186,7 +186,7 @@ def main() -> int:
             "new": "if False:",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_commutative_ancestry_without_relation_receipt_is_indeterminate"
+                "test_commutative_ancestry_requires_matching_relation_receipt"
             ),
         },
         {
