@@ -912,32 +912,65 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.cycle, forged)
 
     def test_parent_owner_mismatch_cannot_authenticate_child_receipt(self):
-        cycle, state = published_roots()
-        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
-        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=[
+                ClockDomain(
+                    "cpu", Fraction(1), progress_local=Fraction(0),
+                    horizon_local=Fraction(100),
+                ),
+                ClockDomain(
+                    "other", Fraction(1), progress_local=Fraction(0),
+                    horizon_local=Fraction(100),
+                ),
+            ],
+            expected_participants=("cpu", "other"),
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu", "other"})),
+                ("deadline_cancel", frozenset({"cpu", "other"})),
+                ("deadline_replace", frozenset({"cpu", "other"})),
+            ),
+            profile_revision="candidate-r1-0.3.19",
+            dispatch_parent_child_relations=(DispatchParentChildRelation(
+                relation_id="other-parent-cpu-child",
+                profile="SMS-NTSC-ABSTRACT",
+                profile_revision="candidate-r1-0.3.19",
+                scopes=frozenset({"deadline_watermark_group"}),
+                parent_owners=frozenset({"other"}),
+                child_owners=frozenset({"cpu"}),
+            ),),
+        )
+        published = publish_deadline(
+            DeadlineBook(max_microsteps=4), state, owner="other",
+            identity="root", generation=1, at_common=Fraction(10),
+            effect_id="effect:root:1",
+        )
+        self.assertEqual(published.code, DeadlineCode.ACCEPTED)
+        created = new_dispatch_cycle(published.book, at_common=Fraction(10))
+        self.assertEqual(created.code, DeadlineCode.ACCEPTED)
+
+        claimed = claim_dispatch_event(
+            created.cycle, state, identity="root", generation=1
+        )
+        self.assertEqual(claimed.code, DeadlineCode.ACCEPTED)
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        self.assertEqual(begun.code, DeadlineCode.ACCEPTED)
         child = emit_child(
             begun.cycle, begun.token, state, owner="cpu", identity="child",
             generation=1, effect_id="effect:child:1",
         )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
         finished = finish_dispatch(child.cycle, begun.token)
-        wrong_parent_owner = DispatchParentChildRelation(
-            relation_id="cpu-parent-child",
-            profile=state.profile,
-            profile_revision=state.profile_revision,
-            scopes=frozenset({"deadline_watermark_group"}),
-            parent_owners=frozenset({"vdp"}),
-            child_owners=frozenset({"cpu"}),
-        )
-        changed_state = replace(
-            state, dispatch_parent_child_relations=(wrong_parent_owner,)
-        )
-        forged = replace(finished.cycle, authorization_state=changed_state)
+        self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+
         rejected = claim_dispatch_event(
-            forged, changed_state, identity="child", generation=1
+            finished.cycle, state, identity="child", generation=1
         )
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertIn("exactly one applicable", rejected.detail)
-        self.assertEqual(rejected.cycle, forged)
+        self.assertEqual(rejected.cycle, finished.cycle)
 
     def test_profile_scope_mismatch_is_indeterminate(self):
         cycle, state = published_roots()
