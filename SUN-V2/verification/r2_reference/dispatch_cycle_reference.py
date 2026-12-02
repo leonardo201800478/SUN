@@ -35,13 +35,15 @@ class DispatchEventStatus(str, Enum):
 
 @dataclass(frozen=True)
 class DispatchToken:
-    """Value capability bound to one claimed parent and dispatch generation."""
+    """Value capability bound to one profile revision, parent and dispatch generation."""
     token_id: int
     cycle_generation: int
     parent_identity: str
     parent_generation: int
     at_common: Fraction
     parent_microstep: int
+    profile: str
+    profile_revision: str
 
 
 @dataclass(frozen=True)
@@ -502,8 +504,13 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or token.at_common != cycle.at_common
             or not isinstance(token.parent_microstep, int)
             or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
+            or not isinstance(token.profile, str) or not token.profile.strip()
+            or not isinstance(token.profile_revision, str) or not token.profile_revision.strip()
+            or effective_state is None
+            or token.profile != effective_state.profile
+            or token.profile_revision != effective_state.profile_revision
         ):
-            return "active dispatch token descriptor is invalid or stale"
+            return "active dispatch token descriptor is invalid, stale or bound to another profile revision"
         tokens_by_id[token.token_id] = token
 
     if cycle.next_token_id != replay_next_token_id:
@@ -779,8 +786,17 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "dispatch parent is not logically claimed")
     if any((item.parent_identity, item.parent_generation) == key for item in cycle.active_tokens):
         return DispatchEvaluation(cycle, DeadlineCode.BLOCKED, "parent already has an active dispatch context")
-    token = DispatchToken(cycle.next_token_id, cycle.cycle_generation, identity,
-                          generation, cycle.at_common, parent.microstep)
+    authorization = cycle.authorization_state
+    if not isinstance(authorization, ReferenceState):
+        return DispatchEvaluation(
+            cycle, DeadlineCode.INVALID_INPUT,
+            "dispatch token requires the persisted profile authorization state",
+        )
+    token = DispatchToken(
+        cycle.next_token_id, cycle.cycle_generation, identity, generation,
+        cycle.at_common, parent.microstep,
+        authorization.profile, authorization.profile_revision,
+    )
     updated = _set_event_state(cycle, key, DispatchEventStatus.DISPATCHING)
     updated = replace(
         updated, next_token_id=cycle.next_token_id + 1,
@@ -820,6 +836,8 @@ def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
         or not _exact(token.at_common)
         or not isinstance(token.parent_microstep, int)
         or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
+        or not isinstance(token.profile, str) or not token.profile.strip()
+        or not isinstance(token.profile_revision, str) or not token.profile_revision.strip()
     ):
         return False
     return any(
@@ -829,6 +847,8 @@ def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
         and active.parent_generation == token.parent_generation
         and active.at_common == token.at_common
         and active.parent_microstep == token.parent_microstep
+        and active.profile == token.profile
+        and active.profile_revision == token.profile_revision
         for active in cycle.active_tokens
     )
 
