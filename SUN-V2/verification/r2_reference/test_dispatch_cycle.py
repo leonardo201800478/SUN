@@ -106,6 +106,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(child_event.microstep, 1)
         self.assertEqual(child.cycle.parent_links, (("child", 1, "root", 1),))
         self.assertEqual(len(child.cycle.parent_receipts), 1)
+        self.assertEqual(len(child.cycle.issued_tokens), 1)
         self.assertEqual(child.cycle.parent_receipts[0].relation_id, "cpu-parent-child")
         self.assertEqual(child.cycle.parent_receipts[0].token_id, token.token_id)
         self.assertIsNone(child.cycle.book.watermark_common)
@@ -327,6 +328,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.parent_links, (("child", 1, "root", 1),))
         self.assertEqual(len(restored.cycle.parent_receipts), 1)
+        self.assertEqual(len(restored.cycle.issued_tokens), 2)
         token = active_dispatch_token(restored.cycle, identity="root", generation=1)
         duplicate = emit_child(
             restored.cycle, token, state, owner="cpu", identity="child",
@@ -429,6 +431,25 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.cycle, finished.cycle)
+
+    def test_parent_receipt_without_issued_token_provenance_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        unbacked = replace(finished.cycle, issued_tokens=())
+        rejected = claim_dispatch_event(
+            unbacked, state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, unbacked)
+        self.assertEqual(
+            rejected.diagnostic.causal_chain, (("root", 1), ("child", 1))
+        )
 
     def test_existing_ancestry_without_profile_declaration_is_indeterminate(self):
         cycle, state = published_roots()

@@ -109,6 +109,7 @@ class DispatchCycle:
     parent_links: tuple[ParentLink, ...] = ()
     active_tokens: tuple[DispatchToken, ...] = ()
     parent_receipts: tuple[ParentChildReceipt, ...] = ()
+    issued_tokens: tuple[DispatchToken, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -294,6 +295,7 @@ def _validate_cycle(cycle: object) -> str | None:
         or not isinstance(cycle.parent_links, tuple)
         or not isinstance(cycle.active_tokens, tuple)
         or not isinstance(cycle.parent_receipts, tuple)
+        or not isinstance(cycle.issued_tokens, tuple)
     ):
         return "dispatch cycle generation or collections are invalid"
     book_error = _validate_book_state(cycle.book)
@@ -349,6 +351,28 @@ def _validate_cycle(cycle: object) -> str | None:
             current = parents[current]
     if set(keys) != roots | set(parents):
         return "every same-instant event must be explicitly a root or a proven child"
+    issued_token_keys: set[tuple[int, int]] = set()
+    for token in cycle.issued_tokens:
+        if (
+            not isinstance(token, DispatchToken)
+            or not isinstance(token.token_id, int) or isinstance(token.token_id, bool)
+            or token.token_id <= 0 or token.token_id >= cycle.next_token_id
+            or not isinstance(token.cycle_generation, int)
+            or isinstance(token.cycle_generation, bool)
+            or not 0 <= token.cycle_generation <= cycle.cycle_generation
+            or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
+            or not isinstance(token.parent_generation, int)
+            or isinstance(token.parent_generation, bool) or token.parent_generation < 0
+            or not _exact(token.at_common) or token.at_common != cycle.at_common
+            or not isinstance(token.parent_microstep, int)
+            or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
+        ):
+            return "issued dispatch token descriptor is invalid"
+        token_key = (token.token_id, token.cycle_generation)
+        parent = _find(cycle.book, token.parent_identity, token.parent_generation)
+        if token_key in issued_token_keys or parent is None or parent.at_common != token.at_common or parent.microstep != token.parent_microstep:
+            return "issued dispatch token provenance is duplicated or does not match its parent"
+        issued_token_keys.add(token_key)
     receipt_children: set[EventKey] = set()
     for receipt in cycle.parent_receipts:
         if (
@@ -380,6 +404,19 @@ def _validate_cycle(cycle: object) -> str | None:
             or parent_event.microstep != receipt.parent_microstep
         ):
             return "parent/child token receipt does not match persisted ancestry"
+        receipt_token = next((
+            item for item in cycle.issued_tokens
+            if item.token_id == receipt.token_id
+            and item.cycle_generation == receipt.token_cycle_generation
+        ), None)
+        if (
+            receipt_token is None
+            or receipt_token.parent_identity != receipt.parent_identity
+            or receipt_token.parent_generation != receipt.parent_generation
+            or receipt_token.at_common != receipt.at_common
+            or receipt_token.parent_microstep != receipt.parent_microstep
+        ):
+            return "parent/child receipt has no matching issued dispatch token"
         receipt_children.add(child_key)
     state_keys: list[EventKey] = []
     states: dict[EventKey, DispatchEventStatus] = {}
@@ -423,6 +460,7 @@ def _validate_cycle(cycle: object) -> str | None:
             or token.token_id <= 0 or token.token_id >= cycle.next_token_id
             or token.token_id in token_ids
             or token.cycle_generation != cycle.cycle_generation
+            or token not in cycle.issued_tokens
             or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
             or not isinstance(token.parent_generation, int)
             or isinstance(token.parent_generation, bool) or token.parent_generation < 0
@@ -476,6 +514,20 @@ def _parent_child_protocol_error(cycle: DispatchCycle, left, right, state: Refer
         if receipt is None:
             return (DeadlineCode.INDETERMINATE,
                     "ancestry edge lacks a token-backed parent/child receipt")
+        issued_token = next((
+            item for item in cycle.issued_tokens
+            if item.token_id == receipt.token_id
+            and item.cycle_generation == receipt.token_cycle_generation
+        ), None)
+        if (
+            issued_token is None
+            or issued_token.parent_identity != parent_key[0]
+            or issued_token.parent_generation != parent_key[1]
+            or issued_token.at_common != receipt.at_common
+            or issued_token.parent_microstep != receipt.parent_microstep
+        ):
+            return (DeadlineCode.INDETERMINATE,
+                    "ancestry receipt is not backed by an issued dispatch token")
         relation = next((
             item for item in state.dispatch_parent_child_relations
             if item.relation_id == receipt.relation_id
@@ -670,8 +722,12 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
     token = DispatchToken(cycle.next_token_id, cycle.cycle_generation, identity,
                           generation, cycle.at_common, parent.microstep)
     updated = _set_event_state(cycle, key, DispatchEventStatus.DISPATCHING)
-    updated = replace(updated, next_token_id=cycle.next_token_id + 1,
-                      active_tokens=updated.active_tokens + (token,))
+    updated = replace(
+        updated,
+        next_token_id=cycle.next_token_id + 1,
+        active_tokens=updated.active_tokens + (token,),
+        issued_tokens=updated.issued_tokens + (token,),
+    )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED, "dispatch context opened", token=token)
 
 
@@ -895,6 +951,11 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     generation = snapshot.cycle.cycle_generation + 1
     tokens = tuple(replace(item, cycle_generation=generation)
                    for item in snapshot.cycle.active_tokens)
-    restored = replace(snapshot.cycle, cycle_generation=generation, active_tokens=tokens)
+    restored = replace(
+        snapshot.cycle,
+        cycle_generation=generation,
+        active_tokens=tokens,
+        issued_tokens=snapshot.cycle.issued_tokens + tokens,
+    )
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
                               "snapshot restored; prior-generation tokens invalidated")
