@@ -1533,6 +1533,24 @@ class R2BMicrostepTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, book)
 
+    def test_close_watermark_rejects_unrelated_noncommutative_microstep_levels(self):
+        state = machine()
+        first = publish_deadline(
+            DeadlineBook(), state, owner="cpu", identity="root", generation=1,
+            at_common=Fraction(10), effect_id="root-effect",
+            microstep=True, microstep_level=1,
+        )
+        second = publish_deadline(
+            first.book, state, owner="cpu", identity="independent", generation=1,
+            at_common=Fraction(10), effect_id="independent-effect",
+            microstep=True, microstep_level=2,
+        )
+        self.assertEqual(first.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+        rejected = close_watermark(second.book, Fraction(10), state)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.book, second.book)
+
     def test_microstep_limit_is_explicit_and_does_not_mutate(self):
         book = DeadlineBook(max_microsteps=2)
         first = schedule_microstep(
