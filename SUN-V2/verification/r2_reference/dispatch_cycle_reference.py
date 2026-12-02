@@ -13,7 +13,7 @@ from chronos_reference import ReferenceState
 from deadline_reference import (
     DeadlineBook, DeadlineCode, DeadlineStatus, _compare_phase, _find,
     _validate_book_state, _validate_reference_state, _reference_state_error_code,
-    close_watermark, complete_deadline, dispatch_deadline, publish_deadline,
+    complete_deadline, dispatch_deadline, publish_deadline,
 )
 
 EventKey = tuple[str, int]
@@ -532,16 +532,52 @@ def finalize_dispatch_watermark(
     if earlier_open:
         return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
                                   "earlier deadline obligations remain unresolved")
-    closed = close_watermark(cycle.book, target_common, state)
-    if closed.code is not DeadlineCode.ACCEPTED:
-        return DispatchEvaluation(cycle, closed.code, closed.detail)
-    book = closed.book
-    ordered_keys = sorted(
-        (key for key, status in states.items() if status is DispatchEventStatus.COMPLETED),
-        key=lambda key: (
-            _find(book, *key).microstep, key[0], key[1]
+    book_error = _validate_book_state(cycle.book, state)
+    if book_error is not None:
+        return DispatchEvaluation(cycle, book_error[0], book_error[1])
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DispatchEvaluation(cycle, _reference_state_error_code(state_error), state_error)
+    if state.watermark_common != cycle.book.watermark_common:
+        return DispatchEvaluation(cycle, DeadlineCode.INDETERMINATE,
+                                  "reference and deadline watermarks disagree")
+    if (
+        cycle.book.watermark_common is not None
+        and target_common < cycle.book.watermark_common
+    ):
+        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT,
+                                  "watermark cannot regress")
+    for request in cycle.book.pending_cancellations:
+        deadline = _find(cycle.book, request.identity, request.generation)
+        if deadline is not None and deadline.at_common <= target_common:
+            return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
+                                      "admitted cancellation must be arbitrated before W closes")
+    due = [
+        item for item in cycle.book.deadlines
+        if item.status is DeadlineStatus.SCHEDULED and item.at_common <= target_common
+    ]
+    due_keys = {(item.identity, item.generation) for item in due}
+    if any(states.get(key) is not DispatchEventStatus.COMPLETED for key in due_keys):
+        return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
+                                  "every due publication must complete in the causal dispatch ledger")
+    # Do not delegate ordering to DeadlineBook's legacy microstep sorter here:
+    # claim_dispatch_event already validated ancestry/profile order pairwise.
+    # Commit the closed cut and all claims as one immutable value.
+    book = replace(
+        cycle.book,
+        deadlines=tuple(
+            replace(item, status=DeadlineStatus.CLAIMED)
+            if (item.identity, item.generation) in due_keys else item
+            for item in cycle.book.deadlines
         ),
+        watermark_common=Fraction(target_common),
     )
+    book_error = _validate_book_state(book)
+    if book_error is not None:
+        return DispatchEvaluation(cycle, book_error[0], book_error[1])
+    ordered_keys = sorted(due_keys, key=lambda key: (
+        _find(book, *key).microstep, key[0], key[1]
+    ))
     for key in ordered_keys:
         dispatched = dispatch_deadline(book, identity=key[0], generation=key[1])
         if dispatched.code is not DeadlineCode.ACCEPTED:
@@ -551,7 +587,7 @@ def finalize_dispatch_watermark(
             return DispatchEvaluation(cycle, completed.code, completed.detail)
         book = completed.book
     return DispatchEvaluation(replace(cycle, book=book), DeadlineCode.ACCEPTED,
-                              "watermark closed after causal dispatch ledger completed")
+                              "watermark and completed deadline lifecycle committed atomically")
 
 
 def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
