@@ -329,6 +329,54 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_restore_does_not_reset_sequential_token_allocator(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
+        )
+        first_claim = claim_dispatch_event(
+            cycle, state, identity="root-a", generation=1
+        )
+        first_begin = begin_dispatch(
+            first_claim.cycle, identity="root-a", generation=1
+        )
+        self.assertEqual(first_begin.token.token_id, 1)
+        first_finish = finish_dispatch(first_begin.cycle, first_begin.token)
+        self.assertEqual(first_finish.code, DeadlineCode.ACCEPTED)
+
+        captured = snapshot_dispatch_cycle(first_finish.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.cycle.next_token_id, 2)
+
+        second_claim = claim_dispatch_event(
+            restored.cycle, state, identity="root-b", generation=1
+        )
+        second_begin = begin_dispatch(
+            second_claim.cycle, identity="root-b", generation=1
+        )
+        self.assertEqual(second_begin.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second_begin.token.token_id, 2)
+        self.assertEqual(second_begin.cycle.next_token_id, 3)
+
+        # A forged post-restore receipt cannot recycle the already consumed ID.
+        forged_log = list(second_begin.cycle.dispatch_log)
+        begin_index = next(
+            index for index, entry in enumerate(forged_log)
+            if entry[0] == "begin" and entry[1] == "root-b"
+        )
+        begin_receipt = forged_log[begin_index]
+        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6])
+        forged_token = replace(second_begin.token, token_id=1)
+        forged = replace(
+            second_begin.cycle,
+            active_tokens=(forged_token,),
+            dispatch_log=tuple(forged_log),
+        )
+        rejected = snapshot_dispatch_cycle(forged)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("token", rejected.detail.lower())
+        self.assertEqual(rejected.cycle, forged)
+
     def test_begin_dispatch_rejects_boolean_generation(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
