@@ -490,6 +490,12 @@ def claim_dispatch_event(
                 return DispatchEvaluation(cycle, DeadlineCode.INVARIANT_VIOLATION,
                                           "profile-ordered successor completed before its predecessor")
     updated = _set_event_state(cycle, key, DispatchEventStatus.CLAIMED)
+    updated = replace(
+        updated,
+        dispatch_log=updated.dispatch_log + ((
+            "claim", identity, generation, "", -1, 0, cycle.cycle_generation,
+        ),),
+    )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
                               "logical claim recorded; DeadlineBook and watermark remain open")
 
@@ -510,8 +516,14 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
     token = DispatchToken(cycle.next_token_id, cycle.cycle_generation, identity,
                           generation, cycle.at_common, parent.microstep)
     updated = _set_event_state(cycle, key, DispatchEventStatus.DISPATCHING)
-    updated = replace(updated, next_token_id=cycle.next_token_id + 1,
-                      active_tokens=updated.active_tokens + (token,))
+    updated = replace(
+        updated, next_token_id=cycle.next_token_id + 1,
+        active_tokens=updated.active_tokens + (token,),
+        dispatch_log=updated.dispatch_log + ((
+            "begin", identity, generation, "", -1,
+            token.token_id, token.cycle_generation,
+        ),),
+    )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED, "dispatch context opened", token=token)
 
 
@@ -574,6 +586,10 @@ def emit_child(
             key=lambda item: (item[0], item[1]),
         )),
         parent_links=tuple(sorted(cycle.parent_links + (link,))),
+        dispatch_log=cycle.dispatch_log + ((
+            "emit", identity, generation, token.parent_identity,
+            token.parent_generation, token.token_id, token.cycle_generation,
+        ),),
     )
     return DispatchEvaluation(next_cycle, DeadlineCode.ACCEPTED,
                               "same-instant child admitted with persisted parent provenance")
@@ -591,7 +607,14 @@ def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvalu
     if _state_map(cycle).get(key) is not DispatchEventStatus.DISPATCHING:
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "parent is not dispatching")
     updated = _set_event_state(cycle, key, DispatchEventStatus.COMPLETED)
-    updated = replace(updated, active_tokens=tuple(item for item in updated.active_tokens if item != token))
+    updated = replace(
+        updated,
+        active_tokens=tuple(item for item in updated.active_tokens if item != token),
+        dispatch_log=updated.dispatch_log + ((
+            "finish", token.parent_identity, token.parent_generation, "", -1,
+            token.token_id, token.cycle_generation,
+        ),),
+    )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
                               "logical dispatch completed; publication book remains unclaimed until W closes")
 
