@@ -3,7 +3,7 @@
 **Status:** DESIGN CANDIDATE — NÃO NORMATIVO / NÃO APROVADO
 **Data:** 2026-12-01
 **Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)
-**Baselines preservadas:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+**Referências históricas preservadas:** texto R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; merge histórico do oracle R2, SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. Na governança ativa de 02/12/2026, R1 permanece em elaboração e R2–R5 permanecem pendentes; estes SHAs identificam artefatos históricos, não gates aprovados nesta sequência.
 
 Este documento registra uma proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. Não altera R1/R2, não aprova a emenda e não autoriza implementação de produção CHRONOS/V2.
 
@@ -144,9 +144,9 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 ## 5. Limites e próximos passos
 
 - Esta proposta é documental e não normativa.
-- Não altera o arquivo R1 aprovado, o modelo R2 aprovado ou código de produção.
+- Não altera os documentos de referência existentes nem código de produção; não confere aprovação normativa a R1 ou R2.
 - A implementação no modelo de referência só deve ocorrer em branch candidata isolada, com testes discriminantes e CI vinculado ao SHA exato.
 - A emenda R1 v0.3.19 deve descrever a relação profile-owned, a semântica composta da substituição, as classes de participantes e a atomicidade antes de qualquer aprovação.
 - R2-B deve implementar literalmente o contrato candidato e demonstrar ausência de mutação em todos os caminhos rejeitados.
 - Após a correção, exigir revisão adversarial independente e validação R2/R3 aplicável. CI verde, isoladamente, não aprova a emenda.
-- Até aprovação formal, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
+- Até aprovação formal, este documento permanece apenas proposta. R1 está em elaboração e R2–R5 continuam pendentes na sequência ativa; o texto v0.3.18 e o merge do oracle são referências históricas preservadas.
