@@ -19,6 +19,8 @@ from deadline_reference import (
 EventKey = tuple[str, int]
 ParentLink = tuple[str, int, str, int]
 EventStateRecord = tuple[str, int, "DispatchEventStatus"]
+# action, identity, generation, parent identity, parent generation, token id, token generation
+DispatchLogEntry = tuple[str, str, int, str, int, int, int]
 
 
 class DispatchEventStatus(str, Enum):
@@ -53,6 +55,7 @@ class DispatchCycle:
     event_states: tuple[EventStateRecord, ...]
     parent_links: tuple[ParentLink, ...] = ()
     active_tokens: tuple[DispatchToken, ...] = ()
+    dispatch_log: tuple[DispatchLogEntry, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -119,7 +122,7 @@ def _is_ancestor(cycle: DispatchCycle, ancestor: EventKey, descendant: EventKey)
 
 
 def _validate_cycle(cycle: object) -> str | None:
-    """Validate the publication book, lifecycle ledger, roots, ancestry and tokens."""
+    """Validate the cycle by replaying its persisted dispatch transition log."""
     if not isinstance(cycle, DispatchCycle):
         return "dispatch cycle has an invalid type"
     if not _exact(cycle.at_common):
@@ -133,17 +136,21 @@ def _validate_cycle(cycle: object) -> str | None:
         or not isinstance(cycle.event_states, tuple)
         or not isinstance(cycle.parent_links, tuple)
         or not isinstance(cycle.active_tokens, tuple)
+        or not isinstance(cycle.dispatch_log, tuple)
     ):
         return "dispatch cycle generation or collections are invalid"
     book_error = _validate_book_state(cycle.book)
     if book_error is not None:
         return book_error[1]
+
     keys = [
         (item.identity, item.generation)
         for item in cycle.book.deadlines if item.at_common == cycle.at_common
     ]
     if len(keys) != len(set(keys)):
         return "same-instant deadline identity/generation is duplicated"
+    key_set = set(keys)
+
     roots: set[EventKey] = set()
     for key in cycle.root_events:
         if (
@@ -157,39 +164,135 @@ def _validate_cycle(cycle: object) -> str | None:
         if event is None or event.at_common != cycle.at_common:
             return "root event does not belong to this dispatch instant"
         roots.add(key)
-    parents: dict[EventKey, EventKey] = {}
-    for link in cycle.parent_links:
+
+    # Reconstruct logical lifecycle and ancestry from the ordered operation log.
+    event_by_key = {
+        (item.identity, item.generation): item
+        for item in cycle.book.deadlines if item.at_common == cycle.at_common
+    }
+    history_keys: set[EventKey] = set()
+    emitted_parents: dict[EventKey, EventKey] = {}
+    for entry in cycle.dispatch_log:
         if (
-            not isinstance(link, tuple) or len(link) != 4
-            or not isinstance(link[0], str) or not link[0].strip()
-            or not isinstance(link[1], int) or isinstance(link[1], bool) or link[1] < 0
-            or not isinstance(link[2], str) or not link[2].strip()
-            or not isinstance(link[3], int) or isinstance(link[3], bool) or link[3] < 0
+            not isinstance(entry, tuple) or len(entry) != 7
+            or not isinstance(entry[0], str)
+            or not isinstance(entry[1], str) or not entry[1].strip()
+            or not isinstance(entry[2], int) or isinstance(entry[2], bool) or entry[2] < 0
+            or not isinstance(entry[3], str)
+            or not isinstance(entry[4], int) or isinstance(entry[4], bool)
+            or not isinstance(entry[5], int) or isinstance(entry[5], bool) or entry[5] < 0
+            or not isinstance(entry[6], int) or isinstance(entry[6], bool) or entry[6] < 0
         ):
-            return "parent provenance descriptor is invalid"
-        child, parent = (link[0], link[1]), (link[2], link[3])
-        child_event, parent_event = _find(cycle.book, *child), _find(cycle.book, *parent)
-        if child in parents or child in roots or child == parent:
-            return "child provenance is duplicated or conflicts with a root"
+            return "dispatch transition receipt is malformed"
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        key = (identity, generation)
+        if key not in key_set:
+            return "dispatch transition receipt references an absent event"
+        history_keys.add(key)
+        if action in ("claim", "begin", "finish"):
+            if parent_id != "" or parent_generation != -1:
+                return "non-emission transition contains parent provenance"
+        elif action == "emit":
+            parent_key = (parent_id, parent_generation)
+            if (
+                not parent_id.strip() or parent_generation < 0
+                or parent_key not in key_set or key == parent_key
+                or key in emitted_parents
+            ):
+                return "child emission receipt has invalid or duplicate ancestry"
+            emitted_parents[key] = parent_key
+        else:
+            return "dispatch transition receipt has an unknown action"
+
+    if set(keys) != roots | set(emitted_parents) or roots & set(emitted_parents):
+        return "every same-instant event must be explicitly a root or a logged child"
+    if set(cycle.parent_links) != {
+        (child[0], child[1], parent[0], parent[1])
+        for child, parent in emitted_parents.items()
+    } or len(cycle.parent_links) != len(emitted_parents):
+        return "parent links do not match token-backed child emission receipts"
+
+    for child, parent in emitted_parents.items():
+        child_event, parent_event = event_by_key[child], event_by_key[parent]
         if (
-            child_event is None or parent_event is None
-            or child_event.at_common != cycle.at_common
+            child_event.at_common != cycle.at_common
             or parent_event.at_common != cycle.at_common
             or child_event.microstep != parent_event.microstep + 1
         ):
             return "child/parent generation, instant or microstep relation is invalid"
-        parents[child] = parent
-    for child in parents:
+
+    for child in emitted_parents:
         current, seen = child, set()
-        while current in parents:
+        while current in emitted_parents:
             if current in seen:
                 return "causal parent graph contains a cycle"
             seen.add(current)
-            current = parents[current]
-    if set(keys) != roots | set(parents):
-        return "every same-instant event must be explicitly a root or a proven child"
-    state_keys: list[EventKey] = []
+            current = emitted_parents[current]
+
+    # A finalized publication book has COMPLETED statuses. Replay starts those
+    # events at PENDING only when the log proves they were dispatched in this cut.
     states: dict[EventKey, DispatchEventStatus] = {}
+    for key, event in event_by_key.items():
+        if event.status is DeadlineStatus.SCHEDULED:
+            states[key] = DispatchEventStatus.PENDING
+        elif event.status is DeadlineStatus.COMPLETED:
+            states[key] = (
+                DispatchEventStatus.PENDING if key in history_keys
+                else DispatchEventStatus.COMPLETED
+            )
+        elif event.status is DeadlineStatus.CANCELLED:
+            states[key] = DispatchEventStatus.CANCELLED
+        elif event.status is DeadlineStatus.FAILED:
+            states[key] = DispatchEventStatus.FAILED
+        else:
+            return "deadline publication status cannot enter this dispatch cycle"
+
+    active: dict[int, tuple[EventKey, int, int]] = {}
+    for entry in cycle.dispatch_log:
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        key = (identity, generation)
+        event = event_by_key[key]
+        current = states[key]
+        if action == "claim":
+            if token_id != 0 or current is not DispatchEventStatus.PENDING:
+                return "claim receipt does not follow a pending event"
+            if event.status not in (DeadlineStatus.SCHEDULED, DeadlineStatus.COMPLETED):
+                return "claim receipt conflicts with publication lifecycle"
+            states[key] = DispatchEventStatus.CLAIMED
+        elif action == "begin":
+            if (
+                token_id <= 0 or token_id >= cycle.next_token_id or token_id in active
+                or current is not DispatchEventStatus.CLAIMED
+            ):
+                return "begin receipt does not follow a unique logical claim"
+            active[token_id] = (key, event.microstep, token_generation)
+            states[key] = DispatchEventStatus.DISPATCHING
+        elif action == "emit":
+            parent_key = (parent_id, parent_generation)
+            parent = event_by_key[parent_key]
+            context = active.get(token_id)
+            if (
+                token_id <= 0 or context is None
+                or context[0] != parent_key
+                or context[1] != parent.microstep
+                or context[2] != token_generation
+                or states[parent_key] is not DispatchEventStatus.DISPATCHING
+                or current is not DispatchEventStatus.PENDING
+                or event.microstep != parent.microstep + 1
+            ):
+                return "child emission lacks a matching active parent dispatch token"
+        elif action == "finish":
+            context = active.get(token_id)
+            if (
+                token_id <= 0 or context is None
+                or context[0] != key or context[2] != token_generation
+                or current is not DispatchEventStatus.DISPATCHING
+            ):
+                return "finish receipt does not consume the active parent token"
+            del active[token_id]
+            states[key] = DispatchEventStatus.COMPLETED
+
+    recorded_states: dict[EventKey, DispatchEventStatus] = {}
     for record in cycle.event_states:
         if (
             not isinstance(record, tuple) or len(record) != 3
@@ -199,36 +302,19 @@ def _validate_cycle(cycle: object) -> str | None:
         ):
             return "dispatch lifecycle record is invalid"
         key = (record[0], record[1])
-        if key in states or not _key_exists(cycle.book, key):
+        if key in recorded_states or key not in key_set:
             return "dispatch lifecycle identity/generation is missing or duplicated"
-        event = _find(cycle.book, *key)
-        if event is None or event.at_common != cycle.at_common:
-            return "dispatch lifecycle record is outside the cycle instant"
-        if record[2] in (
-            DispatchEventStatus.PENDING, DispatchEventStatus.CLAIMED,
-            DispatchEventStatus.DISPATCHING,
-        ) and event.status is not DeadlineStatus.SCHEDULED:
-            return "open dispatch lifecycle must remain in the published Scheduled state"
-        if record[2] is DispatchEventStatus.COMPLETED and event.status not in (
-            DeadlineStatus.SCHEDULED, DeadlineStatus.COMPLETED,
-        ):
-            return "completed dispatch lifecycle conflicts with deadline status"
-        if record[2] is DispatchEventStatus.CANCELLED and event.status is not DeadlineStatus.CANCELLED:
-            return "cancelled dispatch lifecycle conflicts with deadline status"
-        if record[2] is DispatchEventStatus.FAILED and event.status is not DeadlineStatus.FAILED:
-            return "failed dispatch lifecycle conflicts with deadline status"
-        states[key] = record[2]
-        state_keys.append(key)
-    if set(state_keys) != set(keys):
-        return "every same-instant event requires exactly one lifecycle record"
-    token_ids: set[int] = set()
-    token_parents: set[EventKey] = set()
+        recorded_states[key] = record[2]
+    if recorded_states != states:
+        return "dispatch lifecycle does not match replayed transition receipts"
+
+    tokens_by_id: dict[int, DispatchToken] = {}
     for token in cycle.active_tokens:
         if (
             not isinstance(token, DispatchToken)
             or not isinstance(token.token_id, int) or isinstance(token.token_id, bool)
             or token.token_id <= 0 or token.token_id >= cycle.next_token_id
-            or token.token_id in token_ids
+            or token.token_id in tokens_by_id
             or token.cycle_generation != cycle.cycle_generation
             or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
             or not isinstance(token.parent_generation, int)
@@ -238,19 +324,21 @@ def _validate_cycle(cycle: object) -> str | None:
             or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
         ):
             return "active dispatch token descriptor is invalid or stale"
-        key = (token.parent_identity, token.parent_generation)
-        parent = _find(cycle.book, *key)
-        if (
-            parent is None or parent.at_common != token.at_common
-            or parent.microstep != token.parent_microstep
-            or states.get(key) is not DispatchEventStatus.DISPATCHING
-            or key in token_parents
-        ):
-            return "active dispatch token has no unique dispatching parent"
-        token_ids.add(token.token_id)
-        token_parents.add(key)
-    return None
+        tokens_by_id[token.token_id] = token
 
+    if set(tokens_by_id) != set(active):
+        return "active dispatch tokens do not match the replayed transition log"
+    for token_id, (key, microstep, _begin_generation) in active.items():
+        token = tokens_by_id[token_id]
+        if (
+            (token.parent_identity, token.parent_generation) != key
+            or token.parent_microstep != microstep
+            or _find(cycle.book, *key) is None
+        ):
+            return "active dispatch token does not match its replayed parent context"
+    if any(token_id >= cycle.next_token_id for token_id in active):
+        return "next token identity does not exceed every active token"
+    return None
 
 def _key_exists(book: DeadlineBook, key: EventKey) -> bool:
     """Check whether an identity/generation pair exists in the publication book."""
