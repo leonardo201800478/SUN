@@ -184,18 +184,22 @@ jobs:
           echo "V1 source remains consultable; no active V1 Cargo/CI entry point detected."
 
 
-  docs-format:
-    name: Documentation patch hygiene
+  patch-hygiene:
+    name: Git patch hygiene
     needs: [changes]
-    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true'
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check documentation patch formatting
+      - name: Check Git patch whitespace
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
