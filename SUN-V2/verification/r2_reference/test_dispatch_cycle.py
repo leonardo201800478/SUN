@@ -716,6 +716,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
         )
+        self.assertIsNone(active_dispatch_token(
+            restored.cycle, identity="root", generation=True
+        ))
         forged_token = replace(token, cycle_generation=True)
         forged_cycle = replace(
             restored.cycle, active_tokens=(forged_token,)
