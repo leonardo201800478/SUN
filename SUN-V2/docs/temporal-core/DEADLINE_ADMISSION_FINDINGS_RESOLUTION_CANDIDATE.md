@@ -3,9 +3,9 @@
 **Status:** R1/R2-B DESIGN CANDIDATE — NÃO NORMATIVO / NÃO APROVADO
 **Data:** 2026-12-01
 **Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)
-**Baselines preservadas:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+**Referências históricas preservadas:** texto R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, e merge histórico do oracle R2, SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes.
 
-Este documento registra a proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. A branch associada contém a emenda R1 candidata e um protótipo independente R2-B em `verification/r2_reference`; não altera as baselines aprovadas nem autoriza implementação de produção CHRONOS/V2.
+Este documento registra a proposta de resolução para os blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. A branch associada contém a emenda R1 candidata e um protótipo independente R2-B em `verification/r2_reference`; não altera artefatos históricos e não autoriza implementação de produção CHRONOS/V2.
 
 ## 1. Princípios de resolução
 
@@ -180,7 +180,7 @@ A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b
 - modelar o ciclo claim/dispatch do pai → emissão do filho → processamento do próximo microstep → fechamento de W, incluindo snapshot/restore;
 - adicionar testes negativos para pai ausente/obsoleto, emissão fora do despacho, microstep maior sem dependência, duas raízes não relacionadas e permutações de inserção.
 
-A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até a resolução e nova validação, a emenda permanece não aprovada; R1 v0.3.18 e R2 mergeado continuam normativos.
+A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até revisão adversarial e aprovação formal aplicável, a emenda permanece não aprovada. O texto v0.3.18 e o merge R2 citado são referências históricas do repositório, não baselines normativas na governança ativa; R1 está em elaboração e R2–R5 permanecem pendentes.
 
 
 ## 7. Refinamento do BLOCKER 3 — distinção entre ciclo abstrato e proveniência pai→filho

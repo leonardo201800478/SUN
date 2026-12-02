@@ -451,42 +451,54 @@ def _key_exists(book: DeadlineBook, key: EventKey) -> bool:
 
 
 def _parent_child_protocol_error(cycle: DispatchCycle, left, right, state: ReferenceState):
-    """Require both profile declaration and token-backed receipt for ancestry order."""
+    """Authenticate every edge between ancestor and descendant through its receipt."""
     left_key = (left.identity, left.generation)
     right_key = (right.identity, right.generation)
     if _is_ancestor(cycle, left_key, right_key):
-        parent, child = left, right
+        ancestor, descendant = left_key, right_key
     elif _is_ancestor(cycle, right_key, left_key):
-        parent, child = right, left
+        ancestor, descendant = right_key, left_key
     else:
         return None
-    parent_key = (parent.identity, parent.generation)
-    child_key = (child.identity, child.generation)
-    receipt = next((
-        item for item in cycle.parent_receipts
-        if (item.parent_identity, item.parent_generation) == parent_key
-        and (item.child_identity, item.child_generation) == child_key
-    ), None)
-    if receipt is None:
-        return (DeadlineCode.INDETERMINATE,
-                "ancestry alone is insufficient; token-backed parent/child receipt is absent")
-    relation = next((
-        item for item in state.dispatch_parent_child_relations
-        if item.relation_id == receipt.relation_id
-    ), None)
-    if relation is None:
-        return (DeadlineCode.INDETERMINATE,
-                "profile-owned dispatch parent/child declaration is absent")
-    if relation.profile != state.profile or relation.profile_revision != state.profile_revision:
-        return (DeadlineCode.INVALID_INPUT,
-                "dispatch parent/child declaration belongs to another profile revision")
-    if (
-        "deadline_watermark_group" not in relation.scopes
-        or parent.owner not in relation.parent_owners
-        or child.owner not in relation.child_owners
-    ):
-        return (DeadlineCode.INDETERMINATE,
-                "profile declaration does not cover this scope and owner pair")
+
+    parents = _parent_map(cycle)
+    current = descendant
+    while current != ancestor:
+        parent_key = parents.get(current)
+        if parent_key is None:
+            return (DeadlineCode.INDETERMINATE,
+                    "ancestry chain is incomplete")
+        receipt = next((
+            item for item in cycle.parent_receipts
+            if (item.parent_identity, item.parent_generation) == parent_key
+            and (item.child_identity, item.child_generation) == current
+        ), None)
+        if receipt is None:
+            return (DeadlineCode.INDETERMINATE,
+                    "ancestry edge lacks a token-backed parent/child receipt")
+        relation = next((
+            item for item in state.dispatch_parent_child_relations
+            if item.relation_id == receipt.relation_id
+        ), None)
+        if relation is None:
+            return (DeadlineCode.INDETERMINATE,
+                    "profile-owned dispatch parent/child declaration is absent")
+        if relation.profile != state.profile or relation.profile_revision != state.profile_revision:
+            return (DeadlineCode.INVALID_INPUT,
+                    "dispatch parent/child declaration belongs to another profile revision")
+        parent_event = _find(cycle.book, *parent_key)
+        child_event = _find(cycle.book, *current)
+        if parent_event is None or child_event is None:
+            return (DeadlineCode.INVALID_INPUT,
+                    "receipt ancestry event identity/generation is missing")
+        if (
+            "deadline_watermark_group" not in relation.scopes
+            or parent_event.owner not in relation.parent_owners
+            or child_event.owner not in relation.child_owners
+        ):
+            return (DeadlineCode.INDETERMINATE,
+                    "profile declaration does not cover this ancestry edge's scope and owners")
+        current = parent_key
     return None
 
 

@@ -372,6 +372,64 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.diagnostic.owner, "cpu")
         self.assertEqual(rejected.diagnostic.causal_chain, (("root", 1), ("child", 1)))
 
+    def test_transitive_ancestry_requires_a_receipt_for_every_edge(self):
+        cycle, state = published_roots()
+        root_claim = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        root_begin = begin_dispatch(root_claim.cycle, identity="root", generation=1)
+        child = emit_child(
+            root_begin.cycle, root_begin.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        root_finish = finish_dispatch(child.cycle, root_begin.token)
+        child_claim = claim_dispatch_event(
+            root_finish.cycle, state, identity="child", generation=1
+        )
+        self.assertEqual(child_claim.code, DeadlineCode.ACCEPTED)
+        child_begin = begin_dispatch(child_claim.cycle, identity="child", generation=1)
+        grandchild = emit_child(
+            child_begin.cycle, child_begin.token, state, owner="cpu",
+            identity="grandchild", generation=1, effect_id="effect:grandchild:1",
+        )
+        child_finish = finish_dispatch(grandchild.cycle, child_begin.token)
+
+        accepted = claim_dispatch_event(
+            child_finish.cycle, state, identity="grandchild", generation=1
+        )
+        self.assertEqual(accepted.code, DeadlineCode.ACCEPTED)
+
+        # Keep only the grandchild->child receipt. The direct edge is valid,
+        # but the root->child edge in the transitive chain is no longer proven.
+        forged = replace(
+            child_finish.cycle,
+            parent_receipts=tuple(
+                item for item in child_finish.cycle.parent_receipts
+                if item.child_identity == "grandchild"
+            ),
+        )
+        rejected = claim_dispatch_event(
+            forged, state, identity="grandchild", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, forged)
+
+    def test_commutative_ancestry_without_receipt_is_not_authenticated(self):
+        cycle, state = published_roots(
+            descriptors=(("root", 1, 0, True),)
+        )
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1", commutative=True,
+        )
+        forged = replace(child.cycle, parent_receipts=())
+        finished = finish_dispatch(forged, begun.token)
+        rejected = claim_dispatch_event(
+            finished.cycle, state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, finished.cycle)
+
     def test_existing_ancestry_without_profile_declaration_is_indeterminate(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
