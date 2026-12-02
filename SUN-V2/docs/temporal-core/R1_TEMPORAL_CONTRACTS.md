@@ -6,7 +6,7 @@
 
 **Gate:** R1 — especificação verificável
 
-**Status:** **EMENDA PROPOSTA v0.3.19** — a baseline normativa v0.3.18 foi aprovada explicitamente em 2026-11-24 e publicada em `main` pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; conteúdo aprovado SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`). Esta emenda esclarece o escopo da exceção de publicação de deadline e os conjuntos de participantes por classe de entrada; permanece proposta até revisão/aceitação formal da PR de emenda.
+**Status:** **R1 EM ELABORAÇÃO — EMENDA PROPOSTA v0.3.19 / NÃO APROVADA**. O conteúdo v0.3.18 (`ac912f342ff303b3fdc554b90d00e85b23d86c76`) é preservado como texto-base histórico de referência; a governança ativa de 02/12/2026 mantém R1 em elaboração e não aprovado. Esta emenda esclarece o escopo da exceção de publicação de deadline e os conjuntos de participantes por classe de entrada; permanece proposta até aprovação formal de R1.
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
