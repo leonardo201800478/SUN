@@ -790,6 +790,12 @@ def active_dispatch_token(
     cycle: DispatchCycle, *, identity: str, generation: int
 ) -> DispatchToken | None:
     """Return the current capability for a parent after snapshot restoration."""
+    if (
+        not isinstance(identity, str) or not identity.strip()
+        or not isinstance(generation, int) or isinstance(generation, bool)
+        or generation < 0
+    ):
+        return None
     return next((item for item in cycle.active_tokens
                  if (item.parent_identity, item.parent_generation) == (identity, generation)), None)
 
