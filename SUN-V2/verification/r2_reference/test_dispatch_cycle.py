@@ -391,6 +391,26 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIn("missing its authorization state", rejected.detail)
         self.assertEqual(rejected.cycle, forged)
 
+    def test_state_less_claim_history_cannot_close_watermark_with_external_state(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        finished = finish_dispatch(begun.cycle, begun.token)
+        self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+
+        forged = replace(finished.cycle, authorization_state=None)
+        rejected = finalize_dispatch_watermark(
+            forged, state, target_common=Fraction(10)
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("missing its authorization state", rejected.detail)
+        self.assertEqual(rejected.cycle, forged)
+        self.assertIsNone(rejected.cycle.book.watermark_common)
+
     def test_state_less_transition_rejects_claim_history_without_authorization_state(self):
         cycle, state = published_roots()
         forged = replace(
