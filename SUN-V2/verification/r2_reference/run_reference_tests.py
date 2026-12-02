@@ -237,6 +237,8 @@ def main() -> int:
         "tests_run": result.testsRun,
         "tests_failures": len(result.failures),
         "tests_errors": len(result.errors),
+        "failure_tests": [test.id() for test, _ in result.failures],
+        "error_tests": [test.id() for test, _ in result.errors],
         "trace": result.trace,
         "first_divergence": first_divergence,
         "minimal_state": minimal_state,

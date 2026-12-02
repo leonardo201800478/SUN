@@ -407,7 +407,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         elif action == "emit":
             parent_key = (parent_id, parent_generation)
             if not relation_id.strip() or not relation_profile.strip() or not relation_revision.strip():
-                return "child emission receipt is missing its profile/revision binding"
+                return "IndeterminateCausalOrder: child emission receipt is missing its profile/revision binding"
             if (
                 not parent_id.strip() or parent_generation < 0
                 or parent_key not in key_set or key == parent_key
