@@ -110,11 +110,6 @@ def _validate_cycle(cycle: object) -> str | None:
     book_error = _validate_book_state(cycle.book)
     if book_error is not None:
         return book_error[1]
-    if (
-        cycle.book.watermark_common is not None
-        and cycle.book.watermark_common >= cycle.at_common
-    ):
-        return "dispatch instant is at or behind the closed watermark"
     keys = [
         (item.identity, item.generation)
         for item in cycle.book.deadlines if item.at_common == cycle.at_common
