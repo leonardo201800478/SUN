@@ -56,6 +56,7 @@ class DispatchCycle:
     parent_links: tuple[ParentLink, ...] = ()
     active_tokens: tuple[DispatchToken, ...] = ()
     dispatch_log: tuple[DispatchLogEntry, ...] = ()
+    initial_book: DeadlineBook | None = None
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,19 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     book_error = _validate_book_state(cycle.book)
     if book_error is not None:
         return book_error[1]
+    if not isinstance(cycle.initial_book, DeadlineBook):
+        return "dispatch cycle is missing its immutable initial publication book"
+    initial_book_error = _validate_book_state(cycle.initial_book)
+    if initial_book_error is not None:
+        return "initial dispatch publication book is invalid: " + initial_book_error[1]
+    if (
+        cycle.initial_book.max_microsteps != cycle.book.max_microsteps
+        or cycle.initial_book.pending_cancellations != cycle.book.pending_cancellations
+        or cycle.book.watermark_common not in (
+            cycle.initial_book.watermark_common, cycle.at_common,
+        )
+    ):
+        return "dispatch book diverged from its initial publication boundary"
     if state is not None:
         state_error = _validate_reference_state(state)
         if state_error is not None:
@@ -154,6 +168,14 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     if len(keys) != len(set(keys)):
         return "same-instant deadline identity/generation is duplicated"
     key_set = set(keys)
+    initial_keys = [
+        (item.identity, item.generation)
+        for item in cycle.initial_book.deadlines
+        if item.at_common == cycle.at_common
+    ]
+    if len(initial_keys) != len(set(initial_keys)):
+        return "initial same-instant deadline identity/generation is duplicated"
+    initial_key_set = set(initial_keys)
 
     roots: set[EventKey] = set()
     for key in cycle.root_events:
@@ -208,8 +230,51 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         else:
             return "dispatch transition receipt has an unknown action"
 
-    if set(keys) != roots | set(emitted_parents) or roots & set(emitted_parents):
-        return "every same-instant event must be explicitly a root or a logged child"
+    if roots != initial_key_set:
+        return "root event descriptors do not match the immutable initial publication book"
+    if (
+        set(keys) != initial_key_set | set(emitted_parents)
+        or set(emitted_parents) != key_set - initial_key_set
+        or initial_key_set & set(emitted_parents)
+    ):
+        return "every same-instant event must be an initial root or a newly emitted child"
+    initial_by_key = {
+        (item.identity, item.generation): item
+        for item in cycle.initial_book.deadlines
+    }
+    final_by_key = {
+        (item.identity, item.generation): item
+        for item in cycle.book.deadlines
+    }
+    if set(initial_by_key) - set(final_by_key):
+        return "dispatch cycle removed a deadline from its initial publication book"
+    if set(final_by_key) - set(initial_by_key) != set(emitted_parents):
+        return "dispatch cycle contains unlogged publication additions"
+    for key, original in initial_by_key.items():
+        final_event = final_by_key[key]
+        if replace(final_event, status=original.status) != original:
+            return "dispatch cycle mutated an existing deadline descriptor"
+        if cycle.book.watermark_common == cycle.initial_book.watermark_common:
+            if final_event.status is not original.status:
+                return "open dispatch cycle changed an existing publication status"
+        else:
+            expected_status = (
+                DeadlineStatus.COMPLETED
+                if original.status is DeadlineStatus.SCHEDULED
+                and original.at_common <= cycle.at_common
+                else original.status
+            )
+            if final_event.status is not expected_status:
+                return "closed dispatch cycle has an invalid reconciled publication status"
+    for key in emitted_parents:
+        child = final_by_key[key]
+        expected_status = (
+            DeadlineStatus.SCHEDULED
+            if cycle.book.watermark_common == cycle.initial_book.watermark_common
+            else DeadlineStatus.COMPLETED
+        )
+        if child.status is not expected_status:
+            return "emitted child publication status does not match watermark state"
     for link in cycle.parent_links:
         if (
             not isinstance(link, tuple) or len(link) != 4
@@ -262,6 +327,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
 
     active: dict[int, tuple[EventKey, int, int]] = {}
     used_token_ids: set[int] = set()
+    replayed_book = cycle.initial_book
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
         key = (identity, generation)
@@ -304,6 +370,30 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 or event.microstep != parent.microstep + 1
             ):
                 return "child emission lacks a matching active parent dispatch token"
+            if state is not None:
+                if any((
+                    event.phase_order is not None,
+                    event.phase_evidence is not None,
+                    event.phase_relation_id is not None,
+                    event.phase_profile is not None,
+                    event.phase_profile_revision is not None,
+                )):
+                    return "emitted child contains phase metadata not admitted by emit_child"
+                published = publish_deadline(
+                    replayed_book, state, owner=event.owner,
+                    identity=event.identity, generation=event.generation,
+                    at_common=event.at_common, effect_id=event.effect_id,
+                    microstep=True, microstep_level=event.microstep,
+                    commutative=event.commutative,
+                )
+                if published.code is not DeadlineCode.ACCEPTED:
+                    return "child emission receipt cannot be replayed through publication: " + published.detail
+                replayed_event = _find(
+                    published.book, event.identity, event.generation
+                )
+                if replayed_event != replace(event, status=DeadlineStatus.SCHEDULED):
+                    return "child emission descriptor differs from replayed publication"
+                replayed_book = published.book
         elif action == "renew":
             context = active.get(token_id)
             if (
@@ -371,6 +461,22 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "active dispatch token does not match its replayed parent context"
     if any(token_id >= cycle.next_token_id for token_id in active):
         return "next token identity does not exceed every active token"
+    if state is not None:
+        if cycle.book.watermark_common == cycle.initial_book.watermark_common:
+            expected_book = replayed_book
+        else:
+            expected_book = replace(
+                replayed_book,
+                deadlines=tuple(
+                    replace(item, status=DeadlineStatus.COMPLETED)
+                    if item.status is DeadlineStatus.SCHEDULED
+                    and item.at_common <= cycle.at_common else item
+                    for item in replayed_book.deadlines
+                ),
+                watermark_common=cycle.at_common,
+            )
+        if expected_book != cycle.book:
+            return "publication book does not match replayed root/child operations"
     return None
 
 def _key_exists(book: DeadlineBook, key: EventKey) -> bool:
@@ -424,7 +530,10 @@ def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEv
                 DeadlineCode.INVALID_INPUT, "deadline lifecycle cannot enter a new open dispatch cycle",
             )
         states.append((key[0], key[1], status))
-    cycle = DispatchCycle(book, Fraction(at_common), 0, 1, roots, tuple(states))
+    cycle = DispatchCycle(
+        book, Fraction(at_common), 0, 1, roots, tuple(states),
+        initial_book=book,
+    )
     return DispatchEvaluation(cycle, DeadlineCode.ACCEPTED,
                               "dispatch cycle created with explicit roots")
 
