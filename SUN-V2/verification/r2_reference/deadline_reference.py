@@ -1317,7 +1317,7 @@ def schedule_microstep(
     current_microstep: int,
     commutative: bool = False,
 ) -> DeadlineEvaluation:
-    """Admit a same-instant child only with finite, strictly increasing microstep."""
+    """Admit a commutative same-instant event; numeric level alone is not ancestry."""
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
@@ -1340,10 +1340,6 @@ def schedule_microstep(
         return DeadlineEvaluation(
             book, DeadlineCode.RESOURCE_EXHAUSTED, "microstep limit exhausted"
         )
-    if any(item.at_common == at_common and item.microstep > current_microstep
-           for item in book.deadlines):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "microstep progression must be serialized")
     # The synthetic profile state has no authority to assert a physical phase.
     # The explicit microstep is a logical delta-cycle only.
     from chronos_reference import ClockDomain, make_state
