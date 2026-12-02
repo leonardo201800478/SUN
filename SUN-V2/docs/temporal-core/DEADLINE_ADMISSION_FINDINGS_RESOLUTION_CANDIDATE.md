@@ -156,6 +156,6 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 - O protótipo R2-B implementa relações de fase profile-owned e `deadline_replace` em `verification/r2_reference`, com transição imutável e testes de ausência de mutação nos caminhos de rejeição.
 - A emenda R1 v0.3.19 candidata descreve a relação profile-owned, a semântica da substituição, os conjuntos de participantes e a atomicidade; permanece não aprovada.
 - O protótipo atual não resolve microstep por uma relação lógica separada; sem fase profile-owned válida, C=D permanece `IndeterminateCausalOrder`.
-- A validação R2 no Windows x64 ainda precisa ser executada no SHA exato desta branch. Não há CI/check reportado para o HEAD atual; nenhum teste é contabilizado como PASS.
-- R3, revisão adversarial independente e R4 continuam pendentes. CI verde, isoladamente, não aprova a emenda.
+- A validação R2-B no Windows x64 foi concluída no HEAD `f5f15837933baebbbab7cbe631eb866186af05d7`, CI [#46780147769](https://github.com/leonardo201800478/SUN/actions/runs/46780147769): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Os demais jobs aplicáveis de Rust, PowerShell, isolamento V1, workflow validation, classificação de impacto e higiene documental também passaram; R3 permaneceu SKIPPED.
+- R3 não foi reaberto para esta proposta. A aprovação histórica de R4/R5 permanece válida para o baseline anteriormente aprovado; ela não representa aprovação automática desta emenda posterior. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
 - Até aprovação formal, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
