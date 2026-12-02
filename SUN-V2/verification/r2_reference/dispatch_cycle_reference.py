@@ -753,6 +753,14 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
+    if (
+        not isinstance(identity, str) or not identity.strip()
+        or not isinstance(generation, int) or isinstance(generation, bool)
+        or generation < 0
+    ):
+        return DispatchEvaluation(
+            cycle, DeadlineCode.INVALID_INPUT, "invalid dispatch identity or generation"
+        )
     key = (identity, generation)
     parent = _find(cycle.book, *key)
     if parent is None:
