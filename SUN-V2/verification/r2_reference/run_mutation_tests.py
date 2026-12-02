@@ -157,6 +157,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "A_replay_ignores_recorded_profile_revision",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "or relation.profile_revision != emission[9]",
+            "new": "or False",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_replay_rejects_child_receipt_from_another_profile_revision"
+            ),
+        },
+        {
             "name": "A_replay_ignores_recorded_relation_identity",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "if relation.relation_id != emission[7]:",
