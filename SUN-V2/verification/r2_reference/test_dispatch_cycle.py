@@ -350,6 +350,21 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
         self.assertEqual(rejected.cycle, forged)
 
+    def test_restore_advances_cycle_generation_without_active_tokens(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        finished = finish_dispatch(begun.cycle, begun.token)
+        captured = snapshot_dispatch_cycle(finished.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.cycle.cycle_generation, 1)
+        self.assertEqual(restored.cycle.dispatch_log[-1][0], "restore")
+
     def test_restore_renews_all_active_tokens_in_one_generation(self):
         cycle, state = published_roots(
             descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
