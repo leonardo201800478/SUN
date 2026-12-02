@@ -374,6 +374,23 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
         self.assertIn("authorization watermark differs", rejected.detail)
 
+    def test_state_less_claim_history_is_rejected_even_when_state_is_supplied(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        forged = replace(begun.cycle, authorization_state=None)
+        rejected = emit_child(
+            forged, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("missing its authorization state", rejected.detail)
+        self.assertEqual(rejected.cycle, forged)
+
     def test_state_less_transition_rejects_claim_history_without_authorization_state(self):
         cycle, state = published_roots()
         forged = replace(
