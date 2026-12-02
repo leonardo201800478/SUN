@@ -325,7 +325,9 @@ def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
         right_profile_revision=right.phase_profile_revision,
         scope="deadline_watermark_group",
     )
-    if code is not None or precedes is None:
+    if code is not None:
+        return code, detail
+    if precedes is None:
         return DeadlineCode.INDETERMINATE, detail
     return None
 
@@ -386,6 +388,8 @@ def claim_dispatch_event(
                 right_profile_revision=deadline.phase_profile_revision,
                 scope="deadline_watermark_group",
             )
+            if code is DeadlineCode.INVALID_INPUT:
+                return DispatchEvaluation(cycle, code, detail)
             if code is not None or precedes is None:
                 if other.commutative and deadline.commutative:
                     continue
