@@ -157,6 +157,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "A_replay_ignores_emission_parent_identity_binding",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "context[0] != parent_key",
+            "new": "False",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_replay_rejects_emission_parent_identity_mismatch"
+            ),
+        },
+        {
             "name": "A_replay_accepts_duplicate_parent_links",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "or len(cycle.parent_links) != len(emitted_parents)",

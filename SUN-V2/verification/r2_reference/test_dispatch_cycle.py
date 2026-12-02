@@ -1317,6 +1317,58 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
 
+    def test_replay_rejects_emission_parent_identity_mismatch(self):
+        cycle, state = published_roots(
+            descriptors=(
+                ("root", 1, 0, True),
+                ("other", 1, 0, True),
+            )
+        )
+        claimed_root = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun_root = begin_dispatch(
+            claimed_root.cycle, identity="root", generation=1
+        )
+        claimed_other = claim_dispatch_event(
+            begun_root.cycle, state, identity="other", generation=1
+        )
+        begun_other = begin_dispatch(
+            claimed_other.cycle, identity="other", generation=1
+        )
+        child = emit_child(
+            begun_other.cycle,
+            begun_root.token,
+            state,
+            owner="cpu",
+            identity="child",
+            generation=1,
+            effect_id="effect:child:1",
+            commutative=True,
+        )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
+
+        forged_log = tuple(
+            (*entry[:3], "other", 1, *entry[5:])
+            if entry[0] == "emit"
+            else entry
+            for entry in child.cycle.dispatch_log
+        )
+        forged_links = tuple(
+            ("child", 1, "other", 1) if link[0] == "child" else link
+            for link in child.cycle.parent_links
+        )
+        forged = replace(
+            child.cycle,
+            dispatch_log=forged_log,
+            parent_links=forged_links,
+        )
+        rejected = snapshot_dispatch_cycle(forged)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("matching active parent dispatch token", rejected.detail)
+        self.assertIsNone(rejected.snapshot)
+        self.assertEqual(rejected.cycle, forged)
+
     def test_parent_link_without_token_backed_emission_receipt_is_rejected(self):
         cycle, state = published_roots(
             descriptors=(("root", 1, 0, False), ("orphan", 1, 1, False))
