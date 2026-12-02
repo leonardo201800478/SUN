@@ -690,6 +690,42 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
+    if (
+        (book.watermark_common is not None and not _exact(book.watermark_common))
+        or (state.watermark_common is not None and not _exact(state.watermark_common))
+    ):
+        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
+                                  "watermark is not exact")
+    if state.watermark_common != book.watermark_common:
+        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
+                                  "deadline and reference watermarks disagree")
+    # W is already a closed global cut. Reject D<=W before consulting the
+    # publication participant set, phase evidence, or microstep capacity.
+    if book.watermark_common is not None and at_common <= book.watermark_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "D<=W is behind the closed global cut")
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_publish", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    owner_domain = next(item for item in participants if item.domain_id == owner)
+    owner_progress = Fraction(owner_domain.progress_common())
+    if at_common < owner_progress:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "deadline is behind owner progress")
+    for participant in participants:
+        if participant.domain_id == owner:
+            continue
+        if at_common <= participant.progress_common():
+            return DeadlineEvaluation(
+                book, DeadlineCode.LATE_INPUT,
+                "deadline is at or behind a non-owner publication participant",
+            )
+    if at_common == owner_progress and not microstep:
+        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
+                                  "D=P_owner requires an explicit microstep")
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
@@ -707,40 +743,6 @@ def publish_deadline(
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
-    participants, participant_error, participant_detail = _input_class_domains(
-        state, input_class="deadline_publish", owner=owner
-    )
-    if participant_error is not None:
-        return DeadlineEvaluation(book, participant_error, participant_detail)
-    assert participants is not None
-    if (
-        (book.watermark_common is not None and not _exact(book.watermark_common))
-        or (state.watermark_common is not None and not _exact(state.watermark_common))
-    ):
-        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                  "watermark is not exact")
-    if state.watermark_common != book.watermark_common:
-        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                  "deadline and reference watermarks disagree")
-    if book.watermark_common is not None and at_common <= book.watermark_common:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "D<=W is behind the closed global cut")
-    owner_domain = next(item for item in participants if item.domain_id == owner)
-    owner_progress = Fraction(owner_domain.progress_common())
-    if at_common < owner_progress:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "deadline is behind owner progress")
-    for participant in participants:
-        if participant.domain_id == owner:
-            continue
-        if at_common <= participant.progress_common():
-            return DeadlineEvaluation(
-                book, DeadlineCode.LATE_INPUT,
-                "deadline is at or behind a non-owner publication participant",
-            )
-    if at_common == owner_progress and not microstep:
-        return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                  "D=P_owner requires an explicit microstep")
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
