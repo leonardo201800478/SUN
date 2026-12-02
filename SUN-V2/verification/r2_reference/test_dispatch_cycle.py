@@ -728,6 +728,44 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIn("active dispatch token descriptor", rejected.detail)
 
 
+    def test_finish_dispatch_rejects_boolean_aliased_token_fields(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        for forged in (
+            replace(begun.token, cycle_generation=True),
+            replace(begun.token, token_id=True),
+        ):
+            with self.subTest(forged=forged):
+                result = finish_dispatch(begun.cycle, forged)
+                self.assertEqual(result.code, DeadlineCode.STALE_IGNORED)
+                self.assertEqual(result.cycle, begun.cycle)
+
+    def test_emit_child_rejects_boolean_aliased_token_fields(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        for forged in (
+            replace(begun.token, cycle_generation=True),
+            replace(begun.token, token_id=True),
+        ):
+            with self.subTest(forged=forged):
+                result = emit_child(
+                    begun.cycle, forged, state, owner="cpu", identity="child",
+                    generation=1, effect_id="effect:child:1",
+                )
+                self.assertEqual(result.code, DeadlineCode.STALE_IGNORED)
+                self.assertEqual(result.cycle, begun.cycle)
+
+
 
 if __name__ == "__main__":
     unittest.main()
