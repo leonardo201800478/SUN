@@ -57,6 +57,7 @@ class DispatchCycle:
     active_tokens: tuple[DispatchToken, ...] = ()
     dispatch_log: tuple[DispatchLogEntry, ...] = ()
     initial_book: DeadlineBook | None = None
+    authorization_state: ReferenceState | None = None
 
 
 @dataclass(frozen=True)
@@ -156,8 +157,21 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         )
     ):
         return "dispatch book diverged from its initial publication boundary"
-    if state is not None:
-        state_error = _validate_reference_state(state)
+    effective_state = state
+    if cycle.authorization_state is not None:
+        stored_error = _validate_reference_state(cycle.authorization_state)
+        if stored_error is not None:
+            return "stored dispatch authorization state is invalid: " + stored_error
+        if state is not None and state != cycle.authorization_state:
+            return "dispatch authorization state changed during the cycle"
+        effective_state = cycle.authorization_state
+    elif state is None and any(
+        isinstance(entry, tuple) and len(entry) == 7 and entry[0] == "claim"
+        for entry in cycle.dispatch_log
+    ):
+        return "dispatch cycle with claims is missing its authorization state"
+    if effective_state is not None:
+        state_error = _validate_reference_state(effective_state)
         if state_error is not None:
             return state_error
 
@@ -359,11 +373,14 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         event = event_by_key[key]
         current = states[key]
         if action == "claim":
-            if token_id != 0 or current is not DispatchEventStatus.PENDING:
-                return "claim receipt does not follow a pending event"
-            if state is not None:
+            if (
+                token_id != 0 or token_generation != replay_generation
+                or current is not DispatchEventStatus.PENDING
+            ):
+                return "claim receipt does not follow a pending event in the current generation"
+            if effective_state is not None:
                 authorization_error = _claim_authorization_error(
-                    cycle, states, key, state
+                    cycle, states, key, effective_state
                 )
                 if authorization_error is not None:
                     return authorization_error
@@ -396,7 +413,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 or event.microstep != parent.microstep + 1
             ):
                 return "child emission lacks a matching active parent dispatch token"
-            if state is not None:
+            if effective_state is not None:
                 if any((
                     event.phase_order is not None,
                     event.phase_evidence is not None,
@@ -406,7 +423,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 )):
                     return "emitted child contains phase metadata not admitted by emit_child"
                 published = publish_deadline(
-                    replayed_book, state, owner=event.owner,
+                    replayed_book, effective_state, owner=event.owner,
                     identity=event.identity, generation=event.generation,
                     at_common=event.at_common, effect_id=event.effect_id,
                     microstep=True, microstep_level=event.microstep,
@@ -495,7 +512,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         return "restore receipt omitted one or more active-token renewals"
     if replay_generation != cycle.cycle_generation:
         return "dispatch cycle generation does not match replayed restore history"
-    if state is not None:
+    if effective_state is not None:
         if cycle.book.watermark_common == cycle.initial_book.watermark_common:
             expected_book = replayed_book
         else:
@@ -719,6 +736,7 @@ def claim_dispatch_event(
     updated = _set_event_state(cycle, key, DispatchEventStatus.CLAIMED)
     updated = replace(
         updated,
+        authorization_state=state,
         dispatch_log=updated.dispatch_log + ((
             "claim", identity, generation, "", -1, 0, cycle.cycle_generation,
         ),),
@@ -768,7 +786,7 @@ def emit_child(
     commutative: bool = False,
 ) -> DispatchEvaluation:
     """Publish a child at parent.microstep+1 only inside its active dispatch context."""
-    invalid = _validate_cycle(cycle)
+    invalid = _validate_cycle(cycle, state)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
     book_error = _validate_book_state(cycle.book, state)
