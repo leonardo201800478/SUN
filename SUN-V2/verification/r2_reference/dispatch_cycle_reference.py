@@ -799,6 +799,32 @@ def active_dispatch_token(
     return next((item for item in cycle.active_tokens
                  if (item.parent_identity, item.parent_generation) == (identity, generation)), None)
 
+def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
+    """Match a supplied capability only after rejecting bool/int equality aliases."""
+    if (
+        not isinstance(token, DispatchToken)
+        or not isinstance(token.token_id, int) or isinstance(token.token_id, bool)
+        or token.token_id <= 0
+        or not isinstance(token.cycle_generation, int)
+        or isinstance(token.cycle_generation, bool) or token.cycle_generation < 0
+        or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
+        or not isinstance(token.parent_generation, int)
+        or isinstance(token.parent_generation, bool) or token.parent_generation < 0
+        or not _exact(token.at_common)
+        or not isinstance(token.parent_microstep, int)
+        or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
+    ):
+        return False
+    return any(
+        active.token_id == token.token_id
+        and active.cycle_generation == token.cycle_generation
+        and active.parent_identity == token.parent_identity
+        and active.parent_generation == token.parent_generation
+        and active.at_common == token.at_common
+        and active.parent_microstep == token.parent_microstep
+        for active in cycle.active_tokens
+    )
+
 
 def emit_child(
     cycle: DispatchCycle, token: DispatchToken, state: ReferenceState, *,
@@ -812,9 +838,9 @@ def emit_child(
     book_error = _validate_book_state(cycle.book, state)
     if book_error is not None:
         return DispatchEvaluation(cycle, book_error[0], book_error[1])
-    if token not in cycle.active_tokens:
+    if not _is_active_token(cycle, token):
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED,
-                                  "dispatch token is absent, reused or belongs to an old restore generation")
+                                  "dispatch token is absent, malformed, reused or belongs to an old restore generation")
     if (
         not isinstance(owner, str) or not owner.strip()
         or not isinstance(identity, str) or not identity.strip()
@@ -865,9 +891,9 @@ def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvalu
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
-    if token not in cycle.active_tokens:
+    if not _is_active_token(cycle, token):
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED,
-                                  "dispatch token is absent, already consumed or stale")
+                                  "dispatch token is absent, malformed, already consumed or stale")
     key = (token.parent_identity, token.parent_generation)
     if _state_map(cycle).get(key) is not DispatchEventStatus.DISPATCHING:
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "parent is not dispatching")
