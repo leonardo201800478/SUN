@@ -322,7 +322,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "dispatch authorization watermark differs from the initial publication watermark"
         effective_state = cycle.authorization_state
     elif any(
-        isinstance(entry, tuple) and len(entry) == 7 and entry[0] == "claim"
+        isinstance(entry, tuple) and len(entry) == 8 and entry[0] == "claim"
         for entry in cycle.dispatch_log
     ):
         return "dispatch cycle with claims is missing its authorization state"

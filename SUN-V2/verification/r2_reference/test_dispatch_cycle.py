@@ -592,7 +592,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged = replace(
             claimed.cycle,
             dispatch_log=((
-                "claim", "root", 1, "", -1, 0, 99,
+                "claim", "root", 1, "", -1, 0, 99, "",
             ),),
         )
         rejected = begin_dispatch(
