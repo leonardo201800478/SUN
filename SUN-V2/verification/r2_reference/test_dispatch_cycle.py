@@ -329,6 +329,65 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_state_less_transition_rejects_claim_history_without_authorization_state(self):
+        cycle, state = published_roots()
+        forged = replace(
+            cycle,
+            event_states=(("root", 1, DispatchEventStatus.CLAIMED),),
+            dispatch_log=(
+                ("claim", "root", 1, "", -1, 0, 0),
+            ),
+        )
+        rejected = begin_dispatch(
+            forged, identity="root", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("missing its authorization state", rejected.detail)
+
+    def test_claim_receipt_must_match_cycle_restore_generation(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        forged = replace(
+            claimed.cycle,
+            dispatch_log=((
+                "claim", "root", 1, "", -1, 0, 99,
+            ),),
+        )
+        rejected = begin_dispatch(
+            forged, identity="root", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("current generation", rejected.detail)
+
+    def test_emit_child_revalidates_claim_authorization_with_reference_state(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
+        )
+        forged = replace(
+            cycle,
+            event_states=(
+                ("root-a", 1, DispatchEventStatus.CLAIMED),
+                ("root-b", 1, DispatchEventStatus.PENDING),
+            ),
+            next_token_id=2,
+            active_tokens=(
+                DispatchToken(1, 0, "root-a", 1, Fraction(10), 0),
+            ),
+            dispatch_log=(
+                ("claim", "root-a", 1, "", -1, 0, 0),
+                ("begin", "root-a", 1, "", -1, 1, 0),
+            ),
+        )
+        result = emit_child(
+            forged, forged.active_tokens[0], state, owner="cpu",
+            identity="child", generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("claim receipt bypasses causal/profile ordering", result.detail)
+        self.assertEqual(result.cycle, forged)
+
     def test_restore_renewal_batch_cannot_be_interleaved_with_dispatch(self):
         cycle, state = published_roots(
             descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
