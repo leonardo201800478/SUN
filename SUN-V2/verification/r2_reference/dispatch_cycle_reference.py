@@ -206,6 +206,15 @@ def _validate_cycle(cycle: object) -> str | None:
 
     if set(keys) != roots | set(emitted_parents) or roots & set(emitted_parents):
         return "every same-instant event must be explicitly a root or a logged child"
+    for link in cycle.parent_links:
+        if (
+            not isinstance(link, tuple) or len(link) != 4
+            or not isinstance(link[0], str) or not link[0].strip()
+            or not isinstance(link[1], int) or isinstance(link[1], bool) or link[1] < 0
+            or not isinstance(link[2], str) or not link[2].strip()
+            or not isinstance(link[3], int) or isinstance(link[3], bool) or link[3] < 0
+        ):
+            return "parent provenance descriptor is malformed"
     if set(cycle.parent_links) != {
         (child[0], child[1], parent[0], parent[1])
         for child, parent in emitted_parents.items()
@@ -281,6 +290,16 @@ def _validate_cycle(cycle: object) -> str | None:
                 or event.microstep != parent.microstep + 1
             ):
                 return "child emission lacks a matching active parent dispatch token"
+        elif action == "renew":
+            context = active.get(token_id)
+            if (
+                token_id <= 0 or context is None
+                or context[0] != key
+                or token_generation != cycle.cycle_generation
+                or token_generation <= context[2]
+            ):
+                return "token renewal does not follow an active pre-restore context"
+            active[token_id] = (context[0], context[1], token_generation)
         elif action == "finish":
             context = active.get(token_id)
             if (
@@ -725,6 +744,16 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     generation = snapshot.cycle.cycle_generation + 1
     tokens = tuple(replace(item, cycle_generation=generation)
                    for item in snapshot.cycle.active_tokens)
-    restored = replace(snapshot.cycle, cycle_generation=generation, active_tokens=tokens)
+    renewals = tuple(
+        (
+            "renew", token.parent_identity, token.parent_generation, "", -1,
+            token.token_id, generation,
+        )
+        for token in snapshot.cycle.active_tokens
+    )
+    restored = replace(
+        snapshot.cycle, cycle_generation=generation, active_tokens=tokens,
+        dispatch_log=snapshot.cycle.dispatch_log + renewals,
+    )
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
                               "snapshot restored; prior-generation tokens invalidated")
