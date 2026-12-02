@@ -3,7 +3,7 @@
 **Project:** SUN V2
 **Scope:** Design review before the next production slice
 **Status:** Review artifact; no production API or temporal representation is approved by this document
-**Reviewed against:** R1 normative contracts on `main`; R2-B deadline reference model on `main`; current lifecycle slice in PR #1407
+**Reviewed against:** R1 v0.3.18 reference text on `main` (R1 remains in elaboration under active governance); R2-B deadline reference model; current lifecycle slice in PR #1407
 **Date:** 2026-12-01
 
 ## 1. Executive result
@@ -21,7 +21,7 @@ This branch records a proposed R1 v0.3.19 amendment and aligns the independent R
 The R1 change remains proposed, not approved. No production coordinator or global watermark is authorized by this review.
 
 
-## 2. Normative facts from R1
+## 2. Requirements described in the R1 reference text
 
 ### 2.1 Admission frontier
 
@@ -199,7 +199,7 @@ At minimum, the admission/reference tests must cover:
 
 ## 6. Recommended implementation sequence
 
-1. Submit the R1 v0.3.19 amendment for formal review; preserve v0.3.18 as the previously approved baseline until acceptance.
+1. Submit the R1 v0.3.19 candidate for formal review; preserve the v0.3.18 text artifact as a historical reference while R1 remains in elaboration.
 2. Validate the R2-B class-specific participant mapping and publication-equality discriminants against the proposed rule. Run the full R2 reference suite and record the exact revision.
 3. Define the production profile-owned participant sets and exact common-time conversion/report contracts.
 4. Prototype the admission and horizon-invalidation protocol independently; compare against the R2 oracle before production integration.
@@ -213,4 +213,4 @@ At minimum, the admission/reference tests must cover:
 - PR #1406 (Z80 endpoint handshake) is still open and unmerged.
 - PR #1407 (owner-managed deadline lifecycle) is open in draft. Its lifecycle CI passed, but it intentionally does not implement A(E), participant progress, H_d invalidation, global W, global dispatch or composed snapshots.
 - Do not merge #1407 before its stated dependency #1406.
-- This branch proposes an R1 v0.3.19 normative amendment and updates only the independent R2 verification oracle/tests. It does not change production code, temporal representation, or the approved scope of the current lifecycle slice.
+- This branch proposes an R1 v0.3.19 amendment and updates only the independent R2 verification oracle/tests; neither artifact is approved by this PR. It does not change production code, temporal representation, or the approved scope of the current lifecycle slice.
