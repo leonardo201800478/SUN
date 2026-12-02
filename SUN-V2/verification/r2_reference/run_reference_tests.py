@@ -107,7 +107,7 @@ class RecordingTestResult(unittest.TextTestResult):
 
 
 def run_mutation_checks() -> dict[str, object]:
-    """Run the two required deliberate deadline-boundary mutants in temp copies."""
+    """Run all targeted contract mutants in isolated temporary copies."""
     completed = subprocess.run(
         [sys.executable, str(HERE / "run_mutation_tests.py")],
         cwd=HERE,
@@ -187,7 +187,14 @@ def main() -> int:
     runner = unittest.TextTestRunner(verbosity=2, resultclass=RecordingTestResult)
     result = runner.run(suite)
 
-    mutation_report = run_mutation_checks()
+    mutation_report = (
+        run_mutation_checks()
+        if result.wasSuccessful()
+        else {
+            "status": "BLOCKED",
+            "reason": "baseline R2 unittest suite failed; mutation evidence is not valid until baseline passes",
+        }
+    )
     try:
         final_worktree = dirty_worktree()
         worktree_after = "CLEAN" if not final_worktree else "DIRTY"
@@ -197,6 +204,7 @@ def main() -> int:
 
     unit_ok = result.wasSuccessful()
     mutation_ok = mutation_report.get("status") == "PASS"
+    mutation_status = str(mutation_report.get("status", "FAIL"))
     overall_ok = unit_ok and mutation_ok and worktree_after == "CLEAN"
     first_divergence = result.first_divergence
     minimal_state = None
@@ -234,7 +242,7 @@ def main() -> int:
         "minimal_state": minimal_state,
         "mutation_checks": mutation_report,
         "test_status": "PASS" if unit_ok else "FAIL",
-        "mutation_status": "PASS" if mutation_ok else "FAIL",
+        "mutation_status": mutation_status,
         "status": "PASS" if overall_ok else "FAIL",
     }
     encoded = json.dumps(report, sort_keys=True, indent=2)
@@ -248,7 +256,7 @@ def main() -> int:
     print(f"tests_run={result.testsRun}")
     print(f"tests_failures={len(result.failures)}")
     print(f"tests_errors={len(result.errors)}")
-    print(f"mutation_status={'PASS' if mutation_ok else 'FAIL'}")
+    print(f"mutation_status={mutation_status}")
     print(f"worktree_after={worktree_after}")
     print(f"test_status={'PASS' if overall_ok else 'FAIL'}")
     return 0 if overall_ok else 1
