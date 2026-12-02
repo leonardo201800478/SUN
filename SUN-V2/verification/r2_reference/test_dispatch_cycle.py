@@ -329,6 +329,39 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_active_dispatch_token_rejects_float_instant(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        forged_token = replace(begun.token, at_common=10.0)
+        forged_cycle = replace(
+            begun.cycle, active_tokens=(forged_token,)
+        )
+        rejected = snapshot_dispatch_cycle(forged_cycle)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("active dispatch token descriptor", rejected.detail)
+
+    def test_authorization_state_watermark_is_bound_to_initial_publication(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        forged = replace(
+            claimed.cycle,
+            authorization_state=replace(
+                state, watermark_common=Fraction(5)
+            ),
+        )
+        rejected = begin_dispatch(
+            forged, identity="root", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("authorization watermark differs", rejected.detail)
+
     def test_state_less_transition_rejects_claim_history_without_authorization_state(self):
         cycle, state = published_roots()
         forged = replace(
