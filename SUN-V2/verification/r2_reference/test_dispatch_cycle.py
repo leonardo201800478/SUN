@@ -2,7 +2,9 @@
 import unittest
 from fractions import Fraction
 
-from chronos_reference import ClockDomain, make_state
+from chronos_reference import (
+    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
     DispatchEventStatus,
@@ -19,7 +21,8 @@ from dispatch_cycle_reference import (
 )
 
 
-def machine(*, progress=0, watermark=None):
+def machine(*, progress=0, watermark=None, phase_relations=(),
+            phase_evidence_bindings=()):
     """Build a one-domain abstract fixture with complete deadline input classes."""
     return make_state(
         profile="SMS-NTSC-ABSTRACT",
@@ -37,6 +40,8 @@ def machine(*, progress=0, watermark=None):
             ("deadline_replace", frozenset({"cpu"})),
         ),
         profile_revision="candidate-r1-0.3.19",
+        phase_relations=phase_relations,
+        phase_evidence_bindings=phase_evidence_bindings,
     )
 
 
@@ -155,6 +160,65 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             finished.cycle, state, identity="root-b", generation=1
         )
         self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+
+
+    def test_profile_owned_phase_order_can_order_unrelated_noncommutative_roots(self):
+        relation = PhaseRelation(
+            relation_id="dispatch-phase-order",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"deadline_watermark_group"}),
+            source_domains=frozenset({"cpu"}),
+            phases=frozenset({1, 2}),
+            precedes=frozenset({(1, 2)}),
+        )
+        bindings = tuple(
+            PhaseEvidenceBinding(
+                evidence_id=evidence_id,
+                relation_id=relation.relation_id,
+                profile=relation.profile,
+                profile_revision=relation.profile_revision,
+                scopes=relation.scopes,
+                source="synthetic dispatch-order fixture",
+                source_domain="cpu",
+            )
+            for evidence_id in ("phase-first", "phase-second")
+        )
+        state = machine(
+            phase_relations=(relation,),
+            phase_evidence_bindings=bindings,
+        )
+        first = publish_deadline(
+            DeadlineBook(), state, owner="cpu", identity="phase-first",
+            generation=1, at_common=Fraction(10), effect_id="effect:first",
+            phase_relation_id=relation.relation_id, phase_order=1,
+            phase_evidence="phase-first",
+        )
+        second = publish_deadline(
+            first.book, state, owner="cpu", identity="phase-second",
+            generation=1, at_common=Fraction(10), effect_id="effect:second",
+            phase_relation_id=relation.relation_id, phase_order=2,
+            phase_evidence="phase-second",
+        )
+        cycle = new_dispatch_cycle(second.book, at_common=Fraction(10))
+        claimed_first = claim_dispatch_event(
+            cycle.cycle, state, identity="phase-first", generation=1
+        )
+        self.assertEqual(claimed_first.code, DeadlineCode.ACCEPTED)
+        started = begin_dispatch(
+            claimed_first.cycle, identity="phase-first", generation=1
+        )
+        finished = finish_dispatch(started.cycle, started.token)
+        claimed_second = claim_dispatch_event(
+            finished.cycle, state, identity="phase-second", generation=1
+        )
+        self.assertEqual(claimed_second.code, DeadlineCode.ACCEPTED)
+        states = {
+            (identity, generation): status
+            for identity, generation, status in claimed_second.cycle.event_states
+        }
+        self.assertEqual(states[("phase-first", 1)], DispatchEventStatus.COMPLETED)
+        self.assertEqual(states[("phase-second", 1)], DispatchEventStatus.CLAIMED)
 
     def test_missing_or_obsolete_parent_generation_cannot_dispatch(self):
         cycle, state = published_roots()
