@@ -329,6 +329,18 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_begin_dispatch_rejects_boolean_generation(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        rejected = begin_dispatch(
+            claimed.cycle, identity="root", generation=True
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, claimed.cycle)
+        self.assertIsNone(rejected.token)
+
     def test_active_dispatch_token_rejects_float_instant(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
