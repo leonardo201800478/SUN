@@ -579,9 +579,9 @@ def finalize_dispatch_watermark(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DispatchEvaluation(cycle, book_error[0], book_error[1])
-    ordered_keys = sorted(due_keys, key=lambda key: (
-        _find(book, *key).microstep, key[0], key[1]
-    ))
+    # This is bookkeeping reconciliation after logical dispatch is complete;
+    # identity order here does not assert causal or physical precedence.
+    ordered_keys = sorted(due_keys, key=lambda key: (key[0], key[1]))
     for key in ordered_keys:
         dispatched = dispatch_deadline(book, identity=key[0], generation=key[1])
         if dispatched.code is not DeadlineCode.ACCEPTED:
