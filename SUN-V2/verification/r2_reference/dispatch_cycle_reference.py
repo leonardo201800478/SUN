@@ -366,6 +366,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 or context[0] != parent_key
                 or context[1] != parent.microstep
                 or context[2] != token_generation
+                or token_generation != replay_generation
                 or states[parent_key] is not DispatchEventStatus.DISPATCHING
                 or current is not DispatchEventStatus.PENDING
                 or event.microstep != parent.microstep + 1
@@ -403,7 +404,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 or token_generation not in (
                     replay_generation, replay_generation + 1,
                 )
-                or token_generation <= context[2]
+                or token_generation != context[2] + 1
             ):
                 return "token renewal does not follow an active pre-restore context"
             if token_generation == replay_generation + 1:
@@ -414,6 +415,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             if (
                 token_id <= 0 or context is None
                 or context[0] != key or context[2] != token_generation
+                or token_generation != replay_generation
                 or current is not DispatchEventStatus.DISPATCHING
             ):
                 return "finish receipt does not consume the active parent token"
@@ -461,6 +463,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         if (
             (token.parent_identity, token.parent_generation) != key
             or token.parent_microstep != microstep
+            or _begin_generation != cycle.cycle_generation
             or _find(cycle.book, *key) is None
         ):
             return "active dispatch token does not match its replayed parent context"
