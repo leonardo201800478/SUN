@@ -1,5 +1,6 @@
 """R2-T14 tests for parent-provenance dispatch and same-instant watermark closure."""
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from chronos_reference import (
@@ -333,6 +334,72 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(pending.code, DeadlineCode.BLOCKED)
         self.assertIsNone(pending.cycle.book.watermark_common)
+
+
+    def test_forged_completed_lifecycle_without_transition_receipts_is_rejected(self):
+        cycle, state = published_roots()
+        forged = replace(
+            cycle,
+            event_states=(("root", 1, DispatchEventStatus.COMPLETED),),
+        )
+        result = finalize_dispatch_watermark(
+            forged, state, target_common=Fraction(10)
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, forged)
+        self.assertIsNone(result.cycle.book.watermark_common)
+
+    def test_forged_completion_cannot_close_independent_noncommutative_roots(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
+        )
+        forged = replace(
+            cycle,
+            event_states=(
+                ("root-a", 1, DispatchEventStatus.COMPLETED),
+                ("root-b", 1, DispatchEventStatus.COMPLETED),
+            ),
+        )
+        result = finalize_dispatch_watermark(
+            forged, state, target_common=Fraction(10)
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, forged)
+        self.assertIsNone(result.cycle.book.watermark_common)
+
+    def test_parent_link_without_token_backed_emission_receipt_is_rejected(self):
+        cycle, state = published_roots(
+            descriptors=(("root", 1, 0, False), ("orphan", 1, 1, False))
+        )
+        forged = replace(
+            cycle,
+            root_events=(("root", 1),),
+            parent_links=(("orphan", 1, "root", 1),),
+        )
+        result = claim_dispatch_event(
+            forged, state, identity="root", generation=1
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, forged)
+
+    def test_valid_transition_log_is_preserved_through_finalize(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        finished = finish_dispatch(begun.cycle, begun.token)
+        self.assertEqual(
+            tuple(item[0] for item in finished.cycle.dispatch_log),
+            ("claim", "begin", "finish"),
+        )
+        closed = finalize_dispatch_watermark(
+            finished.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            tuple(item[0] for item in closed.cycle.dispatch_log),
+            ("claim", "begin", "finish"),
+        )
+
 
 
 if __name__ == "__main__":
