@@ -1,23 +1,34 @@
 """R2 candidate oracle for causal dispatch, same-instant children and watermark closure.
 
-This model composes the deadline lifecycle with explicit dispatch capabilities.
-It is verification-only and does not prescribe a production scheduler.
+The DeadlineBook remains the publication ledger while this module models the
+pre-watermark dispatch cut separately. It is verification-only.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from enum import Enum
 from fractions import Fraction
 
 from chronos_reference import ReferenceState
 from deadline_reference import (
     DeadlineBook, DeadlineCode, DeadlineStatus, _compare_phase, _find,
-    _replace_deadline, _validate_book_state, _validate_reference_state,
-    _reference_state_error_code, close_watermark, complete_deadline,
-    dispatch_deadline, publish_deadline,
+    _validate_book_state, _validate_reference_state, _reference_state_error_code,
+    close_watermark, complete_deadline, dispatch_deadline, publish_deadline,
 )
 
 EventKey = tuple[str, int]
 ParentLink = tuple[str, int, str, int]
+EventStateRecord = tuple[str, int, "DispatchEventStatus"]
+
+
+class DispatchEventStatus(str, Enum):
+    """Logical dispatch state held separately until the watermark is finalized."""
+    PENDING = "Pending"
+    CLAIMED = "Claimed"
+    DISPATCHING = "Dispatching"
+    COMPLETED = "Completed"
+    CANCELLED = "Cancelled"
+    FAILED = "Failed"
 
 
 @dataclass(frozen=True)
@@ -33,19 +44,20 @@ class DispatchToken:
 
 @dataclass(frozen=True)
 class DispatchCycle:
-    """Immutable same-instant dispatch cut layered over a DeadlineBook."""
+    """Immutable same-instant dispatch cut layered over a published DeadlineBook."""
     book: DeadlineBook
     at_common: Fraction
     cycle_generation: int
     next_token_id: int
     root_events: tuple[EventKey, ...]
+    event_states: tuple[EventStateRecord, ...]
     parent_links: tuple[ParentLink, ...] = ()
     active_tokens: tuple[DispatchToken, ...] = ()
 
 
 @dataclass(frozen=True)
 class DispatchSnapshot:
-    """Immutable checkpoint of the deadline book and causal dispatch state."""
+    """Immutable checkpoint of publication, ancestry and in-flight dispatch state."""
     cycle: DispatchCycle
 
 
@@ -63,8 +75,27 @@ def _exact(value: object) -> bool:
     return isinstance(value, (int, Fraction)) and not isinstance(value, bool)
 
 
+def _state_map(cycle: DispatchCycle) -> dict[EventKey, DispatchEventStatus]:
+    """Read the independent logical lifecycle ledger."""
+    return {
+        (identity, generation): status
+        for identity, generation, status in cycle.event_states
+    }
+
+
+def _set_event_state(
+    cycle: DispatchCycle, key: EventKey, status: DispatchEventStatus
+) -> DispatchCycle:
+    """Return a cycle with one event-state transition applied atomically."""
+    records = [
+        (identity, generation, status if (identity, generation) == key else current)
+        for identity, generation, current in cycle.event_states
+    ]
+    return replace(cycle, event_states=tuple(sorted(records, key=lambda item: (item[0], item[1]))))
+
+
 def _parent_map(cycle: DispatchCycle) -> dict[EventKey, EventKey]:
-    """Build the child-to-parent relation from persisted identity/generation links."""
+    """Build child-to-parent ancestry from persisted identity/generation links."""
     return {
         (child_id, child_generation): (parent_id, parent_generation)
         for child_id, child_generation, parent_id, parent_generation
@@ -72,9 +103,7 @@ def _parent_map(cycle: DispatchCycle) -> dict[EventKey, EventKey]:
     }
 
 
-def _is_ancestor(
-    cycle: DispatchCycle, ancestor: EventKey, descendant: EventKey
-) -> bool:
+def _is_ancestor(cycle: DispatchCycle, ancestor: EventKey, descendant: EventKey) -> bool:
     """Check ancestry only through explicit, generation-exact parent links."""
     parents = _parent_map(cycle)
     current = descendant
@@ -90,19 +119,18 @@ def _is_ancestor(
 
 
 def _validate_cycle(cycle: object) -> str | None:
-    """Validate deadline book, explicit roots, ancestry and active tokens."""
+    """Validate the publication book, lifecycle ledger, roots, ancestry and tokens."""
     if not isinstance(cycle, DispatchCycle):
         return "dispatch cycle has an invalid type"
     if not _exact(cycle.at_common):
         return "dispatch cycle instant must be exact"
     if (
         not isinstance(cycle.cycle_generation, int)
-        or isinstance(cycle.cycle_generation, bool)
-        or cycle.cycle_generation < 0
+        or isinstance(cycle.cycle_generation, bool) or cycle.cycle_generation < 0
         or not isinstance(cycle.next_token_id, int)
-        or isinstance(cycle.next_token_id, bool)
-        or cycle.next_token_id < 1
+        or isinstance(cycle.next_token_id, bool) or cycle.next_token_id < 1
         or not isinstance(cycle.root_events, tuple)
+        or not isinstance(cycle.event_states, tuple)
         or not isinstance(cycle.parent_links, tuple)
         or not isinstance(cycle.active_tokens, tuple)
     ):
@@ -160,6 +188,39 @@ def _validate_cycle(cycle: object) -> str | None:
             current = parents[current]
     if set(keys) != roots | set(parents):
         return "every same-instant event must be explicitly a root or a proven child"
+    state_keys: list[EventKey] = []
+    states: dict[EventKey, DispatchEventStatus] = {}
+    for record in cycle.event_states:
+        if (
+            not isinstance(record, tuple) or len(record) != 3
+            or not isinstance(record[0], str) or not record[0].strip()
+            or not isinstance(record[1], int) or isinstance(record[1], bool) or record[1] < 0
+            or not isinstance(record[2], DispatchEventStatus)
+        ):
+            return "dispatch lifecycle record is invalid"
+        key = (record[0], record[1])
+        if key in states or not _key_exists(cycle.book, key):
+            return "dispatch lifecycle identity/generation is missing or duplicated"
+        event = _find(cycle.book, *key)
+        if event is None or event.at_common != cycle.at_common:
+            return "dispatch lifecycle record is outside the cycle instant"
+        if record[2] in (
+            DispatchEventStatus.PENDING, DispatchEventStatus.CLAIMED,
+            DispatchEventStatus.DISPATCHING,
+        ) and event.status is not DeadlineStatus.SCHEDULED:
+            return "open dispatch lifecycle must remain in the published Scheduled state"
+        if record[2] is DispatchEventStatus.COMPLETED and event.status not in (
+            DeadlineStatus.SCHEDULED, DeadlineStatus.COMPLETED,
+        ):
+            return "completed dispatch lifecycle conflicts with deadline status"
+        if record[2] is DispatchEventStatus.CANCELLED and event.status is not DeadlineStatus.CANCELLED:
+            return "cancelled dispatch lifecycle conflicts with deadline status"
+        if record[2] is DispatchEventStatus.FAILED and event.status is not DeadlineStatus.FAILED:
+            return "failed dispatch lifecycle conflicts with deadline status"
+        states[key] = record[2]
+        state_keys.append(key)
+    if set(state_keys) != set(keys):
+        return "every same-instant event requires exactly one lifecycle record"
     token_ids: set[int] = set()
     token_parents: set[EventKey] = set()
     for token in cycle.active_tokens:
@@ -180,46 +241,75 @@ def _validate_cycle(cycle: object) -> str | None:
         key = (token.parent_identity, token.parent_generation)
         parent = _find(cycle.book, *key)
         if (
-            parent is None or parent.status is not DeadlineStatus.CLAIMED
-            or parent.at_common != token.at_common
+            parent is None or parent.at_common != token.at_common
             or parent.microstep != token.parent_microstep
+            or states.get(key) is not DispatchEventStatus.DISPATCHING
             or key in token_parents
         ):
-            return "active dispatch token has no unique claimed parent"
+            return "active dispatch token has no unique dispatching parent"
         token_ids.add(token.token_id)
         token_parents.add(key)
     return None
 
 
-def new_dispatch_cycle(
-    book: DeadlineBook, *, at_common: Fraction
-) -> DispatchEvaluation:
-    """Create a same-instant cycle and explicitly classify existing events as roots."""
+def _key_exists(book: DeadlineBook, key: EventKey) -> bool:
+    """Check whether an identity/generation pair exists in the publication book."""
+    return _find(book, key[0], key[1]) is not None
+
+
+def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEvaluation:
+    """Create a cycle and explicitly classify every event at its instant as a root."""
     book_error = _validate_book_state(book)
     if book_error is not None:
-        return DispatchEvaluation(DispatchCycle(book, Fraction(0), 0, 1, ()),
+        return DispatchEvaluation(DispatchCycle(book, Fraction(0), 0, 1, (), ()),
                                   book_error[0], book_error[1])
     if not _exact(at_common):
-        return DispatchEvaluation(DispatchCycle(book, Fraction(0), 0, 1, ()),
+        return DispatchEvaluation(DispatchCycle(book, Fraction(0), 0, 1, (), ()),
                                   DeadlineCode.INVALID_INPUT, "dispatch instant must be exact")
     if book.watermark_common is not None and at_common <= book.watermark_common:
         return DispatchEvaluation(
-            DispatchCycle(book, Fraction(at_common), 0, 1, ()),
+            DispatchCycle(book, Fraction(at_common), 0, 1, (), ()),
             DeadlineCode.LATE_INPUT, "dispatch instant is at or behind the closed watermark",
+        )
+    earlier_open = [
+        item for item in book.deadlines
+        if item.at_common < at_common and item.status not in (
+            DeadlineStatus.COMPLETED, DeadlineStatus.CANCELLED, DeadlineStatus.FAILED,
+        )
+    ]
+    if earlier_open:
+        return DispatchEvaluation(
+            DispatchCycle(book, Fraction(at_common), 0, 1, (), ()),
+            DeadlineCode.BLOCKED, "earlier deadline obligations must be resolved before this cycle",
         )
     roots = tuple(sorted(
         (item.identity, item.generation)
         for item in book.deadlines if item.at_common == at_common
     ))
-    cycle = DispatchCycle(book, Fraction(at_common), 0, 1, roots)
+    states = []
+    for key in roots:
+        item = _find(book, *key)
+        if item.status is DeadlineStatus.SCHEDULED:
+            status = DispatchEventStatus.PENDING
+        elif item.status is DeadlineStatus.COMPLETED:
+            status = DispatchEventStatus.COMPLETED
+        elif item.status is DeadlineStatus.CANCELLED:
+            status = DispatchEventStatus.CANCELLED
+        elif item.status is DeadlineStatus.FAILED:
+            status = DispatchEventStatus.FAILED
+        else:
+            return DispatchEvaluation(
+                DispatchCycle(book, Fraction(at_common), 0, 1, roots, ()),
+                DeadlineCode.INVALID_INPUT, "deadline lifecycle cannot enter a new open dispatch cycle",
+            )
+        states.append((key[0], key[1], status))
+    cycle = DispatchCycle(book, Fraction(at_common), 0, 1, roots, tuple(states))
     return DispatchEvaluation(cycle, DeadlineCode.ACCEPTED,
                               "dispatch cycle created with explicit roots")
 
 
-def _pair_order_error(
-    cycle: DispatchCycle, left, right, state: ReferenceState
-) -> tuple[DeadlineCode, str] | None:
-    """Require both commutativity, explicit ancestry, or profile-owned phase order."""
+def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
+    """Require commutativity, explicit ancestry, or profile-owned phase order."""
     left_key, right_key = (left.identity, left.generation), (right.identity, right.generation)
     if left.commutative and right.commutative:
         return None
@@ -243,7 +333,7 @@ def _pair_order_error(
 def claim_dispatch_event(
     cycle: DispatchCycle, state: ReferenceState, *, identity: str, generation: int
 ) -> DispatchEvaluation:
-    """Claim one event without closing W; unrelated non-commuting roots remain indeterminate."""
+    """Claim one event in the separate ledger while the global watermark stays open."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
@@ -257,35 +347,32 @@ def claim_dispatch_event(
         not isinstance(identity, str) or not identity.strip()
         or not isinstance(generation, int) or isinstance(generation, bool) or generation < 0
     ):
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT,
-                                  "invalid claim identity or generation")
-    deadline = _find(cycle.book, identity, generation)
+        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, "invalid claim identity or generation")
+    key = (identity, generation)
+    deadline = _find(cycle.book, *key)
     if deadline is None:
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "unknown deadline generation")
     if deadline.at_common != cycle.at_common:
-        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT,
-                                  "claim target is outside this same-instant cycle")
-    if deadline.status is not DeadlineStatus.SCHEDULED:
-        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "deadline is not scheduled")
-    if cycle.book.watermark_common is not None and deadline.at_common <= cycle.book.watermark_common:
-        return DispatchEvaluation(cycle, DeadlineCode.LATE_INPUT, "claim is behind the closed watermark")
+        return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, "claim target is outside this cycle")
+    if _state_map(cycle).get(key) is not DispatchEventStatus.PENDING:
+        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "event is not pending in the dispatch ledger")
     for other in cycle.book.deadlines:
+        other_key = (other.identity, other.generation)
         if (
-            (other.identity, other.generation) == (identity, generation)
-            or other.at_common != cycle.at_common
+            other_key == key or other.at_common != cycle.at_common
             or other.status in (DeadlineStatus.CANCELLED, DeadlineStatus.FAILED)
         ):
             continue
         pair_error = _pair_order_error(cycle, other, deadline, state)
         if pair_error is not None:
             return DispatchEvaluation(cycle, pair_error[0], pair_error[1])
-        other_key, target_key = (other.identity, other.generation), (identity, generation)
-        if _is_ancestor(cycle, other_key, target_key):
-            if other.status is not DeadlineStatus.COMPLETED:
+        states = _state_map(cycle)
+        if _is_ancestor(cycle, other_key, key):
+            if states.get(other_key) is not DispatchEventStatus.COMPLETED:
                 return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
                                           "causal parent must finish before its child is claimed")
-        elif _is_ancestor(cycle, target_key, other_key):
-            if other.status is DeadlineStatus.COMPLETED:
+        elif _is_ancestor(cycle, key, other_key):
+            if states.get(other_key) is DispatchEventStatus.COMPLETED:
                 return DispatchEvaluation(cycle, DeadlineCode.INVARIANT_VIOLATION,
                                           "child completed before its causal parent")
         else:
@@ -303,40 +390,37 @@ def claim_dispatch_event(
                 if other.commutative and deadline.commutative:
                     continue
                 return DispatchEvaluation(cycle, DeadlineCode.INDETERMINATE, detail)
-            if precedes and other.status is not DeadlineStatus.COMPLETED:
+            other_state = states.get(other_key)
+            if precedes and other_state is not DispatchEventStatus.COMPLETED:
                 return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
                                           "profile-ordered predecessor has not completed")
-            if not precedes and other.status is DeadlineStatus.COMPLETED:
+            if not precedes and other_state is DispatchEventStatus.COMPLETED:
                 return DispatchEvaluation(cycle, DeadlineCode.INVARIANT_VIOLATION,
                                           "profile-ordered successor completed before its predecessor")
-    updated = _replace_deadline(cycle.book, replace(deadline, status=DeadlineStatus.CLAIMED))
-    return DispatchEvaluation(replace(cycle, book=updated), DeadlineCode.ACCEPTED,
-                              "deadline claimed; watermark remains open")
+    updated = _set_event_state(cycle, key, DispatchEventStatus.CLAIMED)
+    return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
+                              "logical claim recorded; DeadlineBook and watermark remain open")
 
 
-def begin_dispatch(
-    cycle: DispatchCycle, *, identity: str, generation: int
-) -> DispatchEvaluation:
-    """Open a dispatch context only for a currently claimed event."""
+def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> DispatchEvaluation:
+    """Open a dispatch context only for an event claimed in the logical ledger."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
-    parent = _find(cycle.book, identity, generation)
-    if parent is None:
-        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED,
-                                  "dispatch parent generation does not exist")
-    if parent.status is not DeadlineStatus.CLAIMED:
-        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "dispatch parent is not claimed")
     key = (identity, generation)
+    parent = _find(cycle.book, *key)
+    if parent is None:
+        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "dispatch parent generation does not exist")
+    if _state_map(cycle).get(key) is not DispatchEventStatus.CLAIMED:
+        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "dispatch parent is not logically claimed")
     if any((item.parent_identity, item.parent_generation) == key for item in cycle.active_tokens):
-        return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
-                                  "parent already has an active dispatch context")
+        return DispatchEvaluation(cycle, DeadlineCode.BLOCKED, "parent already has an active dispatch context")
     token = DispatchToken(cycle.next_token_id, cycle.cycle_generation, identity,
                           generation, cycle.at_common, parent.microstep)
-    updated = replace(cycle, next_token_id=cycle.next_token_id + 1,
-                      active_tokens=cycle.active_tokens + (token,))
-    return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
-                              "dispatch context opened", token=token)
+    updated = _set_event_state(cycle, key, DispatchEventStatus.DISPATCHING)
+    updated = replace(updated, next_token_id=cycle.next_token_id + 1,
+                      active_tokens=updated.active_tokens + (token,))
+    return DispatchEvaluation(updated, DeadlineCode.ACCEPTED, "dispatch context opened", token=token)
 
 
 def active_dispatch_token(
@@ -375,7 +459,7 @@ def emit_child(
     if (
         token.cycle_generation != cycle.cycle_generation
         or token.at_common != cycle.at_common
-        or parent is None or parent.status is not DeadlineStatus.CLAIMED
+        or parent is None or _state_map(cycle).get(parent_key) is not DispatchEventStatus.DISPATCHING
         or parent.microstep != token.parent_microstep
     ):
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "dispatch token parent or generation is stale")
@@ -391,62 +475,87 @@ def emit_child(
     if published.code is not DeadlineCode.ACCEPTED:
         return DispatchEvaluation(cycle, published.code, published.detail)
     link: ParentLink = (identity, generation, token.parent_identity, token.parent_generation)
-    next_cycle = replace(cycle, book=published.book,
-                         parent_links=tuple(sorted(cycle.parent_links + (link,))))
+    next_cycle = replace(
+        cycle, book=published.book,
+        event_states=tuple(sorted(
+            cycle.event_states + ((identity, generation, DispatchEventStatus.PENDING),),
+            key=lambda item: (item[0], item[1]),
+        )),
+        parent_links=tuple(sorted(cycle.parent_links + (link,))),
+    )
     return DispatchEvaluation(next_cycle, DeadlineCode.ACCEPTED,
                               "same-instant child admitted with persisted parent provenance")
 
 
 def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvaluation:
-    """Complete the parent exactly once and consume its active dispatch token."""
+    """Complete the logical parent dispatch and consume its active token exactly once."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
     if token not in cycle.active_tokens:
         return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED,
                                   "dispatch token is absent, already consumed or stale")
-    dispatched = dispatch_deadline(cycle.book, identity=token.parent_identity,
-                                   generation=token.parent_generation)
-    if dispatched.code is not DeadlineCode.ACCEPTED:
-        return DispatchEvaluation(cycle, dispatched.code, dispatched.detail)
-    completed = complete_deadline(dispatched.book, identity=token.parent_identity,
-                                  generation=token.parent_generation)
-    if completed.code is not DeadlineCode.ACCEPTED:
-        return DispatchEvaluation(cycle, completed.code, completed.detail)
-    next_cycle = replace(cycle, book=completed.book,
-                         active_tokens=tuple(item for item in cycle.active_tokens if item != token))
-    return DispatchEvaluation(next_cycle, DeadlineCode.ACCEPTED,
-                              "dispatch completed exactly once; token consumed")
+    key = (token.parent_identity, token.parent_generation)
+    if _state_map(cycle).get(key) is not DispatchEventStatus.DISPATCHING:
+        return DispatchEvaluation(cycle, DeadlineCode.STALE_IGNORED, "parent is not dispatching")
+    updated = _set_event_state(cycle, key, DispatchEventStatus.COMPLETED)
+    updated = replace(updated, active_tokens=tuple(item for item in updated.active_tokens if item != token))
+    return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
+                              "logical dispatch completed; publication book remains unclaimed until W closes")
 
 
 def finalize_dispatch_watermark(
     cycle: DispatchCycle, state: ReferenceState, *, target_common: Fraction
 ) -> DispatchEvaluation:
-    """Close W only after all deadlines and dispatch contexts through target are resolved."""
+    """Close W only after the entire same-instant causal set is logically resolved."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
-    if not _exact(target_common) or target_common < cycle.at_common:
+    if not _exact(target_common) or target_common != cycle.at_common:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT,
-                                  "watermark target must be exact and cover the dispatch instant")
+                                  "this dispatch-cycle finalizer closes exactly its represented instant")
     if cycle.active_tokens:
         return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
                                   "watermark cannot close while a dispatch context is active")
-    for item in cycle.book.deadlines:
-        if item.at_common <= target_common and item.status not in (
+    states = _state_map(cycle)
+    if any(status not in (
+        DispatchEventStatus.COMPLETED, DispatchEventStatus.CANCELLED, DispatchEventStatus.FAILED,
+    ) for status in states.values()):
+        return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
+                                  "watermark cannot close with unresolved causal obligations")
+    earlier_open = [
+        item for item in cycle.book.deadlines
+        if item.at_common < target_common and item.status not in (
             DeadlineStatus.COMPLETED, DeadlineStatus.CANCELLED, DeadlineStatus.FAILED,
-        ):
-            return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
-                                      "watermark cannot close with unresolved deadline obligations")
+        )
+    ]
+    if earlier_open:
+        return DispatchEvaluation(cycle, DeadlineCode.BLOCKED,
+                                  "earlier deadline obligations remain unresolved")
     closed = close_watermark(cycle.book, target_common, state)
     if closed.code is not DeadlineCode.ACCEPTED:
         return DispatchEvaluation(cycle, closed.code, closed.detail)
-    return DispatchEvaluation(replace(cycle, book=closed.book), DeadlineCode.ACCEPTED,
-                              "watermark closed after complete causal dispatch cycle")
+    book = closed.book
+    ordered_keys = sorted(
+        (key for key, status in states.items() if status is DispatchEventStatus.COMPLETED),
+        key=lambda key: (
+            _find(book, *key).microstep, key[0], key[1]
+        ),
+    )
+    for key in ordered_keys:
+        dispatched = dispatch_deadline(book, identity=key[0], generation=key[1])
+        if dispatched.code is not DeadlineCode.ACCEPTED:
+            return DispatchEvaluation(cycle, dispatched.code, dispatched.detail)
+        completed = complete_deadline(dispatched.book, identity=key[0], generation=key[1])
+        if completed.code is not DeadlineCode.ACCEPTED:
+            return DispatchEvaluation(cycle, completed.code, completed.detail)
+        book = completed.book
+    return DispatchEvaluation(replace(cycle, book=book), DeadlineCode.ACCEPTED,
+                              "watermark closed after causal dispatch ledger completed")
 
 
 def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
-    """Capture book, parent links, active token and watermark state atomically."""
+    """Capture publication book, event lifecycle, ancestry and active token atomically."""
     invalid = _validate_cycle(cycle)
     if invalid is not None:
         return DispatchEvaluation(cycle, DeadlineCode.INVALID_INPUT, invalid)
@@ -457,7 +566,7 @@ def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
 def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     """Restore a snapshot and advance generation so pre-restore tokens become stale."""
     if not isinstance(snapshot, DispatchSnapshot):
-        empty = DispatchCycle(DeadlineBook(), Fraction(0), 0, 1, ())
+        empty = DispatchCycle(DeadlineBook(), Fraction(0), 0, 1, (), ())
         return DispatchEvaluation(empty, DeadlineCode.INVALID_INPUT, "dispatch snapshot has an invalid type")
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
@@ -467,4 +576,4 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
                    for item in snapshot.cycle.active_tokens)
     restored = replace(snapshot.cycle, cycle_generation=generation, active_tokens=tokens)
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
-                              "snapshot restored; capabilities from the prior generation invalidated")
+                              "snapshot restored; prior-generation tokens invalidated")
