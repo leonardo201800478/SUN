@@ -794,32 +794,31 @@ def _parent_child_protocol_error(
                 DeadlineCode.INDETERMINATE,
                 "ancestry edge lacks a profile-owned token-backed emission receipt",
             )
-        relation = next((
+        parent_event = _find(cycle.book, *parent_key)
+        child_event = _find(cycle.book, *current)
+        if parent_event is None or child_event is None:
+            return (DeadlineCode.INVALID_INPUT, "receipt ancestry event is missing")
+        applicable_relations = [
             item for item in state.dispatch_parent_child_relations
-            if item.relation_id == emission[7]
-        ), None)
-        if relation is None:
+            if "deadline_watermark_group" in item.scopes
+            and parent_event.owner in item.parent_owners
+            and child_event.owner in item.child_owners
+        ]
+        if len(applicable_relations) != 1:
             return (
                 DeadlineCode.INDETERMINATE,
-                "profile-owned dispatch parent/child declaration is absent",
+                "ancestry receipt requires exactly one applicable profile-owned parent/child declaration",
+            )
+        relation = applicable_relations[0]
+        if relation.relation_id != emission[7]:
+            return (
+                DeadlineCode.INDETERMINATE,
+                "ancestry receipt does not identify the unique applicable parent/child declaration",
             )
         if relation.profile != state.profile or relation.profile_revision != state.profile_revision:
             return (
                 DeadlineCode.INVALID_INPUT,
                 "dispatch parent/child declaration belongs to another profile revision",
-            )
-        parent_event = _find(cycle.book, *parent_key)
-        child_event = _find(cycle.book, *current)
-        if parent_event is None or child_event is None:
-            return (DeadlineCode.INVALID_INPUT, "receipt ancestry event is missing")
-        if (
-            "deadline_watermark_group" not in relation.scopes
-            or parent_event.owner not in relation.parent_owners
-            or child_event.owner not in relation.child_owners
-        ):
-            return (
-                DeadlineCode.INDETERMINATE,
-                "profile declaration does not cover this ancestry edge's scope and owners",
             )
         current = parent_key
     return None
