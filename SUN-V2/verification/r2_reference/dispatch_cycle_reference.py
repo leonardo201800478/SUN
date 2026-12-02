@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 from fractions import Fraction
+from functools import wraps
+from inspect import signature
 
 from chronos_reference import ReferenceState
 from deadline_reference import (
@@ -20,7 +22,7 @@ EventKey = tuple[str, int]
 ParentLink = tuple[str, int, str, int]
 EventStateRecord = tuple[str, int, "DispatchEventStatus"]
 # action, identity, generation, parent identity, parent generation, token id, token generation
-DispatchLogEntry = tuple[str, str, int, str, int, int, int]
+DispatchLogEntry = tuple[str, str, int, str, int, int, int, str]
 
 
 class DispatchEventStatus(str, Enum):
@@ -31,6 +33,44 @@ class DispatchEventStatus(str, Enum):
     COMPLETED = "Completed"
     CANCELLED = "Cancelled"
     FAILED = "Failed"
+
+
+class DiagnosticOwnerState(str, Enum):
+    """Explicitly distinguish known, unknown and inapplicable owners."""
+    KNOWN = "Known"
+    UNKNOWN = "Unknown"
+    NOT_APPLICABLE = "NotApplicable"
+
+
+@dataclass(frozen=True)
+class DispatchDiagnostic:
+    """Typed causal diagnostic; presentation is derived from structured fields."""
+    at_common: Fraction
+    operation: str
+    code: DeadlineCode
+    owner: str | None
+    owner_state: DiagnosticOwnerState
+    event_identity: str | None
+    event_generation: int | None
+    causal_chain: tuple[EventKey, ...]
+    token_id: int | None
+    cycle_generation: int | None
+    explanation: str
+
+    @property
+    def presentation(self) -> str:
+        owner = self.owner if self.owner_state is DiagnosticOwnerState.KNOWN else self.owner_state.value
+        event = (
+            f"{self.event_identity}@{self.event_generation}"
+            if self.event_identity is not None else "not-applicable"
+        )
+        chain = " -> ".join(f"{identity}@{generation}" for identity, generation in self.causal_chain)
+        context = f" at={self.at_common}; owner={owner}; event={event}"
+        if chain:
+            context += f"; causal_chain={chain}"
+        if self.token_id is not None:
+            context += f"; token={self.token_id}; cycle_generation={self.cycle_generation}"
+        return f"{self.operation}/{self.code.value}{context}: {self.explanation}"
 
 
 @dataclass(frozen=True)
@@ -75,6 +115,110 @@ class DispatchEvaluation:
     detail: str = ""
     token: DispatchToken | None = None
     snapshot: DispatchSnapshot | None = None
+    diagnostic: DispatchDiagnostic | None = None
+
+
+def _diagnosed(function):
+    """Attach structured causal context to every public dispatch evaluation."""
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        params = signature(function).bind_partial(*args, **kwargs).arguments
+        result = function(*args, **kwargs)
+        if not isinstance(result, DispatchEvaluation) or result.diagnostic is not None:
+            return result
+        cycle = result.cycle
+        valid_cycle = isinstance(cycle, DispatchCycle)
+        token = params.get("token") or result.token
+        if not isinstance(token, DispatchToken):
+            token = None
+        identity = params.get("identity")
+        generation = params.get("generation")
+        if token is not None and identity is None:
+            identity, generation = token.parent_identity, token.parent_generation
+        if (
+            valid_cycle and identity is None
+            and isinstance(cycle.active_tokens, tuple) and cycle.active_tokens
+            and isinstance(cycle.active_tokens[0], DispatchToken)
+        ):
+            token = cycle.active_tokens[0]
+            identity, generation = token.parent_identity, token.parent_generation
+        if valid_cycle and identity is None and function.__name__ == "finalize_dispatch_watermark":
+            try:
+                unresolved = sorted(
+                    (key for key, status in _state_map(cycle).items()
+                     if status not in (DispatchEventStatus.COMPLETED,
+                                       DispatchEventStatus.CANCELLED,
+                                       DispatchEventStatus.FAILED))
+                )
+            except (AttributeError, TypeError, ValueError):
+                unresolved = []
+            if unresolved:
+                identity, generation = unresolved[0]
+        event = None
+        if (
+            valid_cycle and isinstance(identity, str)
+            and isinstance(generation, int) and not isinstance(generation, bool)
+        ):
+            try:
+                event = _find(cycle.book, identity, generation)
+            except (AttributeError, TypeError):
+                event = None
+        owner = params.get("owner")
+        if not isinstance(owner, str) or not owner.strip():
+            owner = event.owner if event is not None else None
+        owner_state = (
+            DiagnosticOwnerState.KNOWN if owner is not None
+            else DiagnosticOwnerState.UNKNOWN if identity is not None
+            else DiagnosticOwnerState.NOT_APPLICABLE
+        )
+        chain = ()
+        if (
+            valid_cycle and isinstance(identity, str)
+            and isinstance(generation, int) and not isinstance(generation, bool)
+        ):
+            try:
+                target = (identity, generation)
+                parent_map = _parent_map(cycle)
+                reverse_chain = [target]
+                current = target
+                seen = {current}
+                while current in parent_map and parent_map[current] not in seen:
+                    current = parent_map[current]
+                    reverse_chain.append(current)
+                    seen.add(current)
+                chain = tuple(reversed(reverse_chain))
+            except (AttributeError, TypeError, ValueError):
+                chain = ()
+        if function.__name__ == "emit_child" and token is not None:
+            parent_key = (token.parent_identity, token.parent_generation)
+            child_key = (
+                (identity, generation)
+                if isinstance(identity, str) and isinstance(generation, int)
+                and not isinstance(generation, bool) else None
+            )
+            if child_key is not None and child_key not in chain:
+                chain = (parent_key, child_key)
+        diagnostic = DispatchDiagnostic(
+            at_common=(
+                cycle.at_common if valid_cycle and _exact(cycle.at_common)
+                else Fraction(0)
+            ),
+            operation=function.__name__,
+            code=result.code,
+            owner=owner,
+            owner_state=owner_state,
+            event_identity=identity if isinstance(identity, str) and identity else None,
+            event_generation=generation if isinstance(generation, int) and not isinstance(generation, bool) else None,
+            causal_chain=chain,
+            token_id=token.token_id if token is not None else None,
+            cycle_generation=(
+                token.cycle_generation if token is not None
+                else cycle.cycle_generation if valid_cycle else None
+            ),
+            explanation=result.detail,
+        )
+        return replace(result, diagnostic=diagnostic)
+    return wrapped
 
 
 def _exact(value: object) -> bool:
@@ -220,7 +364,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     emitted_parents: dict[EventKey, EventKey] = {}
     for entry in cycle.dispatch_log:
         if (
-            not isinstance(entry, tuple) or len(entry) != 7
+            not isinstance(entry, tuple) or len(entry) != 8
             or not isinstance(entry[0], str)
             or not isinstance(entry[1], str)
             or (not entry[1].strip() and entry[0] != "restore")
@@ -229,14 +373,15 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or not isinstance(entry[4], int) or isinstance(entry[4], bool)
             or not isinstance(entry[5], int) or isinstance(entry[5], bool) or entry[5] < 0
             or not isinstance(entry[6], int) or isinstance(entry[6], bool) or entry[6] < 0
+            or not isinstance(entry[7], str)
         ):
             return "dispatch transition receipt is malformed"
-        action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id = entry
         if action == "restore":
             if (
                 identity != "" or generation != 0 or parent_id != ""
                 or parent_generation != -1 or token_id != 0
-                or token_generation <= 0
+                or token_generation <= 0 or relation_id != ""
             ):
                 return "dispatch restore receipt is malformed"
             continue
@@ -245,7 +390,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "dispatch transition receipt references an absent event"
         history_keys.add(key)
         if action in ("claim", "begin", "finish", "renew"):
-            if parent_id != "" or parent_generation != -1:
+            if parent_id != "" or parent_generation != -1 or relation_id != "":
                 return "non-emission transition contains parent provenance"
         elif action == "emit":
             parent_key = (parent_id, parent_generation)
@@ -361,7 +506,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     replay_generation = 0
     pending_renewals: set[int] = set()
     for entry in cycle.dispatch_log:
-        action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id = entry
         if action == "restore":
             if pending_renewals:
                 return "restore receipt interleaves with an unfinished token-renewal batch"
@@ -369,6 +514,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 identity != "" or generation != 0 or parent_id != ""
                 or parent_generation != -1 or token_id != 0
                 or token_generation != replay_generation + 1
+                or relation_id != ""
             ):
                 return "dispatch restore receipt does not advance exactly one generation"
             replay_generation = token_generation
@@ -555,6 +701,7 @@ def _key_exists(book: DeadlineBook, key: EventKey) -> bool:
     return _find(book, key[0], key[1]) is not None
 
 
+@_diagnosed
 def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEvaluation:
     """Create a cycle and explicitly classify every event at its instant as a root."""
     book_error = _validate_book_state(book)
@@ -609,12 +756,73 @@ def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEv
                               "dispatch cycle created with explicit roots")
 
 
-def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
-    """Require commutativity, explicit ancestry, or profile-owned phase order."""
-    left_key, right_key = (left.identity, left.generation), (right.identity, right.generation)
-    if left.commutative and right.commutative:
+def _parent_child_protocol_error(
+    cycle: DispatchCycle, left, right, state: ReferenceState
+):
+    """Authenticate each ancestry edge against its token-backed emit log and profile."""
+    left_key = (left.identity, left.generation)
+    right_key = (right.identity, right.generation)
+    if _is_ancestor(cycle, left_key, right_key):
+        ancestor, descendant = left_key, right_key
+    elif _is_ancestor(cycle, right_key, left_key):
+        ancestor, descendant = right_key, left_key
+    else:
         return None
+    parents = _parent_map(cycle)
+    current = descendant
+    while current != ancestor:
+        parent_key = parents.get(current)
+        if parent_key is None:
+            return (DeadlineCode.INDETERMINATE, "ancestry chain is incomplete")
+        emission = next((
+            entry for entry in cycle.dispatch_log
+            if entry[0] == "emit" and (entry[1], entry[2]) == current
+        ), None)
+        if (
+            emission is None or not emission[7].strip()
+            or (emission[3], emission[4]) != parent_key
+        ):
+            return (
+                DeadlineCode.INDETERMINATE,
+                "ancestry edge lacks a profile-owned token-backed emission receipt",
+            )
+        relation = next((
+            item for item in state.dispatch_parent_child_relations
+            if item.relation_id == emission[7]
+        ), None)
+        if relation is None:
+            return (
+                DeadlineCode.INDETERMINATE,
+                "profile-owned dispatch parent/child declaration is absent",
+            )
+        if relation.profile != state.profile or relation.profile_revision != state.profile_revision:
+            return (
+                DeadlineCode.INVALID_INPUT,
+                "dispatch parent/child declaration belongs to another profile revision",
+            )
+        parent_event = _find(cycle.book, *parent_key)
+        child_event = _find(cycle.book, *current)
+        if parent_event is None or child_event is None:
+            return (DeadlineCode.INVALID_INPUT, "receipt ancestry event is missing")
+        if (
+            "deadline_watermark_group" not in relation.scopes
+            or parent_event.owner not in relation.parent_owners
+            or child_event.owner not in relation.child_owners
+        ):
+            return (
+                DeadlineCode.INDETERMINATE,
+                "profile declaration does not cover this ancestry edge's scope and owners",
+            )
+        current = parent_key
+    return None
+
+
+def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
+    """Require authenticated ancestry, commutativity, or profile-owned phase order."""
+    left_key, right_key = (left.identity, left.generation), (right.identity, right.generation)
     if _is_ancestor(cycle, left_key, right_key) or _is_ancestor(cycle, right_key, left_key):
+        return _parent_child_protocol_error(cycle, left, right, state)
+    if left.commutative and right.commutative:
         return None
     precedes, code, detail = _compare_phase(
         state,
@@ -684,6 +892,7 @@ def _claim_authorization_error(
     return None
 
 
+@_diagnosed
 def claim_dispatch_event(
     cycle: DispatchCycle, state: ReferenceState, *, identity: str, generation: int
 ) -> DispatchEvaluation:
@@ -758,13 +967,14 @@ def claim_dispatch_event(
         updated,
         authorization_state=state,
         dispatch_log=updated.dispatch_log + ((
-            "claim", identity, generation, "", -1, 0, cycle.cycle_generation,
+            "claim", identity, generation, "", -1, 0, cycle.cycle_generation, "",
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
                               "logical claim recorded; DeadlineBook and watermark remain open")
 
 
+@_diagnosed
 def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> DispatchEvaluation:
     """Open a dispatch context only for an event claimed in the logical ledger."""
     invalid = _validate_cycle(cycle)
@@ -803,7 +1013,7 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
         active_tokens=updated.active_tokens + (token,),
         dispatch_log=updated.dispatch_log + ((
             "begin", identity, generation, "", -1,
-            token.token_id, token.cycle_generation,
+            token.token_id, token.cycle_generation, "",
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED, "dispatch context opened", token=token)
@@ -853,6 +1063,7 @@ def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
     )
 
 
+@_diagnosed
 def emit_child(
     cycle: DispatchCycle, token: DispatchToken, state: ReferenceState, *,
     owner: str, identity: str, generation: int, effect_id: str,
@@ -889,6 +1100,18 @@ def emit_child(
     if child_microstep > cycle.book.max_microsteps:
         return DispatchEvaluation(cycle, DeadlineCode.RESOURCE_EXHAUSTED,
                                   "child exceeds the finite microstep limit")
+    applicable_relations = [
+        relation for relation in state.dispatch_parent_child_relations
+        if "deadline_watermark_group" in relation.scopes
+        and parent.owner in relation.parent_owners
+        and owner in relation.child_owners
+    ]
+    if len(applicable_relations) != 1:
+        return DispatchEvaluation(
+            cycle, DeadlineCode.INDETERMINATE,
+            "child emission requires exactly one applicable profile-owned parent/child declaration",
+        )
+    relation = applicable_relations[0]
     published = publish_deadline(
         cycle.book, state, owner=owner, identity=identity, generation=generation,
         at_common=cycle.at_common, effect_id=effect_id, microstep=True,
@@ -907,12 +1130,14 @@ def emit_child(
         dispatch_log=cycle.dispatch_log + ((
             "emit", identity, generation, token.parent_identity,
             token.parent_generation, token.token_id, token.cycle_generation,
+            relation.relation_id,
         ),),
     )
     return DispatchEvaluation(next_cycle, DeadlineCode.ACCEPTED,
                               "same-instant child admitted with persisted parent provenance")
 
 
+@_diagnosed
 def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvaluation:
     """Complete the logical parent dispatch and consume its active token exactly once."""
     invalid = _validate_cycle(cycle)
@@ -930,13 +1155,14 @@ def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvalu
         active_tokens=tuple(item for item in updated.active_tokens if item != token),
         dispatch_log=updated.dispatch_log + ((
             "finish", token.parent_identity, token.parent_generation, "", -1,
-            token.token_id, token.cycle_generation,
+            token.token_id, token.cycle_generation, "",
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
                               "logical dispatch completed; publication book remains unclaimed until W closes")
 
 
+@_diagnosed
 def finalize_dispatch_watermark(
     cycle: DispatchCycle, state: ReferenceState, *, target_common: Fraction
 ) -> DispatchEvaluation:
@@ -1023,6 +1249,7 @@ def finalize_dispatch_watermark(
                               "watermark and completed deadline lifecycle committed atomically")
 
 
+@_diagnosed
 def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
     """Capture publication book, event lifecycle, ancestry and active token atomically."""
     invalid = _validate_cycle(cycle)
@@ -1032,6 +1259,7 @@ def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
                               snapshot=DispatchSnapshot(cycle))
 
 
+@_diagnosed
 def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     """Restore a snapshot and advance generation so pre-restore tokens become stale."""
     if not isinstance(snapshot, DispatchSnapshot):
@@ -1046,12 +1274,12 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     renewals = tuple(
         (
             "renew", token.parent_identity, token.parent_generation, "", -1,
-            token.token_id, generation,
+            token.token_id, generation, "",
         )
         for token in snapshot.cycle.active_tokens
     )
     restore_receipt: DispatchLogEntry = (
-        "restore", "", 0, "", -1, 0, generation,
+        "restore", "", 0, "", -1, 0, generation, "",
     )
     restored = replace(
         snapshot.cycle, cycle_generation=generation, active_tokens=tokens,
