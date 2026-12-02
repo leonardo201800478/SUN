@@ -172,6 +172,11 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         for entry in cycle.dispatch_log
     ):
         return "dispatch cycle with claims is missing its authorization state"
+    if (
+        effective_state is not None
+        and effective_state.watermark_common != cycle.initial_book.watermark_common
+    ):
+        return "dispatch reference watermark differs from the initial publication watermark"
     if effective_state is not None:
         state_error = _validate_reference_state(effective_state)
         if state_error is not None:
