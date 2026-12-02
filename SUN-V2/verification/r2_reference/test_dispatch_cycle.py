@@ -603,7 +603,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             cycle,
             authorization_state=state,
             root_events=(("root-a", 1),),
-            parent_links=(("root-b", 1, "root-a", 1),)
+            parent_links=(("root-b", 1, "root-a", 1),),
             next_token_id=3,
             event_states=(
                 ("root-a", 1, DispatchEventStatus.COMPLETED),
