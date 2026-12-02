@@ -518,7 +518,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             if entry[0] == "begin" and entry[1] == "root-b"
         )
         begin_receipt = forged_log[begin_index]
-        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6], begin_receipt[7])
+        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9])
         forged_token = replace(second_begin.token, token_id=1)
         forged = replace(
             second_begin.cycle,
@@ -555,7 +555,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged_token = replace(begun.token, token_id=7)
         forged_log = list(begun.cycle.dispatch_log)
         begin_receipt = forged_log[1]
-        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6], begin_receipt[7])
+        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9])
         forged = replace(
             begun.cycle,
             next_token_id=8,
