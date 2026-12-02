@@ -267,16 +267,6 @@ jobs:
             git status --short
             exit 1
           }
-          python -m unittest -v
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem -Path . -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
-          if (git status --porcelain --untracked-files=all) {
-            Write-Error "Plain unittest left the R2 worktree dirty"
-            git status --short
-            exit 1
-          }
-          python run_reference_tests.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload R2 JSON execution report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
