@@ -1083,7 +1083,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.cycle, forged)
 
-    def test_commutative_ancestry_without_relation_receipt_is_indeterminate(self):
+    def test_commutative_ancestry_requires_matching_relation_receipt(self):
         cycle, state = published_roots(descriptors=(("root", 1, 0, True),))
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
         begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
@@ -1092,7 +1092,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             generation=1, effect_id="effect:child:1", commutative=True,
         )
         forged_log = tuple(
-            (*entry[:7], "", entry[8], entry[9]) if entry[0] == "emit" else entry
+            (*entry[:7], "forged-relation", entry[8], entry[9]) if entry[0] == "emit" else entry
             for entry in child.cycle.dispatch_log
         )
         forged = replace(child.cycle, dispatch_log=forged_log)
