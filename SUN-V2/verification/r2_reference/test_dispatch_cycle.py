@@ -295,6 +295,40 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(child.code, DeadlineCode.ACCEPTED)
         self.assertEqual(child.cycle.parent_links, (("child", 1, "root", 1),))
 
+    def test_multiple_snapshot_restores_renew_active_token_generations(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        first_snapshot = snapshot_dispatch_cycle(begun.cycle)
+        first_restore = restore_dispatch_cycle(first_snapshot.snapshot)
+        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
+        first_token = active_dispatch_token(
+            first_restore.cycle, identity="root", generation=1
+        )
+        self.assertEqual(first_token.cycle_generation, 1)
+
+        second_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
+        self.assertEqual(second_snapshot.code, DeadlineCode.ACCEPTED)
+        second_restore = restore_dispatch_cycle(second_snapshot.snapshot)
+        self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
+        second_token = active_dispatch_token(
+            second_restore.cycle, identity="root", generation=1
+        )
+        self.assertEqual(second_token.cycle_generation, 2)
+        self.assertNotEqual(first_token, second_token)
+
+        child = emit_child(
+            second_restore.cycle, second_token, state, owner="cpu",
+            identity="child", generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
+        finished = finish_dispatch(child.cycle, second_token)
+        self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+
     def test_snapshot_after_child_emission_restores_ancestry_without_duplicate_child(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
