@@ -164,6 +164,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "stored dispatch authorization state is invalid: " + stored_error
         if state is not None and state != cycle.authorization_state:
             return "dispatch authorization state changed during the cycle"
+        if cycle.authorization_state.watermark_common != cycle.initial_book.watermark_common:
+            return "dispatch authorization watermark differs from the initial publication watermark"
         effective_state = cycle.authorization_state
     elif state is None and any(
         isinstance(entry, tuple) and len(entry) == 7 and entry[0] == "claim"
@@ -488,6 +490,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
             or not isinstance(token.parent_generation, int)
             or isinstance(token.parent_generation, bool) or token.parent_generation < 0
+            or not _exact(token.at_common)
             or token.at_common != cycle.at_common
             or not isinstance(token.parent_microstep, int)
             or isinstance(token.parent_microstep, bool) or token.parent_microstep < 0
