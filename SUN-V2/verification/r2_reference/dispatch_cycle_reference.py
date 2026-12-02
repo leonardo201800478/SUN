@@ -338,9 +338,12 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     used_token_ids: set[int] = set()
     replayed_book = cycle.initial_book
     replay_generation = 0
+    pending_renewals: set[int] = set()
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
         if action == "restore":
+            if pending_renewals:
+                return "restore receipt interleaves with an unfinished token-renewal batch"
             if (
                 identity != "" or generation != 0 or parent_id != ""
                 or parent_generation != -1 or token_id != 0
@@ -348,7 +351,10 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             ):
                 return "dispatch restore receipt does not advance exactly one generation"
             replay_generation = token_generation
+            pending_renewals = set(active)
             continue
+        if pending_renewals and action != "renew":
+            return "restore receipt must renew all active tokens before another dispatch operation"
         key = (identity, generation)
         event = event_by_key[key]
         current = states[key]
@@ -418,11 +424,13 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             context = active.get(token_id)
             if (
                 token_id <= 0 or context is None
+                or token_id not in pending_renewals
                 or context[0] != key
                 or token_generation != replay_generation
                 or token_generation != context[2] + 1
             ):
                 return "token renewal does not follow an active pre-restore context"
+            pending_renewals.remove(token_id)
             active[token_id] = (context[0], context[1], token_generation)
         elif action == "finish":
             context = active.get(token_id)
@@ -483,6 +491,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "active dispatch token does not match its replayed parent context"
     if any(token_id >= cycle.next_token_id for token_id in active):
         return "next token identity does not exceed every active token"
+    if pending_renewals:
+        return "restore receipt omitted one or more active-token renewals"
     if replay_generation != cycle.cycle_generation:
         return "dispatch cycle generation does not match replayed restore history"
     if state is not None:
