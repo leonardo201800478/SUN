@@ -2,13 +2,18 @@
 
 This directory contains an independent, test-only reference model for R2.
 
-## Current gate status (2026-12-01)
+## Current gate status — active SUN V2 governance (2026-12-02)
 
-- **R2:** APPROVED and merged by PR #1283; this directory remains an independent test-only oracle, not production code.
-- **R3:** CLOSED — NO CANDIDATE SELECTED.
-- **R4/R5:** CLOSED with accepted limitations; consult their closeouts and the R5 decision dossier.
-- **Production:** authorized after R5. Concrete time representation and deadline agenda remain open to evidence/benchmark; the boundary vectors below do not freeze either choice.
-- Older status statements below are historical snapshots tied to their cited SHAs and CI runs, not current gate status.
+- **R0:** APPROVED (2026-11-24).
+- **R1:** IN ELABORATION / DRAFT; not approved.
+- **R2:** PENDING R1 approval and the required subsequent gates; the merge of the reference test suite by PR #1283 is a repository artifact, not by itself an active R2 gate approval.
+- **R3, R4 and R5:** PENDING; none is approved or closed under the active project sequence.
+- **Production:** no production CHRONOS/V2 implementation before formal R5 approval.
+- This status follows the active SUN V2 project governance. Historical repository closeouts or README statements claiming R2–R5 approval/closure are not authority to promote a gate in this workstream.
+
+## Historical repository context
+
+PR #1283 merged the independent R2 reference-oracle test suite. That merge and its CI results remain historical technical evidence for the test artifact; they do not override the active gate sequence above.
 
 ## Reproducible run
 
