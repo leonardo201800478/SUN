@@ -1484,27 +1484,30 @@ class R2BCausalTieTests(unittest.TestCase):
 
 
 class R2BMicrostepTests(unittest.TestCase):
-    def test_same_instant_child_increments_microstep(self):
+    def test_commutative_same_instant_microsteps_need_no_causal_precedence(self):
         first = schedule_microstep(
             DeadlineBook(), owner="cpu", identity="root", generation=1,
             at_common=Fraction(5), effect_id="root-effect",
-            current_microstep=0,
+            current_microstep=0, commutative=True,
         )
         child = schedule_microstep(
             first.book, owner="cpu", identity="child", generation=1,
             at_common=Fraction(5), effect_id="child-effect",
             current_microstep=first.book.deadlines[0].microstep,
+            commutative=True,
         )
         self.assertEqual(first.code, DeadlineCode.ACCEPTED)
         self.assertEqual(child.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(child.book.deadlines[-1].microstep, 2)
+        self.assertEqual(
+            tuple(item.microstep for item in child.book.deadlines), (1, 2)
+        )
 
     def test_same_instant_child_preserves_an_earlier_closed_watermark(self):
         book = DeadlineBook(watermark_common=Fraction(5))
         result = schedule_microstep(
             book, owner="cpu", identity="child", generation=1,
             at_common=Fraction(10), effect_id="child-effect",
-            current_microstep=0,
+            current_microstep=0, commutative=True,
         )
         self.assertEqual(result.code, DeadlineCode.ACCEPTED)
         self.assertEqual(result.book.watermark_common, Fraction(5))
@@ -1520,32 +1523,27 @@ class R2BMicrostepTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(result.book, book)
 
-    def test_distinct_microsteps_order_noncommutative_same_instant_events(self):
-        first = schedule_microstep(
-            DeadlineBook(), owner="cpu", identity="root", generation=1,
+    def test_distinct_numeric_microsteps_without_parent_are_indeterminate(self):
+        book = DeadlineBook()
+        result = schedule_microstep(
+            book, owner="cpu", identity="root", generation=1,
             at_common=Fraction(5), effect_id="root-effect",
-            current_microstep=0,
+            current_microstep=0, commutative=False,
         )
-        child = schedule_microstep(
-            first.book, owner="cpu", identity="child", generation=1,
-            at_common=Fraction(5), effect_id="child-effect",
-            current_microstep=first.book.deadlines[0].microstep,
-        )
-        closed = close_watermark(child.book, Fraction(5))
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(closed.claimed, (("root", 1), ("child", 1)))
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, book)
 
     def test_microstep_limit_is_explicit_and_does_not_mutate(self):
         book = DeadlineBook(max_microsteps=2)
         first = schedule_microstep(
             book, owner="cpu", identity="one", generation=1,
             at_common=Fraction(5), effect_id="one",
-            current_microstep=0,
+            current_microstep=0, commutative=True,
         )
         second = schedule_microstep(
             first.book, owner="cpu", identity="two", generation=1,
             at_common=Fraction(5), effect_id="two",
-            current_microstep=1,
+            current_microstep=1, commutative=True,
         )
         before = second.book
         exhausted = schedule_microstep(
