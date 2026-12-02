@@ -25,13 +25,30 @@ All supplied timestamps must already be converted to the active profile's common
 
 ## Explicitly not implemented
 
-- No deadline storage/agenda implementation; heap, vector, timing wheel, or other representation remains open pending a Rust workload benchmark.
-- No event dispatch, cancellation, replacement, or microstep execution.
-- No phase ordering for simultaneous physical events. A tie is reported as a set, not resolved.
+- No production agenda or next-event selection; heap, vector, timing wheel, or other representation remains open pending a Rust workload benchmark.
+- No global dispatcher or device callbacks. The owner-managed lifecycle book records transitions but does not execute device effects.
+- No physical phase ordering for simultaneous events. Commutative ties may be claimed as a set; non-commutative ties without evidence remain indeterminate.
 - No device advancement, device callbacks, CPU instruction execution, or bus transaction effects.
 - No WAIT, IRQ/NMI, snapshot/replay orchestration, VDP, PSG, or SMS address map.
 
 These exclusions are intentional. This crate does not claim to complete CHRONOS integration or Gate F2.
+
+
+## Owner-managed deadline lifecycle — first implementation slice
+
+The crate contains an agenda-independent `DeadlineBook` lifecycle ledger:
+
+- Owner/ID/generation identity and monotonic generation admission.
+- Explicit `Scheduled`, `CancelPending`, `Cancelled`, `Superseded`, `Claimed`, `Dispatched`, `Completed` and `Failed` states.
+- Atomic predecessor supersession and successor publication.
+- Opaque admitted-cancellation and exact-instant `ClaimPermit` tokens, minted only inside the coordinator crate. A claim permit authorizes logical claim before W closes; the future admission layer owns A(E), participant validation and watermark closure.
+- `claim_at` receives an exact timestamp and opaque permit; it does not select the next agenda timestamp. It refuses to skip earlier scheduled deadlines or unresolved earlier claimed/dispatched/failed effects.
+- Commutative simultaneous deadlines at the same microstep are claimed as one identity set. Distinct microsteps are claimed in increasing order, with the next level blocked until the prior level completes. Non-commutative ties without causal evidence remain indeterminate; canonical identity order is serialization only.
+- Dispatch and completion retries are idempotent; cancelled/obsolete generations cannot dispatch.
+- Snapshot/restore preserves pending cancellations and lifecycle state, validating the full snapshot before replacing live state.
+- Capacity is explicit; reservation failures are surfaced and no deadline is silently dropped.
+
+This is a lifecycle primitive, not the complete R1/R2 deadline subsystem. It does not implement A(E), participant registration/progress, global watermark closure, phase-evidence comparison, microstep dispatch, production agenda selection, or composed machine snapshot/replay. Terminal records are retained; reclamation/compaction remains open and must be validated before long-running machine integration.
 
 ## Validation required for the next slices
 

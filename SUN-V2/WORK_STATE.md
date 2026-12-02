@@ -437,3 +437,86 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Modelo testado:** falha simulada antes de reservas de sorted vector, heap, índice ativo, compactação, buffer de dispatch e snapshot; os testes verificam preservação do conjunto lógico, limites, geração e cancelamento. OOM real não foi provocado.
 - **Produção:** nenhuma alteração em runtime CHRONOS; nenhum limite numérico ou agenda selecionada.
 - **Próxima dependência externa:** executar na máquina Windows local `.\SUN-V2\benchmarks\temporal\run_windows_benchmark.ps1` e fornecer o ZIP gerado em `%TEMP%` para análise A/B representativa.
+
+
+---
+
+## Continuidade — 2026-12-01: refresh do handshake Z80/CHRONOS sobre main pós-OBS-01
+
+- **Baseline exata:** `main` em `c40d47d36fea8e1f014d8d9c0e7442110e6e7288`, incluindo OBS-01 (`sun-observability`).
+- **Origem:** PR #1406, branch `feat/z80-chronos-endpoint-handshake-20261201`, HEAD `734874c70633cef1ad1b610403e1ad5f6d0525cd`; CI #46632588733 SUCCESS no SHA de origem.
+- **Motivo do refresh:** a PR original está 1 commit atrás da main e a metadata indica `mergeable: false`. O HEAD original não inclui o workspace atualizado pós-OBS-01; seu CI não valida a composição exata com a main atual.
+- **Branch refresh:** `feat/z80-chronos-endpoint-handshake-main-refresh-20261201`. Código da bridge e contrato foram reaplicados sem alterar semântica; a validação deve ser repetida nesta branch e SHA.
+- **Escopo:** bridge Z80/CHRONOS, contrato de integração e este registro operacional. Nenhuma agenda, dispatcher, watermark, lifecycle de deadlines, IRQ/NMI, snapshot composto ou máquina SMS foi adicionada.
+- **Estado:** `IN PROGRESS`; não declarar PASS nem merge antes do CI Windows x64 no novo HEAD e revisão do diff combinado.
+- **Próxima ação:** abrir PR draft a partir desta branch, verificar CI no SHA exato e revisar o diff combinado antes de promover para ready/merge.
+
+
+### Resultado da PR #1414 — refresh e validação Windows x64
+
+- **PR:** https://github.com/leonardo201800478/SUN/pull/1414 (draft até revisão final).
+- **Baseline:** main pós-OBS-01, SHA `c40d47d36fea8e1f014d8d9c0e7442110e6e7288`.
+- **HEAD validado:** `4fd55cbd7fb9a5b2dbad4d336a68e2925ed6fea7`.
+- **CI:** run #46712229145 SUCCESS. PASS: Rustfmt, Clippy, workspace tests Windows x64, Release build Windows x64, V1 isolation, PowerShell tooling, change impact classification e documentation patch hygiene. SKIPPED: CHRONOS R2, CHRONOS R3 e workflow validation.
+- **Revisão:** diff combinado contém somente bridge, contrato e este WORK_STATE; nenhuma dependência V1, alteração de R1/R2 ou implementação de agenda/dispatcher. Testes locais: NOT RUN.
+- **Estado:** CI aplicável PASS no SHA exato; merge ainda depende de revisar observações de contrato, promover a PR para ready e conferir novamente base/HEAD/checks antes da integração.
+- **Próxima ação:** revisão final e integração controlada da #1414; depois, planejar o próximo slice do Z80/CHRONOS a partir das dependências explícitas, sem assumir que a #1407 está automaticamente pronta.
+
+
+---
+
+## Retificação — integração do handshake de endpoint Z80/CHRONOS (2026-12-01)
+
+- **PR #1414:** https://github.com/leonardo201800478/SUN/pull/1414 — MERGED por squash.
+- **Merge SHA:** `74343b55658f05a60233730fa1d8ff1a5dcb0baf`.
+- **Baseline:** `c40d47d36fea8e1f014d8d9c0e7442110e6e7288` (main pós-OBS-01).
+- **HEAD validado:** `8047e775b5122055c15998ed8f1bb7418e04005c`.
+- **CI Windows x64:** run #46713207660 SUCCESS no HEAD exato. PASS: fmt, Clippy, testes workspace, Release build, isolamento V1, PowerShell tooling, change classification, docs hygiene e quality/unit regression. SKIPPED: R2, R3 e workflow validation.
+- **Testes locais:** NOT RUN. Não houve execução em Windows local; CI Windows x64 é a evidência de validação executável para esta fatia.
+- **Implementação:** `grant_next_tstate_with_constraints(AdvanceConstraints)` preserva o endpoint T-state quando deadline/fronteira externa/limite causal coincide com a borda; não concede grant nem admite transação antes da resolução; chamadas repetidas não avançam tempo; após resolução, libera a mesma borda. Fronteiras anteriores param sem consumir ciclo CPU. A API anterior segue como wrapper.
+- **Limites:** não cria agenda/dispatcher/lifecycle de deadlines, watermark/admission, snapshot composto, IRQ/NMI, I/O ou máquina SMS integrada. F2-SMS-001 permanece BLOCKED/NOT RUN.
+- **PR #1406:** fechada como superseded pela #1414; histórico e CI preservados.
+- **PR #1407:** continua draft e requer refresh/revisão independente. Sua branch diverge da main pós-merge e inclui mudanças no mesmo bridge; não integrar sem reconciliar os arquivos compartilhados e revalidar no novo SHA.
+- **Próxima ação única:** auditar a implementação owner-managed de deadlines da #1407, separando o módulo novo de alterações concorrentes na bridge/contratos, e preparar refresh em branch baseada neste merge SHA. Não assumir que a validação antiga da #1407 permanece aplicável.
+
+
+---
+
+## Continuidade — refresh final do lifecycle owner-managed de deadlines (2026-12-01)
+
+- **PR de origem:** #1407 (HEAD histórico `65899089b1775d60b3d9f00cf380cc31062f2a72`), depois refresh #1416 (HEAD `964db95594b792c16f402209e5ca0d136c64f2f6`).
+- **Baseline atual:** main após PR #1415, incluindo registro documental do handshake Z80/CHRONOS.
+- **Branch atual:** `feat/chronos-owner-deadline-lifecycle-main-refresh-2-20261201`, criada diretamente da main atual para eliminar divergência causada pela alteração concorrente de `WORK_STATE.md`.
+- **Reaplicado:** módulo `deadline.rs`, export no coordinator, documentação da fundação e este registro. A bridge e o contrato Z80 permanecem os já integrados pela #1414.
+- **Escopo:** lifecycle owner-managed; sem A(E), conjunto/progresso de participantes, watermark global, phase-evidence, dispatcher/agenda de produção, microstep child dispatch ou snapshot composto.
+- **Validação:** CI #46640119833 e #46713823250 pertencem a HEADs anteriores; não validam esta branch. Testes locais NOT RUN.
+- **Próxima ação:** revisar e validar o HEAD final desta branch em CI Windows x64. Não integrar até os jobs aplicáveis passarem.
+
+
+---
+
+## Retificação — lifecycle owner-managed de deadlines integrado (2026-12-01)
+
+- **PR:** #1417 — https://github.com/leonardo201800478/SUN/pull/1417 — MERGED por squash.
+- **Merge SHA:** `555d5f0584b21b6c824ae80ebdae877fa86184bf`.
+- **Baseline:** `7c7726e604b2a747ecdb05ce39c672aca9f05b0c`.
+- **HEAD validado:** `e73260590787db6c6908285d4749a7e791a40bfb`.
+- **CI Windows x64:** #46714013909 SUCCESS no HEAD exato. PASS: fmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, change classification, docs hygiene e quality/unit regression. SKIPPED: R2, R3 e workflow validation.
+- **Testes locais:** NOT RUN. Nenhuma validação de ROM/máquina SMS foi executada.
+- **Implementado:** crate `sun-chronos-coordinator` agora exporta `DeadlineBook` e tipos de registro/lifecycle; estados Scheduled, CancelPending, Cancelled, Superseded, Claimed, Dispatched, Completed e Failed; cancelamento pendente/arbitrado; replace atômico; claim exato via token opaco; microsteps; ties comutativos/não comutativos; dispatch/complete idempotentes; snapshot/restore validado; capacidade explícita e erros de reserva.
+- **Limites:** não implementa A(E), conjunto/progresso de participantes, watermark global, phase-evidence, agenda/dispatcher de produção, microstep child dispatch ou snapshot composto. Não declarar R2-T06 completo nem CHRONOS completo. Terminal records permanecem retidos; compactação/reclaim não foi definida.
+- **PRs antigas:** #1407 e #1416 fechadas como superseded; #1417 é a implementação integrada.
+- **Próxima tarefa:** desenhar e validar o contrato de participantes + A(E) + admission/watermark, com modelo independente R2 executável e casos discriminantes antes de qualquer integração operacional/dispatcher. Não conectar ainda a agenda ou a máquina SMS.
+
+
+---
+
+## Continuidade — revisão formal R1 v0.3.19 / R2-B (2026-12-01)
+
+- **Baseline normativa preservada:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+- **Candidato em revisão:** PR #1408 / issue #1409. R1 v0.3.19 e R2-B continuam CANDIDATE / NOT APPROVED; CI #46644554061 SUCCESS valida apenas o HEAD candidato e testes executados (R2 Python 266/266, mutation PASS). R3 e workflow validation SKIPPED.
+- **Finding BLOCKER 1:** `deadline_reference.py::_causal_order_is_known()` aceita empates simultâneos não comutativos com `phase_order` distintos e `phase_evidence` não vazios, mas sem provar que as evidências pertencem à mesma relação comparável do perfil. `_cancellation_precedes_deadline()` exige evidência igual; os dois caminhos ficam inconsistentes. Exigir comparador profile-owned/comparável ou retornar IndeterminateCausalOrder; adicionar teste com evidências diferentes.
+- **Finding BLOCKER 2 / clarificação requerida:** `replace_deadline()` compõe cancelamento e publicação em uma operação descrita como atômica. A emenda deve deixar explícito como a substituição satisfaz A(E) e quais conjuntos de participantes/classes se aplicam; a API candidata também não expõe microstep/phase evidence separado para cancelamento C=D. Não assumir que a validação isolada de cancelamento + publicação cobre todos os casos de substituição.
+- **Comentários registrados:** issue #1409 e PR #1408 em 01/12/2026 com os dois findings e os critérios para resolução.
+- **Decisão:** não integrar #1408 nem alterar a autoridade normativa. Não iniciar código de produção admission/watermark enquanto os blockers permanecerem. PR #1410/#1411 continuam desenhos/protótipos não normativos; seus resultados não aprovam R1/R2.
+- **Próxima ação:** corrigir os findings no candidato R1/R2, adicionar testes discriminantes e obter nova revisão formal no SHA atualizado; somente depois avaliar aprovação explícita da emenda.

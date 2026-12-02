@@ -15,7 +15,8 @@ use sun_bus_core::{
     WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
-    AdvanceConstraints, AdvanceOutcome, AdvancePlan, StopReason, plan_advance, validate_outcome,
+    AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
+    validate_outcome,
 };
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
@@ -81,7 +82,28 @@ impl TStateGrant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GrantDecision {
     Granted(TStateGrant),
-    StoppedAtHorizon { at: MachineTime },
+    StoppedAtHorizon {
+        at: MachineTime,
+    },
+    /// A non-horizon constraint stopped progress before the next CPU edge.
+    /// The plan retains every constraint tied at the selected boundary.
+    StoppedAtBoundary {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+    /// The common-time coordinate of the next CPU edge was reached, but an
+    /// obligation tied at that endpoint must be resolved before the CPU T-state
+    /// is granted. The same edge is retained for a later release call.
+    StoppedAtEndpoint {
+        at: MachineTime,
+        plan: AdvancePlan,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PendingEndpoint {
+    at: MachineTime,
+    action: Z80Action,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -94,6 +116,7 @@ pub struct Z80ChronosBridge {
     next_grant_id: u64,
     pending_grant: Option<TStateGrant>,
     pending_plan: Option<AdvancePlan>,
+    pending_endpoint: Option<PendingEndpoint>,
     identity_validated: bool,
     faulted: bool,
 }
@@ -107,6 +130,7 @@ impl Z80ChronosBridge {
             next_grant_id: 0,
             pending_grant: None,
             pending_plan: None,
+            pending_endpoint: None,
             identity_validated: false,
             faulted: false,
         }
@@ -130,24 +154,94 @@ impl Z80ChronosBridge {
 
     pub fn begin_instruction(&mut self) -> Result<u64, BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant.is_some() || self.pending_plan.is_some() {
+        if self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+        {
             return Err(BridgeError::GrantAlreadyPending);
         }
         self.cpu.begin_instruction().map_err(BridgeError::Z80)
     }
 
-    /// Grant exactly one local T-state, bounded by the caller's common-time
-    /// safe horizon. Fractional edges are rejected rather than rounded.
-    ///
-    /// If the horizon is before the next CPU edge, common time may advance to
-    /// that horizon with zero local CPU cycles; no CPU grant is issued.
+    /// Backwards-compatible safe-horizon-only grant entry point.
     pub fn grant_next_tstate(
         &mut self,
         safe_horizon: MachineTime,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_constraints(AdvanceConstraints::new(safe_horizon))
+    }
+
+    /// Grant exactly one local T-state under the complete common-time constraints.
+    ///
+    /// Constraints must already be converted to the active profile's common
+    /// timeline. If an obligation ties the next CPU edge, the clock coordinate
+    /// advances to that edge but the CPU continuation is not consumed. A later
+    /// call releases that same edge after the endpoint obligation disappears;
+    /// it does not advance the clock a second time.
+    pub fn grant_next_tstate_with_constraints(
+        &mut self,
+        constraints: AdvanceConstraints,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
+        }
+
+        // An endpoint may already have been reached while its CPU T-state was
+        // withheld. Re-plan at the current coordinate; retain the edge until
+        // all deadline/external/causal obligations tied there are resolved.
+        if let Some(pending) = self.pending_endpoint {
+            let current = self.clock.current_time();
+            if current != pending.at {
+                self.faulted = true;
+                return Err(BridgeError::Outcome);
+            }
+            let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
+            if action != pending.action {
+                self.faulted = true;
+                return Err(BridgeError::StaleGrant);
+            }
+            let plan =
+                plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
+            if has_endpoint_obligation(plan) {
+                let reason = stop_reason_for_plan(plan).ok_or(BridgeError::Outcome)?;
+                if validate_outcome(
+                    current,
+                    plan,
+                    AdvanceOutcome::StoppedAt {
+                        at: current,
+                        reason,
+                    },
+                )
+                .is_err()
+                {
+                    self.faulted = true;
+                    return Err(BridgeError::Outcome);
+                }
+                return Ok(GrantDecision::StoppedAtEndpoint { at: current, plan });
+            }
+
+            let id = self.next_grant_id;
+            let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
+            let key = match self.adapter.admit_action(action) {
+                Ok(key) => Some(key),
+                Err(error) => {
+                    self.faulted = true;
+                    return Err(BridgeError::Adapter(error));
+                }
+            };
+            let grant = TStateGrant {
+                id,
+                current,
+                at: current,
+                action,
+                key,
+            };
+            self.next_grant_id = next_grant_id;
+            self.pending_endpoint = None;
+            self.pending_plan = Some(plan);
+            self.pending_grant = Some(grant);
+            return Ok(GrantDecision::Granted(grant));
         }
 
         let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
@@ -158,8 +252,7 @@ impl Z80ChronosBridge {
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
         let target = exact_machine_time(edge)?;
         let current = self.clock.current_time();
-        let plan = plan_advance(current, target, AdvanceConstraints::new(safe_horizon))
-            .map_err(|_| BridgeError::Plan)?;
+        let plan = plan_advance(current, target, constraints).map_err(|_| BridgeError::Plan)?;
 
         if plan.limit() < target {
             let preview = self
@@ -176,12 +269,13 @@ impl Z80ChronosBridge {
             self.clock
                 .commit_advance(preview)
                 .map_err(BridgeError::Clock)?;
+            let reason = stop_reason_for_plan(plan).ok_or(BridgeError::Outcome)?;
             if validate_outcome(
                 current,
                 plan,
                 AdvanceOutcome::StoppedAt {
                     at: plan.limit(),
-                    reason: StopReason::SafeHorizon,
+                    reason,
                 },
             )
             .is_err()
@@ -189,7 +283,51 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::Outcome);
             }
-            return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
+            if plan.limiting_sources().contains(LimitSource::SafeHorizon)
+                && !has_endpoint_obligation(plan)
+                && !plan
+                    .limiting_sources()
+                    .contains(LimitSource::RequestedTarget)
+            {
+                return Ok(GrantDecision::StoppedAtHorizon { at: plan.limit() });
+            }
+            return Ok(GrantDecision::StoppedAtBoundary {
+                at: plan.limit(),
+                plan,
+            });
+        }
+
+        // The next edge itself is a constrained endpoint. Advance the common
+        // coordinate once, but do not admit a bus transaction or consume the CPU
+        // T-state until the owner-managed obligation has been resolved.
+        if has_endpoint_obligation(plan) {
+            let preview = self
+                .clock
+                .preview_advance_to(target)
+                .map_err(BridgeError::Clock)?;
+            let cycles = preview.elapsed_cycles();
+            if cycles != 1 {
+                return Err(BridgeError::UnexpectedCycleCount {
+                    expected: 1,
+                    actual: cycles,
+                });
+            }
+            self.clock
+                .commit_advance(preview)
+                .map_err(BridgeError::Clock)?;
+            let reason = stop_reason_for_plan(plan).ok_or(BridgeError::Outcome)?;
+            if validate_outcome(
+                current,
+                plan,
+                AdvanceOutcome::StoppedAt { at: target, reason },
+            )
+            .is_err()
+            {
+                self.faulted = true;
+                return Err(BridgeError::Outcome);
+            }
+            self.pending_endpoint = Some(PendingEndpoint { at: target, action });
+            return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
 
         let id = self.next_grant_id;
@@ -416,7 +554,10 @@ impl Z80ChronosBridge {
 
     pub fn acknowledge_instruction_boundary(&mut self) -> Result<u8, BridgeError> {
         self.ensure_operational()?;
-        if self.pending_grant.is_some() || self.pending_plan.is_some() {
+        if self.pending_grant.is_some()
+            || self.pending_plan.is_some()
+            || self.pending_endpoint.is_some()
+        {
             return Err(BridgeError::GrantAlreadyPending);
         }
         self.cpu
@@ -449,6 +590,30 @@ impl Z80ChronosBridge {
     }
 }
 
+fn has_endpoint_obligation(plan: AdvancePlan) -> bool {
+    plan.limiting_deadline().is_some()
+        || plan.limiting_external_boundary().is_some()
+        || plan.limiting_causal_boundary().is_some()
+}
+
+/// Selects a stable diagnostic reason only. All tied sources and identities
+/// remain present in AdvancePlan; this selection is not physical precedence.
+fn stop_reason_for_plan(plan: AdvancePlan) -> Option<StopReason> {
+    if let Some(identity) = plan.limiting_deadline() {
+        return Some(StopReason::AutonomousDeadline(identity));
+    }
+    if let Some(identity) = plan.limiting_external_boundary() {
+        return Some(StopReason::ExternalBoundary(identity));
+    }
+    if let Some(identity) = plan.limiting_causal_boundary() {
+        return Some(StopReason::CausalBoundary(identity));
+    }
+    if plan.limiting_sources().contains(LimitSource::SafeHorizon) {
+        return Some(StopReason::SafeHorizon);
+    }
+    None
+}
+
 fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError> {
     if edge.fractional_numerator() != 0 {
         return Err(BridgeError::NonIntegralEdge {
@@ -465,6 +630,9 @@ mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
     use sun_bus_core::WaitSource;
+    use sun_chronos_coordinator::{
+        AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
+    };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
     use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
@@ -840,6 +1008,163 @@ mod tests {
             bridge.cpu().next_action().unwrap(),
             Z80Action::M1(pins) if pins.phase == M1Phase::T3
         ));
+    }
+
+    #[test]
+    fn deadline_at_next_edge_stops_before_cpu_grant_and_releases_same_edge() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let deadline = OwnedDeadline {
+            identity: TemporalIdentity {
+                owner: 10,
+                id: 20,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(3),
+        };
+        let constrained =
+            AdvanceConstraints::new(MachineTime::from_ticks(3)).with_deadline(deadline);
+
+        let first = bridge
+            .grant_next_tstate_with_constraints(constrained)
+            .unwrap();
+        let plan = match first {
+            GrantDecision::StoppedAtEndpoint { at, plan } => {
+                assert_eq!(at, MachineTime::from_ticks(3));
+                plan
+            }
+            other => panic!("expected endpoint stop, got {other:?}"),
+        };
+        assert_eq!(plan.limiting_deadline(), Some(deadline.identity));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+
+        // The obligation is still present: retrying must not advance time.
+        assert!(matches!(
+            bridge
+                .grant_next_tstate_with_constraints(constrained)
+                .unwrap(),
+            GrantDecision::StoppedAtEndpoint { .. }
+        ));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+
+        // Once the owner removes the resolved deadline, the same edge is
+        // granted without another clock advance.
+        let released = bridge
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(3)))
+            .unwrap();
+        let grant = match released {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected released edge, got {other:?}"),
+        };
+        assert_eq!(grant.at(), MachineTime::from_ticks(3));
+        assert!(matches!(
+            grant.action(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        bridge
+            .complete_grant(grant, Z80TStateInput::default())
+            .unwrap();
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(3));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+    }
+
+    #[test]
+    fn tied_endpoint_obligations_are_preserved_without_precedence() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let deadline = TemporalIdentity {
+            owner: 1,
+            id: 2,
+            generation: 3,
+        };
+        let external = TemporalIdentity {
+            owner: 4,
+            id: 5,
+            generation: 6,
+        };
+        let causal = TemporalIdentity {
+            owner: 7,
+            id: 8,
+            generation: 9,
+        };
+        let constraints = AdvanceConstraints::new(MachineTime::from_ticks(3))
+            .with_deadline(OwnedDeadline {
+                identity: deadline,
+                at: MachineTime::from_ticks(3),
+            })
+            .with_external_boundary(OwnedBoundary {
+                identity: external,
+                at: MachineTime::from_ticks(3),
+            })
+            .with_causal_limit(OwnedBoundary {
+                identity: causal,
+                at: MachineTime::from_ticks(3),
+            });
+
+        let decision = bridge
+            .grant_next_tstate_with_constraints(constraints)
+            .unwrap();
+        let plan = match decision {
+            GrantDecision::StoppedAtEndpoint { plan, .. } => plan,
+            other => panic!("expected endpoint stop, got {other:?}"),
+        };
+        let sources = plan.limiting_sources();
+        assert!(sources.contains(LimitSource::AutonomousDeadline));
+        assert!(sources.contains(LimitSource::ExternalBoundary));
+        assert!(sources.contains(LimitSource::CausalLimit));
+        assert_eq!(plan.limiting_deadline(), Some(deadline));
+        assert_eq!(plan.limiting_external_boundary(), Some(external));
+        assert_eq!(plan.limiting_causal_boundary(), Some(causal));
+        assert_eq!(bridge.clock().total_cycles(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn external_boundary_before_edge_stops_without_consuming_cpu_cycle() {
+        let mut bridge = bridge(1, 3);
+        bridge.begin_instruction().unwrap();
+        let boundary = OwnedBoundary {
+            identity: TemporalIdentity {
+                owner: 22,
+                id: 23,
+                generation: 1,
+            },
+            at: MachineTime::from_ticks(2),
+        };
+        let decision = bridge
+            .grant_next_tstate_with_constraints(
+                AdvanceConstraints::new(MachineTime::from_ticks(3))
+                    .with_external_boundary(boundary),
+            )
+            .unwrap();
+        assert!(matches!(
+            decision,
+            GrantDecision::StoppedAtBoundary { at, .. }
+                if at == MachineTime::from_ticks(2)
+        ));
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(2));
+        assert_eq!(bridge.clock().total_cycles(), 0);
+        assert!(matches!(
+            bridge.cpu().next_action().unwrap(),
+            Z80Action::M1(pins) if pins.phase == M1Phase::T1
+        ));
+
+        let released = bridge
+            .grant_next_tstate_with_constraints(AdvanceConstraints::new(MachineTime::from_ticks(3)))
+            .unwrap();
+        assert!(matches!(
+            released,
+            GrantDecision::Granted(grant) if grant.at() == MachineTime::from_ticks(3)
+        ));
+        assert_eq!(bridge.clock().total_cycles(), 1);
     }
 
     #[test]
