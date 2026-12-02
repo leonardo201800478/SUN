@@ -329,6 +329,41 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_restore_renewal_batch_cannot_be_interleaved_with_dispatch(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
+        )
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root-a", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root-a", generation=1
+        )
+        captured = snapshot_dispatch_cycle(begun.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        renew = restored.cycle.dispatch_log[-1]
+        marker_and_prefix = restored.cycle.dispatch_log[:-1]
+        forged = replace(
+            restored.cycle,
+            next_token_id=3,
+            active_tokens=restored.cycle.active_tokens + (
+                DispatchToken(2, 1, "root-b", 1, Fraction(10), 0),
+            ),
+            event_states=(
+                ("root-a", 1, DispatchEventStatus.DISPATCHING),
+                ("root-b", 1, DispatchEventStatus.DISPATCHING),
+            ),
+            dispatch_log=marker_and_prefix + (
+                ("claim", "root-b", 1, "", -1, 0, 1),
+                ("begin", "root-b", 1, "", -1, 2, 1),
+                renew,
+            ),
+        )
+        rejected = snapshot_dispatch_cycle(forged)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("restore receipt must renew all active tokens", rejected.detail)
+        self.assertIsNone(rejected.snapshot)
+
     def test_restore_must_renew_every_active_token(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
