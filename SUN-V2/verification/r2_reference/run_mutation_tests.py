@@ -128,16 +128,16 @@ def main() -> int:
             "name": "A_replay_accepts_multiple_applicable_parent_child_relations",
             "source_relative": "dispatch_cycle_reference.py",
             "old": (
-                'if len(applicable_relations) != 1:\\n'
-                '            return (\\n'
-                '                DeadlineCode.INDETERMINATE,\\n'
+                'if len(applicable_relations) != 1:\n'
+                '            return (\n'
+                '                DeadlineCode.INDETERMINATE,\n'
                 '                "ancestry receipt requires exactly one applicable '
                 'profile-owned parent/child declaration",'
             ),
             "new": (
-                'if len(applicable_relations) == 0:\\n'
-                '            return (\\n'
-                '                DeadlineCode.INDETERMINATE,\\n'
+                'if len(applicable_relations) == 0:\n'
+                '            return (\n'
+                '                DeadlineCode.INDETERMINATE,\n'
                 '                "ancestry receipt requires exactly one applicable '
                 'profile-owned parent/child declaration",'
             ),
