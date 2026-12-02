@@ -162,7 +162,7 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 
 ## 6. BLOCKER 3 — proveniência causal de microsteps (revisão adversarial)
 
-**Estado:** ABERTO — impede aceitação da emenda até resolução documental e R2 discriminante.
+**Estado atualizado:** RESOLUÇÃO CANDIDATA IMPLEMENTADA em R1/R2-B; revisão adversarial independente e aceitação formal ainda pendentes. O finding histórico abaixo permanece como registro da falha original.
 
 A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b5cd7bebfabb8ba9b` identificou uma lacuna entre R1 §16.6(2) e o modelo de deadline:
 
@@ -207,4 +207,55 @@ A inspeção do HEAD `79e65a9342fef739cf0a79972942ea451d02ce3a` e do baseline R2
 
 A execução CI `#46786998843` terminou SUCCESS no SHA `79e65a9342fef739cf0a79972942ea451d02ce3a`: 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN; R3 permaneceu SKIPPED. Esse resultado é válido para o conjunto de testes executado, mas não fecha o BLOCKER 3 refinado, porque T14 não valida proveniência pai→filho persistida nem integração com o lifecycle de deadlines/watermark.
 
-O BLOCKER 3 permanece ABERTO. Não alterar a baseline R1 v0.3.18, não promover R1 v0.3.19/R2-B, não iniciar produção CHRONOS e não tratar R3 SKIPPED como PASS.
+O finding não está fechado normativamente: a resolução candidata foi implementada e validada, mas ainda requer revisão adversarial independente. Não alterar a baseline R1 v0.3.18, não promover R1 v0.3.19/R2-B, não iniciar produção CHRONOS e não tratar R3 SKIPPED como PASS.
+
+
+## 8. Resolução candidata implementada — proveniência pai→filho e corte de dispatch
+
+**Estado:** IMPLEMENTADO E VALIDADO NO CANDIDATO R2-B; aceitação formal pendente.
+
+### 8.1 Modelo
+
+Foi criado `verification/r2_reference/dispatch_cycle_reference.py` como modelo de referência de verificação, sem dependência de produção CHRONOS.
+
+- `DeadlineBook` continua sendo o ledger de publicação e mantém os deadlines em `SCHEDULED` enquanto W permanece aberto.
+- `DispatchCycle.event_states` é um ledger lógico separado para `PENDING → CLAIMED → DISPATCHING → COMPLETED`; não força o estado `CLAIMED` do DeadlineBook antes do fechamento de W, pois o invariante atual do livro exige W fechado para deadlines claimados.
+- As raízes do corte são enumeradas explicitamente em `root_events`. Cada filho possui `parent_identity` e `parent_generation` persistidos em `parent_links`.
+- `begin_dispatch` cria um token vinculado à geração do corte, identidade/generation do pai, instante comum e microstep do pai. `emit_child` exige o token ativo, publica no mesmo instante e fixa o nível do filho em pai+1. `finish_dispatch` consome o token e conclui o pai; emissão posterior com o token antigo é rejeitada.
+- O fechamento de W é bloqueado enquanto houver token ativo ou obrigação não terminal. A reconciliação final do DeadlineBook é atômica e não usa a ordenação numérica do microstep como critério causal.
+- Snapshot/restore preserva livro, raízes, ledger de estados, ancestry, tokens e corte. Restore incrementa a geração e reemite os contextos ainda ativos; tokens externos da geração anterior tornam-se obsoletos.
+
+### 8.2 Restrição do caminho legado
+
+O caminho genérico `deadline_reference.py` foi endurecido para não confundir nível numérico com proveniência:
+
+- `_causal_order_error` exige relação profile-owned comparável para pares não comutativos sem ancestry explícita no DeadlineBook, mesmo quando os níveis de microstep diferem.
+- `_order_deadline_group` não cria arestas de precedência a partir de `microstep < other.microstep`; usa somente a relação profile-owned validada. Identidade é apenas desempate determinístico para efeitos comutativos.
+- `schedule_microstep` não pode fabricar filho não comutativo a partir de `current_microstep`: retorna `IndeterminateCausalOrder` quando não comutativo. O caminho continua disponível para eventos comutativos; níveis numéricos diferentes não alegam causalidade.
+- A emissão não comutativa pai→filho ocorre pelo novo ciclo de dispatch, que registra ancestry antes de permitir a ordenação.
+
+### 8.3 Cobertura discriminante
+
+`test_dispatch_cycle.py::R2T14DispatchProvenanceTests` cobre ciclo completo claim → dispatch ativo → emissão de filho → conclusão do pai → processamento do filho → fechamento de W, além de:
+- pai ausente/geração obsoleta e token forjado, reutilizado ou fora do dispatch;
+- raízes não relacionadas e não comutativas em microsteps diferentes ou iguais;
+- efeitos comutativos independentes;
+- ordenação por relação profile-owned sem ancestry;
+- snapshot/restore antes e depois da emissão, preservação de ancestry e invalidação de tokens antigos;
+- bloqueio do watermark com dispatch ativo ou filho pendente;
+- rejeição sem mutação.
+
+Os testes de `test_deadlines.py` também verificam que o caminho genérico rejeita microsteps numéricos não relacionados, aceita relações profile-owned e preserva a permutação de inserção para eventos comutativos.
+
+### 8.4 Validação exata
+
+CI [#46791226446](https://github.com/leonardo201800478/SUN/actions/runs/46791226446) — **SUCCESS** no HEAD `13c5a122173fe4dc68e198ed95d5eba1ed1799e0`:
+- CHRONOS R2: **296/296 PASS**, zero falhas e erros;
+- mutation checks: **PASS** (ambos os mutantes deliberados foram KILLED);
+- worktree: **CLEAN**;
+- Rust workspace Windows, PowerShell, isolamento V1, workflow validation, documentação e quality/unit regression: **PASS**;
+- R3: **SKIPPED**, não PASS.
+
+### 8.5 Limites de aceitação
+
+Este resultado fecha a lacuna no modelo candidato R2-B, não aprova automaticamente R1 v0.3.19 nem reabre R3. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(16–22), a separação dos ledgers, o fechamento atômico e os testes antes de qualquer aceitação formal. Até lá, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
