@@ -328,6 +328,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     active: dict[int, tuple[EventKey, int, int]] = {}
     used_token_ids: set[int] = set()
     replayed_book = cycle.initial_book
+    replay_generation = 0
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
         key = (identity, generation)
@@ -349,7 +350,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             if (
                 token_id <= 0 or token_id >= cycle.next_token_id
                 or token_id in used_token_ids
-                or token_generation > cycle.cycle_generation
+                or token_generation != replay_generation
                 or current is not DispatchEventStatus.CLAIMED
             ):
                 return "begin receipt does not follow a unique logical claim"
@@ -399,10 +400,14 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             if (
                 token_id <= 0 or context is None
                 or context[0] != key
-                or token_generation != cycle.cycle_generation
+                or token_generation not in (
+                    replay_generation, replay_generation + 1,
+                )
                 or token_generation <= context[2]
             ):
                 return "token renewal does not follow an active pre-restore context"
+            if token_generation == replay_generation + 1:
+                replay_generation = token_generation
             active[token_id] = (context[0], context[1], token_generation)
         elif action == "finish":
             context = active.get(token_id)
@@ -461,6 +466,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "active dispatch token does not match its replayed parent context"
     if any(token_id >= cycle.next_token_id for token_id in active):
         return "next token identity does not exceed every active token"
+    if replay_generation != cycle.cycle_generation:
+        return "dispatch cycle generation does not match replayed restore history"
     if state is not None:
         if cycle.book.watermark_common == cycle.initial_book.watermark_common:
             expected_book = replayed_book
@@ -915,7 +922,7 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
         return DispatchEvaluation(snapshot.cycle, DeadlineCode.INVALID_INPUT, invalid)
-    generation = snapshot.cycle.cycle_generation + 1
+    generation = snapshot.cycle.cycle_generation + (1 if snapshot.cycle.active_tokens else 0)
     tokens = tuple(replace(item, cycle_generation=generation)
                    for item in snapshot.cycle.active_tokens)
     renewals = tuple(
