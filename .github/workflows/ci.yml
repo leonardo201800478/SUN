@@ -1,6 +1,6 @@
 name: SUN V2 CI
 
-# Linux runners are limited to path classification, documentation hygiene, workflow lint and status aggregation.
+# Linux runners are limited to path classification, patch hygiene, workflow lint and status aggregation.
 # All executable Rust/Python tests and benchmarks run on Windows x64.
 
 on:
@@ -512,7 +512,7 @@ jobs:
       - windows-rust-workspace
       - windows-tooling
       - legacy-isolation
-      - docs-format
+      - patch-hygiene
       - workflow-lint
       - windows-r2-reference
       - windows-r3-prototype-tests
@@ -526,8 +526,8 @@ jobs:
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
           LEGACY: ${{ needs.legacy-isolation.result }}
-          DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
-          DOCS: ${{ needs.docs-format.result }}
+          PATCH_HYGIENE_EXPECTED: ${{ github.event_name == 'pull_request' || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true') }}
+          PATCH_HYGIENE: ${{ needs.patch-hygiene.result }}
           LINT_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.ci == 'true' }}
           LINT: ${{ needs.workflow-lint.result }}
           R2_EXPECTED: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_r2_reference) || (github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true') }}
@@ -550,7 +550,7 @@ jobs:
               echo "SKIPPED (not applicable; not counted as PASS): $name"
             fi
           }
-          check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
+          check_conditional "Git patch hygiene" "$PATCH_HYGIENE_EXPECTED" "$PATCH_HYGIENE"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
