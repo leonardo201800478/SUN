@@ -790,19 +790,19 @@ Limites da revisão:
 - A semântica WAIT deriva do Zilog Z80 User Manual UM008011-0816, R0 §2. WAIT externo de cartridge continua UNKNOWN conforme R0 §5.
 - A regra LateInput é uma decisão normativa do contrato de replay/watermark, não uma afirmação física de hardware.
 
-## 20. Próximos passos
+## 20. Estado da emenda v0.3.19 e próximos passos
 
-A v0.3.10 incorporou a fronteira de commit de INT acknowledge por perfil; a v0.3.11 alinhou R2-T10 à classe `UnsupportedSnapshot`. A v0.3.12 separou retry idêntico de aplicação duplicada de marco; a v0.3.13 fixou a resposta idempotente na regra geral, mas deixou §16.7(2)/(8) com alternativa de erro de duplicidade/definição local. A v0.3.14 alinhou os retries de transação e marco. A v0.3.15 esclarece a terminalidade de Falha: só recuperação explícita do proprietário reabre a transação; Cancelada permanece terminal e retry não recupera Falha. A v0.3.16 incorpora os quatro achados da auditoria: escopo de snapshot suportado, H_d inclusivo com obrigação explícita, cálculo integral de A(E) e arbitragem de cancelamento anterior ao fechamento de W. A v0.3.17 define `StoppedAt(T)` no endpoint com obrigação pendente. A v0.3.18 esclarece que esse resultado confirma a chegada à coordenada T, mas não a conclusão semântica do avanço nem a resolução da obrigação; `Reached(T)` é a única classe que confirma ambos. A emenda candidata v0.3.19 acrescenta participantes por classe de entrada, admissão estrita de `deadline_replace` e comparabilidade profile-owned de fase. Esta atualização documental não constitui aprovação formal de R1.
+A baseline normativa permanece R1 v0.3.18, aprovada em 2026-11-24 e registrada na §21. A emenda v0.3.19 nesta branch é **proposta não aprovada**; não reescreve retroativamente o registro de aprovação. Ela acrescenta participantes por classe de entrada, admissão estrita de `deadline_replace`, relações de fase profile-owned e precedência explícita do corte W fechado para publicação.
 
-1. Revisar adversarialmente a v0.3.18 no SHA exato, conferindo §§3.2, 7.4, 7.6, 11, 12.1, 13, 14, 16.1–16.7, 16.12, 16.15 e matrizes C01–C16/R2.
-2. Confirmar que H_d, parada no endpoint T=H_d, conjunto completo de participantes/conversões de A(E), cancelamento admitido C<D e corte W possuem semântica explícita, sem igualdade ou fechamento implícitos.
-3. Verificar que snapshots suportados preservam exactly-once e que a janela UNKNOWN de INT acknowledge retorna UnsupportedSnapshot sem artefato/mutação; UNKNOWN limita somente o perfil/operação/intervalo afetado.
-4. Verificar retries idênticos, recuperação explícita de Falha, terminalidade de Cancelada e InvariantViolation para aplicação efetiva duplicada.
-5. Atualizar a issue #1270 com o SHA candidato, revisão, checks e estado de cada critério; manter R1 não aprovado enquanto houver blocker.
-6. Aprovar R1 formalmente somente após todos os critérios da seção 14 serem atendidos na versão exata e a revisão independente não encontrar blockers.
-7. Iniciar R2 apenas após aprovação formal de R1; R2 deve ser independente deste contrato e do algoritmo candidato.
-8. R3 só começa após R1 e R2 aprovados. Nenhum crate de produção antes de R5.
+O protótipo independente R2-B foi validado no HEAD `3d936c104d34ec919edde92c4e7082bbd1740cc8`, CI [#46779801022](https://github.com/leonardo201800478/SUN/actions/runs/46779801022): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Rust workspace, PowerShell, isolamento V1, classificação de impacto, higiene documental, workflow validation e quality/unit-regression PASS. R3 foi SKIPPED e não integra essa validação. Esse resultado valida o protótipo candidato no SHA citado; não aprova R1, não substitui o R2 mergeado e não autoriza código de produção.
 
+Próximos passos:
+1. Fazer revisão adversarial independente da emenda v0.3.19 no SHA exato, cobrindo §§3.4, 16.1, 16.5, 16.6, C06/C07 e rastreabilidade R2.
+2. Confirmar a precedência D<=W antes de participantes específicos, fase e microstep; para W ausente ou D>W, exigir o conjunto completo e conversões de `deadline_publish`.
+3. Confirmar que cancelamento e substituição usam conjuntos próprios, completos e profile-owned; C<=A(E) é LateInput; C=D só é resolvido por relação estrita comparável; substituição mantém D_new>C e transição atômica.
+4. Confirmar que evidências de fase estão vinculadas a perfil/revisão, relação, escopo e source domain declarado, e que a mesma semântica de validação/comparação é aplicada pelos caminhos relevantes.
+5. Registrar o parecer e os resultados no issue #1409 e atualizar o issue #1270 somente após decisão explícita do responsável sobre a emenda. Até lá, manter v0.3.18 e o R2 mergeado como únicas baselines normativas.
+6. Não promover a PR #1421, não fechar o issue #1409 e não iniciar implementação de produção CHRONOS/V2 sem a aceitação formal aplicável e os gates exigidos pelo projeto.
 
 ## 21. Registro formal de aprovação R1
 
