@@ -6,7 +6,7 @@
 **Referências históricas consultadas:** texto R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; merge histórico do oracle R2 pela PR #1283, SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes; esses SHAs identificam artefatos/textos históricos, não gates aprovados nesta sequência.
 **Contexto candidato separado:** R1 v0.3.19 / R2-B na PR #1408 continua pendente de revisão formal. Este documento não depende de sua aprovação e não altera sua semântica.
 
- > Este artefato organiza obrigações descritas no texto de referência R1 v0.3.18 e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
+> Este artefato organiza obrigações descritas no texto de referência R1 v0.3.18 e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
 
 ## 1. Objetivo e pergunta de projeto
 
@@ -197,7 +197,7 @@ Um grant para avançar o domínio `d` até um alvo comum `T` exige:
 - relatório `P_d` válido e atual;
 - relatório `H_d` válido na geração atual;
 - conversão exata de `P_d`, `H_d` e `T`;
-- `T` não anterior aos limites normativos de admissão/progresso;
+- `T` não anterior aos limites de admissão/progresso descritos no texto de referência;
 - `T ≤ H_d` convertido;
 - ausência de obrigação/dependência anterior ou no endpoint que exija parada;
 - validade do perfil e da revisão de conversão;
