@@ -367,6 +367,14 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.cycle, cycle)
         self.assertIsNone(rejected.cycle.authorization_state)
 
+    def test_first_claim_rejects_non_reference_state_without_dereference(self):
+        cycle, _state = published_roots()
+        rejected = claim_dispatch_event(
+            cycle, object(), identity="root", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, cycle)
+
     def test_authorization_state_watermark_is_bound_to_initial_publication(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
