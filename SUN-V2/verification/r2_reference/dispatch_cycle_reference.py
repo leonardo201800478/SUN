@@ -21,8 +21,38 @@ from deadline_reference import (
 EventKey = tuple[str, int]
 ParentLink = tuple[str, int, str, int]
 EventStateRecord = tuple[str, int, "DispatchEventStatus"]
-# action, identity, generation, parent identity, parent generation, token id, token generation
-DispatchLogEntry = tuple[str, str, int, str, int, int, int, str, str, str]
+# action, identity, generation, parent identity, parent generation, token id, token generation,
+# relation id, profile, revision and canonical scope/owner descriptor
+DispatchRelationShape = tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]
+DispatchLogEntry = tuple[
+    str, str, int, str, int, int, int, str, str, str, DispatchRelationShape | None
+]
+
+
+def _is_dispatch_relation_shape(value: object) -> bool:
+    """Validate a canonical scope/owner descriptor captured by an emission receipt."""
+    return (
+        isinstance(value, tuple)
+        and len(value) == 3
+        and all(
+            isinstance(group, tuple)
+            and bool(group)
+            and all(isinstance(item, str) and item.strip() for item in group)
+            and group == tuple(sorted(set(group)))
+            for group in value
+        )
+    )
+
+
+def _dispatch_relation_shape(
+    relation: DispatchParentChildRelation,
+) -> DispatchRelationShape:
+    """Return a stable, lossless binding for the relation's scopes and owner sets."""
+    return (
+        tuple(sorted(relation.scopes)),
+        tuple(sorted(relation.parent_owners)),
+        tuple(sorted(relation.child_owners)),
+    )
 
 
 class DispatchEventStatus(str, Enum):
@@ -322,7 +352,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "dispatch authorization watermark differs from the initial publication watermark"
         effective_state = cycle.authorization_state
     elif any(
-        isinstance(entry, tuple) and len(entry) == 10 and entry[0] == "claim"
+        isinstance(entry, tuple) and len(entry) == 11 and entry[0] == "claim"
         for entry in cycle.dispatch_log
     ):
         return "dispatch cycle with claims is missing its authorization state"
@@ -372,7 +402,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     emitted_parents: dict[EventKey, EventKey] = {}
     for entry in cycle.dispatch_log:
         if (
-            not isinstance(entry, tuple) or len(entry) != 10
+            not isinstance(entry, tuple) or len(entry) != 11
             or not isinstance(entry[0], str)
             or not isinstance(entry[1], str)
             or (not entry[1].strip() and entry[0] != "restore")
@@ -384,15 +414,16 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or not isinstance(entry[7], str)
             or not isinstance(entry[8], str)
             or not isinstance(entry[9], str)
+            or (entry[10] is not None and not _is_dispatch_relation_shape(entry[10]))
         ):
             return "dispatch transition receipt is malformed"
-        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision = entry
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision, relation_shape = entry
         if action == "restore":
             if (
                 identity != "" or generation != 0 or parent_id != ""
                 or parent_generation != -1 or token_id != 0
                 or token_generation <= 0 or relation_id != ""
-                or relation_profile != "" or relation_revision != ""
+                or relation_profile != "" or relation_revision != "" or relation_shape is not None
             ):
                 return "dispatch restore receipt is malformed"
             continue
@@ -402,11 +433,12 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         history_keys.add(key)
         if action in ("claim", "begin", "finish", "renew"):
             if (parent_id != "" or parent_generation != -1 or relation_id != ""
-                or relation_profile != "" or relation_revision != ""):
+                or relation_profile != "" or relation_revision != "" or relation_shape is not None):
                 return "non-emission transition contains parent provenance"
         elif action == "emit":
             parent_key = (parent_id, parent_generation)
-            if not relation_id.strip() or not relation_profile.strip() or not relation_revision.strip():
+            if (not relation_id.strip() or not relation_profile.strip()
+                or not relation_revision.strip() or relation_shape is None):
                 return "IndeterminateCausalOrder: child emission receipt is missing its profile/revision binding"
             if (
                 not parent_id.strip() or parent_generation < 0
@@ -520,7 +552,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     replay_generation = 0
     pending_renewals: set[int] = set()
     for entry in cycle.dispatch_log:
-        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision = entry
+        action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision, relation_shape = entry
         if action == "restore":
             if pending_renewals:
                 return "restore receipt interleaves with an unfinished token-renewal batch"
@@ -831,6 +863,11 @@ def _parent_child_protocol_error(
                 DeadlineCode.INDETERMINATE,
                 "ancestry receipt profile/revision differs from its recorded emission binding",
             )
+        if _dispatch_relation_shape(relation) != emission[10]:
+            return (
+                DeadlineCode.INDETERMINATE,
+                "ancestry receipt relation descriptor differs from its recorded scope/owner binding",
+            )
         current = parent_key
     return None
 
@@ -995,7 +1032,7 @@ def claim_dispatch_event(
         updated,
         authorization_state=state,
         dispatch_log=updated.dispatch_log + ((
-            "claim", identity, generation, "", -1, 0, cycle.cycle_generation, "", "", "",
+            "claim", identity, generation, "", -1, 0, cycle.cycle_generation, "", "", "", None,
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
@@ -1042,7 +1079,7 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
         active_tokens=updated.active_tokens + (token,),
         dispatch_log=updated.dispatch_log + ((
             "begin", identity, generation, "", -1,
-            token.token_id, token.cycle_generation, "", "", "",
+            token.token_id, token.cycle_generation, "", "", "", None,
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED, "dispatch context opened", token=token)
@@ -1161,6 +1198,7 @@ def emit_child(
             "emit", identity, generation, token.parent_identity,
             token.parent_generation, token.token_id, token.cycle_generation,
             relation.relation_id, relation.profile, relation.profile_revision,
+            _dispatch_relation_shape(relation),
         ),),
     )
     return DispatchEvaluation(next_cycle, DeadlineCode.ACCEPTED,
@@ -1186,7 +1224,7 @@ def finish_dispatch(cycle: DispatchCycle, token: DispatchToken) -> DispatchEvalu
         active_tokens=tuple(item for item in updated.active_tokens if item != token),
         dispatch_log=updated.dispatch_log + ((
             "finish", token.parent_identity, token.parent_generation, "", -1,
-            token.token_id, token.cycle_generation, "", "", "",
+            token.token_id, token.cycle_generation, "", "", "", None,
         ),),
     )
     return DispatchEvaluation(updated, DeadlineCode.ACCEPTED,
@@ -1308,12 +1346,12 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     renewals = tuple(
         (
             "renew", token.parent_identity, token.parent_generation, "", -1,
-            token.token_id, generation, "", "", "",
+            token.token_id, generation, "", "", "", None,
         )
         for token in snapshot.cycle.active_tokens
     )
     restore_receipt: DispatchLogEntry = (
-        "restore", "", 0, "", -1, 0, generation, "", "", "",
+        "restore", "", 0, "", -1, 0, generation, "", "", "", None,
     )
     restored = replace(
         snapshot.cycle, cycle_generation=generation, active_tokens=tokens,

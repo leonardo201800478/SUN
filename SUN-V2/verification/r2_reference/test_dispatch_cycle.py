@@ -371,7 +371,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         finished = finish_dispatch(child.cycle, begun.token)
         forged_log = tuple(
-            (*entry[:7], "forged-relation", entry[8], entry[9]) if entry[0] == "emit" else entry
+            (*entry[:7], "forged-relation", entry[8], entry[9], entry[10]) if entry[0] == "emit" else entry
             for entry in finished.cycle.dispatch_log
         )
         forged = replace(finished.cycle, dispatch_log=forged_log)
@@ -518,7 +518,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             if entry[0] == "begin" and entry[1] == "root-b"
         )
         begin_receipt = forged_log[begin_index]
-        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9])
+        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9], begin_receipt[10])
         forged_token = replace(second_begin.token, token_id=1)
         forged = replace(
             second_begin.cycle,
@@ -555,7 +555,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged_token = replace(begun.token, token_id=7)
         forged_log = list(begun.cycle.dispatch_log)
         begin_receipt = forged_log[1]
-        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9])
+        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6], begin_receipt[7], begin_receipt[8], begin_receipt[9], begin_receipt[10])
         forged = replace(
             begun.cycle,
             next_token_id=8,
@@ -662,7 +662,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             cycle,
             event_states=(("root", 1, DispatchEventStatus.CLAIMED),),
             dispatch_log=(
-                ("claim", "root", 1, "", -1, 0, 0, "", "", ""),
+                ("claim", "root", 1, "", -1, 0, 0, "", "", "", None),
             ),
         )
         rejected = begin_dispatch(
@@ -679,7 +679,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged = replace(
             claimed.cycle,
             dispatch_log=((
-                "claim", "root", 1, "", -1, 0, 99, "", "", "",
+                "claim", "root", 1, "", -1, 0, 99, "", "", "", None,
             ),),
         )
         rejected = begin_dispatch(
@@ -706,8 +706,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ),
             ),
             dispatch_log=(
-                ("claim", "root-a", 1, "", -1, 0, 0, "", "", ""),
-                ("begin", "root-a", 1, "", -1, 1, 0, "", "", ""),
+                ("claim", "root-a", 1, "", -1, 0, 0, "", "", "", None),
+                ("begin", "root-a", 1, "", -1, 1, 0, "", "", "", None),
             ),
             authorization_state=state,
         )
@@ -747,8 +747,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ("root-b", 1, DispatchEventStatus.DISPATCHING),
             ),
             dispatch_log=marker_and_prefix + (
-                ("claim", "root-b", 1, "", -1, 0, 1, "", "", ""),
-                ("begin", "root-b", 1, "", -1, 2, 1, "", "", ""),
+                ("claim", "root-b", 1, "", -1, 0, 1, "", "", "", None),
+                ("begin", "root-b", 1, "", -1, 2, 1, "", "", "", None),
                 renew,
             ),
         )
@@ -870,7 +870,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         finished = finish_dispatch(child.cycle, begun.token)
         forged_log = tuple(
-            (*entry[:7], "", entry[8], entry[9]) if entry[0] == "emit" else entry
+            (*entry[:7], "", entry[8], entry[9], entry[10]) if entry[0] == "emit" else entry
             for entry in finished.cycle.dispatch_log
         )
         forged = replace(finished.cycle, dispatch_log=forged_log)
@@ -945,7 +945,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
 
-    def test_parent_owner_mismatch_cannot_authenticate_child_receipt(self):
+    def test_replay_authenticates_parent_owner_and_relation_descriptor(self):
         state = make_state(
             profile="SMS-NTSC-ABSTRACT",
             domains=[
@@ -999,23 +999,43 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, begun.token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
-        wrong_parent_owner = DispatchParentChildRelation(
-            relation_id="other-parent-cpu-child",
-            profile=state.profile,
-            profile_revision=state.profile_revision,
-            scopes=frozenset({"deadline_watermark_group"}),
-            parent_owners=frozenset({"cpu"}),
-            child_owners=frozenset({"cpu"}),
+        def change_root_owner(book):
+            return replace(
+                book,
+                deadlines=tuple(
+                    replace(item, owner="cpu")
+                    if item.identity == "root" and item.generation == 1
+                    else item
+                    for item in book.deadlines
+                ),
+            )
+
+        forged_parent_owner = replace(
+            finished.cycle,
+            initial_book=change_root_owner(finished.cycle.initial_book),
+            book=change_root_owner(finished.cycle.book),
         )
-        changed_state = replace(
-            state, dispatch_parent_child_relations=(wrong_parent_owner,)
-        )
-        forged = replace(finished.cycle, authorization_state=changed_state)
-        rejected = snapshot_dispatch_cycle(forged)
+        rejected = snapshot_dispatch_cycle(forged_parent_owner)
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertIn("exactly one applicable", rejected.detail)
         self.assertIsNone(rejected.snapshot)
-        self.assertEqual(rejected.cycle, forged)
+        self.assertEqual(rejected.cycle, forged_parent_owner)
+
+        broadened_relation = replace(
+            state.dispatch_parent_child_relations[0],
+            parent_owners=frozenset({"other", "cpu"}),
+        )
+        broadened_state = replace(
+            state, dispatch_parent_child_relations=(broadened_relation,)
+        )
+        forged_descriptor = replace(
+            finished.cycle, authorization_state=broadened_state
+        )
+        descriptor_drift = snapshot_dispatch_cycle(forged_descriptor)
+        self.assertEqual(descriptor_drift.code, DeadlineCode.INDETERMINATE)
+        self.assertIn("recorded scope/owner binding", descriptor_drift.detail)
+        self.assertIsNone(descriptor_drift.snapshot)
+        self.assertEqual(descriptor_drift.cycle, forged_descriptor)
 
     def test_profile_scope_mismatch_is_indeterminate(self):
         cycle, state = published_roots()
@@ -1075,7 +1095,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(accepted.code, DeadlineCode.ACCEPTED)
 
         forged_log = tuple(
-            (*entry[:7], "", entry[8], entry[9]) if entry[0] == "emit" and entry[1] == "child" else entry
+            (*entry[:7], "", entry[8], entry[9], entry[10]) if entry[0] == "emit" and entry[1] == "child" else entry
             for entry in child_finish.cycle.dispatch_log
         )
         forged = replace(child_finish.cycle, dispatch_log=forged_log)
@@ -1092,7 +1112,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             generation=1, effect_id="effect:child:1", commutative=True,
         )
         forged_log = tuple(
-            (*entry[:7], "forged-relation", entry[8], entry[9]) if entry[0] == "emit" else entry
+            (*entry[:7], "forged-relation", entry[8], entry[9], entry[10]) if entry[0] == "emit" else entry
             for entry in child.cycle.dispatch_log
         )
         forged = replace(child.cycle, dispatch_log=forged_log)
@@ -1191,13 +1211,13 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ("root-b", 1, DispatchEventStatus.COMPLETED),
             ),
             dispatch_log=(
-                ("claim", "root-a", 1, "", -1, 0, 0, "", "", ""),
-                ("begin", "root-a", 1, "", -1, 1, 0, "", "", ""),
-                ("emit", "root-b", 1, "root-a", 1, 1, 0, "cpu-parent-child", "SMS-NTSC-ABSTRACT", "candidate-r1-0.3.19"),
-                ("finish", "root-a", 1, "", -1, 1, 0, "", "", ""),
-                ("claim", "root-b", 1, "", -1, 0, 0, "", "", ""),
-                ("begin", "root-b", 1, "", -1, 2, 0, "", "", ""),
-                ("finish", "root-b", 1, "", -1, 2, 0, "", "", ""),
+                ("claim", "root-a", 1, "", -1, 0, 0, "", "", "", None),
+                ("begin", "root-a", 1, "", -1, 1, 0, "", "", "", None),
+                ("emit", "root-b", 1, "root-a", 1, 1, 0, "cpu-parent-child", "SMS-NTSC-ABSTRACT", "candidate-r1-0.3.19", (("deadline_watermark_group",), ("cpu",), ("cpu",))),
+                ("finish", "root-a", 1, "", -1, 1, 0, "", "", "", None),
+                ("claim", "root-b", 1, "", -1, 0, 0, "", "", "", None),
+                ("begin", "root-b", 1, "", -1, 2, 0, "", "", "", None),
+                ("finish", "root-b", 1, "", -1, 2, 0, "", "", "", None),
             ),
         )
         result = finalize_dispatch_watermark(
@@ -1213,12 +1233,12 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
         )
         forged_log = (
-            ("claim", "root-a", 1, "", -1, 0, 0, "", "", ""),
-            ("begin", "root-a", 1, "", -1, 1, 0, "", "", ""),
-            ("finish", "root-a", 1, "", -1, 1, 0, "", "", ""),
-            ("claim", "root-b", 1, "", -1, 0, 0, "", "", ""),
-            ("begin", "root-b", 1, "", -1, 2, 0, "", "", ""),
-            ("finish", "root-b", 1, "", -1, 2, 0, "", "", ""),
+            ("claim", "root-a", 1, "", -1, 0, 0, "", "", "", None),
+            ("begin", "root-a", 1, "", -1, 1, 0, "", "", "", None),
+            ("finish", "root-a", 1, "", -1, 1, 0, "", "", "", None),
+            ("claim", "root-b", 1, "", -1, 0, 0, "", "", "", None),
+            ("begin", "root-b", 1, "", -1, 2, 0, "", "", "", None),
+            ("finish", "root-b", 1, "", -1, 2, 0, "", "", "", None),
         )
         forged = replace(
             cycle,

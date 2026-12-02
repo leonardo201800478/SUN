@@ -153,7 +153,17 @@ def main() -> int:
             "new": "and True",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_parent_owner_mismatch_cannot_authenticate_child_receipt"
+                "test_replay_authenticates_parent_owner_and_relation_descriptor"
+            ),
+        },
+        {
+            "name": "A_replay_ignores_recorded_relation_shape",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "if _dispatch_relation_shape(relation) != emission[10]:",
+            "new": "if False and _dispatch_relation_shape(relation) != emission[10]:",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_replay_authenticates_parent_owner_and_relation_descriptor"
             ),
         },
         {
