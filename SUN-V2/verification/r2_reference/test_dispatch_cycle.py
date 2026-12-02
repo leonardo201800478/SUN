@@ -932,11 +932,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             ),
             profile_revision="candidate-r1-0.3.19",
             dispatch_parent_child_relations=(DispatchParentChildRelation(
-                relation_id="other-parent-cpu-child",
+                relation_id="cpu-parent-cpu-child",
                 profile="SMS-NTSC-ABSTRACT",
                 profile_revision="candidate-r1-0.3.19",
                 scopes=frozenset({"deadline_watermark_group"}),
-                parent_owners=frozenset({"other"}),
+                parent_owners=frozenset({"cpu"}),
                 child_owners=frozenset({"cpu"}),
             ),),
         )
