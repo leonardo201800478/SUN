@@ -220,6 +220,7 @@ def _validate_state(state: ReferenceState) -> str | None:
             or any(not isinstance(scope, str) or not scope.strip() for scope in binding.scopes)
             or not isinstance(binding.source, str) or not binding.source.strip()
             or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
+            or binding.source_domain not in relation.source_domains
         ):
             return "phase evidence binding is unregistered or incompatible with its profile relation"
     # Validate the watermark before any incomplete-participant early return can
