@@ -1533,6 +1533,26 @@ class R2BMicrostepTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, book)
 
+    def test_commutative_microstep_insertion_permutation_is_invariant(self):
+        def close_in_order(order):
+            book = DeadlineBook()
+            for identity, level in order:
+                result = schedule_microstep(
+                    book, owner="cpu", identity=identity, generation=1,
+                    at_common=Fraction(10), effect_id=f"effect:{identity}",
+                    current_microstep=level - 1, commutative=True,
+                )
+                self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+                book = result.book
+            closed = close_watermark(book, Fraction(10))
+            self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+            return closed.claimed
+
+        forward = close_in_order((("a", 1), ("b", 2)))
+        reverse = close_in_order((("b", 2), ("a", 1)))
+        self.assertEqual(forward, (("a", 1), ("b", 1)))
+        self.assertEqual(reverse, forward)
+
     def test_close_watermark_rejects_unrelated_noncommutative_microstep_levels(self):
         state = machine()
         first = publish_deadline(
