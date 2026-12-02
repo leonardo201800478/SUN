@@ -935,14 +935,11 @@ def _causal_order_error(
         for right in group[index + 1:]:
             if left.commutative and right.commutative:
                 continue
-            # A scheduler-assigned microstep is a logical delta-cycle
-            # ordering for deadline claims at the same virtual instant. It is
-            # distinct from physical phase metadata and is not reused for C=D
-            # cancellation arbitration (which requires profile-owned evidence).
-            if left.microstep != right.microstep:
-                continue
+            # A DeadlineBook has no parent/dispatch provenance. A numeric
+            # microstep difference therefore cannot order this non-commutative
+            # pair; only a profile-owned relation can do so in this API.
             if not isinstance(state, ReferenceState):
-                return DeadlineCode.INDETERMINATE, "profile relation is required for simultaneous non-commutative events in one microstep"
+                return DeadlineCode.INDETERMINATE, "profile relation or validated dispatch ancestry is required for non-commutative events"
             _, code, detail = _compare_phase(
                 state,
                 left_relation_id=left.phase_relation_id,
@@ -975,30 +972,27 @@ def _order_deadline_group(
             for other in remaining:
                 if other is candidate or (other.commutative and candidate.commutative):
                     continue
-                if other.microstep != candidate.microstep:
-                    precedes = other.microstep < candidate.microstep
-                else:
-                    # Equal non-commutative microsteps were rejected by
-                    # _causal_order_error unless a profile relation orders them.
-                    # Commutative ties need no physical precedence.
-                    if other.commutative and candidate.commutative:
-                        continue
-                    if not isinstance(state, ReferenceState):
-                        continue
-                    precedes, _, _ = _compare_phase(
-                        state,
-                        left_relation_id=other.phase_relation_id,
-                        left_order=other.phase_order,
-                        left_evidence=other.phase_evidence,
-                        left_profile=other.phase_profile,
-                        left_profile_revision=other.phase_profile_revision,
-                        right_relation_id=candidate.phase_relation_id,
-                        right_order=candidate.phase_order,
-                        right_evidence=candidate.phase_evidence,
-                        right_profile=candidate.phase_profile,
-                        right_profile_revision=candidate.phase_profile_revision,
-                        scope="deadline_watermark_group",
-                    )
+                # Microstep values are not causal ancestry. Non-commutative
+                # pairs reach this sorter only after a profile-owned strict
+                # relation has been validated by _causal_order_error.
+                if other.commutative and candidate.commutative:
+                    continue
+                if not isinstance(state, ReferenceState):
+                    continue
+                precedes, _, _ = _compare_phase(
+                    state,
+                    left_relation_id=other.phase_relation_id,
+                    left_order=other.phase_order,
+                    left_evidence=other.phase_evidence,
+                    left_profile=other.phase_profile,
+                    left_profile_revision=other.phase_profile_revision,
+                    right_relation_id=candidate.phase_relation_id,
+                    right_order=candidate.phase_order,
+                    right_evidence=candidate.phase_evidence,
+                    right_profile=candidate.phase_profile,
+                    right_profile_revision=candidate.phase_profile_revision,
+                    scope="deadline_watermark_group",
+                )
                 if precedes is True:
                     has_predecessor = True
                     break
@@ -1360,11 +1354,19 @@ def schedule_microstep(
         expected_participants=[owner],
         watermark_common=book.watermark_common,
     )
-    return publish_deadline(
+    published = publish_deadline(
         book, state, owner=owner, identity=identity, generation=generation,
         at_common=at_common, effect_id=effect_id, microstep=True,
         microstep_level=current_microstep + 1, commutative=commutative,
     )
+    if published.code is not DeadlineCode.ACCEPTED:
+        return published
+    if not commutative:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "current_microstep alone does not prove parent provenance; use the dispatch-cycle model",
+        )
+    return published
 
 
 def active_deadlines(book: DeadlineBook) -> tuple[Deadline, ...]:
