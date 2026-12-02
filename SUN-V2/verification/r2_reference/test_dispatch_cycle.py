@@ -295,6 +295,93 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(missing.cycle, cycle)
         self.assertEqual(obsolete_claim.cycle, cycle)
 
+    def test_snapshot_restore_emission_finish_child_and_replay_as_one_history(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        emitted = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(emitted.code, DeadlineCode.ACCEPTED)
+        receipt = next(
+            entry for entry in emitted.cycle.dispatch_log if entry[0] == "emit"
+        )
+        self.assertEqual(receipt[7], "cpu-parent-child")
+
+        captured = snapshot_dispatch_cycle(emitted.cycle)
+        self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.cycle.cycle_generation, 1)
+
+        stale = emit_child(
+            restored.cycle, begun.token, state, owner="cpu",
+            identity="stale-child", generation=1,
+            effect_id="effect:stale-child:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, restored.cycle)
+
+        renewed = active_dispatch_token(
+            restored.cycle, identity="root", generation=1
+        )
+        self.assertIsNotNone(renewed)
+        self.assertEqual(renewed.cycle_generation, 1)
+        self.assertEqual(renewed.token_id, begun.token.token_id)
+
+        root_finished = finish_dispatch(restored.cycle, renewed)
+        self.assertEqual(root_finished.code, DeadlineCode.ACCEPTED)
+        child_claimed = claim_dispatch_event(
+            root_finished.cycle, state, identity="child", generation=1
+        )
+        self.assertEqual(child_claimed.code, DeadlineCode.ACCEPTED)
+        child_started = begin_dispatch(
+            child_claimed.cycle, identity="child", generation=1
+        )
+        self.assertEqual(child_started.code, DeadlineCode.ACCEPTED)
+        child_finished = finish_dispatch(
+            child_started.cycle, child_started.token
+        )
+        self.assertEqual(child_finished.code, DeadlineCode.ACCEPTED)
+
+        replayed_snapshot = snapshot_dispatch_cycle(child_finished.cycle)
+        self.assertEqual(replayed_snapshot.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(replayed_snapshot.snapshot.cycle, child_finished.cycle)
+        self.assertEqual(
+            sum(entry[0] == "emit" for entry in child_finished.cycle.dispatch_log),
+            1,
+        )
+        self.assertEqual(
+            sum(entry[0] == "restore" for entry in child_finished.cycle.dispatch_log),
+            1,
+        )
+        self.assertEqual(
+            sum(entry[0] == "renew" for entry in child_finished.cycle.dispatch_log),
+            1,
+        )
+
+    def test_replay_rejects_wrong_parent_child_relation_receipt_identity(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        forged_log = tuple(
+            (*entry[:7], "forged-relation") if entry[0] == "emit" else entry
+            for entry in finished.cycle.dispatch_log
+        )
+        forged = replace(finished.cycle, dispatch_log=forged_log)
+        rejected = claim_dispatch_event(
+            forged, state, identity="child", generation=1
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertIn("does not identify the unique applicable", rejected.detail)
+        self.assertEqual(rejected.cycle, forged)
+
     def test_child_emission_outside_dispatch_or_with_forged_token_is_rejected(self):
         cycle, state = published_roots()
         forged = DispatchToken(
