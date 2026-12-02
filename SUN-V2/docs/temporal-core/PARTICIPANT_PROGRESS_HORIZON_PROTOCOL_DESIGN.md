@@ -3,10 +3,10 @@
 **Projeto:** SUN V2
 **Gate:** estudo de arquitetura anterior a R3
 **Status:** PROPOSTA DE DESENHO — não normativa, não aprovada
-**Baseline consultada:** R1 v0.3.18 aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+**Referências históricas consultadas:** texto R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; merge histórico do oracle R2 pela PR #1283, SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes; esses SHAs identificam artefatos/textos históricos, não gates aprovados nesta sequência.
 **Contexto candidato separado:** R1 v0.3.19 / R2-B na PR #1408 continua pendente de revisão formal. Este documento não depende de sua aprovação e não altera sua semântica.
 
-> Este artefato organiza obrigações já presentes na baseline aprovada e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
+ > Este artefato organiza obrigações descritas no texto de referência R1 v0.3.18 e propõe uma decomposição verificável. Não escolhe tipos Rust, APIs públicas, unidade temporal, estrutura de agenda, algoritmo de W ou representação final de runtime. Não autoriza código de produção.
 
 ## 1. Objetivo e pergunta de projeto
 
@@ -20,11 +20,11 @@ Definir como o coordenador pode distinguir:
 
 O problema central não é calcular um novo valor numérico para `H_d`. É provar que o horizonte publicado ainda foi calculado sob o mesmo conjunto de entradas e dependências que o coordenador considera admitido.
 
-## 2. Base normativa e limites
+## 2. Texto de referência e limites
 
-### 2.1 FACT — conteúdo da baseline R1 v0.3.18
+### 2.1 FACT — conteúdo do texto de referência R1 v0.3.18
 
-A baseline define:
+O texto de referência define:
 
 - `P_d` como progresso local efetivo do domínio, conversível ao instante comum somente por regra válida do perfil;
 - `H_d` como limite seguro local, também convertido ao instante comum antes de comparações;
@@ -36,13 +36,13 @@ A baseline define:
 
 Referência: R1 §§3.2–3.3, 16.1–16.4, 16.11 e C01/C04/C13 na matriz §17.1.
 
-### 2.2 FACT — limites do R2 aprovado
+### 2.2 OBSERVATION — limites do oracle R2 histórico
 
-O modelo de referência aprovado é independente e exato, mas não constitui implementação de produção. A revisão candidata de admissão identifica que a operação `close_watermark` do modelo de deadlines não recebe estado completo de participantes, horizontes, transações e dependências; portanto, não prova por si só o protocolo global de `W`.
+O artefato histórico do modelo de referência R2 é independente e exato, mas não constitui implementação de produção. A revisão candidata de admissão identifica que a operação `close_watermark` do modelo de deadlines não recebe estado completo de participantes, horizontes, transações e dependências; portanto, não prova por si só o protocolo global de `W`.
 
 ### 2.3 UNKNOWN / decisão em aberto
 
-A baseline não escolhe:
+O texto de referência não escolhe:
 - representação de epochs/gerações;
 - se relatórios de progresso e horizonte são um único registro ou dois registros coordenados;
 - protocolo de transporte/concorrência dos relatórios;
@@ -126,7 +126,7 @@ Um relatório `H_d` só pode se tornar válido quando:
 1. o domínio e perfil forem conhecidos;
 2. `H_d` for convertido exatamente ao instante comum;
 3. `H_d ≥ P_d` após conversão;
-4. `H_d` não estiver atrás de `W` confirmado, conforme as condições normativas da baseline;
+4. `H_d` não estiver atrás de `W` confirmado, conforme as condições descritas no texto de referência;
 5. a geração informada coincidir com `g_d` atual;
 6. a revisão de progresso usada no cálculo não for anterior ao progresso atual do coordenador;
 7. as dependências/entradas que podem afetar o domínio estiverem declaradas e completas;
@@ -170,7 +170,7 @@ A admissão e a invalidação devem constituir uma única transição lógica ob
 1. validar perfil, identidade, classe e descriptor da entrada;
 2. resolver o conjunto completo de participantes da classe;
 3. validar todos os `P_d` relevantes e suas conversões exatas;
-4. calcular `A(E)` conforme a baseline normativa aplicável;
+4. calcular `A(E)` conforme o texto de referência aplicável;
 5. rejeitar `LateInput`, `Blocked` ou `IndeterminateCausalOrder` sem mutação quando a prova não for suficiente;
 6. se admitida, registrar identidade/ordem da entrada;
 7. resolver o conjunto completo de domínios cujos `H_d` pressupunham a ausência dessa entrada;
@@ -306,9 +306,9 @@ Antes de qualquer protótipo R3, este protocolo deve ser transformado em proprie
 4. testar concorrência por permutações explícitas de ordens lógicas, não por threads reais;
 5. provar que nenhum grant é consumido/commitado sob H obsoleto, não apenas que nenhum grant novo é emitido;
 6. modelar fechamento de W somente depois que as evidências de participante/dependência estiverem representadas;
-7. comparar o resultado com os contratos R1 aprovados e manter a emenda R1 v0.3.19 em trilha separada até sua aprovação.
+7. comparar o resultado com os requisitos descritos no texto de referência R1 e manter a emenda R1 v0.3.19 em trilha separada até sua aprovação.
 
-Não alterar o R2 aprovado retroativamente. Qualquer evolução deve ser versionada como candidato e submetida a revisão própria, com rastreabilidade entre contrato, propriedade e teste.
+Não alterar retroativamente o artefato histórico do oracle R2. Qualquer evolução deve ser versionada como candidato e submetida a revisão própria, com rastreabilidade entre contrato, propriedade e teste.
 
 ## 13. Riscos e decisões ainda abertas
 
@@ -326,6 +326,6 @@ Não alterar o R2 aprovado retroativamente. Qualquer evolução deve ser version
 
 Este desenho propõe uma solução verificável para a validade de `H_d`: relatórios versionados, geração de validade por domínio, invalidação atômica na admissão e bloqueio de novos grants até recomputação.
 
-**Não é implementação nem aprovação arquitetural.** R1 v0.3.18 e R2 merge SHA permanecem as baselines aprovadas. R1 v0.3.19/R2-B permanece candidato na PR #1408. Não há autorização para código de produção CHRONOS/V2, fechamento global W ou integração do coordenador.
+**Não é implementação nem aprovação arquitetural.** O texto R1 v0.3.18 e o merge histórico do oracle R2 são referências preservadas. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes. R1 v0.3.19/R2-B permanece candidato e não aprovado. Não há autorização para código de produção CHRONOS/V2, fechamento global W ou integração do coordenador.
 
 Próximos gates: revisão independente deste desenho; propriedades executáveis no modelo de referência; protótipos descartáveis somente após os pré-requisitos formais de R1/R2; R4 e R5 antes de qualquer código de produção.
