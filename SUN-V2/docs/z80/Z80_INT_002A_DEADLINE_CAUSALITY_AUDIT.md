@@ -1,15 +1,16 @@
 # Z80-INT-002A — auditoria de lacunas de deadlines, causalidade e fronteiras
 
 **Estado:** auditoria documental concluída; implementação NÃO iniciada.
+**Autoridade normativa:** conforme a governança ativa do SUN V2 (02/12/2026), R1 permanece em elaboração e não aprovado. A versão v0.3.18 abaixo é uma referência documental para comparação, não um contrato normativo aprovado. Os rótulos PASS/PARTIAL/NOT IMPLEMENTED descrevem apenas a correspondência observada entre o texto de referência e as APIs auditadas; não representam aprovação de gate nem conformidade normativa formal.
 **Baseline:** `main` em `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
-**Escopo:** comparar os requisitos normativos R1 com as APIs publicadas de `sun-chronos-coordinator` e `sun-z80-chronos-bridge`.
+**Escopo:** comparar os requisitos propostos no texto de referência R1 com as APIs publicadas de `sun-chronos-coordinator` e `sun-z80-chronos-bridge`.
 **Não escopo:** implementar agenda, watermark, dispatcher, nova representação temporal, IRQ/NMI, I/O, VDP, PSG ou snapshot composto.
 
 ## 1. Fontes e proveniência
 
 | Fonte | SHA / versão | Uso nesta auditoria |
 |---|---|---|
-| `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` | v0.3.18; blob `aa37cb8239f37b9f2a8765b3090a2e40bb37f252` | Contrato normativo: §§3.2–3.4, 4–6, 7, 16.1–16.8 |
+| `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` | v0.3.18; blob `aa37cb8239f37b9f2a8765b3090a2e40bb37f252` | Texto de referência R1 em elaboração: §§3.2–3.4, 4–6, 7, 16.1–16.8 |
 | `crates/chronos-coordinator/src/lib.rs` | `22c8e923e7fb5566b18a77e43ef6eb738bb80ee0` | Tipos de limite e validação de avanço |
 | `crates/z80-chronos-bridge/src/lib.rs` | `f314c542d335c1fabd5bf954d1311f520b72c0b1` | Composição atual de clock, Z80 e adapter |
 | `docs/z80/Z80_CHRONOS_INTEGRATION_CONTRACT.md` | blob `31e965408e0989e56e9cf6c3548b144df8fce2be` | Fronteiras Z80/CHRONOS, WAIT, interrupções e snapshot |
@@ -31,7 +32,7 @@ A integração publicada é uma fatia operacional real, mas ainda não implement
 
 ## 3. Matriz de conformidade
 
-| Requisito R1 | Evidência atual | Estado | Lacuna / consequência |
+| Requisito proposto no texto de referência R1 | Evidência atual | Estado da comparação técnica | Lacuna / consequência |
 |---|---|---|---|
 | Avançar até o menor limite entre alvo, H_d, deadline, fronteira externa e limite causal (§3.2) | `AdvanceConstraints` contém `safe_horizon`, `next_deadline`, `next_external_boundary` e `causal_limit`; `plan_advance` seleciona o menor e preserva fontes empatadas | **PASS — primitiva isolada** | A bridge só fornece `AdvanceConstraints::new(safe_horizon)`; os outros limites não chegam ao caminho Z80 |
 | Distinguir Reached/StoppedAt/Blocked/Failed (§3.2, §16.2) | `AdvanceOutcome` e `validate_outcome` existem no coordenador; testes cobrem endpoint e limites simultâneos | **PASS — contrato do coordenador** | `GrantDecision` da bridge só expõe `Granted` e `StoppedAtHorizon`; não propaga bloqueio/dependência nem razões de deadline/fronteira |
