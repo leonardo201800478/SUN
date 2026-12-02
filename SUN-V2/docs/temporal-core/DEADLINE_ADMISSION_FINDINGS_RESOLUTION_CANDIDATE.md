@@ -3,9 +3,9 @@
 **Status:** R1/R2-B DESIGN CANDIDATE — NÃO NORMATIVO / NÃO APROVADO
 **Data:** 2026-12-01
 **Acompanhamento:** [Issue #1409](https://github.com/leonardo201800478/SUN/issues/1409)
-**Baselines preservadas:** R1 v0.3.18, conteúdo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; R2 aprovado, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+**Referências históricas preservadas:** texto R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, e merge histórico do oracle R2, SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes.
 
-Este documento registra a proposta de resolução para os dois blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. A branch associada contém a emenda R1 candidata e um protótipo independente R2-B em `verification/r2_reference`; não altera as baselines aprovadas nem autoriza implementação de produção CHRONOS/V2.
+Este documento registra a proposta de resolução para os blockers identificados na revisão adversarial de R1 v0.3.19 / R2-B. A branch associada contém a emenda R1 candidata e um protótipo independente R2-B em `verification/r2_reference`; não altera artefatos históricos e não autoriza implementação de produção CHRONOS/V2.
 
 ## 1. Princípios de resolução
 
@@ -152,17 +152,17 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 ## 5. Limites e próximos passos
 
 - Este documento e a implementação R2-B desta branch são candidatos de verificação, não normativos.
-- R1 v0.3.18 e o modelo R2 aprovado permanecem intactos em `main`; nenhum código de produção foi alterado.
+- Os artefatos R1 v0.3.18 e o merge histórico do oracle R2 permanecem preservados em `main`; são registros históricos e não autoridade de gate ativa. Nenhum código de produção foi alterado.
 - O protótipo R2-B implementa relações de fase profile-owned e `deadline_replace` em `verification/r2_reference`, com transição imutável e testes de ausência de mutação nos caminhos de rejeição.
 - A emenda R1 v0.3.19 candidata descreve a relação profile-owned, a semântica da substituição, os conjuntos de participantes e a atomicidade; permanece não aprovada.
 - O protótipo atual não resolve microstep por uma relação lógica separada; sem fase profile-owned válida, C=D permanece `IndeterminateCausalOrder`.
 - A validação R2-B no Windows x64 foi concluída no HEAD `f5f15837933baebbbab7cbe631eb866186af05d7`, CI [#46780147769](https://github.com/leonardo201800478/SUN/actions/runs/46780147769): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Os demais jobs aplicáveis de Rust, PowerShell, isolamento V1, workflow validation, classificação de impacto e higiene documental também passaram; R3 permaneceu SKIPPED.
-- R3 não foi reaberto para esta proposta. A aprovação histórica de R4/R5 permanece válida para o baseline anteriormente aprovado; ela não representa aprovação automática desta emenda posterior. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
-- Até aprovação formal, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
+- R3 não foi reaberto para esta proposta. Os registros de aprovação/fechamento anteriores de R3–R5 são históricos e não representam aprovação dos gates ativos na governança de 02/12/2026. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
+- Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes; os textos/merges anteriores são referências históricas, não baselines normativas ativas.
 
-## 6. BLOCKER 3 — proveniência causal de microsteps (revisão adversarial)
+## 6. BLOCKER 3 — proveniência causal de microsteps (finding histórico anterior à emenda A/B)
 
-**Estado atualizado:** RESOLUÇÃO CANDIDATA IMPLEMENTADA em R1/R2-B; revisão adversarial independente e aceitação formal ainda pendentes. O finding histórico abaixo permanece como registro da falha original.
+**Estado atualizado:** a lacuna descrita nesta seção foi tratada na emenda candidata da seção 8. O texto abaixo preserva o diagnóstico histórico anterior à implementação; a revisão adversarial independente e a aceitação formal continuam pendentes. O finding histórico abaixo permanece como registro da falha original.
 
 A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b5cd7bebfabb8ba9b` identificou uma lacuna entre R1 §16.6(2) e o modelo de deadline:
 
@@ -180,7 +180,7 @@ A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b
 - modelar o ciclo claim/dispatch do pai → emissão do filho → processamento do próximo microstep → fechamento de W, incluindo snapshot/restore;
 - adicionar testes negativos para pai ausente/obsoleto, emissão fora do despacho, microstep maior sem dependência, duas raízes não relacionadas e permutações de inserção.
 
-A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até a resolução e nova validação, a emenda permanece não aprovada; R1 v0.3.18 e R2 mergeado continuam normativos.
+A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até revisão adversarial e aprovação formal aplicável, a emenda permanece não aprovada. O texto v0.3.18 e o merge R2 citado são referências históricas do repositório, não baselines normativas na governança ativa; R1 está em elaboração e R2–R5 permanecem pendentes.
 
 
 ## 7. Refinamento do BLOCKER 3 — distinção entre ciclo abstrato e proveniência pai→filho
@@ -207,7 +207,7 @@ A inspeção do HEAD `79e65a9342fef739cf0a79972942ea451d02ce3a` e do baseline R2
 
 A execução CI `#46786998843` terminou SUCCESS no SHA `79e65a9342fef739cf0a79972942ea451d02ce3a`: 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN; R3 permaneceu SKIPPED. Esse resultado é válido para o conjunto de testes executado, mas não fecha o BLOCKER 3 refinado, porque T14 não valida proveniência pai→filho persistida nem integração com o lifecycle de deadlines/watermark.
 
-O finding não está fechado normativamente: a resolução candidata foi implementada e validada, mas ainda requer revisão adversarial independente. Não alterar a baseline R1 v0.3.18, não promover R1 v0.3.19/R2-B, não iniciar produção CHRONOS e não tratar R3 SKIPPED como PASS.
+Registro histórico da revisão pré-emenda: naquele ponto, a resolução candidata ainda exigia revisão adversarial independente. A implementação atual da seção 8 acrescenta declaração protocolar, recibos e diagnósticos; não promover R1 v0.3.19/R2-B, não iniciar produção CHRONOS e não tratar R3 SKIPPED como PASS.
 
 
 ## 8. Resolução candidata implementada — proveniência pai→filho e corte de dispatch
@@ -221,9 +221,11 @@ Foi criado `verification/r2_reference/dispatch_cycle_reference.py` como modelo d
 - `DeadlineBook` continua sendo o ledger de publicação e mantém os deadlines em `SCHEDULED` enquanto W permanece aberto.
 - `DispatchCycle.event_states` é um ledger lógico separado para `PENDING → CLAIMED → DISPATCHING → COMPLETED`; não força o estado `CLAIMED` do DeadlineBook antes do fechamento de W, pois o invariante atual do livro exige W fechado para deadlines claimados.
 - As raízes do corte são enumeradas explicitamente em `root_events`. Cada filho possui `parent_identity` e `parent_generation` persistidos em `parent_links`.
-- `begin_dispatch` cria um token vinculado à geração do corte, identidade/generation do pai, instante comum e microstep do pai. `emit_child` exige o token ativo, publica no mesmo instante e fixa o nível do filho em pai+1. `finish_dispatch` consome o token e conclui o pai; emissão posterior com o token antigo é rejeitada.
+- `ReferenceState` declara `DispatchParentChildRelation` profile-owned, separada de `PhaseRelation`, com perfil/revisão, escopo e owners pai/filho. `emit_child` exige exatamente uma declaração aplicável.
+- `begin_dispatch` cria um token vinculado à geração do corte, identidade/generation do pai, instante comum e microstep do pai; o token também entra no ledger imutável `issued_tokens`. `emit_child` exige token ativo e registra um `ParentChildReceipt` vinculado ao token emitido, declaração, pai/filho, instante e microsteps. `finish_dispatch` consome o token ativo sem apagar sua proveniência histórica; emissão posterior com token antigo é rejeitada.
+- A validação da ancestry percorre todas as arestas da cadeia e exige recibo + declaração compatível em cada elo, inclusive em relações transitivas root→child→grandchild.
 - O fechamento de W é bloqueado enquanto houver token ativo ou obrigação não terminal. A reconciliação final do DeadlineBook é atômica e não usa a ordenação numérica do microstep como critério causal.
-- Snapshot/restore preserva livro, raízes, ledger de estados, ancestry, tokens e corte. Restore incrementa a geração e reemite os contextos ainda ativos; tokens externos da geração anterior tornam-se obsoletos.
+- Snapshot/restore preserva livro, raízes, ledger de estados, ancestry, recibos e ledger de tokens emitidos. Restore incrementa a geração e reemite os contextos ainda ativos com nova geração; os tokens anteriores permanecem apenas como proveniência histórica e tornam-se obsoletos para novas emissões.
 
 ### 8.2 Restrição do caminho legado
 
@@ -241,7 +243,10 @@ O caminho genérico `deadline_reference.py` foi endurecido para não confundir n
 - raízes não relacionadas e não comutativas em microsteps diferentes ou iguais;
 - efeitos comutativos independentes;
 - ordenação por relação profile-owned sem ancestry;
-- snapshot/restore antes e depois da emissão, preservação de ancestry e invalidação de tokens antigos;
+- snapshot/restore antes e depois da emissão, preservação de ancestry, recibos e ledger de tokens emitidos;
+- rejeição de recibo sem token emitido correspondente e de ancestry transitiva com elo sem recibo;
+- declaração profile-owned ausente/incompatível, perfil inválido e ancestry com efeitos comutativos sem recibo;
+- diagnósticos tipados para alvo ausente, token obsoleto, geração divergente, descriptor inválido e watermark bloqueado;
 - bloqueio do watermark com dispatch ativo ou filho pendente;
 - rejeição sem mutação.
 
@@ -249,8 +254,8 @@ Os testes de `test_deadlines.py` também verificam que o caminho genérico rejei
 
 ### 8.4 Validação exata
 
-CI [#46791226446](https://github.com/leonardo201800478/SUN/actions/runs/46791226446) — **SUCCESS** no HEAD `13c5a122173fe4dc68e198ed95d5eba1ed1799e0`:
-- CHRONOS R2: **296/296 PASS**, zero falhas e erros;
+CI [#46974279942](https://github.com/leonardo201800478/SUN/actions/runs/46974279942) — **SUCCESS** no HEAD `0c914e1c6facc2d6be37a0e83b522a5b852095e5`:
+- CHRONOS R2 Windows: **307/307 PASS**, zero falhas e erros (runner pinned executado duas vezes);
 - mutation checks: **PASS** (ambos os mutantes deliberados foram KILLED);
 - worktree: **CLEAN**;
 - Rust workspace Windows, PowerShell, isolamento V1, workflow validation, documentação e quality/unit regression: **PASS**;
@@ -258,4 +263,4 @@ CI [#46791226446](https://github.com/leonardo201800478/SUN/actions/runs/46791226
 
 ### 8.5 Limites de aceitação
 
-Este resultado fecha a lacuna no modelo candidato R2-B, não aprova automaticamente R1 v0.3.19 nem reabre R3. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(16–22), a separação dos ledgers, o fechamento atômico e os testes antes de qualquer aceitação formal. Até lá, R1 v0.3.18 e R2 aprovado permanecem as únicas baselines normativas.
+Este resultado valida apenas o conjunto de testes executado no SHA citado e não aprova automaticamente R1 v0.3.19, R2 ou qualquer gate. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(17–22), a separação dos ledgers, a proveniência token-backed e a rastreabilidade de cada recibo ao ledger de tokens emitidos, o fechamento atômico e os testes antes de qualquer aceitação formal. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes; R3 SKIPPED não é PASS.

@@ -2,13 +2,13 @@
 
 This directory contains an independent, test-only reference model for R2.
 
-## Current gate status (2026-12-01)
+## Active project gate status (2026-12-02)
 
-- **R2:** APPROVED and merged by PR #1283; this directory remains an independent test-only oracle, not production code.
-- **R3:** CLOSED — NO CANDIDATE SELECTED.
-- **R4/R5:** CLOSED with accepted limitations; consult their closeouts and the R5 decision dossier.
-- **Production:** authorized after R5. Concrete time representation and deadline agenda remain open to evidence/benchmark; the boundary vectors below do not freeze either choice.
-- Older status statements below are historical snapshots tied to their cited SHAs and CI runs, not current gate status.
+- **R0:** APPROVED (24/11/2026).
+- **R1:** IN ELABORAÇÃO — NÃO APROVADO; v0.3.18 and v0.3.19 are reference/candidate texts, not an active approval.
+- **R2–R5:** PENDING in the mandatory sequence. Historical closeout files, merge records and older CI descriptions below are preserved as repository history and do not promote any active gate.
+- **Production:** no production CHRONOS/V2 implementation before formal R5 approval. This directory remains an independent, test-only reference candidate and is not production code.
+- All historical status statements below are tied to their cited SHAs/runs and are not current gate authority.
 
 ## Reproducible run
 
@@ -34,14 +34,14 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current candidate contains **296 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The current candidate contains **307 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
 | `test_temporal_core.py` | 38 | T01–T04: monotonicity, complete participant sets, exact conversion, safe horizons, obligations, chunk invariance and structural validation |
 | `test_deadlines.py` | 101 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, profile-owned phase evidence, rejection of numeric-only microstep precedence, permutation and delayed dispatch |
 | `test_microsteps.py` | 5 | T14: finite same-instant obligation cycles, no-progress idempotence, abstract child emission, exhaustion atomicity and UNKNOWN ordering |
-| `test_dispatch_cycle.py` | 11 | T14: explicit roots, parent identity/generation ancestry, active dispatch tokens, same-instant child emission at parent microstep + 1, unrelated-root rejection, profile-owned ordering, watermark finalization and snapshot/restore token invalidation |
+| `test_dispatch_cycle.py` | 22 | T14: explicit roots, declared protocol ancestry, issued-token ledger, token-backed receipts, transitive parent/child chains, structured diagnostics, active dispatch tokens, same-instant child emission, unrelated-root rejection, watermark finalization and snapshot/restore provenance |
 | `test_causal.py` | 13 | T05 and T07: declared participants, observation/commit cutoffs, dependency closure/cycles, no speculative progress, same-instant dependency ordering and commutativity |
 | `test_partial_order.py` | 7 | T07: phase evidence mismatch; exhaustive 120-permutation families for five commutative events, five non-commutative UNKNOWN events, five-event dependency chain and partial order with commutative siblings |
 | `test_transaction.py` | 18 | T08: all transaction states, retry identity, sample/commit exactly-once, cancellation, partial failure and explicit recovery |
@@ -55,11 +55,13 @@ The current candidate contains **296 deterministic tests** across 17 modules, in
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **296** | Current candidate discovery count after adding the dispatch-provenance oracle and numeric-only microstep rejection cases. The latest full CI result must be read against its exact HEAD SHA; R3 remains SKIPPED, not PASS. |
+| **Total** | **307** | Current candidate discovery count after the profile-owned dispatch dependency, issued-token provenance, transitive receipt validation and structured-diagnostic cases. The latest full CI result must be read against its exact HEAD SHA; R3 remains SKIPPED, not PASS. |
+
+**Latest candidate execution:** [CI #46974279942](https://github.com/leonardo201800478/SUN/actions/runs/46974279942) — **SUCCESS** on exact HEAD `0c914e1c6facc2d6be37a0e83b522a5b852095e5`: CHRONOS R2 Windows **307/307 tests, 0 failures/errors** (pinned runner executed twice); mutation PASS; worktree CLEAN; Rust workspace, PowerShell, V1 isolation, V2 classification, workflow validation, documentation hygiene and quality/unit regression PASS. R3 is SKIPPED, not PASS. This validates only the verification candidate at this SHA; it does not approve R1/R2 or promote any gate.
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
-**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two boundary-fixture tests and nine Rust boundary vectors passed in PR #1387, CI #46579877617, on integration HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 R2 tests Linux/Windows, mutation PASS; Rust fmt/Clippy/tests/release Linux/Windows PASS. R3/workflow lint were SKIPPED. R2 gate approval is recorded in R2_CLOSEOUT and was published by PR #1283. R3 is CLOSED with no candidate selected; R4/R5 are CLOSED with accepted limitations. Production CHRONOS/V2 work is authorized after R5, subject to remaining implementation proofs, benchmarks and first integrated SMS validation.
+**Previous validated baseline:** 251/251 passed CI #10751 on documentation HEAD `96e263ea8cf0c4b87ffd66ad870ba21c108c72de`. This baseline predates exhaustive five-event permutations, mutation checks, seeded JSON diagnostics, LF pinning and the Windows R2 runner. The historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`: Linux and Windows each reported 258/258, zero failures/errors, mutation PASS and clean worktrees. The two boundary-fixture tests and nine Rust boundary vectors passed in PR #1387, CI #46579877617, on integration HEAD `29ffb6357c421d54fe163035f482b6ebda4b81c6`: 261/261 R2 tests Linux/Windows, mutation PASS; Rust fmt/Clippy/tests/release Linux/Windows PASS. R3/workflow lint were SKIPPED. Historical repository records in R2_CLOSEOUT and PR #1283 describe an earlier R2 approval; that record is not active gate authority under the project governance dated 2026-12-02. R3/R4/R5 closeout descriptions below are likewise historical. The active state remains R1 in elaboration and R2–R5 pending; no production CHRONOS/V2 work is authorized before formal R5 approval.
 
 **Earlier executed candidate:** 24 tests PASS in CI #10619 on Git SHA `a0c0782ff4d8e9886144b20bde36e42bcc6f1eff`, with oracle SHA-256 `160489b753575f0e7fcb12892eb58f7199a1dc5828c5bb4f13c266f557ba001a`, Python 3.14.4, Linux x86_64. This is historical evidence for that exact candidate only.
 
@@ -95,7 +97,7 @@ The runner sets `sys.dont_write_bytecode` before test discovery. CI invokes it t
 
 ## Current independent review and documentary closeout (2026-11-25)
 
-The owner’s independent review was posted on PR #1283 at 2026-11-25 18:55 UTC against exact HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`. It reported no functional blocking finding and identified two P2 documentation issues: the stale R2 status header and stale closeout SHA/artifact attribution. The status header was corrected in commit `413a81d3bb6ec162e133a2ec78e9d78f05d0785b`; the closeout review/history and current evidence attribution were updated in subsequent commits. CI #10790 passed the exact reviewed code HEAD on Linux and Windows (256/256 each, mutation PASS, clean worktrees): https://github.com/leonardo201800478/SUN/actions/runs/45612059123. The README edit and later closeout edits are documentation-only follow-ups; their current branch HEAD still requires CI validation before merging. R2 owner approval is recorded in the conversation; do not begin production CHRONOS/V2 work before R5. R3, once the final documentation CI passes and PR #1283 merges, is limited to disposable prototypes and comparative benchmarks.
+The owner’s independent review was posted on PR #1283 at 2026-11-25 18:55 UTC against exact HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239`. It reported no functional blocking finding and identified two P2 documentation issues: the stale R2 status header and stale closeout SHA/artifact attribution. The status header was corrected in commit `413a81d3bb6ec162e133a2ec78e9d78f05d0785b`; the closeout review/history and current evidence attribution were updated in subsequent commits. CI #10790 passed the exact reviewed code HEAD on Linux and Windows (256/256 each, mutation PASS, clean worktrees): https://github.com/leonardo201800478/SUN/actions/runs/45612059123. The README edit and later closeout edits are documentation-only follow-ups; their current branch HEAD still requires CI validation before merging. The older owner-approval note is preserved as historical discussion and does not promote the active R2 gate. R2–R5 remain pending under the current project governance; production CHRONOS/V2 work remains prohibited before R5. R3, once the final documentation CI passes and PR #1283 merges, is limited to disposable prototypes and comparative benchmarks.
 
 
 ## Rust candidate bridge vectors

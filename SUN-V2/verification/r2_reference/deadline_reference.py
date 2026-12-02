@@ -11,7 +11,8 @@ from fractions import Fraction
 from typing import Iterable
 
 from chronos_reference import (
-    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, ReferenceState,
+    ClockDomain, DispatchParentChildRelation, Obligation,
+    PhaseEvidenceBinding, PhaseRelation, ReferenceState,
 )
 
 
@@ -275,6 +276,33 @@ def _validate_reference_state(state: object) -> str | None:
             for start, right in relation.precedes:
                 if middle == start and (left, right) not in relation.precedes:
                     return "phase relation is not transitive"
+    if not isinstance(state.dispatch_parent_child_relations, tuple) or any(
+        not isinstance(item, DispatchParentChildRelation)
+        for item in state.dispatch_parent_child_relations
+    ):
+        return "dispatch parent/child relation registry is invalid"
+    dispatch_relation_ids = [
+        item.relation_id for item in state.dispatch_parent_child_relations
+    ]
+    if (
+        any(not isinstance(item, str) or not item.strip() for item in dispatch_relation_ids)
+        or len(dispatch_relation_ids) != len(set(dispatch_relation_ids))
+    ):
+        return "dispatch parent/child relation identity is invalid or duplicated"
+    for relation in state.dispatch_parent_child_relations:
+        if (
+            relation.profile != state.profile
+            or relation.profile_revision != state.profile_revision
+            or not isinstance(relation.scopes, frozenset) or not relation.scopes
+            or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
+            or not isinstance(relation.parent_owners, frozenset) or not relation.parent_owners
+            or any(not isinstance(owner, str) or not owner.strip() for owner in relation.parent_owners)
+            or not isinstance(relation.child_owners, frozenset) or not relation.child_owners
+            or any(not isinstance(owner, str) or not owner.strip() for owner in relation.child_owners)
+            or not relation.parent_owners.issubset(state.expected_participants)
+            or not relation.child_owners.issubset(state.expected_participants)
+        ):
+            return "dispatch parent/child relation descriptor is invalid for this profile revision"
     if not isinstance(state.phase_evidence_bindings, tuple) or any(
         not isinstance(item, PhaseEvidenceBinding)
         for item in state.phase_evidence_bindings
