@@ -4,7 +4,8 @@ from dataclasses import replace
 from fractions import Fraction
 
 from chronos_reference import (
-    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
+    ClockDomain, DispatchParentChildRelation, PhaseEvidenceBinding,
+    PhaseRelation, make_state,
 )
 from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
@@ -24,7 +25,8 @@ from dispatch_cycle_reference import (
 
 def machine(*, progress=0, watermark=None, phase_relations=(),
             phase_evidence_bindings=(), profile="SMS-NTSC-ABSTRACT",
-            profile_revision="candidate-r1-0.3.19"):
+            profile_revision="candidate-r1-0.3.19",
+            dispatch_parent_child_relations=None):
     """Build a one-domain abstract fixture with complete deadline input classes."""
     return make_state(
         profile=profile,
@@ -44,6 +46,18 @@ def machine(*, progress=0, watermark=None, phase_relations=(),
         profile_revision=profile_revision,
         phase_relations=phase_relations,
         phase_evidence_bindings=phase_evidence_bindings,
+        dispatch_parent_child_relations=(
+            dispatch_parent_child_relations
+            if dispatch_parent_child_relations is not None
+            else (DispatchParentChildRelation(
+                relation_id="cpu-parent-child",
+                profile=profile,
+                profile_revision=profile_revision,
+                scopes=frozenset({"deadline_watermark_group"}),
+                parent_owners=frozenset({"cpu"}),
+                child_owners=frozenset({"cpu"}),
+            ),)
+        ),
     )
 
 
@@ -417,7 +431,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             if entry[0] == "begin" and entry[1] == "root-b"
         )
         begin_receipt = forged_log[begin_index]
-        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6])
+        forged_log[begin_index] = (*begin_receipt[:5], 1, begin_receipt[6], begin_receipt[7])
         forged_token = replace(second_begin.token, token_id=1)
         forged = replace(
             second_begin.cycle,
@@ -454,7 +468,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged_token = replace(begun.token, token_id=7)
         forged_log = list(begun.cycle.dispatch_log)
         begin_receipt = forged_log[1]
-        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6])
+        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6], begin_receipt[7])
         forged = replace(
             begun.cycle,
             next_token_id=8,
@@ -561,7 +575,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             cycle,
             event_states=(("root", 1, DispatchEventStatus.CLAIMED),),
             dispatch_log=(
-                ("claim", "root", 1, "", -1, 0, 0),
+                ("claim", "root", 1, "", -1, 0, 0, ""),
             ),
         )
         rejected = begin_dispatch(
@@ -605,8 +619,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ),
             ),
             dispatch_log=(
-                ("claim", "root-a", 1, "", -1, 0, 0),
-                ("begin", "root-a", 1, "", -1, 1, 0),
+                ("claim", "root-a", 1, "", -1, 0, 0, ""),
+                ("begin", "root-a", 1, "", -1, 1, 0, ""),
             ),
             authorization_state=state,
         )
@@ -646,8 +660,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ("root-b", 1, DispatchEventStatus.DISPATCHING),
             ),
             dispatch_log=marker_and_prefix + (
-                ("claim", "root-b", 1, "", -1, 0, 1),
-                ("begin", "root-b", 1, "", -1, 2, 1),
+                ("claim", "root-b", 1, "", -1, 0, 1, ""),
+                ("begin", "root-b", 1, "", -1, 2, 1, ""),
                 renew,
             ),
         )
@@ -744,6 +758,177 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertNotEqual(duplicate.code, DeadlineCode.ACCEPTED)
         self.assertEqual(duplicate.cycle, restored.cycle)
 
+    def test_child_emission_requires_profile_owned_relation(self):
+        cycle, _ = published_roots()
+        state = machine(dispatch_parent_child_relations=())
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        rejected = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, begun.cycle)
+        self.assertEqual(rejected.diagnostic.operation, "emit_child")
+        self.assertEqual(rejected.diagnostic.event_identity, "child")
+        self.assertEqual(rejected.diagnostic.owner, "cpu")
+
+    def test_emit_log_without_relation_receipt_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        forged_log = tuple(
+            (*entry[:7], "") if entry[0] == "emit" else entry
+            for entry in finished.cycle.dispatch_log
+        )
+        forged = replace(finished.cycle, dispatch_log=forged_log)
+        rejected = claim_dispatch_event(forged, state, identity="child", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, forged)
+
+    def test_profile_scope_mismatch_is_indeterminate(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        incompatible = DispatchParentChildRelation(
+            relation_id="cpu-parent-child",
+            profile=state.profile,
+            profile_revision=state.profile_revision,
+            scopes=frozenset({"some_other_scope"}),
+            parent_owners=frozenset({"cpu"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        changed_state = machine(dispatch_parent_child_relations=(incompatible,))
+        forged = replace(finished.cycle, authorization_state=changed_state)
+        rejected = claim_dispatch_event(forged, changed_state, identity="child", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, forged)
+
+    def test_invalid_profile_relation_descriptor_is_invalid_input(self):
+        cycle, _ = published_roots()
+        invalid_relation = DispatchParentChildRelation(
+            relation_id="cpu-parent-child",
+            profile="OTHER-PROFILE",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=frozenset({"deadline_watermark_group"}),
+            parent_owners=frozenset({"cpu"}),
+            child_owners=frozenset({"cpu"}),
+        )
+        invalid_state = machine(dispatch_parent_child_relations=(invalid_relation,))
+        rejected = claim_dispatch_event(cycle, invalid_state, identity="root", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, cycle)
+
+    def test_transitive_ancestry_requires_a_receipt_on_every_edge(self):
+        cycle, state = published_roots()
+        root_claim = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        root_begin = begin_dispatch(root_claim.cycle, identity="root", generation=1)
+        child = emit_child(
+            root_begin.cycle, root_begin.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        root_finish = finish_dispatch(child.cycle, root_begin.token)
+        child_claim = claim_dispatch_event(root_finish.cycle, state, identity="child", generation=1)
+        child_begin = begin_dispatch(child_claim.cycle, identity="child", generation=1)
+        grandchild = emit_child(
+            child_begin.cycle, child_begin.token, state, owner="cpu",
+            identity="grandchild", generation=1, effect_id="effect:grandchild:1",
+        )
+        child_finish = finish_dispatch(grandchild.cycle, child_begin.token)
+        accepted = claim_dispatch_event(child_finish.cycle, state, identity="grandchild", generation=1)
+        self.assertEqual(accepted.code, DeadlineCode.ACCEPTED)
+
+        forged_log = tuple(
+            (*entry[:7], "") if entry[0] == "emit" and entry[1] == "child" else entry
+            for entry in child_finish.cycle.dispatch_log
+        )
+        forged = replace(child_finish.cycle, dispatch_log=forged_log)
+        rejected = claim_dispatch_event(forged, state, identity="grandchild", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, forged)
+
+    def test_commutative_ancestry_without_relation_receipt_is_indeterminate(self):
+        cycle, state = published_roots(descriptors=(("root", 1, 0, True),))
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1", commutative=True,
+        )
+        forged_log = tuple(
+            (*entry[:7], "") if entry[0] == "emit" else entry
+            for entry in child.cycle.dispatch_log
+        )
+        forged = replace(child.cycle, dispatch_log=forged_log)
+        finished = finish_dispatch(forged, begun.token)
+        rejected = claim_dispatch_event(finished.cycle, state, identity="child", generation=1)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.cycle, finished.cycle)
+
+    def test_dispatch_diagnostics_cover_unknown_target_and_blocked_watermark(self):
+        cycle, state = published_roots()
+        missing = begin_dispatch(cycle, identity="missing", generation=7)
+        self.assertEqual(missing.code, DeadlineCode.STALE_IGNORED)
+        diag = missing.diagnostic
+        self.assertEqual(diag.at_common, Fraction(10))
+        self.assertEqual(diag.operation, "begin_dispatch")
+        self.assertEqual(diag.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(diag.owner_state.value, "Unknown")
+        self.assertEqual(diag.event_identity, "missing")
+        self.assertEqual(diag.event_generation, 7)
+
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        blocked = finalize_dispatch_watermark(begun.cycle, state, target_common=Fraction(10))
+        self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
+        diag = blocked.diagnostic
+        self.assertEqual(diag.operation, "finalize_dispatch_watermark")
+        self.assertEqual(diag.owner, "cpu")
+        self.assertEqual(diag.owner_state.value, "Known")
+        self.assertEqual(diag.event_identity, "root")
+        self.assertEqual(diag.event_generation, 1)
+        self.assertEqual(diag.token_id, begun.token.token_id)
+        self.assertEqual(diag.cycle_generation, begun.token.cycle_generation)
+        self.assertIn("finalize_dispatch_watermark", diag.presentation)
+
+    def test_dispatch_diagnostics_capture_stale_token_and_invalid_child(self):
+        cycle, state = published_roots()
+        forged_token = DispatchToken(
+            99, 0, "root", 1, Fraction(10), 0,
+            state.profile, state.profile_revision,
+        )
+        stale = emit_child(
+            cycle, forged_token, state, owner="cpu", identity="orphan",
+            generation=1, effect_id="effect:orphan:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, cycle)
+        self.assertEqual(stale.diagnostic.operation, "emit_child")
+        self.assertEqual(stale.diagnostic.owner, "cpu")
+        self.assertEqual(stale.diagnostic.event_identity, "orphan")
+        self.assertEqual(stale.diagnostic.token_id, 99)
+
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        invalid = emit_child(
+            begun.cycle, begun.token, state, owner="", identity="bad",
+            generation=1, effect_id="effect:bad:1",
+        )
+        self.assertEqual(invalid.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(invalid.cycle, begun.cycle)
+        self.assertEqual(invalid.diagnostic.owner_state.value, "Unknown")
+        self.assertEqual(invalid.diagnostic.event_identity, "bad")
+
     def test_watermark_cannot_close_with_active_dispatch_or_pending_child(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
@@ -780,13 +965,13 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
                 ("root-b", 1, DispatchEventStatus.COMPLETED),
             ),
             dispatch_log=(
-                ("claim", "root-a", 1, "", -1, 0, 0),
-                ("begin", "root-a", 1, "", -1, 1, 0),
-                ("emit", "root-b", 1, "root-a", 1, 1, 0),
-                ("finish", "root-a", 1, "", -1, 1, 0),
-                ("claim", "root-b", 1, "", -1, 0, 0),
-                ("begin", "root-b", 1, "", -1, 2, 0),
-                ("finish", "root-b", 1, "", -1, 2, 0),
+                ("claim", "root-a", 1, "", -1, 0, 0, ""),
+                ("begin", "root-a", 1, "", -1, 1, 0, ""),
+                ("emit", "root-b", 1, "root-a", 1, 1, 0, "cpu-parent-child"),
+                ("finish", "root-a", 1, "", -1, 1, 0, ""),
+                ("claim", "root-b", 1, "", -1, 0, 0, ""),
+                ("begin", "root-b", 1, "", -1, 2, 0, ""),
+                ("finish", "root-b", 1, "", -1, 2, 0, ""),
             ),
         )
         result = finalize_dispatch_watermark(
@@ -802,12 +987,12 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
         )
         forged_log = (
-            ("claim", "root-a", 1, "", -1, 0, 0),
-            ("begin", "root-a", 1, "", -1, 1, 0),
-            ("finish", "root-a", 1, "", -1, 1, 0),
-            ("claim", "root-b", 1, "", -1, 0, 0),
-            ("begin", "root-b", 1, "", -1, 2, 0),
-            ("finish", "root-b", 1, "", -1, 2, 0),
+            ("claim", "root-a", 1, "", -1, 0, 0, ""),
+            ("begin", "root-a", 1, "", -1, 1, 0, ""),
+            ("finish", "root-a", 1, "", -1, 1, 0, ""),
+            ("claim", "root-b", 1, "", -1, 0, 0, ""),
+            ("begin", "root-b", 1, "", -1, 2, 0, ""),
+            ("finish", "root-b", 1, "", -1, 2, 0, ""),
         )
         forged = replace(
             cycle,
