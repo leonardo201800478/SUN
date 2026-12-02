@@ -341,6 +341,32 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(rejected.cycle, claimed.cycle)
         self.assertIsNone(rejected.token)
 
+    def test_replay_rejects_forged_nonsequential_token_identity(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        self.assertEqual(begun.code, DeadlineCode.ACCEPTED)
+
+        forged_token = replace(begun.token, token_id=7)
+        forged_log = list(begun.cycle.dispatch_log)
+        begin_receipt = forged_log[1]
+        forged_log[1] = (*begin_receipt[:5], 7, begin_receipt[6])
+        forged = replace(
+            begun.cycle,
+            next_token_id=8,
+            active_tokens=(forged_token,),
+            dispatch_log=tuple(forged_log),
+        )
+
+        rejected = snapshot_dispatch_cycle(forged)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.cycle, forged)
+        self.assertIn("token", rejected.detail.lower())
+
     def test_active_dispatch_token_rejects_float_instant(self):
         cycle, state = published_roots()
         claimed = claim_dispatch_event(
