@@ -354,6 +354,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
 
     active: dict[int, tuple[EventKey, int, int]] = {}
     used_token_ids: set[int] = set()
+    replay_next_token_id = 1
     replayed_book = cycle.initial_book
     replay_generation = 0
     pending_renewals: set[int] = set()
@@ -393,13 +394,14 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             states[key] = DispatchEventStatus.CLAIMED
         elif action == "begin":
             if (
-                token_id <= 0 or token_id >= cycle.next_token_id
+                token_id != replay_next_token_id
                 or token_id in used_token_ids
                 or token_generation != replay_generation
                 or current is not DispatchEventStatus.CLAIMED
             ):
                 return "begin receipt does not follow a unique logical claim"
             used_token_ids.add(token_id)
+            replay_next_token_id += 1
             active[token_id] = (key, event.microstep, token_generation)
             states[key] = DispatchEventStatus.DISPATCHING
         elif action == "emit":
@@ -503,6 +505,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "active dispatch token descriptor is invalid or stale"
         tokens_by_id[token.token_id] = token
 
+    if cycle.next_token_id != replay_next_token_id:
+        return "next token identity does not match sequential begin-dispatch history"
     if set(tokens_by_id) != set(active):
         return "active dispatch tokens do not match the replayed transition log"
     for token_id, (key, microstep, _begin_generation) in active.items():
