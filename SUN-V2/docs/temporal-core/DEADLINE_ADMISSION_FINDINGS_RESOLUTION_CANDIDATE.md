@@ -181,3 +181,30 @@ A revisão cruzada do contrato e do protótipo no HEAD `5f4f47ec0abc0690b565692b
 - adicionar testes negativos para pai ausente/obsoleto, emissão fora do despacho, microstep maior sem dependência, duas raízes não relacionadas e permutações de inserção.
 
 A revisão foi registrada nos comentários da PR #1421 e issue #1409. Até a resolução e nova validação, a emenda permanece não aprovada; R1 v0.3.18 e R2 mergeado continuam normativos.
+
+
+## 7. Refinamento do BLOCKER 3 — distinção entre ciclo abstrato e proveniência pai→filho
+
+A inspeção do HEAD `79e65a9342fef739cf0a79972942ea451d02ce3a` e do baseline R2 identificou que a descrição anterior precisava distinguir dois modelos:
+
+- `deadline_reference.py` modela deadlines, claim, dispatch e watermark, mas seu caminho `schedule_microstep` continua sem identidade/generation do pai e `_order_deadline_group` usa o nível numérico para ordenar eventos não comutativos.
+- `microstep_reference.py` / T14 já modela uma obrigação pendente sendo resolvida e emitindo outra obrigação no próximo microstep. Portanto, existe um ciclo abstrato de emissão durante processamento; não é correto afirmar que todo esse ciclo esteja ausente do R2.
+- Entretanto, `MicrostepObligation` preserva apenas `obligation_id`, `owner`, `microstep` e `commutative`. Não preserva `parent_id`/generation, identidade do contexto de dispatch, nem uma cadeia de proveniência verificável. O estado pode conter níveis sem demonstrar a relação pai→filho que os justifica.
+- T14 não está integrado ao lifecycle de `DeadlineStatus.CLAIMED/DISPATCHED`, nem à fronteira de watermark de `DeadlineBook`. Assim, seus testes positivos não fecham a trajetória combinada claim → dispatch ativo → emissão → processamento → finalização do watermark.
+- O modelo T14 não possui snapshot/restore próprio para preservar contexto de dispatch, cursor, proveniência e filhos pendentes. A existência de testes de snapshot em outros subsistemas R2 não prova essa propriedade para o ciclo T14/deadline.
+
+### 7.1 Requisitos refinados para fechamento
+
+1. Estender a obrigação/evento com identidade estável e generation, além de parent identity/generation para todo filho emitido. Raízes devem ser explicitamente marcadas como raízes, não inferidas por ausência casual de campo.
+2. O ato de processar deve receber um contexto/token de dispatch emitido pelo modelo para uma obrigação efetivamente claimada e em estado dispatching. O token deve vincular instante comum, identidade/generation do pai, microstep do pai e geração/corte de dispatch; token forjado, reutilizado ou obsoleto deve ser rejeitado sem mutação.
+3. A emissão do filho deve ser uma transição atômica que valida o token e grava parent identity/generation. Não basta aceitar `current_microstep`, um ID fornecido pelo chamador ou um número maior.
+4. A ordenação entre dois eventos não comutativos em microsteps distintos só pode derivar de uma cadeia de ancestrais validada. Raízes independentes em níveis distintos, filhos sem pai válido e relações entre ramos sem dependência demonstrada continuam indeterminados, salvo relação profile-owned independente.
+5. Separar claim, início de dispatch, emissão/processamento de filhos e finalização do corte. O watermark não pode fechar através de D enquanto existir contexto de dispatch aberto ou obrigação causal pendente em D. A finalização deve fechar o corte somente após a resolução integral do conjunto causal.
+6. Snapshot/restore deve preservar atomicamente contexto/token, estado e generation do pai, proveniência dos filhos, microstep corrente, obrigações pendentes/resolvidas e estado de finalização do watermark. Restore deve invalidar tokens de uma geração/corte anterior quando aplicável e nunca duplicar emissão ou dispatch.
+7. Testes discriminantes obrigatórios: filho válido emitido durante dispatch; pai inexistente; geração de pai obsoleta; token fora do dispatch; token reutilizado; nível maior sem ancestry; duas raízes não relacionadas em níveis diferentes; ramos independentes não comutativos; permutação de inserção; snapshot/restore antes e depois da emissão; rejeições sem mutação.
+
+### 7.2 Consequência para a revisão
+
+A execução CI `#46786998843` terminou SUCCESS no SHA `79e65a9342fef739cf0a79972942ea451d02ce3a`: 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN; R3 permaneceu SKIPPED. Esse resultado é válido para o conjunto de testes executado, mas não fecha o BLOCKER 3 refinado, porque T14 não valida proveniência pai→filho persistida nem integração com o lifecycle de deadlines/watermark.
+
+O BLOCKER 3 permanece ABERTO. Não alterar a baseline R1 v0.3.18, não promover R1 v0.3.19/R2-B, não iniciar produção CHRONOS e não tratar R3 SKIPPED como PASS.
