@@ -167,7 +167,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         if cycle.authorization_state.watermark_common != cycle.initial_book.watermark_common:
             return "dispatch authorization watermark differs from the initial publication watermark"
         effective_state = cycle.authorization_state
-    elif state is None and any(
+    elif any(
         isinstance(entry, tuple) and len(entry) == 7 and entry[0] == "claim"
         for entry in cycle.dispatch_log
     ):
