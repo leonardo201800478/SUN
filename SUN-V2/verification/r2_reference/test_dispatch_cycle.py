@@ -336,6 +336,35 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIsNone(pending.cycle.book.watermark_common)
 
 
+    def test_fabricated_transition_log_cannot_bypass_claim_arbitration(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
+        )
+        forged_log = (
+            ("claim", "root-a", 1, "", -1, 0, 0),
+            ("begin", "root-a", 1, "", -1, 1, 0),
+            ("finish", "root-a", 1, "", -1, 1, 0),
+            ("claim", "root-b", 1, "", -1, 0, 0),
+            ("begin", "root-b", 1, "", -1, 2, 0),
+            ("finish", "root-b", 1, "", -1, 2, 0),
+        )
+        forged = replace(
+            cycle,
+            next_token_id=3,
+            event_states=(
+                ("root-a", 1, DispatchEventStatus.COMPLETED),
+                ("root-b", 1, DispatchEventStatus.COMPLETED),
+            ),
+            dispatch_log=forged_log,
+        )
+        result = finalize_dispatch_watermark(
+            forged, state, target_common=Fraction(10)
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("claim receipt bypasses causal/profile ordering", result.detail)
+        self.assertEqual(result.cycle, forged)
+        self.assertIsNone(result.cycle.book.watermark_common)
+
     def test_forged_completed_lifecycle_without_transition_receipts_is_rejected(self):
         cycle, state = published_roots()
         forged = replace(
