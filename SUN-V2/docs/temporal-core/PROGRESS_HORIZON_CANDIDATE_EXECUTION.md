@@ -7,7 +7,7 @@
 
 ## 1. Limite da atividade
 
-Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Preserva R1 v0.3.18 (baseline SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`) e R2 aprovado (baseline SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`). A conversão afim abstrata usa como referência matemática o `ClockDomain` do oráculo R2 aprovado (blob SHA `d644b824c9d7fc182a1c0688f1675d6d39f9c1b4`), sem alterar esse módulo. Não modifica os módulos normativos `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
+Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Preserva como referências históricas o texto R1 v0.3.18 (SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`) e o merge do oracle R2 (SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`). Na governança ativa de 02/12/2026, R1 permanece em elaboração e R2–R5 pendentes. A conversão afim abstrata usa como referência matemática o `ClockDomain` do artefato histórico do oracle R2 (blob SHA `d644b824c9d7fc182a1c0688f1675d6d39f9c1b4`), sem alterar esse módulo. Não modifica os arquivos de referência `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
 
 O modelo usa operações serializadas explícitas para estudar duas ordens:
 - commit de progresso antes da admissão: o novo P_d é autoridade e a entrada é reavaliada;
