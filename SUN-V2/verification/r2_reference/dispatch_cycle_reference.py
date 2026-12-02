@@ -225,7 +225,7 @@ def _pair_order_error(
         return None
     if _is_ancestor(cycle, left_key, right_key) or _is_ancestor(cycle, right_key, left_key):
         return None
-    _, code, detail = _compare_phase(
+    precedes, code, detail = _compare_phase(
         state,
         left_relation_id=left.phase_relation_id, left_order=left.phase_order,
         left_evidence=left.phase_evidence, left_profile=left.phase_profile,
@@ -235,9 +235,9 @@ def _pair_order_error(
         right_profile_revision=right.phase_profile_revision,
         scope="deadline_watermark_group",
     )
-    if code is not None:
-        return code, detail
-    return DeadlineCode.INDETERMINATE, detail or "no validated causal relation orders this pair"
+    if code is not None or precedes is None:
+        return DeadlineCode.INDETERMINATE, detail
+    return None
 
 
 def claim_dispatch_event(
