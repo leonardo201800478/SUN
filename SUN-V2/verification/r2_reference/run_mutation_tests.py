@@ -157,6 +157,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "A_replay_accepts_duplicate_parent_links",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "or len(cycle.parent_links) != len(emitted_parents)",
+            "new": "or False",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_snapshot_rejects_duplicate_parent_links_atomically"
+            ),
+        },
+        {
             "name": "A_replay_ignores_recorded_relation_shape",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "if _dispatch_relation_shape(relation) != emission[10]:",

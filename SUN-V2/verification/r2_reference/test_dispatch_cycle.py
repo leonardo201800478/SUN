@@ -1289,6 +1289,34 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(result.cycle, forged)
         self.assertIsNone(result.cycle.book.watermark_common)
 
+    def test_snapshot_rejects_duplicate_parent_links_atomically(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1
+        )
+        begun = begin_dispatch(
+            claimed.cycle, identity="root", generation=1
+        )
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
+        finished = finish_dispatch(child.cycle, begun.token)
+        self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(len(finished.cycle.parent_links), 1)
+
+        duplicate_link = finished.cycle.parent_links[0]
+        forged = replace(
+            finished.cycle,
+            parent_links=finished.cycle.parent_links + (duplicate_link,),
+        )
+        rejected = snapshot_dispatch_cycle(forged)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertIn("parent links do not match", rejected.detail)
+        self.assertIsNone(rejected.snapshot)
+        self.assertEqual(rejected.cycle, forged)
+
     def test_parent_link_without_token_backed_emission_receipt_is_rejected(self):
         cycle, state = published_roots(
             descriptors=(("root", 1, 0, False), ("orphan", 1, 1, False))
