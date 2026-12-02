@@ -6,7 +6,7 @@ from fractions import Fraction
 from causal_reference import CausalState, Device, SyncCode, Transition, synchronize
 
 from chronos_reference import (
-    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
+    ClockDomain, PhaseEvidenceBinding, PhaseRelation, ResultKind, advance, make_state,
 )
 from deadline_reference import (
     DeadlineBook, DeadlineCode, cancel_deadline, close_watermark,
@@ -32,6 +32,41 @@ def device(name, *, progress=0, transitions=(), applied=()):
 
 
 class R2T07PartialOrderTests(unittest.TestCase):
+    def test_advance_rejects_phase_evidence_from_undeclared_source_domain(self):
+        scopes = frozenset({"deadline_watermark_group"})
+        relation = PhaseRelation(
+            relation_id="capture-relation",
+            profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19",
+            scopes=scopes,
+            source_domains=frozenset({"cpu"}),
+            phases=frozenset({1, 2}),
+            precedes=frozenset({(1, 2)}),
+        )
+        invalid_binding = PhaseEvidenceBinding(
+            evidence_id="capture",
+            relation_id=relation.relation_id,
+            profile=relation.profile,
+            profile_revision=relation.profile_revision,
+            scopes=scopes,
+            source="synthetic fixture",
+            source_domain="vdp",
+        )
+        initial = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(ClockDomain(
+                "cpu", Fraction(1), progress_local=Fraction(2),
+                horizon_local=Fraction(100),
+            ),),
+            expected_participants=("cpu",),
+            profile_revision="candidate-r1-0.3.19",
+            phase_relations=(relation,),
+            phase_evidence_bindings=(invalid_binding,),
+        )
+        rejected = advance(initial, Fraction(5))
+        self.assertEqual(rejected.result.kind, ResultKind.INVALID_INPUT)
+        self.assertEqual(rejected.state, initial)
+
     def test_incompatible_profile_relations_do_not_create_precedence(self):
         scopes = frozenset({"deadline_watermark_group", "deadline_cancel_claim"})
         relation_a = PhaseRelation(
