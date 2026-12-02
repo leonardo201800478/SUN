@@ -132,3 +132,11 @@ Até que as lacunas sejam resolvidas:
 - `Z80-INT-001`: permanece **IN PROGRESS**.
 - `TIME-REP-002`: permanece **IN PROGRESS**; medição local concluída, horizonte operacional e evidência de perfil/fase continuam abertos.
 - `F2-SMS-001`: **BLOCKED / NOT RUN**.
+
+
+## Atualização de integração da branch — 2026-12-02
+
+- A auditoria documental original permanece vinculada ao baseline e aos SHAs de evidência declarados acima; esta atualização não reinterpreta nem substitui essas fontes.
+- A branch foi atualizada preservando o histórico original e incorporando a `main` atual no commit de integração `97aa72b12df23b41f8e51278e95a167c9c34ee80` (main parent: `59336ee3c41386fa9cca0dd2fdf77b71edce89ff`).
+- Nenhum código de produção foi alterado. A atualização apenas reconcilia a branch com a base corrente para permitir nova validação.
+- CI do novo HEAD é obrigatória; os resultados anteriores não validam este commit.
