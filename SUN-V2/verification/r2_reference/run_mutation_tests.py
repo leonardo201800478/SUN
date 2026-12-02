@@ -147,6 +147,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "A_replay_ignores_parent_owner_binding",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "and parent_event.owner in item.parent_owners",
+            "new": "and True",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_parent_owner_mismatch_cannot_authenticate_child_receipt"
+            ),
+        },
+        {
             "name": "A_replay_ignores_recorded_relation_identity",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "if relation.relation_id != emission[7]:",
