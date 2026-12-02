@@ -117,21 +117,29 @@ def run_mutation_checks() -> dict[str, object]:
         check=False,
     )
     lines = [line for line in completed.stdout.splitlines() if line.strip().startswith("{")]
-    if completed.returncode != 0 or not lines:
+    if not lines:
         return {
             "status": "FAIL",
             "exit_code": completed.returncode,
-            "stdout": completed.stdout[-4000:],
-            "stderr": completed.stderr[-4000:],
+            "stdout": completed.stdout[-12000:],
+            "stderr": completed.stderr[-12000:],
         }
     try:
-        return json.loads(lines[-1])
+        report = json.loads(lines[-1])
     except json.JSONDecodeError as error:
         return {
             "status": "FAIL",
             "reason": f"invalid mutation JSON: {error}",
-            "stdout": completed.stdout[-4000:],
+            "stdout": completed.stdout[-12000:],
         }
+    if completed.returncode != 0 and report.get("status") == "PASS":
+        return {
+            "status": "FAIL",
+            "reason": "mutation runner returned a non-zero exit code with a PASS report",
+            "exit_code": completed.returncode,
+            "report": report,
+        }
+    return report
 
 
 def main() -> int:

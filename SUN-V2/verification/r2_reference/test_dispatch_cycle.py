@@ -1011,11 +1011,10 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             state, dispatch_parent_child_relations=(wrong_parent_owner,)
         )
         forged = replace(finished.cycle, authorization_state=changed_state)
-        rejected = claim_dispatch_event(
-            forged, changed_state, identity="child", generation=1
-        )
+        rejected = snapshot_dispatch_cycle(forged)
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertIn("exactly one applicable", rejected.detail)
+        self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
 
     def test_profile_scope_mismatch_is_indeterminate(self):
