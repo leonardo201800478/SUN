@@ -23,10 +23,11 @@ from dispatch_cycle_reference import (
 
 
 def machine(*, progress=0, watermark=None, phase_relations=(),
-            phase_evidence_bindings=()):
+            phase_evidence_bindings=(), profile="SMS-NTSC-ABSTRACT",
+            profile_revision="candidate-r1-0.3.19"):
     """Build a one-domain abstract fixture with complete deadline input classes."""
     return make_state(
-        profile="SMS-NTSC-ABSTRACT",
+        profile=profile,
         domains=[
             ClockDomain(
                 "cpu", Fraction(1), progress_local=Fraction(progress),
@@ -40,7 +41,7 @@ def machine(*, progress=0, watermark=None, phase_relations=(),
             ("deadline_cancel", frozenset({"cpu"})),
             ("deadline_replace", frozenset({"cpu"})),
         ),
-        profile_revision="candidate-r1-0.3.19",
+        profile_revision=profile_revision,
         phase_relations=phase_relations,
         phase_evidence_bindings=phase_evidence_bindings,
     )
@@ -221,6 +222,54 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(states[("phase-first", 1)], DispatchEventStatus.COMPLETED)
         self.assertEqual(states[("phase-second", 1)], DispatchEventStatus.CLAIMED)
 
+    def test_dispatch_token_is_bound_to_profile_and_revision(self):
+        cycle_a, state_a = published_roots()
+        claimed_a = claim_dispatch_event(
+            cycle_a, state_a, identity="root", generation=1
+        )
+        begun_a = begin_dispatch(
+            claimed_a.cycle, identity="root", generation=1
+        )
+        token_a = begun_a.token
+
+        alternate_profiles = (
+            machine(
+                profile="SMS-PAL-ABSTRACT",
+                profile_revision=state_a.profile_revision,
+            ),
+            machine(
+                profile=state_a.profile,
+                profile_revision="candidate-r1-0.3.20",
+            ),
+        )
+        for state_b in alternate_profiles:
+            with self.subTest(
+                profile=state_b.profile,
+                revision=state_b.profile_revision,
+            ):
+                cycle_b_result = new_dispatch_cycle(
+                    cycle_a.book, at_common=Fraction(10)
+                )
+                self.assertEqual(cycle_b_result.code, DeadlineCode.ACCEPTED)
+                claimed_b = claim_dispatch_event(
+                    cycle_b_result.cycle, state_b,
+                    identity="root", generation=1,
+                )
+                self.assertEqual(claimed_b.code, DeadlineCode.ACCEPTED)
+                begun_b = begin_dispatch(
+                    claimed_b.cycle, identity="root", generation=1
+                )
+                self.assertEqual(begun_b.code, DeadlineCode.ACCEPTED)
+                self.assertNotEqual(token_a, begun_b.token)
+
+                rejected = emit_child(
+                    begun_b.cycle, token_a, state_b, owner="cpu",
+                    identity="foreign-child", generation=1,
+                    effect_id="effect:foreign-child:1",
+                )
+                self.assertEqual(rejected.code, DeadlineCode.STALE_IGNORED)
+                self.assertEqual(rejected.cycle, begun_b.cycle)
+
     def test_missing_or_obsolete_parent_generation_cannot_dispatch(self):
         cycle, state = published_roots()
         missing = begin_dispatch(cycle, identity="missing", generation=1)
@@ -234,7 +283,10 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
 
     def test_child_emission_outside_dispatch_or_with_forged_token_is_rejected(self):
         cycle, state = published_roots()
-        forged = DispatchToken(99, 0, "root", 1, Fraction(10), 0)
+        forged = DispatchToken(
+            99, 0, "root", 1, Fraction(10), 0,
+            state.profile, state.profile_revision,
+        )
         rejected = emit_child(
             cycle, forged, state, owner="cpu", identity="orphan",
             generation=1, effect_id="effect:orphan:1",
@@ -547,7 +599,10 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             ),
             next_token_id=2,
             active_tokens=(
-                DispatchToken(1, 0, "root-a", 1, Fraction(10), 0),
+                DispatchToken(
+                    1, 0, "root-a", 1, Fraction(10), 0,
+                    state.profile, state.profile_revision,
+                ),
             ),
             dispatch_log=(
                 ("claim", "root-a", 1, "", -1, 0, 0),
@@ -581,7 +636,10 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             restored.cycle,
             next_token_id=3,
             active_tokens=restored.cycle.active_tokens + (
-                DispatchToken(2, 1, "root-b", 1, Fraction(10), 0),
+                DispatchToken(
+                    2, 1, "root-b", 1, Fraction(10), 0,
+                    state.profile, state.profile_revision,
+                ),
             ),
             event_states=(
                 ("root-a", 1, DispatchEventStatus.DISPATCHING),
