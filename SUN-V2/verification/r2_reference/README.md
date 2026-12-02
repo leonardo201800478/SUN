@@ -34,15 +34,16 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The current candidate contains **261 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The current candidate contains **296 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
 | `test_temporal_core.py` | 38 | T01–T04: monotonicity, complete participant sets, exact conversion, safe horizons, obligations, chunk invariance and structural validation |
-| `test_deadlines.py` | 78 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, explicit phase evidence, microsteps, permutation and delayed dispatch |
-| `test_microsteps.py` | 5 | T14: finite same-instant obligation cycles, no-progress idempotence, child emission, exhaustion atomicity and UNKNOWN ordering |
+| `test_deadlines.py` | 101 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, profile-owned phase evidence, rejection of numeric-only microstep precedence, permutation and delayed dispatch |
+| `test_microsteps.py` | 5 | T14: finite same-instant obligation cycles, no-progress idempotence, abstract child emission, exhaustion atomicity and UNKNOWN ordering |
+| `test_dispatch_cycle.py` | 11 | T14: explicit roots, parent identity/generation ancestry, active dispatch tokens, same-instant child emission at parent microstep + 1, unrelated-root rejection, profile-owned ordering, watermark finalization and snapshot/restore token invalidation |
 | `test_causal.py` | 13 | T05 and T07: declared participants, observation/commit cutoffs, dependency closure/cycles, no speculative progress, same-instant dependency ordering and commutativity |
-| `test_partial_order.py` | 6 | T07: phase evidence mismatch; exhaustive 120-permutation families for five commutative events, five non-commutative UNKNOWN events, five-event dependency chain and partial order with commutative siblings |
+| `test_partial_order.py` | 7 | T07: phase evidence mismatch; exhaustive 120-permutation families for five commutative events, five non-commutative UNKNOWN events, five-event dependency chain and partial order with commutative siblings |
 | `test_transaction.py` | 18 | T08: all transaction states, retry identity, sample/commit exactly-once, cancellation, partial failure and explicit recovery |
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
@@ -54,7 +55,7 @@ The current candidate contains **261 deterministic tests** across 16 modules, in
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **261** | Historical 258-test candidate passed CI #46537611493 on SHA `4dec00ee00911655f41d7e9eb9695ebc375282f8`; current discovery includes the coordinator conformance case and two new boundary-fixture tests. |
+| **Total** | **296** | Current candidate discovery count after adding the dispatch-provenance oracle and numeric-only microstep rejection cases. The latest full CI result must be read against its exact HEAD SHA; R3 remains SKIPPED, not PASS. |
 
 The dedicated runner records the repository HEAD, clean-worktree status, SHA-256 for each reference model/runner/test module, Python version, platform, seed, ordered test trace, first divergence, minimal reproducer and mutation outcomes. Its runner seed shuffles test execution order deterministically; property generators declare independent seeds (T01: `0xC0A05`; T02: integers 0–99). Seeded generated failures include the operation trace and a deterministic deletion-minimized partition state. The pinned runner is executed twice from the same checkout; CI also executes the exact `python -m unittest -v` command on Linux and Windows. A skipped Rust, Windows or hardware job is never reported as PASS.
 
