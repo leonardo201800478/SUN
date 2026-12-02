@@ -399,7 +399,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         finished = finish_dispatch(child.cycle, begun.token)
         incompatible = DispatchParentChildRelation(
-            relation_id="other-scope",
+            relation_id="cpu-parent-child",
             profile="SMS-NTSC-ABSTRACT",
             profile_revision="candidate-r1-0.3.19",
             scopes=frozenset({"some_other_scope"}),

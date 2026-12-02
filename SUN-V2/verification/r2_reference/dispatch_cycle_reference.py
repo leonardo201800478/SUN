@@ -545,10 +545,10 @@ def new_dispatch_cycle(book: DeadlineBook, *, at_common: Fraction) -> DispatchEv
 def _pair_order_error(cycle: DispatchCycle, left, right, state: ReferenceState):
     """Require commutativity, authenticated protocol ancestry, or physical phase order."""
     left_key, right_key = (left.identity, left.generation), (right.identity, right.generation)
-    if left.commutative and right.commutative:
-        return None
     if _is_ancestor(cycle, left_key, right_key) or _is_ancestor(cycle, right_key, left_key):
         return _parent_child_protocol_error(cycle, left, right, state)
+    if left.commutative and right.commutative:
+        return None
     precedes, code, detail = _compare_phase(
         state,
         left_relation_id=left.phase_relation_id, left_order=left.phase_order,
