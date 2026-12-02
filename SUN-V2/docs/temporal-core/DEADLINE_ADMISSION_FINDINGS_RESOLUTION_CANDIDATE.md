@@ -58,6 +58,14 @@ A mesma função de comparação deve ser usada pelo fechamento de watermark e p
 
 ## 3. BLOCKER 2 — semântica de substituição
 
+### 2.5 Precedência da fronteira global já fechada
+
+A revisão complementar identificou uma lacuna de precedência no protótipo: a publicação validava primeiro a evidência de fase, o conjunto específico de participantes e o limite de microsteps, e só depois verificava D<=W. Isso podia devolver InvalidInput, Blocked ou ResourceExhausted para uma publicação que, pelo corte global já fechado, obrigatoriamente deveria ser LateInput.
+
+Regra candidata esclarecida em R1 §16.1(15): depois de validar que os valores de W são exatos e que o watermark do book e do estado concordam, D<=W é rejeitado como LateInput antes da resolução do conjunto específico `deadline_publish`, da validação de evidência de fase e da avaliação/limite de microstep. A decisão usa apenas o W global já confirmado; não calcula nem utiliza máximo parcial A(E). Quando W está ausente ou D>W, continuam obrigatórios o conjunto completo e todas as conversões de participantes para aplicar as demais regras de publicação.
+
+O protótipo R2-B foi alinhado a essa precedência, e o teste `test_closed_watermark_precedes_publication_participants_phase_and_microstep` combina W fechado, conjunto de publicação vazio, evidência não registrada e microstep acima do limite; o resultado exigido é LateInput sem mutação. Essa precedência é específica do corte W conhecido e não permite inferir A(E) parcial para cancelamento, substituição ou outras classes.
+
 ### 3.1 Decisão candidata — replacement como classe própria
 
 A substituição é uma única entrada causal externa e atômica, não duas entradas externas independentes. Portanto, a proposta passa a declarar a classe profile-owned `deadline_replace`, com conjunto completo de participantes próprio.
