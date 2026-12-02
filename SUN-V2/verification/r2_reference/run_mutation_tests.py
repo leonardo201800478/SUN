@@ -220,6 +220,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_restore_allows_interleaved_dispatch",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": 'if pending_renewals and action != "renew":',
+            "new": "if False:",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_renewal_batch_cannot_be_interleaved_with_dispatch"
+            ),
+        },
+        {
             "name": "B_restore_does_not_advance_token_generation",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "generation = snapshot.cycle.cycle_generation + 1",
