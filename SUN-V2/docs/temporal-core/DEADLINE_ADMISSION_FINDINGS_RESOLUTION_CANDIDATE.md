@@ -157,7 +157,7 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 - A emenda R1 v0.3.19 candidata descreve a relação profile-owned, a semântica da substituição, os conjuntos de participantes e a atomicidade; permanece não aprovada.
 - O protótipo atual não resolve microstep por uma relação lógica separada; sem fase profile-owned válida, C=D permanece `IndeterminateCausalOrder`.
 - A validação R2-B no Windows x64 foi concluída no HEAD `f5f15837933baebbbab7cbe631eb866186af05d7`, CI [#46780147769](https://github.com/leonardo201800478/SUN/actions/runs/46780147769): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Os demais jobs aplicáveis de Rust, PowerShell, isolamento V1, workflow validation, classificação de impacto e higiene documental também passaram; R3 permaneceu SKIPPED.
-- R3 não foi reaberto para esta proposta. A aprovação histórica de R4/R5 permanece válida para o baseline anteriormente aprovado; ela não representa aprovação automática desta emenda posterior. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
+- R3 não foi reaberto para esta proposta. Os registros de aprovação/fechamento anteriores de R3–R5 são históricos e não representam aprovação dos gates ativos na governança de 02/12/2026. A revisão adversarial independente específica da emenda v0.3.19 e sua aceitação formal continuam pendentes. CI verde, isoladamente, não aprova a emenda.
 - Na governança ativa de 02/12/2026, R1 está em elaboração e R2–R5 permanecem pendentes; os textos/merges anteriores são referências históricas, não baselines normativas ativas.
 
 ## 6. BLOCKER 3 — proveniência causal de microsteps (finding histórico anterior à emenda A/B)
@@ -254,8 +254,8 @@ Os testes de `test_deadlines.py` também verificam que o caminho genérico rejei
 
 ### 8.4 Validação exata
 
-CI [#46973637852](https://github.com/leonardo201800478/SUN/actions/runs/46973637852) — **SUCCESS** no HEAD `de9888e415fda1b8db0ecea230f175e523939876`:
-- CHRONOS R2 Windows: **306/306 PASS**, zero falhas e erros;
+CI [#46974279942](https://github.com/leonardo201800478/SUN/actions/runs/46974279942) — **SUCCESS** no HEAD `0c914e1c6facc2d6be37a0e83b522a5b852095e5`:
+- CHRONOS R2 Windows: **307/307 PASS**, zero falhas e erros (runner pinned executado duas vezes);
 - mutation checks: **PASS** (ambos os mutantes deliberados foram KILLED);
 - worktree: **CLEAN**;
 - Rust workspace Windows, PowerShell, isolamento V1, workflow validation, documentação e quality/unit regression: **PASS**;
@@ -263,4 +263,4 @@ CI [#46973637852](https://github.com/leonardo201800478/SUN/actions/runs/46973637
 
 ### 8.5 Limites de aceitação
 
-Este resultado valida apenas o conjunto de testes executado no SHA citado e não aprova automaticamente R1 v0.3.19, R2 ou qualquer gate. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(17–22), a separação dos ledgers, a proveniência token-backed, o fechamento atômico e os testes antes de qualquer aceitação formal. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes; R3 SKIPPED não é PASS.
+Este resultado valida apenas o conjunto de testes executado no SHA citado e não aprova automaticamente R1 v0.3.19, R2 ou qualquer gate. O modelo é abstrato, não prova fase física de hardware e não autoriza código de produção. A revisão adversarial independente deve verificar o contrato §16.6(17–22), a separação dos ledgers, a proveniência token-backed e a rastreabilidade de cada recibo ao ledger de tokens emitidos, o fechamento atômico e os testes antes de qualquer aceitação formal. Na governança ativa, R1 está em elaboração e R2–R5 permanecem pendentes; R3 SKIPPED não é PASS.

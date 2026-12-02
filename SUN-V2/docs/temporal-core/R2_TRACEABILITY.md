@@ -2,7 +2,7 @@
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
 **Texto-base histórico de referência (não aprovado na governança ativa):** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. A matriz rastreia propriedades candidatas e não promove R1/R2.
-**Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
+**Fontes de referência do texto candidato (R1 em elaboração, não aprovado):** §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
 ## 1. Matriz principal
