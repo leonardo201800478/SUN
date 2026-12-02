@@ -180,7 +180,7 @@ A admissão e a invalidação devem constituir uma única transição lógica ob
 
 Não pode existir estado visível em que a entrada esteja admitida, mas um horizonte que pressupunha sua ausência ainda seja aceito para autorizar avanço.
 
-A regra especial proposta para publicação de deadline na PR #1408 permanece condicional à revisão formal. Este desenho não a incorpora à baseline R1 v0.3.18 nem usa sua igualdade como premissa.
+A regra especial proposta para publicação de deadline na PR #1408 permanece condicional à revisão formal. Este desenho não a incorpora ao texto de referência R1 v0.3.18 nem usa sua igualdade como premissa.
 
 ## 7. Concessão de avanço
 
