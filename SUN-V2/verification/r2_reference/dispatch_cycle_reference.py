@@ -202,7 +202,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         if (
             not isinstance(entry, tuple) or len(entry) != 7
             or not isinstance(entry[0], str)
-            or not isinstance(entry[1], str) or not entry[1].strip()
+            or not isinstance(entry[1], str)
+            or (not entry[1].strip() and entry[0] != "restore")
             or not isinstance(entry[2], int) or isinstance(entry[2], bool) or entry[2] < 0
             or not isinstance(entry[3], str)
             or not isinstance(entry[4], int) or isinstance(entry[4], bool)
@@ -211,6 +212,14 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         ):
             return "dispatch transition receipt is malformed"
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        if action == "restore":
+            if (
+                identity != "" or generation != 0 or parent_id != ""
+                or parent_generation != -1 or token_id != 0
+                or token_generation <= 0
+            ):
+                return "dispatch restore receipt is malformed"
+            continue
         key = (identity, generation)
         if key not in key_set:
             return "dispatch transition receipt references an absent event"
@@ -331,6 +340,15 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     replay_generation = 0
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation = entry
+        if action == "restore":
+            if (
+                identity != "" or generation != 0 or parent_id != ""
+                or parent_generation != -1 or token_id != 0
+                or token_generation != replay_generation + 1
+            ):
+                return "dispatch restore receipt does not advance exactly one generation"
+            replay_generation = token_generation
+            continue
         key = (identity, generation)
         event = event_by_key[key]
         current = states[key]
@@ -401,14 +419,10 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             if (
                 token_id <= 0 or context is None
                 or context[0] != key
-                or token_generation not in (
-                    replay_generation, replay_generation + 1,
-                )
+                or token_generation != replay_generation
                 or token_generation != context[2] + 1
             ):
                 return "token renewal does not follow an active pre-restore context"
-            if token_generation == replay_generation + 1:
-                replay_generation = token_generation
             active[token_id] = (context[0], context[1], token_generation)
         elif action == "finish":
             context = active.get(token_id)
@@ -925,7 +939,7 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
         return DispatchEvaluation(snapshot.cycle, DeadlineCode.INVALID_INPUT, invalid)
-    generation = snapshot.cycle.cycle_generation + (1 if snapshot.cycle.active_tokens else 0)
+    generation = snapshot.cycle.cycle_generation + 1
     tokens = tuple(replace(item, cycle_generation=generation)
                    for item in snapshot.cycle.active_tokens)
     renewals = tuple(
@@ -935,9 +949,12 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
         )
         for token in snapshot.cycle.active_tokens
     )
+    restore_receipt: DispatchLogEntry = (
+        "restore", "", 0, "", -1, 0, generation,
+    )
     restored = replace(
         snapshot.cycle, cycle_generation=generation, active_tokens=tokens,
-        dispatch_log=snapshot.cycle.dispatch_log + renewals,
+        dispatch_log=snapshot.cycle.dispatch_log + (restore_receipt,) + renewals,
     )
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
                               "snapshot restored; prior-generation tokens invalidated")
