@@ -793,13 +793,13 @@ A v0.3.10 incorporou a fronteira de commit de INT acknowledge por perfil; a v0.3
 8. R3 só começa após R1 e R2 aprovados. Nenhum crate de produção antes de R5.
 
 
-## 21. Registro formal de aprovação R1
+## 21. Registro administrativo histórico de R1 (não vigente como status de gate)
 
-- **Decisão:** APROVADO pelo responsável do projeto em 2026-11-24, após parecer favorável à publicação da PR #1281 e revisão independente do Codex sem major issues.
-- **Conteúdo normativo aprovado:** v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`.
+- **Registro histórico:** a versão anterior deste documento registrava uma decisão APROVADO pelo responsável do projeto em 2026-11-24, após parecer favorável à publicação da PR #1281 e revisão independente. Esta anotação é mantida para rastreabilidade do repositório, mas não é considerada aprovação vigente na governança ativa de 02/12/2026.
+- **Conteúdo histórico referenciado:** v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; não aprovado como gate R1 na governança ativa.
 - **Publicação em main:** PR #1281, squash merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`.
 - **Validação vinculada ao candidato:** CI #10611 SUCCESS nos checks aplicáveis; jobs específicos de Rust/hardware/Windows SKIPPED por diff Markdown-only e não considerados PASS; `git diff --check` PASS conforme verificação local do responsável.
-- **Rastreabilidade:** issue #1270 encerrada como concluída; R2 iniciada na issue #1282.
+- **Rastreabilidade histórica registrada:** issue #1270 encerrada no registro anterior; isso não altera o estado atual de R1 em elaboração.
 - **Limites:** a aprovação R1 não aprova R2/R3/R4/R5, não escolhe a arquitetura final e não autoriza código de produção CHRONOS/V2 antes de R5.
 
-Este registro é administrativo: não altera a semântica normativa do conteúdo v0.3.18 aprovado no SHA indicado.
+Este registro é administrativo e histórico. Não altera o conteúdo do texto v0.3.18 no SHA indicado; a classificação de gate vigente permanece R1 EM ELABORAÇÃO / NÃO APROVADO.
