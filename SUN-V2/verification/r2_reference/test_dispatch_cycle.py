@@ -1,0 +1,265 @@
+"""R2-T14 tests for parent-provenance dispatch and same-instant watermark closure."""
+import unittest
+from fractions import Fraction
+
+from chronos_reference import ClockDomain, make_state
+from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
+from dispatch_cycle_reference import (
+    DispatchToken,
+    active_dispatch_token,
+    begin_dispatch,
+    claim_dispatch_event,
+    emit_child,
+    finish_dispatch,
+    finalize_dispatch_watermark,
+    new_dispatch_cycle,
+    restore_dispatch_cycle,
+    snapshot_dispatch_cycle,
+)
+
+
+def machine(*, progress=0, watermark=None):
+    """Build a one-domain abstract fixture with complete deadline input classes."""
+    return make_state(
+        profile="SMS-NTSC-ABSTRACT",
+        domains=[
+            ClockDomain(
+                "cpu", Fraction(1), progress_local=Fraction(progress),
+                horizon_local=Fraction(100),
+            )
+        ],
+        expected_participants=("cpu",),
+        watermark_common=None if watermark is None else Fraction(watermark),
+        input_participants=(
+            ("deadline_publish", frozenset({"cpu"})),
+            ("deadline_cancel", frozenset({"cpu"})),
+            ("deadline_replace", frozenset({"cpu"})),
+        ),
+        profile_revision="candidate-r1-0.3.19",
+    )
+
+
+def published_roots(*, descriptors=(("root", 1, 0, False),), max_microsteps=4):
+    """Publish fixture roots; descriptors are identity, generation, level, commutative."""
+    state = machine()
+    book = DeadlineBook(max_microsteps=max_microsteps)
+    for identity, generation, microstep, commutative in descriptors:
+        result = publish_deadline(
+            book, state, owner="cpu", identity=identity, generation=generation,
+            at_common=Fraction(10), effect_id=f"effect:{identity}:{generation}",
+            microstep=microstep > 0, microstep_level=microstep,
+            commutative=commutative,
+        )
+        if result.code is not DeadlineCode.ACCEPTED:
+            raise AssertionError(result.detail)
+        book = result.book
+    cycle = new_dispatch_cycle(book, at_common=Fraction(10))
+    if cycle.code is not DeadlineCode.ACCEPTED:
+        raise AssertionError(cycle.detail)
+    return cycle.cycle, state
+
+
+class R2T14DispatchProvenanceTests(unittest.TestCase):
+    def test_claim_dispatch_child_finish_and_watermark_form_one_cycle(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        self.assertEqual(claimed.code, DeadlineCode.ACCEPTED)
+        self.assertIsNone(claimed.cycle.book.watermark_common)
+
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        self.assertEqual(begun.code, DeadlineCode.ACCEPTED)
+        token = begun.token
+        blocked_open = finalize_dispatch_watermark(
+            begun.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(blocked_open.code, DeadlineCode.BLOCKED)
+        self.assertEqual(blocked_open.cycle, begun.cycle)
+
+        child = emit_child(
+            begun.cycle, token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
+        child_event = next(item for item in child.cycle.book.deadlines
+                           if item.identity == "child")
+        self.assertEqual(child_event.microstep, 1)
+        self.assertEqual(child.cycle.parent_links, (("child", 1, "root", 1),))
+        self.assertIsNone(child.cycle.book.watermark_common)
+
+        finished_root = finish_dispatch(child.cycle, token)
+        self.assertEqual(finished_root.code, DeadlineCode.ACCEPTED)
+        root = next(item for item in finished_root.cycle.book.deadlines
+                    if item.identity == "root")
+        self.assertEqual(root.status, DeadlineStatus.COMPLETED)
+        self.assertEqual(finish_dispatch(finished_root.cycle, token).code,
+                         DeadlineCode.STALE_IGNORED)
+
+        blocked_child = finalize_dispatch_watermark(
+            finished_root.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(blocked_child.code, DeadlineCode.BLOCKED)
+
+        claimed_child = claim_dispatch_event(
+            finished_root.cycle, state, identity="child", generation=1
+        )
+        self.assertEqual(claimed_child.code, DeadlineCode.ACCEPTED)
+        begun_child = begin_dispatch(
+            claimed_child.cycle, identity="child", generation=1
+        )
+        self.assertEqual(begun_child.code, DeadlineCode.ACCEPTED)
+        finished_child = finish_dispatch(begun_child.cycle, begun_child.token)
+        self.assertEqual(finished_child.code, DeadlineCode.ACCEPTED)
+
+        closed = finalize_dispatch_watermark(
+            finished_child.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(closed.cycle.book.watermark_common, Fraction(10))
+
+    def test_unrelated_roots_at_different_microsteps_are_not_ordered_by_number(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, False), ("root-b", 1, 1, False))
+        )
+        before = cycle
+        result = claim_dispatch_event(cycle, state, identity="root-a", generation=1)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.cycle, before)
+
+    def test_unrelated_noncommutative_roots_same_level_remain_indeterminate(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, False), ("root-b", 1, 0, False))
+        )
+        result = claim_dispatch_event(cycle, state, identity="root-a", generation=1)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.cycle, cycle)
+
+    def test_independent_commutative_roots_can_be_processed(self):
+        cycle, state = published_roots(
+            descriptors=(("root-a", 1, 0, True), ("root-b", 1, 1, True))
+        )
+        first = claim_dispatch_event(cycle, state, identity="root-a", generation=1)
+        self.assertEqual(first.code, DeadlineCode.ACCEPTED)
+        started = begin_dispatch(first.cycle, identity="root-a", generation=1)
+        finished = finish_dispatch(started.cycle, started.token)
+        second = claim_dispatch_event(
+            finished.cycle, state, identity="root-b", generation=1
+        )
+        self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+
+    def test_missing_or_obsolete_parent_generation_cannot_dispatch(self):
+        cycle, state = published_roots()
+        missing = begin_dispatch(cycle, identity="missing", generation=1)
+        obsolete_claim = claim_dispatch_event(
+            cycle, state, identity="root", generation=0
+        )
+        self.assertEqual(missing.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(obsolete_claim.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(missing.cycle, cycle)
+        self.assertEqual(obsolete_claim.cycle, cycle)
+
+    def test_child_emission_outside_dispatch_or_with_forged_token_is_rejected(self):
+        cycle, state = published_roots()
+        forged = DispatchToken(99, 0, "root", 1, Fraction(10), 0)
+        rejected = emit_child(
+            cycle, forged, state, owner="cpu", identity="orphan",
+            generation=1, effect_id="effect:orphan:1",
+        )
+        self.assertEqual(rejected.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(rejected.cycle, cycle)
+
+    def test_dispatch_token_is_single_use_and_child_rejection_is_atomic(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        token = begun.token
+        child = emit_child(
+            begun.cycle, token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        duplicate = emit_child(
+            child.cycle, token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertNotEqual(duplicate.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(duplicate.cycle, child.cycle)
+        finished = finish_dispatch(child.cycle, token)
+        stale = emit_child(
+            finished.cycle, token, state, owner="cpu", identity="late-child",
+            generation=1, effect_id="effect:late-child:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, finished.cycle)
+
+    def test_snapshot_restore_preserves_dispatch_and_invalidates_old_token(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        old_token = begun.token
+        captured = snapshot_dispatch_cycle(begun.cycle)
+        self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
+
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        new_token = active_dispatch_token(
+            restored.cycle, identity="root", generation=1
+        )
+        self.assertIsNotNone(new_token)
+        self.assertNotEqual(old_token.cycle_generation, new_token.cycle_generation)
+
+        stale = emit_child(
+            restored.cycle, old_token, state, owner="cpu", identity="stale-child",
+            generation=1, effect_id="effect:stale-child:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, restored.cycle)
+
+        child = emit_child(
+            restored.cycle, new_token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertEqual(child.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(child.cycle.parent_links, (("child", 1, "root", 1),))
+
+    def test_snapshot_after_child_emission_restores_ancestry_without_duplicate_child(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        captured = snapshot_dispatch_cycle(child.cycle)
+        restored = restore_dispatch_cycle(captured.snapshot)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.cycle.parent_links, (("child", 1, "root", 1),))
+        token = active_dispatch_token(restored.cycle, identity="root", generation=1)
+        duplicate = emit_child(
+            restored.cycle, token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        self.assertNotEqual(duplicate.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(duplicate.cycle, restored.cycle)
+
+    def test_watermark_cannot_close_with_active_dispatch_or_pending_child(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        active = finalize_dispatch_watermark(
+            begun.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(active.code, DeadlineCode.BLOCKED)
+
+        child = emit_child(
+            begun.cycle, begun.token, state, owner="cpu", identity="child",
+            generation=1, effect_id="effect:child:1",
+        )
+        finished = finish_dispatch(child.cycle, begun.token)
+        pending = finalize_dispatch_watermark(
+            finished.cycle, state, target_common=Fraction(10)
+        )
+        self.assertEqual(pending.code, DeadlineCode.BLOCKED)
+        self.assertIsNone(pending.cycle.book.watermark_common)
+
+
+if __name__ == "__main__":
+    unittest.main()
