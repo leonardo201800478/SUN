@@ -144,16 +144,23 @@ def _diagnosed(function):
         generation = params.get("generation")
         if token is not None and identity is None:
             identity, generation = token.parent_identity, token.parent_generation
-        if valid_cycle and identity is None and cycle.active_tokens:
+        if (
+            valid_cycle and identity is None
+            and isinstance(cycle.active_tokens, tuple) and cycle.active_tokens
+            and isinstance(cycle.active_tokens[0], DispatchToken)
+        ):
             token = cycle.active_tokens[0]
             identity, generation = token.parent_identity, token.parent_generation
         if valid_cycle and identity is None and function.__name__ == "finalize_dispatch_watermark":
-            unresolved = sorted(
-                (key for key, status in _state_map(cycle).items()
-                 if status not in (DispatchEventStatus.COMPLETED,
-                                   DispatchEventStatus.CANCELLED,
-                                   DispatchEventStatus.FAILED))
-            )
+            try:
+                unresolved = sorted(
+                    (key for key, status in _state_map(cycle).items()
+                     if status not in (DispatchEventStatus.COMPLETED,
+                                       DispatchEventStatus.CANCELLED,
+                                       DispatchEventStatus.FAILED))
+                )
+            except (AttributeError, TypeError, ValueError):
+                unresolved = []
             if unresolved:
                 identity, generation = unresolved[0]
         event = None
@@ -174,17 +181,23 @@ def _diagnosed(function):
             else DiagnosticOwnerState.NOT_APPLICABLE
         )
         chain = ()
-        if isinstance(identity, str) and isinstance(generation, int) and not isinstance(generation, bool):
-            target = (identity, generation)
-            parent_map = _parent_map(cycle)
-            reverse_chain = [target]
-            current = target
-            seen = {current}
-            while current in parent_map and parent_map[current] not in seen:
-                current = parent_map[current]
-                reverse_chain.append(current)
-                seen.add(current)
-            chain = tuple(reversed(reverse_chain))
+        if (
+            valid_cycle and isinstance(identity, str)
+            and isinstance(generation, int) and not isinstance(generation, bool)
+        ):
+            try:
+                target = (identity, generation)
+                parent_map = _parent_map(cycle)
+                reverse_chain = [target]
+                current = target
+                seen = {current}
+                while current in parent_map and parent_map[current] not in seen:
+                    current = parent_map[current]
+                    reverse_chain.append(current)
+                    seen.add(current)
+                chain = tuple(reversed(reverse_chain))
+            except (AttributeError, TypeError, ValueError):
+                chain = ()
         if function.__name__ == "emit_child" and token is not None:
             parent_key = (token.parent_identity, token.parent_generation)
             child_key = (
@@ -195,7 +208,10 @@ def _diagnosed(function):
             if child_key is not None and child_key not in chain:
                 chain = (parent_key, child_key)
         diagnostic = DispatchDiagnostic(
-            at_common=cycle.at_common if valid_cycle else Fraction(0),
+            at_common=(
+                cycle.at_common if valid_cycle and _exact(cycle.at_common)
+                else Fraction(0)
+            ),
             operation=function.__name__,
             code=result.code,
             owner=owner,
