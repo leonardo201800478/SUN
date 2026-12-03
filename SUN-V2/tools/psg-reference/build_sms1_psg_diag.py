@@ -318,3 +318,156 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             {"continue_after_cpu_halt": False}
         ),
         "rom_size_bytes": ROM_SIZE,
+        "header_offset": HEADER_OFFSET,
+        "header_region_size_byte": "0x4C (SMS export, 32 KiB checksum range)",
+        "reset_entry": 0x0000,
+        "bootstrap_entry": BOOTSTRAP_OFFSET,
+        "test_entry": TEST_ENTRY,
+        "sync_marker": "Z80 PC=$0200 at scenario entry; first scenario instruction, before any scenario PSG write",
+        "program_end": BOOTSTRAP_OFFSET + len(program) - 1,
+        "sha256": digest,
+        "write_count": len(z.writes),
+        "timestamp_basis": "OUT instruction start/end T-states relative to test_entry; not a PSG physical/internal commit-edge claim",
+        "writes": z.writes,
+        "delay_loop_counts": z.delay_counts,
+        "delay_loop_tstates": "26*n + 5 in delay_de; LD DE + CALL overhead adds 27 T-states",
+        "exact_gap_tstates": z.exact_gaps,
+        "program_tstates_before_halt": duration_tstates,
+        "estimated_emulated_seconds_at_sms1_ntsc_u": duration_tstates / CPU_CLOCK_HZ,
+        "limitations": [
+            "Original SUN-authored stimulus; no third-party ROM code or binary data.",
+            "Generated .sms binaries and per-run manifests belong only in the ignored SUN-V2/tests/roms directory; never commit them.",
+            "The ROM is a deterministic stimulus generator, not a physical hardware oracle.",
+            "Internal PSG/LFSR state and sub-cycle acceptance require disposable instrumented emulator builds; PCM alone is insufficient.",
+            "Tone periods 0 and 1 require digital traces; ordinary PCM cannot resolve their output frequency reliably.",
+            "Tone-2 rewrite scenarios are independent cold-start runs. The chosen offset set must be recorded; one offset does not close the full phase sweep."
+        ]
+    }
+    validate_artifacts(bytes(rom), manifest)
+    return bytes(rom), manifest
+
+
+def validate_artifacts(rom: bytes, manifest: dict[str, object]) -> None:
+    if len(rom) != ROM_SIZE:
+        raise ValueError(f"unexpected ROM size: {len(rom)}")
+    if rom[0:3] != bytes((0xC3, 0x00, 0x01)):
+        raise ValueError("reset vector must jump to bootstrap at $0100")
+    if rom[0x100:0x107] != bytes((0xF3, 0x31, 0xF0, 0xDF, 0xC3, 0x00, 0x02)):
+        raise ValueError("bootstrap must DI, set SP=$DFF0 and jump to $0200")
+    if rom[HEADER_OFFSET:HEADER_OFFSET + 8] != b"TMR SEGA":
+        raise ValueError("SMS header signature missing")
+    if rom[HEADER_OFFSET + 15] != SMS_HEADER_REGION_SIZE:
+        raise ValueError("header must identify SMS export / 32 KiB checksum range (0x4C)")
+    checksum = rom[HEADER_OFFSET + 10] | (rom[HEADER_OFFSET + 11] << 8)
+    if checksum != sum(rom[:HEADER_OFFSET] + rom[HEADER_OFFSET + 16:]) & 0xFFFF:
+        raise ValueError("SMS header checksum mismatch")
+    if hashlib.sha256(rom).hexdigest() != manifest.get("sha256"):
+        raise ValueError("manifest SHA-256 does not match ROM")
+    if int(manifest["program_end"]) >= HEADER_OFFSET:
+        raise ValueError("program overlaps the SMS header")
+    writes = manifest.get("writes")
+    if not isinstance(writes, list) or not writes:
+        raise ValueError("scenario has no PSG writes")
+    starts = [int(write["out_instruction_start_tstate"]) for write in writes]
+    if starts != sorted(starts) or len(starts) != len(set(starts)):
+        raise ValueError("OUT instruction timestamps are not strictly increasing")
+    if any(not BOOTSTRAP_OFFSET <= int(write["rom_offset"]) < HEADER_OFFSET for write in writes):
+        raise ValueError("write instruction offset overlaps header or lies outside ROM")
+    if manifest["scenario"] in ("cold-start", "reset-first-data"):
+        first = writes[0]
+        if first["stage"] != "cold_start_first_data_byte" or first["port16"] != 0x007F or first["data"] != 0x0F:
+            raise ValueError("cold-start scenario must begin with an unlatch data byte to $007F")
+        if len(writes) < 2 or writes[1]["data"] != 0x8E:
+            raise ValueError("first-data discriminator must next select tone 0 low nibble")
+        if manifest["scenario"] == "reset-first-data" and not str(manifest.get("reset_procedure", "")).strip():
+            raise ValueError("reset-first-data requires an explicit external reset procedure")
+    if manifest["scenario"] == "tone2-noise-period":
+        period = int(manifest["parameter"])
+        stages = {str(write["stage"]) for write in writes}
+        enable_index = next((i for i, write in enumerate(writes) if write["stage"] == "tone2_noise_periodic_enable"), -1)
+        period_index = next((i for i, write in enumerate(writes) if write["stage"] == f"tone2_period_{period}_latch_while_noise_active"), -1)
+        if f"tone2_period_{period}_data_while_noise_active" not in stages or enable_index < 0 or period_index <= enable_index:
+            raise ValueError("Tone-2 boundary period must be rewritten after Tone-2 noise is active")
+    if manifest["scenario"] == "noise-control":
+        policy = manifest.get("capture_policy", {})
+        if not isinstance(policy, dict) or policy.get("minimum_lfsr_shifts") != 65536:
+            raise ValueError("fixed-noise fixtures must request at least 65,536 LFSR shifts")
+    if manifest["scenario"] == "address-matrix":
+        stages = {str(write["stage"]) for write in writes}
+        for low in ADDRESS_PORTS:
+            for high in ADDRESS_HIGH_BYTES:
+                prefix = f"address_{low:02X}_high_{high:02X}_toggle_"
+                if any(prefix + str(index) not in stages for index in range(4)):
+                    raise ValueError(f"missing address/high-byte fixture: {low:02X}/{high:02X}")
+        for low in (0xC0, 0xC1):
+            if f"negative_{low:02X}_toggle_0" not in stages:
+                raise ValueError(f"missing negative control: {low:02X}")
+
+
+def parse_parameter(value: str | None) -> int | None:
+    return None if value is None else int(value, 0)
+
+
+def write_scenario(output_dir: Path, scenario: str, parameter: int | None, reset_procedure: str | None = None) -> dict[str, object]:
+    rom, manifest = build_scenario(scenario, parameter, reset_procedure)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "" if parameter is None else f"_{parameter:04X}"
+    stem = f"sms1_psg_diag_001_{scenario}{suffix}"
+    rom_path = output_dir / f"{stem}.sms"
+    manifest_path = output_dir / f"{stem}.json"
+    rom_path.write_bytes(rom)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return {
+        "rom": str(rom_path),
+        "manifest": str(manifest_path),
+        "sha256": manifest["sha256"],
+        "writes": manifest["write_count"],
+        "duration": manifest["estimated_emulated_seconds_at_sms1_ntsc_u"],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build original scenario-isolated SUN SMS1 PSG diagnostic ROMs.")
+    parser.add_argument("--scenario", choices=(
+        "cold-start", "reset-first-data", "volume-data", "address-matrix", "tone-period",
+        "noise-control", "tone2-noise-period", "tone2-steady", "tone2-rewrite", "noise-control-rewrite"
+    ))
+    parser.add_argument("--parameter", help="scenario parameter: period, noise control byte, or exact T-state gap (use 0x prefix for hex)")
+    parser.add_argument("--reset-procedure", help="exact external emulator reset API/path used for reset-first-data; required for that scenario")
+    parser.add_argument("--batch-tone2-sweep", action="store_true", help="generate one cold-start ROM for each Tone-2 rewrite gap 18..2065")
+    parser.add_argument("--batch-noise-control-sweep", action="store_true", help="generate one cold-start ROM for each noise-control rewrite gap 18..2065")
+    parser.add_argument("--out-dir", type=Path, default=Path("SUN-V2/tests/roms"), help="local ignored ROM directory")
+    args = parser.parse_args()
+
+    if args.batch_tone2_sweep and args.batch_noise_control_sweep:
+        parser.error("choose only one batch sweep per invocation")
+    if args.batch_tone2_sweep or args.batch_noise_control_sweep:
+        if args.scenario is not None or args.parameter is not None or args.reset_procedure is not None:
+            parser.error("batch sweeps cannot be combined with --scenario, --parameter or --reset-procedure")
+        scenario = "tone2-rewrite" if args.batch_tone2_sweep else "noise-control-rewrite"
+        results = [write_scenario(args.out_dir, scenario, gap) for gap in SWEEP_GAPS]
+        print("Static ROM validation: PASS")
+        print(f"Generated {len(results)} independent cold-start {scenario} ROMs (gaps 18..2065 T-states).")
+        print(f"Output: {args.out_dir}")
+        print(f"First SHA-256: {results[0]['sha256']}")
+        print(f"Last SHA-256: {results[-1]['sha256']}")
+        return
+
+    if args.scenario is None:
+        parser.error("--scenario is required unless a batch sweep is used")
+    if args.scenario == "reset-first-data" and not args.reset_procedure:
+        parser.error("--scenario reset-first-data requires --reset-procedure with the exact external reset API/path")
+    if args.scenario != "reset-first-data" and args.reset_procedure is not None:
+        parser.error("--reset-procedure is valid only for reset-first-data")
+    parameter = parse_parameter(args.parameter)
+    result = write_scenario(args.out_dir, args.scenario, parameter, args.reset_procedure)
+    print("Static ROM validation: PASS")
+    print(f"Scenario: {args.scenario} / parameter={parameter}")
+    print(f"ROM: {result['rom']} ({ROM_SIZE} bytes)")
+    print(f"SHA-256: {result['sha256']}")
+    print(f"Writes: {result['writes']}")
+    print(f"Estimated emulated duration: {result['duration']:.6f} s")
+
+
+if __name__ == "__main__":
+    main()
