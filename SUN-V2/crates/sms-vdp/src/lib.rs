@@ -368,8 +368,10 @@ impl SmsVdp {
         }
     }
 
-    /// Apply an abstract scanline transition supplied by the machine owner.
+    /// Apply one abstract scanline transition supplied by the machine owner.
     ///
+    /// The caller must provide one notification per line in increasing
+    /// scanline-index order. This method does not validate frame progression.
     /// The counter decrements through the active display and the first line
     /// after it, then reloads from R10 during the remaining non-active lines.
     /// The frame interrupt is raised on the following line. This is a logical
