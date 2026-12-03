@@ -9,6 +9,7 @@
 **HEAD da main após PR #1502:** `826610e144c2cbc367305c5d80a7b26e02993d5f` (VDP device-state core integrado).
 **HEAD da main após PR #1505:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf` (Z80-IO-001 merge record e limites publicados).
 **HEAD da main após PR #1507:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4` (SMS I/O evidence ledger, VDP mirror regression e status known-mask semantics).
+**HEAD da main após PR #1508:** `a5e787cc3f0c8181dfb757087b441d972ea63f82` (closeout documental do SMS I/O evidence ledger).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -681,3 +682,19 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Hard blockers:** 315-5124 physical I/O write acceptance edge, per-bit bus drive/hold, profile-specific `$3E/$3F` and FM overlap.
 - **Validation:** Windows x64 Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS in CI [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) on HEAD `31dec2e075eed3f9c573d4ad9c58168c4aee6542`. R2/R3/workflow-validation jobs SKIPPED, not counted as PASS.
 - **Next:** resolve board/profile-specific `$3E/$3F` behavior, electrical bus ownership, and the VDP write acceptance edge. Do not connect VDP writes or create a production SMS I/O decoder from this provisional model.
+
+
+
+## SMS-PSG-001 — SMS1 PSG digital-core contract (2026-12-03)
+
+- **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
+- **Branch:** `docs/sun-v2-psg-sms1-contract`.
+- **Baseline main:** `a5e787cc3f0c8181dfb757087b441d972ea63f82` (post-PR #1508).
+- **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_001.md`, provisional evidence ledger and proposed digital-core boundary.
+- **Scope:** SMS1 integrated PSG only. Defines register/latch interface, /16 clock boundary, tone/noise observations, open reset/phase/write-acceptance questions, and strict separation of digital core, electrical output, analog board stage, reconstruction DSP and host sink.
+- **Critical correction:** the supplied audio proposal's period-0 ultrasonic-toggle interpretation conflicts with SMS Power's current description and V1 behavior (`period <= 1` constant-high). Keep constant-high as the current OBSERVATION; period 0 and 1 still require separate discriminating vectors.
+- **Unresolved:** Tone-2-derived noise phase; noise-divider behavior across noise writes; reset/power-on phase; digital output polarity/absolute amplitude; PSG I/O write acceptance edge; PAL/PAL-M profile clocks; board-specific analog response.
+- **V1 boundary:** `native/sn76489` and its A1 audit remain comparison evidence only. No V1 code was copied, no dependency was added, and no V2 PSG runtime behavior was implemented.
+- **Analog boundary:** the supplied 35 Hz/12 kHz/7.5 kHz/tanh proposal remains HYPOTHESIS/implementation choice, not a measured transfer function. No DSP or CPAL integration is introduced.
+- **Validation:** documentation-only; Rust tests are not applicable. GitHub PR CI must validate documentation hygiene and change-impact classification. No hardware, ROM, PCM or gameplay validation is claimed.
+- **Next:** close the digital PSG evidence questions and adversarially review the proposed state/API before implementing `sun-sms-psg`. Do not connect port `$7F` until the device-specific write acceptance boundary is evidenced.
