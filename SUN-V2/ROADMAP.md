@@ -369,3 +369,13 @@ A primeira fatia do coordenador foi iniciada no crate independente `sun-chronos-
 **Limite desta fatia:** não há agenda física, dispatch, cancelamento/substituição, microsteps, coordenação efetiva de participantes, avanço da CPU, snapshot composto ou integração da máquina SMS. A escolha da agenda continua aberta e exige benchmark Rust direcionado. F2 permanece NOT RUN/BLOCKED.
 
 A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi validada pela PR #1372; ela não cobre lifecycle de deadlines, clock conversion, WAIT, IRQ/NMI, snapshots, replay ou performance. A validação de `Reached(T)` também precisa rejeitar qualquer obrigação pendente que empate o endpoint, sem confundir isso com o horizonte seguro inclusivo isolado. Após esta correção, a próxima fatia é integrar a concessão de avanço CHRONOS às transações retomáveis do Z80/adapter; em seguida, implementar mapa/memória/cartucho e snapshot composto. VDP SMS1 e PSG devem entrar na mesma primeira máquina vertical; F2 só poderá ser avaliado após todos os quatro elementos estarem conectados e testados.
+
+
+## Z80-IO-001 — validated candidate (2026-12-03)
+
+- **Candidate branch:** `feat/sun-v2-z80-io-001`; PR #1504 (draft validation PR, not yet merged).
+- **Validated HEAD:** `abf6a3a608d9a41b13dec0fef648d65e58f03eb0`.
+- **CI:** [#47154789440](https://github.com/leonardo201800478/SUN/actions/runs/47154789440) SUCCESS — Windows x64 Rust format, Clippy, workspace tests and Release build; V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS.
+- **Scope:** only `IN A,(n)` and `OUT (n),A`; no SMS I/O decoder, VDP/PSG connection, full Z80 claim or composite machine snapshot. R2/R3 jobs SKIPPED because this change does not modify those reference/prototype suites.
+- **Evidence boundary:** IN data sample uses the R1-bounded `IoReadT3Inference`; OUT accepts only a peripheral-owned `DeviceSpecific` plan at the supported T3 grant boundary. SMS VDP commit edge remains UNKNOWN and blocked.
+- **Next:** finish PR review and merge after final-head checks. Then investigate the SMS I/O decoder and device-specific commit edges without enabling VDP writes by assumption.
