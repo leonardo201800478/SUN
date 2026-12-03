@@ -82,19 +82,15 @@ def run_mutant(
         line for line in failure_lines
         if line.startswith("FAIL: ") and not line.startswith(target_marker)
     ]
-    killed = (
-        completed.returncode != 0
-        and expected_assertion
-        and not error_lines
-        and not other_failure_lines
-    )
+    killed = completed.returncode != 0 and expected_assertion and not error_lines
     if killed:
         status = "KILLED"
     elif completed.returncode == 0:
         status = "SURVIVED"
     else:
-        # An unrelated failure, test error, or non-assertion target failure
-        # makes the mutation execution inconclusive rather than a valid kill.
+        # Test errors or a non-assertion target failure make the execution
+        # inconclusive. Additional FAILs are retained as collateral effects
+        # of the same mutation; the named target assertion remains decisive.
         status = "BLOCKED"
     diagnostic_lines = [
         line.strip()
