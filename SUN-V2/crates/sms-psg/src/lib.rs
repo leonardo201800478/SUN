@@ -509,7 +509,7 @@ fn clock_noise_counter_output(state: &mut SmsPsgSnapshotV1) {
 
 fn shift_lfsr(state: &mut SmsPsgSnapshotV1) {
     let feedback = if state.noise_control & 0x04 != 0 {
-        u16::from((state.lfsr & SMS_WHITE_NOISE_TAPS).count_ones() & 1)
+        u16::from(((state.lfsr & SMS_WHITE_NOISE_TAPS).count_ones() & 1) as u8)
     } else {
         state.lfsr & 1
     };
