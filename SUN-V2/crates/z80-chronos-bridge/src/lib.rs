@@ -560,6 +560,58 @@ impl Z80ChronosBridge {
         }
     }
 
+    /// Commit an I/O write at the device-specific boundary represented by
+    /// the current T3 grant. The caller must have supplied the matching plan
+    /// when granting IoWrite T1. This increment does not model sub-T-state edges.
+    pub fn commit_io_write<E, F>(
+        &mut self,
+        grant: TStateGrant,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        F: FnOnce() -> Result<(), E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::IoWrite(pins)
+                if pins.phase == IoCyclePhase::T3
+                    && pins.device_commit_pending
+                    && matches!(boundary, BusBoundary::DeviceSpecific(_))
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match self
+            .adapter
+            .commit_write(key, 0, boundary, effect_id, apply_effect)
+        {
+            Ok(receipt) => Ok(receipt),
+            Err(error) => {
+                self.faulted = true;
+                Err(error)
+            }
+        }
+    }
+
     /// Complete the CPU continuation associated with a consumed grant.
     /// Any CPU protocol error after time was committed is terminal; this bridge
     /// will not issue another grant or replay the elapsed interval.
