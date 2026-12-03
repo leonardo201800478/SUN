@@ -16,6 +16,7 @@
 | Mapper writes at FFFC-FFFF are mirrored by system RAM; reads return the RAM mirror | FACT | SMS Power Memory Map and Mappers |
 | Bank-shift bits are applied to bank values when a bank register is written on the documented 512 KiB-capable mapper revision | FACT | SMS Power Mappers; not generalized to every mapper revision |
 | Universal mapper reset banks | UNKNOWN | SMS Power documents revision-dependent/undefined reset states |
+| Power-on contents of system RAM | UNKNOWN | No zero-filled hardware reset behavior is assumed |
 | Open-bus byte for unpopulated or disabled regions | UNKNOWN | Not selected by this slice |
 | Cartridge SRAM mapping and electrical contention | OUT OF SCOPE | No SRAM device is modeled |
 | Port 3E Z80 I/O cycle timing | OUT OF SCOPE | Z80 I/O actions are not implemented in the current CPU subset |
@@ -27,10 +28,10 @@
 - Optional bank shift only for an explicitly selected 512 KiB-capable mapper revision with an exactly 512 KiB image.
 - Sega mapper images larger than the documented 1 MiB bank window are rejected.
 - Three ROM slots and the fixed first 1 KiB region.
-- 8 KiB system RAM and 8 KiB mirroring across C000-FFFF.
+- 8 KiB system RAM and 8 KiB mirroring across C000-FFFF; initial bytes are supplied explicitly.
 - Active-low cartridge and system-RAM enable state.
 - FFFC-FFFF mapper writes, including RAM write-through.
-- Unmapped reads represented as BusRead::Unmapped.
+- Unmapped reads represented as BusRead::Unmapped, without asserting an electrical open-bus value.
 - Z80 bridge integration tests for opcode fetch, immediate operand reads, RAM writes and mapper-register commits. The test ratio is a synthetic exact fixture grid, not a physical SMS clock claim.
 
 ## Causal boundary
