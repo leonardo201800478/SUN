@@ -41,8 +41,8 @@ The internal PSG write-select signal may not be exposed at an accessible test po
 Use only PSG channel 1 for the observable amplitude marker:
 
 1. Disable interrupts.
-2. Write channel 1 tone period `N = 254` using the standard latch/data pair.
-3. Mute all other PSG channels.
+2. For the current candidate address, write channel 1 tone period `N = 254` using latch byte `0x8E` and data byte `0x0F`.
+3. Set channel 1 to maximum level with `0x90`; mute the other attenuators with `0xBF`, `0xDF` and `0xFF`.
 4. Alternate channel 1 attenuation between:
    - `0x90`: channel 1, attenuation 0 (maximum documented digital level).
    - `0x9F`: channel 1, attenuation 15 (off).
@@ -66,10 +66,10 @@ Run the same volume-toggle pattern for the following low-byte addresses:
 | `$5F` | `011` | PSG write | A1-A5 mirror |
 | `$7E` | `010` | PSG write | Documented counter read / reported PSG write |
 | `$7F` | `011` | PSG write | Canonical software-visible PSG port |
-| `$00` | `000` | Not PSG | Negative control; memory control class |
-| `$01` | `001` | Not PSG | Negative control; I/O control class |
+| `$C0` | `110` | Not PSG | Negative control; documented no-effect write region |
+| `$C1` | `111` | Not PSG | Negative control; documented no-effect write region |
 
-For each PSG candidate address, repeat with high-byte values `B = $00, $40, $80, $C0` (and additional values if practical). This tests the reported high-byte-insensitive decode. Do not use `$BE/$BF` as negative controls: those addresses access the VDP and can change VDP state.
+For each PSG candidate address, send the complete setup and toggle sequence through that same address, then repeat with high-byte values `B = $00, $40, $80, $C0` (and additional values if practical). This tests the reported high-byte-insensitive decode. Use `$C0` and `$C1` as negative controls only on a plain SMS1 test setup without an external peripheral decoding that range; the documented common map reports no write effect there. Do not use `$00-$3F` as negative controls because those addresses write memory/I/O control registers. Do not use `$BE/$BF` because those addresses access the VDP and can change VDP state.
 
 Record any board-specific exception rather than forcing it into the common model.
 
