@@ -11,8 +11,7 @@
 - Generator: SUN-V2/tools/psg-reference/build_sms1_psg_diag.py
 - Unit tests: SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
 - Usage: SUN-V2/tools/psg-reference/README.md
-- Generator SHA-256: fd66565e072e53a1275b1094cae27a082c6ea3b5bde24e1be037453ef6984e8a
-- Test source SHA-256: c26e2465384aaba0d51563305fce4cb98ee2b6893e7401553f0353f3b59f7397
+- Generator and test source hashes are recorded with the exact PR commit and CI run; sample ROM SHA-256 values below are content hashes of generated binaries.
 
 The generator uses only Python's standard library and emits original SUN-authored Z80 code. It does not copy third-party diagnostic ROM data.
 
@@ -24,7 +23,8 @@ The generator uses only Python's standard library and emits original SUN-authore
 - Bootstrap disables interrupts, sets SP=$DFF0, then jumps to scenario entry $0200.
 - $0200 is the stable synchronization marker in instrumented traces. The manifest records every OUT (C),A instruction's ROM offset and start/end T-states relative to this entry.
 - These T-states describe Z80 instruction boundaries only. They do not claim the physical PSG latch edge or a particular internal commit subphase.
-- BIOS must be disabled/absent for the cold-start first-write scenario.
+- BIOS must be disabled/absent, or independently verified to have made no earlier PSG writes, for both first-data scenarios.
+- reset-first-data uses the same ROM bytes as cold-start but a distinct manifest reset procedure; the harness must execute and record the emulator reset/software-init path. The ROM cannot trigger or identify the internal reset implementation.
 
 ## 3. Scenario isolation
 
@@ -33,21 +33,25 @@ Each invocation emits one scenario image so phase-sensitive fixtures can start f
 | Scenario | Parameter | Purpose |
 |---|---|---|
 | cold-start | none | First data byte before any latch byte; selected-register discriminator |
+| reset-first-data | none | Same first-data bytes after an explicit emulator reset/software-init path; distinct manifest reset procedure |
 | volume-data | none | Data-byte writes after selecting tone-0 attenuation |
 | address-matrix | none | $40-$7F aliases, B high-byte variants, $C0/$C1 negative controls |
-| tone-period | 0, 1, 2, 3, 0x3FF | Tone boundary/ordinary period cases, one ROM per value |
+| tone-period | 0, 1, 2, 3, 0x3FF | Tone-0 boundary/ordinary period cases, one ROM per value |
+| tone2-boundaries | none | Tone-2-derived noise active while Tone-2 periods 0, 1 and 2 are written |
 | noise-control | E0, E1, E2, E4, E5, E6 | Fixed periodic/white noise settings, one ROM per value |
 | tone2-steady | E3, E7 | Tone-2-derived periodic/white noise steady state |
 | tone2-rewrite | gap 18–4096 T-states | Tone-2 rewrite while Tone-2-derived noise is active |
 | noise-control-rewrite | gap 18–4096 T-states | Rewrite the same noise control at a controlled offset |
 
-For the candidate Tone-2 period 64 model, the full candidate 2 * N * 16 interval is 2048 T-states. Generate gaps 18 through 2065 inclusive, one ROM per cold-start run. The OUT instruction start gap is the supplied gap plus 17 T-states for the following LD BC,nn and LD A,n instructions. This is an explicit software stimulus schedule, not a physical latch-time claim.
+For the candidate Tone-2 period 64 model, the full candidate 2 * N * 16 interval is 2048 T-states. Generate gaps 18 through 2065 inclusive, one ROM per cold-start run. The OUT instruction start gap is the supplied gap plus 17 T-states for the following LD BC,nn and LD A,n instructions. The same 2048-gap batch is available for noise-control rewrites. These are explicit software stimulus schedules, not physical latch-time claims.
+
+For each fixed-noise mode, continue the instrumented reference run after the ROM enters HALT until at least 65,536 LFSR shifts are captured or a complete repeated state cycle is established. The ROM's initial delay loop is not a full-cycle capture guarantee.
 
 ## 4. Static validation
 
 Local validation on the generated source:
 
-- python -m unittest -v test_build_sms1_psg_diag.py: 12/12 PASS.
+- python -m unittest -v test_build_sms1_psg_diag.py: 15/15 PASS.
 - Emitted Z80 opcode-subset execution versus manifest: cold-start, volume-data, Tone-2 rewrite and address matrix PASS; address matrix executed all 162 OUT writes with exact port/data/PC/T-state agreement. This is a builder bytecode smoke interpreter, not a full Z80 emulator.
 - ROM image size: 32,768 bytes.
 - Header signature and size/region byte: PASS.
@@ -55,7 +59,7 @@ Local validation on the generated source:
 - SHA-256/manifest consistency: PASS.
 - Reset/bootstrap/test-entry addresses: PASS.
 - Address/high-byte matrix coverage: PASS.
-- Cold-start first-write ordering: PASS.
+- Cold-start and reset/software-init first-write ordering: PASS.
 - Tone/noise/Tone-2 scenario separation: PASS.
 - Exact 2048-gap T-state padding representability: PASS.
 
@@ -77,6 +81,7 @@ All samples below are 32 KiB and were generated with the same script version. SH
 | noise-control E4 | 927aa58f99b4ab88cdb0bd7845e43aa719a414325b0dde8eb15d31868614cad9 |
 | tone2-steady E3 | 746c2126912cc2b5eec641337d54fb27eaa10c2a88bb21734d9ccefebd652477 |
 | tone2-steady E7 | 7bf93f4c2adf98a6f3ec00e3994c84f12d00223354e557d1b7553ee3c0241d63 |
+| tone2-boundaries | pending sample SHA; generated after this documentation update |
 | tone2-rewrite gap 18 | 0fd8abfe2b8e27c2f40a7db865d32ce7afe622900a7112a5dd6eb51cd498232f |
 
 ## 6. Remaining execution gates
@@ -84,9 +89,9 @@ All samples below are 32 KiB and were generated with the same script version. SH
 | Activity | Status |
 |---|---|
 | Generator implementation | PASS locally |
-| Static generator tests | PASS locally, 12/12 |
-| Full 2048-gap exact-padding representability | PASS locally |
-| Full 2048-ROM batch materialization | NOT RUN |
+| Static generator tests | PASS locally, 15/15 |
+| Full 2048-gap exact-padding representability | PASS locally for Tone-2 and noise-control rewrite batches |
+| Full 2048-ROM batch materialization | NOT RUN for both Tone-2 and noise-control rewrite batches |
 | Sample ROM generation and SHA | PASS locally |
 | ares pinned source build | NOT RUN |
 | MAME pinned source build | NOT RUN |
