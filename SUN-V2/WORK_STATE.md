@@ -2,9 +2,9 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `feat/sun-v2-sms-mem-001-validated`
+**Branch desta atualização:** `docs/sms-mem-001-ci-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
-**HEAD atual da main na continuidade de 2026-12-03:** `674d92535d33d23126433311400d5c53a63a8866` (após a consolidação documental da PR #1495).
+**HEAD da main após a integração de SMS-MEM-001 em 2026-12-03:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -12,7 +12,7 @@
 ## 1. Estado executivo
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
-**Subetapa atual:** SMS-MEM-001 em implementação na branch `feat/sun-v2-sms-mem-001`; primeiro incremento de memória/cartucho com integração de teste Z80/CHRONOS.
+**Subetapa atual:** SMS-MEM-001 concluída e integrada; próxima fatia planejada: VDP-SMS1-001, precedida de auditoria das fontes técnicas e do contrato de I/O Z80.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -31,8 +31,8 @@
 | P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
-| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; handshake de fronteira T-state com `AdvanceConstraints` integrado pela #1414 e modelo auxiliar Z80-INT-002B (#1477); ainda sem agenda/dispatcher operacional, admission/watermark global, mapa SMS ou máquina integrada |
-| Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
+| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. Ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, VDP/PSG ou máquina SMS completa |
+| Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
 | VDP SMS1 / PSG SN76489 | `NOT STARTED` na máquina V2 integrada | Não confundir com subsistemas V1 |
 | ZEXDOC / ZEXALL | `NOT RUN` | Não iniciar campanha completa antes dos pré-requisitos semânticos |
@@ -69,7 +69,7 @@
 
 **PRs antigas encerradas como superseded:** #1402–#1405, #1408, #1410/#1411, #1420–#1431, #1434, #1440/#1441–#1444, #1446–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. As PRs #1410/#1411/#1420 e #1421–#1446 foram consolidadas nas PRs #1484, #1490, #1492 e #1494; as demais mantêm seus respectivos registros de substituição. Nenhum histórico foi apagado.
 
-**PRs abertas:** #1500 — SMS-MEM-001 (`feat/sun-v2-sms-mem-001-validated`), aberta contra a baseline `674d925...`; CI Windows x64 final pendente. PRs #1496–#1499 foram encerradas como superseded durante a correção/renovação das execuções de CI. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
+**PR documental desta atualização:** #1501 — closeout de SMS-MEM-001 (`docs/sms-mem-001-ci-closeout`). PR #1500 foi integrada; PRs #1496–#1499 foram encerradas como superseded. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
 
 ### Consolidação das PRs CHRONOS — 2026-12-03
 
@@ -110,7 +110,7 @@ Os estados são deliberadamente estritos:
 | `TIME-REP-001` | Oráculo bounded para conversão exata, chunk invariance, restore e bordas racionais | `PASS` delimitado | PR #1382; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`; domínio pequeno, não prova overflow global nem congela representação |
 | `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; nove vetores de fronteira e 261 testes R2. O benchmark foi publicado pela PR #1389; ainda faltam intervalo de sessão e mapeamento de perfis |
 | `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `PARTIAL` | PR #1389 HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 e benchmark #46582515139 SUCCESS; três processos por OS, 43/43 digests idênticos Linux/Windows. Resultados em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Sem escolha de agenda; capacidade/OOM não modelados |
-| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `IN PROGRESS` | PR #1500; novo crate `sun-sms-memory`, aguardando CI Windows x64 e revisão final |
+| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `PASS` | PR #1500 MERGED; CI #47139795699 SUCCESS no HEAD validado `6d83ba4f59b33c84d30b11294af0ee638cc64b48`; merge SHA `7fa9530b2d5d706f50de3774bddb77984441ead1`. Escopo não inclui VDP/PSG/gameplay |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
 | `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
@@ -589,3 +589,21 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Autoridade:** R1 v0.3.18, R2 aprovado e limitações R5. Nenhuma alteração em contratos normativos ou produção CHRONOS.
 - **Testes locais:** NOT RUN (sem toolchain Rust local). CI #47138440444 (SHA `00fe580...`): Rustfmt FAIL; demais validações Rust SKIPPED. CI #47138725719 (SHA `e6da2be...`): Rustfmt PASS, Clippy FAIL por `chunks_exact_to_as_chunks` e `unused_mut`; testes/Release SKIPPED. Correções em `f5363be...`. CI #47139146978 (SHA `7aa7150...`): Rustfmt PASS, Clippy PASS; testes FAIL em uma expectativa incorreta do fixture de port 3E (RAM deveria permanecer habilitada com valor 0x40); Release SKIPPED. A expectativa foi corrigida em `16071aa...`. CI #47138979792 foi CANCELLED durante checkout e não valida o código. CI #47139465863 (SHA `cab02ec...`): Rustfmt PASS, Clippy PASS; 16/16 testes unitários do novo crate PASS, mas 2/3 testes de integração PASS e `z80_commits_mapper_register_write_at_wr_deassertion` FAIL porque o byte de opcode não foi inicializado na janela fixa de 1 KiB do fixture Sega. Os demais testes executados passaram; Release SKIPPED. O fixture foi corrigido em `ee4cf66...` definindo explicitamente o opcode na ROM fixa. Exigir nova execução no SHA final.
 - **F2-SMS-001:** permanece BLOCKED / NOT RUN. Esta fatia não constitui máquina SMS integrada nem valida gameplay.
+
+
+---
+
+## Retificação — SMS-MEM-001 integrada e validada (2026-12-03)
+
+- **PR:** #1500 — https://github.com/leonardo201800478/SUN/pull/1500 — MERGED por squash.
+- **Baseline:** `674d92535d33d23126433311400d5c53a63a8866`.
+- **HEAD validado:** `6d83ba4f59b33c84d30b11294af0ee638cc64b48`.
+- **Merge SHA / main após integração:** `7fa9530b2d5d706f50de3774bddb77984441ead1`.
+- **CI Windows x64:** run #47139795699 SUCCESS no HEAD exato. PASS: Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, change impact classification e documentation patch hygiene. R2, R3 e workflow validation ficaram SKIPPED; não são contabilizados como PASS.
+- **Testes do novo crate:** 16/16 unitários PASS; 3/3 integração Z80/CHRONOS/SMS PASS. A suíte workspace completa terminou PASS.
+- **Testes locais:** NOT RUN; não havia toolchain Rust local nesta sessão. A evidência executável é a CI Windows x64 vinculada ao SHA acima.
+- **Implementação integrada:** crate `sun-sms-memory`, mapeamento linear, Sega mapper com revisão explícita, RAM de 8 KiB com espelhamento, controle ativo-baixo por port 3E, estado inicial explícito e commit de escrita através da bridge Z80/CHRONOS.
+- **Limitações:** sem SRAM de cartucho, BIOS/card/expansion arbitration, mappers não-Sega, SMS2/GG, I/O Z80, VDP, PSG, IRQ ou snapshot composto. Sem validação de ROM comercial, boot, gameplay, áudio ou vídeo.
+- **Estado:** SMS-MEM-001 PASS no escopo definido; F2-SMS-001 permanece BLOCKED / NOT RUN.
+- **Histórico de PRs:** #1496–#1499 fechadas como superseded; #1500 é a implementação integrada.
+- **Próxima fatia:** VDP-SMS1-001, após revisão das fontes SMS Power e dos documentos técnicos anexados, definindo primeiro o contrato de I/O e a integração causal com CHRONOS. Não presumir fase física ou timing de VDP sem evidência.
