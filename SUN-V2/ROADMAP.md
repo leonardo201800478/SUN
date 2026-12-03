@@ -484,3 +484,13 @@ A revisão adversarial foi publicada e integrada pela [PR #1517](https://github.
 O resultado é PASS WITH LIMITATIONS para o estado digital local. O crate possui 18 testes unitários, incluindo continuação determinística após snapshot, overflow aritmético atômico e bloqueio de Tone-2 period 0/1.
 
 Próxima etapa: resolver/registrar o clock ratio/phase do perfil e o commit edge do port $7F antes da integração CHRONOS/máquina. Issue #1509 permanece OPEN.
+
+
+
+## SMS-PSG-005 — domínio de clock e semântica de tone write
+
+A pesquisa atualiza [AUDIO_CLOCK_RESEARCH.md](docs/temporal-core/AUDIO_CLOCK_RESEARCH.md) e o contrato do core PSG. SMS Power [Clock Rate](https://www.smspower.org/Development/ClockRate) afirma que o clock de sistema é compartilhado por CPU, PSG e demais dispositivos. Isso sustenta a OBSERVATION de que o Z80 e o PSG integrado usam o mesmo domínio de entrada; o PSG aplica internamente /16. A frequência regional exata continua dependente do perfil NTSC/PAL/PAL-M e das incertezas já registradas.
+
+O tópico SMS Power [SN76489 timing](https://www.smspower.org/forums/13337-SN76489Timing) contém resposta de Maxim (qualificada “from memory”) de que o contador de tom continua até zero e então recarrega do último valor escrito. Isso torna `PreserveCurrentCounter` a escolha de modelo mais bem sustentada para SMS1, sem promovê-la a medição física.
+
+Foi adicionado teste para o countdown preservado após escrita; o crate possui 19 testes. O write-acceptance edge do port $7F, reset/phase do noise divider e Tone-2 noise continuam abertos. Sem integração CHRONOS/I/O nesta etapa.
