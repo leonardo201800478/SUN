@@ -400,3 +400,15 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 - **Validated HEAD:** `31dec2e075eed3f9c573d4ad9c58168c4aee6542`.
 - **CI:** [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) SUCCESS — Windows x64 fmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED.
 - **Scope:** evidence ledger, exhaustive VDP port-mirror regression, and semantic rename to `STATUS_KNOWN_MASK`; no runtime decoder behavior change or physical bus claim.
+
+
+
+## SMS-PSG-001 — SMS1 PSG digital-core contract
+
+Issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509) tracks the evidence and contract required before a V2 PSG implementation. The provisional ledger is [PSG_SMS1_001.md](docs/sms/PSG_SMS1_001.md).
+
+The first V2 PSG increment must be a pure digital state core with fixed-size state, integer clock/divider phase, deterministic chunk-invariant advancement, and no host clock, CPAL, PCM queue, floating-point DSP or analog filter in its hot path. The chip core must not decide I/O write timing; the device owner supplies an evidenced commit boundary.
+
+The attached audio proposal is not treated as a hardware authority. In particular, its period-0 ultrasonic-toggle interpretation conflicts with SMS Power's documented constant-high behavior for period 0/1 and the V1 comparison implementation. Its unipolar output, amplitude constants, 35 Hz/12 kHz/7.5 kHz filters and tanh clipping remain unverified hypotheses. Tone-2-derived noise phase, reset phase, PSG write acceptance edge, PAL/PAL-M clocks and board-specific analog response remain open.
+
+V1's `native/sn76489` is a comparison source only; do not copy it or introduce a path dependency. The SG-1000 discrete PSG remains a distinct profile. No production PSG core, analog stage, CPAL integration or gameplay validation is claimed by this research increment.
