@@ -981,7 +981,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 ## SMS-PSG-012 — trigger pinned reference build after merge (2026-12-03)
 
 - **PR:** to be opened from branch `ci/sms1-psg-reference-build-trigger-001`.
-- **Reason:** GitHub connector exposes workflow/run inspection but not workflow dispatch. The reference workflow therefore retains manual dispatch and adds a narrowly scoped push trigger on main when only the workflow definition, reference pin manifest or build script changes. Ordinary pull requests do not trigger the expensive emulator builds.
+- **Reason:** Keep manual dispatch available while also adding a narrowly scoped push trigger on main when only the workflow definition, reference pin manifest or build script changes. Ordinary pull requests do not trigger the expensive emulator builds.
 - **Expected action:** merging this PR changes the workflow file on main and automatically starts the pinned ares/MAME build.
 - **Current build status:** ares and MAME builds NOT RUN; ROM execution, instrumentation, internal traces and PCM NOT RUN.
 - **Production boundary:** no production code changes.
