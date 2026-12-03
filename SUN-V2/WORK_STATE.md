@@ -613,7 +613,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 ---
 
-## VDP-SMS1-001 — core de estado do VDP iniciado (2026-12-03)
+## VDP-SMS1-001 — registro inicial do core de estado (2026-12-03; superseded pelo closeout final abaixo)
 
 - **Baseline main:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (após PR #1501).
 - **Branch:** `feat/sun-v2-vdp-sms1-001`.
@@ -621,7 +621,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Sem integração temporal:** o crate não possui ClockDomain, MachineTime, scheduler ou timestamps. on_scanline_boundary recebe uma transição lógica sem H-counter/sub-line phase.
 - **UNKNOWN preservados:** status bits 4-0; H/V counter sampling; HBlank/sub-line phase; fetch arbitration; sprite evaluation; commit edge físico de I/O write do 315-5124.
 - **Dependência:** Z80 core ainda não emite I/O actions; adapter/bridge não admitem I/O transactions. R1 v0.3.18 permite sample T3 para I/O read como INFERENCE, mas exige commit device-specific para I/O write. Não ligar VDP writes à bridge até evidência ou revisão formal.
-- **Testes:** 16 testes unitários planejados/implementados no crate; execução CI Windows x64 pendente. Nenhum teste de ROM, renderer, áudio ou gameplay.
+- **Testes no registro inicial:** 16 testes unitários implementados; a CI ainda estava pendente naquele momento. O resultado final vinculado ao SHA exato está no closeout abaixo. Nenhum teste de ROM, renderer, áudio ou gameplay.
 - **Limite:** VDP-SMS1-001 é device-state core, não VDP integrado nem F2-SMS-001. PSG permanece NOT STARTED.
 - **Próxima unidade após este core:** Z80-IO-001, com ciclo I/O, TW automático, WAIT externo e amostragem T3; a escrita no VDP continua bloqueada pelo commit edge UNKNOWN.
 
