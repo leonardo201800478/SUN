@@ -3,7 +3,7 @@
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
 **Branch desta atualização:** `docs/work-state-pr-consolidation-closeout-20261203`
-**Baseline de código da main após a consolidação CHRONOS:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (HEAD após a PR #1494; alterações apenas de documentação e modelos de verificação candidatos).
+**Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).\n**HEAD atual da main na continuidade de 2026-12-03:** `674d92535d33d23126433311400d5c53a63a8866` (após a consolidação documental da PR #1495).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -11,7 +11,7 @@
 ## 1. Estado executivo
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
-**Subetapa atual:** consolidar os contratos temporais e avançar na composição da máquina SMS sem reabrir gates aprovados.
+**Subetapa atual:** SMS-MEM-001 em implementação na branch `feat/sun-v2-sms-mem-001`; primeiro incremento de memória/cartucho com integração de teste Z80/CHRONOS.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -68,7 +68,7 @@
 
 **PRs antigas encerradas como superseded:** #1402–#1405, #1408, #1410/#1411, #1420–#1431, #1434, #1440/#1441–#1444, #1446–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. As PRs #1410/#1411/#1420 e #1421–#1446 foram consolidadas nas PRs #1484, #1490, #1492 e #1494; as demais mantêm seus respectivos registros de substituição. Nenhum histórico foi apagado.
 
-**PRs abertas:** nenhuma na consulta após o merge da #1494. As 17 PRs CHRONOS originais foram encerradas como superseded depois da extração e validação dos incrementos; nenhuma permanece aberta ou aguardando merge.
+**PRs abertas:** #1496 — SMS-MEM-001 (`feat/sun-v2-sms-mem-001`), aberta contra a baseline `674d925...`; CI Windows x64 e revisão no SHA final ainda pendentes. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
 
 ### Consolidação das PRs CHRONOS — 2026-12-03
 
@@ -109,7 +109,7 @@ Os estados são deliberadamente estritos:
 | `TIME-REP-001` | Oráculo bounded para conversão exata, chunk invariance, restore e bordas racionais | `PASS` delimitado | PR #1382; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`; domínio pequeno, não prova overflow global nem congela representação |
 | `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; nove vetores de fronteira e 261 testes R2. O benchmark foi publicado pela PR #1389; ainda faltam intervalo de sessão e mapeamento de perfis |
 | `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `PARTIAL` | PR #1389 HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 e benchmark #46582515139 SUCCESS; três processos por OS, 43/43 digests idênticos Linux/Windows. Resultados em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Sem escolha de agenda; capacidade/OOM não modelados |
-| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `NOT STARTED` | Depende dos contratos e da integração transacional |
+| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `IN PROGRESS` | PR #1496; novo crate `sun-sms-memory`, aguardando CI Windows x64 e revisão final |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
 | `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
