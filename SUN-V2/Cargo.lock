@@ -29,6 +29,17 @@ name = "sun-observability"
 version = "0.1.0"
 
 [[package]]
+name = "sun-sms-memory"
+version = "0.1.0"
+dependencies = [
+ "sun-bus-core",
+ "sun-chronos-time",
+ "sun-z80-bus-adapter",
+ "sun-z80-chronos-bridge",
+ "sun-z80-core",
+]
+
+[[package]]
 name = "sun-z80-bus-adapter"
 version = "0.1.0"
 dependencies = [
