@@ -744,6 +744,236 @@ impl Z80 {
         Ok(())
     }
 
+    /// Complete one I/O-read T-state.
+    ///
+    /// The I/O M-cycle always contains T1, T2, one automatic TW, and T3.
+    /// External WAIT sampled at T2 or any TW can add further TwExternal states.
+    /// The input byte is sampled only at T3 using the approved R1 inference.
+    pub fn complete_io_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::IoRead(mut read) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+
+        match read.phase {
+            IoCyclePhase::T1 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                read.phase = IoCyclePhase::T2;
+            }
+            IoCyclePhase::T2 => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    false,
+                )?;
+                read.external_wait_pending = observation.asserted();
+                read.phase = IoCyclePhase::TwAutomatic;
+            }
+            IoCyclePhase::TwAutomatic => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    true,
+                )?;
+                let needs_external_wait = read.external_wait_pending || observation.asserted();
+                read.external_wait_pending = false;
+                read.phase = if needs_external_wait {
+                    IoCyclePhase::TwExternal
+                } else {
+                    IoCyclePhase::T3
+                };
+            }
+            IoCyclePhase::TwExternal => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    true,
+                )?;
+                if !observation.asserted() {
+                    read.phase = IoCyclePhase::T3;
+                }
+            }
+            IoCyclePhase::T3 => {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let sample = input.io_sample.ok_or(Z80Error::MissingIoSample)?;
+                let expected_key = self.transaction_key(read.transaction_id);
+                if sample.key() != expected_key {
+                    return Err(Z80Error::WrongTransactionKey {
+                        expected: expected_key,
+                        received: sample.key(),
+                    });
+                }
+                if sample.marker_id() != 0
+                    || sample.boundary() != BusBoundary::IoReadT3Inference
+                    || sample.value() > u8::MAX as u64
+                {
+                    return Err(Z80Error::InvalidBusSample);
+                }
+                self.registers.a = sample.value() as u8;
+                self.execution = Execution::InstructionBoundary { opcode: 0xDB };
+                return Ok(());
+            }
+        }
+
+        self.execution = Execution::IoRead(read);
+        Ok(())
+    }
+
+    /// Complete one I/O-write T-state. The peripheral owns the commit edge.
+    ///
+    /// This CPU participant accepts a receipt only for a DeviceSpecific boundary;
+    /// the adapter/ledger validates the exact declared boundary. No generic
+    /// WR-deassertion edge is inferred for an I/O peripheral.
+    pub fn complete_io_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::IoWrite(mut write) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+
+        match write.phase {
+            IoCyclePhase::T1 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                write.phase = IoCyclePhase::T2;
+            }
+            IoCyclePhase::T2 => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    false,
+                )?;
+                write.external_wait_pending = observation.asserted();
+                write.phase = IoCyclePhase::TwAutomatic;
+            }
+            IoCyclePhase::TwAutomatic => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    true,
+                )?;
+                let needs_external_wait = write.external_wait_pending || observation.asserted();
+                write.external_wait_pending = false;
+                write.phase = if needs_external_wait {
+                    IoCyclePhase::TwExternal
+                } else {
+                    IoCyclePhase::T3
+                };
+            }
+            IoCyclePhase::TwExternal => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    true,
+                )?;
+                if !observation.asserted() {
+                    write.phase = IoCyclePhase::T3;
+                }
+            }
+            IoCyclePhase::T3 => {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let receipt = input.io_commit.ok_or(Z80Error::MissingIoCommit)?;
+                let expected_key = self.transaction_key(write.transaction_id);
+                if receipt.key() != expected_key {
+                    return Err(Z80Error::WrongTransactionKey {
+                        expected: expected_key,
+                        received: receipt.key(),
+                    });
+                }
+                if receipt.marker_id() != 0
+                    || !matches!(receipt.boundary(), BusBoundary::DeviceSpecific(_))
+                {
+                    return Err(Z80Error::InvalidIoCommit);
+                }
+                self.execution = Execution::InstructionBoundary { opcode: 0xD3 };
+                return Ok(());
+            }
+        }
+
+        self.execution = Execution::IoWrite(write);
+        Ok(())
+    }
+
     /// Complete a memory-write T-state; the device effect must already have been
     /// committed by the bus ledger at the WR deactivation boundary in T3.
     pub fn complete_memory_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
