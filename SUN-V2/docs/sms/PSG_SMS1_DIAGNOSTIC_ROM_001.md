@@ -1,9 +1,9 @@
 # SMS1 PSG — diagnostic ROM generator 001
 
-**Date:** 2026-12-03  
-**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN  
-**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
-**Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md  
+**Date:** 2026-12-03
+**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
+**Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md
 **Local output:** SUN-V2/tests/roms/ (Git-ignored)
 
 ## 1. Deliverables
@@ -11,8 +11,8 @@
 - Generator: SUN-V2/tools/psg-reference/build_sms1_psg_diag.py
 - Unit tests: SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
 - Usage: SUN-V2/tools/psg-reference/README.md
-- Generator SHA-256: d91a47ae595ebcca63801e6e752c37e1666fd943b1638f57c7c8156d06444216
-- Test source SHA-256: 3cde400b291a7ed80e4ec79a2b1da798f3bc1e8fbb182bb5f8454a376979eee2
+- Generator SHA-256: 2f5bf0c22fbd572f8bbe4bc7eb5f1451b93af725d94bf9c511cd4cad3555c23c
+- Test source SHA-256: 28b3246f85fbd48f4d8cf9d820672669863e0c4400409bc3f7763829a6c59651
 
 The generator uses only Python's standard library and emits original SUN-authored Z80 code. It does not copy third-party diagnostic ROM data.
 
@@ -60,7 +60,7 @@ The delay loop inside a ROM is not evidence that the required trace duration was
 
 Local validation on the generated source:
 
-- python -m unittest -v test_build_sms1_psg_diag.py: **16/16 PASS**.
+- python -m unittest -v test_build_sms1_psg_diag.py: **17/17 PASS**.
 - Emitted Z80 opcode-subset execution versus manifest: cold-start, reset-first-data, volume-data, Tone-2 rewrite and Tone-2 boundary cases PASS.
 - Address-matrix bytecode execution: all **162 OUT writes** matched manifest port, data, ROM offset and T-state boundaries.
 - Full 2048-gap exact-padding range: PASS.
@@ -98,7 +98,7 @@ All samples below are 32 KiB. SHA-256 values are reproduced in the local JSON ma
 | Activity | Status |
 |---|---|
 | Generator implementation | PASS locally |
-| Static generator tests | PASS locally, 16/16 |
+| Static generator tests | PASS locally, 17/17 |
 | Both 2048-ROM rewrite batch modes | PASS locally; files counted then discarded from temporary smoke directory |
 | Sample ROM generation and SHA | PASS locally |
 | ares pinned source build | NOT RUN |
