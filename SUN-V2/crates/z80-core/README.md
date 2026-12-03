@@ -1,6 +1,6 @@
 # SUN V2 — Z80 Core
 
-Fatia executável inicial: fetch M1, NOP, LD A,n e LD (HL),A, como participante temporal conduzido externamente.
+Fatia executável atual: fetch M1, NOP, LD A,n, LD (HL),A, IN A,(n) e OUT (n),A, como participante temporal conduzido externamente.
 
 ## Ownership temporal
 
@@ -23,6 +23,9 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 ## Escopo implementado
 
 - Fetch M1 T1/T2/Tw/T3/T4, refresh I:R' e incremento de R.
+- I/O M-cycle T1/T2/TwAutomatic/TwExternal/T3, com um TW automático obrigatório e WAIT externo amostrado em T2 e no TW automático/externo.
+- IN A,(n) (0xDB): captura A como byte alto do endereço de porto, busca n como byte baixo, amostra a entrada em T3 e atualiza A sem alterar flags.
+- OUT (n),A (0xD3): captura endereço A:n e payload A, exige commit DeviceSpecific do periférico e só conclui T3 após CommitReceipt.
 - Opcode amostrado no ponto T3 por token de barramento.
 - NOP (0x00).
 - LD A,n (0x3E), com ciclo separado de leitura de memória T1/T2/Tw/T3 e amostragem do imediato em T3.
@@ -32,7 +35,9 @@ O crate `sun-z80-bus-adapter` cria e mantém cada `PendingBusTransaction`, regis
 
 ## Limitações
 
-- Implementa somente o ciclo de escrita necessário a LD (HL),A; não implementa outros writes, I/O, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- Implementa somente o ciclo de escrita necessário a LD (HL),A e o ciclo de I/O para IN A,(n)/OUT (n),A; não implementa outros writes/I/O opcodes, ciclos internos, demais opcodes, HALT, IRQ/NMI ou barramento SMS completo.
+- OUT (n),A fica bloqueado antes de T1 quando o periférico não fornece uma fronteira DeviceSpecific suportada. A fronteira atual precisa ser representável no T3 grant; não se inferem fases sub-T-state.
+- IN A,(n) aceita um byte totalmente resolvido; máscara de dados parcialmente dirigidos/open bus ainda não está modelada.
 - A fronteira T3 de leitura padrão não-M1 está classificada como INFERENCE no R1; ainda não declara compatibilidade de perfil SMS.
 - Não possui coordenador CHRONOS nem agenda; recebe concessões do coordenador futuro.
 - O adapter transacional existe, mas ainda não há mapa/decode SMS, integração com dispositivos nem snapshot composto CPU+adapter.
@@ -43,3 +48,7 @@ Este é um corte incremental da primeira fatia vertical, não uma CPU completa.
 ## Contrato do adaptador
 
 O contrato de ownership, WAIT, amostragem, commit e snapshot está em [Z80_BUS_ADAPTER_CONTRACT.md](../../docs/z80/Z80_BUS_ADAPTER_CONTRACT.md). O próximo incremento é integrar `sun-z80-bus-adapter` à SMS temporal machine, implementar decode de endereço e compor snapshots CPU+adapter.
+
+## Incremento Z80-IO-001
+
+A semântica e os limites do primeiro suporte a I/O estão registrados em [Z80_IO_001.md](../../docs/z80/Z80_IO_001.md). O incremento não implementa decode SMS nem habilita escrita no VDP: o commit edge do periférico permanece UNKNOWN até evidência específica.

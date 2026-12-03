@@ -73,6 +73,38 @@ pub struct MemoryWritePins {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoCyclePhase {
+    T1,
+    T2,
+    TwAutomatic,
+    TwExternal,
+    T3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoReadPins {
+    pub transaction_id: u64,
+    pub phase: IoCyclePhase,
+    pub port_address: u16,
+    pub iorq_n: bool,
+    pub rd_n: bool,
+    pub wait_sample: bool,
+    pub data_sample: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoWritePins {
+    pub transaction_id: u64,
+    pub phase: IoCyclePhase,
+    pub port_address: u16,
+    pub data: u8,
+    pub iorq_n: bool,
+    pub wr_n: bool,
+    pub wait_sample: bool,
+    pub device_commit_pending: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Pins {
     pub transaction_id: u64,
     pub phase: M1Phase,
@@ -90,6 +122,8 @@ pub enum Z80Action {
     M1(M1Pins),
     MemoryRead(MemoryReadPins),
     MemoryWrite(MemoryWritePins),
+    IoRead(IoReadPins),
+    IoWrite(IoWritePins),
     InstructionBoundary { opcode: u8 },
 }
 
@@ -103,6 +137,10 @@ pub struct Z80TStateInput {
     pub memory_sample: Option<BusSample>,
     /// Required at WR deactivation for a memory-write M-cycle.
     pub memory_commit: Option<CommitReceipt>,
+    /// Required at the T3 sample boundary for an I/O-read M-cycle.
+    pub io_sample: Option<BusSample>,
+    /// Required at the device-specific commit boundary for an I/O-write M-cycle.
+    pub io_commit: Option<CommitReceipt>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +162,9 @@ pub enum Z80Error {
     MissingMemorySample,
     MissingMemoryCommit,
     InvalidMemoryCommit,
+    MissingIoSample,
+    MissingIoCommit,
+    InvalidIoCommit,
     UnsupportedOpcode {
         opcode: u8,
         address: u16,
@@ -132,8 +173,19 @@ pub enum Z80Error {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoPortDirection {
+    InputAccumulator,
+    OutputAccumulator,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadAImmediate,
+    IoPortImmediate {
+        direction: IoPortDirection,
+        high_address: u8,
+        output_data: Option<u8>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,6 +205,21 @@ pub struct MemoryWriteSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoReadSnapshot {
+    pub transaction_id: u64,
+    pub port_address: u16,
+    pub phase: IoCyclePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoWriteSnapshot {
+    pub transaction_id: u64,
+    pub port_address: u16,
+    pub data: u8,
+    pub phase: IoCyclePhase,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Snapshot {
     pub transaction_id: u64,
     pub operand_transaction_id: u64,
@@ -169,6 +236,8 @@ pub enum Z80ExecutionSnapshot {
     M1(M1Snapshot),
     MemoryRead(MemoryReadSnapshot),
     MemoryWrite(MemoryWriteSnapshot),
+    IoRead(IoReadSnapshot),
+    IoWrite(IoWriteSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -195,6 +264,42 @@ impl From<MemoryWriteState> for MemoryWriteSnapshot {
         Self {
             transaction_id: value.transaction_id,
             address: value.address,
+            data: value.data,
+            phase: value.phase,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct IoReadState {
+    transaction_id: u64,
+    port_address: u16,
+    phase: IoCyclePhase,
+}
+
+impl From<IoReadState> for IoReadSnapshot {
+    fn from(value: IoReadState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            port_address: value.port_address,
+            phase: value.phase,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct IoWriteState {
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    phase: IoCyclePhase,
+}
+
+impl From<IoWriteState> for IoWriteSnapshot {
+    fn from(value: IoWriteState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            port_address: value.port_address,
             data: value.data,
             phase: value.phase,
         }
@@ -251,6 +356,8 @@ enum Execution {
     M1(M1State),
     MemoryRead(MemoryReadState),
     MemoryWrite(MemoryWriteState),
+    IoRead(IoReadState),
+    IoWrite(IoWriteState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -302,7 +409,11 @@ impl Z80 {
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
-            Execution::M1(_) | Execution::MemoryRead(_) | Execution::MemoryWrite(_) => {
+            Execution::M1(_)
+            | Execution::MemoryRead(_)
+            | Execution::MemoryWrite(_)
+            | Execution::IoRead(_)
+            | Execution::IoWrite(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
@@ -343,6 +454,8 @@ impl Z80 {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
             Execution::MemoryRead(read) => Ok(Z80Action::MemoryRead(memory_read_pins(read))),
             Execution::MemoryWrite(write) => Ok(Z80Action::MemoryWrite(memory_write_pins(write))),
+            Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
+            Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
@@ -359,7 +472,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP (0x00), LD A,n (0x3E), and LD (HL),A (0x77) are implemented in this slice.
+    /// NOP, LD A,n, LD (HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -376,6 +489,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -404,6 +519,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -433,6 +550,28 @@ impl Z80 {
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
+                if opcode == 0xDB || opcode == 0xD3 {
+                    let direction = if opcode == 0xDB {
+                        IoPortDirection::InputAccumulator
+                    } else {
+                        IoPortDirection::OutputAccumulator
+                    };
+                    let output_data = (opcode == 0xD3).then_some(self.registers.a);
+                    let high_address = self.registers.a;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::IoPortImmediate {
+                            direction,
+                            high_address,
+                            output_data,
+                        },
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x3E {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -500,6 +639,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -528,6 +669,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.opcode_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -551,12 +694,268 @@ impl Z80 {
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary { opcode: 0x3E };
                     }
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction,
+                        high_address,
+                        output_data,
+                    } => {
+                        let low_address = sample.value() as u8;
+                        let port_address = (u16::from(high_address) << 8) | u16::from(low_address);
+                        let io_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = io_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = match (direction, output_data) {
+                            (IoPortDirection::InputAccumulator, None) => {
+                                Execution::IoRead(IoReadState {
+                                    transaction_id: io_transaction_id,
+                                    port_address,
+                                    phase: IoCyclePhase::T1,
+                                })
+                            }
+                            (IoPortDirection::OutputAccumulator, Some(data)) => {
+                                Execution::IoWrite(IoWriteState {
+                                    transaction_id: io_transaction_id,
+                                    port_address,
+                                    data,
+                                    phase: IoCyclePhase::T1,
+                                })
+                            }
+                            _ => return Err(Z80Error::InvalidSnapshot),
+                        };
+                    }
                 }
                 return Ok(());
             }
         }
 
         self.execution = Execution::MemoryRead(read);
+        Ok(())
+    }
+
+    /// Complete one I/O-read T-state.
+    ///
+    /// The I/O M-cycle always contains T1, T2, one automatic TW, and T3.
+    /// External WAIT sampled at T2 or any TW can add further TwExternal states.
+    /// The input byte is sampled only at T3 using the approved R1 inference.
+    pub fn complete_io_read_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::IoRead(mut read) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+
+        match read.phase {
+            IoCyclePhase::T1 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                read.phase = IoCyclePhase::T2;
+            }
+            IoCyclePhase::T2 => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    false,
+                )?;
+                read.phase = IoCyclePhase::TwAutomatic;
+            }
+            IoCyclePhase::TwAutomatic => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    true,
+                )?;
+                read.phase = if observation.asserted() {
+                    IoCyclePhase::TwExternal
+                } else {
+                    IoCyclePhase::T3
+                };
+            }
+            IoCyclePhase::TwExternal => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(read.transaction_id),
+                    observation,
+                    true,
+                )?;
+                if !observation.asserted() {
+                    read.phase = IoCyclePhase::T3;
+                }
+            }
+            IoCyclePhase::T3 => {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let sample = input.io_sample.ok_or(Z80Error::MissingIoSample)?;
+                let expected_key = self.transaction_key(read.transaction_id);
+                if sample.key() != expected_key {
+                    return Err(Z80Error::WrongTransactionKey {
+                        expected: expected_key,
+                        received: sample.key(),
+                    });
+                }
+                if sample.marker_id() != 0
+                    || sample.boundary() != BusBoundary::IoReadT3Inference
+                    || sample.value() > u8::MAX as u64
+                {
+                    return Err(Z80Error::InvalidBusSample);
+                }
+                self.registers.a = sample.value() as u8;
+                self.execution = Execution::InstructionBoundary { opcode: 0xDB };
+                return Ok(());
+            }
+        }
+
+        self.execution = Execution::IoRead(read);
+        Ok(())
+    }
+
+    /// Complete one I/O-write T-state. The peripheral owns the commit edge.
+    ///
+    /// This CPU participant accepts a receipt only for a DeviceSpecific boundary;
+    /// the adapter/ledger validates the exact declared boundary. No generic
+    /// WR-deassertion edge is inferred for an I/O peripheral.
+    pub fn complete_io_write_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
+        let Execution::IoWrite(mut write) = self.execution else {
+            return Err(Z80Error::NoInstructionActive);
+        };
+
+        match write.phase {
+            IoCyclePhase::T1 => {
+                if input != Z80TStateInput::default() {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                write.phase = IoCyclePhase::T2;
+            }
+            IoCyclePhase::T2 => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    false,
+                )?;
+                write.phase = IoCyclePhase::TwAutomatic;
+            }
+            IoCyclePhase::TwAutomatic => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    true,
+                )?;
+                write.phase = if observation.asserted() {
+                    IoCyclePhase::TwExternal
+                } else {
+                    IoCyclePhase::T3
+                };
+            }
+            IoCyclePhase::TwExternal => {
+                if input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let observation = input
+                    .wait_observation
+                    .ok_or(Z80Error::MissingWaitObservation)?;
+                validate_wait_observation(
+                    self.transaction_key(write.transaction_id),
+                    observation,
+                    true,
+                )?;
+                if !observation.asserted() {
+                    write.phase = IoCyclePhase::T3;
+                }
+            }
+            IoCyclePhase::T3 => {
+                if input.wait_observation.is_some()
+                    || input.opcode_sample.is_some()
+                    || input.memory_sample.is_some()
+                    || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                {
+                    return Err(Z80Error::UnexpectedInput);
+                }
+                let receipt = input.io_commit.ok_or(Z80Error::MissingIoCommit)?;
+                let expected_key = self.transaction_key(write.transaction_id);
+                if receipt.key() != expected_key {
+                    return Err(Z80Error::WrongTransactionKey {
+                        expected: expected_key,
+                        received: receipt.key(),
+                    });
+                }
+                if receipt.marker_id() != 0
+                    || !matches!(receipt.boundary(), BusBoundary::DeviceSpecific(_))
+                {
+                    return Err(Z80Error::InvalidIoCommit);
+                }
+                self.execution = Execution::InstructionBoundary { opcode: 0xD3 };
+                return Ok(());
+            }
+        }
+
+        self.execution = Execution::IoWrite(write);
         Ok(())
     }
 
@@ -578,6 +977,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -603,6 +1004,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -644,6 +1047,8 @@ impl Z80 {
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
             Execution::MemoryRead(read) => Z80ExecutionSnapshot::MemoryRead(read.into()),
             Execution::MemoryWrite(write) => Z80ExecutionSnapshot::MemoryWrite(write.into()),
+            Execution::IoRead(read) => Z80ExecutionSnapshot::IoRead(read.into()),
+            Execution::IoWrite(write) => Z80ExecutionSnapshot::IoWrite(write.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -700,9 +1105,23 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
+                let purpose_valid = match state.purpose {
+                    MemoryReadPurpose::LoadAImmediate => true,
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction: IoPortDirection::InputAccumulator,
+                        high_address,
+                        output_data: None,
+                    } => high_address == snapshot.registers.a,
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction: IoPortDirection::OutputAccumulator,
+                        high_address,
+                        output_data: Some(data),
+                    } => high_address == snapshot.registers.a && data == snapshot.registers.a,
+                    _ => false,
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || state.address != snapshot.registers.pc
-                    || state.purpose != MemoryReadPurpose::LoadAImmediate
+                    || !purpose_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -727,8 +1146,38 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::IoRead(state) => {
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || (state.port_address >> 8) as u8 != snapshot.registers.a
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::IoRead(IoReadState {
+                    transaction_id: state.transaction_id,
+                    port_address: state.port_address,
+                    phase: state.phase,
+                })
+            }
+            Z80ExecutionSnapshot::IoWrite(state) => {
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || (state.port_address >> 8) as u8 != snapshot.registers.a
+                    || state.data != snapshot.registers.a
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::IoWrite(IoWriteState {
+                    transaction_id: state.transaction_id,
+                    port_address: state.port_address,
+                    data: state.data,
+                    phase: state.phase,
+                })
+            }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
-                if opcode == 0x00 || opcode == 0x3E || opcode == 0x77 =>
+                if opcode == 0x00
+                    || opcode == 0x3E
+                    || opcode == 0x77
+                    || opcode == 0xDB
+                    || opcode == 0xD3 =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -806,6 +1255,41 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
     }
 }
 
+fn io_read_pins(read: IoReadState) -> IoReadPins {
+    let active = read.phase != IoCyclePhase::T1;
+    let wait_sample = matches!(
+        read.phase,
+        IoCyclePhase::T2 | IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal
+    );
+    IoReadPins {
+        transaction_id: read.transaction_id,
+        phase: read.phase,
+        port_address: read.port_address,
+        iorq_n: !active,
+        rd_n: !active,
+        wait_sample,
+        data_sample: read.phase == IoCyclePhase::T3,
+    }
+}
+
+fn io_write_pins(write: IoWriteState) -> IoWritePins {
+    let active = write.phase != IoCyclePhase::T1;
+    let wait_sample = matches!(
+        write.phase,
+        IoCyclePhase::T2 | IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal
+    );
+    IoWritePins {
+        transaction_id: write.transaction_id,
+        phase: write.phase,
+        port_address: write.port_address,
+        data: write.data,
+        iorq_n: !active,
+        wr_n: !active,
+        wait_sample,
+        device_commit_pending: write.phase == IoCyclePhase::T3,
+    }
+}
+
 fn m1_pins(m1: M1State) -> M1Pins {
     let (address, m1_n, mreq_n, rd_n, rfsh_n, wait_sample, opcode_sample) = match m1.phase {
         M1Phase::T1 => (m1.address, false, true, true, true, false, false),
@@ -836,13 +1320,13 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
-        Z80Registers, Z80TStateInput,
+        IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+        Z80ExecutionSnapshot, Z80Registers, Z80TStateInput,
     };
     use std::cell::Cell;
     use sun_bus_core::{
-        BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
-        WaitBoundary, WaitSource,
+        BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction,
+        TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
     };
 
     fn key(id: u64) -> TransactionKey {
@@ -894,6 +1378,8 @@ mod tests {
             opcode_sample: None,
             memory_sample: None,
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         }
     }
 
@@ -949,6 +1435,8 @@ mod tests {
             opcode_sample: None,
             memory_sample: Some(sample),
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         }
     }
 
@@ -967,6 +1455,157 @@ mod tests {
             opcode_sample: Some(sample),
             memory_sample: None,
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
+        }
+    }
+
+    fn io_read_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            if index == 1 {
+                ledger.record_automatic_tw(transaction_key, 0).unwrap();
+            }
+            observation = Some(
+                ledger
+                    .record_wait_sample(
+                        transaction_key,
+                        index,
+                        WaitSource::Fixture,
+                        if index == 0 {
+                            WaitBoundary::T2Falling
+                        } else {
+                            WaitBoundary::TwFalling
+                        },
+                        if index == sample_id { asserted } else { true },
+                    )
+                    .unwrap(),
+            );
+        }
+        Z80TStateInput {
+            wait_observation: observation,
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_write_plan() -> CommitPlan {
+        CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::DeviceSpecific(0x1234),
+            evidence: EvidenceClass::Fact,
+        }
+    }
+
+    fn io_write_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor =
+            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, io_write_plan())
+                .unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            if index == 1 {
+                ledger.record_automatic_tw(transaction_key, 0).unwrap();
+            }
+            observation = Some(
+                ledger
+                    .record_wait_sample(
+                        transaction_key,
+                        index,
+                        WaitSource::Fixture,
+                        if index == 0 {
+                            WaitBoundary::T2Falling
+                        } else {
+                            WaitBoundary::TwFalling
+                        },
+                        if index == sample_id { asserted } else { true },
+                    )
+                    .unwrap(),
+            );
+        }
+        Z80TStateInput {
+            wait_observation: observation,
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_read_sample(id: u64, value: u8) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        let sample = ledger
+            .sample(
+                transaction_key,
+                0,
+                BusBoundary::IoReadT3Inference,
+                u64::from(value),
+            )
+            .unwrap();
+        Z80TStateInput {
+            io_sample: Some(sample),
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_write_commit(id: u64, effect_id: u64) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let plan = io_write_plan();
+        let descriptor =
+            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, plan).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        let receipt = ledger
+            .commit_with(transaction_key, 0, plan.boundary, effect_id, || {
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        Z80TStateInput {
+            io_commit: Some(receipt),
+            ..Z80TStateInput::default()
         }
     }
 
@@ -1013,6 +1652,266 @@ mod tests {
         );
         assert_eq!((cpu.registers().pc, cpu.registers().r), (0x1235, 0xFF));
         assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0x00));
+    }
+
+    #[test]
+    fn in_a_immediate_runs_three_m_cycles_and_samples_at_io_t3() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        let mut cycles = 0;
+
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cycles += 1;
+
+        let Z80Action::MemoryRead(operand_t1) = cpu.next_action().unwrap() else {
+            panic!("expected immediate port operand read");
+        };
+        let operand_id = operand_t1.transaction_id;
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cycles += 1;
+        cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cycles += 1;
+        cpu.complete_memory_read_tstate(memory(operand_id, 0xBE))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T1");
+        };
+        let io_id = io_t1.transaction_id;
+        assert_eq!(io_id, operand_id + 1);
+        assert_eq!(io_t1.port_address, 0xA5BE);
+        assert!(io_t1.iorq_n && io_t1.rd_n);
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t2) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T2");
+        };
+        assert_eq!(io_t2.phase, IoCyclePhase::T2);
+        assert!(io_t2.wait_sample && !io_t2.iorq_n && !io_t2.rd_n);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_tw) = cpu.next_action().unwrap() else {
+            panic!("expected automatic I/O TW");
+        };
+        assert_eq!(io_tw.phase, IoCyclePhase::TwAutomatic);
+        assert!(io_tw.wait_sample);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t3) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T3");
+        };
+        assert_eq!(io_t3.phase, IoCyclePhase::T3);
+        assert!(io_t3.data_sample);
+        cpu.complete_io_read_tstate(io_read_sample(io_id, 0x5A))
+            .unwrap();
+        cycles += 1;
+
+        assert_eq!(cycles, 11);
+        assert_eq!(cpu.registers().a, 0x5A);
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xDB }
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xDB));
+    }
+
+    #[test]
+    fn io_wait_sampling_distinguishes_automatic_and_external_tw_states() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4100,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read");
+        };
+        let io_id = t1.transaction_id;
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_auto) = cpu.next_action().unwrap() else {
+            panic!("expected automatic TW");
+        };
+        assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, true))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_external) = cpu.next_action().unwrap() else {
+            panic!("expected external TW after T2 WAIT");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 2, true))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_external_again) = cpu.next_action().unwrap() else {
+            panic!("expected repeated external TW");
+        };
+        assert_eq!(tw_external_again.phase, IoCyclePhase::TwExternal);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 3, false))
+            .unwrap();
+
+        let Z80Action::IoRead(t3) = cpu.next_action().unwrap() else {
+            panic!("expected T3 after WAIT release");
+        };
+        assert_eq!(t3.phase, IoCyclePhase::T3);
+        cpu.complete_io_read_tstate(io_read_sample(io_id, 0xC3))
+            .unwrap();
+        assert_eq!(cpu.registers().a, 0xC3);
+    }
+
+    #[test]
+    fn out_immediate_a_preserves_port_and_data_until_device_commit() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x5000,
+            a: 0x66,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xD3)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected immediate port operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O write T1");
+        };
+        let io_id = t1.transaction_id;
+        assert_eq!((t1.port_address, t1.data), (0x66BE, 0x66));
+        cpu.complete_io_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait(io_id, 0, false))
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait(io_id, 1, false))
+            .unwrap();
+
+        let Z80Action::IoWrite(t3) = cpu.next_action().unwrap() else {
+            panic!("expected I/O write T3");
+        };
+        assert_eq!(t3.phase, IoCyclePhase::T3);
+        assert!(t3.device_commit_pending);
+        cpu.complete_io_write_tstate(io_write_commit(io_id, 0x77))
+            .unwrap();
+
+        assert_eq!(cpu.registers().a, 0x66);
+        assert_eq!(cpu.registers().pc, 0x5002);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xD3 }
+        );
+    }
+
+    #[test]
+    fn io_snapshot_preserves_automatic_tw_phase_after_t2() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x6000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read");
+        };
+        let io_id = t1.transaction_id;
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+            .unwrap();
+
+        let snapshot = cpu.snapshot();
+        let mut restored = Z80::restore(snapshot).unwrap();
+        let Z80Action::IoRead(tw_auto) = restored.next_action().unwrap() else {
+            panic!("expected automatic TW after restore");
+        };
+        assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
+        restored
+            .complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+        let Z80Action::IoRead(tw_external) = restored.next_action().unwrap() else {
+            panic!("expected external TW after restore");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::T3);
     }
 
     #[test]
@@ -1378,6 +2277,8 @@ mod tests {
             opcode_sample: None,
             memory_sample: None,
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         })
         .unwrap();
 
@@ -1401,6 +2302,8 @@ mod tests {
                 opcode_sample: Some(stale_sample),
                 memory_sample: None,
                 memory_commit: None,
+                io_sample: None,
+                io_commit: None,
             }),
             Err(Z80Error::WrongTransactionKey {
                 expected: active_key,

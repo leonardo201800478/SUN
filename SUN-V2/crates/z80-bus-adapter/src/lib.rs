@@ -6,9 +6,9 @@
 //! devices, clock, scheduler, or CHRONOS advancement API.
 
 use sun_bus_core::{
-    BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitReceipt,
-    PendingBusTransaction, TransactionDescriptor, TransactionError, TransactionKey, WaitBoundary,
-    WaitObservation, WaitSource,
+    BusBoundary, BusOperation, BusSample, BusTransactionSnapshot, CommitError, CommitPlan,
+    CommitReceipt, EvidenceClass, PendingBusTransaction, TransactionDescriptor, TransactionError,
+    TransactionKey, WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_z80_core::{M1Phase, Z80Action};
 
@@ -18,7 +18,11 @@ pub enum AdapterError {
     PendingTransactionActive,
     NoPendingTransaction,
     StaleKey,
+    DescriptorMismatch,
     WrongOperation,
+    MissingIoWriteCommitPlan,
+    UnexpectedIoWriteCommitPlan,
+    InvalidIoWriteCommitPlan,
     Ledger(TransactionError),
     SnapshotIncompatible,
     TransactionAlreadyTerminal,
@@ -72,10 +76,26 @@ impl Z80BusAdapter {
         }
     }
 
+    pub const fn has_pending_transaction(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    pub const fn pending_key(&self) -> Option<TransactionKey> {
+        self.pending_key
+    }
+
     /// Admit the bus operation represented by a current CPU action. Repeated
     /// actions in the same M-cycle are idempotent; a different operation is
     /// rejected until the current ledger is completed or cancelled.
     pub fn admit_action(&mut self, action: Z80Action) -> Result<TransactionKey, AdapterError> {
+        self.admit_action_with_io_write_commit_plan(action, None)
+    }
+
+    pub fn admit_action_with_io_write_commit_plan(
+        &mut self,
+        action: Z80Action,
+        io_write_commit_plan: Option<CommitPlan>,
+    ) -> Result<TransactionKey, AdapterError> {
         let (transaction_id, operation, address, write_data, m1_refresh) = match action {
             Z80Action::M1(pins) => (
                 pins.transaction_id,
@@ -98,33 +118,56 @@ impl Z80BusAdapter {
                 Some(pins.data),
                 false,
             ),
-            Z80Action::InstructionBoundary { .. } => {
-                return Err(AdapterError::NoBusTransaction);
-            }
+            Z80Action::IoRead(pins) => (
+                pins.transaction_id,
+                BusOperation::IoRead,
+                pins.port_address,
+                None,
+                false,
+            ),
+            Z80Action::IoWrite(pins) => (
+                pins.transaction_id,
+                BusOperation::IoWrite,
+                pins.port_address,
+                Some(pins.data),
+                false,
+            ),
+            Z80Action::InstructionBoundary { .. } => return Err(AdapterError::WrongOperation),
         };
+
         let key = TransactionKey {
             owner: self.owner,
             id: transaction_id,
             generation: self.generation,
         };
 
-        if self.pending.is_some() {
-            let address_matches = self.pending_address == Some(address) || m1_refresh;
-            if self.pending_key == Some(key)
-                && self.pending_operation == Some(operation)
-                && address_matches
-                && self.pending_write_data == write_data
-            {
-                return Ok(key);
-            }
-            return Err(AdapterError::PendingTransactionActive);
+        if io_write_commit_plan.is_some() && operation != BusOperation::IoWrite {
+            return Err(AdapterError::UnexpectedIoWriteCommitPlan);
         }
+
+        if let Some(pending) = self.pending {
+            if io_write_commit_plan.is_some() {
+                return Err(AdapterError::UnexpectedIoWriteCommitPlan);
+            }
+            if pending.descriptor().key() != key {
+                return Err(AdapterError::PendingTransactionActive);
+            }
+            if pending.descriptor().operation() != operation
+                || (!m1_refresh && pending.descriptor().address() != address)
+                || pending.descriptor().write_data() != write_data
+            {
+                return Err(AdapterError::DescriptorMismatch);
+            }
+            return Ok(key);
+        }
+
         if self
             .terminal_through
             .is_some_and(|terminal| transaction_id <= terminal)
         {
             return Err(AdapterError::TransactionAlreadyTerminal);
         }
+
         if m1_refresh {
             return Err(AdapterError::NoPendingTransaction);
         }
@@ -137,27 +180,36 @@ impl Z80BusAdapter {
                 address,
                 write_data.ok_or(AdapterError::WrongOperation)?,
             ),
-            _ => return Err(AdapterError::WrongOperation),
+            BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+            BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
+                return Err(AdapterError::WrongOperation);
+            }
+            BusOperation::IoWrite => {
+                let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                if plan.marker_id != 0
+                    || !matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
+                    || plan.evidence == EvidenceClass::Unknown
+                {
+                    return Err(AdapterError::InvalidIoWriteCommitPlan);
+                }
+                TransactionDescriptor::io_write(
+                    key,
+                    address,
+                    write_data.ok_or(AdapterError::WrongOperation)?,
+                    plan,
+                )
+            }
         }
         .map_err(AdapterError::Ledger)?;
 
         let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
         pending.begin().map_err(AdapterError::Ledger)?;
-
         self.pending_key = Some(key);
         self.pending_operation = Some(operation);
         self.pending_address = Some(address);
         self.pending_write_data = write_data;
         self.pending = Some(pending);
         Ok(key)
-    }
-
-    pub const fn pending_key(&self) -> Option<TransactionKey> {
-        self.pending_key
-    }
-
-    pub const fn has_pending_transaction(&self) -> bool {
-        self.pending.is_some()
     }
 
     pub fn record_wait_sample(
@@ -200,7 +252,7 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead)
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
         ) {
             return Err(AdapterError::WrongOperation);
         }
@@ -208,6 +260,32 @@ impl Z80BusAdapter {
             .as_mut()
             .ok_or(AdapterError::NoPendingTransaction)?
             .sample(key, marker_id, boundary, value)
+            .map_err(AdapterError::Ledger)
+    }
+
+    /// Capture a read value and its device-side read effect exactly once.
+    /// The closure is not invoked again when the marker already has a sample.
+    pub fn sample_read_with<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        sample_device: F,
+    ) -> Result<BusSample, AdapterError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_pending_key(key)?;
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+        ) {
+            return Err(AdapterError::WrongOperation);
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .sample_with(key, marker_id, boundary, sample_device)
             .map_err(AdapterError::Ledger)
     }
 
@@ -228,7 +306,10 @@ impl Z80BusAdapter {
         if self.pending_key != Some(key) {
             return Err(CommitError::Transaction(TransactionError::StaleTransaction));
         }
-        if self.pending_operation != Some(BusOperation::MemoryWrite) {
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
         let Some(pending) = self.pending.as_mut() else {
@@ -298,8 +379,10 @@ impl Z80BusAdapter {
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
-        if (snapshot.pending_operation == Some(BusOperation::MemoryWrite))
-            != snapshot.pending_write_data.is_some()
+        if matches!(
+            snapshot.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) != snapshot.pending_write_data.is_some()
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
@@ -317,6 +400,8 @@ impl Z80BusAdapter {
                     BusOperation::OpcodeFetch
                         | BusOperation::MemoryRead
                         | BusOperation::MemoryWrite
+                        | BusOperation::IoRead
+                        | BusOperation::IoWrite
                 )
             {
                 return Err(AdapterError::SnapshotIncompatible);
@@ -365,8 +450,13 @@ impl Z80BusAdapter {
 mod tests {
     use super::{AdapterError, Z80BusAdapter};
     use std::cell::Cell;
-    use sun_bus_core::{BusBoundary, TransactionKey, WaitBoundary, WaitSource};
-    use sun_z80_core::{M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action, Z80Registers};
+    use sun_bus_core::{
+        BusBoundary, CommitPlan, EvidenceClass, TransactionKey, WaitBoundary, WaitSource,
+    };
+    use sun_z80_core::{
+        IoCyclePhase, IoReadPins, IoWritePins, M1Phase, M1Pins, MemoryWritePhase, Z80, Z80Action,
+        Z80Registers,
+    };
 
     #[test]
     fn m1_actions_reuse_one_ledger_and_complete_after_opcode_sample() {
@@ -476,6 +566,140 @@ mod tests {
         assert_eq!(receipt, retry);
         assert_eq!(effects.get(), 1);
         restored.complete(key).unwrap();
+    }
+
+    #[test]
+    fn io_read_records_mandatory_automatic_tw_before_t3_sample() {
+        let action = Z80Action::IoRead(IoReadPins {
+            transaction_id: 31,
+            phase: IoCyclePhase::T1,
+            port_address: 0xA5BE,
+            iorq_n: true,
+            rd_n: true,
+            wait_sample: false,
+            data_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x71, 4);
+        let key = adapter.admit_action(action).unwrap();
+        adapter
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+            .unwrap();
+        adapter.record_automatic_tw(key, 0).unwrap();
+        adapter
+            .record_wait_sample(key, 1, WaitSource::Fixture, WaitBoundary::TwFalling, false)
+            .unwrap();
+
+        let snapshot = adapter.snapshot();
+        let mut restored = Z80BusAdapter::restore(snapshot).unwrap();
+        let effects = Cell::new(0_u8);
+        let sample = restored
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
+            .unwrap();
+        let retry = restored
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(sample.value(), 0x5A);
+        assert_eq!(effects.get(), 1);
+
+        // Snapshot after the side effect: restore must retain the sample marker
+        // and must not execute the device closure again on retry.
+        let sampled_snapshot = restored.snapshot();
+        let mut restored_after_sample = Z80BusAdapter::restore(sampled_snapshot).unwrap();
+        let retry_after_restore = restored_after_sample
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry_after_restore);
+        assert_eq!(effects.get(), 1);
+        restored_after_sample.complete(key).unwrap();
+        assert!(!restored_after_sample.has_pending_transaction());
+    }
+
+    #[test]
+    fn io_write_requires_device_commit_plan_and_commits_exactly_once_after_restore() {
+        let action = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 32,
+            phase: IoCyclePhase::T1,
+            port_address: 0x66BE,
+            data: 0x66,
+            iorq_n: true,
+            wr_n: true,
+            wait_sample: false,
+            device_commit_pending: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x72, 4);
+        assert_eq!(
+            adapter.admit_action(action),
+            Err(AdapterError::MissingIoWriteCommitPlan)
+        );
+
+        let plan = CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::DeviceSpecific(0x1234),
+            evidence: EvidenceClass::Fact,
+        };
+        let key = adapter
+            .admit_action_with_io_write_commit_plan(action, Some(plan))
+            .unwrap();
+        adapter
+            .record_wait_sample(key, 0, WaitSource::Fixture, WaitBoundary::T2Falling, false)
+            .unwrap();
+        adapter.record_automatic_tw(key, 0).unwrap();
+        adapter
+            .record_wait_sample(key, 1, WaitSource::Fixture, WaitBoundary::TwFalling, false)
+            .unwrap();
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        let effects = Cell::new(0_u8);
+        let receipt = restored
+            .commit_write(key, 0, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        let retry = restored
+            .commit_write(key, 0, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        assert_eq!(receipt, retry);
+        assert_eq!(effects.get(), 1);
+        restored.complete(key).unwrap();
+    }
+
+    #[test]
+    fn io_write_rejects_unresolved_or_non_device_specific_commit_plans() {
+        let action = Z80Action::IoWrite(IoWritePins {
+            transaction_id: 33,
+            phase: IoCyclePhase::T1,
+            port_address: 0x00BE,
+            data: 0xA5,
+            iorq_n: true,
+            wr_n: true,
+            wait_sample: false,
+            device_commit_pending: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x73, 4);
+        let invalid = CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::MemoryWriteWrDeassert,
+            evidence: EvidenceClass::Fact,
+        };
+        assert_eq!(
+            adapter.admit_action_with_io_write_commit_plan(action, Some(invalid)),
+            Err(AdapterError::InvalidIoWriteCommitPlan)
+        );
+        assert!(!adapter.has_pending_transaction());
     }
 
     #[test]

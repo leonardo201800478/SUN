@@ -11,8 +11,8 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitReceipt, TransactionKey, WaitBoundary,
-    WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, TransactionKey,
+    WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
@@ -21,7 +21,8 @@ use sun_chronos_coordinator::{
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{
-    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80TStateInput,
+    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+    Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +47,8 @@ pub enum BridgeError {
     GrantIdExhausted,
     Faulted,
     IdentityMismatch,
+    UnexpectedIoWriteCommitPlan,
+    InvalidIoWriteCommitPlan,
 }
 
 impl fmt::Display for BridgeError {
@@ -98,12 +101,18 @@ pub enum GrantDecision {
         at: MachineTime,
         plan: AdvancePlan,
     },
+    /// An I/O write cannot start because its device owner has not supplied a
+    /// supported commit boundary. No virtual time or CPU state was advanced.
+    BlockedIoWriteBoundary {
+        port_address: u16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct PendingEndpoint {
     at: MachineTime,
     action: Z80Action,
+    io_write_commit_plan: Option<CommitPlan>,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
@@ -182,14 +191,29 @@ impl Z80ChronosBridge {
         &mut self,
         constraints: AdvanceConstraints,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_write_commit_plan(constraints, None)
+    }
+
+    /// Grant one T-state, optionally supplying the peripheral-owned I/O-write
+    /// commit plan for an IoWrite T1 action. Without a supported plan, the
+    /// bridge returns BlockedIoWriteBoundary before advancing virtual time.
+    ///
+    /// For this increment, a supplied DeviceSpecific commit boundary must be
+    /// representable at the current T3 grant boundary. Sub-T-state device edges
+    /// remain unsupported and must not be approximated.
+    pub fn grant_next_tstate_with_io_write_commit_plan(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
 
         // An endpoint may already have been reached while its CPU T-state was
-        // withheld. Re-plan at the current coordinate; retain the edge until
-        // all deadline/external/causal obligations tied there are resolved.
+        // withheld. Re-plan at the current coordinate; retain the edge and the
+        // I/O-write commit plan until all obligations tied there are resolved.
         if let Some(pending) = self.pending_endpoint {
             let current = self.clock.current_time();
             if current != pending.at {
@@ -201,6 +225,17 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
+            let effective_io_plan = match (pending.io_write_commit_plan, io_write_commit_plan) {
+                (Some(stored), Some(provided)) if stored != provided => {
+                    return Err(BridgeError::InvalidIoWriteCommitPlan);
+                }
+                (Some(stored), _) => Some(stored),
+                (None, provided) => provided,
+            };
+            if let Some(port_address) = blocked_io_write_boundary(action, effective_io_plan)? {
+                return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+            }
+
             let plan =
                 plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
             if has_endpoint_obligation(plan) {
@@ -223,7 +258,10 @@ impl Z80ChronosBridge {
 
             let id = self.next_grant_id;
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-            let key = match self.adapter.admit_action(action) {
+            let key = match self
+                .adapter
+                .admit_action_with_io_write_commit_plan(action, effective_io_plan)
+            {
                 Ok(key) => Some(key),
                 Err(error) => {
                     self.faulted = true;
@@ -247,6 +285,9 @@ impl Z80ChronosBridge {
         let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
         if matches!(action, Z80Action::InstructionBoundary { .. }) {
             return Err(BridgeError::InstructionBoundaryPending);
+        }
+        if let Some(port_address) = blocked_io_write_boundary(action, io_write_commit_plan)? {
+            return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -297,9 +338,6 @@ impl Z80ChronosBridge {
             });
         }
 
-        // The next edge itself is a constrained endpoint. Advance the common
-        // coordinate once, but do not admit a bus transaction or consume the CPU
-        // T-state until the owner-managed obligation has been resolved.
         if has_endpoint_obligation(plan) {
             let preview = self
                 .clock
@@ -326,7 +364,11 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::Outcome);
             }
-            self.pending_endpoint = Some(PendingEndpoint { at: target, action });
+            self.pending_endpoint = Some(PendingEndpoint {
+                at: target,
+                action,
+                io_write_commit_plan,
+            });
             return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
 
@@ -347,7 +389,10 @@ impl Z80ChronosBridge {
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
-        let key = match self.adapter.admit_action(action) {
+        let key = match self
+            .adapter
+            .admit_action_with_io_write_commit_plan(action, io_write_commit_plan)
+        {
             Ok(key) => Some(key),
             Err(error) => {
                 self.faulted = true;
@@ -401,11 +446,39 @@ impl Z80ChronosBridge {
                     return Err(BridgeError::StaleGrant);
                 }
             },
+            Z80Action::IoRead(pins) => match pins.phase {
+                IoCyclePhase::T2 => WaitBoundary::T2Falling,
+                IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => WaitBoundary::TwFalling,
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
+            },
+            Z80Action::IoWrite(pins) => match pins.phase {
+                IoCyclePhase::T2 => WaitBoundary::T2Falling,
+                IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => WaitBoundary::TwFalling,
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
+            },
             Z80Action::InstructionBoundary { .. } => {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
         };
+        if matches!(
+            grant.action,
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ) || matches!(
+            grant.action,
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ) {
+            self.adapter.record_automatic_tw(key, 0).map_err(|error| {
+                self.faulted = true;
+                BridgeError::Adapter(error)
+            })?;
+        }
         self.adapter
             .record_wait_sample(key, sample_id, source, boundary, asserted)
             .map_err(|error| {
@@ -427,6 +500,9 @@ impl Z80ChronosBridge {
             {
                 BusBoundary::MemoryReadT3
             }
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
+                BusBoundary::IoReadT3Inference
+            }
             _ => {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
@@ -442,6 +518,44 @@ impl Z80ChronosBridge {
 
     /// Commit a memory write at WR deassertion. The closure must be atomic on
     /// error; a failed commit poisons this bridge rather than replaying time.
+    /// Capture a read value and any device-side read effect exactly once.
+    /// The device closure is invoked only if this transaction marker has not
+    /// already been sampled. It must be infallible and atomic with its value.
+    pub fn sample_read_with<F>(
+        &mut self,
+        grant: TStateGrant,
+        sample_device: F,
+    ) -> Result<BusSample, BridgeError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_grant(grant)?;
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        let boundary = match grant.action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample => {
+                BusBoundary::M1OpcodeT3
+            }
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::MemoryReadT3
+            }
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
+                BusBoundary::IoReadT3Inference
+            }
+            _ => {
+                self.faulted = true;
+                return Err(BridgeError::StaleGrant);
+            }
+        };
+        self.adapter
+            .sample_read_with(key, 0, boundary, sample_device)
+            .map_err(|error| {
+                self.faulted = true;
+                BridgeError::Adapter(error)
+            })
+    }
+
     pub fn commit_write<E, F>(
         &mut self,
         grant: TStateGrant,
@@ -491,6 +605,58 @@ impl Z80ChronosBridge {
         }
     }
 
+    /// Commit an I/O write at the device-specific boundary represented by
+    /// the current T3 grant. The caller must have supplied the matching plan
+    /// when granting IoWrite T1. This increment does not model sub-T-state edges.
+    pub fn commit_io_write<E, F>(
+        &mut self,
+        grant: TStateGrant,
+        boundary: BusBoundary,
+        effect_id: u64,
+        apply_effect: F,
+    ) -> Result<CommitReceipt, CommitError<E>>
+    where
+        F: FnOnce() -> Result<(), E>,
+    {
+        if self.validate_grant(grant).is_err() {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::StaleTransaction,
+            ));
+        }
+        let key = match grant.key {
+            Some(key) => key,
+            None => {
+                self.faulted = true;
+                return Err(CommitError::Transaction(
+                    sun_bus_core::TransactionError::StaleTransaction,
+                ));
+            }
+        };
+        if !matches!(
+            grant.action,
+            Z80Action::IoWrite(pins)
+                if pins.phase == IoCyclePhase::T3
+                    && pins.device_commit_pending
+                    && matches!(boundary, BusBoundary::DeviceSpecific(_))
+        ) {
+            self.faulted = true;
+            return Err(CommitError::Transaction(
+                sun_bus_core::TransactionError::WrongBoundary,
+            ));
+        }
+        match self
+            .adapter
+            .commit_write(key, 0, boundary, effect_id, apply_effect)
+        {
+            Ok(receipt) => Ok(receipt),
+            Err(error) => {
+                self.faulted = true;
+                Err(error)
+            }
+        }
+    }
+
     /// Complete the CPU continuation associated with a consumed grant.
     /// Any CPU protocol error after time was committed is terminal; this bridge
     /// will not issue another grant or replay the elapsed interval.
@@ -507,6 +673,8 @@ impl Z80ChronosBridge {
             Z80Action::M1(_) => self.cpu.complete_m1_tstate(input),
             Z80Action::MemoryRead(_) => self.cpu.complete_memory_read_tstate(input),
             Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
+            Z80Action::IoRead(_) => self.cpu.complete_io_read_tstate(input),
+            Z80Action::IoWrite(_) => self.cpu.complete_io_write_tstate(input),
             Z80Action::InstructionBoundary { .. } => {
                 return Err(BridgeError::InstructionBoundaryPending);
             }
@@ -522,6 +690,8 @@ impl Z80ChronosBridge {
             Z80Action::M1(pins) => pins.phase == M1Phase::T4,
             Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T3,
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
+            Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
+            Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::InstructionBoundary { .. } => false,
         };
         if transaction_complete
@@ -590,6 +760,28 @@ impl Z80ChronosBridge {
     }
 }
 
+fn blocked_io_write_boundary(
+    action: Z80Action,
+    commit_plan: Option<CommitPlan>,
+) -> Result<Option<u16>, BridgeError> {
+    match action {
+        Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::T1 => {
+            let Some(plan) = commit_plan else {
+                return Ok(Some(pins.port_address));
+            };
+            if plan.marker_id != 0
+                || !matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
+                || plan.evidence == EvidenceClass::Unknown
+            {
+                return Err(BridgeError::InvalidIoWriteCommitPlan);
+            }
+            Ok(None)
+        }
+        _ if commit_plan.is_some() => Err(BridgeError::UnexpectedIoWriteCommitPlan),
+        _ => Ok(None),
+    }
+}
+
 fn has_endpoint_obligation(plan: AdvancePlan) -> bool {
     plan.limiting_deadline().is_some()
         || plan.limiting_external_boundary().is_some()
@@ -629,12 +821,12 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
-    use sun_bus_core::WaitSource;
+    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, WaitSource};
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
     };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+    use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
     fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
@@ -670,6 +862,58 @@ mod tests {
             input.opcode_sample = Some(bridge.sample_read(grant, 0x00).unwrap());
         }
         bridge.complete_grant(grant, input).unwrap();
+    }
+
+    fn grant_unconstrained(bridge: &mut Z80ChronosBridge) -> super::TStateGrant {
+        match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        }
+    }
+
+    fn execute_m1(bridge: &mut Z80ChronosBridge, opcode: u8) {
+        for _ in 0..4 {
+            let grant = grant_unconstrained(bridge);
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::M1(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::M1(pins) if pins.opcode_sample => {
+                    input.opcode_sample = Some(bridge.sample_read(grant, opcode).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
+    }
+
+    fn execute_immediate_operand(bridge: &mut Z80ChronosBridge, value: u8) {
+        for _ in 0..3 {
+            let grant = grant_unconstrained(bridge);
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::MemoryRead(pins) if pins.data_sample => {
+                    input.memory_sample = Some(bridge.sample_read(grant, value).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
     }
 
     #[test]
@@ -943,6 +1187,234 @@ mod tests {
             .unwrap();
 
         assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0x77));
+        assert_eq!(effects.get(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn in_a_immediate_runs_through_chronos_and_samples_only_at_io_t3() {
+        let initial = Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        };
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        bridge.begin_instruction().unwrap();
+
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+
+        let t1 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T1
+                    && pins.port_address == 0xA5BE
+                    && pins.iorq_n
+                    && pins.rd_n
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t2.action(),
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T2 && pins.wait_sample && !pins.iorq_n && !pins.rd_n
+        ));
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, true)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            tw.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ));
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t3.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
+        ));
+        let effects = Cell::new(0_u8);
+        let sample = bridge
+            .sample_read_with(t3, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
+            .unwrap();
+        let retry = bridge
+            .sample_read_with(t3, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(effects.get(), 1);
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_sample: Some(sample),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xDB));
+        assert_eq!(bridge.cpu().registers().a, 0x5A);
+        assert_eq!(bridge.cpu().registers().pc, 0x4002);
+        assert_eq!(bridge.clock().total_cycles(), 11);
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn out_immediate_a_blocks_without_device_edge_and_commits_fixture_edge_once() {
+        let initial = Z80Registers {
+            pc: 0x5000,
+            a: 0x66,
+            ..Z80Registers::default()
+        };
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        bridge.begin_instruction().unwrap();
+
+        execute_m1(&mut bridge, 0xD3);
+        execute_immediate_operand(&mut bridge, 0xBE);
+        let before_block = bridge.current_time();
+        assert_eq!(
+            bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap(),
+            GrantDecision::BlockedIoWriteBoundary {
+                port_address: 0x66BE
+            }
+        );
+        assert_eq!(bridge.current_time(), before_block);
+        assert_eq!(bridge.clock().total_cycles(), 7);
+
+        let plan = CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::DeviceSpecific(0xBEEF),
+            evidence: EvidenceClass::Fact,
+        };
+        let t1 = match bridge
+            .grant_next_tstate_with_io_write_commit_plan(
+                AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                Some(plan),
+            )
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected I/O write T1 grant, got {other:?}"),
+        };
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == IoCyclePhase::T1
+                    && pins.port_address == 0x66BE
+                    && pins.data == 0x66
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained(&mut bridge);
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            tw.action(),
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ));
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t3.action(),
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::T3 && pins.device_commit_pending
+        ));
+        let effects = Cell::new(0_u8);
+        let receipt = bridge
+            .commit_io_write(t3, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        let retry = bridge
+            .commit_io_write(t3, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        assert_eq!(receipt, retry);
+        assert_eq!(effects.get(), 1);
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_commit: Some(receipt),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xD3));
+        assert_eq!(bridge.cpu().registers().a, 0x66);
+        assert_eq!(bridge.cpu().registers().pc, 0x5002);
+        assert_eq!(bridge.clock().total_cycles(), 11);
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
         assert_eq!(effects.get(), 1);
         assert!(!bridge.adapter().has_pending_transaction());
     }

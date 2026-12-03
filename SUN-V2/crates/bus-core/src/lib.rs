@@ -206,6 +206,45 @@ impl TransactionDescriptor {
         )
     }
 
+    pub fn io_read(key: TransactionKey, port_address: u16) -> Result<Self, TransactionError> {
+        Self::new(
+            key,
+            BusOperation::IoRead,
+            port_address,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoReadT3Inference,
+                evidence: EvidenceClass::Inference,
+            }],
+            &[],
+            false,
+        )
+    }
+
+    pub fn io_write(
+        key: TransactionKey,
+        port_address: u16,
+        data: u8,
+        commit_plan: CommitPlan,
+    ) -> Result<Self, TransactionError> {
+        if commit_plan.marker_id != 0
+            || !matches!(commit_plan.boundary, BusBoundary::DeviceSpecific(_))
+            || commit_plan.evidence == EvidenceClass::Unknown
+        {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        Self::new(
+            key,
+            BusOperation::IoWrite,
+            port_address,
+            Some(data),
+            &[],
+            &[commit_plan],
+            false,
+        )
+    }
+
     pub const fn key(self) -> TransactionKey {
         self.key
     }
@@ -294,7 +333,32 @@ impl TransactionDescriptor {
                 return false;
             }
         }
-        true
+
+        match self.operation {
+            BusOperation::IoRead => {
+                self.sample_count > 0
+                    && self.commit_count == 0
+                    && self.sample_plans[..self.sample_count as usize]
+                        .iter()
+                        .flatten()
+                        .all(|plan| {
+                            plan.boundary == BusBoundary::IoReadT3Inference
+                                && plan.evidence == EvidenceClass::Inference
+                        })
+            }
+            BusOperation::IoWrite => {
+                self.sample_count == 0
+                    && self.commit_count > 0
+                    && self.commit_plans[..self.commit_count as usize]
+                        .iter()
+                        .flatten()
+                        .all(|plan| {
+                            matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
+                                && plan.evidence != EvidenceClass::Unknown
+                        })
+            }
+            _ => true,
+        }
     }
 }
 
@@ -428,6 +492,8 @@ struct WaitState {
     sample_count: u32,
     last_sample: Option<WaitSampleRecord>,
     asserted: bool,
+    t2_wait_asserted: bool,
+    external_wait_pending: bool,
     automatic_tw_count: u8,
 }
 
@@ -534,6 +600,10 @@ impl PendingBusTransaction {
         self.wait.asserted
     }
 
+    pub const fn external_wait_pending(&self) -> bool {
+        self.wait.external_wait_pending
+    }
+
     pub const fn last_wait_source(&self) -> Option<WaitSource> {
         match self.wait.last_sample {
             Some(sample) => Some(sample.source),
@@ -583,6 +653,9 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidWaitSource);
         }
 
+        let mut next_t2_wait_asserted = self.wait.t2_wait_asserted;
+        let next_external_wait_pending;
+
         if let Some(previous) = self.wait.last_sample {
             if sample_id == previous.sample_id {
                 if previous.source == source
@@ -602,22 +675,48 @@ impl PendingBusTransaction {
             if sample_id < previous.sample_id {
                 return Err(TransactionError::StaleWaitSample);
             }
-            if previous.source != source {
-                return Err(TransactionError::InvalidWaitSource);
-            }
             let expected = previous
                 .sample_id
                 .checked_add(1)
                 .ok_or(TransactionError::WaitCounterOverflow)?;
-            if sample_id != expected {
+            if sample_id != expected || previous.source != source {
                 return Err(TransactionError::OutOfOrderWaitSample);
             }
-            if !previous.asserted || boundary != WaitBoundary::TwFalling {
+            if boundary != WaitBoundary::TwFalling {
                 return Err(TransactionError::InvalidWaitBoundary);
             }
-        } else if sample_id != 0 || boundary != WaitBoundary::T2Falling {
-            return Err(TransactionError::InvalidWaitBoundary);
+
+            let io_operation = matches!(
+                self.descriptor.operation,
+                BusOperation::IoRead | BusOperation::IoWrite
+            );
+            if io_operation && sample_id == 1 {
+                // The mandatory automatic TW exists regardless of WAIT at T2.
+                if self.wait.automatic_tw_count != 1 || previous.sample_id != 0 {
+                    return Err(TransactionError::InvalidWaitBoundary);
+                }
+                next_external_wait_pending = asserted;
+            } else {
+                // Every external TW must have been requested by the previous
+                // WAIT sample. For I/O, the mandatory automatic TW satisfies a
+                // T2 request; only WAIT still asserted at that TW requests another.
+                if !self.wait.external_wait_pending {
+                    return Err(TransactionError::InvalidWaitBoundary);
+                }
+                next_external_wait_pending = asserted;
+            }
+        } else {
+            if sample_id != 0 || boundary != WaitBoundary::T2Falling {
+                return Err(TransactionError::InvalidWaitBoundary);
+            }
+            let io_operation = matches!(
+                self.descriptor.operation,
+                BusOperation::IoRead | BusOperation::IoWrite
+            );
+            next_t2_wait_asserted = asserted;
+            next_external_wait_pending = !io_operation && asserted;
         }
+
         if !matches!(
             self.state,
             TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
@@ -625,6 +724,8 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidState);
         }
 
+        self.wait.t2_wait_asserted = next_t2_wait_asserted;
+        self.wait.external_wait_pending = next_external_wait_pending;
         self.wait.sample_count = self
             .wait
             .sample_count
@@ -647,13 +748,18 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Record a CPU-generated automatic TW. This is not an external WAIT sample.
     pub fn record_automatic_tw(
         &mut self,
         key: TransactionKey,
         tw_index: u8,
     ) -> Result<(), TransactionError> {
         self.validate_key(key)?;
+        if !matches!(
+            self.descriptor.operation,
+            BusOperation::IoRead | BusOperation::IoWrite
+        ) {
+            return Err(TransactionError::InvalidWaitBoundary);
+        }
         if tw_index < self.wait.automatic_tw_count {
             return if tw_index + 1 == self.wait.automatic_tw_count {
                 Ok(())
@@ -661,7 +767,18 @@ impl PendingBusTransaction {
                 Err(TransactionError::StaleWaitSample)
             };
         }
-        if tw_index != self.wait.automatic_tw_count {
+        if tw_index != 0
+            || self.wait.automatic_tw_count != 0
+            || self.wait.sample_count != 1
+            || !matches!(
+                self.wait.last_sample,
+                Some(WaitSampleRecord {
+                    sample_id: 0,
+                    boundary: WaitBoundary::T2Falling,
+                    ..
+                })
+            )
+        {
             return Err(TransactionError::OutOfOrderWaitSample);
         }
         if !matches!(
@@ -670,11 +787,7 @@ impl PendingBusTransaction {
         ) {
             return Err(TransactionError::InvalidState);
         }
-        self.wait.automatic_tw_count = self
-            .wait
-            .automatic_tw_count
-            .checked_add(1)
-            .ok_or(TransactionError::AutomaticTwOverflow)?;
+        self.wait.automatic_tw_count = 1;
         Ok(())
     }
 
@@ -704,7 +817,12 @@ impl PendingBusTransaction {
             }
             return Err(TransactionError::ConflictingSample);
         }
-        if self.wait.asserted {
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(TransactionError::Blocked);
+        }
+        if self.descriptor.operation == BusOperation::IoRead
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
             return Err(TransactionError::Blocked);
         }
         if !matches!(
@@ -728,9 +846,76 @@ impl PendingBusTransaction {
         })
     }
 
+    /// Capture a device value and its read-side effect exactly once.
+    ///
+    /// The closure is not invoked when this marker was already sampled; the
+    /// recorded value is returned instead. It is also not invoked when the
+    /// transaction, boundary, WAIT state, or automatic-TW prerequisites fail.
+    /// The closure must be infallible and must apply the device's sample effect
+    /// atomically with producing the value. The machine owner must include the
+    /// device state and this ledger in the same composite snapshot cut.
+    pub fn sample_with<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        sample_device: F,
+    ) -> Result<BusSample, TransactionError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_key(key)?;
+        let (index, plan) = self
+            .descriptor
+            .sample_plan(marker_id)
+            .ok_or(TransactionError::UnknownSampleMarker)?;
+        if plan.boundary != boundary {
+            return Err(TransactionError::WrongBoundary);
+        }
+        if let Some(previous) = self.samples[index] {
+            if previous.boundary == boundary {
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
+            }
+            return Err(TransactionError::ConflictingSample);
+        }
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(TransactionError::Blocked);
+        }
+        if self.descriptor.operation == BusOperation::IoRead
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(TransactionError::Blocked);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+
+        let value = sample_device();
+        self.samples[index] = Some(SampleRecord {
+            marker_id,
+            boundary,
+            value,
+        });
+        self.refresh_state();
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
+    }
+
     /// Apply a device effect and record its commit in the same caller-owned
-    /// atomic section. The closure must itself be atomic: on Err it must not
-    /// leave a partial device mutation.
+    /// atomic section. The closure must be atomic: on Err, it must not leave
+    /// a partial device mutation.
     pub fn commit_with<E, F>(
         &mut self,
         key: TransactionKey,
@@ -765,7 +950,12 @@ impl PendingBusTransaction {
                 TransactionError::ConflictingCommit,
             ));
         }
-        if self.wait.asserted {
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if self.descriptor.operation == BusOperation::IoWrite
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
         if !matches!(
@@ -883,7 +1073,12 @@ impl PendingBusTransaction {
         ) {
             return;
         }
-        if self.wait.asserted {
+        let io_automatic_tw_pending = matches!(
+            self.descriptor.operation,
+            BusOperation::IoRead | BusOperation::IoWrite
+        ) && (self.wait.automatic_tw_count == 0
+            || self.wait.sample_count < 2);
+        if self.wait.asserted || self.wait.external_wait_pending || io_automatic_tw_pending {
             self.state = TransactionState::Waiting;
         } else if self.all_markers_complete() {
             self.state = TransactionState::Ready;
@@ -912,8 +1107,24 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         return false;
     }
 
+    let io_operation = matches!(
+        snapshot.descriptor.operation,
+        BusOperation::IoRead | BusOperation::IoWrite
+    );
+    if snapshot.wait.automatic_tw_count > 1
+        || (!io_operation && snapshot.wait.automatic_tw_count != 0)
+        || (snapshot.wait.automatic_tw_count == 1 && snapshot.wait.sample_count == 0)
+        || (io_operation && snapshot.wait.sample_count > 1 && snapshot.wait.automatic_tw_count != 1)
+    {
+        return false;
+    }
+
     if snapshot.wait.sample_count == 0 {
-        if snapshot.wait.last_sample.is_some() || snapshot.wait.asserted {
+        if snapshot.wait.last_sample.is_some()
+            || snapshot.wait.asserted
+            || snapshot.wait.t2_wait_asserted
+            || snapshot.wait.external_wait_pending
+        {
             return false;
         }
     } else {
@@ -926,6 +1137,21 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
             || (last.sample_id == 0 && last.boundary != WaitBoundary::T2Falling)
             || (last.sample_id > 0 && last.boundary != WaitBoundary::TwFalling)
         {
+            return false;
+        }
+        if last.sample_id == 0 {
+            if snapshot.wait.t2_wait_asserted != last.asserted
+                || snapshot.wait.external_wait_pending != (!io_operation && last.asserted)
+            {
+                return false;
+            }
+        } else if io_operation && last.sample_id == 1 {
+            if snapshot.wait.automatic_tw_count != 1
+                || snapshot.wait.external_wait_pending != last.asserted
+            {
+                return false;
+            }
+        } else if snapshot.wait.external_wait_pending != last.asserted {
             return false;
         }
     }
@@ -964,26 +1190,34 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         .count()
         == snapshot.descriptor.commit_count as usize;
     let all_complete = samples_complete && commits_complete;
+    let io_automatic_tw_pending =
+        io_operation && (snapshot.wait.automatic_tw_count == 0 || snapshot.wait.sample_count < 2);
+    let waiting =
+        snapshot.wait.asserted || snapshot.wait.external_wait_pending || io_automatic_tw_pending;
+    let has_effects = snapshot.samples.iter().any(Option::is_some)
+        || snapshot.commits.iter().any(Option::is_some);
+    if io_operation
+        && has_effects
+        && (snapshot.wait.automatic_tw_count != 1 || snapshot.wait.sample_count < 2)
+    {
+        return false;
+    }
 
     match snapshot.state {
         TransactionState::Created => {
             snapshot.wait.sample_count == 0
                 && snapshot.wait.automatic_tw_count == 0
-                && !snapshot.wait.asserted
+                && !waiting
                 && !snapshot.samples.iter().any(Option::is_some)
                 && !snapshot.commits.iter().any(Option::is_some)
                 && snapshot.failure_code.is_none()
         }
         TransactionState::InProgress => {
-            !snapshot.wait.asserted && !all_complete && snapshot.failure_code.is_none()
+            !waiting && !all_complete && snapshot.failure_code.is_none()
         }
-        TransactionState::Waiting => snapshot.wait.asserted && snapshot.failure_code.is_none(),
-        TransactionState::Ready => {
-            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
-        }
-        TransactionState::Completed => {
-            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
-        }
+        TransactionState::Waiting => waiting && snapshot.failure_code.is_none(),
+        TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none(),
+        TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none(),
         TransactionState::Cancelled => {
             !snapshot.commits.iter().any(Option::is_some)
                 && (snapshot.descriptor.cancellable_after_sample
@@ -1055,6 +1289,90 @@ mod tests {
                 .value(),
             0x5A
         );
+    }
+
+    #[test]
+    fn sample_with_applies_side_effectful_device_read_once() {
+        let transaction_key = key(8);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+
+        let effects = Cell::new(0_u8);
+        let first = transaction
+            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
+            .unwrap();
+        let retry = transaction
+            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+
+        assert_eq!(first, retry);
+        assert_eq!(first.value(), 0x5A);
+        assert_eq!(effects.get(), 1);
+    }
+
+    #[test]
+    fn terminal_transactions_reject_wait_samples_without_mutation() {
+        let cancelled_key = key(81);
+        let cancelled_descriptor = TransactionDescriptor::io_read(cancelled_key, 0x00BE).unwrap();
+        let mut cancelled = PendingBusTransaction::new(cancelled_descriptor).unwrap();
+        cancelled.begin().unwrap();
+        cancelled.cancel().unwrap();
+        let cancelled_before = cancelled.snapshot();
+        assert_eq!(
+            cancelled.record_wait_sample(
+                cancelled_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                true,
+            ),
+            Err(TransactionError::InvalidState)
+        );
+        assert_eq!(cancelled.snapshot(), cancelled_before);
+
+        let failed_key = key(82);
+        let failed_descriptor = TransactionDescriptor::io_read(failed_key, 0x00BE).unwrap();
+        let mut failed = PendingBusTransaction::new(failed_descriptor).unwrap();
+        failed.begin().unwrap();
+        failed.fail(0x1001).unwrap();
+        let failed_before = failed.snapshot();
+        assert_eq!(
+            failed.record_wait_sample(
+                failed_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                true,
+            ),
+            Err(TransactionError::InvalidState)
+        );
+        assert_eq!(failed.snapshot(), failed_before);
     }
 
     #[test]
@@ -1151,7 +1469,7 @@ mod tests {
     #[test]
     fn external_fixture_wait_and_automatic_tw_remain_distinct() {
         let transaction_key = key(1);
-        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0x8000).unwrap();
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
 
@@ -1166,20 +1484,12 @@ mod tests {
             .unwrap();
         assert_eq!(transaction.state(), TransactionState::Waiting);
         assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x11),
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11),
             Err(TransactionError::Blocked)
         );
 
-        assert_eq!(
-            transaction.record_wait_sample(
-                transaction_key,
-                1,
-                WaitSource::Fixture,
-                WaitBoundary::TwFalling,
-                false
-            ),
-            Err(TransactionError::InvalidWaitSource)
-        );
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        assert_eq!(transaction.automatic_tw_count(), 1);
         transaction
             .record_wait_sample(
                 transaction_key,
@@ -1189,9 +1499,26 @@ mod tests {
                 false,
             )
             .unwrap();
+        // The mandatory automatic TW satisfies the T2 wait request when
+        // WAIT is released by the automatic-TW sample.
         assert_eq!(transaction.state(), TransactionState::InProgress);
+        let sample = transaction
+            .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11)
+            .unwrap();
+        assert_eq!(sample.value(), 0x11);
         assert_eq!(transaction.wait_sample_count(), 2);
         assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
+
+        assert_eq!(
+            transaction.record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::AutomaticTw,
+                WaitBoundary::TwFalling,
+                false
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
 
         let fixture_key = key(2);
         let fixture_descriptor = TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
@@ -1210,18 +1537,51 @@ mod tests {
             fixture_transaction.last_wait_source(),
             Some(WaitSource::Fixture)
         );
+    }
 
+    #[test]
+    fn wait_asserted_during_automatic_io_tw_requests_external_tw() {
+        let transaction_key = key(4);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::External,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
         transaction.record_automatic_tw(transaction_key, 0).unwrap();
-        assert_eq!(transaction.automatic_tw_count(), 1);
-        assert_eq!(
-            transaction.record_wait_sample(
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                true,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        assert!(transaction.external_wait_pending());
+
+        transaction
+            .record_wait_sample(
                 transaction_key,
                 2,
-                WaitSource::AutomaticTw,
+                WaitSource::External,
                 WaitBoundary::TwFalling,
-                false
-            ),
-            Err(TransactionError::InvalidWaitSource)
+                false,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::InProgress);
+        assert!(!transaction.external_wait_pending());
+        assert!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x22)
+                .is_ok()
         );
     }
 

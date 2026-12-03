@@ -13,8 +13,8 @@
 
 ## 1. Estado executivo
 
-**Fase ativa:** integração SMS incremental — SMS-MEM-001 e VDP-SMS1-001 device-state core aprovados; próxima dependência Z80-IO-001.
-**Subetapa atual:** VDP-SMS1-001 concluída no escopo de device-state core. Próximo trabalho: Z80-IO-001; integração de escrita VDP continua bloqueada pelo commit edge físico UNKNOWN.
+**Fase ativa:** integração SMS incremental — Z80-IO-001 validado em CI Windows x64; PR #1504 aguarda revisão/merge.
+**Subetapa atual:** Z80-IO-001 com fmt/Clippy/testes/build Release PASS no HEAD candidato. Próxima etapa após merge: consolidar o contrato de I/O SMS e investigar fronteiras de periféricos; escrita VDP permanece bloqueada pelo commit edge físico UNKNOWN.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -115,7 +115,7 @@ Os estados são deliberadamente estritos:
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `PASS` | PR #1500 MERGED; CI #47139795699 SUCCESS no HEAD validado `6d83ba4f59b33c84d30b11294af0ee638cc64b48`; merge SHA `7fa9530b2d5d706f50de3774bddb77984441ead1`. Escopo não inclui VDP/PSG/gameplay |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 device-state core | `PASS` | PR #1502 MERGED; CI #47143509617 SUCCESS no HEAD validado `ed09a087b48ca5c779fd554f1c3951ab8d55427b`; merge SHA `826610e144c2cbc367305c5d80a7b26e02993d5f`. Sem clock/renderer/I/O bridge; commit edge de escrita permanece UNKNOWN |
-| `Z80-IO-001` | Z80 I/O M-cycles + bridge/adapter | `NOT STARTED` | Dependência para integrar VDP ports; preservar TW automático, WAIT externo, sample T3 e commit device-specific |
+| `Z80-IO-001` | Z80 I/O M-cycles + bridge/adapter | `IN PROGRESS (CI PASS; PR #1504)` | Implementação DB/D3 validada em CI; aguardando merge. Sem decoder SMS, VDP/PSG ou snapshot composto |
 | `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Posterior ao contrato de I/O e à estabilização VDP |
 | `F2-SMS-001` | Primeira máquina SMS vertical validada | `BLOCKED` | Só avaliar após CPU, barramento/memória/cartucho, VDP e PSG integrados |
 
@@ -644,3 +644,23 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Estado:** VDP-SMS1-001 PASS somente no escopo device-state core; F2-SMS-001 permanece BLOCKED / NOT RUN.
 - **Histórico de CI:** run #47143022286 (HEAD `b9a62546e1c4fc990c63b51605fa4f8af2e6e59a`) falhou Rustfmt por vírgula ausente no match; run #47143289028 (HEAD `a289a7a830eddad08ea990f6ee831f1ac0749397`) falhou Rustfmt por ordenação de imports. Ambas as correções foram incorporadas antes do HEAD final `ed09a087...`; apenas #47143509617 é a validação final PASS.
 - **Próxima unidade:** Z80-IO-001: I/O M-cycles, TW automático, WAIT externo, sample T3 e commit device-specific. Não inventar o commit edge do VDP; manter a integração de escrita bloqueada até evidência ou revisão formal.
+
+
+---
+
+## Z80-IO-001 — immediate accumulator I/O M-cycles (2026-12-03)
+
+- **Branch:** `feat/sun-v2-z80-io-001`.
+- **Baseline main:** `d840f181ecb96cea6c85103ff5e00a796f8c5064` (reconfirmed before branch creation).
+- **Validated candidate HEAD:** `abf6a3a608d9a41b13dec0fef648d65e58f03eb0` (PR #1504).
+- **Status:** `IN PROGRESS (candidate CI PASS; PR #1504 pending merge)`. The validated candidate SHA is recorded below; merge is not yet performed.
+- **Scope:** implement only Z80 `IN A,(n)` (`0xDB`) and `OUT (n),A` (`0xD3`) as resumable M-cycles. No complete Z80 claim, no SMS I/O decoder, no VDP/PSG integration.
+- **CPU behavior:** M1 fetch + immediate memory operand read + I/O M-cycle; 11 base T-states (4+3+4). Port address is A:n. IN samples a resolved byte at R1 `IoReadT3Inference`; OUT retains A as data and requires a peripheral-owned `DeviceSpecific` commit plan.
+- **WAIT/automatic TW:** one automatic TW is mandatory for every I/O M-cycle. WAIT is sampled at T2 and at the automatic TW; the automatic TW satisfies the T2 request if WAIT is released by its own sample. WAIT still asserted at the automatic-TW sample requests an external TW, sampled until release. The bus ledger records automatic TW separately from external/fixture WAIT and preserves this state in snapshots.
+- **Safety boundary:** OUT without a supported device commit plan returns `BlockedIoWriteBoundary` before advancing time. This increment accepts a DeviceSpecific commit only at the current T3 grant boundary; sub-T-state device edges remain unsupported. SMS VDP writes remain blocked until their acceptance edge is evidenced.
+- **Implementation files:** `crates/z80-core/src/lib.rs`, `crates/bus-core/src/lib.rs`, `crates/z80-bus-adapter/src/lib.rs`, `crates/z80-chronos-bridge/src/lib.rs`; contracts/READMEs and `docs/z80/Z80_IO_001.md`.
+- **Tests added:** CPU-level IN/OUT and WAIT/snapshot cases; bus-core automatic-TW versus external-WAIT and terminal-state atomicity cases; adapter I/O sample/commit/restore including post-sample snapshot/retry; bridge end-to-end IN/OUT and exactly-once side-effectful read/commit.
+- **Evidence:** Zilog UM008011-0816, I/O cycle Figure 7 and instruction descriptions; approved R1 v0.3.18 §7.5. IN T3 remains an R1-bounded inference. No R1/R2/R5 files changed.
+- **Dependencies:** none added; no Cargo manifest/lockfile changes.
+- **Validation:** CI run [#47154789440](https://github.com/leonardo201800478/SUN/actions/runs/47154789440) on candidate HEAD `abf6a3a608d9a41b13dec0fef648d65e58f03eb0`: Windows x64 `cargo fmt` PASS, workspace Clippy PASS, workspace tests PASS, release build PASS; V1 isolation PASS; PowerShell tooling PASS; documentation patch hygiene PASS; quality/unit regression PASS. R2/R3 prototype jobs were SKIPPED (not part of this change). Local execution NOT RUN. ROM/hardware validation NOT RUN.
+- **Next action:** complete final diff review, mark PR #1504 ready for review, and merge only after required checks remain PASS on the final PR HEAD. After merge, record the merge SHA and update the roadmap. Do not connect VDP writes until the peripheral commit edge is evidenced.
