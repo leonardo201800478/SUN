@@ -153,7 +153,7 @@ impl Z80BusAdapter {
                 return Err(AdapterError::PendingTransactionActive);
             }
             if pending.descriptor().operation() != operation
-                || pending.descriptor().address() != address
+                || (!m1_refresh && pending.descriptor().address() != address)
                 || pending.descriptor().write_data() != write_data
             {
                 return Err(AdapterError::DescriptorMismatch);
