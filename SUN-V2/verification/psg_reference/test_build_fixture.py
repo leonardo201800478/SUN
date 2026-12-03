@@ -67,6 +67,10 @@ class FixtureGeneratorTests(unittest.TestCase):
     def test_noise_and_tone2_sweeps(self):
         _, noise = build_fixture("noise-control-rewrite-sweep", sweep_count=32)
         self.assertEqual(len(noise["writes"]), 34)
+        _, fixed = build_fixture("fixed-noise", noise_control=0xE5)
+        self.assertEqual(len(fixed["writes"]), 2)
+        self.assertEqual(fixed["writes"][-1]["data"], 0xE5)
+        self.assertEqual(fixed["noise_control"], 0xE5)
         _, tone2 = build_fixture("tone2-rewrite-sweep", sweep_count=32)
         self.assertEqual(len(tone2["writes"]), 5 + 32 * 2)
         self.assertTrue(all(w["port"] == 0x007F for w in tone2["writes"]))
