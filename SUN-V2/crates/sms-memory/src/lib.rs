@@ -37,27 +37,45 @@ impl fmt::Display for CartridgeError {
 
 impl std::error::Error for CartridgeError {}
 
+/// Board/mapper revision capabilities that are not universal across Sega mapper chips.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SegaMapperRevision {
+    /// Standard Sega mapper without the optional bank-shift feature.
+    Standard,
+    /// Revision documented with the 512 KiB mapper bank-shift feature.
+    BankShift512K,
+}
+
 #[derive(Debug)]
 struct SegaMapper {
     control: u8,
     banks: [u8; 3],
+    revision: SegaMapperRevision,
 }
 
 impl SegaMapper {
-    const fn new(initial_banks: [u8; 3]) -> Self {
+    const fn new(
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
+    ) -> Self {
         Self {
-            control: 0,
+            control: initial_control,
             banks: initial_banks,
+            revision,
         }
     }
 
-    const fn bank_shift(control: u8) -> u8 {
-        match control & 0x03 {
-            0b00 => 0x00,
-            0b01 => 0x18,
-            0b10 => 0x10,
-            0b11 => 0x08,
-            _ => unreachable!(),
+    const fn bank_shift(control: u8, revision: SegaMapperRevision) -> u8 {
+        match revision {
+            SegaMapperRevision::Standard => 0,
+            SegaMapperRevision::BankShift512K => match control & 0x03 {
+                0b00 => 0x00,
+                0b01 => 0x18,
+                0b10 => 0x10,
+                0b11 => 0x08,
+                _ => unreachable!(),
+            },
         }
     }
 
@@ -69,7 +87,7 @@ impl SegaMapper {
             }
             0xFFFD..=0xFFFF => {
                 let slot = usize::from(address - 0xFFFD);
-                self.banks[slot] = value.wrapping_add(Self::bank_shift(self.control));
+                self.banks[slot] = value.wrapping_add(Self::bank_shift(self.control, self.revision));
                 true
             }
             _ => false,
@@ -149,17 +167,41 @@ impl Cartridge {
         })
     }
 
-    /// Construct a standard Sega-mapper cartridge with explicit initial banks.
+    /// Construct a standard Sega-mapper cartridge with explicit initial
+    /// control and bank registers. The optional bank-shift revision is not inferred.
     pub fn new_sega(
         rom: Vec<u8>,
         initial_banks: [u8; 3],
+        initial_control: u8,
+    ) -> Result<Self, CartridgeError> {
+        Self::new_sega_with_revision(
+            rom,
+            initial_banks,
+            initial_control,
+            SegaMapperRevision::Standard,
+        )
+    }
+
+    /// Construct a Sega-mapper cartridge with an explicitly identified board revision.
+    ///
+    /// BankShift512K must only be selected when cartridge/board metadata identifies
+    /// the mapper revision that implements this optional feature.
+    pub fn new_sega_with_revision(
+        rom: Vec<u8>,
+        initial_banks: [u8; 3],
+        initial_control: u8,
+        revision: SegaMapperRevision,
     ) -> Result<Self, CartridgeError> {
         if rom.is_empty() {
             return Err(CartridgeError::EmptyRom);
         }
         Ok(Self {
             rom: rom.into_boxed_slice(),
-            mapper: CartridgeMapper::Sega(SegaMapper::new(initial_banks)),
+            mapper: CartridgeMapper::Sega(SegaMapper::new(
+                initial_banks,
+                initial_control,
+                revision,
+            )),
         })
     }
 
@@ -185,6 +227,13 @@ impl Cartridge {
     pub fn sega_control(&self) -> Option<u8> {
         match &self.mapper {
             CartridgeMapper::Sega(mapper) => Some(mapper.control),
+            CartridgeMapper::Linear => None,
+        }
+    }
+
+    pub fn sega_revision(&self) -> Option<SegaMapperRevision> {
+        match &self.mapper {
+            CartridgeMapper::Sega(mapper) => Some(mapper.revision),
             CartridgeMapper::Linear => None,
         }
     }
@@ -334,8 +383,8 @@ impl SmsMemory {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusRead, Cartridge, CartridgeError, MapperKind, MemoryControl, SmsMemory,
-        SYSTEM_RAM_BYTES,
+        BusRead, Cartridge, CartridgeError, MapperKind, MemoryControl, SegaMapperRevision,
+        SmsMemory, SYSTEM_RAM_BYTES,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
@@ -392,7 +441,7 @@ mod tests {
         for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
-        let cartridge = Cartridge::new_sega(rom, [0, 1, 2]).unwrap();
+        let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
         let mut memory = enabled_memory(cartridge);
 
         assert_eq!(memory.read(0x0000), BusRead::Driven(0));
@@ -409,7 +458,7 @@ mod tests {
         for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
-        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2]).unwrap());
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
 
         let outcome = memory.write(0xFFFD, 3);
         assert!(outcome.mapper_register_written);
@@ -423,18 +472,39 @@ mod tests {
     #[test]
     fn sega_mapper_bank_shift_is_applied_when_bank_register_is_written() {
         let rom = vec![0x5A; 32 * 0x4000];
-        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2]).unwrap());
+        let cartridge = Cartridge::new_sega_with_revision(
+            rom,
+            [0, 1, 2],
+            0,
+            SegaMapperRevision::BankShift512K,
+        )
+        .unwrap();
+        let mut memory = enabled_memory(cartridge);
 
         memory.write(0xFFFC, 0b01);
         memory.write(0xFFFD, 0x01);
         assert_eq!(memory.cartridge().sega_control(), Some(0b01));
+        assert_eq!(
+            memory.cartridge().sega_revision(),
+            Some(SegaMapperRevision::BankShift512K)
+        );
         assert_eq!(memory.cartridge().sega_bank(0), Some(0x19));
+    }
+
+    #[test]
+    fn standard_sega_mapper_does_not_assume_the_optional_bank_shift_feature() {
+        let rom = vec![0x5A; 32 * 0x4000];
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+
+        memory.write(0xFFFC, 0b01);
+        memory.write(0xFFFD, 0x01);
+        assert_eq!(memory.cartridge().sega_bank(0), Some(0x01));
     }
 
     #[test]
     fn selecting_unimplemented_cartridge_ram_unmaps_slot_two_instead_of_returning_rom() {
         let rom = vec![0x77; 4 * 0x4000];
-        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2]).unwrap());
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
         memory.write(0xFFFC, 0x08);
         assert_eq!(memory.read(0x8000), BusRead::Unmapped);
     }
@@ -442,7 +512,7 @@ mod tests {
     #[test]
     fn mapper_register_write_is_ignored_when_cartridge_slot_is_disabled() {
         let rom = vec![0x11; 4 * 0x4000];
-        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2]).unwrap());
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
         memory.write_memory_control_port(0x40);
         let outcome = memory.write(0xFFFD, 3);
         assert!(!outcome.mapper_register_written);
