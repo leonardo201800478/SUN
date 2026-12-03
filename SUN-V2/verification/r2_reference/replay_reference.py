@@ -161,6 +161,16 @@ def _validate_state(state: object) -> str | None:
         return "invalid accepted input log"
     if tuple(item.sequence for item in state.accepted) != tuple(range(1, len(state.accepted) + 1)):
         return "non-contiguous accepted input sequence"
+    contracts_by_class = {contract.input_class: contract for contract in state.contracts}
+    for accepted in state.accepted:
+        event = accepted.event
+        contract = contracts_by_class.get(event.input_class)
+        if (
+            contract is None
+            or event.owner not in contract.participants
+            or set(event.participants) != set(contract.participants)
+        ):
+            return "accepted input diverges from profile participant contract"
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
