@@ -645,6 +645,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -673,6 +675,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.opcode_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -695,6 +699,41 @@ impl Z80 {
                         self.registers.a = sample.value() as u8;
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary { opcode: 0x3E };
+                    }
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction,
+                        high_address,
+                        output_data,
+                    } => {
+                        let low_address = sample.value() as u8;
+                        let port_address =
+                            (u16::from(high_address) << 8) | u16::from(low_address);
+                        let io_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = io_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = match (direction, output_data) {
+                            (IoPortDirection::InputAccumulator, None) => {
+                                Execution::IoRead(IoReadState {
+                                    transaction_id: io_transaction_id,
+                                    port_address,
+                                    phase: IoCyclePhase::T1,
+                                    external_wait_pending: false,
+                                })
+                            }
+                            (IoPortDirection::OutputAccumulator, Some(data)) => {
+                                Execution::IoWrite(IoWriteState {
+                                    transaction_id: io_transaction_id,
+                                    port_address,
+                                    data,
+                                    phase: IoCyclePhase::T1,
+                                    external_wait_pending: false,
+                                })
+                            }
+                            _ => return Err(Z80Error::InvalidSnapshot),
+                        };
                     }
                 }
                 return Ok(());
