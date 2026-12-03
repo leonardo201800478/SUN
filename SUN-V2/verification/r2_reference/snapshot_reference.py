@@ -132,6 +132,11 @@ def _unique_strings(values: tuple[str, ...]) -> bool:
     )
 
 
+def _optional_nonblank_text(value: object) -> bool:
+    """Accept absent optional diagnostics or a nonblank immutable text value."""
+    return value is None or (type(value) is str and bool(value.strip()))
+
+
 def _validate_state(state: object) -> str | None:
     """Validate every component and partial-effect ledger before capture/restore."""
     if not isinstance(state, MachineState):
@@ -162,8 +167,12 @@ def _validate_state(state: object) -> str | None:
             return "invalid deadline effect ledger"
         if set(deadline.committed_effects).intersection(deadline.pending_effects):
             return "overlapping deadline effect ledger"
+        if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:
+            return "pre-dispatch deadline contains committed effects"
         if deadline.state is DeadlineState.COMPLETED and deadline.pending_effects:
             return "completed deadline has pending effects"
+        if not _optional_nonblank_text(deadline.error):
+            return "invalid deadline error metadata"
         if deadline.state is DeadlineState.FAILED and (type(deadline.error) is not str or not deadline.error.strip()):
             return "failed deadline lacks error"
     transaction_ids = set()
@@ -173,8 +182,16 @@ def _validate_state(state: object) -> str | None:
         transaction_ids.add(tx.identity)
         if type(tx.generation) is not int or tx.generation < 0 or not isinstance(tx.state, TransactionState) or not _exact(tx.progress_common):
             return "invalid transaction descriptor"
+        if tx.next_marker is not None and (
+            type(tx.next_marker) is not str or not tx.next_marker.strip()
+        ):
+            return "invalid transaction next marker"
+        if tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:
+            return "terminal transaction retains a next marker"
         if tx.wait_source is not None and (type(tx.wait_source) is not str or not tx.wait_source.strip()):
             return "invalid wait source"
+        if not _optional_nonblank_text(tx.error):
+            return "invalid transaction error metadata"
         if type(tx.sampled) is not tuple or any(
             type(pair) is not tuple or len(pair) != 2 or type(pair[0]) is not str
             or not pair[0].strip() or type(pair[1]) is not str
@@ -187,8 +204,14 @@ def _validate_state(state: object) -> str | None:
             return "invalid transaction effect ledger"
         if set(tx.committed_effects).intersection(tx.pending_effects):
             return "overlapping transaction effects"
+        if tx.state is TransactionState.CREATED and tx.progress_common != 0:
+            return "created transaction has consumed temporal progress"
+        if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):
+            return "created transaction contains already-applied markers"
         if tx.state is TransactionState.WAITING and (tx.wait_source is None or not tx.wait_source.strip()):
             return "waiting transaction lacks wait source"
+        if tx.state is TransactionState.READY and tx.next_marker is None:
+            return "ready transaction lacks reached marker"
         if tx.state is TransactionState.COMPLETED and tx.pending_effects:
             return "completed transaction has pending effects"
         if tx.state is TransactionState.FAILED and (type(tx.error) is not str or not tx.error.strip()):
@@ -198,18 +221,34 @@ def _validate_state(state: object) -> str | None:
         return "invalid interrupt state"
     if any(type(flag) is not bool for flag in (irq.int_level, irq.nmi_level, irq.nmi_edge_pending, irq.acknowledge_active)):
         return "invalid interrupt flags"
-    if irq.accepted not in (None, "INT", "NMI") or (irq.vector_sampled is not None and type(irq.vector_sampled) is not str):
+    if irq.accepted not in (None, "INT", "NMI") or (
+        irq.vector_sampled is not None
+        and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())
+    ):
         return "invalid interrupt sample"
+    if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":
+        return "active acknowledge/vector sample requires accepted INT"
     if not isinstance(irq.device_effect_presence, AckPresence) or not isinstance(irq.device_effect_commit, AckCommit):
         return "invalid acknowledge effect state"
     if irq.commit_at_common is not None and not _exact(irq.commit_at_common):
         return "invalid acknowledge commit coordinate"
     if irq.device_effect_presence is AckPresence.NONE and irq.device_effect_commit is not AckCommit.NOT_APPLICABLE:
         return "ack commit exists without device effect"
+    if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:
+        return "ack commit coordinate exists without device effect"
     if irq.device_effect_presence is AckPresence.PRESENT and irq.device_effect_commit is AckCommit.NOT_APPLICABLE:
         return "present device effect lacks commit state"
     if irq.device_effect_commit is AckCommit.COMMITTED and irq.device_effect_presence is not AckPresence.PRESENT:
         return "committed effect lacks known presence"
+    if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:
+        return "pending acknowledge commit requires active acknowledge"
+    if (
+        irq.device_effect_commit is AckCommit.PENDING
+        and irq.commit_at_common is not None
+        and state.watermark is not None
+        and irq.commit_at_common <= state.watermark
+    ):
+        return "pending acknowledge commit is at/before closed watermark"
     return None
 
 
