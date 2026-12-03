@@ -40,7 +40,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 ## Temporal and integration boundary
 
 - No ClockDomain, MachineTime, scheduler, deadline or event queue exists in this crate.
-- on_scanline_boundary is a logical state-transition input. It carries no timestamp or H-counter phase and does not prove a physical edge.
+- on_scanline_boundary is a logical state-transition input. The caller supplies one notification per line in increasing index order; the method does not validate frame progression. It carries no timestamp or H-counter phase and does not prove a physical edge.
 - VdpStatusRead preserves the known-bit mask; a future system-bus resolver must decide how partially driven status bits interact with bus hold/open-bus behavior.
 - sun-z80-core currently has no I/O M-cycle actions; sun-z80-bus-adapter and sun-z80-chronos-bridge do not yet admit I/O transactions.
 - R1 permits I/O-read sampling at T3 after the automatic TW as a bounded inference. I/O-write commit remains peripheral-specific. The VDP write API in this crate is a device-state function, not a production bus commit.
