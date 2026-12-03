@@ -1343,30 +1343,20 @@ mod tests {
                 false,
             )
             .unwrap();
-        // The T2 assertion still requires one external TW even though WAIT
-        // was released during the mandatory automatic I/O TW.
-        assert_eq!(transaction.state(), TransactionState::Waiting);
-        assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11),
-            Err(TransactionError::Blocked)
-        );
-        transaction
-            .record_wait_sample(
-                transaction_key,
-                2,
-                WaitSource::External,
-                WaitBoundary::TwFalling,
-                false,
-            )
-            .unwrap();
+        // The mandatory automatic TW satisfies the T2 wait request when
+        // WAIT is released by the automatic-TW sample.
         assert_eq!(transaction.state(), TransactionState::InProgress);
-        assert_eq!(transaction.wait_sample_count(), 3);
+        let sample = transaction
+            .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11)
+            .unwrap();
+        assert_eq!(sample.value(), 0x11);
+        assert_eq!(transaction.wait_sample_count(), 2);
         assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
 
         assert_eq!(
             transaction.record_wait_sample(
                 transaction_key,
-                3,
+                2,
                 WaitSource::AutomaticTw,
                 WaitBoundary::TwFalling,
                 false
@@ -1391,6 +1381,50 @@ mod tests {
             fixture_transaction.last_wait_source(),
             Some(WaitSource::Fixture)
         );
+    }
+
+    #[test]
+    fn wait_asserted_during_automatic_io_tw_requests_external_tw() {
+        let transaction_key = key(4);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::External,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                true,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        assert!(transaction.external_wait_pending());
+
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+        assert_eq!(transaction.state(), TransactionState::InProgress);
+        assert!(!transaction.external_wait_pending());
+        assert!(transaction
+            .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x22)
+            .is_ok());
     }
 
     #[test]
