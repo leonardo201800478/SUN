@@ -474,3 +474,13 @@ A revisão [PSG_SMS1_CORE_REVIEW_001.md](docs/sms/PSG_SMS1_CORE_REVIEW_001.md) a
 Foram adicionados testes de round-trip de snapshot com continuação determinística, overflow aritmético atômico e bloqueio de Tone-2 period 0/1. O crate passa a ter 18 testes. O avanço continua dependendo de ciclos fornecidos pelo owner temporal e deve respeitar o horizonte seguro R1.
 
 A integração ainda depende da seleção baseada em evidência das políticas de escrita, do clock ratio/phase do perfil, do commit edge do port $7F e do fechamento/isolamento das incertezas de Tone-2 noise e clock de ruído.
+
+
+
+## SMS-PSG-004 publication closeout
+
+A revisão adversarial foi publicada e integrada pela [PR #1517](https://github.com/leonardo201800478/SUN/pull/1517), merge SHA `acff39859deba7b3028bac2ea7c3bf543df08460`, validated HEAD `5cafdc4b55117d7be49493f96cde5b034f86be86`. CI [#47201990340](https://github.com/leonardo201800478/SUN/actions/runs/47201990340) passou: Rustfmt, Clippy, testes do workspace, Release build, PowerShell, isolamento V1, documentação e quality/unit regression PASS. R2/R3/workflow validation foram SKIPPED.
+
+O resultado é PASS WITH LIMITATIONS para o estado digital local. O crate possui 18 testes unitários, incluindo continuação determinística após snapshot, overflow aritmético atômico e bloqueio de Tone-2 period 0/1.
+
+Próxima etapa: resolver/registrar o clock ratio/phase do perfil e o commit edge do port $7F antes da integração CHRONOS/máquina. Issue #1509 permanece OPEN.
