@@ -9,7 +9,7 @@ Run from this directory:
     python build_fixture.py --scenario tone2-rewrite-sweep --output ../../tests/roms/psg-differential/tone2-rewrite.sms --manifest ../../tests/roms/psg-differential/tone2-rewrite.manifest.json
     python build_fixture.py --scenario fixed-noise --noise-control 0xE5 --output ../../tests/roms/psg-differential/white-rate1.sms --manifest ../../tests/roms/psg-differential/white-rate1.manifest.json
 
-The generator writes a 32 KiB ROM and a JSON manifest containing the ROM SHA-256, scenario, PSG write sequence, instruction T-state positions and explicit delay intervals.
+The generator writes a 32 KiB ROM and a JSON manifest containing the ROM SHA-256, scenario, PSG write sequence, instruction T-state positions and explicit delay intervals. For first-data cold-start/reset scenarios, BIOS must be disabled or independently verified to have made no earlier PSG writes; the manifest records this precondition.
 
 Supported scenarios:
 
