@@ -929,4 +929,3 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
 - **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
 - **Next:** after PR #1533 is validated and merged, build the pinned ares/MAME references, create and hash one deterministic SMS1 NTSC-U diagnostic ROM, execute the fixture matrix in both, and preserve all traces/PCM and configuration metadata. If they disagree, audit a third independent implementation; do not decide by majority.
-
