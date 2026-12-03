@@ -160,6 +160,41 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 
+    def test_optional_error_metadata_must_be_nonblank_text(self):
+        bad_deadline = machine(deadlines=(DeadlineRecord(
+            "d", 0, Fraction(5), DeadlineState.SCHEDULED, error=[],
+        ),))
+        bad_transaction = machine(transactions=(TransactionRecord(
+            "tx", 0, TransactionState.CANCELLED, Fraction(5), error=[],
+        ),))
+        for state in (bad_deadline, bad_transaction):
+            with self.subTest(state=state):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_malformed_optional_error_metadata_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_states = (
+            machine(deadlines=(DeadlineRecord(
+                "d", 0, Fraction(5), DeadlineState.SCHEDULED, error=[],
+            ),)),
+            machine(transactions=(TransactionRecord(
+                "tx", 0, TransactionState.CANCELLED, Fraction(5), error=[],
+            ),)),
+        )
+        for invalid_state in invalid_states:
+            with self.subTest(state=invalid_state):
+                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                result = restore(
+                    active, artifact, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(result.active_state, active)
+                self.assertIsNone(result.restored_state)
+
     def test_invalid_transaction_next_marker_prevents_snapshot(self):
         tx = TransactionRecord(
             "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
