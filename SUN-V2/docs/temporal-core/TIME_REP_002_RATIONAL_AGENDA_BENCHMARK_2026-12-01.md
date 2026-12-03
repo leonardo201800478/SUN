@@ -85,3 +85,36 @@ Próximas evidências:
 2. definir contrato candidate-local de capacidade, reserva, erro de capacidade, OOM/falha de alocação, atomicidade, cancelamento e compactação;
 3. incluir snapshots completos/replay antes de qualquer decisão de agenda;
 4. manter PAL/PAL-M e reset phase UNKNOWN até haver fonte física rastreável.
+
+
+**Governance note (2026-12-03):** this is a dated comparative benchmark record. R3 remains CLOSED — NO CANDIDATE SELECTED and R5 is approved; the measurements do not select a production agenda or promote a gate. Use current `PROJECT_INSTRUCTIONS.md`, ADRs and closeouts as gate authority.
+
+## 8. Execução local em hardware Windows x64 (2026-12-01)
+
+**SHA testado:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+**Ambiente:** Windows 11 Pro build 26300, AMD Ryzen 5 5600 (6C/12T), 32 GiB RAM, rustc/cargo 1.99.1, PowerShell 7.6.10, plano Equilibrado.
+**Artefato:** `sun-v2-temporal-bench-20261201-072850.zip`; SHA-256 `e9fa11bba18791b7d01a82c163e2f0b483a698390a18e4a9a934fb49081e4edb`.
+**Método:** três processos independentes, três warmups e 101 amostras por caso; 162 linhas `rational_agenda` (18 workloads × 3 candidatos × 3 processos).
+
+### Resultados agregados
+
+| Agenda | p50 mediano | p95 mediano | p99 mediano | Alocações medianas | Bytes alocados medianos | Storage estimado mediano | Pico stale |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sorted vector | 391,96 ns | 459,84 ns | 523,16 ns | 691,5 | 390.624 B | 32.768 B | 0 |
+| Binary heap lazy | 250,90 ns | 342,66 ns | 361,38 ns | 748,5 | 755.396 B | 84.952 B | 301 |
+| BTreeMap indexed | 271,46 ns | 367,27 ns | 404,64 ns | 836,5 | 844.356 B | 90.120 B | 0 |
+
+Os valores são medianas das métricas por caso agregadas entre cenários e processos; alocações/bytes incluem o workload completo, snapshots e buffers de saída. Storage de BTreeMap é estimativa, não medição interna exata.
+
+### Equivalência
+
+- 54/54 grupos (18 workloads × 3 processos) tiveram o mesmo digest entre sorted vector, binary heap e BTreeMap.
+- Digests permaneceram estáveis entre os três processos.
+- Instantes fracionários distintos permaneceram distintos; simultaneidade foi agrupada por igualdade racional exata.
+- Nenhuma divergência foi observada.
+
+### Interpretação limitada
+
+Nesta máquina, binary heap apresentou menor p50 agregado, mas teve maior storage estimado que SortedVec e retenção stale (pico 301). SortedVec teve menor storage estimado e menos alocações/bytes que os outros candidatos, mas maior latência em dense ties, burst e replacement-heavy. BTreeMap teve p50 intermediário e maior custo de memória/alocação. A distribuição do workload altera o resultado; **não há decisão de agenda**.
+
+Esta execução complementa o runner hospedado, mas não representa workload de jogo SMS nem frame pacing. A fase PAL usada continua sendo fixture aritmética, não fase física medida. Nenhuma agenda foi promovida a produção.
