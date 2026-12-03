@@ -181,6 +181,9 @@ impl Z80BusAdapter {
                 write_data.ok_or(AdapterError::WrongOperation)?,
             ),
             BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
+            BusOperation::Refresh | BusOperation::InterruptAcknowledge => {
+                return Err(AdapterError::WrongOperation);
+            }
             BusOperation::IoWrite => {
                 let plan = io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
                 if plan.marker_id != 0
