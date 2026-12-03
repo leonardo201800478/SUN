@@ -160,6 +160,14 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertEqual((writes[0]["port16"], writes[0]["data"]), (0x007F, 0x0F))
         self.assertEqual(writes[1]["data"], 0x8E)
 
+    def test_reset_first_write_uses_same_rom_with_distinct_manifest(self):
+        cold_rom, cold = self.build("cold-start")
+        reset_rom, reset = self.build("reset-first-data")
+        self.assertEqual(reset_rom, cold_rom)
+        self.assertEqual(reset["reset_procedure"], "emulator_reset_or_software_init_before_boot")
+        self.assertEqual(reset["bios"], cold["bios"])
+        self.assertEqual(reset["writes"][0]["stage"], "reset_first_data_byte")
+
     def test_volume_data_byte_isolated_scenario(self):
         _, manifest = self.build("volume-data")
         stages = {write["stage"] for write in manifest["writes"]}
@@ -190,10 +198,28 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             self.assertEqual(manifest["parameter"], control)
             self.assertIn(f"noise_control_{control:02X}", {w["stage"] for w in manifest["writes"]})
 
+    def test_tone2_noise_boundary_periods(self):
+        rom, manifest = self.build("tone2-boundaries")
+        stages = [write["stage"] for write in manifest["writes"]]
+        enable_index = stages.index("tone2_noise_periodic_enable")
+        for period in (0, 1, 2):
+            self.assertIn(f"tone2_noise_period_{period}_latch", stages)
+            self.assertIn(f"tone2_noise_period_{period}_data", stages)
+            self.assertGreater(stages.index(f"tone2_noise_period_{period}_data"), enable_index)
+        actual = execute_rom_subset(rom)
+        self.assertEqual(len(actual), len(manifest["writes"]))
+
     def test_tone2_steady_periodic_and_white_are_separate(self):
         for control in (0xE3, 0xE7):
             _, manifest = self.build("tone2-steady", control)
             self.assertIn(f"tone2_noise_control_{control:02X}", {w["stage"] for w in manifest["writes"]})
+
+    def test_fixed_noise_requires_full_lfsr_trace_capture(self):
+        _, manifest = self.build("noise-control", 0xE0)
+        self.assertEqual(
+            manifest["post_halt_trace_requirement"],
+            "capture_at_least_65536_LFSR_shifts_or_establish_complete_repeated_state_cycle",
+        )
 
     def test_address_matrix_machine_code_matches_manifest(self):
         rom, manifest = self.build("address-matrix")
@@ -214,8 +240,9 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             self.assertEqual(rewrite["out_instruction_start_tstate"] - noise_write["out_instruction_end_tstate"], gap + 17)
 
     def test_noise_control_rewrite_has_exact_gap(self):
-        _, manifest = self.build("noise-control-rewrite", 73)
-        self.assertEqual(manifest["exact_gap_tstates"], [73])
+        for gap in (18, 73, 2065):
+            _, manifest = self.build("noise-control-rewrite", gap)
+            self.assertEqual(manifest["exact_gap_tstates"], [gap])
 
     def test_full_candidate_2048_tone2_gap_window_is_representable(self):
         for gap in range(18, 2066):
@@ -225,7 +252,7 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             self.assertEqual(builder.exact_gaps, [gap])
 
     def test_emitted_machine_code_matches_manifest_schedule(self):
-        for scenario, parameter in (("cold-start", None), ("volume-data", None), ("tone2-rewrite", 18)):
+        for scenario, parameter in (("cold-start", None), ("reset-first-data", None), ("volume-data", None), ("tone2-boundaries", None), ("tone2-rewrite", 18)):
             rom, manifest = self.build(scenario, parameter)
             actual = execute_rom_subset(rom)
             expected = manifest["writes"]
@@ -235,7 +262,7 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
                     self.assertEqual(observed[key], declared[key], f"{scenario}: {key}")
 
     def test_header_checksum_hash_and_timestamps(self):
-        for scenario, parameter in (("cold-start", None), ("address-matrix", None), ("tone2-rewrite", 18)):
+        for scenario, parameter in (("cold-start", None), ("reset-first-data", None), ("address-matrix", None), ("tone2-boundaries", None), ("tone2-rewrite", 18)):
             rom, manifest = self.build(scenario, parameter)
             self.assertEqual(len(rom), 0x8000)
             self.assertEqual(rom[0x7FF0:0x7FF8], b"TMR SEGA")
