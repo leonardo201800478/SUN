@@ -946,7 +946,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-009 — source-audit review corrections (2026-12-03)
 
-- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), OPEN; branch `docs/sun-v2-psg-audit-review-fixes-rebase-20261203`. Documentation-only.
+- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), MERGED; validated HEAD a0a89a8e56210a3031d91d441739808f3df25367; merge SHA 54d0c94a82775a35a8436d034838af9fa8017cba; CI [#47222513009](https://github.com/leonardo201800478/SUN/actions/runs/47222513009) SUCCESS. Documentation patch hygiene and applicable SUN V2 checks PASS; runtime PSG/VDP validation remains NOT RUN.
 - Pins the current-master ares CPU I/O decode blob `3b5a746110e23821bec4e2d80c3eb837fa458b5e` at master commit `99a40a48677075c4b6b120ef69c656fe48fbed98`.
 - Clarifies MAME `device_start()` versus later reset/software-init behavior and records the source-comment versus `case 3` dispatch discrepancy for `m_last_register = 3`.
 - Splits cold-start and reset/software-init fixtures.
