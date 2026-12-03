@@ -20,6 +20,8 @@
 **HEAD da main após PR #1517:** `acff39859deba7b3028bac2ea7c3bf543df08460` (revisão adversarial e testes adicionais do PSG).
 **HEAD da main após PR #1518:** `04a672c2e6bde67d07b37f1b82bce71d466a769c` (closeout da revisão adversarial).
 **HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
+**HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
+**HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -792,10 +794,13 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 - **Base:** main após PR #1519 `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc`.
 - **Branch:** `docs/sun-v2-psg-write-acceptance-evidence`.
+- **PR #1520:** MERGED; validated HEAD `35f8f3a9c8e2de7d1502a56b91550b92dfaf6775`; merge SHA `e13b3b040171aacc115b7fb811a4a0068835e6bf`; CI [#47203701127](https://github.com/leonardo201800478/SUN/actions/runs/47203701127) SUCCESS.
+- **Correction PR #1521:** MERGED; validated HEAD `d0a680e6fae593ea54016aeeb1eb616512fc436c`; merge SHA `d4ea09fa6a7b790f55eb82196997d474239a0975`; CI [#47204318797](https://github.com/leonardo201800478/SUN/actions/runs/47204318797) SUCCESS.
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md`; cross-reference in `SMS_IO_DECODE_EVIDENCE.md`, PSG core contract and adversarial review.
 - **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under a literal raw-Z80-bit interpretation it selects A7=1,A6=0,A0=0 ($BE VDP-data class), not $7E; an earlier draft's $7E interpretation was corrected because it omitted A7/A6.
 - **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
 - **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
 - **UNKNOWN:** exact internal PSG latch edge, write pulse width, setup/hold, and accepted mirror set. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
+- **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
 - **Next:** keep port $7F disconnected until a trace or stronger board-specific source resolves the write-select conflict and internal latch edge.
