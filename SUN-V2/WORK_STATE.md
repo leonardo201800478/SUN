@@ -763,13 +763,14 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
 - **Base:** main após PR #1516 `b3b668fd640df217981214544935232df594d3ab`.
 - **PR:** [#1517](https://github.com/leonardo201800478/SUN/pull/1517), MERGED; merge SHA `acff39859deba7b3028bac2ea7c3bf543df08460`; validated HEAD `5cafdc4b55117d7be49493f96cde5b034f86be86`; CI [#47201990340](https://github.com/leonardo201800478/SUN/actions/runs/47201990340) SUCCESS.
+- **Closeout PR:** [#1518](https://github.com/leonardo201800478/SUN/pull/1518), MERGED; merge SHA `04a672c2e6bde67d07b37f1b82bce71d466a769c`; CI [#47202299884](https://github.com/leonardo201800478/SUN/actions/runs/47202299884) SUCCESS.
 - **Branch:** `test/sun-v2-psg-adversarial-review`.
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_CORE_REVIEW_001.md`.
 - **Review result:** PASS WITH LIMITATIONS — API aprovada somente como device-local digital state core; não aprova integração CHRONOS, machine snapshot, Z80 I/O, PCM ou gameplay.
 - **R1 alignment:** clock externo, /16 remainder inteiro, sem host time, estado completo, restore atômico e falhas de avanço sem mutação parcial. O chamador continua obrigado a limitar o avanço ao horizonte seguro R1.
-- **New tests:** snapshot round-trip com continuação idêntica; overflow aritmético de input clocks atômico; Tone-2 period 0/1 bloqueado atomicamente. Total: 18 testes unitários.
+- **New tests:** snapshot round-trip com continuação idêntica; overflow aritmético de input clocks atômico; Tone-2 period 0/1 bloqueado atomicamente. Total: 19 testes unitários.
 - **Findings:** policies de tone-counter e noise-divider write devem ser selecionadas explicitamente pelo perfil; Tone-2 noise permanece BlockUnresolved; independent-counter é apenas modelo de comparação. Clock-node Mark III/SMS Power continua UNKNOWN.
-- **Next:** definir clock ratio/phase do perfil e commit edge do port $7F; depois integrar o PSG ao CHRONOS/máquina e compor snapshot integral com CPU, bus e CHRONOS.
+- **Next:** selecionar frequência regional e fase racional do perfil, definir commit edge do port $7F; depois integrar o PSG ao CHRONOS/máquina e compor snapshot integral com CPU, bus e CHRONOS.
 
 
 
