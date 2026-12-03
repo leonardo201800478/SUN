@@ -119,7 +119,7 @@ impl SegaMapper {
 
         let bank_count = rom.len().div_ceil(ROM_BANK_BYTES);
         let requested_bank = usize::from(self.banks[slot]);
-        let bank = if bank_count.is_power_of_two() {
+        let bank = if rom.len().is_power_of_two() {
             requested_bank & (bank_count - 1)
         } else if requested_bank < bank_count {
             requested_bank
@@ -484,6 +484,7 @@ mod tests {
         memory.write(0xFFFC, 0b01);
         memory.write(0xFFFD, 0x01);
         assert_eq!(memory.cartridge().sega_control(), Some(0b01));
+        assert_eq!(memory.read(0xFFFC), BusRead::Driven(0b01));
         assert_eq!(
             memory.cartridge().sega_revision(),
             Some(SegaMapperRevision::BankShift512K)
@@ -499,6 +500,32 @@ mod tests {
         memory.write(0xFFFC, 0b01);
         memory.write(0xFFFD, 0x01);
         assert_eq!(memory.cartridge().sega_bank(0), Some(0x01));
+    }
+
+
+    #[test]
+    fn power_of_two_rom_size_mirrors_out_of_range_bank_numbers() {
+        let mut rom = vec![0; 4 * 0x4000];
+        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+
+        memory.write(0xFFFD, 4);
+        assert_eq!(memory.cartridge().sega_bank(0), Some(4));
+        assert_eq!(memory.read(0x0400), BusRead::Driven(0));
+    }
+
+    #[test]
+    fn non_power_of_two_rom_size_does_not_mirror_unavailable_banks() {
+        let mut rom = vec![0; 3 * 0x4000];
+        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+
+        memory.write(0xFFFD, 3);
+        assert_eq!(memory.read(0x0400), BusRead::Unmapped);
     }
 
     #[test]
