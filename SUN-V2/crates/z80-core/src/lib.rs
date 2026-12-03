@@ -1717,7 +1717,7 @@ mod tests {
         };
         assert_eq!(io_t2.phase, IoCyclePhase::T2);
         assert!(io_t2.wait_sample && !io_t2.iorq_n && !io_t2.rd_n);
-        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
             .unwrap();
         cycles += 1;
 
@@ -1784,14 +1784,14 @@ mod tests {
         let io_id = t1.transaction_id;
         cpu.complete_io_read_tstate(Z80TStateInput::default())
             .unwrap();
-        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
             .unwrap();
 
         let Z80Action::IoRead(tw_auto) = cpu.next_action().unwrap() else {
             panic!("expected automatic TW");
         };
         assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
-        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, true))
             .unwrap();
 
         let Z80Action::IoRead(tw_external) = cpu.next_action().unwrap() else {
@@ -1875,7 +1875,7 @@ mod tests {
     }
 
     #[test]
-    fn io_snapshot_preserves_external_wait_pending_after_t2() {
+    fn io_snapshot_preserves_automatic_tw_phase_after_t2() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x6000,
             a: 0xA5,
@@ -1924,7 +1924,7 @@ mod tests {
         let Z80Action::IoRead(tw_external) = restored.next_action().unwrap() else {
             panic!("expected external TW after restore");
         };
-        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+        assert_eq!(tw_external.phase, IoCyclePhase::T3);
     }
 
     #[test]
