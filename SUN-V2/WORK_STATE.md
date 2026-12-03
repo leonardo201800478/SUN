@@ -958,7 +958,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 - **Prior PR:** [#1540](https://github.com/leonardo201800478/SUN/pull/1540), CLOSED UNMERGED after review. Its changes were not merged; the corrected work is being carried on a new branch. Preserve the review findings; do not reopen the stale PR.
 - **Review findings incorporated:** correct SMS ROM header byte to `0x4C` for SMS Export + 32 KiB; separate cold-power-on from reset/software-init first-data scenarios; require exact external reset API/path in the reset manifest; fixed-noise capture continues after CPU HALT until at least 65,536 LFSR shifts or a complete repeated state cycle; add Tone-2 periods 0/1/2 while Tone-2-derived noise is active; add the 2,048-offset noise-control rewrite batch.
-- **Current branch:** `test/sms1-psg-diagnostic-rom-002`; corrected PR to be opened after local verification.
+- **Corrected PR:** [#1541](https://github.com/leonardo201800478/SUN/pull/1541), OPEN; branch `test/sms1-psg-diagnostic-rom-002`.
 - **Local validation:** 17/17 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes; both 2,048-ROM rewrite batches generated and counted; 0x4C header/checksum validation PASS; sample ROM SHA-256 recorded.
 - **NOT RUN:** ares/MAME builds, disposable instrumentation, reset/software-init runtime, identical emulator execution, fixed-noise 65,536-shift trace, PSG internal state comparison and PCM corroboration.
 - **Production boundary:** no production PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 code changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
