@@ -415,7 +415,11 @@ impl Z80 {
     pub fn begin_instruction(&mut self) -> Result<u64, Z80Error> {
         match self.execution {
             Execution::Ready => {}
-            Execution::M1(_) | Execution::MemoryRead(_) | Execution::MemoryWrite(_) => {
+            Execution::M1(_)
+            | Execution::MemoryRead(_)
+            | Execution::MemoryWrite(_)
+            | Execution::IoRead(_)
+            | Execution::IoWrite(_) => {
                 return Err(Z80Error::InstructionAlreadyActive);
             }
             Execution::InstructionBoundary { .. } => {
@@ -456,6 +460,8 @@ impl Z80 {
             Execution::M1(m1) => Ok(Z80Action::M1(m1_pins(m1))),
             Execution::MemoryRead(read) => Ok(Z80Action::MemoryRead(memory_read_pins(read))),
             Execution::MemoryWrite(write) => Ok(Z80Action::MemoryWrite(memory_write_pins(write))),
+            Execution::IoRead(read) => Ok(Z80Action::IoRead(io_read_pins(read))),
+            Execution::IoWrite(write) => Ok(Z80Action::IoWrite(io_write_pins(write))),
             Execution::InstructionBoundary { opcode } => {
                 Ok(Z80Action::InstructionBoundary { opcode })
             }
@@ -472,7 +478,7 @@ impl Z80 {
     /// unchanged, but the granted common-time interval has already elapsed: the
     /// coordinator must stop/fault the machine and must not replay that grant.
     /// The opcode is sampled only at T3; PC/R are committed at T4.
-    /// NOP (0x00), LD A,n (0x3E), and LD (HL),A (0x77) are implemented in this slice.
+    /// NOP, LD A,n, LD (HL),A, IN A,(n), and OUT (n),A are implemented in this slice.
     pub fn complete_m1_tstate(&mut self, input: Z80TStateInput) -> Result<(), Z80Error> {
         let Execution::M1(mut m1) = self.execution else {
             return Err(Z80Error::NoInstructionActive);
@@ -489,6 +495,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -517,6 +525,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -546,6 +556,28 @@ impl Z80 {
                 }
                 let opcode = m1.opcode.ok_or(Z80Error::InvalidSnapshot)?;
                 let next_pc = self.registers.pc.wrapping_add(1);
+                if opcode == 0xDB || opcode == 0xD3 {
+                    let direction = if opcode == 0xDB {
+                        IoPortDirection::InputAccumulator
+                    } else {
+                        IoPortDirection::OutputAccumulator
+                    };
+                    let output_data = (opcode == 0xD3).then_some(self.registers.a);
+                    let high_address = self.registers.a;
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::IoPortImmediate {
+                            direction,
+                            high_address,
+                            output_data,
+                        },
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x3E {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
