@@ -566,10 +566,22 @@ mod tests {
 
         let snapshot = adapter.snapshot();
         let mut restored = Z80BusAdapter::restore(snapshot).unwrap();
+        let effects = Cell::new(0_u8);
         let sample = restored
-            .sample_read(key, 0, BusBoundary::IoReadT3Inference, 0x5A)
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
             .unwrap();
+        let retry = restored
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
         assert_eq!(sample.value(), 0x5A);
+        assert_eq!(effects.get(), 1);
         restored.complete(key).unwrap();
         assert!(!restored.has_pending_transaction());
     }
