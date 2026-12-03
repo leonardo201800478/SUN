@@ -1,0 +1,247 @@
+# SMS1 PSG — independent emulator source audit 001
+
+**Date:** 2026-12-03  
+**Status:** SOURCE-LEVEL AUDIT COMPLETE — RUNTIME DIFFERENTIAL NOT RUN  
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
+**Related:** [issue #1509](https://github.com/leonardo201800478/SUN/issues/1509), [PSG_SMS1_001.md](PSG_SMS1_001.md), [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md), [PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
+
+## 1. Purpose and evidence rules
+
+This audit checks implementation lineage, SMS profile selection, clock configuration, I/O routing and digital PSG behavior in ares and MAME before preparing runtime differential fixtures.
+
+Classifications:
+- **FACT:** primary hardware/software documentation fact, not a claim inferred from emulator code.
+- **OBSERVATION:** behavior visible in a pinned emulator source implementation. This identifies what that emulator implements, not what the physical VDP necessarily does.
+- **HYPOTHESIS/INFERENCE:** a derived interpretation, such as equivalence of two counter representations.
+- **UNKNOWN:** physical SMS1 behavior not established by the available primary sources or the source-only comparison.
+
+No physical console, capture device, measurement or new hardware recording is required. Existing trustworthy recordings remain optional corroboration.
+
+This is a source audit only. No emulator binary was built or executed, no test ROM was run, and no PCM or bus trace was collected in this increment.
+
+## 2. Pinned references and provenance
+
+### 2.1 ares
+
+- Repository: https://github.com/ares-emulator/ares
+- Latest inspected release: **v148**
+- Release commit: **0aafd85789215e84e1e43415c07d4c88461b7899**
+- Inspected current master HEAD: **99a40a48677075c4b6b120ef69c656fe48fbed98**
+- Relevant release and current-master blobs are identical:
+  - ares/ms/psg/psg.cpp: **2557b94164cf835f30333e34e6bcd79764c67466**
+  - ares/component/audio/sn76489/sn76489.cpp: **f023c0979d4932ab77b3a4518207cb9cde98e153**
+- CPU memory/I/O source was refactored after v148; the current-master SMS PSG decode path remains address mask 0xC0 equals 0x40.
+
+Relevant source:
+- [Master System system configuration](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/system/system.cpp)
+- [Master System CPU I/O](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/cpu/memory.cpp)
+- [PSG scheduling](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/psg/psg.cpp)
+- [SN76489 implementation](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/audio/sn76489/sn76489.cpp)
+
+### 2.2 MAME
+
+- Repository: https://github.com/mamedev/mame
+- Latest inspected release: **0.289**, tag commit **f34f02505e32c1993c6a782b6814232cbfc74e36**
+- Inspected current master HEAD: **20d278a27f121c8ef0ca561622267775fa9cab9d**
+- Primary source audit uses the pinned master HEAD, not 0.289, because master contains a relevant post-release change to noise-output state on register-6 writes.
+- Relevant current-master blobs:
+  - src/mame/sega/sms.cpp: **b494978702c4368f2f18798d883ec21b12bda74b**
+  - src/devices/video/315_5124.cpp: **e343586abfd580461975e66253ecd194e86d02f4**
+  - src/devices/sound/sn76496.cpp: **85bae2ff3d26af11460232af3b2472ebe30ec4cd**
+
+Relevant source:
+- [SMS driver and machine configurations](https://github.com/mamedev/mame/blob/20d278a27f121c8ef0ca561622267775fa9cab9d/src/mame/sega/sms.cpp)
+- [315-5124 VDP and integrated PSG configuration](https://github.com/mamedev/mame/blob/20d278a27f121c8ef0ca561622267775fa9cab9d/src/devices/video/315_5124.cpp)
+- [SN76496/SEGAPSG implementation](https://github.com/mamedev/mame/blob/20d278a27f121c8ef0ca561622267775fa9cab9d/src/devices/sound/sn76496.cpp)
+
+### 2.3 MAME post-release change
+
+Commit [0392dc17be9b018065f63bace3c2e473a69fb72a](https://github.com/mamedev/mame/commit/0392dc17be9b018065f63bace3c2e473a69fb72a), dated 2026-11-23, changes sn76496_base_device::write() so that after the Sega-style noise register resets the LFSR, it also sets m_output[3] to the new LFSR bit 0.
+
+The commit message describes a correction for TI-99 Car Wars. The change is in a shared device implementation and also affects the SEGAPSG path. It is therefore an **OBSERVATION about current MAME source**, not SMS-specific hardware evidence.
+
+MAME 0.289 predates this change. The differential baseline must pin the exact master commit above or deliberately run 0.289 as a separately identified control. Do not mix their results under one MAME version label.
+
+## 3. Implementation independence
+
+**OBSERVATION:** ares and MAME use separate repositories, source structures and implementation histories:
+
+- ares has a standalone SN76489 component called by its Master System PSG scheduler.
+- MAME uses SEGAPSG, a Sega-specific configuration of sn76496_base_device, instantiated as a child of the 315-5124 VDP.
+
+No direct code-copy relationship between these two implementations was identified in the inspected files.
+
+**Limitation:** both implementations may encode the same published SMS Power and community reverse-engineering assumptions. They are independent software implementations, not independent physical measurements or independent primary evidence sources. Their agreement is cross-emulator **OBSERVATION** only.
+
+## 4. SMS1 NTSC profile and clock mapping
+
+### 4.1 ares profile
+
+Select [Sega] Master System (NTSC-U):
+
+- Model::MasterSystemI
+- Region::NTSCU
+- VDP Revision setting defaults to 2 for this configuration; record the effective value explicitly in every run.
+- The VDP source identifies the modeled families as 315-5124 (SMS1) and 315-5246 (SMS2/GG).
+- The PSG uses the shared SN76489 component; the source does not instantiate a separate PSG class for each VDP part number.
+
+The exact BIOS state and reset path for the future test ROM have not yet been selected.
+
+### 4.2 MAME profile
+
+Use machine short name sms1 and machine configuration sms1_ntsc:
+
+- Z80 clock: XTAL(10'738'635) / 3.
+- VDP: SEGA315_5124 at XTAL(10'738'635).
+- The 315-5124 device creates SEGAPSG at DERIVED_CLOCK(1, 3).
+- The PSG input clock is therefore 10.738635 MHz / 3 = 3.579545 MHz.
+
+### 4.3 Effective digital tick
+
+**OBSERVATION — ares:** the Master System PSG thread and stream are scheduled at system.colorburst() / 16.
+
+**OBSERVATION — MAME:** SEGAPSG uses clock divider 8. Its stream rate is clock() / 2; the internal tone/noise counter logic advances once per eight stream samples. That is one digital counter update per sixteen PSG input-clock cycles.
+
+**HYPOTHESIS/INFERENCE:** with the NTSC input clock at 3.579545 MHz, both implementations represent the same nominal internal counter-update rate:
+
+3,579,545 / 16 = 223,721.5625 updates/second
+
+This arithmetic equivalence does not establish reset phase, absolute first-tick alignment or physical divider phase. ares and MAME also expose different host audio sample rates and output paths; do not compare raw PCM without documenting resampling, polarity and gain.
+
+## 5. I/O write-select comparison
+
+### 5.1 ares
+
+The Master System CPU out() path sends data to psg.write(data) when the address mask expression (address & 0xC0) equals 0x40. This selects low-byte addresses $40-$7F and ignores the other address bits in that expression.
+
+### 5.2 MAME
+
+The SMS I/O map routes writes from $40 through $7F to sega315_5124_device::psg_w. The map uses an 8-bit global mask and unmaps the high address byte.
+
+### 5.3 Assessment
+
+**OBSERVATION:** both source implementations route writes in $40-$7F to the PSG and include $7F. Both source paths are consistent with high-byte-insensitive decode for the SMS1 NTSC-U model.
+
+This is source-level corroboration of the provisional address class, not a runtime test and not proof of the physical gate-array equation. Neither source alone establishes the internal PSG latch edge or a Z80 T-state/M-cycle phase.
+
+## 6. Source-level behavioral divergences
+
+All items below are **OBSERVATION of the named implementation** unless explicitly marked as inference or unknown. They are test targets, not production decisions.
+
+### 6.1 Initial selected register
+
+- ares SN76489::power() assigns latch = {}, which initializes the selected channel/type fields to zero.
+- MAME device_start() assigns m_last_register = 3 for Sega-style PSG.
+
+**Assessment:** the emulators begin with different selected-register state. The physical SMS1 initial selected register remains **UNKNOWN**. Compare cold-start behavior with a controlled first data byte, and distinguish emulator power-on from software reset. Do not silently choose one implementation's initial latch as a hardware fact.
+
+### 6.2 Data bytes while an attenuation register is selected
+
+- ares handles volume writes in the latch-byte branch. When the following byte has bit 7 clear and the latched type is volume, the data-byte path does not update the volume.
+- MAME's cases 1, 3, 5 and 7 update m_volume[c] from the low nibble regardless of bit 7.
+
+SMS Power's software/reverse-engineering documentation states that data bytes update the currently selected attenuation register. The ares source path therefore differs from that documented model; MAME's source path implements the update.
+
+**Assessment:** do not assume either emulator's output is the physical answer. A deterministic fixture must select each attenuation register, issue one or more data bytes without a new latch byte, and compare the observable channel output. Record this as a reference discrepancy until runtime differential and, if available, a third independent implementation clarify it.
+
+### 6.3 LFSR output sampling convention
+
+- ares assigns noise.output = lfsr.bit(0) before shifting the LFSR.
+- MAME shifts m_RNG and then assigns m_output[3] = m_RNG & 1.
+
+The current PSG_SMS1_REFERENCE_VECTORS.md uses post-transition bit 0, matching the documented SMS Power pseudocode and MAME's source convention, but not ares's output-sampling point.
+
+**Assessment:** the existing vectors remain valid as vectors of the published algorithm. They are not a shared golden output trace for both implementations. Preserve old/new LFSR state and output-before/output-after fields in future internal traces.
+
+### 6.4 Noise-control write and output state
+
+- ares resets noise.lfsr to 0x8000 on a noise-control write but does not explicitly reset noise.output, noise.counter or noise.flip.
+- Current MAME master resets the LFSR and also assigns the output bit from the new LFSR state. It does not reset m_count[3] in that write path.
+- MAME 0.289 predates the output-bit assignment added by commit 0392dc17....
+
+**Assessment:** the source implementations differ in immediate output state after a noise-control write. MAME's recent change was motivated by a different system's regression and must not be promoted to SMS1 hardware truth. Noise output, LFSR state and divider phase must remain separate observations in the differential fixture.
+
+### 6.5 Tone-2-derived noise representation
+
+- ares stores Tone 2's period in noise.pitch; its noise counter reloads from that period and shifts the LFSR on every second counter expiry using flip.
+- MAME sets m_period[3] = m_period[2] << 1 in Tone-2 noise mode and shifts the LFSR on every channel-3 counter expiry.
+- Both implementations update the period source when Tone 2 is written and do not explicitly reset the active noise countdown in that code path.
+
+**HYPOTHESIS/INFERENCE:** the two representations can yield the same steady-state LFSR-shift interval of 2*N internal PSG ticks when their counter/flip states are mapped consistently.
+
+**UNKNOWN:** the absolute phase mapping, the next-shift timing after every possible Tone-2 write offset, and the interaction with noise-control writes have not been demonstrated by runtime traces. Keep Tone2NoiseClockPolicy::BlockUnresolved as the V2 default.
+
+### 6.6 Tone periods 0 and 1
+
+The inspected ares and MAME tone-counter code toggles the channel output on each internal counter update for both programmed periods 0 and 1.
+
+This conflicts with the SMS Power reverse-engineering description currently recorded in PSG_SMS1_001.md, which describes periods 0 and 1 as constant logic-high.
+
+**Assessment:** this is a material source discrepancy. It is not resolved by counting two emulator implementations. Keep period 0 and period 1 as separate runtime fixtures and retain the physical behavior as **UNKNOWN** until the differential evidence is assessed. Do not change the production model in this source-audit increment.
+
+### 6.7 Fixed-noise counter representation
+
+- ares reloads the noise counter with 0x10, 0x20 or 0x40 and shifts the LFSR on every second expiry.
+- MAME uses periods 0x20, 0x40 or 0x80 and shifts on each expiry.
+
+**HYPOTHESIS/INFERENCE:** both source models encode the same steady-state LFSR-shift intervals for fixed-noise selections. This does not establish the first shift after reset/write or the physical divider phase.
+
+### 6.8 Digital output polarity and host audio
+
+MAME configures SEGAPSG with output negation enabled; ares exposes positive channel contributions. Their sample rates and host mixing/resampling paths also differ.
+
+Do not compare raw PCM checksums or signed amplitudes as if they were direct digital logic states. Prefer instrumented channel/LFSR traces. If PCM is used, preserve raw captures and document polarity normalization, gain normalization, sample-rate conversion, channel layout and alignment method.
+
+## 7. Differential fixture matrix
+
+The same deterministic ROM and write schedule must be used for both pinned implementations. Each run must record emulator commit, build options, machine profile, VDP revision where applicable, region, BIOS/reset path, ROM source revision and SHA-256, and exact write sequence/virtual-cycle spacing.
+
+| Fixture | Discriminating question | Required observation |
+|---|---|---|
+| Reset + data byte | Which register remains selected after cold start/reset? | First data-byte effect and channel state |
+| Volume data byte | Does a data byte update the selected attenuation register? | Channel output/attenuation before and after |
+| Address aliases | Which $40-$7F aliases write PSG? | Same pattern through $40, $5E, $7E, $7F |
+| High address byte | Is high byte ignored for OUT (C),A? | Repeat with B = $00, $40, $80, $C0 |
+| Negative controls | Do $C0/$C1 avoid PSG writes in the plain SMS1 profile? | No PSG state/output change |
+| Tone periods 0 and 1 | Constant-high or per-tick toggle? | Separate channel logic trace for each value |
+| Fixed periodic noise | Seed, shift interval and output sampling point | LFSR old/new state and output |
+| Fixed white noise | Feedback taps and output sampling point | LFSR old/new state and output |
+| Noise-control rewrite | Does the LFSR reset? Does output reset? Does divider phase continue? | LFSR, output, counter and phase separately |
+| Tone-2 steady state | What is the shift cadence for period N? | LFSR shift timestamps |
+| Tone-2 rewrite sweep | Does the active noise countdown preserve its phase? | Next shift for every discriminating offset |
+| Tone-2 periods 0, 1 and 2 | What happens at boundary periods? | Separate traces; no extrapolation from N>2 |
+
+Use emulator-side internal traces where available. If source instrumentation is needed, keep it in a disposable, pinned reference build and record the exact patch. Do not mistake a host PCM capture for a bus trace or internal latch trace.
+
+## 8. Runtime execution status
+
+| Activity | Status |
+|---|---|
+| Pin source commits/releases | **PASS** |
+| Inspect source implementation and SMS profile wiring | **PASS** |
+| Confirm separate code repositories/implementation structures | **PASS WITH LIMITATIONS** |
+| Build ares v148 | **NOT RUN** |
+| Build MAME master 20d278a... | **NOT RUN** |
+| Select test ROM and calculate SHA-256 | **NOT RUN** |
+| Execute identical ROM in both emulators | **NOT RUN** |
+| Collect internal PSG/LFSR traces | **NOT RUN** |
+| Collect and normalize PCM | **NOT RUN** |
+| Differential result for $40-$7F and high byte | **NOT RUN** |
+| Differential result for volume data bytes | **NOT RUN** |
+| Differential result for period 0/1 | **NOT RUN** |
+| Differential result for fixed noise and Tone-2 phase | **NOT RUN** |
+
+No item marked NOT RUN is a PASS.
+
+## 9. Decisions and next actions
+
+1. Use ares v148 commit 0aafd857... and MAME master commit 20d278a... as the initial pinned source/build targets. Keep MAME 0.289 separately identified if used as a control for the post-release noise-output change.
+2. Build both references with recorded compiler/build options. Do not use an unpinned auto-updating binary.
+3. Create one deterministic SMS1 NTSC-U diagnostic ROM and hash it before either run.
+4. Execute the fixture matrix and preserve raw emulator traces/PCM and exact run metadata.
+5. If the two implementations disagree, inspect a third independent implementation only after auditing its lineage and exact SMS1 profile. Do not decide by majority.
+6. If references cannot discriminate a behavior, keep that behavior UNKNOWN/BLOCKED and preserve BlockUnresolved.
+7. Only after the observable compatibility contract is sufficiently constrained, define a PSG I/O compatibility commit event. The physical internal latch edge may remain UNKNOWN; no T3 or other phase is inferred here.
+8. Update the evidence ledger from runtime results, not from this source audit alone.
+
+**Production boundary:** this audit authorizes no PSG semantic change, no I/O decoder, no CHRONOS integration and no YM2413 implementation. The existing digital core and benchmark evidence remain unchanged.
