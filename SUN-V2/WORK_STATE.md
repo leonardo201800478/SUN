@@ -12,7 +12,7 @@
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** corrigir os findings operacionais da auditoria antes de ampliar a integração de hardware.
-**Estado da correção:** `IN PROGRESS`. O adapter recebeu nesta branch uma proteção candidate contra reabertura de IDs terminais, incluindo persistência no snapshot e testes dirigidos; aguarda validação Windows x64. O workflow do oráculo YM2413 foi migrado para Windows x64/MSVC; o filtro do benchmark temporal e a documentação operacional também foram corrigidos nesta branch. Nenhum desses itens deve ser tratado como PASS até CI no HEAD final.
+**Estado da correção:** `PASS` no HEAD de código `99c2b67fddc35ef6a989743cc92f965fa18adc02`, PR #1466 (ready for review). CI #47088286186 SUCCESS: fmt, Clippy, workspace tests, Release build, PowerShell tooling, isolamento V1, classificação e higiene documental. Oráculo YM2413 #47088286268 SUCCESS em Windows x64/MSVC. Benchmark temporal #47088286188 SUCCESS em Windows x64. CHRONOS R2/R3 foram `SKIPPED` por não serem afetados e não contam como PASS. Nenhum teste de ROM SMS, F2, frame pacing ou áudio integrado foi executado.
 **Bloqueio de arquitetura:** a emenda candidata R1 v0.3.19/R2-B permanece não aprovada e contém os dois blockers registrados abaixo neste documento. Não iniciar admission/watermark de produção nem tratar protótipos como autoridade normativa até resolução e aprovação formal da candidata.
 **Próxima fatia autorizada após as correções:** revisar o contrato de barramento/adapter e avançar somente nas dependências SMS autorizadas pelo R5; F2 segue bloqueada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem integrados e validados em conjunto.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
@@ -34,6 +34,20 @@
 | ROMs diagnósticas SMS | `NOT RUN` | ROMs locais; não versionar binários |
 
 ---
+
+
+
+### Correções da auditoria estática — PR #1466 (2026-12-03)
+
+- **PR:** https://github.com/leonardo201800478/SUN/pull/1466 — pronta para revisão; não merged.
+- **HEAD de código validado:** `99c2b67fddc35ef6a989743cc92f965fa18adc02`.
+- **Adapter:** high-water mark terminal persistido em snapshot/restore; IDs completados/cancelados não são reabertos. Testes cobrem retry pós-completion, pós-cancelamento, descritor divergente e restore.
+- **CI Windows x64:** #47088286186 SUCCESS; fmt, Clippy, testes do workspace e build Release PASS.
+- **Oráculo YM2413:** #47088286268 SUCCESS em Windows x64/MSVC, incluindo compilação C, schema, tooling Python e caracterização das capturas.
+- **Benchmark temporal:** #47088286188 SUCCESS; execução microbenchmark Windows x64. Isso não prova throughput de gameplay nem frame pacing.
+- **R2/R3:** SKIPPED pelo classificador de impacto; não são contabilizados como PASS.
+- **Limite:** o adapter rejeita IDs já consumidos em vez de devolver o resultado terminal anterior; é a proteção mínima de não reabertura. Não declarar replay completo do resultado terminal nem alterar o contrato R1 aprovado.
+- **Próxima ação:** tratar os blockers da candidata R1 v0.3.19/R2-B já registrados abaixo, sem iniciar admission/watermark de produção antes da aprovação formal.
 
 ## 2. Registro de marcos
 
