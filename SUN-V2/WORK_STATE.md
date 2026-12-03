@@ -573,3 +573,18 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Comentários registrados:** issue #1409 e PR #1408 em 01/12/2026 com os dois findings e os critérios para resolução.
 - **Decisão:** não integrar #1408 nem alterar a autoridade normativa. Não iniciar código de produção admission/watermark enquanto os blockers permanecerem. PR #1410/#1411 continuam desenhos/protótipos não normativos; seus resultados não aprovam R1/R2.
 - **Próxima ação:** corrigir os findings no candidato R1/R2, adicionar testes discriminantes e obter nova revisão formal no SHA atualizado; somente depois avaliar aprovação explícita da emenda.
+
+---
+
+## SMS-MEM-001 — primeira fatia de memória/cartucho iniciada (2026-12-03)
+
+- **Branch:** `feat/sun-v2-sms-mem-001`.
+- **Baseline:** `674d92535d33d23126433311400d5c53a63a8866`.
+- **Estado:** IN PROGRESS; validação Windows x64 pendente.
+- **Novo crate:** `crates/sms-memory` (`sun-sms-memory`), sem dependência de path para V1 e sem autoridade temporal própria.
+- **Escopo implementado nesta branch:** mapeamento linear explícito; Sega mapper com três slots de 16 KiB, primeira janela de 1 KiB fixa, bank shift; 8 KiB de RAM com espelhamento C000-FFFF; port 3E ativo baixo para cartucho/RAM; escritas de FFFC-FFFF no mapper e write-through para RAM; leitura não mapeada representada sem valor open-bus inventado.
+- **Integração exercitada por testes:** opcode fetch, leitura de operando e escrita de memória usando grants CHRONOS, Z80 core e transaction ledger já existentes. A escrita ao mapper é aplicada dentro do commit WR-deassertion.
+- **Limitações explícitas:** sem SRAM de cartucho, BIOS/card/expansion arbitration, Codemasters/Korean/other mappers, SMS2, Game Gear, Z80 I/O cycles, VDP, PSG, IRQ e snapshot composto. Valores iniciais do port 3E e bancos do mapper são fornecidos explicitamente; nenhum reset universal é presumido.
+- **Autoridade:** R1 v0.3.18, R2 aprovado e limitações R5. Nenhuma alteração em contratos normativos ou produção CHRONOS.
+- **Testes:** NOT RUN localmente (ambiente sem toolchain/rede GitHub disponível); aguardando CI Windows x64 no SHA final da branch. Não declarar PASS antes dos logs.
+- **F2-SMS-001:** permanece BLOCKED / NOT RUN. Esta fatia não constitui máquina SMS integrada nem valida gameplay.
