@@ -37,6 +37,29 @@ class R2T11SnapshotTests(unittest.TestCase):
             restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
             self.assertEqual(restored.restored_state, state)
 
+    def test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically(self):
+        active = machine(watermark=Fraction(9))
+        for status in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED):
+            invalid_state = machine(deadlines=(DeadlineRecord(
+                "d", 1, Fraction(5), status,
+                committed_effects=("already-applied",),
+                pending_effects=("still-pending",),
+            ),))
+            with self.subTest(status=status):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
     def test_every_bus_transaction_control_state_round_trips(self):
         for status in TransactionState:
             error = "fault" if status is TransactionState.FAILED else None
