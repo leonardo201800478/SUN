@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The approved R2 reference baseline is extended with **14 additional R2-T11 snapshot-integrity tests**, bringing this checkout to **275 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. The extension hardens snapshot/restore validation and does not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integrity tests** and **8 R2-T12 replay-log integrity tests**, bringing this checkout to **283 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -47,15 +47,19 @@ The approved R2 reference baseline is extended with **14 additional R2-T11 snaps
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
 | `test_snapshot.py` | 32 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
-| `test_replay.py` | 20 | T12: A(E), accepted sequence, logical ordering, horizon invalidation/republication and deterministic replay |
+| `test_replay.py` | 28 | T12: A(E), accepted sequence, logical ordering, profile participant contract, applied-ID order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
 | `test_atomicity.py` | 10 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **275** | 261-test baseline plus 14 R2-T11 snapshot-integrity tests. The 13 snapshot mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive oracle hardening, not gate promotion. |
+| **Total** | **283** | 261-test baseline plus 14 R2-T11 snapshot-integrity tests and 8 R2-T12 replay-log integrity tests. The 13 snapshot mutants, 6 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive oracle hardening, not gate promotion. |
 
+
+
+
+**R2-T12 replay-log integrity extension (2026-12-03):** eight cases validate accepted-log consistency with profile participant contracts, deterministic same-time ordering for commutative/noncommutative inputs, monotonic incremental admission time, applied-ID sequence and virtual-effect payload correspondence. Six targeted replay mutants exercise the guards. The extension does not change R1 v0.3.18, the approved R2 closeout or production Rust/CHRONOS.
 
 **R2-T11 snapshot-integrity extension (2026-12-03):** the 14 added cases reject malformed/impossible transaction lifecycle markers, temporal progress in CREATED, committed effects before dispatch, inconsistent IRQ acknowledge/vector/device-commit state, pending acknowledge effects crossing the watermark, and malformed optional error/marker metadata. Capture and forged-restore paths are tested for atomic rejection. The mutation runner copies the complete fixture directory (including committed CSV vectors), targets both `deadline_reference.py` and `snapshot_reference.py`, and executes the full suite for each mutant. A mutant is KILLED only when its named target fails by assertion and no test errors occur; a test error makes the result BLOCKED, not KILLED. This extension does not alter R1 v0.3.18, the R2 closeout, or production Rust/CHRONOS.
 

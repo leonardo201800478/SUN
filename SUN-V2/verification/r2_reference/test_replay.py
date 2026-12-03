@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from replay_reference import (
-    ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
+    AcceptedInput, ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
     accept_batch, accept_input, advance_to, recalculate_horizon, replay,
 )
 
@@ -154,6 +154,112 @@ class R2T12ReplayTests(unittest.TestCase):
         result = recalculate_horizon(state, "cpu", Fraction(0))
         self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
         self.assertEqual(result.state, state)
+
+    def test_accepted_log_must_match_profile_participant_contract(self):
+        valid_event = event("accepted", 5, payload="A", order=1)
+        invalid_events = (
+            replace(valid_event, input_class="unregistered-class"),
+            replace(valid_event, owner="sound-device"),
+            replace(valid_event, participants=("cpu",)),
+        )
+        for invalid_event in invalid_events:
+            with self.subTest(event=invalid_event):
+                forged = replace(
+                    initial(),
+                    accepted=(AcceptedInput(1, invalid_event),),
+                )
+                result = advance_to(forged, Fraction(7))
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.state, forged)
+                self.assertEqual(result.state.applied_ids, ())
+                self.assertEqual(result.state.virtual_effects, ())
+
+    def test_forged_accepted_log_rejects_ambiguous_same_time_order(self):
+        invalid_groups = (
+            (event("a", 5, payload="A"), event("b", 5, payload="B")),
+            (event("a", 5, payload="A", order=1), event("b", 5, payload="B", order=1)),
+            (event("a", 5, payload="A", order=2), event("b", 5, payload="B", order=1)),
+            (event("z", 5, commutative=True), event("a", 5, commutative=True)),
+        )
+        for group in invalid_groups:
+            with self.subTest(group=group):
+                forged = replace(
+                    initial(),
+                    accepted=tuple(
+                        AcceptedInput(index, item)
+                        for index, item in enumerate(group, start=1)
+                    ),
+                )
+                result = advance_to(forged, Fraction(7))
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.state, forged)
+                self.assertEqual(result.state.applied_ids, ())
+                self.assertEqual(result.state.virtual_effects, ())
+
+    def test_incremental_noncommutative_same_time_inputs_require_logical_order(self):
+        first = accept_input(initial(), event("a", 5, payload="A"))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("b", 5, payload="B"))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
+    def test_incremental_same_time_explicit_order_must_append_monotonically(self):
+        first = accept_input(initial(), event("a", 5, payload="A", order=2))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("b", 5, payload="B", order=1))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
+    def test_incremental_commutative_ties_use_canonical_identity_order(self):
+        first = accept_input(initial(), event("z", 5, commutative=True))
+        self.assertEqual(first.code, ReplayCode.OK)
+        out_of_order = accept_input(first.state, event("a", 5, commutative=True))
+        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(out_of_order.state, first.state)
+
+        canonical_first = accept_input(initial(), event("a", 5, commutative=True))
+        canonical_second = accept_input(canonical_first.state, event("z", 5, commutative=True))
+        self.assertEqual(canonical_second.code, ReplayCode.OK)
+        self.assertEqual(
+            tuple(item.event.identity for item in canonical_second.state.accepted),
+            ("a", "z"),
+        )
+
+    def test_incremental_input_cannot_precede_a_later_time_already_accepted(self):
+        first = accept_input(initial(), event("later", 6, payload="L"))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("earlier", 5, payload="E"))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
+    def test_applied_input_order_must_match_accepted_sequence(self):
+        valid = replay(
+            initial(),
+            (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
+        ).state
+        forged = replace(
+            valid,
+            applied_ids=("b", "a"),
+            virtual_effects=(("a", "A"), ("b", "B")),
+        )
+        result = advance_to(forged, Fraction(8))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, forged)
+
+    def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
+        valid = replay(
+            initial(),
+            (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
+        ).state
+        forged = replace(
+            valid,
+            virtual_effects=(("a", "tampered"), ("b", "B")),
+        )
+        result = accept_batch(forged, ())
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, forged)
 
     def test_empty_batch_still_validates_replay_state(self):
         state = replace(initial(), applied_ids=["malformed"])
