@@ -238,6 +238,32 @@ impl Z80BusAdapter {
             .map_err(AdapterError::Ledger)
     }
 
+    /// Capture a read value and its device-side read effect exactly once.
+    /// The closure is not invoked again when the marker already has a sample.
+    pub fn sample_read_with<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        sample_device: F,
+    ) -> Result<BusSample, AdapterError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_pending_key(key)?;
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
+        ) {
+            return Err(AdapterError::WrongOperation);
+        }
+        self.pending
+            .as_mut()
+            .ok_or(AdapterError::NoPendingTransaction)?
+            .sample_with(key, marker_id, boundary, sample_device)
+            .map_err(AdapterError::Ledger)
+    }
+
     /// Apply a device effect at the declared commit edge. The closure must be
     /// atomic on error. The receipt can be consumed by the CPU only after this
     /// method returns successfully.
