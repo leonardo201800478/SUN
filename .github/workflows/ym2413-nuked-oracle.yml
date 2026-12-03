@@ -45,7 +45,7 @@ jobs:
 
       - name: Compile external oracle adapter
         run: |
-          cl /nologo /std:c11 /O2 /W4 \
+          MSYS_NO_PATHCONV=1 cl /nologo /std:c11 /O2 /W4 \
             /I"$(cygpath -w "$RUNNER_TEMP/Nuked-OPLL")" \
             tools/ym2413-nuked-oracle/trace.c \
             "$(cygpath -w "$RUNNER_TEMP/Nuked-OPLL/opll.c")" \
