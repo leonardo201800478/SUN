@@ -1,8 +1,8 @@
 # SMS1 PSG — reference vectors and evidence conflicts
 
-**Date:** 2026-12-03  
-**Status:** derived software-reference vectors; not a physical capture  
-**Scope:** SMS1 integrated Sega VDP PSG, 16-bit LFSR convention described by SMS Power  
+**Date:** 2026-12-03
+**Status:** derived software-reference vectors; not a physical capture
+**Scope:** SMS1 integrated Sega VDP PSG, 16-bit LFSR convention described by SMS Power
 **Related:** [PSG_SMS1_001.md](PSG_SMS1_001.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Purpose and limits
