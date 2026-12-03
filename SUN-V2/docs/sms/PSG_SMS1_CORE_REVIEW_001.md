@@ -74,7 +74,12 @@ Together with the original tests, the crate now has 18 unit tests. They validate
 6. Compose PSG state into the SMS machine snapshot only after CPU, bus, CHRONOS and other peripheral pending state have a coherent snapshot contract.
 7. Add deterministic trace tests across machine chunk boundaries and compare the integrated state against the independent reference model.
 
-## 6. Explicit non-claims
+## 6. References
+
+- SMS Power, [Clock Rate](https://www.smspower.org/Development/ClockRate): system clock shared by CPU and PSG.
+- SMS Power, [SN76489 timing discussion](https://www.smspower.org/forums/13337-SN76489Timing): tone-counter reload explanation qualified by the author as “from memory”.
+
+## 7. Explicit non-claims
 
 - No physical SMS1 board measurement or analog capture.
 - No independent hardware golden LFSR trace.
