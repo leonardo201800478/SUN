@@ -417,8 +417,7 @@ fn apply_register_write(
     if state.noise_divider_write_policy
         == NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite
     {
-        let reload = noise_counter_reload(state)?;
-        state.noise_counter = reload;
+        state.noise_counter = noise_counter_reload_for_write(state);
         state.noise_counter_output = false;
         noise_divider_phase_changed = true;
     }
@@ -445,23 +444,34 @@ const fn register_value(state: &SmsPsgSnapshotV1, register: PsgRegister) -> u16 
     }
 }
 
-fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
+fn noise_counter_reload_for_write(state: &SmsPsgSnapshotV1) -> u16 {
     match state.noise_control & 0x03 {
-        0 => Ok(0x10),
-        1 => Ok(0x20),
-        2 => Ok(0x40),
-        _ => match state.tone2_noise_clock_policy {
-            Tone2NoiseClockPolicy::BlockUnresolved => {
-                Err(PsgError::Tone2NoiseClockBlocked)
-            }
-            Tone2NoiseClockPolicy::IndependentCounterObservation => {
-                let period = state.tone_periods[2];
-                if period <= 1 {
-                    Err(PsgError::Tone2PeriodTooSmall(period))
-                } else {
-                    Ok(period)
+        0 => 0x10,
+        1 => 0x20,
+        2 => 0x40,
+        _ => state.tone_periods[2],
+    }
+}
+
+fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
+    match state.noise_clock_model {
+        NoiseClockModel::SmsPowerCounterObservation => match state.noise_control & 0x03 {
+            0 => Ok(0x10),
+            1 => Ok(0x20),
+            2 => Ok(0x40),
+            _ => match state.tone2_noise_clock_policy {
+                Tone2NoiseClockPolicy::BlockUnresolved => {
+                    Err(PsgError::Tone2NoiseClockBlocked)
                 }
-            }
+                Tone2NoiseClockPolicy::IndependentCounterObservation => {
+                    let period = state.tone_periods[2];
+                    if period <= 1 {
+                        Err(PsgError::Tone2PeriodTooSmall(period))
+                    } else {
+                        Ok(period)
+                    }
+                }
+            },
         },
     }
 }
