@@ -594,6 +594,22 @@ mod tests {
     }
 
     #[test]
+    fn mapper_register_remains_active_when_system_ram_is_disabled() {
+        let mut rom = vec![0; 4 * 0x4000];
+        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+            bytes.fill(bank as u8);
+        }
+        let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
+        memory.write_memory_control_port(0x10);
+
+        let outcome = memory.write(0xFFFD, 3);
+        assert!(outcome.mapper_register_written);
+        assert!(!outcome.system_ram_written);
+        assert_eq!(memory.read(0x0400), BusRead::Driven(3));
+        assert_eq!(memory.read(0xFFFD), BusRead::Unmapped);
+    }
+
+    #[test]
     fn mapper_register_write_is_ignored_when_cartridge_slot_is_disabled() {
         let rom = vec![0x11; 4 * 0x4000];
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
