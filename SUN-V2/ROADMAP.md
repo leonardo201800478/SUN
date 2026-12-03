@@ -405,7 +405,7 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 
 ## SMS-PSG-001 — SMS1 PSG digital-core contract
 
-Issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509) tracks the evidence and contract required before a V2 PSG implementation. The provisional ledger is [PSG_SMS1_001.md](docs/sms/PSG_SMS1_001.md).
+Issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509) tracks the evidence and contract required before a V2 PSG implementation. The provisional ledger is [PSG_SMS1_001.md](docs/sms/PSG_SMS1_001.md). The documentation milestone was published by [PR #1510](https://github.com/leonardo201800478/SUN/pull/1510), merge SHA `634a39559fc6620a7825f874e7c618fb608d8dd3`; validated PR HEAD `1679cdc9968cfb722d65f64b16c26c5a4f26e716`; CI [#47189834634](https://github.com/leonardo201800478/SUN/actions/runs/47189834634) SUCCESS.
 
 The first V2 PSG increment must be a pure digital state core with fixed-size state, integer clock/divider phase, deterministic chunk-invariant advancement, and no host clock, CPAL, PCM queue, floating-point DSP or analog filter in its hot path. The chip core must not decide I/O write timing; the device owner supplies an evidenced commit boundary.
 
