@@ -135,6 +135,7 @@ def build_fixture(
     *,
     delay_tstates: int = 512,
     sweep_count: int = 32,
+    noise_control: int = 0xE0,
 ) -> tuple[bytes, dict[str, Any]]:
     valid = {
         "cold-start-first-data",
@@ -152,6 +153,8 @@ def build_fixture(
         raise ValueError("sweep_count must be in 1..256")
     if delay_tstates and delay_tstates < 11:
         raise ValueError("delay_tstates must be zero or at least 11")
+    if noise_control not in (0xE0, 0xE1, 0xE2, 0xE4, 0xE5, 0xE6):
+        raise ValueError("noise_control must select fixed periodic/white rate 0..2")
 
     p = Program()
     p.preamble()
@@ -198,16 +201,7 @@ def build_fixture(
 
     elif scenario == "fixed-noise":
         p.psg_write(DEFAULT_PORT, volume_latch(3, 0), "noise-volume-max")
-        for control, label in (
-            (0xE0, "periodic-rate-0"),
-            (0xE1, "periodic-rate-1"),
-            (0xE2, "periodic-rate-2"),
-            (0xE4, "white-rate-0"),
-            (0xE5, "white-rate-1"),
-            (0xE6, "white-rate-2"),
-        ):
-            p.psg_write(DEFAULT_PORT, control, label)
-            p.delay(delay_tstates)
+        p.psg_write(DEFAULT_PORT, noise_control, "fixed-noise-control")
 
     elif scenario == "noise-control-rewrite-sweep":
         p.psg_write(DEFAULT_PORT, volume_latch(3, 0), "noise-volume-max")
@@ -242,6 +236,7 @@ def build_fixture(
         "bios_assumption": "record actual emulator BIOS/reset configuration; ROM itself contains no BIOS",
         "delay_tstates": delay_tstates,
         "sweep_count": sweep_count,
+        "noise_control": noise_control if scenario == "fixed-noise" else None,
         "tstates_before_halt": p.tstates,
         "writes": [asdict(w) for w in p.writes],
         "delays": p.delays,
@@ -259,6 +254,7 @@ def main() -> int:
     }))
     parser.add_argument("--delay-tstates", type=int, default=512)
     parser.add_argument("--sweep-count", type=int, default=32)
+    parser.add_argument("--noise-control", type=lambda value: int(value, 0), default=0xE0)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     args = parser.parse_args()
@@ -267,6 +263,7 @@ def main() -> int:
         args.scenario,
         delay_tstates=args.delay_tstates,
         sweep_count=args.sweep_count,
+        noise_control=args.noise_control,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
