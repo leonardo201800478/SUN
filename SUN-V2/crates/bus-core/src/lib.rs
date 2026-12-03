@@ -333,7 +333,32 @@ impl TransactionDescriptor {
                 return false;
             }
         }
-        true
+
+        match self.operation {
+            BusOperation::IoRead => {
+                self.sample_count > 0
+                    && self.commit_count == 0
+                    && self.sample_plans[..self.sample_count as usize]
+                        .iter()
+                        .flatten()
+                        .all(|plan| {
+                            plan.boundary == BusBoundary::IoReadT3Inference
+                                && plan.evidence == EvidenceClass::Inference
+                        })
+            }
+            BusOperation::IoWrite => {
+                self.sample_count == 0
+                    && self.commit_count > 0
+                    && self.commit_plans[..self.commit_count as usize]
+                        .iter()
+                        .flatten()
+                        .all(|plan| {
+                            matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
+                                && plan.evidence != EvidenceClass::Unknown
+                        })
+            }
+            _ => true,
+        }
     }
 }
 
