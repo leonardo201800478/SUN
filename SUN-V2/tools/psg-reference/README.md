@@ -7,11 +7,13 @@ This directory contains an original, standard-library-only Python builder for sc
 Run from the repository root:
 
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario cold-start
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control --parameter 0xE0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-steady --parameter 0xE3
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-boundaries
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-rewrite --parameter 18
 
 Output defaults to SUN-V2/tests/roms/, which is ignored by Git. Every invocation writes one .sms image and one JSON manifest. Do not commit generated ROMs or per-run manifests. Use --out-dir to select another local output directory.
@@ -19,10 +21,12 @@ Output defaults to SUN-V2/tests/roms/, which is ignored by Git. Every invocation
 ## Scenarios
 
 - cold-start: first PSG write is a data byte (0x0F) before any latch byte. Run with BIOS disabled/absent.
+- reset-first-data: identical ROM bytes, but the manifest records a distinct emulator reset/software-init path before the first data byte. The harness must perform and record that reset path; the ROM cannot trigger it.
 - volume-data: selects tone-0 attenuation, then sends data bytes without another latch.
 - address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1.
-- tone-period: one cold-start image per period: 0, 1, 2, 3, or 0x3FF.
-- noise-control: one cold-start image per fixed periodic/white rate control: E0, E1, E2, E4, E5, E6.
+- tone-period: one cold-start image per Tone-0 period: 0, 1, 2, 3, or 0x3FF.
+- tone2-boundaries: Tone-2-derived noise remains active while Tone-2 periods 0, 1 and 2 are written.
+- noise-control: one cold-start image per fixed periodic/white rate control: E0, E1, E2, E4, E5, E6. Continue the reference trace after the ROM enters HALT until at least 65,536 LFSR shifts are captured or a complete repeated state cycle is established.
 - tone2-steady: one image for periodic (E3) and one for white (E7) Tone-2-derived noise.
 - tone2-rewrite: one image per exact gap between Tone-2 noise enable and the Tone-2 rewrite. The gap parameter is 18–4096 T-states; the actual next OUT instruction begins 17 T-states later because of LD BC,nn and LD A,n.
 - noise-control-rewrite: same gap mechanism, rewriting the same noise control value.
@@ -30,8 +34,9 @@ Output defaults to SUN-V2/tests/roms/, which is ignored by Git. Every invocation
 For a full candidate 2048-T-state Tone-2 rewrite sweep at Tone-2 period 64, generate one ROM per cold-start run:
 
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-tone2-sweep
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-noise-control-rewrite-sweep
 
-This writes 2048 independent ROMs and JSON manifests for gaps 18 through 2065 T-states. The 2048 consecutive values cover a complete candidate 2 * Tone2Period * 16 interval. This is a test-space definition for the candidate model, not a claim about physical silicon timing. Preserve each generated manifest and SHA-256.
+This writes 2048 independent ROMs and JSON manifests for gaps 18 through 2065 T-states. The 2048 consecutive values cover a complete candidate 2 * Tone2Period * 16 interval. This is a test-space definition for the candidate model, not a claim about physical silicon timing. Preserve each generated manifest and SHA-256. The noise-control rewrite batch uses the same 2048 gap values to test divider/LFSR restart behavior at distinct phases.
 
 ## Determinism and limits
 
