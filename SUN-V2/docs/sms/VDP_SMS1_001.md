@@ -1,6 +1,6 @@
 # VDP-SMS1-001 — SMS1 VDP device-state core
 
-**Status:** implementation in progress; device-state core only. Not integrated with Z80 I/O or CHRONOS.
+**Status:** IMPLEMENTED — device-state core acceptance PASS. Not integrated with Z80 I/O or CHRONOS.
 
 ## Scope
 
@@ -77,3 +77,23 @@ The primary implementation reference for this increment is Charles MacDonald's u
 - [Zilog Z80 CPU User Manual UM008011-0816](https://www.zilog.com/docs/z80/um008011-0816.pdf)
 - [SUN V2 VDP observable boundaries](../architecture/VDP_OBSERVABLE_BOUNDARIES.md)
 - [SUN V2 approved R1 temporal contracts](../temporal-core/R1_TEMPORAL_CONTRACTS.md)
+
+
+## Validation record
+
+- **PR:** #1502 — MERGED by squash.
+- **Validated code HEAD:** ed09a087b48ca5c779fd554f1c3951ab8d55427b.
+- **Merge SHA:** 826610e144c2cbc367305c5d80a7b26e02993d5f.
+- **Windows x64 CI:** run #47143509617 SUCCESS.
+- **Rustfmt:** PASS.
+- **Clippy:** PASS.
+- **Workspace tests:** PASS.
+- **sun-sms-vdp unit tests:** 16/16 PASS.
+- **Release build:** PASS.
+- **V1 isolation, PowerShell tooling, change impact classification, documentation hygiene and quality/unit regression:** PASS.
+- **R2, R3 and workflow validation:** SKIPPED; not counted as PASS.
+- **Local Rust tests:** NOT RUN.
+- **Z80 I/O integration, VDP rendering, physical timing and gameplay:** NOT RUN.
+- **F2-SMS-001:** BLOCKED / NOT RUN.
+
+This validation accepts only the device-state core. It does not accept a complete SMS VDP or a machine-integrated VDP.
