@@ -73,6 +73,38 @@ pub struct MemoryWritePins {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoCyclePhase {
+    T1,
+    T2,
+    TwAutomatic,
+    TwExternal,
+    T3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoReadPins {
+    pub transaction_id: u64,
+    pub phase: IoCyclePhase,
+    pub port_address: u16,
+    pub iorq_n: bool,
+    pub rd_n: bool,
+    pub wait_sample: bool,
+    pub data_sample: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoWritePins {
+    pub transaction_id: u64,
+    pub phase: IoCyclePhase,
+    pub port_address: u16,
+    pub data: u8,
+    pub iorq_n: bool,
+    pub wr_n: bool,
+    pub wait_sample: bool,
+    pub device_commit_pending: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Pins {
     pub transaction_id: u64,
     pub phase: M1Phase,
@@ -90,6 +122,8 @@ pub enum Z80Action {
     M1(M1Pins),
     MemoryRead(MemoryReadPins),
     MemoryWrite(MemoryWritePins),
+    IoRead(IoReadPins),
+    IoWrite(IoWritePins),
     InstructionBoundary { opcode: u8 },
 }
 
@@ -103,6 +137,10 @@ pub struct Z80TStateInput {
     pub memory_sample: Option<BusSample>,
     /// Required at WR deactivation for a memory-write M-cycle.
     pub memory_commit: Option<CommitReceipt>,
+    /// Required at the T3 sample boundary for an I/O-read M-cycle.
+    pub io_sample: Option<BusSample>,
+    /// Required at the device-specific commit boundary for an I/O-write M-cycle.
+    pub io_commit: Option<CommitReceipt>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +162,9 @@ pub enum Z80Error {
     MissingMemorySample,
     MissingMemoryCommit,
     InvalidMemoryCommit,
+    MissingIoSample,
+    MissingIoCommit,
+    InvalidIoCommit,
     UnsupportedOpcode {
         opcode: u8,
         address: u16,
@@ -132,8 +173,19 @@ pub enum Z80Error {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IoPortDirection {
+    InputAccumulator,
+    OutputAccumulator,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadAImmediate,
+    IoPortImmediate {
+        direction: IoPortDirection,
+        high_address: u8,
+        output_data: Option<u8>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,6 +205,23 @@ pub struct MemoryWriteSnapshot {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoReadSnapshot {
+    pub transaction_id: u64,
+    pub port_address: u16,
+    pub phase: IoCyclePhase,
+    pub external_wait_pending: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoWriteSnapshot {
+    pub transaction_id: u64,
+    pub port_address: u16,
+    pub data: u8,
+    pub phase: IoCyclePhase,
+    pub external_wait_pending: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct M1Snapshot {
     pub transaction_id: u64,
     pub operand_transaction_id: u64,
@@ -169,6 +238,8 @@ pub enum Z80ExecutionSnapshot {
     M1(M1Snapshot),
     MemoryRead(MemoryReadSnapshot),
     MemoryWrite(MemoryWriteSnapshot),
+    IoRead(IoReadSnapshot),
+    IoWrite(IoWriteSnapshot),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
@@ -197,6 +268,46 @@ impl From<MemoryWriteState> for MemoryWriteSnapshot {
             address: value.address,
             data: value.data,
             phase: value.phase,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct IoReadState {
+    transaction_id: u64,
+    port_address: u16,
+    phase: IoCyclePhase,
+    external_wait_pending: bool,
+}
+
+impl From<IoReadState> for IoReadSnapshot {
+    fn from(value: IoReadState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            port_address: value.port_address,
+            phase: value.phase,
+            external_wait_pending: value.external_wait_pending,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct IoWriteState {
+    transaction_id: u64,
+    port_address: u16,
+    data: u8,
+    phase: IoCyclePhase,
+    external_wait_pending: bool,
+}
+
+impl From<IoWriteState> for IoWriteSnapshot {
+    fn from(value: IoWriteState) -> Self {
+        Self {
+            transaction_id: value.transaction_id,
+            port_address: value.port_address,
+            data: value.data,
+            phase: value.phase,
+            external_wait_pending: value.external_wait_pending,
         }
     }
 }
@@ -251,6 +362,8 @@ enum Execution {
     M1(M1State),
     MemoryRead(MemoryReadState),
     MemoryWrite(MemoryWriteState),
+    IoRead(IoReadState),
+    IoWrite(IoWriteState),
     InstructionBoundary { opcode: u8 },
     Fault { opcode: u8, address: u16 },
 }
