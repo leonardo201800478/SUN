@@ -25,3 +25,8 @@ Isolated transaction-lifecycle primitive for the V2 bus adapter.
 ## Limits
 
 This crate is a ledger primitive, not a memory bus implementation. It does not decode addresses, schedule time, assert physical pins, model DMA, or prove a device's internal latch edge. The Z80 M1/LD A,n/LD (HL),A slice consumes ledger-issued WAIT/sample/commit tokens. The `sun-z80-bus-adapter` crate now creates and owns each `PendingBusTransaction`; it remains a transaction bridge, not an SMS runtime bus: no address map/decode, device integration, or composite CPU+adapter snapshot is implemented yet. The four-marker limit is explicit and must be expanded only with a measured requirement and corresponding snapshot tests.
+
+
+## WAIT em ciclos I/O
+
+O ledger mantém separadas a amostra de WAIT em T2, a ocorrência do TW automático e a amostra no próprio TW. O TW automático é obrigatório e satisfaz a espera solicitada em T2 quando WAIT é liberado na amostra do TW; uma amostra ativa durante o TW solicita um TW externo adicional. O estado e os marcadores são preservados em snapshot/restore. Consulte [Z80_IO_001.md](../../docs/z80/Z80_IO_001.md).
