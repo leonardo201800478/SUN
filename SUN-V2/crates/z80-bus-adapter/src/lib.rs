@@ -202,11 +202,13 @@ impl Z80BusAdapter {
         }
         .map_err(AdapterError::Ledger)?;
 
+        let mut pending = PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?;
+        pending.begin().map_err(AdapterError::Ledger)?;
         self.pending_key = Some(key);
         self.pending_operation = Some(operation);
         self.pending_address = Some(address);
         self.pending_write_data = write_data;
-        self.pending = Some(PendingBusTransaction::new(descriptor).map_err(AdapterError::Ledger)?);
+        self.pending = Some(pending);
         Ok(key)
     }
 
