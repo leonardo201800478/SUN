@@ -140,7 +140,11 @@ Unit tests cover:
 
 These are software-model tests. No ROM, physical hardware, analog capture, PSG I/O timing or gameplay compatibility validation is claimed by this increment.
 
-## 9. Integration gates and next work
+## 9. Adversarial review
+
+The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the crate now has 18 unit tests.
+
+## 10. Integration gates and next work
 
 1. Adversarially review the core API and the explicit policies against R1 v0.3.18 and the R5 dossier.
 2. Close or retain as explicit blockers the Tone-2 phase/write interactions and noise-divider reset semantics in issue #1509.
@@ -149,4 +153,4 @@ These are software-model tests. No ROM, physical hardware, analog capture, PSG I
 5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
 6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
 
-This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine.
+This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Profile clock conversion and the port $7F commit boundary remain required before machine integration.
