@@ -624,10 +624,27 @@ impl Z80ChronosBridge {
         self.validate_grant(grant)?;
 
         let plan = self.pending_plan.ok_or(BridgeError::StaleGrant)?;
+        if matches!(
+            grant.action,
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ) || matches!(
+            grant.action,
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ) {
+            let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+            if let Err(error) = self.adapter.record_automatic_tw(key, 0) {
+                self.faulted = true;
+                self.pending_grant = None;
+                self.pending_plan = None;
+                return Err(BridgeError::Adapter(error));
+            }
+        }
         let result = match grant.action {
             Z80Action::M1(_) => self.cpu.complete_m1_tstate(input),
             Z80Action::MemoryRead(_) => self.cpu.complete_memory_read_tstate(input),
             Z80Action::MemoryWrite(_) => self.cpu.complete_memory_write_tstate(input),
+            Z80Action::IoRead(_) => self.cpu.complete_io_read_tstate(input),
+            Z80Action::IoWrite(_) => self.cpu.complete_io_write_tstate(input),
             Z80Action::InstructionBoundary { .. } => {
                 return Err(BridgeError::InstructionBoundaryPending);
             }
@@ -643,6 +660,8 @@ impl Z80ChronosBridge {
             Z80Action::M1(pins) => pins.phase == M1Phase::T4,
             Z80Action::MemoryRead(pins) => pins.phase == MemoryReadPhase::T3,
             Z80Action::MemoryWrite(pins) => pins.phase == MemoryWritePhase::T3,
+            Z80Action::IoRead(pins) => pins.phase == IoCyclePhase::T3,
+            Z80Action::IoWrite(pins) => pins.phase == IoCyclePhase::T3,
             Z80Action::InstructionBoundary { .. } => false,
         };
         if transaction_complete
