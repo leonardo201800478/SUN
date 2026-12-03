@@ -140,6 +140,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             invalid_state = machine(
                 watermark=Fraction(8),
                 interrupts=InterruptRecord(
+                    accepted="INT",
                     acknowledge_active=True,
                     device_effect_presence=AckPresence.PRESENT,
                     device_effect_commit=AckCommit.PENDING,
