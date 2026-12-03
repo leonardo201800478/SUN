@@ -1,0 +1,530 @@
+"""R2-T11 snapshot/restore state and atomicity regressions."""
+import unittest
+from fractions import Fraction
+
+from snapshot_reference import (
+    AckCommit, AckPresence, DeadlineRecord, DeadlineState, DomainState,
+    InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
+    TransactionRecord, TransactionState, capture, restore,
+)
+
+
+def machine(**changes):
+    values = dict(
+        profile="SMS-NTSC",
+        model_version="R1-0.3.18",
+        domains=(DomainState("cpu", Fraction(10), Fraction(1, 3)),),
+        watermark=Fraction(8),
+        deadlines=(),
+        transactions=(),
+        interrupts=InterruptRecord(),
+        input_cursor=7,
+    )
+    values.update(changes)
+    return MachineState(**values)
+
+
+class R2T11SnapshotTests(unittest.TestCase):
+    def test_every_deadline_lifecycle_state_round_trips(self):
+        for status in DeadlineState:
+            committed = ("e1",) if status in (DeadlineState.DISPATCHED, DeadlineState.COMPLETED, DeadlineState.FAILED) else ()
+            pending = ("e2",) if status in (DeadlineState.DISPATCHED, DeadlineState.FAILED) else ()
+            error = "fault" if status is DeadlineState.FAILED else None
+            deadline = DeadlineRecord("d", 1, Fraction(9), status, committed, pending, error)
+            state = machine(deadlines=(deadline,))
+            artifact = capture(state)
+            self.assertEqual(artifact.code, SnapshotCode.OK)
+            restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
+            self.assertEqual(restored.restored_state, state)
+
+    def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.READY, Fraction(5),
+            next_marker=None,
+        ),))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+    def test_completed_and_cancelled_transactions_reject_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_transactions = (
+            TransactionRecord(
+                "completed", 1, TransactionState.COMPLETED, Fraction(5),
+                next_marker="commit", committed_effects=("write",),
+            ),
+            TransactionRecord(
+                "cancelled", 1, TransactionState.CANCELLED, Fraction(5),
+                next_marker="write", pending_effects=("write",),
+            ),
+        )
+        for tx in invalid_transactions:
+            invalid_state = machine(transactions=(tx,))
+            with self.subTest(state=tx.state):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+    def test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically(self):
+        active = machine(watermark=Fraction(9))
+        for status in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED):
+            invalid_state = machine(deadlines=(DeadlineRecord(
+                "d", 1, Fraction(5), status,
+                committed_effects=("already-applied",),
+                pending_effects=("still-pending",),
+            ),))
+            with self.subTest(status=status):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+    def test_every_bus_transaction_control_state_round_trips(self):
+        for status in TransactionState:
+            error = "fault" if status is TransactionState.FAILED else None
+            pending = () if status is TransactionState.COMPLETED else ("w2",)
+            not_started = status is TransactionState.CREATED
+            cancelled = status is TransactionState.CANCELLED
+            tx = TransactionRecord(
+                "tx", 2, status, Fraction(0) if not_started else Fraction(5),
+                next_marker=(
+                    None if status in (TransactionState.COMPLETED, TransactionState.CANCELLED)
+                    else "commit"
+                ),
+                wait_source="fixture" if status is TransactionState.WAITING else None,
+                sampled=() if not_started or cancelled else (("read", "0x44"),),
+                committed_effects=() if not_started or cancelled else ("w1",),
+                pending_effects=pending, error=error,
+            )
+            state = machine(transactions=(tx,))
+            artifact = capture(state)
+            self.assertEqual(artifact.code, SnapshotCode.OK)
+            self.assertEqual(
+                restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18").restored_state,
+                state,
+            )
+
+    def test_pending_ack_commit_cannot_cross_closed_watermark(self):
+        active = machine(watermark=Fraction(9))
+        for commit_at in (Fraction(7), Fraction(8)):
+            invalid_state = machine(
+                watermark=Fraction(8),
+                interrupts=InterruptRecord(
+                    accepted="INT",
+                    acknowledge_active=True,
+                    device_effect_presence=AckPresence.PRESENT,
+                    device_effect_commit=AckCommit.PENDING,
+                    commit_at_common=commit_at,
+                ),
+            )
+            with self.subTest(commit_at=commit_at):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+    def test_pending_ack_commit_requires_active_acknowledge_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(
+            watermark=Fraction(8),
+            interrupts=InterruptRecord(
+                acknowledge_active=False,
+                device_effect_presence=AckPresence.PRESENT,
+                device_effect_commit=AckCommit.PENDING,
+                commit_at_common=Fraction(12),
+            ),
+        )
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+        supported_pending = machine(
+            interrupts=InterruptRecord(
+                accepted="INT",
+                acknowledge_active=True,
+                device_effect_presence=AckPresence.PRESENT,
+                device_effect_commit=AckCommit.PENDING,
+                commit_at_common=Fraction(12),
+            ),
+        )
+        self.assertEqual(capture(supported_pending).code, SnapshotCode.OK)
+
+    def test_ack_commit_coordinate_requires_a_present_device_effect(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(interrupts=InterruptRecord(
+            device_effect_presence=AckPresence.NONE,
+            device_effect_commit=AckCommit.NOT_APPLICABLE,
+            commit_at_common=Fraction(3),
+        ))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+    def test_interrupt_vector_sample_must_be_nonblank_when_present(self):
+        active = machine(watermark=Fraction(9))
+        for vector in ("", "   "):
+            invalid_state = machine(interrupts=InterruptRecord(
+                accepted="INT", vector_sampled=vector,
+                device_effect_presence=AckPresence.NONE,
+                device_effect_commit=AckCommit.NOT_APPLICABLE,
+            ))
+            with self.subTest(vector=repr(vector)):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+    def test_acknowledge_and_vector_sample_require_accepted_int_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_states = (
+            machine(interrupts=InterruptRecord(acknowledge_active=True)),
+            machine(interrupts=InterruptRecord(accepted="NMI", acknowledge_active=True)),
+            machine(interrupts=InterruptRecord(vector_sampled="0x38")),
+            machine(interrupts=InterruptRecord(accepted="NMI", vector_sampled="0x38")),
+        )
+        for invalid_state in invalid_states:
+            with self.subTest(interrupts=invalid_state.interrupts):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+        supported_active = machine(interrupts=InterruptRecord(
+            accepted="INT", acknowledge_active=True,
+        ))
+        self.assertEqual(capture(supported_active).code, SnapshotCode.OK)
+        supported_completed = machine(interrupts=InterruptRecord(
+            accepted="INT", acknowledge_active=False, vector_sampled="0x38",
+        ))
+        self.assertEqual(capture(supported_completed).code, SnapshotCode.OK)
+
+    def test_created_transaction_rejects_consumed_progress_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 0, TransactionState.CREATED, Fraction(1),
+            next_marker="first-read",
+        ),))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+    def test_created_transaction_at_positive_admission_time_round_trips(self):
+        state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.CREATED, Fraction(10),
+            admitted_at_common=Fraction(10),
+        ),))
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state, state)
+
+    def test_created_transaction_rejects_applied_markers_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 0, TransactionState.CREATED, Fraction(0),
+            sampled=(("read", "0x44"),), committed_effects=("w1",),
+        ),))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+    def test_snapshot_between_sample_and_commit_preserves_sample_and_pending_effect(self):
+        tx = TransactionRecord(
+            "tx", 0, TransactionState.IN_PROGRESS, Fraction(3), next_marker="commit",
+            sampled=(("read-status", "0x81"),), pending_effects=("write-port",),
+        )
+        state = machine(transactions=(tx,))
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.transactions[0].sampled, (("read-status", "0x81"),))
+        self.assertEqual(restored.restored_state.transactions[0].pending_effects, ("write-port",))
+
+    def test_snapshot_after_commit_preserves_effect_without_reapplication(self):
+        tx = TransactionRecord(
+            "tx", 0, TransactionState.IN_PROGRESS, Fraction(4),
+            committed_effects=("write-port",), pending_effects=("publish-irq",),
+        )
+        state = machine(transactions=(tx,))
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.transactions[0].committed_effects, ("write-port",))
+
+    def test_ack_vector_and_device_commit_ledger_are_independent_in_snapshot(self):
+        irq = InterruptRecord(
+            int_level=True, accepted="INT", acknowledge_active=True, vector_sampled="0x38",
+            device_effect_presence=AckPresence.PRESENT, device_effect_commit=AckCommit.PENDING,
+            commit_at_common=Fraction(12),
+        )
+        state = machine(interrupts=irq)
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.interrupts.vector_sampled, "0x38")
+        self.assertEqual(restored.restored_state.interrupts.device_effect_commit, AckCommit.PENDING)
+
+    def test_unknown_ack_effect_presence_returns_unsupported_without_artifact_or_mutation(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True,
+            device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+        )
+        state = machine(interrupts=irq)
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_unknown_ack_commit_boundary_returns_unsupported_without_artifact(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.PENDING, commit_at_common=None,
+        )
+        result = capture(machine(interrupts=irq))
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+
+    def test_unknown_ack_profile_does_not_block_snapshot_outside_ack_window(self):
+        irq = InterruptRecord(device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN)
+        state = machine(interrupts=irq)
+        self.assertEqual(capture(state).code, SnapshotCode.OK)
+
+    def test_known_profile_with_no_ack_device_effect_is_supported(self):
+        irq = InterruptRecord(accepted="INT", acknowledge_active=True, vector_sampled="0x38")
+        self.assertEqual(capture(machine(interrupts=irq)).code, SnapshotCode.OK)
+
+    def test_wrong_profile_restore_is_atomic(self):
+        source = machine()
+        artifact = capture(source).artifact
+        active = machine(watermark=Fraction(9))
+        result = restore(active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.18")
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+    def test_wrong_model_version_restore_is_atomic(self):
+        source = machine()
+        artifact = capture(source).artifact
+        active = machine(watermark=Fraction(9))
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="other")
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+
+    def test_failed_deadline_preserves_error_and_partial_effect_ledger(self):
+        deadline = DeadlineRecord("d", 3, Fraction(9), DeadlineState.FAILED, ("effect-1",), ("effect-2",), "bus fault")
+        state = machine(deadlines=(deadline,))
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.deadlines[0], deadline)
+
+    def test_cancelled_old_generation_and_new_generation_are_both_preserved(self):
+        records = (
+            DeadlineRecord("old", 1, Fraction(5), DeadlineState.SUPERSEDED),
+            DeadlineRecord("new", 2, Fraction(8), DeadlineState.SCHEDULED),
+        )
+        state = machine(deadlines=records)
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.deadlines, records)
+
+    def test_replay_cursor_and_domain_residual_are_preserved(self):
+        state = machine(input_cursor=123, domains=(DomainState("cpu", Fraction(11), Fraction(2, 7)),))
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.input_cursor, 123)
+        self.assertEqual(restored.restored_state.domains, state.domains)
+
+    def test_invalid_duplicate_deadline_identity_prevents_snapshot(self):
+        deadline = DeadlineRecord("same", 0, Fraction(1), DeadlineState.SCHEDULED)
+        state = machine(deadlines=(deadline, deadline))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_optional_error_metadata_must_be_nonblank_text(self):
+        bad_deadline = machine(deadlines=(DeadlineRecord(
+            "d", 0, Fraction(5), DeadlineState.SCHEDULED, error=[],
+        ),))
+        bad_transaction = machine(transactions=(TransactionRecord(
+            "tx", 0, TransactionState.CANCELLED, Fraction(5), error=[],
+        ),))
+        for state in (bad_deadline, bad_transaction):
+            with self.subTest(state=state):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_malformed_optional_error_metadata_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_states = (
+            machine(deadlines=(DeadlineRecord(
+                "d", 0, Fraction(5), DeadlineState.SCHEDULED, error=[],
+            ),)),
+            machine(transactions=(TransactionRecord(
+                "tx", 0, TransactionState.CANCELLED, Fraction(5), error=[],
+            ),)),
+        )
+        for invalid_state in invalid_states:
+            with self.subTest(state=invalid_state):
+                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                result = restore(
+                    active, artifact, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(result.active_state, active)
+                self.assertIsNone(result.restored_state)
+
+    def test_invalid_transaction_next_marker_prevents_snapshot(self):
+        tx = TransactionRecord(
+            "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
+        )
+        state = machine(transactions=(tx,))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_invalid_transaction_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
+        ),))
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        result = restore(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+    def test_failed_transaction_does_not_auto_recover_on_restore(self):
+        tx = TransactionRecord(
+            "tx", 0, TransactionState.FAILED, Fraction(5),
+            committed_effects=("w1",), pending_effects=("w2",), error="fault",
+        )
+        state = machine(transactions=(tx,))
+        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        self.assertEqual(restored.restored_state.transactions[0].state, TransactionState.FAILED)
+        self.assertEqual(restored.restored_state.transactions[0].committed_effects, ("w1",))
+
+    def test_invalid_artifact_does_not_partially_replace_active_state(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(deadlines=(DeadlineRecord("d", -1, Fraction(1), DeadlineState.SCHEDULED),))
+        invalid_artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        result = restore(active, invalid_artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+
+    def test_restore_rejects_forged_unsupported_ack_artifact_atomically(self):
+        active = machine(watermark=Fraction(9))
+        ambiguous = machine(interrupts=InterruptRecord(
+            accepted="INT", acknowledge_active=True,
+            device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+        ))
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", ambiguous)
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

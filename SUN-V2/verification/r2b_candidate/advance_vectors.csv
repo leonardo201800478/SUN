@@ -1,0 +1,13 @@
+case_id,current,target,horizon,obligation,expected_limit,expected_kind,expected_reason
+target_before_horizon,0,10,20,,10,Reached,none
+horizon_before_target,0,20,10,,10,StoppedAt,safe_horizon
+target_equals_horizon_clear,0,10,10,,10,Reached,none
+obligation_before_target,0,20,20,7,7,StoppedAt,causal
+obligation_at_target,0,10,20,10,10,StoppedAt,causal
+obligation_at_target_and_horizon,0,10,10,10,10,StoppedAt,causal
+obligation_at_horizon_before_target,0,20,10,10,10,StoppedAt,causal
+obligation_after_target,0,10,20,15,10,Reached,none
+obligation_after_horizon,0,20,10,15,10,StoppedAt,safe_horizon
+obligation_at_current,5,10,15,5,5,StoppedAt,causal
+current_equals_target_clear,10,10,20,,10,Reached,none
+current_equals_target_pending,10,10,20,10,10,StoppedAt,causal
