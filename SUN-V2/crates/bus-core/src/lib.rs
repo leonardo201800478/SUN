@@ -1339,8 +1339,7 @@ mod tests {
     #[test]
     fn terminal_transactions_reject_wait_samples_without_mutation() {
         let cancelled_key = key(81);
-        let cancelled_descriptor =
-            TransactionDescriptor::io_read(cancelled_key, 0x00BE).unwrap();
+        let cancelled_descriptor = TransactionDescriptor::io_read(cancelled_key, 0x00BE).unwrap();
         let mut cancelled = PendingBusTransaction::new(cancelled_descriptor).unwrap();
         cancelled.begin().unwrap();
         cancelled.cancel().unwrap();
