@@ -73,7 +73,7 @@ V1's SMS profile uses seed `0x8000`, a 16-bit state, and taps 0/3 for white nois
 
 **OBSERVATION — candidate Tone 2 noise model:** SMS Power's SN76489 reverse-engineering page describes a dedicated noise counter whose reload is selected as `0x10`, `0x20`, `0x40`, or the Tone 2 period. That counter output toggles at expiry; the LFSR shifts on its rising transition. This supports an independent noise-counter model whose *period* is sourced from Tone 2, rather than proving that the Tone 2 output pin directly clocks the LFSR. The Sega SMS Official Docs separately describes Tone Generator #3 as the selectable noise-clock source. Sources: [SMS Power — SN76489, Noise channel](https://www.smspower.org/Development/SN76489), [SMS Power — SMS Official Docs, Noise Generator Control](https://www.smspower.org/Development/SMSOfficialDocs).
 
-**BLOCKED detail — Tone 2 phase:** neither source defines whether a Tone 2 period write changes an already-running noise countdown, whether the noise divider synchronizes to Tone 2 output phase, or how the divider behaves when the noise-control register is rewritten. The V1 A1 audit likewise identifies phase behavior across writes and divider boundaries as unproven. V2 therefore retains `IndependentCounterObservation` as an explicit non-default comparison model and `BlockUnresolved` as the default policy. Do not promote the candidate model to the SMS1 profile without a discriminating reference sequence or hardware capture.
+**BLOCKED detail — Tone 2 phase:** neither source defines whether a Tone 2 period write changes an already-running noise countdown, whether the noise divider synchronizes to Tone 2 output phase, or how the divider behaves when the noise-control register is rewritten. The V1 A1 audit likewise identifies phase behavior across writes and divider boundaries as unproven. V2 therefore retains `IndependentCounterObservation` as an explicit non-default comparison model and `BlockUnresolved` as the default policy. Do not promote the candidate model to the SMS1 profile without a discriminating sequence run against pinned independent emulator references; an existing real-hardware recording is optional corroboration, not a prerequisite.
 
 **UNKNOWN:** whether a noise-control write resets only the LFSR or also changes/reset the divider phase on every supported SMS1 board revision. Preserve these as separate state questions.
 
@@ -121,7 +121,7 @@ The following are not closed by the available evidence:
 6. Exact PSG register-latch acceptance edge within the Z80 I/O write cycle.
 7. Whether SMS1 and SMS2 integrated PSG behavior is identical for every item above.
 
-The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` commit plan. Do not connect PSG writes at T3 merely because the adapter currently supports that grant boundary. The software-visible port and byte protocol do not locate the physical latch edge.
+The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` compatibility commit plan. Do not connect PSG writes at T3 merely because the adapter currently supports that grant boundary. The software-visible port and byte protocol do not locate the physical silicon latch edge; select the emulator commit boundary from pinned independent emulator traces/source and observable differential tests. The physical edge may remain UNKNOWN.
 
 ## 6. Analog output and DSP are separate, deferred work
 
