@@ -296,3 +296,17 @@ A API candidate-local `grant_next_tstate_with_constraints(AdvanceConstraints)` a
 Uma fronteira anterior à próxima borda interrompe o avanço sem consumir ciclo local. A bridge retorna o plano e as identidades da fronteira para o coordenador externo resolver. O motivo selecionado em `StoppedAt` é apenas diagnóstico estável; o conjunto completo de limites empatados continua disponível em `AdvancePlan` e não representa ordem física.
 
 **Limites desta fatia:** não implementa lifecycle de deadlines, watermark/admission, conjunto de participantes, resolução de fase, microsteps, IRQ/NMI, I/O, snapshot composto ou máquina SMS. O caller continua responsável por entregar constraints atualizadas após processar cada obrigação. O contrato R1 não foi alterado.
+
+
+
+## Addendum Z80-IO-001 — immediate accumulator I/O
+
+A bridge increment now exposes the Z80 I/O M-cycle for `IN A,(n)` and `OUT (n),A` only. The cycle is T1, T2, one mandatory automatic TW, T3, plus external TW states when WAIT remains asserted at the automatic-TW sample. WAIT sampled at T2 is recorded independently; the mandatory TW satisfies that request if WAIT is released by its own sample.
+
+- I/O reads are sampled at `IoReadT3Inference`, as bounded by approved R1 v0.3.18 §7.5.
+- I/O writes require a peripheral-owned `DeviceSpecific` commit plan before T1. Without a plan the bridge returns `BlockedIoWriteBoundary` without advancing virtual time.
+- This increment supports commit only at the current T3 grant boundary; sub-T-state device commit edges remain unsupported.
+- The bridge routes I/O WAIT samples and records the automatic TW before recording its WAIT sample.
+- No SMS port decoder, VDP/PSG integration, IRQ acknowledge, or partial data-bus resolution is introduced.
+
+See [Z80_IO_001.md](Z80_IO_001.md) for evidence classification, test matrix, and limitations. R1/R2/R5 remain unchanged.
