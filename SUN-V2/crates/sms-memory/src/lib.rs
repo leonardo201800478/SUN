@@ -71,12 +71,8 @@ impl SegaMapper {
     fn bank_shift(control: u8, revision: SegaMapperRevision) -> u8 {
         match revision {
             SegaMapperRevision::Standard => 0,
-            SegaMapperRevision::BankShift512K => match control & 0x03 {
-                0b00 => 0x00,
-                0b01 => 0x18,
-                0b10 => 0x10,
-                0b11 => 0x08,
-                _ => unreachable!(),
+            SegaMapperRevision::BankShift512K => {
+                [0x00, 0x18, 0x10, 0x08][usize::from(control & 0x03)]
             },
         }
     }
