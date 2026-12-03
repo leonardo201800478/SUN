@@ -174,7 +174,7 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
 5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
 
-Depois de fechar TIME-REP-002, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e integração incremental à máquina SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
+Depois de fechar TIME-REP-002, avançar Z80-INT-001 para a integração incremental à máquina SMS. A bridge já possui handshake de fronteira T-state com AdvanceConstraints (PR #1414) e modelo independente Z80-INT-002B; ainda não possui agenda/dispatcher operacional, admission/watermark global ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
 
 ---
 
