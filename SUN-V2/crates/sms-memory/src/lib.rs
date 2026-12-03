@@ -56,6 +56,8 @@ struct SegaMapper {
 }
 
 impl SegaMapper {
+    /// Initial bank values are effective slot selections. The constructor does
+    /// not infer the write history that produced them.
     const fn new(
         initial_banks: [u8; 3],
         initial_control: u8,
@@ -166,8 +168,8 @@ impl Cartridge {
         })
     }
 
-    /// Construct a standard Sega-mapper cartridge with explicit initial
-    /// control and bank registers. The optional bank-shift revision is not inferred.
+    /// Construct a standard Sega-mapper cartridge with explicit initial control
+    /// and effective bank selections. The optional bank-shift revision is not inferred.
     pub fn new_sega(
         rom: Vec<u8>,
         initial_banks: [u8; 3],
@@ -183,8 +185,9 @@ impl Cartridge {
 
     /// Construct a Sega-mapper cartridge with an explicitly identified board revision.
     ///
-    /// BankShift512K must only be selected when cartridge/board metadata identifies
-    /// the mapper revision that implements this optional feature.
+    /// Initial bank values are effective slot selections, not a reconstructed
+    /// register-write history. BankShift512K must only be selected when board
+    /// metadata identifies that mapper revision and the image is exactly 512 KiB.
     pub fn new_sega_with_revision(
         rom: Vec<u8>,
         initial_banks: [u8; 3],
@@ -221,7 +224,7 @@ impl Cartridge {
         self.rom.len()
     }
 
-    /// Returns the selected bank for a Sega mapper slot.
+    /// Returns the effective selected bank for a Sega mapper slot.
     pub fn sega_bank(&self, slot: usize) -> Option<u8> {
         match &self.mapper {
             CartridgeMapper::Sega(mapper) if slot < 3 => Some(mapper.selected_bank(slot)),
