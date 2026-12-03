@@ -39,34 +39,37 @@ Each measured sample restores an identical explicit starting snapshot outside th
 
 ## 3. Results
 
-Two independent workflow executions were collected, each running three separate benchmark processes:
+Three independent workflow executions were collected, each running three separate benchmark processes (nine processes total):
 - Run [#47209169805](https://github.com/leonardo201800478/SUN/actions/runs/47209169805), artifact `15774368892`, at PR code SHA `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`.
-- Repeat [#47209631707](https://github.com/leonardo201800478/SUN/actions/runs/47209631707), artifact `15775338589`, at report-only PR HEAD `ed1dae09b762f3f4ad9975fe0aa8defbcc6eede3`. The benchmark source itself was unchanged from the first run.
+- Repeat [#47209631707](https://github.com/leonardo201800478/SUN/actions/runs/47209631707), artifact `15775338589`, at report-only PR HEAD `ed1dae09b762f3f4ad9975fe0aa8defbcc6eede3`.
+- Repeat [#47209941113](https://github.com/leonardo201800478/SUN/actions/runs/47209941113), artifact `15776878748`, at report-only PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`.
 
-The table reports the **median across all six process runs**. p50/p95/p99 are medians of each process's per-sample percentile for approximately 100 ms of virtual PSG time. Throughput is the median of the six process-level aggregate throughput values.
+The benchmark source itself was unchanged after `b4549a9`; subsequent commits changed only documentation/checksum reporting.
+
+The table reports the **median across all nine process runs**. p50/p95/p99 are medians of each process's per-sample percentile for approximately 100 ms of virtual PSG time. Throughput is the median of the nine process-level aggregate throughput values.
 
 | Noise selection | Input-clock chunk | p50 (µs) | p95 (µs) | p99 (µs) | Throughput (× realtime) | ns/internal tick |
 |---|---:|---:|---:|---:|---:|---:|
-| Fixed rate 0 | 357,954 | 48.3 | 63.9 | 79.6 | 2,037× | 2.16 |
-| Fixed rate 0 | 256 | 56.1 | 73.5 | 87.9 | 1,883× | 2.51 |
-| Fixed rate 0 | 16 | 185.6 | 255.3 | 279.7 | 573× | 8.29 |
-| Fixed rate 1 | 357,954 | 54.6 | 65.2 | 87.9 | 1,832× | 2.44 |
-| Fixed rate 1 | 256 | 70.6 | 85.2 | 106.1 | 1,381× | 3.15 |
-| Fixed rate 1 | 16 | 174.8 | 240.7 | 243.3 | 582× | 7.81 |
-| Fixed rate 2 | 357,954 | 44.7 | 50.0 | 64.3 | 2,268× | 2.00 |
-| Fixed rate 2 | 256 | 56.1 | 68.8 | 75.1 | 1,870× | 2.51 |
-| Fixed rate 2 | 16 | 175.0 | 226.8 | 236.7 | 604× | 7.82 |
+| Fixed rate 0 | 357,954 | 56.0 | 61.4 | 85.2 | 1,759× | 2.50 |
+| Fixed rate 0 | 256 | 62.3 | 74.0 | 87.5 | 1,587× | 2.78 |
+| Fixed rate 0 | 16 | 159.7 | 317.7 | 345.4 | 566× | 7.14 |
+| Fixed rate 1 | 357,954 | 55.8 | 72.5 | 88.1 | 1,753× | 2.49 |
+| Fixed rate 1 | 256 | 61.5 | 80.6 | 92.5 | 1,504× | 2.75 |
+| Fixed rate 1 | 16 | 159.5 | 222.2 | 225.7 | 617× | 7.13 |
+| Fixed rate 2 | 357,954 | 53.0 | 68.7 | 78.5 | 1,714× | 2.37 |
+| Fixed rate 2 | 256 | 62.6 | 82.2 | 88.2 | 1,559× | 2.80 |
+| Fixed rate 2 | 16 | 161.7 | 245.8 | 256.9 | 590× | 7.23 |
 
 ### 3.1 Runner variance and interpretation
 
-The repeat at the same benchmark source SHA had noticeable process-to-process timing variance on the hosted runner, including outlier runs. Across all six process runs, the observed throughput ranges were:
+The three campaigns show material process-to-process timing variance on the hosted runner, including outliers. Across all nine process runs, observed throughput ranges were:
 - Bulk: approximately 776–2,919× realtime.
 - 256-clock chunks: approximately 701–2,506×.
 - 16-clock chunks: approximately 273–870×.
 
-Therefore the medians above are a regression baseline, not a precise prediction for the user's desktop CPU. The more stable first three-run campaign alone was faster; the repeat demonstrates that shared-runner scheduling noise is material. Future A/B decisions must use paired runs on the same runner class and, before performance sign-off, repeat on the target Windows machine.
+The medians above are a regression baseline, not a precise prediction for the user's desktop CPU. Shared-runner scheduling noise is material. Future A/B decisions must use paired runs on the same runner class and, before performance sign-off, repeat on the target Windows machine.
 
-The robust result across both campaigns is the **relative call-granularity cost**: advancing one /16 PSG tick per API call is substantially slower than batching 256 or more input clocks. In the six-run aggregate, 16-clock chunks achieved roughly 573–604× realtime, versus 1,832–2,268× for bulk chunks. This indicates measurable API-call overhead in extremely fine-grained advancement. It does not authorize changing machine-time boundaries; the integrated scheduler must choose safe horizons under CHRONOS contracts.
+The robust result across all campaigns is the **relative call-granularity cost**: advancing one /16 PSG tick per API call is substantially slower than batching 256 or more input clocks. In the nine-run aggregate, 16-clock chunks achieved roughly 566–617× realtime, versus 1,714–1,759× for bulk chunks. This indicates measurable API-call overhead in extremely fine-grained advancement. It does not authorize changing machine-time boundaries; the integrated scheduler must choose safe horizons under CHRONOS contracts.
 
 Matching final-state checksums across chunk sizes provide a useful chunk-invariance check for these tested states and intervals. They do not replace the complete machine-level trace/property suite.
 
