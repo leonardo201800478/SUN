@@ -237,6 +237,7 @@ def build_fixture(
         "entry_point": "0x0000",
         "bios_assumption": "record actual emulator BIOS/reset configuration; ROM itself contains no BIOS",
         "reset_procedure": "cold_power_on" if scenario == "cold-start-first-data" else ("emulator_reset_or_software_init_before_boot" if scenario == "reset-first-data" else None),
+        "bios_requirement": "disabled_or_verified_no_prior_PSG_writes" if scenario in {"cold-start-first-data", "reset-first-data"} else "record_presence_version_and_startup_path",
         "uniform_delay_tstates": delay_tstates if scenario in {"volume-data-byte", "address-alias-sweep", "high-byte-sweep", "tone-period-boundaries"} else None,
         "sweep_count": sweep_count if scenario in {"noise-control-rewrite-sweep", "tone2-rewrite-sweep"} else None,
         "noise_control": noise_control if scenario == "fixed-noise" else None,
