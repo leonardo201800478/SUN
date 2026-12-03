@@ -142,6 +142,7 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
     for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
         bytes.fill(bank as u8);
     }
+    rom[0] = 0x77;
     let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
     let mut memory = SmsMemory::new(
         cartridge,
