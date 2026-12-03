@@ -12,6 +12,7 @@ import sys
 pins = json.load(open(sys.argv[1], encoding="utf-8"))
 print(pins["ares"]["repository"])
 print(pins["ares"]["commit"])
+print(pins["ares"]["core"])
 print(pins["mame"]["repository"])
 print(pins["mame"]["commit"])
 print(pins["mame"]["subtarget"])
