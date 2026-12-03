@@ -998,6 +998,9 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     if snapshot.wait.automatic_tw_count > 1
         || (!io_operation && snapshot.wait.automatic_tw_count != 0)
         || (snapshot.wait.automatic_tw_count == 1 && snapshot.wait.sample_count == 0)
+        || (io_operation
+            && snapshot.wait.sample_count > 1
+            && snapshot.wait.automatic_tw_count != 1)
     {
         return false;
     }
