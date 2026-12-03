@@ -186,6 +186,8 @@ def _validate_state(state: object) -> str | None:
             type(tx.next_marker) is not str or not tx.next_marker.strip()
         ):
             return "invalid transaction next marker"
+        if tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:
+            return "terminal transaction retains a next marker"
         if tx.wait_source is not None and (type(tx.wait_source) is not str or not tx.wait_source.strip()):
             return "invalid wait source"
         if not _optional_nonblank_text(tx.error):
