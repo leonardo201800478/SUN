@@ -1,12 +1,15 @@
 # CHRONOS — proposta arquitetural do híbrido mínimo
 
+> **DOCUMENTO HISTÓRICO — SUPERSEDIDO PARA DECISÃO ARQUITETURAL.** Esta proposta foi escrita antes do fechamento dos gates. A decisão vigente é R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, com ADR-0004/ADR-0005 aceitos em 30/11/2026. Consulte [README V2](../../README.md), [R5 Architecture Decision Dossier](R5_ARCHITECTURE_DECISION_DOSSIER.md) e [PROJECT_INSTRUCTIONS](../../PROJECT_INSTRUCTIONS.md). Preserve este arquivo como trilha de pesquisa; não use seu status pré-R5 como autoridade normativa.
+
+
 **Projeto:** SUN V2
 
 **Componente:** CHRONOS — Temporal Core
 
 **Máquina inicial:** Sega Master System (SMS)
 
-**Status:** proposta arquitetural consolidada, em avaliação comparativa no gate R3; **não aprovada para produção**
+**Status histórico:** proposta consolidada pré-R5; supersedida pela decisão R5 aprovada em 30/11/2026
 
 **Issue:** [#1267 — SUN V2 — R0: pesquisa e especificação do Temporal Core](https://github.com/leonardo201800478/SUN/issues/1267)
 
