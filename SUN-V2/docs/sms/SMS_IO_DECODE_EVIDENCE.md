@@ -203,7 +203,9 @@ SMS Power's [Bus Signals](https://www.smspower.org/Development/BusSignals) page 
 
 `#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`
 
-Under the page's stated logic conventions, the equation asserts for `A7=1, A6=0, A0=0`, i.e. the even `$7E` address class. This conflicts with the software-visible `$7F` PSG port in the Sega manual and SMS Official Docs, and with the SMS Power SN76489 page's report that writes are accepted across `$40-$7F` (with `$7F` recommended and some games using `$7E`).
+Under the page's stated logic conventions, and assuming A7/A6/A0 are raw Z80 address bits, the equation asserts for A7=1, A6=0, A0=0: the `$BE` VDP-data address class, not `$7E`. This is an even stronger conflict with the software-visible `$7F` PSG port in the Sega manual and SMS Official Docs, and with the SMS Power SN76489 page's report that writes are accepted across `$40-$7F` (with `$7F` recommended and some games using `$7E`). The source does not clarify whether its address variables are inverted signals or whether the equation contains a polarity/transcription error.
+
+**Correction note:** an earlier draft called this the `$7E` class by considering only A0; that omitted A7/A6 and was incorrect.
 
 This is retained as an OBSERVATION/source discrepancy, not silently corrected. It may be a typo, incomplete equation or a distinction in the internal signal path. It does not establish the internal PSG latch edge.
 
