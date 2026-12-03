@@ -21,8 +21,11 @@ The Sega Master System service manual identifies IC5 as the 315-5124 VDP and ins
 
 This is a service-level output check, not a digital PSG amplitude specification or an analog transfer function.
 
-Source: Sega Master System Service Manual, troubleshooting section, “picture appears alone without sound”:
-https://www.smspower.org/Development/SegaMasterSystemServiceManual
+Sources:
+- Sega Master System Service Manual, troubleshooting sections: IC5 pin 10 audio output; IC5 pin 30 and pin 34 oscillator checks. https://www.smspower.org/Development/SegaMasterSystemServiceManual
+- SMS Power, *Tectoy sms1 NTSC conversion* (2016): owner reports XTAL marking 10.746168; another participant suggests 10.726834 MHz nominal PAL-M. Community observation, not calibrated measurement. https://www.smspower.org/forums/15865-TectoySms1NTSCConversion
+- MAME `sms.cpp`: PAL-M model uses 10.726833 MHz master and CPU/PSG `MASTER_CLOCK_PALM/3`. Comparison model, not physical proof. https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
+- Neto Games: 3.575611 MHz is discussed as PAL-M color burst in the MC1377P video-encoder path. That frequency alone does not establish CPU/PSG clock. https://www.neto-games.com.br/hardware/sms_tt_cxa1645.php
 
 ## 3. Required hardware and capture
 
@@ -32,6 +35,7 @@ https://www.smspower.org/Development/SegaMasterSystemServiceManual
 - Logic analyzer or oscilloscope with probes appropriate for the board's logic voltage and sufficient input impedance.
 - Capture Z80 signals available at the cartridge interface: `/IORQ`, `/WR`, `A0-A7`, `D0-D7`, and system clock. Record which signals are not accessible.
 - Capture IC5 pin 10 audio output on a separate analog channel.
+- Measure IC5 pin 30 (VDP master clock) and IC5 pin 34 (CPU clock output, connected to Z80 clock input) with a frequency counter or calibrated scope. Record the crystal marking and measured frequencies. This is mandatory for a TecToy PAL-M target.
 - Do not probe adjacent IC pins with a grounded or low-impedance probe. Confirm ground reference and probe voltage rating before attaching equipment.
 
 The internal PSG write-select signal may not be exposed at an accessible test point. If it cannot be observed directly, analog-output correlation can bound the externally visible response but **cannot by itself prove the exact internal latch edge**.
@@ -100,7 +104,7 @@ A result is admissible only when accompanied by:
 
 - console model and PCB revision;
 - VDP and I/O chip markings;
-- region/video profile and measured system clock;
+- region/video profile, crystal marking, measured IC5 pin-30 master clock and pin-34 CPU clock;
 - test ROM source revision and SHA-256;
 - exact address/data sequence and inter-write delay;
 - capture equipment, sample rate, probe type and channel mapping;
@@ -117,6 +121,7 @@ A result is admissible only when accompanied by:
 ## 8. Current status
 
 - Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; physical board capture pending**.
+- PAL-M PSG clock: **UNKNOWN**. MAME's 10.726833 MHz / 3 model and community XTAL values are candidates; IC5 pin-34 measurement is pending.
 - High-byte ignored: **OBSERVATION — reported in reverse-engineering notes; board-specific capture pending**.
 - Internal PSG latch acceptance edge: **UNKNOWN / BLOCKED**.
 - Pulse width and setup/hold: **UNKNOWN / BLOCKED**.
