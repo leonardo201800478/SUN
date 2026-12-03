@@ -35,7 +35,6 @@ ARES_RUNDIR="$ARES_DIR/build/rundir"
 ARES_BIN="$ARES_RUNDIR/bin/ares"
 if [[ ! -x "$ARES_BIN" ]]; then
   ARES_BIN="$(find "$ARES_DIR/build" -type f -name ares -perm -u+x -print -quit)"
-  ARES_RUNDIR="$(dirname "$(dirname "$ARES_BIN")")"
 fi
 test -n "$ARES_BIN" && test -x "$ARES_BIN"
 "$ARES_BIN" --help > "$ARTIFACT_DIR/ares-help.txt" 2>&1
