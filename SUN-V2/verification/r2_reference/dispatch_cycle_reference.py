@@ -564,15 +564,25 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     replayed_book = cycle.initial_book
     replay_generation = 0
     replay_restore_epoch = 0
+    pending_restore_marker = False
     pending_renewals: set[int] = set()
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision, relation_shape = entry
         if action == "restore_epoch":
-            if pending_renewals or token_generation <= replay_restore_epoch:
+            if (
+                pending_renewals or pending_restore_marker
+                or token_generation <= replay_restore_epoch
+            ):
                 return "restore epoch must advance monotonically outside a renewal batch"
             replay_restore_epoch = token_generation
+            pending_restore_marker = True
             continue
+        if pending_restore_marker and action != "restore":
+            return "restore epoch receipt must be immediately followed by restore receipt"
         if action == "restore":
+            if not pending_restore_marker:
+                return "restore receipt is missing its restore-epoch provenance"
+            pending_restore_marker = False
             if pending_renewals:
                 return "restore receipt interleaves with an unfinished token-renewal batch"
             if (
@@ -627,6 +637,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 or context[0] != parent_key
                 or context[1] != parent.microstep
                 or context[2] != token_generation
+                or context[3] != replay_restore_epoch
                 or token_generation != replay_generation
                 or states[parent_key] is not DispatchEventStatus.DISPATCHING
                 or current is not DispatchEventStatus.PENDING
@@ -663,6 +674,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 token_id <= 0 or context is None
                 or token_id not in pending_renewals
                 or context[0] != key
+                or context[3] >= replay_restore_epoch
                 or token_generation != replay_generation
                 or token_generation != context[2] + 1
             ):
@@ -674,6 +686,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             if (
                 token_id <= 0 or context is None
                 or context[0] != key or context[2] != token_generation
+                or context[3] != replay_restore_epoch
                 or token_generation != replay_generation
                 or current is not DispatchEventStatus.DISPATCHING
             ):
@@ -743,6 +756,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             return "active dispatch token does not match its replayed parent context"
     if any(token_id >= cycle.next_token_id for token_id in active):
         return "next token identity does not exceed every active token"
+    if pending_restore_marker:
+        return "restore epoch receipt is missing its restore receipt"
     if pending_renewals:
         return "restore receipt omitted one or more active-token renewals"
     if replay_generation != cycle.cycle_generation:
