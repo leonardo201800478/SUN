@@ -3,7 +3,7 @@
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
 **Branch desta atualização:** `docs/work-state-mainline-merge-reconciliation-20261203`
-**Baseline atual:** `main` — `0a0502a9765945db7f3bfdcc6447695239af8f4c` (após as integrações incrementais #1466–#1477 em 03/12/2026).
+**Baseline atual:** `main` — `340957e4e5dcb98c2a00a4f7a092b3b6506fe4ca` (após as integrações incrementais #1466–#1479 em 03/12/2026).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -13,7 +13,7 @@
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
 **Subetapa atual:** consolidar os contratos temporais e avançar na composição da máquina SMS sem reabrir gates aprovados.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
-**Estado do oracle de referência:** 299/299 testes PASS, 21/21 mutantes KILLED, worktree CLEAN no CI #47094074207 (HEAD validado `89a83993b4dfa86971b04c390ccf80fdf9a0cb90`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
+**Estado do oracle de referência:** 300/300 testes PASS, 21/21 mutantes KILLED, worktree CLEAN no CI #47095662029 (HEAD validado `89a83993b4dfa86971b04c390ccf80fdf9a0cb90`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
 **Próxima fatia autorizada:** avançar na integração SMS (CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489) sob os limites do R5. F2 segue bloqueada até esses subsistemas estarem integrados e validados em conjunto.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
@@ -25,7 +25,7 @@
 | R0–R5 | `CLOSED` conforme closeouts | R4/R5 têm limitações aceitas; consultar documentos normativos |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
-| R2 reference oracle | `PASS` como evidência independente | 299 testes, 21 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
+| R2 reference oracle | `PASS` como evidência independente | 300 testes, 21 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; CI #46577212418 SUCCESS no HEAD `8d731114812ad2aef27920e2b1ce7da41b504a03`; sem agenda/deadline dispatch, fronteiras externas, mapa SMS ou máquina integrada |
@@ -41,7 +41,7 @@
 
 ### Fechamento das integrações incrementais — main (2026-12-03)
 
-**Baseline publicado:** `0a0502a9765945db7f3bfdcc6447695239af8f4c`.
+**Baseline publicado:** `340957e4e5dcb98c2a00a4f7a092b3b6506fe4ca`.
 
 | PR | Merge SHA | Conteúdo e validação |
 |---|---|---|
@@ -54,8 +54,11 @@
 | #1475 | `338848c9c2309ef57e5e29c16d0d56dfa0ecb801` | TIME-REP-002: evidências locais u64/u128 e RationalInstant-key; 25/25 e 54/54 grupos equivalentes; CI #47092972471 SUCCESS. Nenhuma seleção de produção. |
 | #1476 | `09f168778248a209344edba696a6bcf04e2c67a0` | R2-T12: 8 testes novos de replay e 6 mutantes; 283/283, 21/21 mutantes KILLED, CI #47093383303 SUCCESS. |
 | #1477 | `0a0502a9765945db7f3bfdcc6447695239af8f4c` | Z80-INT-002B: modelo independente de handshake com 16 testes; 299/299, 21/21 mutantes KILLED, worktree CLEAN, CI #47094074207 SUCCESS. |
+| #1479 | `340957e4e5dcb98c2a00a4f7a092b3b6506fe4ca` | Corrige CREATED snapshot: progress_common deve igualar admitted_at_common, inclusive em coordenada positiva; 300/300, 21/21 mutantes KILLED, CI #47095662029 SUCCESS. |
 
 **Correção da auditoria #1466:** a revisão posterior encontrou P1 no executável Python do workflow Windows; a #1468 corrigiu e validou o problema. O adapter mantém o fence terminal no snapshot/restore, mas rejeita IDs consumidos em vez de reproduzir um resultado terminal armazenado. Isso impede reabertura/reexecução; não declarar replay de resultado terminal.
+
+**Retificação Codex pós-merge:** P2 da #1474 sobre CREATED em coordenada positiva foi corrigido pela #1479. A verificação agora compara `progress_common` com `admitted_at_common`, não com zero.
 
 **Limites de validação:** R3 e workflow validation foram SKIPPED nas execuções aplicáveis; não contam como PASS. Nenhum teste de ROM comercial/diagnóstica SMS, F2, compatibilidade de gameplay, frame pacing, input-to-photon ou áudio integrado foi executado. Road Rash RR-SMS-01/02/03 permanece BLOCKED / NOT RUN até a máquina SMS vertical.
 
@@ -107,7 +110,7 @@ Os estados PASS acima qualificam apenas o escopo explicitamente descrito. Não i
 - **Fundação do coordenador:** PR #1371; cross-check e correções delimitadas nas PRs #1372 e #1373.
 - **Bridge Z80/CHRONOS:** PR #1377, merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`.
 - **Oráculo bounded de tempo exato:** PR #1382, merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`.
-- **Baseline main consultada nesta atualização:** `a0506fa99730e0a372fdb992e78f5c125706c1be`.
+- **Baseline histórica consultada nesta atualização (2026-12-01):** `a0506fa99730e0a372fdb992e78f5c125706c1be`. **Baseline atual da main:** `340957e4e5dcb98c2a00a4f7a092b3b6506fe4ca`.
 
 ### Arquivos de referência do estado atual
 
@@ -171,7 +174,7 @@ A execução de CI da main consultada em 2026-12-01 (`46568647117`, SHA `7910c9c
 4. Delimitar capacidade da agenda e semântica de OOM/cancelamento/compactação antes de selecionar estrutura.
 5. Investigar o outlier de `edge_time_after` somente com profiling isolado e benchmark A/B, sem alterar produção por hipótese.
 
-Depois de fechar TIME-REP-002, retomar Z80-INT-001 para obrigações de fronteira causal/deadlines e integração incremental à máquina SMS. A bridge atual não possui agenda/dispatch, fronteira externa ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
+Depois de fechar TIME-REP-002, avançar Z80-INT-001 para a integração incremental à máquina SMS. A bridge já possui handshake de fronteira T-state com AdvanceConstraints (PR #1414) e modelo independente Z80-INT-002B; ainda não possui agenda/dispatcher operacional, admission/watermark global ou snapshot composto. F2 permanece NOT RUN/BLOCKED.
 
 ---
 
@@ -350,13 +353,13 @@ A PR #1391 foi integrada à `main`.
 
 ### Lacunas que mantêm TIME-REP-002 em IN PROGRESS
 
-1. Comparar `RationalInstant` como chave real de deadline nas três agendas; os benchmarks atuais ainda usam deadlines inteiros.
+1. **Benchmark RationalInstant concluído:** 54/54 grupos de digest equivalentes; a seleção de agenda de produção e a validação em workload integrado SMS permanecem abertas.
 2. Definir horizonte operacional de sessão com decisão explícita, relacionando-o a snapshot completo/replay. Não inferir um limite de produto a partir de um teste matemático.
 3. Delimitar capacidade, reserva, falha de alocação/OOM, atomicidade, cancelamento e compactação antes de selecionar agenda.
 4. Fundamentar perfil/fase física por revisão de hardware; PAL/PAL-M e reset phase continuam com UNKNOWNs.
 5. Investigar o outlier PAL em `edge_time_after` por profiling isolado e A/B antes de otimizar.
 
-**Próxima ação:** validar esta branch consolidada em Windows x64, depois implementar benchmark de agendas com chave `RationalInstant` e contrato candidate-local de capacidade/OOM, sem escolher estrutura ou largura por antecipação.
+**Próxima ação:** avançar no contrato candidate-local de capacidade/OOM, horizonte máximo de sessão e evidência de fase/clock por perfil; não escolher estrutura ou largura de produção por antecipação.
 
 ---
 
@@ -383,7 +386,7 @@ A PR #1391 foi integrada à `main`.
 
 **Branch:** `bench/time-rep-002-rational-agenda-20261201`.
 **Baseline main:** `7bf5ee48f280c74e5c342b09c40942e4141f987b`.
-**Estado:** `IN PROGRESS`; CI Windows x64 PASS; execução em hardware local NOT RUN.
+**Estado histórico na primeira execução:** `IN PROGRESS`; CI Windows x64 PASS. A execução em hardware local foi concluída posteriormente em 01/12/2026; resultados finais estão nas seções de retificação abaixo e nos relatórios TIME-REP-002 publicados.
 
 - `benchmarks/temporal/src/lib.rs` adiciona três candidatos descartáveis com `RationalInstant` real como chave: sorted vector, binary heap com remoção lazy por geração e BTreeMap indexado.
 - Workloads incluem sparse, dense ties, simultaneous burst, generation replacement, snapshot-heavy e coordenadas próximas do limite u128.
@@ -393,7 +396,7 @@ A PR #1391 foi integrada à `main`.
 - Nenhum código de produção CHRONOS foi alterado. Capacidade limitada, `try_reserve`, OOM, atomicidade sob falha e política de compactação continuam fora deste protótipo e não foram resolvidos.
 - Não selecionar agenda, largura temporal ou semântica física com base neste benchmark.
 
-**Próximo passo imediato:** obter medição no hardware Windows local e abrir uma unidade separada para contrato de capacidade/OOM, sem incorporar estrutura de produção.
+**Retificação:** a medição local foi concluída em 01/12/2026. A comparação u64/u128 registrou 25/25 digests equivalentes (relatório BOUNDS, seção 6); a comparação de agendas RationalInstant registrou 54/54 grupos equivalentes (relatório RATIONAL_AGENDA, seção 8). Nenhuma estrutura/largura foi selecionada. Permanecem capacidade/OOM, horizonte, snapshot completo e fase física.
 
 ### Retificação — benchmark RationalInstant executado em Windows x64 (2026-12-01)
 
@@ -404,7 +407,7 @@ A PR #1391 foi integrada à `main`.
 - **Médias p50 por algoritmo (ns/op):** sorted vector 461,50; binary heap 401,02; BTreeMap 371,37. Não há vencedor universal por workload.
 - **Memória estimada média:** sorted vector 33.109 B; heap 98.153 B (pico stale 301); BTreeMap 120.493 B. Storage BTreeMap é estimativa aproximada; alocações incluem snapshots/saídas do workload.
 - **Ambiente do runner:** Windows Server 2025 x64, AMD EPYC 7763, rustc 1.99.1. Resultado é comparação relativa de runner hospedado, não seleção de produção.
-- **Script local:** `benchmarks/temporal/run_windows_benchmark.ps1` gera três processos Release, 3 warmups/101 amostras e ZIP com metadados. Parse/audit PowerShell PASS; execução em hardware local ainda NOT RUN.
+- **Script local:** `benchmarks/temporal/run_windows_benchmark.ps1` gera três processos Release, 3 warmups/101 amostras e ZIP com metadados. Parse/audit PowerShell PASS; execução local concluída em 01/12/2026, com 54/54 grupos de digest equivalentes (ver relatório companheiro, seção 8).
 - **Decisão:** manter os três candidatos descartáveis; nenhuma agenda, largura, grade ou fase foi selecionada. Capacidade/OOM, atomicidade sob falha, compactação, snapshot completo e replay permanecem abertos.
 
 **Próxima ação:** executar o script no hardware Windows local para obter comparação representativa; depois especificar contrato candidate-local de capacidade/reserva/OOM/atomicidade e compactação antes de avaliar qualquer estrutura para produção.
@@ -420,7 +423,7 @@ Os resultados provisórios da retificação anterior (#46592864922/#46592864923)
 - **p50 médio (ns/op):** sorted vector 461,72; binary heap 402,80; BTreeMap 370,20.
 - **Storage estimado médio:** sorted vector 33.109 B; heap 98.149 B (pico stale 301); BTreeMap 120.498 B.
 - **Ambiente:** Windows Server 2025 x64, AMD EPYC 7763, rustc 1.99.1. É runner hospedado, não hardware local representativo.
-- **Script local:** parse/audit PowerShell PASS no run #46593144586; execução local permanece NOT RUN.
+- **Script local:** parse/audit PowerShell PASS no run #46593144586; execução local concluída posteriormente em 01/12/2026; resultados 54/54 no relatório companheiro, seção 8.
 
 A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002_RATIONAL_AGENDA_BENCHMARK_2026-12-01.md`. Nenhuma agenda foi selecionada.
 
@@ -434,7 +437,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **CI Windows x64:** run #46593428061 SUCCESS — fmt, Clippy, workspace tests, Release build, PowerShell parse/audit, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3 e workflow validation SKIPPED.
 - **Benchmark temporal Windows x64:** run #46593428055 SUCCESS. A análise de resultado/artefato está em `docs/temporal-core/TIME_REP_002_RATIONAL_AGENDA_BENCHMARK_2026-12-01.md`.
 - **Resultado:** 54/54 grupos de digest equivalentes, zero divergências; nenhum candidato vence todos os workloads. Sorted vector tem menor storage estimado, heap vence bursts/replacement e BTreeMap tem melhor média de p50 mas maior storage/alocações.
-- **Script local:** `SUN-V2/benchmarks/temporal/run_windows_benchmark.ps1` está na main. Parse/audit PowerShell PASS; execução em hardware local NOT RUN.
+- **Script local:** `SUN-V2/benchmarks/temporal/run_windows_benchmark.ps1` está na main. Parse/audit PowerShell PASS; execução em hardware local concluída em 01/12/2026 (54/54 grupos equivalentes; relatório companheiro, seção 8).
 - **Semântica:** nenhuma agenda, largura, grade ou fase foi selecionada. Nenhum runtime CHRONOS foi alterado.
 - **Capacidade/OOM:** novo documento candidate-local `docs/temporal-core/AGENDA_CAPACITY_OOM_CONTRACT_CANDIDATE.md` nesta branch. A documentação Rust 1.99.1 confirma `try_reserve` estável em Vec/BinaryHeap/HashMap; BTreeMap std não lista reserva fallible estável. Isso é evidência de API, não seleção final de estrutura.
 
@@ -452,9 +455,9 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **OOM real:** NOT RUN (intencional). Falhas são injetadas antes das chamadas de reserva; não exaurir memória no processo de teste.
 - **BTreeMap:** permanece candidato de desempenho; não implementado no modelo recoverable-OOM devido à ausência de `try_reserve` estável em BTreeMap std.
 - **Estado:** aguardando fmt/Clippy/testes Windows x64. Nenhuma capacidade numérica nem agenda selecionada.
-- **Medição local:** script `run_windows_benchmark.ps1` disponível na main; execução em hardware local ainda NOT RUN.
+- **Medição local:** benchmark de agenda executado em hardware Windows x64 (54/54 grupos equivalentes). O modelo de failpoints foi validado em CI; OOM real permanece NOT RUN intencionalmente.
 
-**Próximo passo:** validar o modelo de failpoints no Windows x64; depois pedir execução local do benchmark para comparar as agendas no hardware-alvo e, com workloads SMS, definir se a política de OOM será recuperável ou fatal.
+**Próximo passo:** usar os resultados locais já registrados e workloads SMS para definir limites de capacidade, reserva, compactação e a política de falha/OOM. OOM real permanece NOT RUN intencionalmente; nenhuma agenda de produção foi selecionada.
 
 ---
 
