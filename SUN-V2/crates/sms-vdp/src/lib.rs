@@ -311,7 +311,7 @@ impl SmsVdp {
             }
             3 => VdpControlEffect::CramWriteAddressSet {
                 address: self.address,
-            }
+            },
             _ => unreachable!(),
         }
     }
