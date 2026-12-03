@@ -1,9 +1,9 @@
 # SMS1 audio mixer — gain staging and acceptance contract
 
-**Date:** 2026-12-03  
-**Status:** DESIGN CONTRACT / RESEARCH — no V2 mixer, PCM path or analog model implemented by this document  
-**Issue:** [#1523](https://github.com/leonardo201800478/SUN/issues/1523)  
-**Related PSG issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)  
+**Date:** 2026-12-03
+**Status:** DESIGN CONTRACT / RESEARCH — no V2 mixer, PCM path or analog model implemented by this document
+**Issue:** [#1523](https://github.com/leonardo201800478/SUN/issues/1523)
+**Related PSG issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Scope:** future SMS1 PSG + Japanese FM (YM2413) composition; not an analog calibration for every SMS board revision.
 
 ## 1. Problem statement
@@ -221,3 +221,71 @@ The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2
 - V1 [PSG A1 audit](../../../docs/audio/psg-sn76489-a1-audit.md).
 - V1 [complete SMS audio architecture proposal](../../../docs/audio/sms-complete-audio-architecture.md).
 - Issue [#1523 — PSG/FM gain staging and mixer acceptance](https://github.com/leonardo201800478/SUN/issues/1523).
+
+
+## 10. Equal-loudness calibration — acceptance extension
+
+The user-facing target is **PSG and FM perceived at an equivalent reference loudness**, not assigned identical numeric gains. Equal gain coefficients are not evidence of equal loudness because the two generators have different digital scales, spectra, crest factors and output paths.
+
+### 10.1 Calibration method
+
+1. Capture PSG and FM independently from the same deterministic machine-time intervals, with source state advancing in every run.
+2. Use a fixed reference corpus containing controlled sustained tones, short transients, representative register/attenuation or instrument settings, and real-game excerpts where both sources are active.
+3. Preserve raw source captures. Do not normalize the WAVs before analysis.
+4. Measure each source at the same documented point in the signal path and at the same sample rate. Record sample peak, true peak, RMS, integrated loudness (LUFS), crest factor, DC offset and clipping/saturation count.
+5. Estimate one fixed gain per source/profile from the corpus-level loudness difference. Do not derive a new gain per block, note, frame or game.
+6. Re-run the complete corpus with the selected fixed gains and inspect the hybrid sum for headroom and clipping.
+7. Perform an A/B listening check against a known reference capture from the same SMS profile/board when available. A numerical loudness match is not, by itself, proof of hardware fidelity.
+
+**Provisional engineering acceptance target (not a hardware FACT):** median PSG-versus-FM integrated-loudness difference within 1 LU over the predeclared reference corpus, with no individual reference excerpt exceeding 2 LU without a documented timbral/content explanation. The gain pair must remain fixed for the entire profile. If the source corpus or board reference is inadequate, report the calibration as BLOCKED rather than choosing arbitrary coefficients.
+
+The corpus, weighting standard, capture point, board/profile, source revision and gain calculation must be versioned. A change to either chip core, output adapter, resampler or profile invalidates the prior calibration result.
+
+### 10.2 Hybrid headroom acceptance
+
+- Record source-only and hybrid pre-quantization true peak.
+- Hybrid output must have zero routine clipping/saturation in the reference corpus.
+- No source may be attenuated dynamically as the other source becomes active.
+- Enabling FM must not silently lower PSG level; enabling PSG must not silently lower FM level.
+- User master volume is applied only after the calibrated source mix.
+- Compare the same game excerpt in PSG-only, FM-only and hybrid routing to detect routing/fallback mistakes; do not infer that each source should have identical instantaneous waveforms or spectral energy.
+
+## 11. Joint PSG + YM2413 CPU benchmark protocol
+
+### 11.1 Current implementation boundary
+
+At this repository state, V2 contains the device-local `sun-sms-psg` core. The YM2413 synthesis implementation and the existing SMS hybrid runtime benchmark belong to the legacy/V1 tree; there is not yet a V2 YM2413 device core integrated with the V2 PSG. Therefore **a V2 combined-chip benchmark cannot honestly be reported yet**. V1 results may be collected as a comparison baseline only and must not be presented as V2 performance.
+
+The existing Windows real-game procedure in `docs/testing/ym2413-real-game-ab-2026-11-22.md` is an available V1 diagnostic. It records YM2413 advance time, total frame processing, audio preparation/submission and CPAL health, but it does not yet provide a matched V2 PSG-vs-FM per-chip benchmark.
+
+### 11.2 Required benchmark matrix
+
+Once both V2 device cores are available behind the same machine-time owner, run the same deterministic register-write/input trace and virtual duration in each mode:
+
+| Mode | PSG advances | YM2413 advances | Audio routing |
+|---|---:|---:|---|
+| PSG baseline | Yes | Not installed | PSG |
+| FM baseline | Not installed | Yes | FM |
+| Hybrid | Yes | Yes | PSG + FM |
+| Hybrid / PSG muted | Yes | Yes | FM only |
+| Hybrid / FM muted | Yes | Yes | PSG only |
+| Hybrid / total mute | Yes | Yes | Silence |
+
+Muted modes are essential: they must retain identical chip state and CPU cost for state advancement, excluding only output conversion/mixing work that is legitimately bypassed. Compare final snapshots/traces to the audible run.
+
+### 11.3 Measurement procedure
+
+- Primary platform: Windows x64/MSVC, Release build, pinned Rust toolchain, exact commit SHA and CPU power plan recorded.
+- Use the same machine clock count, source register writes, block sizes, profile, and number of warm-up/measured iterations for every mode.
+- First run deterministic headless device benchmarks without CPAL, GUI, WGPU or VSync. Then run a separate integrated real-game test; do not conflate the two.
+- Measure PSG advancement, YM2413 advancement, combined advancement, output conversion/resampling, mixer, and total SMS frame processing separately.
+- Report p50/p95/p99, mean, standard deviation, maximum, throughput in emulated seconds per wall second, nanoseconds per PSG tick, nanoseconds per YM2413 slot/rotation, and total CPU utilization. Include allocations and bytes copied per measured interval where instrumentation permits.
+- Use at least three independent process runs and ABBA ordering for code A/B comparisons. Keep thermal/power state stable and identify runner versus target hardware.
+- Verify output/state equivalence before accepting a faster result. A faster benchmark that skips chip events, changes phase, or alters PCM is invalid.
+- Publish raw measurements, scripts, environment, exact SHA, and summary. A hosted GitHub runner is useful for regression direction, not a substitute for the user's Windows target hardware.
+
+### 11.4 Performance acceptance
+
+No CPU percentage target is assigned before a valid baseline exists. The initial benchmark establishes the baseline for PSG-only, FM-only and hybrid. Subsequent optimizations must show a reproducible reduction in combined processing cost without changing chip state, temporal traces, source captures or final PCM beyond explicitly approved numerical tolerances.
+
+The benchmark must not reuse or reopen the closed S0/OutRun baseline. Use the approved SMS audio fixtures and real-game corpus documented for the current audio phase.
