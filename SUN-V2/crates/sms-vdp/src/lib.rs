@@ -262,6 +262,7 @@ impl SmsVdp {
         }
     }
 
+    /// Apply one control-port byte after the caller-established write commit.
     /// The first control byte updates the low address byte immediately.
     /// The second byte supplies address bits 8-13 and the two-bit command code.
     pub fn write_control_port(&mut self, value: u8) -> VdpControlEffect {
@@ -316,6 +317,7 @@ impl SmsVdp {
         }
     }
 
+    /// Apply a data-port read at the caller-established sample boundary.
     /// Return the old buffer, prefetch VRAM at the current address, then increment.
     /// The operation also cancels a pending first control byte.
     pub fn read_data_port(&mut self) -> u8 {
@@ -354,6 +356,7 @@ impl SmsVdp {
         }
     }
 
+    /// Apply a status-port read at the caller-established sample boundary.
     /// Apply a status-port read at the caller-established sample boundary.
     /// Status read drives bits 7 (frame), 6 (sprite overflow) and
     /// 5 (sprite collision). Lower bits are deliberately left unknown.
