@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `fix/audit-findings-2026-12-03`
-**Baseline auditada:** `main` — `59336ee3c41386fa9cca0dd2fdf77b71edce89ff` (auditoria estática de 03/12/2026).
+**Branch desta atualização:** `docs/work-state-mainline-merge-reconciliation-20261203`
+**Baseline atual:** `main` — `0a0502a9765945db7f3bfdcc6447695239af8f4c` (após as integrações incrementais #1466–#1477 em 03/12/2026).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -11,10 +11,11 @@
 ## 1. Estado executivo
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
-**Subetapa atual:** corrigir os findings operacionais da auditoria antes de ampliar a integração de hardware.
-**Estado da correção:** `PASS` no HEAD de código `99c2b67fddc35ef6a989743cc92f965fa18adc02`, PR #1466 (ready for review). CI #47088286186 SUCCESS: fmt, Clippy, workspace tests, Release build, PowerShell tooling, isolamento V1, classificação e higiene documental. Oráculo YM2413 #47088286268 SUCCESS em Windows x64/MSVC. Benchmark temporal #47088286188 SUCCESS em Windows x64. CHRONOS R2/R3 foram `SKIPPED` por não serem afetados e não contam como PASS. Nenhum teste de ROM SMS, F2, frame pacing ou áudio integrado foi executado.
-**Bloqueio de arquitetura:** a emenda candidata R1 v0.3.19/R2-B permanece não aprovada e contém os dois blockers registrados abaixo neste documento. Não iniciar admission/watermark de produção nem tratar protótipos como autoridade normativa até resolução e aprovação formal da candidata.
-**Próxima fatia autorizada após as correções:** revisar o contrato de barramento/adapter e avançar somente nas dependências SMS autorizadas pelo R5; F2 segue bloqueada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem integrados e validados em conjunto.
+**Subetapa atual:** consolidar os contratos temporais e avançar na composição da máquina SMS sem reabrir gates aprovados.
+**Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
+**Estado do oracle de referência:** 299/299 testes PASS, 21/21 mutantes KILLED, worktree CLEAN no CI #47094074207 (HEAD validado `89a83993b4dfa86971b04c390ccf80fdf9a0cb90`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
+**Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
+**Próxima fatia autorizada:** avançar na integração SMS (CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489) sob os limites do R5. F2 segue bloqueada até esses subsistemas estarem integrados e validados em conjunto.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
 
 ### Resumo do que existe
@@ -24,8 +25,9 @@
 | R0–R5 | `CLOSED` conforme closeouts | R4/R5 têm limitações aceitas; consultar documentos normativos |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
+| R2 reference oracle | `PASS` como evidência independente | 299 testes, 21 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
-| Bus ledger/adapter | `PASS` como primitiva; finding de idempotência em correção | Sem mapa/decode SMS; retry de ID terminal não pode reabrir transação; patch candidato nesta branch aguarda CI |
+| Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; CI #46577212418 SUCCESS no HEAD `8d731114812ad2aef27920e2b1ce7da41b504a03`; sem agenda/deadline dispatch, fronteiras externas, mapa SMS ou máquina integrada |
 | Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
@@ -37,17 +39,31 @@
 
 
 
-### Correções da auditoria estática — PR #1466 (2026-12-03)
+### Fechamento das integrações incrementais — main (2026-12-03)
 
-- **PR:** https://github.com/leonardo201800478/SUN/pull/1466 — pronta para revisão; não merged.
-- **HEAD de código validado:** `99c2b67fddc35ef6a989743cc92f965fa18adc02`.
-- **Adapter:** high-water mark terminal persistido em snapshot/restore; IDs completados/cancelados não são reabertos. Testes cobrem retry pós-completion, pós-cancelamento, descritor divergente e restore.
-- **CI Windows x64:** #47088286186 SUCCESS; fmt, Clippy, testes do workspace e build Release PASS.
-- **Oráculo YM2413:** #47088286268 SUCCESS em Windows x64/MSVC, incluindo compilação C, schema, tooling Python e caracterização das capturas.
-- **Benchmark temporal:** #47088286188 SUCCESS; execução microbenchmark Windows x64. Isso não prova throughput de gameplay nem frame pacing.
-- **R2/R3:** SKIPPED pelo classificador de impacto; não são contabilizados como PASS.
-- **Limite:** o adapter rejeita IDs já consumidos em vez de devolver o resultado terminal anterior; é a proteção mínima de não reabertura. Não declarar replay completo do resultado terminal nem alterar o contrato R1 aprovado.
-- **Próxima ação:** tratar os blockers da candidata R1 v0.3.19/R2-B já registrados abaixo, sem iniciar admission/watermark de produção antes da aprovação formal.
+**Baseline publicado:** `0a0502a9765945db7f3bfdcc6447695239af8f4c`.
+
+| PR | Merge SHA | Conteúdo e validação |
+|---|---|---|
+| #1466 | `e0f6f568ca11326536ce0fee25a437721285809d` | Fence de IDs terminais no Z80 bus adapter; CI #47088286186, oráculo YM2413 #47088286268 e benchmark #47088286188 SUCCESS. |
+| #1467 | `b76ddf373db430b215db810a7a72cf7239ac6f9d` | Política permanente: uma PR por fatia independente, merge imediato após validação, próxima branch parte da main atual; CI #47089358313 SUCCESS. |
+| #1468 | `3d5f5054256a442b24c213fbb055ef66d7e03efd` | Corrige P1 da #1466: usa `python` em vez de `python3` no Windows YM2413; SUN V2 CI #47089585180 e oracle #47089585487 SUCCESS. |
+| #1469 | `14876f7612366020fcda78512d4be79303163fe3` | Auditoria histórica Z80-INT-002A alinhada à autoridade R1 v0.3.18 aprovada; CI #47089913589 SUCCESS. |
+| #1471 | `53fc9fb9e6f3295da57704a12476b4de0e2d0e34` | Regressão Road Rash SMS: line-counter VDP separado de Pause/NMI; CI #47090628891 SUCCESS. |
+| #1474 | `5dc9316adb33595bda138d9560c7cf00273e5631` | R2-T11: 14 testes novos de snapshot e 13 mutantes; 275/275, 15/15 mutantes KILLED, CI #47092223514 SUCCESS. |
+| #1475 | `338848c9c2309ef57e5e29c16d0d56dfa0ecb801` | TIME-REP-002: evidências locais u64/u128 e RationalInstant-key; 25/25 e 54/54 grupos equivalentes; CI #47092972471 SUCCESS. Nenhuma seleção de produção. |
+| #1476 | `09f168778248a209344edba696a6bcf04e2c67a0` | R2-T12: 8 testes novos de replay e 6 mutantes; 283/283, 21/21 mutantes KILLED, CI #47093383303 SUCCESS. |
+| #1477 | `0a0502a9765945db7f3bfdcc6447695239af8f4c` | Z80-INT-002B: modelo independente de handshake com 16 testes; 299/299, 21/21 mutantes KILLED, worktree CLEAN, CI #47094074207 SUCCESS. |
+
+**Correção da auditoria #1466:** a revisão posterior encontrou P1 no executável Python do workflow Windows; a #1468 corrigiu e validou o problema. O adapter mantém o fence terminal no snapshot/restore, mas rejeita IDs consumidos em vez de reproduzir um resultado terminal armazenado. Isso impede reabertura/reexecução; não declarar replay de resultado terminal.
+
+**Limites de validação:** R3 e workflow validation foram SKIPPED nas execuções aplicáveis; não contam como PASS. Nenhum teste de ROM comercial/diagnóstica SMS, F2, compatibilidade de gameplay, frame pacing, input-to-photon ou áudio integrado foi executado. Road Rash RR-SMS-01/02/03 permanece BLOCKED / NOT RUN até a máquina SMS vertical.
+
+**PRs antigas encerradas como superseded:** #1402, #1403, #1404, #1405, #1408, #1441–#1444, #1447–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. O conteúdo necessário foi reaplicado em PRs limpas diretamente contra a main atual; o histórico permanece preservado.
+
+**PRs ainda abertas e não aptas para merge:** #1410/#1411 (proposta/modelo P_d/H_d com lacunas e status documental corrigido nos corpos das PRs), #1420/#1421 (resolução/emenda R1 v0.3.19/R2-B com blockers), #1422–#1434 (cadeia dependente da emenda candidata), #1440/#1446 (modelo de dispatch-cycle ainda dependente do módulo candidato da #1421). Não integrar essa cadeia até decisão formal e refresh baseado na main.
+
+---
 
 ## 2. Registro de marcos
 
