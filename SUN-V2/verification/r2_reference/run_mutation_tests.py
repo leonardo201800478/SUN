@@ -13,6 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
+
 def sha256(data: bytes) -> str:
     """Return a SHA-256 digest for exact source bytes."""
     return hashlib.sha256(data).hexdigest()
@@ -36,6 +37,7 @@ def run_mutant(
             "status": "BLOCKED",
             "reason": f"expected one mutation anchor, found {occurrences}",
             "target_test": target_test,
+            "source_relative": source_relative,
         }
     mutated = original.replace(old, new, 1)
     environment = os.environ.copy()
@@ -252,8 +254,8 @@ def main() -> int:
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
-        "schema_version": 1,
-        "suite": "SUN CHRONOS R2 deliberate boundary mutation checks",
+        "schema_version": 2,
+        "suite": "SUN CHRONOS R2 temporal and snapshot integrity mutation checks",
         "mutants": results,
         "status": (
             "PASS"
