@@ -82,14 +82,38 @@ The 2000 row is therefore treated as a swapped/erroneous illustrative row, not a
 
 ## 4. OBSERVATION — 315-5216 ports $3E/$3F
 
-The 2002 SMS Power discussion reports that:
+The Sega Mark III manual gives the following `$3E` memory-enable fields (printed p. 19):
 
-- `$3E` controls slot enables, RAM/BIOS enable state and whether controller data is output when `$DC/$DD` are read.
-- Disabling controller I/O readback allows other peripherals, including the FM device, to use the `$C0-$FF` region.
-- `$3F` controls direction and output level for TH and button-2/TR lines on both controller ports.
-- Japanese/domestic hardware may return TH readback inverted relative to export hardware; this is used by software nationality-detection routines.
+| Bit | Manual meaning | 0 | 1 |
+|---|---|---|---|
+| 7 | External slot | Enabled | Disabled |
+| 6 | Cartridge ROM | Enabled | Disabled |
+| 5 | Card ROM | Enabled | Disabled |
+| 4 | Internal 8K RAM | Enabled | Disabled |
+| 3 | Base-unit 8K ROM | Enabled | Disabled |
+| 2 | Joysticks | Enabled | Disabled |
+| 1-0 | Don't care | — | — |
 
-Charles MacDonald's notes provide a bit-level candidate for `$3E` and `$3F`. However, the Sega Mark III manual describes `$3F` as joystick-port control and shows direction/latch/strobe behavior without fully documenting the later reverse-engineered TH/TR readback model. Preserve this as OBSERVATION and keep exact profile-specific behavior open for review.
+The 2002 SMS Power discussion reports that `$3E` also controls whether controller data is output when `$DC/$DD` are read. Charles MacDonald's notes describe bit 2 as disabling the I/O chip; disabling controller I/O readback allows other peripherals, including FM, to use the `$C0-$FF` region. Keep the Sega manual's joystick-enable wording as FACT for its documented interface and the broader gate-array/FM interpretation as OBSERVATION.
+
+For `$3F`, Sega's manual (printed pp. 23-25) says it controls the direction of four controller bits and two Sports Pad strobe outputs. The manual's joystick/gun table uses bits 1 and 3 as P1/P2 latch enables for gun operation; the trackball procedure configures bits 1 and 3 as output directions and uses bits 5 and 7 as strobe values.
+
+Charles MacDonald's notes provide this more explicit TH/TR bit-level candidate:
+
+| Bit | Candidate function |
+|---|---|
+| 7 | Port B TH output level |
+| 6 | Port B TR output level |
+| 5 | Port A TH output level |
+| 4 | Port A TR output level |
+| 3 | Port B TH direction |
+| 2 | Port B TR direction |
+| 1 | Port A TH direction |
+| 0 | Port A TR direction |
+
+The 2002 SMS Power discussion reports that `$3F` controls direction/output state for TH and button-2/TR lines, and that Japanese/domestic hardware may return TH readback inverted relative to export hardware. These observations align with software nationality-detection routines but must remain profile-specific until independently reproduced on identified boards.
+
+Do not collapse these into a single generic boolean called `controllers_enabled`: `$3E` controls memory slots and controller-data visibility, while `$3F` controls line direction, output state and strobe behavior.
 
 Do not collapse these into a single generic boolean called `controllers_enabled`: the port affects memory slot enables and controller-data visibility, while `$3F` affects line direction/output/strobe state.
 
