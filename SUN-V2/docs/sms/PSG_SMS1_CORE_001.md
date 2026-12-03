@@ -1,0 +1,152 @@
+# SMS1 PSG — digital state core 001
+
+**Status:** first deterministic digital-core slice; production implementation authorized under R5, but not yet integrated into the SMS machine
+**Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
+**Crate:** `sun-sms-psg`
+**Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+
+## 1. Scope of this increment
+
+Implemented:
+
+- Eight-register latch/data protocol.
+- Three 10-bit tone-period registers and four 4-bit attenuation registers.
+- Immediate per-byte register visibility.
+- Explicit /16 input-clock divider with integer remainder.
+- Three tone counters and output flip-flops.
+- SMS1 fixed-rate noise counter model (reloads 0x10/0x20/0x40).
+- 16-bit LFSR with SMS white-noise taps 0x0009 and periodic feedback from bit 0.
+- Explicit caller-supplied initial state and complete copyable snapshot.
+- Explicit policies for ambiguous tone-counter writes, noise-divider phase on noise-register writes, and Tone-2-derived noise.
+- Logical channel bits and attenuation values only.
+
+Not implemented:
+
+- Z80 I/O decoder or port $7F commit timing.
+- CHRONOS participant/dispatcher integration.
+- Mixer, amplitude table, PCM generation, resampler, filters, analog board response or CPAL.
+- Universal power-on/reset phase.
+- Hardware-proven Tone-2/noise phase relation.
+
+This crate does not own time. The caller supplies PSG input-clock cycles as an integer. It creates no host clock and allocates nothing in the advance/tick path.
+
+## 2. Evidence and implementation classification
+
+| Behavior | Evidence class | Implementation treatment |
+|---|---|---|
+| Latch/data byte format and eight register layout | FACT — Sega Mark III software reference and SMS software documentation | Implemented |
+| Register latch remains selected after data bytes | OBSERVATION — SMS Power reverse-engineering documentation | Implemented |
+| Tone period updates immediately per byte | OBSERVATION — SMS Power page and its 2002 history note | Implemented |
+| Input divider /16 | OBSERVATION — SMS Power integrated PSG model | Implemented as explicit SMS1 model |
+| Tone period 0/1 constant logic-high | OBSERVATION — SMS Power; V1 comparator agrees | Implemented |
+| Fixed noise counter reloads 0x10/0x20/0x40 | OBSERVATION — SMS Power counter model | Implemented as `SmsPowerCounterObservation` |
+| LFSR width 16, seed 0x8000, taps 0x0009, right shift, post-shift bit 0 | OBSERVATION — SMS Power; published algorithm-derived vectors | Implemented and tested against derived vectors |
+| Tone counter reload behavior on period writes | UNKNOWN | Explicit `ToneCounterWritePolicy` required in snapshot |
+| Noise divider phase on noise-register write | UNKNOWN | Explicit `NoiseDividerWritePolicy` required in snapshot |
+| Tone-2-derived noise phase | UNKNOWN | Default policy `BlockUnresolved`; optional independent-counter observation is non-default and makes no phase-lock claim |
+| Noise rate labels versus Mark III manual Clock/2,/4,/8 naming | UNKNOWN discrepancy | Crate explicitly selects the SMS Power counter model; no claim that the manual's clock node is reconciled |
+| Absolute power-on/reset state | UNKNOWN | No implicit constructor defaults; caller supplies every register and phase |
+
+The LFSR tests use the model-derived vectors in `PSG_SMS1_REFERENCE_VECTORS.md`. They prove implementation consistency with that published transition convention, not independent hardware equivalence.
+
+## 3. State and construction
+
+`SmsPsgSnapshotV1` contains:
+
+- Tone periods, attenuation and noise-control registers.
+- Latched register index.
+- Input-divider remainder (0–15).
+- Three tone counters and output flip-flops.
+- Noise counter and its output flip-flop.
+- Full 16-bit LFSR state.
+- Noise clock model and all unresolved-behavior policies.
+
+There is deliberately no `Default` implementation. The SMS integrated PSG is reported to have particular register defaults, but initial divider/counter/output phases are not fully established. A caller must supply a complete state and select the model policies explicitly.
+
+`SmsPsg::new(snapshot)` validates every field before constructing the device. `snapshot()` returns a complete copy. `restore(snapshot)` validates before mutation, so invalid restore is atomic. This is a device-local state object, not yet a versioned whole-machine save state or persistent file format.
+
+## 4. Register write semantics
+
+The register index is encoded by bits 6–4 of a latch byte:
+
+`index = (byte >> 4) & 0x07`
+
+- Even indices 0/2/4 select Tone 0/1/2.
+- Odd indices 1/3/5/7 select Volume 0/1/2/3.
+- Index 6 selects Noise.
+
+A latch byte immediately writes the low four bits of the selected register. For tone registers, a data byte writes the high six bits. For volume/noise registers, a data byte updates the low relevant bits. The selected register remains latched.
+
+Tone-period register changes do not silently choose a counter policy. `ToneCounterWritePolicy` is part of the explicit snapshot:
+
+- `PreserveCurrentCounter`: update the period register and let the active countdown continue.
+- `ReloadOnEveryTonePeriodByte`: reload the active countdown after every tone-period byte.
+
+Likewise, `NoiseDividerWritePolicy` explicitly chooses whether a noise-control write preserves the current noise-divider counter/output phase or reloads the divider and clears its output phase. Both reset the LFSR to 0x8000, as described by the SMS Power model. Neither divider-phase policy is promoted to a universal SMS1 hardware fact.
+
+## 5. Time advancement
+
+`advance_input_clocks(u128)` converts input-clock cycles to internal PSG ticks using the exact /16 divider and retains the remainder in the snapshot.
+
+No floating point, host time, sample rate, callback, lock or heap allocation is used. The method reports input clocks consumed, internal ticks processed and the remaining divider phase.
+
+Chunk invariance is tested: advancing the same total input-clock cycles in different chunk sizes produces identical complete snapshots.
+
+The PSG does not schedule events or advance CHRONOS. The future SMS machine/CHRONOS owner must supply elapsed cycles from the identified profile clock domain.
+
+## 6. Noise and unresolved modes
+
+Fixed-rate noise uses the SMS Power reverse-engineering counter model:
+
+| Noise control low bits | Reload in internal /16 domain | Derived steady-state LFSR shift interval |
+|---:|---:|---:|
+| 00 | 0x10 | 512 PSG input clocks |
+| 01 | 0x20 | 1024 PSG input clocks |
+| 10 | 0x40 | 2048 PSG input clocks |
+| 11 | Tone 2 period | unresolved phase relation |
+
+The first shift after an explicitly low noise-counter output occurs after one counter period; subsequent shifts occur on each rising edge, so the first half-period and steady-state interval differ.
+
+The Mark III manual labels the fixed sources Clock/2, Clock/4 and Clock/8. The named clock node is not reconciled with the counter model's derived input-clock divisors. The core therefore labels its chosen implementation model explicitly; it does not claim the manual discrepancy is resolved.
+
+Tone-2-derived noise has two explicit policies:
+
+- `BlockUnresolved`: default recommendation for the SMS profile; advancement returns `Tone2NoiseClockBlocked` before mutation.
+- `IndependentCounterObservation`: optional comparison model using an independent noise counter reloaded from Tone 2's period. It does not claim phase lock to the Tone 2 output and is not the default SMS profile.
+
+The second policy exists so traces can be compared and reviewed without baking the assumption into every caller. Do not select it for production SMS compatibility until the issue's phase/write evidence is accepted.
+
+## 7. Output boundary
+
+`channel_logic_levels()` returns four logical bits. `attenuation()` returns four 4-bit attenuation registers.
+
+There is no analog polarity, absolute voltage, DAC transfer curve, channel summation, clipping, oversampling, PCM buffer or reconstruction filter in this crate. Those are separate future layers and must not advance virtual chip time.
+
+## 8. Validation
+
+Unit tests cover:
+
+- Immediate latch/data writes and latch persistence.
+- Volume/noise data-byte updates.
+- Tone counter period-2 transition.
+- Period 0/1 constant-high observation.
+- /16 divider phase and chunk invariance.
+- Fixed noise-rate first and steady-state intervals.
+- Periodic and white LFSR derived reference vectors.
+- Atomic block of unresolved Tone-2 mode.
+- Explicit independent-counter comparison mode.
+- Both noise-divider write policies.
+- Atomic snapshot restore validation.
+
+These are software-model tests. No ROM, physical hardware, analog capture, PSG I/O timing or gameplay compatibility validation is claimed by this increment.
+
+## 9. Integration gates and next work
+
+1. Adversarially review the core API and the explicit policies against R1 v0.3.18 and the R5 dossier.
+2. Close or retain as explicit blockers the Tone-2 phase/write interactions and noise-divider reset semantics in issue #1509.
+3. Integrate the PSG as a CHRONOS-owned participant only when the SMS machine can supply the exact PSG input-clock advance; no per-instruction host callback.
+4. Connect port $7F only after the device-specific write acceptance boundary is supported by the approved temporal contract and the I/O evidence work.
+5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
+6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
+
+This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine.
