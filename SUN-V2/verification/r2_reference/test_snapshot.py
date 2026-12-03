@@ -37,6 +37,35 @@ class R2T11SnapshotTests(unittest.TestCase):
             restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
             self.assertEqual(restored.restored_state, state)
 
+    def test_completed_and_cancelled_transactions_reject_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_transactions = (
+            TransactionRecord(
+                "completed", 1, TransactionState.COMPLETED, Fraction(5),
+                next_marker="commit", committed_effects=("write",),
+            ),
+            TransactionRecord(
+                "cancelled", 1, TransactionState.CANCELLED, Fraction(5),
+                next_marker="write", pending_effects=("write",),
+            ),
+        )
+        for tx in invalid_transactions:
+            invalid_state = machine(transactions=(tx,))
+            with self.subTest(state=tx.state):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
     def test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically(self):
         active = machine(watermark=Fraction(9))
         for status in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED):
@@ -68,7 +97,10 @@ class R2T11SnapshotTests(unittest.TestCase):
             cancelled = status is TransactionState.CANCELLED
             tx = TransactionRecord(
                 "tx", 2, status, Fraction(0) if not_started else Fraction(5),
-                next_marker="commit",
+                next_marker=(
+                    None if status in (TransactionState.COMPLETED, TransactionState.CANCELLED)
+                    else "commit"
+                ),
                 wait_source="fixture" if status is TransactionState.WAITING else None,
                 sampled=() if not_started or cancelled else (("read", "0x44"),),
                 committed_effects=() if not_started or cancelled else ("w1",),
