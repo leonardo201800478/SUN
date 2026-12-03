@@ -368,13 +368,13 @@ impl SmsVdp {
         }
     }
 
-    /// Apply a line-counter/frame boundary supplied by the machine owner.
+    /// Apply an abstract scanline transition supplied by the machine owner.
     ///
     /// The counter decrements through the active display and the first line
     /// after it, then reloads from R10 during the remaining non-active lines.
-    /// The frame interrupt is raised on the following line. This is a line-level
-    /// state transition only; it does not assign an H-counter or sub-line phase.
-    pub fn on_scanline_start(
+    /// The frame interrupt is raised on the following line. This is a logical
+    /// line-level transition only; it assigns no physical H-counter or sub-line phase.
+    pub fn on_scanline_boundary(
         &mut self,
         scanline_index: u16,
         display_height: DisplayHeight,
@@ -642,20 +642,20 @@ mod tests {
         state.line_counter = 1;
         let mut vdp = SmsVdp::new(state).unwrap();
 
-        let first = vdp.on_scanline_start(0, DisplayHeight::Lines192);
+        let first = vdp.on_scanline_boundary(0, DisplayHeight::Lines192);
         assert!(!first.line_interrupt_raised);
         assert_eq!(vdp.line_counter(), 0);
 
-        let second = vdp.on_scanline_start(1, DisplayHeight::Lines192);
+        let second = vdp.on_scanline_boundary(1, DisplayHeight::Lines192);
         assert!(second.line_interrupt_raised);
         assert_eq!(vdp.line_counter(), 5);
         assert!(second.irq_line_asserted);
 
-        let post_active = vdp.on_scanline_start(192, DisplayHeight::Lines192);
+        let post_active = vdp.on_scanline_boundary(192, DisplayHeight::Lines192);
         assert!(!post_active.frame_interrupt_raised);
         assert_eq!(vdp.line_counter(), 4);
 
-        let vblank = vdp.on_scanline_start(193, DisplayHeight::Lines192);
+        let vblank = vdp.on_scanline_boundary(193, DisplayHeight::Lines192);
         assert!(vblank.frame_interrupt_raised);
         assert_eq!(vdp.line_counter(), 5);
         assert!(vblank.irq_line_asserted);
@@ -673,7 +673,7 @@ mod tests {
         assert_eq!(vdp.register(10), Some(0x11));
         assert_eq!(vdp.line_counter(), 0x44);
 
-        vdp.on_scanline_start(193, DisplayHeight::Lines192);
+        vdp.on_scanline_boundary(193, DisplayHeight::Lines192);
         assert_eq!(vdp.line_counter(), 0x11);
     }
 
