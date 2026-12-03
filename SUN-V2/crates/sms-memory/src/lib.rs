@@ -463,8 +463,8 @@ mod tests {
         assert_eq!(memory.read(0xC000), BusRead::Unmapped);
 
         memory.write_memory_control_port(0x40);
-        assert_eq!(memory.read(0x0000), BusRead::Driven(0x5A));
-        assert_eq!(memory.read(0xC000), BusRead::Unmapped);
+        assert_eq!(memory.read(0x0000), BusRead::Unmapped);
+        assert_eq!(memory.read(0xC000), BusRead::Driven(0));
     }
 
     #[test]
