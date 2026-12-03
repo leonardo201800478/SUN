@@ -13,6 +13,7 @@
 **HEAD da main após PR #1510:** `634a39559fc6620a7825f874e7c618fb608d8dd3` (SMS1 PSG digital-core contract ledger).
 **HEAD da main após PR #1511:** `4eba9aa79448d635714f7ec843ba2374a2d26abf` (closeout documental do contrato PSG SMS1).
 **HEAD da main após PR #1512:** `f43af38213499c1890b0b35806cef579a573cb45` (vetores LFSR derivados e discrepância de clock do ruído).
+**HEAD da main após PR #1513:** `dbc1c10f84e04b84984dbb676d3e263a7b78aef5` (closeout documental da atualização de evidências PSG).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -711,6 +712,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 - **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
 - **PR:** [#1512](https://github.com/leonardo201800478/SUN/pull/1512), MERGED.
+- **Closeout PR:** [#1513](https://github.com/leonardo201800478/SUN/pull/1513), MERGED; merge SHA `dbc1c10f84e04b84984dbb676d3e263a7b78aef5`; CI [#47199254267](https://github.com/leonardo201800478/SUN/actions/runs/47199254267) SUCCESS.
 - **Validated PR HEAD:** `35f6a9a9f3b09193baee96b061f93152ecb43840`.
 - **Merge SHA:** `f43af38213499c1890b0b35806cef579a573cb45`.
 - **CI:** [#47198953793](https://github.com/leonardo201800478/SUN/actions/runs/47198953793) SUCCESS. Windows x64 Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and aggregate quality/unit regression PASS. R2/R3/workflow validation SKIPPED (not applicable, not PASS).
@@ -722,3 +724,12 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
 - **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
 - **Next:** obtain raw/reproducible SMS1 captures or an independent reference trace for noise sequence/rates and Tone-2 phase before implementing any PSG runtime state machine.
+
+
+
+## SMS-PSG-002 closeout record
+
+- PR #1512 merged at `f43af38213499c1890b0b35806cef579a573cb45`; validated HEAD `35f6a9a9f3b09193baee96b061f93152ecb43840`; CI #47198953793 SUCCESS.
+- PR #1513 merged at `dbc1c10f84e04b84984dbb676d3e263a7b78aef5`; validated HEAD `1515de97557cf6d17f3c2fb9a70747eca7208776`; CI #47199254267 SUCCESS.
+- Both runs: Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and quality/unit regression PASS. R2/R3/workflow validation SKIPPED, not PASS.
+- Issue #1509 remains OPEN. No hardware capture or independent hardware golden vector has been added; Tone-2 phase, reset/divider phase, clock-node reconciliation and PSG I/O acceptance remain UNKNOWN.
