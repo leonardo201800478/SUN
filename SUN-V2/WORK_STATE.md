@@ -19,6 +19,7 @@
 **HEAD da main após PR #1516:** `b3b668fd640df217981214544935232df594d3ab` (closeout documental do núcleo digital PSG).
 **HEAD da main após PR #1517:** `acff39859deba7b3028bac2ea7c3bf543df08460` (revisão adversarial e testes adicionais do PSG).
 **HEAD da main após PR #1518:** `04a672c2e6bde67d07b37f1b82bce71d466a769c` (closeout da revisão adversarial).
+**HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -777,6 +778,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 ## SMS-PSG-005 — clock domain e escrita de período (2026-12-03)
 
 - **Base:** main após PR #1518 `04a672c2e6bde67d07b37f1b82bce71d466a769c`.
+- **PR:** [#1519](https://github.com/leonardo201800478/SUN/pull/1519), MERGED; merge SHA `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc`; validated HEAD `3fa96f98b8e412720e9a8d97e0268280cd82aefe`; CI [#47203068170](https://github.com/leonardo201800478/SUN/actions/runs/47203068170) SUCCESS.
 - **Branch:** `docs/sun-v2-psg-clock-domain-evidence`.
 - **Fonte de clock:** SMS Power [Clock Rate](https://www.smspower.org/Development/ClockRate) afirma que o clock de sistema derivado do master clock é usado por CPU, PSG e demais dispositivos. Classificação OBSERVATION: Z80 e PSG integrado compartilham o mesmo domínio de entrada; não há divisor externo Z80→PSG. O divisor /16 permanece interno ao PSG.
 - **Frequência regional:** NTSC/PAL continuam com candidatos de frequência documentados em `AUDIO_CLOCK_RESEARCH.md`; PAL-M continua UNKNOWN para a placa TecToy-alvo. A relação de domínio está esclarecida, mas o perfil absoluto ainda deve ser selecionado.
@@ -784,3 +786,16 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Teste adicional:** verifica que o período é atualizado imediatamente, o countdown ativo continua, e o novo período é usado no próximo reload. Total: 19 testes unitários.
 - **Ainda UNKNOWN:** aceitação física do write em $7F, fase absoluta do PSG divider, reset do noise divider, Tone-2 noise e clock PAL-M.
 - **Integração:** máquina/CHRONOS pode fornecer o mesmo número de Z80 T-states como PSG input-clock cycles, preservando a frequência regional e a fase racional no owner temporal. Não integrar port $7F até o commit edge estar sustentado.
+
+
+## SMS-PSG-006 — PSG write-select and latch-edge evidence (2026-12-03)
+
+- **Base:** main após PR #1519 `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc`.
+- **Branch:** `docs/sun-v2-psg-write-acceptance-evidence`.
+- **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md`; cross-reference in `SMS_IO_DECODE_EVIDENCE.md`, PSG core contract and adversarial review.
+- **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under its own convention it selects A0=0 (even $7E class).
+- **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
+- **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
+- **UNKNOWN:** exact internal PSG latch edge, write pulse width, setup/hold, and accepted mirror set. No T3, /WR edge or 32-clock delay is inferred.
+- **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
+- **Next:** keep port $7F disconnected until a trace or stronger board-specific source resolves the write-select conflict and internal latch edge.

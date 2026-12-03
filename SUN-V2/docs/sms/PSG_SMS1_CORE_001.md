@@ -152,7 +152,7 @@ The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW
 1. The device-local API review against R1 v0.3.18 and R5 is recorded in `PSG_SMS1_CORE_REVIEW_001.md`; maintain its PASS WITH LIMITATIONS boundary.
 2. Close or retain as explicit blockers the Tone-2 phase/write interactions and noise-divider reset semantics in issue #1509.
 3. Integrate the PSG as a CHRONOS-owned participant using the shared Z80/PSG system-clock domain and selected regional clock profile; preserve the machine's rational phase and do not add an external Z80-to-PSG divider. No per-instruction host callback.
-4. Connect port $7F only after the device-specific write acceptance boundary is supported by the approved temporal contract and the I/O evidence work.
+4. Connect port $7F only after the device-specific write-acceptance boundary is supported by the approved temporal contract and I/O evidence. The current discrepancy is recorded in [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md).
 5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
 6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
 
