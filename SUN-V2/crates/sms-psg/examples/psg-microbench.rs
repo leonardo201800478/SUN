@@ -2,6 +2,9 @@
 //!
 //! Measures the digital state core only. It excludes CHRONOS, machine/bus,
 //! PCM generation, DSP, mixer, CPAL, GUI and wall-clock pacing.
+//! Tone-2-derived scenarios use the explicitly non-default
+//! IndependentCounterObservation model; they are performance comparisons,
+//! not approval of that hardware-phase model.
 //!
 //! Run:
 //! cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example psg-microbench
@@ -26,16 +29,19 @@ struct Scenario {
     name: &'static str,
     noise_control: u8,
     noise_counter: u16,
+    tone2_period: u16,
+    tone2_policy: Tone2NoiseClockPolicy,
+    tone2_model: &'static str,
 }
 
 fn initial_state(scenario: Scenario) -> SmsPsgSnapshotV1 {
     SmsPsgSnapshotV1 {
-        tone_periods: [0x0123, 0x0234, 0x0345],
+        tone_periods: [0x0123, 0x0234, scenario.tone2_period],
         attenuation: [0, 4, 8, 12],
         noise_control: scenario.noise_control,
         latched_register: 0,
         input_divider_phase: 0,
-        tone_counters: [0x0123, 0x0234, 0x0345],
+        tone_counters: [0x0123, 0x0234, scenario.tone2_period],
         tone_outputs: [true, false, true],
         noise_counter: scenario.noise_counter,
         noise_counter_output: false,
@@ -43,7 +49,7 @@ fn initial_state(scenario: Scenario) -> SmsPsgSnapshotV1 {
         noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
         tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
         noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
-        tone2_noise_clock_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        tone2_noise_clock_policy: scenario.tone2_policy,
     }
 }
 
@@ -66,8 +72,19 @@ fn checksum(state: SmsPsgSnapshotV1) -> u64 {
         .tone_counters
         .iter()
         .fold(0_u64, |a, v| a.rotate_left(11) ^ u64::from(*v));
+    let outputs = state
+        .tone_outputs
+        .iter()
+        .fold(0_u64, |a, v| a.rotate_left(3) ^ (*v as u64));
+    let attenuation = state
+        .attenuation
+        .iter()
+        .fold(0_u64, |a, v| a.rotate_left(5) ^ u64::from(*v));
     tones
         ^ counters
+        ^ outputs
+        ^ attenuation
+        ^ u64::from(state.noise_control)
         ^ u64::from(state.lfsr)
         ^ u64::from(state.noise_counter)
         ^ u64::from(state.input_divider_phase)
@@ -118,8 +135,10 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     let ns_per_tick = p50 as f64 / expected_ticks as f64;
 
     println!(
-        "{},{},{},{},{},{},{},{},{:.6},{:.6},{}",
+        "{},{},{},{},{},{},{},{},{},{:.6},{:.6},{}",
         scenario.name,
+        scenario.tone2_model,
+        scenario.tone2_period,
         chunk,
         SAMPLES,
         INPUT_CLOCKS_PER_SAMPLE,
@@ -137,34 +156,58 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     );
 }
 
+fn fixed_scenario(
+    name: &'static str,
+    noise_control: u8,
+    noise_counter: u16,
+) -> Scenario {
+    Scenario {
+        name,
+        noise_control,
+        noise_counter,
+        tone2_period: 0x0345,
+        tone2_policy: Tone2NoiseClockPolicy::BlockUnresolved,
+        tone2_model: "not-used",
+    }
+}
+
+fn tone2_scenario(name: &'static str, noise_control: u8, period: u16) -> Scenario {
+    Scenario {
+        name,
+        noise_control,
+        noise_counter: period,
+        tone2_period: period,
+        tone2_policy: Tone2NoiseClockPolicy::IndependentCounterObservation,
+        tone2_model: "independent-counter-observation-non-default",
+    }
+}
+
 fn main() {
     let scenarios = [
-        Scenario {
-            name: "fixed_noise_div16",
-            noise_control: 0,
-            noise_counter: 0x10,
-        },
-        Scenario {
-            name: "fixed_noise_div32",
-            noise_control: 1,
-            noise_counter: 0x20,
-        },
-        Scenario {
-            name: "fixed_noise_div64",
-            noise_control: 2,
-            noise_counter: 0x40,
-        },
+        fixed_scenario("fixed_periodic_div16", 0, 0x10),
+        fixed_scenario("fixed_periodic_div32", 1, 0x20),
+        fixed_scenario("fixed_periodic_div64", 2, 0x40),
+        fixed_scenario("fixed_white_div16", 4, 0x10),
+        fixed_scenario("fixed_white_div32", 5, 0x20),
+        fixed_scenario("fixed_white_div64", 6, 0x40),
+        tone2_scenario("tone2_periodic_n32", 3, 0x20),
+        tone2_scenario("tone2_periodic_n64", 3, 0x40),
+        tone2_scenario("tone2_periodic_n128", 3, 0x80),
+        tone2_scenario("tone2_white_n32", 7, 0x20),
+        tone2_scenario("tone2_white_n64", 7, 0x40),
+        tone2_scenario("tone2_white_n128", 7, 0x80),
     ];
 
-    println!("# benchmark=sun-sms-psg-device-local-v1");
+    println!("# benchmark=sun-sms-psg-device-local-v2");
     println!("# scope=digital_state_core_only; no_CHRONOS_bus_PCM_DSP_mixer_CPAL_or_GUI");
     println!("# virtual_input_clock_hz={INPUT_CLOCK_HZ}");
     println!("# samples={SAMPLES}; virtual_duration_per_sample_ms=100");
+    println!("# tone2_mode_is_experimental_comparison_only; not_a_profile_approval");
     println!(
         "# p50_p95_p99 are per-sample elapsed nanoseconds; throughput is emulated_seconds_per_wall_second"
     );
     println!(
-        "scenario,chunk_input_clocks,samples,input_clocks_per_sample,internal_ticks_per_sample,p50_ns,p95_ns,p99_ns,emulated_seconds_per_wall_second,p50_ns_per_internal_tick,state_checksum"
+        "scenario,tone2_model,tone2_period,chunk_input_clocks,samples,input_clocks_per_sample,internal_ticks_per_sample,p50_ns,p95_ns,p99_ns,emulated_seconds_per_wall_second,p50_ns_per_internal_tick,state_checksum"
     );
 
     for scenario in scenarios {
