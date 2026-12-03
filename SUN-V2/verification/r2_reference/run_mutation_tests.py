@@ -242,8 +242,8 @@ def main() -> int:
         {
             "name": "B_restore_resets_sequential_token_allocator",
             "source_relative": "dispatch_cycle_reference.py",
-            "old": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch, active_tokens=tokens,",
-            "new": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch, next_token_id=1, active_tokens=tokens,",
+            "old": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch,\\n        active_tokens=tokens,",
+            "new": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch, next_token_id=1,\\n        active_tokens=tokens,",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_does_not_reset_sequential_token_allocator"
