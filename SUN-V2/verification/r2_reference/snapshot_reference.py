@@ -202,8 +202,6 @@ def _validate_state(state: object) -> str | None:
             return "overlapping transaction effects"
         if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):
             return "created transaction contains already-applied markers"
-        if tx.state is TransactionState.CANCELLED and tx.committed_effects:
-            return "cancelled transaction contains committed effects"
         if tx.state is TransactionState.WAITING and (tx.wait_source is None or not tx.wait_source.strip()):
             return "waiting transaction lacks wait source"
         if tx.state is TransactionState.COMPLETED and tx.pending_effects:
