@@ -1,9 +1,9 @@
 # SMS1 PSG — I/O write acceptance evidence 001
 
 **Date:** 2026-12-03
-**Status:** WRITE-ACCEPTANCE EDGE UNKNOWN — no production I/O connection authorized
+**Status:** SILICON EDGE UNKNOWN — emulator differential required before compatibility I/O integration
 **Profile:** SMS1 integrated PSG / 315-5124
-**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [hardware capture protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [reference differential protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Question
 
@@ -120,28 +120,31 @@ No T-state number, M-cycle phase, T3 grant, `/WR` edge or 32-clock wait is asser
 
 ## 8. SUN V2 integration rule
 
-The PSG core's `write_data(byte)` method is a device-state operation. It must be invoked only after the bus/device owner reports the write-acceptance event.
+The PSG core's `write_data(byte)` method is a device-state operation. It must be invoked only after the bus/device owner reports the selected **emulation compatibility commit event**.
 
-- Do not call `write_data` merely because an `OUT` instruction reached T3.
+- Do not call `write_data` merely because an `OUT` instruction reached T3 unless the pinned reference comparison specifically supports that boundary.
 - Do not infer a commit edge from the discrete SN76489AN datasheet.
-- Do not use the Bus Signals equation as a production decoder. The `$40-$7F` address class is the preferred OBSERVATION-backed compatibility model, but the exact device commit event remains unresolved.
-- Keep the `DeviceSpecific` bus commit plan unresolved until the SMS1 evidence is sufficient.
+- Do not use the Bus Signals equation as a production decoder. The `$40-$7F` address class is the preferred OBSERVATION-backed compatibility model.
+- The physical silicon latch edge may remain UNKNOWN. It is not a prerequisite to implement a bounded compatibility model when independent emulator traces/source and observable output agree sufficiently.
+- Select and document the compatibility commit boundary from pinned independent emulator implementations/traces. If they disagree, preserve the alternatives and keep I/O integration blocked; do not invent a compromise edge.
 - Preserve exactly-once semantics across WAIT, suspension, snapshot and restore.
 
 The Z80-IO-001 adapter and CHRONOS temporal owner remain responsible for the transaction lifecycle. The PSG must not create its own timing or host callbacks.
 
-## 9. Discriminating validation still required
+## 9. Discriminating validation still required (reference-based)
 
-1. Compare writes to `$7E`, `$7F` and representative mirrors across the full 16-bit Z80 I/O address space on SMS1 hardware or a trace with independently established provenance.
-2. Capture `/IORQ`, `/WR`, address, data and the console-side PSG write-select signal on the same time base.
-3. Determine whether the integrated PSG's register state changes at the assertion edge, deassertion edge, or a later internal clock.
-4. Repeat for latch bytes, tone data bytes, volume bytes and noise-control bytes.
-5. Verify whether writes can be accepted on consecutive Z80 I/O cycles without an externally visible wait.
-6. Identify board revision and VDP/IO chip markings; do not generalize one revision without corroboration.
-7. Preserve the exact trace, ROM/test program hash, equipment, sampling method and limitations. The prepared procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md).
+1. Run the same deterministic test ROM against at least two independently developed SMS1-capable emulators with pinned release/commit and exact SMS1 profile.
+2. Compare writes to `$7E`, `$7F` and representative mirrors across the 16-bit Z80 I/O address space; vary high byte and data class.
+3. Collect emulator bus/I/O traces and source-level write dispatch/commit points where available. Record each emulator's native clock domain and transaction boundary.
+4. Compare externally visible register/audio effects for latch bytes, tone data, volume and noise-control writes, including consecutive writes.
+5. Preserve test ROM SHA-256, emulator build/configuration, reset/BIOS path, write sequence, virtual-cycle spacing, raw traces and PCM/audio artifacts.
+6. Optionally compare pre-existing real-hardware recordings with provenance. Such recordings are not required and audio-only material cannot reveal hidden bus/latch edges.
+7. If independent implementations agree on the observable write behavior, define a compatibility event with an explicit evidence classification and tests. Keep the exact physical silicon edge UNKNOWN unless direct primary evidence exists.
+
+The procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md).
 
 ## 10. Conclusion
 
 The software-visible PSG port and the `$40-$7F` PSG write address class are documented/strongly corroborated. The Bus Signals equation conflicts with the address tables from Charles MacDonald and other SMS Power documentation; it remains a source discrepancy and is not used as the decode model. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
 
-**The SMS1 PSG write-acceptance edge remains UNKNOWN.** The address class can now be represented as a provisional SMS1 compatibility observation, but no production bus commit plan or `$7F` write integration is authorized until the acceptance event is established.
+**The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. Production `$7F` integration is pending the emulator differential needed to select a reproducible compatibility commit event; it does not require new physical hardware or equipment.
