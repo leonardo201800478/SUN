@@ -232,6 +232,8 @@ def _validate_state(state: object) -> str | None:
         return "invalid acknowledge commit coordinate"
     if irq.device_effect_presence is AckPresence.NONE and irq.device_effect_commit is not AckCommit.NOT_APPLICABLE:
         return "ack commit exists without device effect"
+    if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:
+        return "ack commit coordinate exists without device effect"
     if irq.device_effect_presence is AckPresence.PRESENT and irq.device_effect_commit is AckCommit.NOT_APPLICABLE:
         return "present device effect lacks commit state"
     if irq.device_effect_commit is AckCommit.COMMITTED and irq.device_effect_presence is not AckPresence.PRESENT:
