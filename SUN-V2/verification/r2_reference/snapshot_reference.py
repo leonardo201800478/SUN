@@ -75,6 +75,7 @@ class TransactionRecord:
     committed_effects: tuple[str, ...] = ()
     pending_effects: tuple[str, ...] = ()
     error: str | None = None
+    admitted_at_common: Fraction = Fraction(0)
 
 
 @dataclass(frozen=True)
@@ -180,7 +181,7 @@ def _validate_state(state: object) -> str | None:
         if not isinstance(tx, TransactionRecord) or type(tx.identity) is not str or not tx.identity.strip() or tx.identity in transaction_ids:
             return "invalid transaction identity"
         transaction_ids.add(tx.identity)
-        if type(tx.generation) is not int or tx.generation < 0 or not isinstance(tx.state, TransactionState) or not _exact(tx.progress_common):
+        if type(tx.generation) is not int or tx.generation < 0 or not isinstance(tx.state, TransactionState) or not _exact(tx.progress_common) or not _exact(tx.admitted_at_common):
             return "invalid transaction descriptor"
         if tx.next_marker is not None and (
             type(tx.next_marker) is not str or not tx.next_marker.strip()
@@ -204,7 +205,7 @@ def _validate_state(state: object) -> str | None:
             return "invalid transaction effect ledger"
         if set(tx.committed_effects).intersection(tx.pending_effects):
             return "overlapping transaction effects"
-        if tx.state is TransactionState.CREATED and tx.progress_common != 0:
+        if tx.state is TransactionState.CREATED and tx.progress_common != tx.admitted_at_common:
             return "created transaction has consumed temporal progress"
         if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):
             return "created transaction contains already-applied markers"
