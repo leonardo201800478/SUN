@@ -304,6 +304,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_invalid_transaction_next_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.next_marker is not None and (",
+            "new": "if False and tx.next_marker is not None and (",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_transaction_next_marker_prevents_snapshot"
+            ),
+        },
+        {
             "name": "B_restore_does_not_advance_token_generation",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "generation = snapshot.cycle.cycle_generation + 1",
