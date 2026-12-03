@@ -132,6 +132,11 @@ def _unique_strings(values: tuple[str, ...]) -> bool:
     )
 
 
+def _optional_nonblank_text(value: object) -> bool:
+    """Accept absent optional diagnostics or a nonblank immutable text value."""
+    return value is None or (type(value) is str and bool(value.strip()))
+
+
 def _validate_state(state: object) -> str | None:
     """Validate every component and partial-effect ledger before capture/restore."""
     if not isinstance(state, MachineState):
@@ -164,6 +169,8 @@ def _validate_state(state: object) -> str | None:
             return "overlapping deadline effect ledger"
         if deadline.state is DeadlineState.COMPLETED and deadline.pending_effects:
             return "completed deadline has pending effects"
+        if not _optional_nonblank_text(deadline.error):
+            return "invalid deadline error metadata"
         if deadline.state is DeadlineState.FAILED and (type(deadline.error) is not str or not deadline.error.strip()):
             return "failed deadline lacks error"
     transaction_ids = set()
@@ -179,6 +186,8 @@ def _validate_state(state: object) -> str | None:
             return "invalid transaction next marker"
         if tx.wait_source is not None and (type(tx.wait_source) is not str or not tx.wait_source.strip()):
             return "invalid wait source"
+        if not _optional_nonblank_text(tx.error):
+            return "invalid transaction error metadata"
         if type(tx.sampled) is not tuple or any(
             type(pair) is not tuple or len(pair) != 2 or type(pair[0]) is not str
             or not pair[0].strip() or type(pair[1]) is not str
