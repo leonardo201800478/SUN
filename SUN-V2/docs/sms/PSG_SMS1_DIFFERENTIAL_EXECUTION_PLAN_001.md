@@ -44,7 +44,7 @@ Upstream build/CLI references:
 - [MAME build documentation](https://docs.mamedev.org/initialsetup/compilingmame.html)
 - [MAME command-line options](https://docs.mamedev.org/commandline/commandline-all.html)
 
-ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. MAME supports WAV output with -wavwrite. Therefore the primary comparison must use instrumented digital-state traces; PCM is supplemental and must not be the only source for phase conclusions.
+ares supports command-line system selection and settings. No WAV recording option was identified in the inspected documented CLI; confirm against the pinned build before relying on that absence. MAME supports WAV output with -wavwrite. Therefore the primary comparison must use instrumented digital-state traces; PCM is supplemental and must not be the only source for phase conclusions.
 
 ## 3. Disposable source instrumentation
 
@@ -106,7 +106,7 @@ At each internal PSG counter update, record the same digital state fields as are
 
 ## 4. Diagnostic ROM strategy
 
-Create an original SUN-authored SMS diagnostic ROM source and deterministic generator. Do not copy source or binaries from third-party diagnostic ROMs with unclear redistribution rights.
+An original SUN-authored SMS diagnostic ROM source and deterministic generator are implemented in SUN-V2/verification/psg_reference/. The generated binaries remain local and are not committed. Do not copy source or binaries from third-party diagnostic ROMs with unclear redistribution rights.
 
 - The generated ROM is a local test artifact, not a production asset.
 - Keep generated .sms binaries out of Git, releases and public CI artifacts unless distribution rights and project policy are explicitly reviewed.
@@ -174,8 +174,8 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | ares source build | NOT RUN |
 | MAME source build | NOT RUN |
 | Disposable instrumentation patches | NOT RUN |
-| Diagnostic ROM source/generator | NOT RUN |
-| Generated ROM SHA-256 | NOT RUN |
+| Diagnostic ROM source/generator | PASS — original generator and 11 unit tests; emulator execution not implied |
+| Generated ROM SHA-256 | PASS — generator emits SHA-256 manifests; sample Tone-2 fixture hash 64520433bd42538c613a5ff1f04af534764b3d8c64bca33cb5d59784dc0f51cb; runtime NOT RUN |
 | Identical runtime differential | NOT RUN |
 | Internal trace comparison | NOT RUN |
 | PCM corroboration | NOT RUN |
