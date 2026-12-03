@@ -808,7 +808,7 @@ Próximos passos:
 2. Confirmar a precedência D<=W antes de participantes específicos, fase e microstep; para W ausente ou D>W, exigir o conjunto completo e conversões de `deadline_publish`.
 3. Confirmar que cancelamento e substituição usam conjuntos próprios, completos e profile-owned; C<=A(E) é LateInput; C=D só é resolvido por relação estrita comparável; substituição mantém D_new>C e transição atômica.
 4. Confirmar que evidências de fase estão vinculadas a perfil/revisão, relação, escopo e source domain declarado, e que a mesma semântica de validação/comparação é aplicada pelos caminhos relevantes.
-5. Registrar o parecer e os resultados no issue #1409 e atualizar o issue #1270 somente após decisão explícita do responsável sobre a emenda. Até lá, manter o texto v0.3.18 como referência histórica e o merge do oracle R2 como artefato histórico; na governança ativa R1 não está aprovado e R2–R5 permanecem pendentes.
+5. Registrar o parecer e os resultados no issue #1409 e atualizar o issue #1270 somente após decisão explícita do responsável sobre a emenda. Até lá, manter o texto v0.3.18 como referência histórica e o merge do oracle R2 como artefato histórico; na governança vigente em 03/12/2026, R1 v0.3.18 e R2 estão aprovados; R3 está encerrado sem candidato selecionado; R4/R5 estão encerrados, com R5 aprovado e limitações aceitas. Esta emenda v0.3.19 permanece não aprovada.
 6. Não promover a PR #1421, não fechar o issue #1409 e não iniciar implementação de produção CHRONOS/V2 sem a aceitação formal aplicável e os gates exigidos pelo projeto.
 
 ## 21. Registro administrativo histórico de R1 (não vigente como status de gate)
