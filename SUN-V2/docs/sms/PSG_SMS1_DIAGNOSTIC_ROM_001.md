@@ -11,7 +11,7 @@
 - Generator: SUN-V2/tools/psg-reference/build_sms1_psg_diag.py
 - Unit tests: SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
 - Usage: SUN-V2/tools/psg-reference/README.md
-- Generator and test source hashes are recorded with the exact PR commit and CI run; sample ROM SHA-256 values below are content hashes of generated binaries.
+- The exact generator/test source revision is pinned by the PR HEAD and CI run; sample ROM SHA-256 values below are content hashes of generated binaries.
 
 The generator uses only Python's standard library and emits original SUN-authored Z80 code. It does not copy third-party diagnostic ROM data.
 
@@ -51,17 +51,16 @@ For each fixed-noise mode, continue the instrumented reference run after the ROM
 
 Local validation on the generated source:
 
-- python -m unittest -v test_build_sms1_psg_diag.py: 15/15 PASS.
-- Emitted Z80 opcode-subset execution versus manifest: cold-start, volume-data, Tone-2 rewrite and address matrix PASS; address matrix executed all 162 OUT writes with exact port/data/PC/T-state agreement. This is a builder bytecode smoke interpreter, not a full Z80 emulator.
+- Previous generator revision: 12/12 static tests PASS, including the 162-write address-matrix opcode-subset check. The reset-first-data, Tone-2 boundary and noise-control batch additions are pending final CI on this PR HEAD. This is builder bytecode validation, not ares/MAME or hardware evidence.
 - ROM image size: 32,768 bytes.
 - Header signature and size/region byte: PASS.
 - Header checksum: PASS.
 - SHA-256/manifest consistency: PASS.
 - Reset/bootstrap/test-entry addresses: PASS.
 - Address/high-byte matrix coverage: PASS.
-- Cold-start and reset/software-init first-write ordering: PASS.
-- Tone/noise/Tone-2 scenario separation: PASS.
-- Exact 2048-gap T-state padding representability: PASS.
+- Cold-start/reset first-write, Tone-2 boundary and noise-control batch checks: PENDING final CI.
+- Tone/noise/Tone-2 scenario definitions: present; final static validation pending.
+- Exact 2048-gap T-state padding: previous Tone-2 range PASS; noise-control batch path pending final CI.
 
 These results validate the generator and ROM structure only. They do not validate ares, MAME or physical hardware.
 
@@ -72,6 +71,7 @@ All samples below are 32 KiB and were generated with the same script version. SH
 | Scenario | SHA-256 |
 |---|---|
 | cold-start | 0acb844e893b19dbb1fc0c09697fc7625d4d11cb6565891dbb71d6a5d6d485e7 |
+| reset-first-data (same ROM bytes) | 0acb844e893b19dbb1fc0c09697fc7625d4d11cb6565891dbb71d6a5d6d485e7 |
 | volume-data | 8f96f7c92119acc11af84b04baec3fffca018bac774d0faded27b844860b04b5 |
 | address-matrix | 4a2921018121c8aea099a04596983ba132141478acd6914b94517929f5bc6d5d |
 | tone-period 0 | 45ef99f4c9337b1fd3e2403b810cb12b81b8df2cdb4e642aab7efa8dc38cc1f4 |
@@ -81,7 +81,6 @@ All samples below are 32 KiB and were generated with the same script version. SH
 | noise-control E4 | 927aa58f99b4ab88cdb0bd7845e43aa719a414325b0dde8eb15d31868614cad9 |
 | tone2-steady E3 | 746c2126912cc2b5eec641337d54fb27eaa10c2a88bb21734d9ccefebd652477 |
 | tone2-steady E7 | 7bf93f4c2adf98a6f3ec00e3994c84f12d00223354e557d1b7553ee3c0241d63 |
-| tone2-boundaries | pending sample SHA; generated after this documentation update |
 | tone2-rewrite gap 18 | 0fd8abfe2b8e27c2f40a7db865d32ce7afe622900a7112a5dd6eb51cd498232f |
 
 ## 6. Remaining execution gates
@@ -89,8 +88,8 @@ All samples below are 32 KiB and were generated with the same script version. SH
 | Activity | Status |
 |---|---|
 | Generator implementation | PASS locally |
-| Static generator tests | PASS locally, 15/15 |
-| Full 2048-gap exact-padding representability | PASS locally for Tone-2 and noise-control rewrite batches |
+| Static generator tests | PENDING final CI on updated 15-test suite |
+| Full 2048-gap exact-padding representability | Previous Tone-2 range PASS; final CI pending for reset/Tone-2 boundary/noise-control additions |
 | Full 2048-ROM batch materialization | NOT RUN for both Tone-2 and noise-control rewrite batches |
 | Sample ROM generation and SHA | PASS locally |
 | ares pinned source build | NOT RUN |
