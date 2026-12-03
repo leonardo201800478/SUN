@@ -10,8 +10,8 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use sun_sms_psg::{
-    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-    Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+    ToneCounterWritePolicy,
 };
 
 const INPUT_CLOCK_HZ: u128 = 3_579_545;
@@ -96,7 +96,10 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
         let snapshot = black_box(psg.snapshot());
         final_checksum = final_checksum.rotate_left(5) ^ checksum(snapshot) ^ sample_index as u64;
         samples.push(elapsed.as_nanos());
-        debug_assert_eq!(snapshot.input_divider_phase, (INPUT_CLOCKS_PER_SAMPLE % 16) as u8);
+        debug_assert_eq!(
+            snapshot.input_divider_phase,
+            (INPUT_CLOCKS_PER_SAMPLE % 16) as u8
+        );
         debug_assert!(expected_ticks > 0);
     }
 
@@ -128,7 +131,10 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
         ns_per_tick,
         final_checksum
     );
-    println!("# mean_ns={mean}, max_ns={max}, wall_total_ns={}", total.as_nanos());
+    println!(
+        "# mean_ns={mean}, max_ns={max}, wall_total_ns={}",
+        total.as_nanos()
+    );
 }
 
 fn main() {
@@ -154,8 +160,12 @@ fn main() {
     println!("# scope=digital_state_core_only; no_CHRONOS_bus_PCM_DSP_mixer_CPAL_or_GUI");
     println!("# virtual_input_clock_hz={INPUT_CLOCK_HZ}");
     println!("# samples={SAMPLES}; virtual_duration_per_sample_ms=100");
-    println!("# p50_p95_p99 are per-sample elapsed nanoseconds; throughput is emulated_seconds_per_wall_second");
-    println!("scenario,chunk_input_clocks,samples,input_clocks_per_sample,internal_ticks_per_sample,p50_ns,p95_ns,p99_ns,emulated_seconds_per_wall_second,p50_ns_per_internal_tick,state_checksum");
+    println!(
+        "# p50_p95_p99 are per-sample elapsed nanoseconds; throughput is emulated_seconds_per_wall_second"
+    );
+    println!(
+        "scenario,chunk_input_clocks,samples,input_clocks_per_sample,internal_ticks_per_sample,p50_ns,p95_ns,p99_ns,emulated_seconds_per_wall_second,p50_ns_per_internal_tick,state_checksum"
+    );
 
     for scenario in scenarios {
         for chunk in [BULK_CHUNK, MEDIUM_CHUNK, TICK_CHUNK] {
