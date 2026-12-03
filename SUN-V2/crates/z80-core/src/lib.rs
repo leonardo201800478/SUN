@@ -1562,6 +1562,25 @@ mod tests {
         let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
         let sample = ledger
             .sample(
                 transaction_key,
@@ -1588,6 +1607,25 @@ mod tests {
         .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        ledger.record_automatic_tw(transaction_key, 0).unwrap();
+        ledger
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
         let receipt = ledger
             .commit_with(transaction_key, 0, plan.boundary, effect_id, || Ok(()))
             .unwrap();
