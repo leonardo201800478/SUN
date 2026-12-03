@@ -102,9 +102,9 @@ The Sega service manual documents the NTSC VDP reference clock and Z80 clock. Th
 |---|---:|---|---|
 | SMS1 NTSC | 3.579545 MHz | FACT for Z80 clock from service manual; PSG equality and /16 are OBSERVATION | Absolute reset phase remains UNKNOWN |
 | European PAL | 3.546893 / 3.546895 MHz candidates | OBSERVATION / source discrepancy | Do not collapse the two values |
-| Brazilian PAL-M | 3.575611 MHz candidate versus 3.579545 MHz V1 setting | UNKNOWN for the target TecToy board | Video subcarrier does not prove CPU/PSG clock |
+| Brazilian PAL-M / TecToy | 3.575611 MHz candidate (MAME: 10.726833 MHz / 3); V1 uses 3.579545 MHz | OBSERVATION candidate / UNKNOWN for target board | 3.575611 MHz is also the PAL-M burst frequency; measure IC5 pin 34 (CPU clock) and pin 30 (VDP master clock) on the target board |
 
-The exact source distinctions and derivations are maintained in [AUDIO_CLOCK_RESEARCH.md](../temporal-core/AUDIO_CLOCK_RESEARCH.md) and [CLOCK_DOMAIN_RESEARCH.md](../temporal-core/CLOCK_DOMAIN_RESEARCH.md). A V2 profile must select an explicitly evidenced input clock and preserve integer divider remainder/phase. It must not derive PSG time from host sample rate.
+The exact source distinctions and derivations are maintained in [AUDIO_CLOCK_RESEARCH.md](../temporal-core/AUDIO_CLOCK_RESEARCH.md) and [CLOCK_DOMAIN_RESEARCH.md](../temporal-core/CLOCK_DOMAIN_RESEARCH.md). The 2016 TecToy PAL-M thread reports one XTAL marking of 10.746168 MHz and a community-suggested nominal 10.726834 MHz; neither post supplies a calibrated clock measurement. Do not select the PSG input from the color-burst frequency alone. A V2 profile must select an explicitly evidenced input clock and preserve integer divider remainder/phase. It must not derive PSG time from host sample rate.
 
 ## 5. UNKNOWN — reset, phase and write acceptance
 
