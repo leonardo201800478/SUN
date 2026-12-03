@@ -156,11 +156,7 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     );
 }
 
-fn fixed_scenario(
-    name: &'static str,
-    noise_control: u8,
-    noise_counter: u16,
-) -> Scenario {
+fn fixed_scenario(name: &'static str, noise_control: u8, noise_counter: u16) -> Scenario {
     Scenario {
         name,
         noise_control,
