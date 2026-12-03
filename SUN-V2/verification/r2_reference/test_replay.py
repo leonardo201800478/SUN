@@ -174,6 +174,42 @@ class R2T12ReplayTests(unittest.TestCase):
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
 
+    def test_incremental_noncommutative_same_time_inputs_require_logical_order(self):
+        first = accept_input(initial(), event("a", 5, payload="A"))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("b", 5, payload="B"))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
+    def test_incremental_same_time_explicit_order_must_append_monotonically(self):
+        first = accept_input(initial(), event("a", 5, payload="A", order=2))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("b", 5, payload="B", order=1))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
+    def test_incremental_commutative_ties_use_canonical_identity_order(self):
+        first = accept_input(initial(), event("z", 5, commutative=True))
+        self.assertEqual(first.code, ReplayCode.OK)
+        out_of_order = accept_input(first.state, event("a", 5, commutative=True))
+        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(out_of_order.state, first.state)
+
+        canonical_first = accept_input(initial(), event("a", 5, commutative=True))
+        canonical_second = accept_input(canonical_first.state, event("z", 5, commutative=True))
+        self.assertEqual(canonical_second.code, ReplayCode.OK)
+        self.assertEqual(
+            tuple(item.event.identity for item in canonical_second.state.accepted),
+            ("a", "z"),
+        )
+
+    def test_incremental_input_cannot_precede_a_later_time_already_accepted(self):
+        first = accept_input(initial(), event("later", 6, payload="L"))
+        self.assertEqual(first.code, ReplayCode.OK)
+        second = accept_input(first.state, event("earlier", 5, payload="E"))
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.state, first.state)
+
     def test_applied_input_order_must_match_accepted_sequence(self):
         valid = replay(
             initial(),
