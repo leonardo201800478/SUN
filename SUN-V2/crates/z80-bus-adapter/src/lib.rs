@@ -536,7 +536,12 @@ mod tests {
             adapter.admit_action(different_descriptor),
             Err(AdapterError::TransactionAlreadyTerminal)
         );
-        assert!(!adapter.has_pending_transaction());
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(
+            restored.admit_action(action),
+            Err(AdapterError::TransactionAlreadyTerminal)
+        );
+        assert!(!restored.has_pending_transaction());
     }
 
     #[test]
