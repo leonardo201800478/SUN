@@ -5,9 +5,9 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 ## Included
 
 - Explicit linear cartridge mapping for unbanked images.
-- Standard Sega mapper with three 16 KiB ROM slots.
+- Standard Sega mapper with three 16 KiB ROM slots and a 1 MiB maximum supported image.
 - Fixed first 1 KiB of mapper slot 0.
-- Explicit initial mapper banks; no universal reset values are assumed.
+- Explicit initial effective bank selections and control register; no universal reset values are assumed.
 - Optional Sega mapper bank-shift behavior only when the board revision is explicitly identified as the 512 KiB-capable variant and the image is exactly 512 KiB.
 - Explicit initial mapper control and bank registers; no universal reset state is assumed.
 - 8 KiB system RAM mirrored through C000-FFFF, with initial contents supplied explicitly by the caller.
