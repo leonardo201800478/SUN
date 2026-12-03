@@ -1,7 +1,7 @@
 # Z80-INT-002A — auditoria de lacunas de deadlines, causalidade e fronteiras
 
 **Estado:** auditoria documental concluída; implementação NÃO iniciada.
-**Autoridade normativa:** conforme a governança ativa do SUN V2 (02/12/2026), R1 permanece em elaboração e não aprovado. A versão v0.3.18 abaixo é uma referência documental para comparação, não um contrato normativo aprovado. Os rótulos PASS/PARTIAL/NOT IMPLEMENTED descrevem apenas a correspondência observada entre o texto de referência e as APIs auditadas; não representam aprovação de gate nem conformidade normativa formal.
+**Autoridade normativa:** R1 v0.3.18 foi aprovado em 24/11/2026 e publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); o conteúdo aprovado está identificado pelo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. Esta auditoria é uma comparação histórica das APIs no baseline e SHAs explicitados abaixo; seus rótulos PASS/PARTIAL/NOT IMPLEMENTED descrevem somente a correspondência técnica observada naquele baseline e não promovem nem reabrem qualquer gate.
 **Baseline:** `main` em `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
 **Escopo:** comparar os requisitos propostos no texto de referência R1 com as APIs publicadas de `sun-chronos-coordinator` e `sun-z80-chronos-bridge`.
 **Não escopo:** implementar agenda, watermark, dispatcher, nova representação temporal, IRQ/NMI, I/O, VDP, PSG ou snapshot composto.
@@ -10,7 +10,7 @@
 
 | Fonte | SHA / versão | Uso nesta auditoria |
 |---|---|---|
-| `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` | v0.3.18; blob `aa37cb8239f37b9f2a8765b3090a2e40bb37f252` | Texto de referência R1 em elaboração: §§3.2–3.4, 4–6, 7, 16.1–16.8 |
+| `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` | v0.3.18; blob `aa37cb8239f37b9f2a8765b3090a2e40bb37f252` | Contrato R1 v0.3.18 aprovado; blob auditado `aa37cb8239f37b9f2a8765b3090a2e40bb37f252`: §§3.2–3.4, 4–6, 7, 16.1–16.8 |
 | `crates/chronos-coordinator/src/lib.rs` | `22c8e923e7fb5566b18a77e43ef6eb738bb80ee0` | Tipos de limite e validação de avanço |
 | `crates/z80-chronos-bridge/src/lib.rs` | `f314c542d335c1fabd5bf954d1311f520b72c0b1` | Composição atual de clock, Z80 e adapter |
 | `docs/z80/Z80_CHRONOS_INTEGRATION_CONTRACT.md` | blob `31e965408e0989e56e9cf6c3548b144df8fce2be` | Fronteiras Z80/CHRONOS, WAIT, interrupções e snapshot |
