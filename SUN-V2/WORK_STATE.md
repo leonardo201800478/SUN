@@ -957,10 +957,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 ## SMS-PSG-010 — scenario-isolated diagnostic ROM generator (2026-12-03)
 
 - **PR:** [#1540](https://github.com/leonardo201800478/SUN/pull/1540), OPEN; branch `test/sms1-psg-diagnostic-rom-001`.
-- **Deliverables:** `SUN-V2/tools/psg-reference/build_sms1_psg_diag.py`, `test_build_sms1_psg_diag.py`, `README.md`, and `SUN-V2/docs/sms/PSG_SMS1_DIAGNOSTIC_ROM_001.md`.
-- **Generator SHA-256:** `fd66565e072e53a1275b1094cae27a082c6ea3b5bde24e1be037453ef6984e8a`; **test source SHA-256:** `c26e2465384aaba0d51563305fce4cb98ee2b6893e7401553f0353f3b59f7397`.
-- **Local validation:** Python unit tests 12/12 PASS; test-only Z80 opcode-subset execution matched all 162 address-matrix OUT writes to the manifest (port/data/ROM offset/T-state); full 2048-gap exact-padding range PASS; sample ROM generation and SHA-256 PASS.
+- **Deliverables:** `SUN-V2/tools/psg-reference/build_sms1_psg_diag.py`, `test_build_sms1_psg_diag.py`, `README.md`, `SUN-V2/docs/sms/PSG_SMS1_DIAGNOSTIC_ROM_001.md`, and expanded `PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`.
+- **Source revision:** pinned by the exact PR HEAD and its Windows CI run; each generated ROM retains its own SHA-256 in the JSON manifest.
+- **Validation at initial generator revision:** Python unit tests 12/12 PASS; test-only Z80 opcode-subset execution matched all 162 address-matrix OUT writes to the manifest; Tone-2 2048-gap exact-padding range PASS. Added reset-first-data, Tone-2 period 0/1/2 under active noise, fixed-noise full-cycle capture metadata and noise-control 2048-gap batch; final expanded test suite pending CI.
 - **CI:** adds a path-filtered Windows x64 Python 3.14.4 test job. Generated .sms and per-run .json files are ignored and remain local-only.
-- **NOT RUN:** full 2048-ROM batch materialization; ares/MAME pinned builds; disposable instrumentation; emulator runtime differential; internal PSG/LFSR traces; PCM corroboration.
+- **NOT RUN:** full 2048-ROM batch materialization for either sweep; ares/MAME pinned builds; disposable instrumentation; emulator runtime differential; internal PSG/LFSR traces; PCM corroboration.
 - **Production boundary:** test tooling only; no PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
 - **Next:** validate/merge PR #1540, then build pinned ares/MAME references and execute the scenario ROMs with disposable source instrumentation. Do not infer hardware facts from source agreement alone.
