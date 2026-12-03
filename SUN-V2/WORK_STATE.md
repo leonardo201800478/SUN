@@ -942,3 +942,18 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Execution status:** plan documented; ares build NOT RUN; MAME build NOT RUN; instrumentation NOT RUN; diagnostic ROM/generator NOT RUN; ROM SHA NOT RUN; runtime differential NOT RUN; internal traces NOT RUN; PCM NOT RUN.
 - **Production boundary:** no PSG semantic change, I/O decoder, CHRONOS integration or YM2413 work is authorized. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
 - **Next:** validate PR #1535; then implement the disposable fixture generator and reference-only instrumentation, build the pinned emulators and run the same ROM/scenario matrix. If a build or trace field is unavailable, record it as BLOCKED/NOT RUN rather than substituting an unverified proxy.
+
+
+## SMS-PSG-009 — deterministic differential fixture generator (2026-12-03)
+
+- **PR:** [#1538](https://github.com/leonardo201800478/SUN/pull/1538), OPEN; branch test/sun-v2-psg-reference-fixture-generator; base SHA d450e9dbfbb58f32690f1ee5df5f064dc7f3f865; initial head 0cfb232a7d2d1587c34bc4d468e8fb8d64b285fe.
+- **Deliverables:** SUN-V2/verification/psg_reference/build_fixture.py, test_build_fixture.py and README.md; CI path filter/job; local ROM ignore rules; updated tests/roms/README.md and PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md.
+- **Scenarios:** cold-start first data byte; attenuation data bytes; I/O aliases and negative controls; high-byte decode; tone periods 0/1/2/3/$3FF; fixed periodic/white noise (one mode per cold-start ROM); noise-control rewrite sweep; Tone-2 rewrite sweep.
+- **Determinism:** generated 32 KiB ROM plus manifest with SHA-256, PSG write ordinal/data/full 16-bit port, OUT instruction T-state interval and explicit delay schedule. Generated ROM binaries/manifests are ignored and must not be committed.
+- **Tone-2 schedule:** default 32 rewrites, 64 OUT writes; generated OUT starts cover all 16 residues modulo 16 T-states and the active run spans more than 128 PSG input ticks (candidate 2*N1 for N1=$40). This validates only the fixture schedule, not emulator or hardware behavior.
+- **Fixed-noise capture:** one selected noise-control mode per ROM; instrumented reference run must capture at least 65,536 LFSR shifts or establish a complete repeated state cycle.
+- **Local validation:** Python standard-library unit tests 11/11 PASS. Sample Tone-2 ROM SHA-256: 64520433bd42538c613a5ff1f04af534764b3d8c64bca33cb5d59784dc0f51cb. Sample status GENERATED_NOT_EXECUTED.
+- **CI:** pending on the exact PR HEAD; merge blocked until the dedicated PSG fixture test job, workflow lint and aggregate quality gate pass.
+- **Runtime status:** ares/MAME builds NOT RUN; diagnostic ROM execution NOT RUN; internal traces NOT RUN; PCM NOT RUN.
+- **Production boundary:** verification tooling only. No PSG semantics, SMS I/O, CHRONOS, CPAL, mixer or YM2413 production changes. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
+- **Next:** validate and merge PR #1538; then implement temporary trace patches for the pinned ares/MAME source trees and execute the generated fixtures identically. If source instrumentation cannot expose a field without semantic modification, mark it unavailable and retain the relevant question as UNKNOWN/BLOCKED.
