@@ -240,6 +240,39 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertEqual(restored.active_state, active)
                 self.assertIsNone(restored.restored_state)
 
+    def test_acknowledge_and_vector_sample_require_accepted_int_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_states = (
+            machine(interrupts=InterruptRecord(acknowledge_active=True)),
+            machine(interrupts=InterruptRecord(accepted="NMI", acknowledge_active=True)),
+            machine(interrupts=InterruptRecord(vector_sampled="0x38")),
+            machine(interrupts=InterruptRecord(accepted="NMI", vector_sampled="0x38")),
+        )
+        for invalid_state in invalid_states:
+            with self.subTest(interrupts=invalid_state.interrupts):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+        supported_active = machine(interrupts=InterruptRecord(
+            accepted="INT", acknowledge_active=True,
+        ))
+        self.assertEqual(capture(supported_active).code, SnapshotCode.OK)
+        supported_completed = machine(interrupts=InterruptRecord(
+            accepted="INT", acknowledge_active=False, vector_sampled="0x38",
+        ))
+        self.assertEqual(capture(supported_completed).code, SnapshotCode.OK)
+
     def test_created_transaction_rejects_consumed_progress_atomically(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(transactions=(TransactionRecord(
