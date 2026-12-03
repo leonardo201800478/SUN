@@ -230,6 +230,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_restore_resets_sequential_token_allocator",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "snapshot.cycle, cycle_generation=generation, active_tokens=tokens,",
+            "new": "snapshot.cycle, cycle_generation=generation, next_token_id=1, active_tokens=tokens,",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_does_not_reset_sequential_token_allocator"
+            ),
+        },
+        {
             "name": "B_restore_does_not_advance_token_generation",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "generation = snapshot.cycle.cycle_generation + 1",
