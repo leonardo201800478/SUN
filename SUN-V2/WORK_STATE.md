@@ -702,3 +702,18 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Analog boundary:** the supplied 35 Hz/12 kHz/7.5 kHz/tanh proposal remains HYPOTHESIS/implementation choice, not a measured transfer function. No DSP or CPAL integration is introduced.
 - **Validation:** documentation-only change; no hardware, ROM, PCM or gameplay validation is claimed.
 - **Next:** close the digital PSG evidence questions and adversarially review the proposed state/API before implementing `sun-sms-psg`. Do not connect port `$7F` until the device-specific write acceptance boundary is evidenced.
+
+
+
+## SMS-PSG-002 — SMS1 PSG evidence vectors and source discrepancy (2026-12-03)
+
+- **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
+- **Branch:** `docs/sun-v2-psg-evidence-vectors`, based on main `4eba9aa79448d635714f7ec843ba2374a2d26abf`.
+- **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_REFERENCE_VECTORS.md`; updates `PSG_SMS1_001.md`.
+- **New evidence detail:** SMS Power documents immediate tone-register update per byte, including the intermediate mixed 10-bit value after latch and before data byte. It also documents data-byte updates for currently latched attenuation/noise registers.
+- **LFSR vectors:** added 16 periodic-mode and 32 white-noise state/output transitions from the published SMS Power pseudocode, using seed `0x8000`, right shift, taps `0x0009`, post-transition output bit 0. These are derived software-reference vectors, not independent hardware golden vectors or physical captures.
+- **Independent observation:** SMS Power history reports Charles MacDonald sampled SMS1 noise and found the same bit pattern as SMS2/GG/Genesis; raw capture, method and phase alignment are not published.
+- **New discrepancy:** Mark III software manual labels fixed noise sources Clock/2, Clock/4, Clock/8, while SMS Power counter model derives input-clock/512, /1024, /2048 from /16 internal clock, reload 0x10/0x20/0x40 and rising-edge LFSR shifts. The clock node naming is unresolved; no V2 rate selection is made.
+- **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
+- **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
+- **Next:** obtain raw/reproducible SMS1 captures or an independent reference trace for noise sequence/rates and Tone-2 phase before implementing any PSG runtime state machine.

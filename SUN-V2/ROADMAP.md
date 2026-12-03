@@ -412,3 +412,15 @@ The first V2 PSG increment must be a pure digital state core with fixed-size sta
 The attached audio proposal is not treated as a hardware authority. In particular, its period-0 ultrasonic-toggle interpretation conflicts with SMS Power's documented constant-high behavior for period 0/1 and the V1 comparison implementation. Its unipolar output, amplitude constants, 35 Hz/12 kHz/7.5 kHz filters and tanh clipping remain unverified hypotheses. Tone-2-derived noise phase, reset phase, PSG write acceptance edge, PAL/PAL-M clocks and board-specific analog response remain open.
 
 V1's `native/sn76489` is a comparison source only; do not copy it or introduce a path dependency. The SG-1000 discrete PSG remains a distinct profile. No production PSG core, analog stage, CPAL integration or gameplay validation is claimed by this research increment.
+
+
+
+## SMS-PSG-002 — evidence vectors and noise-clock discrepancy
+
+The follow-up evidence update is tracked by issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509). [PSG_SMS1_REFERENCE_VECTORS.md](docs/sms/PSG_SMS1_REFERENCE_VECTORS.md) records model-derived LFSR state/output vectors and the clock-source discrepancy between the Mark III manual's Clock/2, Clock/4, Clock/8 labels and the SMS Power counter model's derived input-clock/512, /1024, /2048 rates.
+
+The vectors are generated from the published SMS Power transition convention (seed 0x8000, right shift, taps 0x0009, post-transition bit-0 output). They are test fixtures for that convention, not independent hardware golden vectors. SMS Power's history reports an SMS1 noise sample by Charles MacDonald matching SMS2/GG/Genesis, but the raw capture, acquisition method and phase alignment are not supplied.
+
+SMS Power also states that tone register writes update immediately per byte, so the intermediate 10-bit value after a latch byte is observable in its documented model. This still does not identify the integrated PSG's physical write-acceptance edge.
+
+No runtime implementation is authorized by this research. Tone-2-derived noise phase, reset/divider phase, clock-node reconciliation and I/O write acceptance remain open; issue #1509 remains OPEN.

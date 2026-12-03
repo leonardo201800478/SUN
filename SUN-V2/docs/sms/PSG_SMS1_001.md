@@ -74,7 +74,19 @@ V1's SMS profile uses seed `0x8000`, a 16-bit state, and taps 0/3 for white nois
 
 **UNKNOWN:** whether a noise-control write resets only the LFSR or also changes/reset the divider phase on every supported SMS1 board revision. Preserve these as separate state questions.
 
-### 3.3 Attenuation and digital output
+### 3.3 Register write visibility and noise clock discrepancy
+
+SMS Power states that tone registers update immediately on each byte write: a latch byte changes the low four period bits while retaining the old high six bits; the following data byte changes the high six bits. The intermediate mixed 10-bit value is therefore part of the documented software model. The source history records that clarification on 6 June 2002. Data bytes also update the currently latched attenuation/noise register using the low relevant bits, and the latch remains selected.
+
+This is software-visible behavior in the reverse-engineering documentation. It does not establish the physical acceptance edge inside the integrated VDP PSG or a Z80 T-state/M-cycle phase.
+
+**Clock-source discrepancy:** the Sega Mark III Software Reference Manual describes noise sources as Clock/2, Clock/4, Clock/8, or Tone Generator #3, and calls Clock a crystal-controlled oscillator connected to the PSG. SMS Power's counter model instead describes reloads 0x10/0x20/0x40 in a /16 internal domain and an LFSR shift on each rising transition of the noise-counter output. Those counter assumptions derive input-clock/512, /1024 and /2048 shift rates. The manual's Clock/2,/4,/8 labels do not map directly to those derived rates if Clock means the external PSG input. The manual does not define the named node/divider in enough detail to reconcile them.
+
+Classification: the manual wording is FACT about the document; the SMS Power counter model is OBSERVATION; equivalence of the rate labels and physical clock nodes is UNKNOWN. Do not hard-code a V2 noise-rate table until the node convention is established.
+
+A reproducible, algorithm-derived LFSR state/output fixture is recorded in [PSG_SMS1_REFERENCE_VECTORS.md](PSG_SMS1_REFERENCE_VECTORS.md). It uses the published SMS Power transition convention and seed 0x8000; it is not a raw physical capture or independent hardware golden vector.
+
+### 3.4 Attenuation and digital output
 
 The software interface exposes four 4-bit attenuation controls. SMS Power describes nominal 2 dB steps and level 15 as silence.
 
@@ -164,6 +176,7 @@ This proposed contract does not authorize production implementation until the is
 
 ### Software-visible and reverse-engineering references
 
+- [SMS1 PSG derived reference vectors and clock discrepancy](PSG_SMS1_REFERENCE_VECTORS.md)
 - Sega, SMS Official Documentation — PSG section and port `$7F`: https://www.smspower.org/Development/SMSOfficialDocs
 - SMS Power — SN76489: https://www.smspower.org/Development/SN76489
 - Texas Instruments, SN76489AN datasheet: https://computers.baffa.tec.br/pages/datasheet/76489.pdf
