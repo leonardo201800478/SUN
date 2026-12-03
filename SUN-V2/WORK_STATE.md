@@ -793,7 +793,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Base:** main após PR #1519 `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc`.
 - **Branch:** `docs/sun-v2-psg-write-acceptance-evidence`.
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md`; cross-reference in `SMS_IO_DECODE_EVIDENCE.md`, PSG core contract and adversarial review.
-- **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under its own convention it selects A0=0 (even $7E class).
+- **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under a literal raw-Z80-bit interpretation it selects A7=1,A6=0,A0=0 ($BE VDP-data class), not $7E; an earlier draft's $7E interpretation was corrected because it omitted A7/A6.
 - **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
 - **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
 - **UNKNOWN:** exact internal PSG latch edge, write pulse width, setup/hold, and accepted mirror set. No T3, /WR edge or 32-clock delay is inferred.
