@@ -133,7 +133,7 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
     for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
         bytes.fill(bank as u8);
     }
-    let cartridge = Cartridge::new_sega(rom, [0, 1, 2]).unwrap();
+    let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
     let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0));
     let registers = Z80Registers {
         a: 3,
