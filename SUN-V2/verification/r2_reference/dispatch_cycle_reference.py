@@ -709,6 +709,15 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         recorded_states[key] = record[2]
     if recorded_states != states:
         return "dispatch lifecycle does not match replayed transition receipts"
+    if cycle.book.watermark_common != cycle.initial_book.watermark_common and any(
+        status not in (
+            DispatchEventStatus.COMPLETED,
+            DispatchEventStatus.CANCELLED,
+            DispatchEventStatus.FAILED,
+        )
+        for status in states.values()
+    ):
+        return "closed dispatch cycle contains unresolved causal obligations"
 
     tokens_by_id: dict[int, DispatchToken] = {}
     for token in cycle.active_tokens:
@@ -1379,15 +1388,14 @@ def restore_dispatch_cycle(
     snapshot: DispatchSnapshot, *, active_cycle: DispatchCycle
 ) -> DispatchEvaluation:
     """Restore an older cut while fencing tokens against the active cycle epoch."""
-    if not isinstance(snapshot, DispatchSnapshot):
-        empty = DispatchCycle(DeadlineBook(), Fraction(0), 0, 1, (), ())
-        return DispatchEvaluation(empty, DeadlineCode.INVALID_INPUT, "dispatch snapshot has an invalid type")
     if not isinstance(active_cycle, DispatchCycle):
         return DispatchEvaluation(active_cycle, DeadlineCode.INVALID_INPUT, "active dispatch cycle has an invalid type")
+    if not isinstance(snapshot, DispatchSnapshot):
+        return DispatchEvaluation(active_cycle, DeadlineCode.INVALID_INPUT, "dispatch snapshot has an invalid type")
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
         code, detail = _validation_failure(invalid)
-        return DispatchEvaluation(snapshot.cycle, code, detail)
+        return DispatchEvaluation(active_cycle, code, detail)
     active_invalid = _validate_cycle(active_cycle)
     if active_invalid is not None:
         code, detail = _validation_failure(active_invalid)
