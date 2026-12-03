@@ -211,6 +211,28 @@ def _frontier(state: ReplayState, participants: tuple[str, ...]) -> tuple[Replay
     return ReplayCode.OK, max(values)
 
 
+def _same_time_append_is_deterministic(
+    accepted: tuple[AcceptedInput, ...], event: ExternalInput,
+) -> bool:
+    """Require an incremental same-time input to append in the batch's canonical order."""
+    peers = [item.event for item in accepted if item.event.at_common == event.at_common]
+    if not peers:
+        return True
+    group = peers + [event]
+    if all(item.commutative for item in group):
+        keys = [
+            (item.logical_order if item.logical_order is not None else -1, item.identity)
+            for item in group
+        ]
+        return keys[-1] == max(keys)
+    orders = [item.logical_order for item in group]
+    return (
+        all(order is not None for order in orders)
+        and len(set(orders)) == len(orders)
+        and event.logical_order > max(order for order in orders[:-1] if order is not None)
+    )
+
+
 def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     """Admit an input using the complete A(E), then invalidate participant horizons."""
     invalid = _validate_state(state) or _validate_event(event)
@@ -224,6 +246,10 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     contract = next((item for item in state.contracts if item.input_class == event.input_class), None)
     if contract is None or event.owner not in contract.participants or set(event.participants) != set(contract.participants):
         return ReplayEvaluation(ReplayCode.BLOCKED, state, "profile participant contract is incomplete or mismatched")
+    if any(item.event.at_common > event.at_common for item in state.accepted):
+        return ReplayEvaluation(ReplayCode.INDETERMINATE, state, "incremental input precedes an already accepted event")
+    if not _same_time_append_is_deterministic(state.accepted, event):
+        return ReplayEvaluation(ReplayCode.INDETERMINATE, state, "incremental same-time input cannot append in a stable logical order")
     code, frontier = _frontier(state, contract.participants)
     if code is not ReplayCode.OK:
         return ReplayEvaluation(code, state, "complete admission frontier unavailable")
