@@ -2,7 +2,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/sun-v2-psg-benchmark-closeout`
+**Branch desta atualização:** `docs/sun-v2-psg-write-select-corroboration`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -23,6 +23,7 @@
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
 **HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
 **HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
+**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -799,12 +800,15 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Correction PR #1521:** MERGED; validated HEAD `d0a680e6fae593ea54016aeeb1eb616512fc436c`; merge SHA `d4ea09fa6a7b790f55eb82196997d474239a0975`; CI [#47204318797](https://github.com/leonardo201800478/SUN/actions/runs/47204318797) SUCCESS.
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md`; cross-reference in `SMS_IO_DECODE_EVIDENCE.md`, PSG core contract and adversarial review.
 - **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under a literal raw-Z80-bit interpretation it selects A7=1,A6=0,A0=0 ($BE VDP-data class), not $7E; an earlier draft's $7E interpretation was corrected because it omitted A7/A6.
-- **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
+- **Source discrepancy:** the published Bus Signals equation conflicts with the cross-corroborated `$40-$7F` address table. The equation is retained as a source anomaly and is not used as the decoder model.
 - **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
-- **UNKNOWN:** exact internal PSG latch edge, write pulse width, setup/hold, and accepted mirror set. No T3, /WR edge or 32-clock delay is inferred.
+- **Address class now corroborated:** Charles MacDonald's 2012 SMS Power address table maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes; the 2002 315-5216 discussion says those three address lines are decoded; 2016 I/O mapping and the SMS I/O Port Map show PSG writes across $40-$7F. Preferred compatibility model: A7=0, A6=1, A0 ignored (OBSERVATION, not Sega chip-level FACT).
+- **Source discrepancy:** Bus Signals equation still selects the opposite A7/A6 class under its stated notation; likely transcription/polarity error or undocumented signal convention. It is not used as the decoder model.
+- **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
-- **Next:** keep port $7F disconnected until a trace or stronger board-specific source resolves the write-select conflict and internal latch edge.
+- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/clock plus IC5 pin-10 audio capture.
+- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
 
 
 ---
@@ -839,7 +843,7 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 ### State after the benchmark
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
-- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the software-visible `$7F` port and reported `$40-$7F` aliases conflict with the Bus Signals PSG write-select equation under its published polarity conventions; the integrated PSG's internal latch-acceptance edge is UNKNOWN. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_001.md`. The candidate decode model is not an approved production decoder.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The internal PSG latch-acceptance edge remains UNKNOWN; no bus commit plan is authorized. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` and `PSG_SMS1_001.md`.
 - Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
