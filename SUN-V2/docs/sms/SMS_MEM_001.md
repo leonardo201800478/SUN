@@ -28,7 +28,7 @@
 - Active-low cartridge and system-RAM enable state.
 - FFFC-FFFF mapper writes, including RAM write-through.
 - Unmapped reads represented as BusRead::Unmapped.
-- Z80 bridge integration tests for opcode fetch, immediate operand reads, RAM writes and mapper-register commits.
+- Z80 bridge integration tests for opcode fetch, immediate operand reads, RAM writes and mapper-register commits. The test ratio is a synthetic exact fixture grid, not a physical SMS clock claim.
 
 ## Causal boundary
 
