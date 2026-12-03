@@ -980,8 +980,17 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-012 — trigger pinned reference build after merge (2026-12-03)
 
-- **PR:** to be opened from branch `ci/sms1-psg-reference-build-trigger-001`.
+- **PR:** [#1543](https://github.com/leonardo201800478/SUN/pull/1543), MERGED; merge SHA `9f4751d296712b14803c910d25666ddeddb83c78`; CI [#47227226472](https://github.com/leonardo201800478/SUN/actions/runs/47227226472) SUCCESS.
 - **Reason:** Keep manual dispatch available while also adding a narrowly scoped push trigger on main when only the workflow definition, reference pin manifest or build script changes. Ordinary pull requests do not trigger the expensive emulator builds.
 - **Expected action:** merging this PR changes the workflow file on main and automatically starts the pinned ares/MAME build.
 - **Current build status:** ares and MAME builds NOT RUN; ROM execution, instrumentation, internal traces and PCM NOT RUN.
+- **Production boundary:** no production code changes.
+
+
+## SMS-PSG-013 — first pinned reference build trigger (2026-12-03)
+
+- **PR:** to be opened from branch `ci/sms1-psg-reference-build-bootstrap-001`.
+- **Change:** add strict validation that the pin manifest contains 40-character commit SHAs and exactly the expected SMS1 profile (ares core ms; MAME subtarget smspsg; source src/mame/sega/sms.cpp; shortname sms1; configuration sms1_ntsc).
+- **Trigger:** this changes the build script path watched by the main-only push trigger. The first pinned reference build is expected after merge.
+- **Status:** local bash -n PASS; source builds and runtime smoke checks NOT RUN yet.
 - **Production boundary:** no production code changes.
