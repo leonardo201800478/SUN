@@ -287,7 +287,8 @@ impl MemoryControl {
 }
 
 /// Result of a memory read, retaining the distinction between driven data
-/// and an address for which this modeled hardware has no driver.
+/// and an address not represented by this implementation.
+/// Unmapped does not assert an electrical open-bus value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusRead {
     Driven(u8),
@@ -321,10 +322,18 @@ pub struct SmsMemory {
 }
 
 impl SmsMemory {
-    pub fn new(cartridge: Cartridge, memory_control: MemoryControl) -> Self {
+    /// Construct memory with explicit initial RAM contents.
+    ///
+    /// Zero-filled RAM is a fixture/initialization policy, not an inferred
+    /// physical power-on state.
+    pub fn new(
+        cartridge: Cartridge,
+        memory_control: MemoryControl,
+        initial_ram: [u8; SYSTEM_RAM_BYTES],
+    ) -> Self {
         Self {
             cartridge,
-            system_ram: [0; SYSTEM_RAM_BYTES],
+            system_ram: initial_ram,
             memory_control,
         }
     }
@@ -397,7 +406,11 @@ mod tests {
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
-        SmsMemory::new(cartridge, MemoryControl::from_port_value(0x00))
+        SmsMemory::new(
+            cartridge,
+            MemoryControl::from_port_value(0x00),
+            [0; SYSTEM_RAM_BYTES],
+        )
     }
 
     #[test]
@@ -429,6 +442,20 @@ mod tests {
         assert_eq!(memory.read(0xE123), BusRead::Driven(0xA5));
         assert_eq!(memory.read(0xFFFC), BusRead::Driven(0x00));
         assert_eq!(SYSTEM_RAM_BYTES, 0x2000);
+    }
+
+    #[test]
+    fn caller_supplied_ram_contents_are_preserved_at_construction() {
+        let mut initial_ram = [0; SYSTEM_RAM_BYTES];
+        initial_ram[0x0123] = 0xA5;
+        let memory = SmsMemory::new(
+            Cartridge::new_linear(vec![0; 0x4000]).unwrap(),
+            MemoryControl::from_port_value(0),
+            initial_ram,
+        );
+
+        assert_eq!(memory.read(0xC123), BusRead::Driven(0xA5));
+        assert_eq!(memory.read(0xE123), BusRead::Driven(0xA5));
     }
 
     #[test]
