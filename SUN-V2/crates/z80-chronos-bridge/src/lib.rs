@@ -21,7 +21,8 @@ use sun_chronos_coordinator::{
 use sun_chronos_time::{ClockDomain, ClockError, MachineTime, RationalInstant};
 use sun_z80_bus_adapter::{AdapterError, Z80BusAdapter};
 use sun_z80_core::{
-    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80TStateInput,
+    IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+    Z80TStateInput,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -448,6 +449,22 @@ impl Z80ChronosBridge {
                     return Err(BridgeError::StaleGrant);
                 }
             },
+            Z80Action::IoRead(pins) => match pins.phase {
+                IoCyclePhase::T2 => WaitBoundary::T2Falling,
+                IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => WaitBoundary::TwFalling,
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
+            },
+            Z80Action::IoWrite(pins) => match pins.phase {
+                IoCyclePhase::T2 => WaitBoundary::T2Falling,
+                IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal => WaitBoundary::TwFalling,
+                _ => {
+                    self.faulted = true;
+                    return Err(BridgeError::StaleGrant);
+                }
+            },
             Z80Action::InstructionBoundary { .. } => {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
@@ -473,6 +490,11 @@ impl Z80ChronosBridge {
                 if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
             {
                 BusBoundary::MemoryReadT3
+            }
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::IoReadT3Inference
             }
             _ => {
                 self.faulted = true;
