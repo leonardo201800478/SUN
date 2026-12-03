@@ -411,6 +411,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertNotEqual(duplicate.code, DeadlineCode.ACCEPTED)
         self.assertEqual(duplicate.cycle, child.cycle)
         finished = finish_dispatch(child.cycle, token)
+        self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(finished.cycle.active_tokens, ())
+        repeated_finish = finish_dispatch(finished.cycle, token)
+        self.assertEqual(repeated_finish.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(repeated_finish.cycle, finished.cycle)
         stale = emit_child(
             finished.cycle, token, state, owner="cpu", identity="late-child",
             generation=1, effect_id="effect:late-child:1",
