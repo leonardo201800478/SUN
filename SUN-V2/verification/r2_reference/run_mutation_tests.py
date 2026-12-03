@@ -394,6 +394,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_pre_dispatch_deadline_commits",
+            "source_relative": "snapshot_reference.py",
+            "old": "if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "new": "if False and deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_allows_created_transaction_with_applied_markers",
             "source_relative": "snapshot_reference.py",
             "old": "if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
