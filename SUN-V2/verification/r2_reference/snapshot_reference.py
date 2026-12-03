@@ -173,6 +173,10 @@ def _validate_state(state: object) -> str | None:
         transaction_ids.add(tx.identity)
         if type(tx.generation) is not int or tx.generation < 0 or not isinstance(tx.state, TransactionState) or not _exact(tx.progress_common):
             return "invalid transaction descriptor"
+        if tx.next_marker is not None and (
+            type(tx.next_marker) is not str or not tx.next_marker.strip()
+        ):
+            return "invalid transaction next marker"
         if tx.wait_source is not None and (type(tx.wait_source) is not str or not tx.wait_source.strip()):
             return "invalid wait source"
         if type(tx.sampled) is not tuple or any(
