@@ -27,6 +27,8 @@ pub enum MapperKind {
 pub enum CartridgeError {
     EmptyRom,
     LinearRomExceedsCartridgeWindow,
+    SegaRomExceedsSupportedWindow,
+    BankShiftRevisionRequires512KiBImage,
 }
 
 impl fmt::Display for CartridgeError {
@@ -195,6 +197,12 @@ impl Cartridge {
     ) -> Result<Self, CartridgeError> {
         if rom.is_empty() {
             return Err(CartridgeError::EmptyRom);
+        }
+        if rom.len() > 0x10_0000 {
+            return Err(CartridgeError::SegaRomExceedsSupportedWindow);
+        }
+        if revision == SegaMapperRevision::BankShift512K && rom.len() != 0x08_0000 {
+            return Err(CartridgeError::BankShiftRevisionRequires512KiBImage);
         }
         Ok(Self {
             rom: rom.into_boxed_slice(),
@@ -434,6 +442,28 @@ mod tests {
         memory.write_memory_control_port(0x40);
         assert_eq!(memory.read(0x0000), BusRead::Driven(0x5A));
         assert_eq!(memory.read(0xC000), BusRead::Unmapped);
+    }
+
+    #[test]
+    fn sega_mapper_rejects_roms_larger_than_the_documented_one_megabyte_window() {
+        assert_eq!(
+            Cartridge::new_sega(vec![0; 0x10_0001], [0, 1, 2], 0).err(),
+            Some(CartridgeError::SegaRomExceedsSupportedWindow)
+        );
+    }
+
+    #[test]
+    fn bank_shift_revision_requires_a_512_kibibyte_image() {
+        assert_eq!(
+            Cartridge::new_sega_with_revision(
+                vec![0; 0x40000],
+                [0, 1, 2],
+                0,
+                SegaMapperRevision::BankShift512K,
+            )
+            .err(),
+            Some(CartridgeError::BankShiftRevisionRequires512KiBImage)
+        );
     }
 
     #[test]
