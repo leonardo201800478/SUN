@@ -226,6 +226,8 @@ def _validate_state(state: object) -> str | None:
         and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())
     ):
         return "invalid interrupt sample"
+    if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":
+        return "active acknowledge/vector sample requires accepted INT"
     if not isinstance(irq.device_effect_presence, AckPresence) or not isinstance(irq.device_effect_commit, AckCommit):
         return "invalid acknowledge effect state"
     if irq.commit_at_common is not None and not _exact(irq.commit_at_common):
