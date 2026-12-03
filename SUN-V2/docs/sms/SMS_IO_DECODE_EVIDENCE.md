@@ -1,8 +1,8 @@
 # SMS-IO-001 — I/O decode evidence ledger
 
-**Date:** 2026-12-03  
-**Status:** RESEARCH IN PROGRESS — no production SMS I/O decoder or VDP write integration authorized  
-**Related issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506)  
+**Date:** 2026-12-03
+**Status:** RESEARCH IN PROGRESS — no production SMS I/O decoder or VDP write integration authorized
+**Related issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506)
 **Baseline main:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf`
 
 ## 1. Purpose and evidence rules
@@ -37,7 +37,7 @@ Sega's *Software Reference Manual for the SEGA Mark III Console*, Rev. 1, Append
 VDP programming details in printed pages 12-14:
 
 - `$BF` is the command register on write and status register on read; `$BE` is the data register for reads and writes.
-- A command is a two-byte sequence. The first byte contains the low address byte; the second supplies the upper address bits and operation code.
+- A VRAM/CRAM address command is a two-byte sequence: the first byte contains the low address byte, and the second supplies the upper address bits and operation code. The register-write form uses the first byte as register data and the second byte for the register-write command and index.
 - Reading status clears the VDP interrupt request. The manual explicitly warns that an interrupt routine reading status can disrupt a pending two-byte command sequence.
 - The manual gives minimum VDP access intervals of 16 Z80A T-states during VBLANK and 29 during active video. These are documented throughput constraints. They do **not** locate the physical acceptance edge of an individual I/O write.
 
@@ -72,7 +72,7 @@ The `sun-sms-vdp` crate currently implements the VDP subset of this model. A reg
 
 ### 3.1 Conflicting older mirror table
 
-The 2000 SMS Power thread titled *SMS I/O mirrors* contains an illustrative row that labels `$80` as VDP control and `$81` as VDP data. This is reversed relative to:
+The 2000 SMS Power thread titled *SMS I/O mirrors* contains an internally transposed illustrative row: its A0=0/even row is labelled VDP control and its A0=1/odd row VDP data, while the parenthetical canonical examples `$BD` (control) and `$BE` (data) actually agree with the correct odd/even mapping. The row labels are reversed relative to:
 
 1. Sega's manual, which explicitly identifies `$BE` as data and `$BF` as command/status.
 2. Charles MacDonald's VDP notes, which say even ports in `$80-$BF` are data and odd ports are control.
@@ -146,7 +146,8 @@ The service schematic shows the CPU's I/O/control wiring and the 315-5124 connec
 ### Reverse-engineering observations (not standalone hardware proof)
 
 - SMS Power, *315-5216 I/O Chip information needed* (2002): https://www.smspower.org/forums/1913-3155216IOChipInformationNeeded
-- SMS Power, *SMS I/O mirrors* (2000; contains the swapped $80/$81 illustrative row noted above): https://www.smspower.org/forums/1069-SMSIOMirrors
+- SMS Power, *SMS I/O mirrors* (2000; contains the transposed A0 row labels noted above, while its parenthetical $BD/$BE examples align with the later mapping): https://www.smspower.org/forums/1069-SMSIOMirrors
+- SMS Power, *Any other Z80 I/O Mirrors?* (2006; lists the even/odd mirror sets and identifies A0/A6/A7 as decoded bits): https://www.smspower.org/forums/9286-AnyOtherZ80IOMirrors
 - Charles MacDonald, *SMS/GG hardware notes*, reproduced in Gearsystem: https://github.com/drhelius/Gearsystem/blob/master/skills/gearsystem-debugging/references/smstech.md
 - Charles MacDonald, *Sega Master System VDP documentation* (unpublished reverse-engineering notes, revision 04/14): https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt
 
