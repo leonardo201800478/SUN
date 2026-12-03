@@ -992,6 +992,8 @@ impl Z80 {
                 if input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
                     || input.memory_commit.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
@@ -1017,6 +1019,8 @@ impl Z80 {
                 if input.wait_observation.is_some()
                     || input.opcode_sample.is_some()
                     || input.memory_sample.is_some()
+                    || input.io_sample.is_some()
+                    || input.io_commit.is_some()
                 {
                     return Err(Z80Error::UnexpectedInput);
                 }
