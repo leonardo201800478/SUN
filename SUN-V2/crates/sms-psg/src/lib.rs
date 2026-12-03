@@ -600,11 +600,11 @@ mod tests {
         initial.tone_periods = [0, 1, 2];
         let mut psg = SmsPsg::new(initial).unwrap();
 
-        assert_eq!(psg.channel_logic_levels()[0], true);
+        assert!(psg.channel_logic_levels()[0]);
         assert!(psg.channel_logic_levels()[1]);
         psg.advance_input_clocks(4096).unwrap();
-        assert_eq!(psg.channel_logic_levels()[0], true);
-        assert_eq!(psg.channel_logic_levels()[1], true);
+        assert!(psg.channel_logic_levels()[0]);
+        assert!(psg.channel_logic_levels()[1]);
     }
 
     #[test]
