@@ -695,8 +695,8 @@ impl PendingBusTransaction {
                 self.wait.external_wait_pending = asserted;
             } else {
                 // Every external TW must have been requested by the previous
-                // WAIT sample, including a T2 assertion carried across the
-                // mandatory automatic I/O TW.
+                // WAIT sample. For I/O, the mandatory automatic TW satisfies a
+                // T2 request; only WAIT still asserted at that TW requests another.
                 if !self.wait.external_wait_pending {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
