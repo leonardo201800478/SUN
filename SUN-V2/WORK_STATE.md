@@ -884,3 +884,28 @@ All final-state checksums were identical across chunk sizes and 12 process repet
 Validation at exact PR HEAD `5e223b8567cb347fc521b062e51e04465b2e7736`: dedicated benchmark PASS; rustfmt PASS; Clippy PASS; workspace tests PASS; Release build PASS; PowerShell tooling PASS; V1 isolation PASS; documentation patch hygiene PASS. CHRONOS R2/R3 and workflow validation SKIPPED.
 
 These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
+---
+
+## Addendum — validation strategy correction: reference emulators and existing recordings (2026-12-03)
+
+**Project constraint reaffirmed:** SUN has no physical SMS/SG-1000 console, oscilloscope, logic analyzer or other hardware test equipment available. New physical measurements/captures are NOT prerequisites and must not block progress.
+
+### Validation authority and evidence classes
+- Primary executable comparison path: deterministic, pinned runs against at least two independently developed SMS1-capable emulators, with exact emulator release/commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded.
+- Prefer ares and MAME as independent references where the relevant SMS1 behavior is implemented; Gearsystem and jgenesis may be additional comparators after their exact revisions/profile support are verified.
+- Compare software-visible I/O behavior, bus traces where exposed, register effects, deterministic state/output, and lossless PCM/audio captures. Keep native timestamp domains and document conversion before comparing.
+- Existing recordings of real hardware may be used as optional external golden references. Preserve provenance, original artifact/hash, console/profile details if known, capture format, edits/compression and temporal limits. Do not require new hardware recordings.
+- Emulator agreement is **cross-emulator OBSERVATION**, not chip-level FACT. A single emulator is never sufficient proof. Correlated forks/implementations do not count as independent references.
+- Physical internal latch edge, setup/hold and unexposed internal phases remain UNKNOWN unless an authoritative primary source or a sufficiently synchronized real-hardware digital recording directly establishes them. Do not invent them.
+
+### PSG protocol correction
+- `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` is now a reference-based differential protocol; physical console/probe capture is optional and not required.
+- `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md` now uses deterministic emulator runs, bus/I/O traces where exposed and PCM/audio output. Existing real-hardware recordings are optional corroboration only.
+- Audio/video recordings cannot prove hidden internal bus/latch events beyond their capture resolution. If candidate phase models remain indistinguishable, retain `BlockUnresolved` and document the non-discrimination.
+
+### Scope and next actions
+- Start with a pinned SMS1 NTSC profile where independent emulator coverage is strongest; do not block SMS1 progress on measuring a TecToy PAL-M board.
+- Keep PAL-M/TecToy clock as a separately scoped regional compatibility question. Compare pinned emulator clock models and any existing trustworthy recordings; otherwise leave the physical board clock UNKNOWN rather than assuming the PAL-M color burst is the CPU/PSG clock.
+- Build small deterministic PSG test ROMs/traces for write mirrors, high-byte behavior, fixed-noise rates, Tone-2-derived noise, reset/write phase and observable audio sequence. Run the identical ROM/input sequence across references.
+- Update acceptance claims only to the strongest evidence actually available: source fact, cross-emulator observation, recording observation, inference or unknown.
+- This correction changes validation methodology/documentation only; no PSG production behavior or bus commit edge is authorized by it.
