@@ -58,7 +58,7 @@ The table reports the **median of the three process-level statistics**. p50/p95/
 - In bulk mode, the isolated digital core processed approximately **2,469–2,851 seconds of virtual PSG time per wall-clock second** on this runner.
 - At 256 input clocks per call, throughput remained approximately **2,349–2,501× realtime**.
 - At 16 clocks per call, throughput fell to approximately **761–837× realtime**. The extra call overhead is measurable: around 2.9–3.4× the bulk per-tick cost in these fixtures.
-- The fixed-rate 0 scenario is the most expensive of these three noise workloads, consistent with its more frequent noise-counter transitions. This is a workload observation, not a statement about the physical PSG's power or sound level.
+- The relative cost ranking varies with chunk size; this small fixture does not support a robust claim that one fixed-noise selection is universally more expensive. These are software workload timings, not measurements of physical PSG power or sound level.
 - Matching final-state checksums across chunk sizes provide a useful chunk-invariance check for these tested states and intervals; they do not replace the complete machine-level trace/property suite.
 
 The result indicates that **the PSG digital-state core is not an obvious standalone CPU bottleneck** under coarse advancement. The next performance gate is to measure it inside the integrated SMS machine, where scheduler call frequency, bus interactions, VDP and audio-output work may change the cost distribution.
