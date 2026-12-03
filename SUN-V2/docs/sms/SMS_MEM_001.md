@@ -1,7 +1,7 @@
 # SMS-MEM-001 — Memory, cartridge and Z80 bus slice
 
-**Status:** implementation candidate; acceptance depends on Windows x64 CI at the exact commit SHA.  
-**Target:** Sega Master System / Mark III common cartridge memory map, first implementation slice.  
+**Status:** implementation candidate; acceptance depends on Windows x64 CI at the exact commit SHA.
+**Target:** Sega Master System / Mark III common cartridge memory map, first implementation slice.
 **Authority:** approved R1 v0.3.18, approved R2, R5 accepted architecture and limitations.
 
 ## Evidence classification
