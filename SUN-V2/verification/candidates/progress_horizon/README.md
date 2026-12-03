@@ -1,7 +1,7 @@
 # P_d / H_d — candidate reference model
 
-**Status:** experimental, non-normative, not approved.  
-**Origin:** historical PR #1411, HEAD `022b6ffa564dbedb5d7012bc6e9946439bc8783f`.  
+**Status:** experimental, non-normative, not approved.
+**Origin:** historical PR #1411, HEAD `022b6ffa564dbedb5d7012bc6e9946439bc8783f`.
 **Baseline:** main `42e334497dd2869df38d9acf9c37a610c0937736`.
 
 This directory isolates the Python candidate from the approved R2 oracle. It is not imported by production CHRONOS and does not modify `verification/r2_reference/`.
