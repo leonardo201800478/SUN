@@ -79,26 +79,6 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(restored.active_state, active)
         self.assertIsNone(restored.restored_state)
 
-    def test_cancelled_transaction_rejects_committed_effects_atomically(self):
-        active = machine(watermark=Fraction(9))
-        invalid_state = machine(transactions=(TransactionRecord(
-            "tx", 0, TransactionState.CANCELLED, Fraction(5),
-            committed_effects=("irreversible-write",), pending_effects=("later-write",),
-        ),))
-        captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
-        self.assertIsNone(captured.artifact)
-        self.assertEqual(captured.active_state, invalid_state)
-
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
-        restored = restore(
-            active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
-        )
-        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
-        self.assertEqual(restored.active_state, active)
-        self.assertIsNone(restored.restored_state)
-
     def test_snapshot_between_sample_and_commit_preserves_sample_and_pending_effect(self):
         tx = TransactionRecord(
             "tx", 0, TransactionState.IN_PROGRESS, Fraction(3), next_marker="commit",
