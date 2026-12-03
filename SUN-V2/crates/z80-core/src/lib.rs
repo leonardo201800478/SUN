@@ -1599,7 +1599,9 @@ mod tests {
             )
             .unwrap();
         let receipt = ledger
-            .commit_with(transaction_key, 0, plan.boundary, effect_id, || Ok::<(), ()>(()))
+            .commit_with(transaction_key, 0, plan.boundary, effect_id, || {
+                Ok::<(), ()>(())
+            })
             .unwrap();
         Z80TStateInput {
             io_commit: Some(receipt),
