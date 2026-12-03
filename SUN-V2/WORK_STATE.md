@@ -621,6 +621,6 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Sem integração temporal:** o crate não possui ClockDomain, MachineTime, scheduler ou timestamps. on_scanline_boundary recebe uma transição lógica sem H-counter/sub-line phase.
 - **UNKNOWN preservados:** status bits 4-0; H/V counter sampling; HBlank/sub-line phase; fetch arbitration; sprite evaluation; commit edge físico de I/O write do 315-5124.
 - **Dependência:** Z80 core ainda não emite I/O actions; adapter/bridge não admitem I/O transactions. R1 v0.3.18 permite sample T3 para I/O read como INFERENCE, mas exige commit device-specific para I/O write. Não ligar VDP writes à bridge até evidência ou revisão formal.
-- **Testes:** 14 testes unitários planejados/implementados no crate; execução CI Windows x64 pendente. Nenhum teste de ROM, renderer, áudio ou gameplay.
+- **Testes:** 15 testes unitários planejados/implementados no crate; execução CI Windows x64 pendente. Nenhum teste de ROM, renderer, áudio ou gameplay.
 - **Limite:** VDP-SMS1-001 é device-state core, não VDP integrado nem F2-SMS-001. PSG permanece NOT STARTED.
 - **Próxima unidade após este core:** Z80-IO-001, com ciclo I/O, TW automático, WAIT externo e amostragem T3; a escrita no VDP continua bloqueada pelo commit edge UNKNOWN.
