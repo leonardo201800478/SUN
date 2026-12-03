@@ -503,3 +503,8 @@ A nova evidência está em [PSG_SMS1_WRITE_ACCEPTANCE_001.md](docs/sms/PSG_SMS1_
 A documentação TI SN76489AN de chip discreto (CE/WE/READY, ~32 clocks) não é transferida para o PSG integrado Sega. A nota “immediate latch/no wait” do manual Game Gear é apenas comparação de outro perfil. O edge interno de aceitação, pulse width, setup/hold e espelhamento efetivo do SMS1 permanecem UNKNOWN.
 
 Sem alteração runtime ou decoder. Port $7F permanece desconectado até a discrepância ser resolvida com evidência de board/trace.
+
+
+### Correction — Bus Signals equation interpretation
+
+The literal active-low interpretation of `#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`, assuming raw Z80 address bits, selects A7=1/A6=0/A0=0, i.e. the `$BE` VDP-data class. An earlier draft called it `$7E` by considering only A0; that was incorrect. The source's A7/A6/A0 polarity remains ambiguous and the equation still conflicts with the documented PSG $7F/$40-$7F write descriptions. No production decode is inferred.
