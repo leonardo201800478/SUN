@@ -444,6 +444,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_acknowledge_without_accepted_int",
+            "source_relative": "snapshot_reference.py",
+            "old": "if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != \"INT\":",
+            "new": "if False and (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != \"INT\":",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_blank_interrupt_vector_sample",
             "source_relative": "snapshot_reference.py",
             "old": "and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
