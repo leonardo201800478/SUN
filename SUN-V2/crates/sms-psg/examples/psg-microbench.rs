@@ -135,7 +135,7 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     let ns_per_tick = p50 as f64 / expected_ticks as f64;
 
     println!(
-        "{},{},{},{},{},{},{},{},{},{:.6},{:.6},{}",
+        "{},{},{},{},{},{},{},{},{},{},{:.6},{:.6},{}",
         scenario.name,
         scenario.tone2_model,
         scenario.tone2_period,
