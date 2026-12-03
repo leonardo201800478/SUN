@@ -232,6 +232,18 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(second.code, ReplayCode.INDETERMINATE)
         self.assertEqual(second.state, first.state)
 
+    def test_forged_accepted_log_rejects_decreasing_timestamps(self):
+        forged = replace(
+            initial(),
+            accepted=(
+                AcceptedInput(1, event("later", 6, payload="L", order=1)),
+                AcceptedInput(2, event("earlier", 5, payload="E", order=2)),
+            ),
+        )
+        result = advance_to(forged, Fraction(7))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, forged)
+
     def test_applied_input_order_must_match_accepted_sequence(self):
         valid = replay(
             initial(),
@@ -246,6 +258,15 @@ class R2T12ReplayTests(unittest.TestCase):
         result = advance_to(forged, Fraction(8))
         self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
         self.assertEqual(result.state, forged)
+
+        non_prefix = replace(
+            valid,
+            applied_ids=("b",),
+            virtual_effects=(("b", "B"),),
+        )
+        non_prefix_result = accept_batch(non_prefix, ())
+        self.assertEqual(non_prefix_result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(non_prefix_result.state, non_prefix)
 
     def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
         valid = replay(
