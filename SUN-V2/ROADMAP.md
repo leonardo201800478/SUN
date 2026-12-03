@@ -442,3 +442,15 @@ Issue #1509 remains OPEN. Tone-2 phase, reset/divider phase, physical clock-node
 PR #1512 published the SMS1 PSG derived reference vectors and clock-source discrepancy ledger (merge SHA `f43af38213499c1890b0b35806cef579a573cb45`, CI #47198953793 SUCCESS). PR #1513 recorded that closeout (merge SHA `dbc1c10f84e04b84984dbb676d3e263a7b78aef5`, CI #47199254267 SUCCESS). Both CI runs passed the applicable Windows x64, PowerShell, V1-isolation, documentation and quality checks; R2/R3/workflow validation were skipped.
 
 Issue #1509 remains OPEN. The reference vectors are algorithm-derived, not hardware captures. Tone-2 noise phase, reset/divider phase, clock-node reconciliation and the PSG write-acceptance edge remain UNKNOWN. No production PSG implementation or port integration is implied.
+
+
+
+## SMS-PSG-003 — primeira fatia do núcleo digital SMS1 PSG
+
+O primeiro crate de PSG V2 está em desenvolvimento na branch `feat/sun-v2-sms1-psg-digital-core`, baseado na main após PR #1514 (`97662c75ba44fd741488cc8a737ee4c202ec64a2`). O package `sun-sms-psg` foi adicionado ao workspace e sua fronteira está descrita em [PSG_SMS1_CORE_001.md](docs/sms/PSG_SMS1_CORE_001.md).
+
+A fatia implementa o estado digital SMS1: latch/data, três tone periods, quatro attenuation registers, divisor /16 com fase inteira, counters, fixed-noise counter model SMS Power, LFSR e snapshot explícito. Não há clock independente; o chamador fornece ciclos inteiros de entrada.
+
+As incertezas são políticas explícitas no snapshot: reload/preserve de tone counter em escrita, reload/preserve do noise divider em escrita e Tone-2 noise bloqueado por padrão. O modelo Tone-2 independente é opt-in e não afirma phase-lock. A discrepância do clock de ruído e o commit edge do port $7F permanecem UNKNOWN.
+
+Esta etapa não inclui integração CHRONOS, decoder I/O, mixer, PCM, DSP, CPAL ou gameplay. Issue #1509 permanece OPEN; a próxima etapa depende de revisão adversarial e CI do crate.
