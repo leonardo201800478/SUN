@@ -37,6 +37,26 @@ class R2T11SnapshotTests(unittest.TestCase):
             restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
             self.assertEqual(restored.restored_state, state)
 
+    def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.READY, Fraction(5),
+            next_marker=None,
+        ),))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
     def test_completed_and_cancelled_transactions_reject_next_marker_atomically(self):
         active = machine(watermark=Fraction(9))
         invalid_transactions = (
