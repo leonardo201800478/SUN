@@ -1,8 +1,8 @@
 # CHRONOS R2-B — isolated candidate reference model
 
-**Status:** experimental candidate; non-normative; not approved.  
-**Baseline oracle copied from main:** `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.  
-**Candidate source:** PR #1421, with cumulative dispatch/replay/restore increments through #1446.  
+**Status:** experimental candidate; non-normative; not approved.
+**Baseline oracle copied from main:** `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.
+**Candidate source:** PR #1421, with cumulative dispatch/replay/restore increments through #1446.
 **Normative authority:** R1 v0.3.18 and R2 remain approved and untouched. R3 remains CLOSED — NO CANDIDATE SELECTED. R1 v0.3.19/R2-B is NOT APPROVED.
 
 This directory is a self-contained copy of the approved R2 reference suite, overlaid only with the R2-B candidate modules and tests. It does not modify `SUN-V2/verification/r2_reference/`. The copied snapshot files include the current mainline state (including the already merged #1474 work); the old #1444 snapshot branch is not treated as a source of authority.
