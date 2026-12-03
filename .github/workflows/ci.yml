@@ -29,6 +29,7 @@ jobs:
       ci: ${{ steps.filter.outputs.ci }}
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
       r3_benchmarks: ${{ steps.filter.outputs.r3_benchmarks }}
+      psg_tools: ${{ steps.filter.outputs.psg_tools }}
     steps:
       - name: Checkout history for push path classification
         if: github.event_name == 'push'
@@ -56,6 +57,8 @@ jobs:
               - 'SUN-V2/crates/chronos-coordinator/tests/**'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
+            psg_tools:
+              - 'SUN-V2/tools/psg-reference/**'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -131,6 +134,39 @@ jobs:
       - name: Run V2 project audit wrapper
         shell: pwsh
         run: ./scripts/project.ps1 audit
+
+  windows-psg-diagnostic-tests:
+    name: SMS1 PSG diagnostic ROM generator tests (Windows x64)
+    needs: [changes]
+    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.4"
+      - name: Run SMS1 PSG diagnostic generator tests
+        shell: pwsh
+        run: |
+          python --version
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate address-matrix ROM outside the worktree
+        shell: pwsh
+        run: |
+          python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix --out-dir "$env:RUNNER_TEMP\sun-psg-roms"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "PSG ROM generator modified the repository worktree"
+            git status --short
+            exit 1
+          }
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)
@@ -545,6 +581,7 @@ jobs:
       - changes
       - windows-rust-workspace
       - windows-tooling
+      - windows-psg-diagnostic-tests
       - legacy-isolation
       - docs-format
       - workflow-lint
@@ -559,6 +596,8 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           WINDOWS_RUST: ${{ needs.windows-rust-workspace.result }}
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
+          PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true' }}
+          PSG_WINDOWS: ${{ needs.windows-psg-diagnostic-tests.result }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
           DOCS: ${{ needs.docs-format.result }}
@@ -584,6 +623,7 @@ jobs:
               echo "SKIPPED (not applicable; not counted as PASS): $name"
             fi
           }
+          check_conditional "SMS1 PSG diagnostic ROM generator" "$PSG_EXPECTED" "$PSG_WINDOWS"
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
