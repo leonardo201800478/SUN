@@ -838,7 +838,7 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 ### State after the benchmark
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
-- Full PSG machine integration remains **IN PROGRESS / BLOCKED** by the documented SMS1 I/O write-acceptance edge and the unresolved evidence items in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_001.md`.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the software-visible `$7F` port and reported `$40-$7F` aliases conflict with the Bus Signals PSG write-select equation under its published polarity conventions; the integrated PSG's internal latch-acceptance edge is UNKNOWN. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_001.md`. The candidate decode model is not an approved production decoder.
 - Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
