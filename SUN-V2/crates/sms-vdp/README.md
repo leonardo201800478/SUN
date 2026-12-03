@@ -1,0 +1,26 @@
+# sun-sms-vdp
+
+SMS1 VDP device-state core for SUN V2.
+
+This crate has no clock, scheduler, renderer, host dependency or Z80 dependency. It models the two-port command/data state and explicit line-boundary transitions. The machine owner supplies initial state and boundary notifications; this crate never advances virtual time.
+
+## Implemented
+
+- SMS VDP port decode using Z80 A7, A6 and A0.
+- Two-byte control command state.
+- VRAM address/code state and 14-bit address wrap.
+- VRAM read-buffer prefetch and data-port sequencing.
+- VRAM and 32-byte SMS CRAM writes.
+- VDP registers 0-10.
+- Status bits 7/6/5 with an explicit driven-bit mask; lower bits remain unknown.
+- Frame/line interrupt pending flags and register-gated INT output.
+- Explicit line-counter transition input for 192/224/240-line display modes.
+
+## Explicitly not implemented
+
+- Z80 I/O M-cycles or bridge integration.
+- A physical I/O-write commit edge for the 315-5124 VDP; this remains UNKNOWN under approved R1.
+- H/V counter ports, dot timing, fetch pipeline, renderer, sprites, collision/overflow detection, or frame pacing.
+- Power-on defaults, BIOS behavior, snapshot codec, or SMS2/GG variants.
+
+All initial VRAM, CRAM, registers, address, code, buffer, status and line-counter state are caller-supplied. Zero-filled arrays are fixture policy, not hardware reset facts.
