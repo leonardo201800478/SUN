@@ -734,7 +734,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **New discrepancy:** Mark III software manual labels fixed noise sources Clock/2, Clock/4, Clock/8, while SMS Power counter model derives input-clock/512, /1024, /2048 from /16 internal clock, reload 0x10/0x20/0x40 and rising-edge LFSR shifts. The clock node naming is unresolved; no V2 rate selection is made.
 - **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
 - **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
-- **Next:** obtain raw/reproducible SMS1 captures or an independent reference trace for noise sequence/rates and Tone-2 phase before implementing any PSG runtime state machine.
+- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials against pinned, independently developed SMS1 emulators. Existing real-hardware recordings are optional corroboration only; no new physical capture is required.
 
 
 
@@ -808,8 +808,8 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
-- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` and `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/system-clock plus IC5 pin-10 audio capture. For PAL-M it also requires measured IC5 pin-30 master clock and pin-34 CPU clock; the 3.575611 MHz PAL-M burst must not be used as a proxy.
-- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
+- **Validation plan (superseded by the 2026-12-03 reference-strategy addendum below):** the two PSG protocols were initially written as physical capture procedures. They have since been rewritten as deterministic emulator-differential procedures; new hardware measurements are not required.
+- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class. Compare pinned independent emulator traces/source and observable results to select a compatibility commit event. The physical silicon latch edge may remain UNKNOWN; it is not a required physical measurement.
 
 
 ---
@@ -844,8 +844,8 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 ### State after the benchmark
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
-- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The internal PSG latch-acceptance edge remains UNKNOWN; no bus commit plan is authorized. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` and `PSG_SMS1_001.md`.
-- Tone-2-derived noise remains blocked: SMS Power supports an independent noise countdown whose reload period comes from Tone 2, but active-countdown/phase behavior across Tone-2 writes and noise-control writes remains UNKNOWN. The discriminating procedure is `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md`. Reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz, but no calibrated pin-34 measurement is available. See `AUDIO_CLOCK_RESEARCH.md`.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The physical internal PSG latch-acceptance edge remains UNKNOWN; no emulator-derived compatibility commit boundary has yet been selected. New physical measurements are not required. Complete the pinned emulator differential described in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` before choosing the V2 compatibility commit event.
+- Tone-2-derived noise remains blocked: SMS Power supports an independent noise countdown whose reload period comes from Tone 2, but active-countdown/phase behavior across Tone-2 writes and noise-control writes remains UNKNOWN. The discriminating procedure is `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md`. Reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz. These are reference-model candidates, not a request for physical measurement; PAL-M remains separately UNKNOWN while SMS1 NTSC is the initial target. See `AUDIO_CLOCK_RESEARCH.md`.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
 
@@ -883,4 +883,29 @@ All final-state checksums were identical across chunk sizes and 12 process repet
 
 Validation at exact PR HEAD `5e223b8567cb347fc521b062e51e04465b2e7736`: dedicated benchmark PASS; rustfmt PASS; Clippy PASS; workspace tests PASS; Release build PASS; PowerShell tooling PASS; V1 isolation PASS; documentation patch hygiene PASS. CHRONOS R2/R3 and workflow validation SKIPPED.
 
-These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
+These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase and divider/reset behavior. SMS1 NTSC is the initial profile; PAL-M clock uncertainty is a separate regional question and does not require new physical measurement or block the initial SMS1 work.
+---
+
+## Addendum — validation strategy correction: reference emulators and existing recordings (2026-12-03)
+
+**Project constraint reaffirmed:** SUN has no physical SMS/SG-1000 console, oscilloscope, logic analyzer or other hardware test equipment available. New physical measurements/captures are NOT prerequisites and must not block progress.
+
+### Validation authority and evidence classes
+- Primary executable comparison path: deterministic, pinned runs against at least two independently developed SMS1-capable emulators, with exact emulator release/commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded.
+- Prefer ares and MAME as independent references where the relevant SMS1 behavior is implemented; Gearsystem and jgenesis may be additional comparators after their exact revisions/profile support are verified.
+- Compare software-visible I/O behavior, bus traces where exposed, register effects, deterministic state/output, and lossless PCM/audio captures. Keep native timestamp domains and document conversion before comparing.
+- Existing recordings of real hardware may be used as optional external golden references. Preserve provenance, original artifact/hash, console/profile details if known, capture format, edits/compression and temporal limits. Do not require new hardware recordings.
+- Emulator agreement is **cross-emulator OBSERVATION**, not chip-level FACT. A single emulator is never sufficient proof. Correlated forks/implementations do not count as independent references.
+- Physical internal latch edge, setup/hold and unexposed internal phases remain UNKNOWN unless an authoritative primary source or a sufficiently synchronized real-hardware digital recording directly establishes them. Do not invent them.
+
+### PSG protocol correction
+- `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` is now a reference-based differential protocol; physical console/probe capture is optional and not required.
+- `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md` now uses deterministic emulator runs, bus/I/O traces where exposed and PCM/audio output. Existing real-hardware recordings are optional corroboration only.
+- Audio/video recordings cannot prove hidden internal bus/latch events beyond their capture resolution. If candidate phase models remain indistinguishable, retain `BlockUnresolved` and document the non-discrimination.
+
+### Scope and next actions
+- Start with a pinned SMS1 NTSC profile where independent emulator coverage is strongest; do not block SMS1 progress on measuring a TecToy PAL-M board.
+- Keep PAL-M/TecToy clock as a separately scoped regional compatibility question. Compare pinned emulator clock models and any existing trustworthy recordings; otherwise leave the physical board clock UNKNOWN rather than assuming the PAL-M color burst is the CPU/PSG clock.
+- Build small deterministic PSG test ROMs/traces for write mirrors, high-byte behavior, fixed-noise rates, Tone-2-derived noise, reset/write phase and observable audio sequence. Run the identical ROM/input sequence across references.
+- Update acceptance claims only to the strongest evidence actually available: source fact, cross-emulator observation, recording observation, inference or unknown.
+- This correction changes validation methodology/documentation only; no PSG production behavior or bus commit edge is authorized by it.

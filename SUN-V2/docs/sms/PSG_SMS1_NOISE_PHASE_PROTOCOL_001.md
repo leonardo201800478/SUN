@@ -1,6 +1,6 @@
-# SMS1 PSG — Tone-2 noise phase capture protocol 001
+# SMS1 PSG — Tone-2 noise phase differential protocol 001
 
-**Status:** TEST PLAN PREPARED — NOT RUN; requires identified SMS1 hardware and analog capture
+**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; real-hardware recording optional
 **Target:** SMS1 integrated PSG inside VDP 315-5124
 **Related:** `PSG_SMS1_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -23,16 +23,18 @@ These are candidate models, not established hardware facts. Do not select one fr
 
 Sources: [SMS Official Docs — PSG noise control](https://www.smspower.org/Development/SMSOfficialDocs), [SMS Power — SN76489 noise channel](https://www.smspower.org/Development/SN76489).
 
-## 3. Hardware and signal setup
+## 3. Reference execution setup (no physical hardware required)
 
-Reuse the board identification, probes, signal capture and IC5 pin-10 audio test point from `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md`.
+Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. Prefer ares and MAME as independent references; add Gearsystem or jgenesis only after confirming the exact SMS1 profile and build revision.
 
-- Use the canonical PSG write address `$7F` only after the board's `$40-$7F` write-select behavior is verified.
-- Capture `/IORQ`, `/WR`, `A0-A7`, `D0-D7`, system clock and IC5 pin-10 audio on a common time base.
-- Record IC5 pin 30 and pin 34 frequencies and the board crystal marking, especially on TecToy PAL-M.
-- Disable interrupts and other audio sources. Mute Tone 2's audible channel output while leaving its period register active.
-- Use only the PSG noise channel for the measured output. Do not enable YM2413 or external audio peripherals.
+- Select the same SMS1 region/video profile in every emulator; do not mix Mark III, Game Gear, PAL and NTSC results.
+- Record BIOS presence, reset path, emulator options, test ROM SHA-256 and exact virtual-cycle spacing between writes.
+- Disable unrelated expansion audio and keep the PSG test channel configuration identical.
+- Capture emulator digital PCM if available. Otherwise use a lossless host audio capture and document sample rate, channels, output backend, resampler and host-latency limitations.
+- Capture emulator bus/I/O traces where available. Keep each emulator's native timestamps and clock units; normalize only after documenting the clock conversion.
+- Repeat from a deterministic reset point. Use the same write sequence and delay sweep for every reference.
 
+A pre-existing real SMS1 recording may be used as an optional external golden reference. It is not necessary to obtain new hardware or equipment. Preserve source provenance, original artifact hash, recording/editing details and uncertainty. A compressed gameplay video may support only coarse audible-sequence comparison, not exact divider phase or bus-cycle timing.
 ## 4. Register sequence
 
 Use Tone 2 period values greater than one for the primary phase experiment, for example `N1 = 0x40` and `N2 = 0x20`.
@@ -50,44 +52,41 @@ First establish a baseline by programming Tone 2, muting its tone output, writin
 
 ### Case A — steady-state baseline
 
-Hold Tone 2 at `N1` and capture the noise output for multiple complete LFSR sequences in periodic mode, then repeat in white-noise mode. This establishes the observed steady-state shift cadence and output pattern for the tested board. It does not resolve phase coupling by itself.
+Hold Tone 2 at `N1` and capture the digital PCM/output sequence for multiple complete LFSR sequences in periodic mode, then repeat in white-noise mode. Compare transition cadence, sequence periodicity and repeatability across independent emulators. This establishes cross-emulator observations, not silicon truth.
 
 ### Case B — Tone-2 period rewrite while noise is active
 
-1. Start the Tone-2-clocked noise mode with `N1`.
-2. After a controlled delay, write `N2` to Tone 2 without rewriting the noise-control register.
-3. Sweep the delay across the full candidate noise-counter period and across the `/16` input-divider phase; repeat each offset from reset.
-4. Capture the next observable LFSR output transitions and subsequent sequence.
-5. Compare against the three candidate models in section 1.
+1. Start Tone-2-clocked noise mode with `N1`.
+2. After a controlled virtual-cycle delay, write `N2` to Tone 2 without rewriting the noise-control register.
+3. Sweep the delay across the full candidate noise-counter period and the candidate `/16` divider phase. Repeat every offset from deterministic reset.
+4. Capture bus/I/O trace and PCM from each emulator.
+5. Compare the next observable LFSR output transitions and subsequent sequence against all three candidate models from section 1.
 
-The critical observation is whether the active noise countdown continues to its previous expiry, is restarted by the Tone-2 period write, or follows the Tone-2 output phase. Use the entire output sequence, not only the first analog transition, because the LFSR state can delay a visible output-bit change after a shift.
+The critical observation is whether the active countdown continues to its previous expiry, restarts on the Tone-2 period write, or follows Tone-2 output phase. Use the complete output sequence, not only the first analog transition, because the LFSR state can delay a visible output-bit change after a shift.
 
 ### Case C — noise-control rewrite while Tone-2 mode is active
 
-Repeat the same noise-control value during an active sequence at several controlled offsets. Determine separately:
-
-- whether the LFSR restarts (expected by the SMS Power observation);
-- whether the noise divider countdown restarts or preserves phase;
-- whether the first post-write output sequence is repeatable.
+Repeat the same noise-control value during an active sequence at several controlled virtual-cycle offsets. Compare separately whether the LFSR restarts, whether the divider countdown restarts or preserves phase, and whether the first post-write sequence is repeatable across independent implementations.
 
 ### Case D — boundary periods
 
-After the primary `N > 1` experiment, test Tone-2 periods `0`, `1` and `2` separately. Record actual output behavior; do not extrapolate the ordinary-period model to these boundary values.
-
+After the primary `N > 1` experiment, test Tone-2 periods `0`, `1` and `2` separately. Record each emulator's output; do not extrapolate the ordinary-period model to these boundary values.
 ## 6. Analysis and acceptance
 
-Preserve raw waveforms and the exact register-write trace. Align every candidate model to the captured bus writes and system clock, and compare the predicted sequence of LFSR shifts and output-bit changes.
+Preserve each emulator's raw PCM and exact register-write/bus trace. Align outputs to the first controlled PSG write or another explicit synchronization marker. Compare predicted LFSR-shift/output-bit sequences against each independent implementation; do not align by host wall-clock start.
 
-A model is accepted for the tested board only if one candidate explains all phase-sweep offsets, repeated runs, Tone-2 rewrites and noise-control rewrites without per-case phase patches.
+A candidate model may be selected for the **compatibility profile** only when it explains all discriminating offsets, repeated runs, Tone-2 rewrites and noise-control rewrites across independent references without per-case phase patches. Record the emulator revisions and any implementation lineage/dependencies so correlated implementations are not mistaken for independent evidence.
 
-Audio output is downstream of the LFSR and analog path. It can identify repeatable phase patterns, but it does not expose the internal LFSR state directly. If the capture cannot distinguish two candidate models, report them as non-discriminated and keep the V2 policy blocked.
+Agreement across emulators is cross-emulator OBSERVATION, not direct proof of silicon behavior. A pre-existing real-hardware recording can strengthen external-output corroboration only within its temporal/audio resolution. If references disagree or cannot discriminate two models, keep the models separate and retain `BlockUnresolved` as the default.
 
+Audio output is downstream of the LFSR and analog path. It does not expose internal LFSR state directly; a compressed recording cannot establish exact internal divider or bus phase.
 ## 7. Current status
 
-- Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; hardware capture pending**.
+- Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; cross-emulator differential pending**.
 - Independent noise counter versus direct Tone-2 output phase: **NOT DISCRIMINATED**.
 - Tone-2 period write effect on active noise countdown: **UNKNOWN / NOT RUN**.
 - Noise-control write effect on divider phase: **UNKNOWN / NOT RUN**.
 - Period 0/1 behavior under Tone-2 noise mode: **UNKNOWN / NOT RUN**.
+- Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
 - V2 default remains `Tone2NoiseClockPolicy::BlockUnresolved`; `IndependentCounterObservation` remains a non-default comparison model.
 - No production behavior is changed by this protocol.

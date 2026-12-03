@@ -1,6 +1,6 @@
-# SMS1 PSG — hardware write-select and acceptance capture protocol 001
+# SMS1 PSG — write-select and acceptance differential protocol 001
 
-**Status:** TEST PLAN PREPARED — NOT RUN; requires identified SMS1 hardware and signal capture
+**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; no physical hardware required
 **Target:** SMS1 board using VDP 315-5124 and I/O gate array 315-5216/315-5204
 **Related:** `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `SMS_IO_DECODE_EVIDENCE.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -27,19 +27,24 @@ Sources:
 - MAME `sms.cpp`: PAL-M model uses 10.726833 MHz master and CPU/PSG `MASTER_CLOCK_PALM/3`. Comparison model, not physical proof. https://github.com/mamedev/mame/blob/master/src/mame/sega/sms.cpp
 - Neto Games: 3.575611 MHz is discussed as PAL-M color burst in the MC1377P video-encoder path. That frequency alone does not establish CPU/PSG clock. https://www.neto-games.com.br/hardware/sms_tt_cxa1645.php
 
-## 3. Required hardware and capture
+## 3. Required reference environment (no physical hardware required)
 
-- SMS1 board with visible/recordable PCB revision and IC markings.
-- VDP marking confirmed as 315-5124; I/O gate-array marking recorded as 315-5216 or 315-5204.
-- Test cartridge or equivalent ROM execution path.
-- Logic analyzer or oscilloscope with probes appropriate for the board's logic voltage and sufficient input impedance.
-- Capture Z80 signals available at the cartridge interface: `/IORQ`, `/WR`, `A0-A7`, `D0-D7`, and system clock. Record which signals are not accessible.
-- Capture IC5 pin 10 audio output on a separate analog channel.
-- Measure IC5 pin 30 (VDP master clock) and IC5 pin 34 (CPU clock output, connected to Z80 clock input) with a frequency counter or calibrated scope. Record the crystal marking and measured frequencies. This is mandatory for a TecToy PAL-M target.
-- Do not probe adjacent IC pins with a grounded or low-impedance probe. Confirm ground reference and probe voltage rating before attaching equipment.
+The primary validation path is software-based and uses independent emulator implementations. Do not block this work waiting for a physical console, oscilloscope, logic analyzer or capture probes.
 
-The internal PSG write-select signal may not be exposed at an accessible test point. If it cannot be observed directly, analog-output correlation can bound the externally visible response but **cannot by itself prove the exact internal latch edge**.
+For every reference run, record:
 
+- emulator name, exact release/commit and build options;
+- SMS1 hardware profile, region, video standard and clock configuration;
+- BIOS presence/version and startup path;
+- test ROM source revision and SHA-256;
+- exact register/I/O write sequence, cycle spacing and input trace;
+- emulator-side bus/I/O trace where exposed;
+- raw digital audio/PCM output where exposed, otherwise a lossless host capture with sample rate and channel format;
+- frame/virtual-time origin, save-state or reset procedure, and repeated-run result.
+
+Prefer at least two independently developed, sufficiently accurate emulators (for example ares and MAME; other references such as Gearsystem or jgenesis may be added after version and SMS1 profile are pinned). Do not count multiple builds or forks of the same implementation as independent corroboration.
+
+A recording of real SMS1 hardware, if already available from a trustworthy source, may be added as an external golden reference. Preserve its original file and document provenance, console model/revision if known, region, recording chain, sample rate/frame rate, edits/compression and uncertainty. Obtaining such a recording is optional, not a prerequisite.
 ## 4. Diagnostic signal pattern
 
 Use only PSG channel 1 for the observable amplitude marker:
@@ -77,53 +82,45 @@ For each PSG candidate address, send the complete setup and toggle sequence thro
 
 Record any board-specific exception rather than forcing it into the common model.
 
-## 6. Timing capture
+## 6. Differential timing and output analysis
 
-For every write burst, capture:
+For each emulator:
 
-- `/IORQ` assertion/deassertion;
-- `/WR` assertion/deassertion;
-- `A7`, `A6`, `A0`;
-- data bus `D7-D0`;
-- system clock;
-- IC5 pin 10 audio output.
+1. Execute the same test ROM and exact write/input sequence from a deterministic reset point.
+2. Collect its bus/I/O trace if available. Normalize timestamps to that emulator's documented virtual clock; do not assume equal trace units between emulators.
+3. Capture the PSG output as lossless PCM where available. If only a rendered recording is available, document the output device, sample rate, resampling and possible host latency.
+4. Align traces by the first controlled PSG write or another explicit synchronization marker, not by host wall-clock start.
+5. Compare address selection, observable register effects, write ordering, output onset and subsequent audio sequence.
+6. Repeat with address mirrors and high-byte variants. Preserve every raw trace and generated comparison artifact.
 
-Use a common time base. Preserve raw waveform files and annotate the exact byte/address sequence.
+An emulator's internal write-commit point is evidence of that emulator's implementation, not proof of the physical 315-5124 latch edge. If independent implementations disagree, keep the behavior unresolved and investigate their source/revision history. If they agree, classify the result as cross-emulator OBSERVATION; do not silently promote it to chip-level FACT.
 
-For back-to-back writes, determine:
-- whether every byte produces the expected attenuation transition;
-- whether any write is lost or merged;
-- whether the first observable audio change is consistently aligned to a bus edge or a later system-clock phase;
-- whether the apparent latency differs by address alias.
-
-The output pin is downstream of the PSG's internal output path. Its transition time includes internal synthesis/DAC behavior and possibly board/output loading. Do not label the observed audio transition as the latch edge without a direct internal write-select/latch measurement or stronger chip-level evidence.
-
+A pre-existing real-hardware audio/video recording may corroborate externally observable output timing and sequence only to the resolution allowed by its capture quality. Audio correlation cannot expose the internal latch edge, setup/hold or exact bus pulse unless the recording also contains synchronized digital bus signals.
 ## 7. Required metadata and acceptance
 
-A result is admissible only when accompanied by:
+A reference result is admissible only when accompanied by:
 
-- console model and PCB revision;
-- VDP and I/O chip markings;
-- region/video profile, crystal marking, measured IC5 pin-30 master clock and pin-34 CPU clock;
+- emulator name, version/commit and build configuration;
+- SMS1 profile, region/video mode, clock selection and BIOS state;
 - test ROM source revision and SHA-256;
-- exact address/data sequence and inter-write delay;
-- capture equipment, sample rate, probe type and channel mapping;
-- raw capture artifact;
-- repeated runs and observed exceptions;
-- limitations, including any internal signal that could not be probed.
+- exact address/data sequence and virtual-cycle spacing;
+- raw bus/I/O trace and raw PCM/audio artifact, where available;
+- timestamp origin, sample format/rate and any resampling;
+- repeated runs, observed exceptions and known emulator limitations;
+- for an optional real-hardware recording: source URL/owner, original artifact hash, console/revision if known, region, capture chain and edits/compression.
 
 ### Acceptance levels
 
-- **Address-class corroboration:** repeatable PSG response for `$40-$7F`, no response for the negative controls, and documented high-byte behavior. This can validate the compatibility address model for the tested board.
-- **Write-throughput observation:** back-to-back sequence shows whether consecutive writes are externally accepted without a visible lost-write condition.
-- **Internal acceptance-edge closure:** requires a directly observed internal write-select/latch event or a primary chip-level source that defines the edge and setup/hold. Audio-output correlation alone is insufficient.
-
+- **Address-class corroboration:** independent emulators show repeatable PSG response for `$40-$7F`, no response for the documented negative controls, and consistent high-byte behavior. Classify as cross-emulator OBSERVATION; preserve implementation differences.
+- **Observable write-response ordering:** the same sequence produces consistent externally visible register/audio effects and ordering across references.
+- **Implementation commit-point comparison:** compare emulator source/trace commit points and document each implementation. This does not close the physical chip latch edge.
+- **Internal silicon acceptance-edge closure:** remains UNKNOWN unless an authoritative primary chip-level source or a synchronized real-hardware digital bus/internal-signal recording actually defines it. It is not required to proceed with a compatibility model if the observable contract is sufficiently constrained, but no physical edge may be invented.
 ## 8. Current status
 
-- Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; physical board capture pending**.
-- PAL-M PSG clock: **UNKNOWN**. MAME's 10.726833 MHz / 3 model and community XTAL values are candidates; IC5 pin-34 measurement is pending.
-- High-byte ignored: **OBSERVATION — reported in reverse-engineering notes; board-specific capture pending**.
-- Internal PSG latch acceptance edge: **UNKNOWN / BLOCKED**.
-- Pulse width and setup/hold: **UNKNOWN / BLOCKED**.
-- Consecutive write acceptance: **UNKNOWN / NOT RUN**.
-- No production Z80 bus commit plan is selected by this test plan.
+- Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; independent emulator differential pending**.
+- PAL-M PSG clock: **UNKNOWN**. MAME's 10.726833 MHz / 3 model and community XTAL values are candidate references; compare pinned emulator profiles and existing recordings if available. No physical measurement is required by this project.
+- High-byte ignored: **OBSERVATION — reported in reverse-engineering notes; cross-emulator differential pending**.
+- Observable write-response ordering: **NOT RUN** in the new controlled differential harness.
+- Emulator implementation commit points: **NOT COMPARED**.
+- Physical internal PSG latch acceptance edge: **UNKNOWN**; cannot be inferred from software-visible behavior alone.
+- No production Z80 bus commit plan is selected by this protocol. The next implementation decision must be based on a bounded observable compatibility contract, not an invented silicon edge.

@@ -216,4 +216,4 @@ However, Charles MacDonald's 2012 SMS Power response explicitly maps both `A7:A6
 
 The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
 
-The exact SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). No production bus commit plan or `$7F` integration is authorized until the acceptance event is established.
+The exact physical SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). This physical detail is not a project prerequisite: before `$7F` integration, select a bounded compatibility commit event by comparing pinned independent emulator source/traces and observable behavior. If those references do not discriminate the event, keep integration blocked; do not invent a physical edge. New hardware measurements are not required.

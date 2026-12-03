@@ -1,14 +1,14 @@
 # SMS1 PSG — digital-core contract and evidence ledger
 
 **Date:** 2026-12-03
-**Status:** CONTRACT DEFINITION — no V2 PSG implementation or I/O integration in this increment
+**Status:** EVIDENCE LEDGER — device-local digital PSG core implemented; machine/I/O integration remains blocked
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
 
-Define the boundary for a future V2 digital PSG core without importing the V1 implementation or treating a proposed analog model as measured hardware.
+Maintain the evidence boundary and compatibility contract for the V2 digital PSG core without importing the V1 implementation or treating a proposed analog model as measured hardware.
 
 Classifications:
 
@@ -73,7 +73,7 @@ V1's SMS profile uses seed `0x8000`, a 16-bit state, and taps 0/3 for white nois
 
 **OBSERVATION — candidate Tone 2 noise model:** SMS Power's SN76489 reverse-engineering page describes a dedicated noise counter whose reload is selected as `0x10`, `0x20`, `0x40`, or the Tone 2 period. That counter output toggles at expiry; the LFSR shifts on its rising transition. This supports an independent noise-counter model whose *period* is sourced from Tone 2, rather than proving that the Tone 2 output pin directly clocks the LFSR. The Sega SMS Official Docs separately describes Tone Generator #3 as the selectable noise-clock source. Sources: [SMS Power — SN76489, Noise channel](https://www.smspower.org/Development/SN76489), [SMS Power — SMS Official Docs, Noise Generator Control](https://www.smspower.org/Development/SMSOfficialDocs).
 
-**BLOCKED detail — Tone 2 phase:** neither source defines whether a Tone 2 period write changes an already-running noise countdown, whether the noise divider synchronizes to Tone 2 output phase, or how the divider behaves when the noise-control register is rewritten. The V1 A1 audit likewise identifies phase behavior across writes and divider boundaries as unproven. V2 therefore retains `IndependentCounterObservation` as an explicit non-default comparison model and `BlockUnresolved` as the default policy. Do not promote the candidate model to the SMS1 profile without a discriminating reference sequence or hardware capture.
+**BLOCKED detail — Tone 2 phase:** neither source defines whether a Tone 2 period write changes an already-running noise countdown, whether the noise divider synchronizes to Tone 2 output phase, or how the divider behaves when the noise-control register is rewritten. The V1 A1 audit likewise identifies phase behavior across writes and divider boundaries as unproven. V2 therefore retains `IndependentCounterObservation` as an explicit non-default comparison model and `BlockUnresolved` as the default policy. Do not promote the candidate model to the SMS1 profile without a discriminating sequence run against pinned independent emulator references; an existing real-hardware recording is optional corroboration, not a prerequisite.
 
 **UNKNOWN:** whether a noise-control write resets only the LFSR or also changes/reset the divider phase on every supported SMS1 board revision. Preserve these as separate state questions.
 
@@ -105,7 +105,7 @@ The Sega service manual documents the NTSC VDP reference clock and Z80 clock. Th
 |---|---:|---|---|
 | SMS1 NTSC | 3.579545 MHz | FACT for Z80 clock from service manual; PSG equality and /16 are OBSERVATION | Absolute reset phase remains UNKNOWN |
 | European PAL | 3.546893 / 3.546895 MHz candidates | OBSERVATION / source discrepancy | Do not collapse the two values |
-| Brazilian PAL-M / TecToy | 3.575611 MHz candidate (MAME: 10.726833 MHz / 3); V1 uses 3.579545 MHz | OBSERVATION candidate / UNKNOWN for target board | 3.575611 MHz is also the PAL-M burst frequency; measure IC5 pin 34 (CPU clock) and pin 30 (VDP master clock) on the target board |
+| Brazilian PAL-M / TecToy | 3.575611 MHz candidate (MAME: 10.726833 MHz / 3); V1 uses 3.579545 MHz | OBSERVATION candidate / UNKNOWN for target board | Separate regional profile question; compare pinned emulator clock models and any pre-existing trustworthy recordings. No new physical measurement is required. PAL-M does not block the initial SMS1 NTSC profile |
 
 The exact source distinctions and derivations are maintained in [AUDIO_CLOCK_RESEARCH.md](../temporal-core/AUDIO_CLOCK_RESEARCH.md) and [CLOCK_DOMAIN_RESEARCH.md](../temporal-core/CLOCK_DOMAIN_RESEARCH.md). The 2016 TecToy PAL-M thread reports one XTAL marking of 10.746168 MHz and a community-suggested nominal 10.726834 MHz; neither post supplies a calibrated clock measurement. Do not select the PSG input from the color-burst frequency alone. A V2 profile must select an explicitly evidenced input clock and preserve integer divider remainder/phase. It must not derive PSG time from host sample rate.
 
@@ -121,7 +121,7 @@ The following are not closed by the available evidence:
 6. Exact PSG register-latch acceptance edge within the Z80 I/O write cycle.
 7. Whether SMS1 and SMS2 integrated PSG behavior is identical for every item above.
 
-The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` commit plan. Do not connect PSG writes at T3 merely because the adapter currently supports that grant boundary. The software-visible port and byte protocol do not locate the physical latch edge.
+The Z80-IO-001 adapter requires a peripheral-owned `DeviceSpecific` compatibility commit plan. Do not connect PSG writes at T3 merely because the adapter currently supports that grant boundary. The software-visible port and byte protocol do not locate the physical silicon latch edge; select the emulator commit boundary from pinned independent emulator traces/source and observable differential tests. The physical edge may remain UNKNOWN.
 
 ## 6. Analog output and DSP are separate, deferred work
 
@@ -146,9 +146,9 @@ V2 separation:
 
 No FIR/IIR, PCM queue, sample rate, `f32`/ `f64` math, CPAL or analog filter belongs in the initial digital PSG device-state core.
 
-## 7. V2 implementation contract — proposed, not yet implemented
+## 7. V2 implementation contract — current baseline and remaining requirements
 
-A future `sun-sms-psg` increment should satisfy:
+The initial device-local `sun-sms-psg` digital core is already integrated. Its implemented subset and limits are recorded in `WORK_STATE.md` (SMS-PSG-003) and `PSG_SMS1_CORE_001.md`. The following constraints continue to govern future core increments and machine integration; they do not authorize an I/O commit boundary or imply that unresolved behavior is implemented.
 
 - Pure Rust and `#![forbid(unsafe_code)]`.
 - Fixed-size state for all registers, counters, divider phase, LFSR, output bits and latch state.
