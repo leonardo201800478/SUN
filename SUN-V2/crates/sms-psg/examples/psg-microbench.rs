@@ -104,7 +104,8 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     let max = *samples.last().expect("non-empty samples");
     let total_virtual_seconds =
         (INPUT_CLOCKS_PER_SAMPLE as f64 / INPUT_CLOCK_HZ as f64) * SAMPLES as f64;
-    let throughput = total_virtual_seconds / total.as_secs_f64();
+    let measured_seconds = sum as f64 / 1_000_000_000.0;
+    let throughput = total_virtual_seconds / measured_seconds;
     let ns_per_tick = p50 as f64 / expected_ticks as f64;
 
     println!(
