@@ -1,7 +1,7 @@
 # TIME-REP-002 — Bound proof and edge-grid analysis
 
 **Date:** 2026-12-01
-**Status:** IN PROGRESS — historical Linux/Windows evidence from PR #1390 is retained for traceability; consolidated acceptance on the current baseline is Windows x64 only (PR #1394, CI #46591288395 and benchmark #46591288406 SUCCESS). Conditional u128/PAL bounds and minimal u64-vs-u128 A/B are tested; production width, session policy, rational-agenda comparison, profile/phase evidence and capacity/OOM remain open.
+**Status:** IN PROGRESS — historical Linux/Windows evidence from PR #1390 is retained for traceability; consolidated acceptance on the current baseline is Windows x64 only (PR #1394, CI #46591288395 and benchmark #46591288406 SUCCESS). Conditional u128/PAL bounds, local u64-vs-u128 A/B, and RationalInstant-key agenda comparison were subsequently measured in sections 6 and 8 and the companion report. Production width/agenda selection, session policy, profile/phase evidence and capacity/OOM remain open.
 **Scope:** SUN V2 temporal representation only. No production representation or profile clock is frozen by this note.
 
 ## 1. Evidence classification
@@ -163,12 +163,13 @@ Median run-level percentiles for the PAL service candidate ratio `10,640,684 / 3
 Within the same run and runner, `future_edge` p50 for the PAL service candidate was about 3.83× the integer 3/1 candidate on Linux (74.34 vs 19.42 ns/op) and 3.21× on Windows (51.78 vs 16.10 ns/op). This is a repeatable **OBSERVATION** for the current u128 implementation and candidate ratio. It does not establish the cause, nor justify optimizing before isolated profiling and a u64/u128 A/B comparison. The Windows `advance` p50 range was 11.10–19.82 ns across processes, so its median hides one outlier.
 
 
-Still not measured:
+Historical status before the local follow-up (01/12/2026): the first two items below were measured later; their results are recorded in the width A/B section and the companion rational-agenda report.
 
-- u64 versus u128 counter, phase, and rational-instant representations;
-- `RationalInstant` as an actual deadline key inside each agenda candidate;
-- bounded queue capacity, allocation failure/OOM, reservation and heap compaction policy;
-- measured SMS reset phase and profile-specific PAL/PAL-M clock ratios.
+**Still open after the recorded measurements:**
+
+- Production queue capacity, allocation failure/OOM, reservation and heap compaction policy;
+- Measured SMS reset phase and profile-specific PAL/PAL-M clock ratios;
+- A complete production snapshot/restore and machine-level agenda workload.
 
 No agenda or time representation is selected by this document. No production runtime code is changed by the benchmark scenarios.
 
@@ -197,11 +198,37 @@ Within this minimal harness, u64 p50 was lower for advance (36.8% Linux / 57.8% 
 
 The width candidate's `snapshot_restore` case measures only copying/restoring its minimal state struct; it does not execute the validation performed by production `ClockDomain::restore`. Do not interpret the 0.62 ns result as production restore latency. The benchmark also does not measure a complete machine snapshot or scheduler workload.
 
-**Decision:** no u64/u128 choice is made. The u64 candidate is smaller and faster in these narrow kernels, while the exact supported session horizon, full snapshot contract, agenda deadline representation, capacity/OOM behavior and profile-specific phase constraints remain open. The u64 PAL candidate horizon is approximately 54,935 years at the nominal CPU value, but the project has not approved a numeric minimum session requirement.
+**Decision:** no u64/u128 or agenda choice is made. The u64 candidate is smaller and faster in these narrow kernels, while the exact supported session horizon, full production snapshot contract, production agenda implementation, capacity/OOM behavior and profile-specific phase constraints remain open. The u64 PAL candidate horizon is approximately 54,935 years at the nominal CPU value, but the project has not approved a numeric minimum session requirement.
 
 ## 5. Next discriminating work
 
-1. Benchmark u64 and u128 time representations with identical 1/1, 2/1, 3/1 and 3/2 workloads, including `size_of`, allocations, p50/p95/p99 and checked-overflow boundaries.
-2. Add a rational-deadline agenda comparison so rational timestamp storage/comparison is measured in the same workload as integer deadlines.
-3. Resolve profile clock ratios and reset phase from primary schematics or measurements; retain PAL and PAL-M discrepancies as explicit UNKNOWNs until then.
-4. Define the maximum supported session horizon and the failure contract as profile data, then review the evidence adversarially before any representation freeze.
+1. **Concluído:** u64/u128 A/B local com workloads 1/1, 2/1, 3/1, 3/2 e limites adicionais; resultados na seção 6.
+2. **Concluído:** comparação de agendas com chaves RationalInstant; resultados no relatório companheiro, seção 8.
+3. Resolver razões de clock e reset phase por esquemas/medições primárias; manter discrepâncias PAL/PAL-M como UNKNOWN explícito.
+4. Definir horizonte máximo de sessão e contrato de falha como dados de perfil; revisar evidência adversarialmente antes de qualquer freeze de representação.
+
+
+**Governance note (2026-12-03):** this is a dated evidence record. R3 remains CLOSED — NO CANDIDATE SELECTED and R5 is approved; none of the measurements below selects a production time width, profile clock, phase, or agenda. Use current `PROJECT_INSTRUCTIONS.md`, ADRs and closeouts as gate authority.
+
+## 6. A/B local u64/u128 em Windows x64 (2026-12-01)
+
+**SHA testado:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`.
+**Ambiente:** Windows 11 Pro build 26300, AMD Ryzen 5 5600 (6C/12T), 32 GiB RAM, rustc/cargo 1.99.1, PowerShell 7.6.10.
+**Artefato:** `sun-v2-temporal-bench-20261201-072850.zip`; SHA-256 `e9fa11bba18791b7d01a82c163e2f0b483a698390a18e4a9a934fb49081e4edb`.
+**Método:** três processos independentes, três warmups e 101 amostras por caso; cinco razões, cinco operações e duas larguras.
+
+| Operação | u64 p50 | u64 p95 | u64 p99 | u128 p50 | u128 p95 | u128 p99 |
+|---|---:|---:|---:|---:|---:|---:|
+| advance | 2,54 | 2,73 | 3,04 | 5,89 | 6,73 | 7,16 |
+| preview | 3,23 | 3,51 | 3,79 | 5,02 | 6,56 | 8,25 |
+| future edge | 6,96 | 7,55 | 7,66 | 7,57 | 8,81 | 10,05 |
+| snapshot mínimo | 0,46 | 0,48 | 0,48 | 0,46 | 0,47 | 0,48 |
+| rational compare | 1,35 | 1,41 | 1,67 | 1,80 | 2,03 | 2,33 |
+
+Os candidatos tiveram digests equivalentes em 25/25 pares (razão × operação), sem divergência entre os três processos. Todas as linhas reportaram zero alocações. Layouts mínimos: `WidthSnapshot<u64>` 40 B versus 64 B; `WidthRationalInstant<u64>` 24 B versus 32 B.
+
+**OBSERVATION:** u64 foi mais rápido nesses kernels mínimos, com diferenças maiores em advance/preview e menores em future-edge. O snapshot medido é cópia/restauração de struct mínimo e não executa a validação de `ClockDomain::restore`. O resultado não determina a largura de produção.
+
+### Estado após a medição local
+
+A evidência A/B local complementa os resultados de runner hospedado. Ainda faltam: requisito explícito de horizonte operacional, snapshot/replay composto, workloads reais de agenda da máquina SMS, orçamento de memória e evidência física de razão/fase por perfil. O PAL service candidate e sua fase máxima continuam candidatos aritméticos; PAL-M e reset phase permanecem UNKNOWN. **Nenhuma largura, razão, grade, fase ou agenda foi selecionada.**
