@@ -414,6 +414,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_ack_commit_coordinate_without_effect",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
+            "new": "if False and irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_ack_commit_coordinate_requires_a_present_device_effect"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_blank_interrupt_vector_sample",
             "source_relative": "snapshot_reference.py",
             "old": "and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
