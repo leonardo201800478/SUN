@@ -1637,6 +1637,271 @@ mod tests {
     }
 
     #[test]
+    fn in_a_immediate_runs_three_m_cycles_and_samples_at_io_t3() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        let mut cycles = 0;
+
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cycles += 1;
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cycles += 1;
+
+        let Z80Action::MemoryRead(operand_t1) = cpu.next_action().unwrap() else {
+            panic!("expected immediate port operand read");
+        };
+        let operand_id = operand_t1.transaction_id;
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cycles += 1;
+        cpu.complete_memory_read_tstate(wait(
+            operand_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cycles += 1;
+        cpu.complete_memory_read_tstate(memory(operand_id, 0xBE))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T1");
+        };
+        let io_id = io_t1.transaction_id;
+        assert_eq!(io_id, operand_id + 1);
+        assert_eq!(io_t1.port_address, 0xA5BE);
+        assert!(io_t1.iorq_n && io_t1.rd_n);
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t2) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T2");
+        };
+        assert_eq!(io_t2.phase, IoCyclePhase::T2);
+        assert!(io_t2.wait_sample && !io_t2.iorq_n && !io_t2.rd_n);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, false))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_tw) = cpu.next_action().unwrap() else {
+            panic!("expected automatic I/O TW");
+        };
+        assert_eq!(io_tw.phase, IoCyclePhase::TwAutomatic);
+        assert!(io_tw.wait_sample);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+        cycles += 1;
+
+        let Z80Action::IoRead(io_t3) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read T3");
+        };
+        assert_eq!(io_t3.phase, IoCyclePhase::T3);
+        assert!(io_t3.data_sample);
+        cpu.complete_io_read_tstate(io_read_sample(io_id, 0x5A))
+            .unwrap();
+        cycles += 1;
+
+        assert_eq!(cycles, 11);
+        assert_eq!(cpu.registers().a, 0x5A);
+        assert_eq!(cpu.registers().pc, 0x4002);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xDB }
+        );
+        assert_eq!(cpu.acknowledge_instruction_boundary(), Ok(0xDB));
+    }
+
+    #[test]
+    fn io_wait_sampling_distinguishes_automatic_and_external_tw_states() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x4100,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read");
+        };
+        let io_id = t1.transaction_id;
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_auto) = cpu.next_action().unwrap() else {
+            panic!("expected automatic TW");
+        };
+        assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_external) = cpu.next_action().unwrap() else {
+            panic!("expected external TW after T2 WAIT");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 2, true))
+            .unwrap();
+
+        let Z80Action::IoRead(tw_external_again) = cpu.next_action().unwrap() else {
+            panic!("expected repeated external TW");
+        };
+        assert_eq!(tw_external_again.phase, IoCyclePhase::TwExternal);
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 3, false))
+            .unwrap();
+
+        let Z80Action::IoRead(t3) = cpu.next_action().unwrap() else {
+            panic!("expected T3 after WAIT release");
+        };
+        assert_eq!(t3.phase, IoCyclePhase::T3);
+        cpu.complete_io_read_tstate(io_read_sample(io_id, 0xC3))
+            .unwrap();
+        assert_eq!(cpu.registers().a, 0xC3);
+    }
+
+    #[test]
+    fn out_immediate_a_preserves_port_and_data_until_device_commit() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x5000,
+            a: 0x66,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xD3)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected immediate port operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoWrite(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O write T1");
+        };
+        let io_id = t1.transaction_id;
+        assert_eq!((t1.port_address, t1.data), (0x66BE, 0x66));
+        cpu.complete_io_write_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait(io_id, 0, false))
+            .unwrap();
+        cpu.complete_io_write_tstate(io_write_wait(io_id, 1, false))
+            .unwrap();
+
+        let Z80Action::IoWrite(t3) = cpu.next_action().unwrap() else {
+            panic!("expected I/O write T3");
+        };
+        assert_eq!(t3.phase, IoCyclePhase::T3);
+        assert!(t3.device_commit_pending);
+        cpu.complete_io_write_tstate(io_write_commit(io_id, 0x77))
+            .unwrap();
+
+        assert_eq!(cpu.registers().a, 0x66);
+        assert_eq!(cpu.registers().pc, 0x5002);
+        assert_eq!(
+            cpu.next_action().unwrap(),
+            Z80Action::InstructionBoundary { opcode: 0xD3 }
+        );
+    }
+
+    #[test]
+    fn io_snapshot_preserves_external_wait_pending_after_t2() {
+        let mut cpu = Z80::new(Z80Registers {
+            pc: 0x6000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        });
+        let m1_id = cpu.begin_instruction().unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+        cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
+        cpu.complete_m1_tstate(opcode(m1_id, 0xDB)).unwrap();
+        cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+
+        let Z80Action::MemoryRead(operand) = cpu.next_action().unwrap() else {
+            panic!("expected operand read");
+        };
+        cpu.complete_memory_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_memory_read_tstate(wait(
+            operand.transaction_id,
+            0,
+            WaitBoundary::T2Falling,
+            false,
+        ))
+        .unwrap();
+        cpu.complete_memory_read_tstate(memory(operand.transaction_id, 0xBE))
+            .unwrap();
+
+        let Z80Action::IoRead(t1) = cpu.next_action().unwrap() else {
+            panic!("expected I/O read");
+        };
+        let io_id = t1.transaction_id;
+        cpu.complete_io_read_tstate(Z80TStateInput::default())
+            .unwrap();
+        cpu.complete_io_read_tstate(io_read_wait(io_id, 0, true))
+            .unwrap();
+
+        let snapshot = cpu.snapshot();
+        let mut restored = Z80::restore(snapshot).unwrap();
+        let Z80Action::IoRead(tw_auto) = restored.next_action().unwrap() else {
+            panic!("expected automatic TW after restore");
+        };
+        assert_eq!(tw_auto.phase, IoCyclePhase::TwAutomatic);
+        restored
+            .complete_io_read_tstate(io_read_wait(io_id, 1, false))
+            .unwrap();
+        let Z80Action::IoRead(tw_external) = restored.next_action().unwrap() else {
+            panic!("expected external TW after restore");
+        };
+        assert_eq!(tw_external.phase, IoCyclePhase::TwExternal);
+    }
+
+    #[test]
     fn ld_a_immediate_uses_a_separate_resumable_memory_read_cycle() {
         let mut cpu = Z80::new(Z80Registers {
             pc: 0x2000,
