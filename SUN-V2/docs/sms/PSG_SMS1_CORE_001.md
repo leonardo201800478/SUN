@@ -130,6 +130,7 @@ Unit tests cover:
 - Immediate latch/data writes and latch persistence.
 - Volume/noise data-byte updates.
 - Tone counter period-2 transition.
+- Preserved active countdown across a tone-period write, with the new period used on reload.
 - Period 0/1 constant-high observation.
 - /16 divider phase and chunk invariance.
 - Fixed noise-rate first and steady-state intervals.
@@ -138,20 +139,21 @@ Unit tests cover:
 - Explicit independent-counter comparison mode.
 - Both noise-divider write policies.
 - Atomic snapshot restore validation.
+- Snapshot round-trip with identical future trace and atomic arithmetic overflow.
 
 These are software-model tests. No ROM, physical hardware, analog capture, PSG I/O timing or gameplay compatibility validation is claimed by this increment.
 
 ## 9. Adversarial review
 
-The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the crate now has 18 unit tests.
+The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate now has 19 unit tests.
 
 ## 10. Integration gates and next work
 
-1. Adversarially review the core API and the explicit policies against R1 v0.3.18 and the R5 dossier.
+1. The device-local API review against R1 v0.3.18 and R5 is recorded in `PSG_SMS1_CORE_REVIEW_001.md`; maintain its PASS WITH LIMITATIONS boundary.
 2. Close or retain as explicit blockers the Tone-2 phase/write interactions and noise-divider reset semantics in issue #1509.
-3. Integrate the PSG as a CHRONOS-owned participant only when the SMS machine can supply the exact PSG input-clock advance; no per-instruction host callback.
+3. Integrate the PSG as a CHRONOS-owned participant using the shared Z80/PSG system-clock domain and selected regional clock profile; preserve the machine's rational phase and do not add an external Z80-to-PSG divider. No per-instruction host callback.
 4. Connect port $7F only after the device-specific write acceptance boundary is supported by the approved temporal contract and the I/O evidence work.
 5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
 6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
 
-This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Profile clock conversion and the port $7F commit boundary remain required before machine integration.
+This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Regional clock selection/phase and the port $7F commit boundary remain required before machine integration.
