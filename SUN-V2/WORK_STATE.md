@@ -11,6 +11,8 @@
 **HEAD da main após PR #1507:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4` (SMS I/O evidence ledger, VDP mirror regression e status known-mask semantics).
 **HEAD da main após PR #1508:** `a5e787cc3f0c8181dfb757087b441d972ea63f82` (closeout documental do SMS I/O evidence ledger).
 **HEAD da main após PR #1510:** `634a39559fc6620a7825f874e7c618fb608d8dd3` (SMS1 PSG digital-core contract ledger).
+**HEAD da main após PR #1511:** `4eba9aa79448d635714f7ec843ba2374a2d26abf` (closeout documental do contrato PSG SMS1).
+**HEAD da main após PR #1512:** `f43af38213499c1890b0b35806cef579a573cb45` (vetores LFSR derivados e discrepância de clock do ruído).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -708,7 +710,10 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 ## SMS-PSG-002 — SMS1 PSG evidence vectors and source discrepancy (2026-12-03)
 
 - **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
-- **Branch:** `docs/sun-v2-psg-evidence-vectors`, based on main `4eba9aa79448d635714f7ec843ba2374a2d26abf`.
+- **PR:** [#1512](https://github.com/leonardo201800478/SUN/pull/1512), MERGED.
+- **Validated PR HEAD:** `35f6a9a9f3b09193baee96b061f93152ecb43840`.
+- **Merge SHA:** `f43af38213499c1890b0b35806cef579a573cb45`.
+- **CI:** [#47198953793](https://github.com/leonardo201800478/SUN/actions/runs/47198953793) SUCCESS. Windows x64 Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and aggregate quality/unit regression PASS. R2/R3/workflow validation SKIPPED (not applicable, not PASS).
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_REFERENCE_VECTORS.md`; updates `PSG_SMS1_001.md`.
 - **New evidence detail:** SMS Power documents immediate tone-register update per byte, including the intermediate mixed 10-bit value after latch and before data byte. It also documents data-byte updates for currently latched attenuation/noise registers.
 - **LFSR vectors:** added 16 periodic-mode and 32 white-noise state/output transitions from the published SMS Power pseudocode, using seed `0x8000`, right shift, taps `0x0009`, post-transition output bit 0. These are derived software-reference vectors, not independent hardware golden vectors or physical captures.
