@@ -476,6 +476,30 @@ mod tests {
     }
 
     #[test]
+    fn port_api_routes_data_and_status_reads_and_data_writes() {
+        let mut state = initial_state();
+        state.read_buffer = 0xA5;
+        state.vram[0] = 0x5A;
+        state.frame_interrupt_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        assert_eq!(vdp.read_port(0x0080), Some(VdpReadValue::Data(0xA5)));
+        assert_eq!(vdp.read_buffer(), 0x5A);
+        assert!(matches!(
+            vdp.read_port(0x00BF),
+            Some(VdpReadValue::Status(status))
+                if status.value == 0x80 && status.known_mask == STATUS_DRIVEN_MASK
+        ));
+
+        set_command(&mut vdp, 0x0000, 1);
+        assert!(matches!(
+            vdp.write_port(0x00BE, 0x99),
+            Some(VdpWriteEffect::Data(effect))
+                if effect.target == VdpDataTarget::Vram && effect.stored_value == 0x99
+        ));
+    }
+
+    #[test]
     fn read_command_prefetches_and_data_read_returns_buffer_before_next_prefetch() {
         let mut state = initial_state();
         state.vram[0x1234] = 0xA5;
