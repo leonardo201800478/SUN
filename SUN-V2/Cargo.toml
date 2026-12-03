@@ -8,6 +8,7 @@ members = [
     "crates/z80-bus-adapter",
     "crates/z80-chronos-bridge",
     "crates/observability",
+    "crates/sms-memory",
     "benchmarks/temporal",
 ]
 
