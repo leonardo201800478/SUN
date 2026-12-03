@@ -31,17 +31,20 @@ cmake -S "$ARES_DIR" -B "$ARES_DIR/build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DARES_CORES=ms
 cmake --build "$ARES_DIR/build" --target desktop-ui --parallel "$JOBS"
-ARES_BIN="$ARES_DIR/rundir/bin/ares"
+ARES_RUNDIR="$ARES_DIR/build/rundir"
+ARES_BIN="$ARES_RUNDIR/bin/ares"
 if [[ ! -x "$ARES_BIN" ]]; then
   ARES_BIN="$(find "$ARES_DIR/build" -type f -name ares -perm -u+x -print -quit)"
+  ARES_RUNDIR="$(dirname "$(dirname "$ARES_BIN")")"
 fi
 test -n "$ARES_BIN" && test -x "$ARES_BIN"
 "$ARES_BIN" --help > "$ARTIFACT_DIR/ares-help.txt" 2>&1
 mkdir -p "$ARTIFACT_DIR/ares"
-if [[ -d "$ARES_DIR/rundir" ]]; then
-  cp -a "$ARES_DIR/rundir/." "$ARTIFACT_DIR/ares/"
+if [[ -d "$ARES_RUNDIR" ]]; then
+  cp -a "$ARES_RUNDIR/." "$ARTIFACT_DIR/ares/"
 else
-  cp -a "$(dirname "$ARES_BIN")" "$ARTIFACT_DIR/ares/bin"
+  mkdir -p "$ARTIFACT_DIR/ares/bin"
+  cp "$ARES_BIN" "$ARTIFACT_DIR/ares/bin/ares"
 fi
 
 printf '\n== MAME source ==\n'
