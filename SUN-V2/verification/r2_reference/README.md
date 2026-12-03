@@ -47,7 +47,7 @@ The current stacked candidate contains **331 deterministic tests** across 17 mod
 | `test_transaction.py` | 18 | T08: all transaction states, retry identity, sample/commit exactly-once, cancellation, partial failure and explicit recovery |
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
-| `test_snapshot.py` | 18 | T11: deadline/transaction lifecycle snapshots, partial ledgers, IRQ acknowledge, replay cursor, compatibility and atomic restore |
+| `test_snapshot.py` | 19 | T11: deadline/transaction lifecycle snapshots, partial ledgers, IRQ acknowledge, replay cursor, compatibility and atomic restore |
 | `test_replay.py` | 20 | T12: A(E), accepted sequence, logical ordering, horizon invalidation/republication and deterministic replay |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
