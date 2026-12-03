@@ -1,9 +1,9 @@
 # SMS1 PSG — diagnostic ROM generator 001
 
-**Date:** 2026-12-03  
-**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN  
-**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
-**Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md  
+**Date:** 2026-12-03
+**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
+**Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md
 **Local output:** SUN-V2/tests/roms/ (Git-ignored)
 
 ## 1. Deliverables
