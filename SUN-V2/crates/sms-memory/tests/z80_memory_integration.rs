@@ -1,6 +1,6 @@
 use sun_bus_core::WaitSource;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-use sun_sms_memory::{BusRead, Cartridge, MemoryControl, SmsMemory};
+use sun_sms_memory::{BusRead, Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
@@ -104,7 +104,11 @@ fn execute_one_instruction(memory: &mut SmsMemory, bridge: &mut Z80ChronosBridge
 #[test]
 fn z80_loads_immediate_operand_from_sms_cartridge_memory() {
     let cartridge = Cartridge::new_linear(vec![0x3E, 0x42]).unwrap();
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0));
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
     let mut cpu = bridge(Z80Registers::default());
 
     assert_eq!(execute_one_instruction(&mut memory, &mut cpu), 0x3E);
@@ -115,7 +119,11 @@ fn z80_loads_immediate_operand_from_sms_cartridge_memory() {
 #[test]
 fn z80_memory_write_commits_to_mirrored_sms_system_ram() {
     let cartridge = Cartridge::new_linear(vec![0x77]).unwrap();
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0));
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
     let registers = Z80Registers {
         a: 0xA5,
         hl: 0xC123,
@@ -135,7 +143,11 @@ fn z80_commits_mapper_register_write_at_wr_deassertion() {
         bytes.fill(bank as u8);
     }
     let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
-    let mut memory = SmsMemory::new(cartridge, MemoryControl::from_port_value(0));
+    let mut memory = SmsMemory::new(
+        cartridge,
+        MemoryControl::from_port_value(0),
+        [0; SYSTEM_RAM_BYTES],
+    );
     let registers = Z80Registers {
         a: 3,
         hl: 0xFFFD,
