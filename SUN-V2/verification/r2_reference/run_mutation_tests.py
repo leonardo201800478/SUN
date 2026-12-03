@@ -255,6 +255,78 @@ def main() -> int:
                 "test_invalid_transaction_next_marker_prevents_snapshot"
             ),
         },
+        {
+            "name": "B_replay_accepts_forged_ambiguous_same_time_log",
+            "source_relative": "replay_reference.py",
+            "old": "order_error = _accepted_same_time_order_error(state.accepted)",
+            "new": "order_error = None",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_forged_accepted_log_rejects_ambiguous_same_time_order"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_incremental_same_time_without_stable_order",
+            "source_relative": "replay_reference.py",
+            "old": "if not _same_time_append_is_deterministic(state.accepted, event):",
+            "new": "if False and not _same_time_append_is_deterministic(state.accepted, event):",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_noncommutative_same_time_inputs_require_logical_order"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_incremental_input_before_accepted_future_event",
+            "source_relative": "replay_reference.py",
+            "old": "if any(item.event.at_common > event.at_common for item in state.accepted):",
+            "new": "if False and any(item.event.at_common > event.at_common for item in state.accepted):",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_input_cannot_precede_a_later_time_already_accepted"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_log_outside_profile_participant_contract",
+            "source_relative": "replay_reference.py",
+            "old": (
+                "if (\n"
+                "            contract is None\n"
+                "            or event.owner not in contract.participants\n"
+                "            or set(event.participants) != set(contract.participants)\n"
+                "        ):"
+            ),
+            "new": (
+                "if False and (\n"
+                "            contract is None\n"
+                "            or event.owner not in contract.participants\n"
+                "            or set(event.participants) != set(contract.participants)\n"
+                "        ):"
+            ),
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_accepted_log_must_match_profile_participant_contract"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
+            "source_relative": "replay_reference.py",
+            "old": "if state.applied_ids != expected_applied_ids:",
+            "new": "if False and state.applied_ids != expected_applied_ids:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_order_must_match_accepted_sequence"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_virtual_effect_payload_divergence",
+            "source_relative": "replay_reference.py",
+            "old": "if state.virtual_effects != expected_virtual_effects:",
+            "new": "if False and state.virtual_effects != expected_virtual_effects:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_virtual_effect_ledger_must_match_applied_input_payloads"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
