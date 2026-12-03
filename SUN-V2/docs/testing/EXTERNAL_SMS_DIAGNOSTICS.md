@@ -29,6 +29,15 @@ Uma ROM de diagnóstico não é infalível. Não converter automaticamente o tex
 | [SMS Sound Test](https://github.com/maxim-zhao/sms-sound-test) | PSG SN76489 | Testes auditivos e inspeção do comportamento de tone/noise; versão 1.2 corrige reset indevido do shift register de ruído por frame e rótulos invertidos | Repositório sem licença explícita identificada; a documentação descreve uma disassembly comentada da ROM original de Nicolas Warren. Manter ROM local e não copiar fonte. Não é um oráculo PCM automatizado. |
 | [Z80Bench](https://github.com/maxim-zhao/z80bench) | Z80 / I/O VDP | Referência metodológica para contagem de ciclos e benchmark de rotinas; opção de comparar VRAM | Repositório sem licença explícita identificada. Não incorporar o código C#/.NET ao SUN. Desenvolver benchmark nativo Rust, com CHRONOS como única autoridade temporal. Não confundir ciclos emulados com tempo de parede. |
 
+### Regressões de jogos comerciais (aceitação pós-integração)
+
+Além das ROMs diagnósticas, o SUN mantém cenários de compatibilidade de jogos reais. Esses casos não substituem as suítes por subsistema e só podem ser executados quando a máquina SMS correspondente estiver integrada.
+
+- **Road Rash (SMS):** [SMS_GAME_COMPATIBILITY_REGRESSIONS.md](SMS_GAME_COMPATIBILITY_REGRESSIONS.md) — regressão P0 de progressão da tela de título, line-counter reload do VDP e isolamento de Pause/NMI. ROM comercial permanece local, identificada por SHA-256; nunca entra no Git/CI.
+- O cenário primário exige progressão autônoma sem Pause ou F5. Usar Pause para destravar a animação é FAIL, não workaround.
+- A correção MAME MT09493 mudou o callback de display/line-counter reload em `315_5124.cpp` (HPos 2 → 12). É evidência comparativa, não constante física a importar.
+- Game Gear é perfil futuro e possui registro separado; não misturar com a aceitação SMS.
+
 ### Versões e revisões observadas
 
 - ZEXALL-SMS: release consultada **v0.21**, tag publicada em 02/10/2025; commit de ponta consultado: `8bfcd2ca594fa95c8dd7be33da64043b706e5480`.
