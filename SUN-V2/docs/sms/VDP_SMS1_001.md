@@ -31,11 +31,11 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 | Two-byte control command, command code, register index, VRAM address and read-buffer behavior | OBSERVATION | SMS VDP documentation; software-visible behavior only, not a chip-level timing trace. |
 | 32-byte SMS CRAM and six-bit color storage | OBSERVATION | SMS VDP documentation and SMS Power development material. |
 | Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
-| R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; exact within-scanline phase remains UNKNOWN. |
-| HCounter/VCounter sampling phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that some counter tables derive from TMS9918/Genesis observations and may differ on real SMS hardware. |
+| R0/R1 interrupt-enable bits and line-counter reload behavior | OBSERVATION | SMS VDP documentation; for 192/224/240-line modes frame IRQ is reported at lines C1/E1/F1 respectively; exact within-scanline phase remains UNKNOWN. |
+| HCounter/VCounter sampling phase, HBlank sub-phase, VDP fetch arbitration and sprite evaluation timing | UNKNOWN / NOT IMPLEMENTED | The reference documentation warns that H-counter timing derives from TMS9918/NTSC Genesis observations, may differ on real SMS, and does not identify exact within-scanline event points. |
 | Physical VDP I/O write capture edge | UNKNOWN | Approved R1 v0.3.18 requires a peripheral-defined commit edge. No source inspected here establishes the 315-5124 capture edge. |
 
-The historical V1-versus-ares VDP comparison is retained as OBSERVATION only. Ares or V1 behavior is not treated as independent proof of hardware.
+The primary implementation reference for this increment is Charles MacDonald's unpublished EmulationResources document, revision 04/14, repository commit b7615f379f6685788a42100d71ba9474e82f783e. It is reverse-engineering documentation, not a Sega chip datasheet or physical trace. Its own timing caveats are retained. The historical V1-versus-ares VDP comparison is retained as OBSERVATION only. Ares or V1 behavior is not treated as independent proof of hardware. The 240-line mode is represented as an explicit state input but is not asserted valid on NTSC; the source says it does not work on NTSC machines.
 
 ## Temporal and integration boundary
 
