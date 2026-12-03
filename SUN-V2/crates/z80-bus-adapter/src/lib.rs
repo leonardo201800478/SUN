@@ -227,7 +227,7 @@ impl Z80BusAdapter {
         self.validate_pending_key(key)?;
         if !matches!(
             self.pending_operation,
-            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead)
+            Some(BusOperation::OpcodeFetch | BusOperation::MemoryRead | BusOperation::IoRead)
         ) {
             return Err(AdapterError::WrongOperation);
         }
@@ -255,7 +255,10 @@ impl Z80BusAdapter {
         if self.pending_key != Some(key) {
             return Err(CommitError::Transaction(TransactionError::StaleTransaction));
         }
-        if self.pending_operation != Some(BusOperation::MemoryWrite) {
+        if !matches!(
+            self.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) {
             return Err(CommitError::Transaction(TransactionError::InvalidState));
         }
         let Some(pending) = self.pending.as_mut() else {
@@ -325,8 +328,10 @@ impl Z80BusAdapter {
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
-        if (snapshot.pending_operation == Some(BusOperation::MemoryWrite))
-            != snapshot.pending_write_data.is_some()
+        if matches!(
+            snapshot.pending_operation,
+            Some(BusOperation::MemoryWrite | BusOperation::IoWrite)
+        ) != snapshot.pending_write_data.is_some()
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
@@ -344,6 +349,8 @@ impl Z80BusAdapter {
                     BusOperation::OpcodeFetch
                         | BusOperation::MemoryRead
                         | BusOperation::MemoryWrite
+                        | BusOperation::IoRead
+                        | BusOperation::IoWrite
                 )
             {
                 return Err(AdapterError::SnapshotIncompatible);
