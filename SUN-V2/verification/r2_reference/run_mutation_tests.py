@@ -250,6 +250,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_restore_reuses_snapshot_restore_epoch",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "restore_epoch=active_cycle.restore_epoch + 1",
+            "new": "restore_epoch=snapshot.cycle.restore_epoch + 1",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_of_older_snapshot_cannot_reuse_prior_restore_generation"
+            ),
+        },
+        {
             "name": "B_restore_does_not_advance_token_generation",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "generation = snapshot.cycle.cycle_generation + 1",
