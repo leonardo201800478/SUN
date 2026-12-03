@@ -28,7 +28,7 @@
 | R2 reference oracle | `PASS` como evidência independente | 302 testes, 22 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
-| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; CI #46577212418 SUCCESS no HEAD `8d731114812ad2aef27920e2b1ce7da41b504a03`; sem agenda/deadline dispatch, fronteiras externas, mapa SMS ou máquina integrada |
+| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; handshake de fronteira T-state com `AdvanceConstraints` integrado pela #1414 e modelo auxiliar Z80-INT-002B (#1477); ainda sem agenda/dispatcher operacional, admission/watermark global, mapa SMS ou máquina integrada |
 | Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
 | VDP SMS1 / PSG SN76489 | `NOT STARTED` na máquina V2 integrada | Não confundir com subsistemas V1 |
@@ -41,7 +41,7 @@
 
 ### Fechamento das integrações incrementais — main (2026-12-03)
 
-**Baseline publicado:** `340957e4e5dcb98c2a00a4f7a092b3b6506fe4ca`.
+**Baseline publicado:** `dae8dd245dffddd95f1e045d3a8102d15960e99d`.
 
 | PR | Merge SHA | Conteúdo e validação |
 |---|---|---|
@@ -59,8 +59,6 @@
 | #1481 | `dae8dd245dffddd95f1e045d3a8102d15960e99d` | Corrige accepted timestamps monotônicos e applied_ids como prefixo contíguo; HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`; 302/302, 22/22 mutantes KILLED, CI #47097440908 SUCCESS. |
 
 **Correção da auditoria #1466:** a revisão posterior encontrou P1 no executável Python do workflow Windows; a #1468 corrigiu e validou o problema. O adapter mantém o fence terminal no snapshot/restore, mas rejeita IDs consumidos em vez de reproduzir um resultado terminal armazenado. Isso impede reabertura/reexecução; não declarar replay de resultado terminal.
-
-**Retificação Codex pós-merge:** P2 da #1474 sobre CREATED em coordenada positiva foi corrigido pela #1479. A verificação agora compara `progress_common` com `admitted_at_common`, não com zero.
 
 **Retificações Codex pós-merge:** P2 da #1474 (CREATED em coordenada positiva) corrigido pela #1479; P2/P3 da #1475/#1478 (estados locais NOT RUN e baseline histórica) corrigidos pela #1480; P2 da #1476 (timestamps accepted decrescentes e applied IDs não-prefixo) corrigido pela #1481.
 
