@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "profile": "SMS1 NTSC-U",
+  "ares": {
+    "repository": "https://github.com/ares-emulator/ares.git",
+    "revision_label": "v148",
+    "commit": "0aafd85789215e84e1e43415c07d4c88461b7899",
+    "core": "ms"
+  },
+  "mame": {
+    "repository": "https://github.com/mamedev/mame.git",
+    "revision_label": "master",
+    "commit": "20d278a27f121c8ef0ca561622267775fa9cab9d",
+    "subtarget": "smspsg",
+    "sources": [
+      "src/mame/sega/sms.cpp"
+    ],
+    "machine_shortname": "sms1",
+    "machine_configuration": "sms1_ntsc"
+  },
+  "mame_control": {
+    "repository": "https://github.com/mamedev/mame.git",
+    "revision_label": "0.289",
+    "commit": "f34f02505e32c1993c6a782b6814232cbfc74e36",
+    "status": "OPTIONAL_CONTROL_NOT_BUILT"
+  }
+}

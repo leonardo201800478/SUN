@@ -958,8 +958,21 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 - **Prior PR:** [#1540](https://github.com/leonardo201800478/SUN/pull/1540), CLOSED UNMERGED after review. Its changes were not merged; the corrected work is being carried on a new branch. Preserve the review findings; do not reopen the stale PR.
 - **Review findings incorporated:** correct SMS ROM header byte to `0x4C` for SMS Export + 32 KiB; separate cold-power-on from reset/software-init first-data scenarios; require exact external reset API/path in the reset manifest; fixed-noise capture continues after CPU HALT until at least 65,536 LFSR shifts or a complete repeated state cycle; add Tone-2 periods 0/1/2 while Tone-2-derived noise is active; add the 2,048-offset noise-control rewrite batch.
-- **Corrected PR:** [#1541](https://github.com/leonardo201800478/SUN/pull/1541), OPEN; branch `test/sms1-psg-diagnostic-rom-002`.
+- **Corrected PR:** [#1541](https://github.com/leonardo201800478/SUN/pull/1541), MERGED; merge SHA `91a87bef480c899f983d3ff6e7be9b4f5291a4c9`; CI [#47225541396](https://github.com/leonardo201800478/SUN/actions/runs/47225541396) SUCCESS.
 - **Local validation:** 17/17 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes; both 2,048-ROM rewrite batches generated and counted; 0x4C header/checksum validation PASS; sample ROM SHA-256 recorded.
 - **NOT RUN:** ares/MAME builds, disposable instrumentation, reset/software-init runtime, identical emulator execution, fixed-noise 65,536-shift trace, PSG internal state comparison and PCM corroboration.
 - **Production boundary:** no production PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 code changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
-- **Next:** open and validate the corrected generator PR, then proceed to pinned reference builds and disposable digital-state instrumentation. Do not infer physical hardware FACT from source agreement alone.
+- **Next:** run the manual pinned ares/MAME reference build workflow; after both builds and smoke checks pass, add disposable digital-state instrumentation. Do not infer physical hardware FACT from source agreement alone.
+
+
+## SMS-PSG-011 — pinned reference build preparation (2026-12-03)
+
+- **PR:** [#1542](https://github.com/leonardo201800478/SUN/pull/1542), OPEN; branch `research/sms1-psg-reference-build-001`.
+- **Source pins:** ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`; MAME pinned master `20d278a27f121c8ef0ca561622267775fa9cab9d`; optional MAME 0.289 control `f34f02505e32c1993c6a782b6814232cbfc74e36` (not built).
+- **Build path:** CMake/Ninja with `ARES_CORES=ms` for ares; driver-scoped MAME build with `SUBTARGET=smspsg`, `SOURCES=src/mame/sega/sms.cpp`, `REGENIE=1`. MAME shortname `sms1`; configuration `sms1_ntsc`.
+- **Artifacts:** build script reads `reference-pins.json`, verifies exact commits, captures compiler/CMake/Ninja versions and binary SHA-256, and packages ares staging files plus the MAME driver binary. Manual workflow uploads artifacts for 14 days.
+- **Local validation:** build script `bash -n` PASS; reference-pins JSON parse/identity checks PASS.
+- **NOT RUN:** ares/MAME source builds, binary smoke checks, ROM execution, disposable instrumentation, reset/software-init, internal PSG traces and PCM.
+- **Trace anchors inspected:** ares `CPU::out`, PSG thread, SN76489 write/clock; MAME SMS1 I/O map, VDP `psg_w` forwarding, SN76496 write/tick path, optional Z80 `OUT (C),A` expansion.
+- **Production boundary:** no production code changes. The manual build workflow is reference tooling only; a successful compile is not compatibility evidence.
+- **Next:** validate/merge this build-preparation PR, manually dispatch the pinned reference workflow, then add version-pinned disposable trace instrumentation. Any unavailable field remains BLOCKED/NOT RUN.

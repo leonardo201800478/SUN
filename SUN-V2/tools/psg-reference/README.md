@@ -70,3 +70,18 @@ Each command writes 2048 independent cold-start ROMs and JSON manifests for gaps
     python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
 
 These tests validate ROM size/header/checksum/SHA, reset metadata, scenario isolation, port matrix coverage, exact T-state schedule and the emitted Z80 instruction subset. They do not validate emulator behavior.
+
+
+## Pinned reference builds
+
+The exact source revisions are recorded in reference-pins.json. Build artifacts are produced by the manual workflow .github/workflows/psg-reference-build.yml.
+
+To run the build script on Ubuntu 24.04 after installing the documented ares/MAME build dependencies:
+
+    bash SUN-V2/tools/psg-reference/build_reference_emulators.sh /tmp/sun-psg-work /tmp/sun-psg-artifacts
+
+The script builds the ares Master System core (ARES_CORES=ms) and a driver-scoped MAME target from src/mame/sega/sms.cpp. It verifies the pinned commits, records compiler/CMake/Ninja versions and binary SHA-256 values, and performs only executable/system-registration smoke checks.
+
+MAME machine shortname is sms1; sms1_ntsc is the machine configuration. The optional MAME 0.289 control revision is pinned but not built by the initial workflow.
+
+The build workflow is intentionally manual. It does not execute ROMs or claim PSG compatibility. ROM execution, reset-path validation and internal state tracing are separate follow-up activities.

@@ -104,6 +104,21 @@ At each internal PSG counter update, record the same digital state fields as are
 - Compare relative tick/write ordering and native counters first. Normalize timestamps only with an explicitly documented conversion.
 - No trace logger is added to SUN V2 production hot paths.
 
+
+### 3.4 Confirmed source anchors for disposable instrumentation
+
+The following locations were inspected at the exact revisions recorded in reference-pins.json. These are source observations about emulator implementations, not physical hardware FACTs.
+
+- ares SMS I/O route: ares/ms/cpu/memory.cpp, CPU::out(n16 address, n8 data). The implementation receives the full 16-bit address before routing to PSG.
+- ares PSG scheduler boundary: ares/ms/psg/psg.cpp. The PSG thread is created from the system colorburst domain divided by 16 and invokes SN76489::clock().
+- ares digital state: ares/component/audio/sn76489/sn76489.cpp and sn76489.hpp. Instrument write() and clock(); record native tone/noise counters, outputs, latch state and LFSR.
+- MAME SMS1 I/O map: src/mame/sega/sms.cpp. The map uses an 8-bit global mask and routes low-byte ports $40-$7F to the VDP PSG callback. This describes MAME's decode path, not silicon proof.
+- MAME VDP forwarding boundary: src/devices/video/315_5124.h, where psg_w() forwards the data byte to the SEGAPSG device.
+- MAME digital state: src/devices/sound/sn76496.cpp. Instrument write() and the internal divider/counter/LFSR update in sound_stream_update().
+- Optional MAME full-port trace: src/devices/cpu/z80/z80.lst at the OUT (C),A expansion point, before the SMS 8-bit address map. Use this only if the low-byte route trace does not preserve the high-byte discriminator.
+
+The reference build script and manual workflow are described in PSG_REFERENCE_BUILD_001.md. The initial build workflow is manual and does not execute ROMs or instrument PSG state.
+
 ## 4. Diagnostic ROM strategy
 
 Create an original SUN-authored SMS diagnostic ROM source and deterministic generator. Do not copy source or binaries from third-party diagnostic ROMs with unclear redistribution rights.
@@ -132,6 +147,19 @@ The original SUN generator is in SUN-V2/tools/psg-reference/build_sms1_psg_diag.
 - Local static validation: 17/17 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes to the manifest; both 2,048-ROM batches were generated and counted. This is generator evidence only, not ares/MAME runtime evidence.
 - MAME machine shortname is sms1; sms1_ntsc is its machine configuration.
 
+
+
+### 4.2 Pinned reference build automation
+
+- Source pins: SUN-V2/tools/psg-reference/reference-pins.json.
+- Build script: SUN-V2/tools/psg-reference/build_reference_emulators.sh.
+- Manual workflow: .github/workflows/psg-reference-build.yml.
+- ares v148 is built with ARES_CORES=ms using CMake/Ninja.
+- MAME is built from the pinned commit using the driver-scoped SOURCES=src/mame/sega/sms.cpp mechanism and subtarget smspsg.
+- The workflow verifies source commits, records toolchain versions and binary SHA-256 values, and uploads the build artifacts. It performs only executable/system-registration smoke checks.
+- The MAME 0.289 control revision is pinned as optional and is not built by this initial workflow.
+
+Build infrastructure is prepared; both emulator builds remain NOT RUN until the manual workflow completes. A successful compile is not PSG compatibility evidence.
 
 ## 5. First fixture batch
 
@@ -186,10 +214,10 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | Activity | Status |
 |---|---|
 | Reference source audit | PASS — see PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md |
-| ares source build | NOT RUN |
-| MAME source build | NOT RUN |
+| ares source build | NOT RUN — manual pinned build workflow prepared |
+| MAME source build | NOT RUN — driver-scoped build workflow prepared |
 | Disposable instrumentation patches | NOT RUN |
-| Diagnostic ROM source/generator | PASS locally — 16/16 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
+| Diagnostic ROM source/generator | PASS locally — 17/17 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
 | Sample generated ROM SHA-256 | PASS locally; manifests recorded in diagnostic report |
 | Identical runtime differential | NOT RUN |
 | Internal trace comparison | NOT RUN |
