@@ -387,7 +387,16 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 - **Issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506).
 - **Current baseline:** Z80-IO-001 merged; `sun-sms-vdp` remains device-state-only, not connected to Z80 I/O.
 - **Canonical ports (FACT, Sega Mark III Software Reference Manual Rev. 1):** `$3E` memory enables, `$3F` joystick control, `$7E/$7F` gun/counter inputs and PSG output at `$7F`, `$BE` VDP data, `$BF` VDP command/status, `$DC/$DD` controller inputs.
-- **Mirror model (OBSERVATION):** A7/A6/A0 decode and high-byte-insensitive I/O are reported by Charles MacDonald notes and SMS Power's 315-5216 thread. The older 2000 mirror post swaps `$80/$81` labels; canonical even=data/odd=control is established by the Sega manual and later sources. The model is regression-tested, not physically measured.
+- **Mirror model (OBSERVATION):** A7/A6/A0 decode and high-byte-insensitive I/O are reported by Charles MacDonald notes and SMS Power's 315-5216 thread. The 2000 mirror post transposes the A0 even/odd function labels, while its parenthetical `$BD/$BE` examples align with the canonical even=data/odd=control mapping. The model is regression-tested, not physically measured.
 - **Electrical status:** `known_mask=0xE0` describes semantic flags, not a drive mask. D4-D0 electrical ownership, pull-ups/keepers and bus resolution remain UNKNOWN.
 - **Timing:** 16/29 T-state access intervals are throughput constraints, not proof of the 315-5124 write-acceptance edge. VDP OUT remains BLOCKED until device-specific evidence exists.
 - **Next:** resolve 315-5216 profile/board differences, `$3E/$3F` and FM overlap; specify bus drive/hold evidence; measure or establish the VDP write edge. No production decoder, VDP write integration, PSG/FM work or snapshot composition is authorized by this research note.
+
+
+### Publication record — PR #1507
+
+- **Status:** MERGED.
+- **Merge SHA:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4`.
+- **Validated HEAD:** `31dec2e075eed3f9c573d4ad9c58168c4aee6542`.
+- **CI:** [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) SUCCESS — Windows x64 fmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED.
+- **Scope:** evidence ledger, exhaustive VDP port-mirror regression, and semantic rename to `STATUS_KNOWN_MASK`; no runtime decoder behavior change or physical bus claim.

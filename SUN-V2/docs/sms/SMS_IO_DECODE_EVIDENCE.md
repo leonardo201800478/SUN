@@ -185,3 +185,13 @@ The service schematic shows the CPU's I/O/control wiring and the 315-5124 connec
 This document does not close issue #1506. It establishes a provisional decode model, corrects the swapped legacy mirror row, and explicitly separates logical status knowledge from electrical bus drive.
 
 No production SMS I/O decoder, controller integration, PSG/FM integration, VDP write commit plan, electrical bus resolver, composite snapshot, ROM compatibility, or physical hardware validation is introduced by this increment.
+
+
+## 11. Validation and publication
+
+- **PR:** [#1507](https://github.com/leonardo201800478/SUN/pull/1507) — MERGED.
+- **Merge SHA:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4`.
+- **Validated HEAD:** `31dec2e075eed3f9c573d4ad9c58168c4aee6542`.
+- **CI:** [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) — Windows x64 Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED.
+- **Issue #1506:** remains OPEN because physical bus drive/hold and the 315-5124 write-acceptance edge are still UNKNOWN.
+- **Interpretation:** the exhaustive 65,536-address test is a regression of the current mirror model, not physical decoder validation.
