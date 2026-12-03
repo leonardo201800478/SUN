@@ -142,6 +142,19 @@ Before changing V1 or selecting V2 gains, trace the complete signal path at the 
 
 For each stage, record input/output peak, RMS, DC mean, crest factor and clipping count using repeatable source traces. Compare PSG-only, FM-only and hybrid runs. Do not attribute the V1 symptom to any single stage until this trace is complete.
 
+## 6.1 V1 source-path findings — partial static trace
+
+The current V1 source was inspected at repository HEAD `04a672c2e6bde67d07b37f1b82bce71d466a769c`:
+
+- `native/sn76489/src/psg.rs`: the PSG combines four bipolar channel contributions using attenuation values and multiplies the sum by `0.25`. Its digital mix is therefore bounded by the channel model near `[-1, +1]` before the FIR; this is a V1 software convention, not a measured voltage range.
+- `rust/runtime/sms-runtime/src/worker.rs`: the hybrid path creates two `MixSource` entries with `gain: 1.0` for both PSG and FM. The worker resamples FM to the PSG timeline and pairs equal-length source blocks.
+- `native/audio_runtime/src/dsp.rs`: `AudioMixer::mix_mono_into` performs a linear sum of each source multiplied by its source gain and master gain. It does not normalize, limit or clip the floating-point sum. The documented final saturation boundary is downstream PCM quantization.
+- The worker's FM diagnostics collect finite/nonzero sample counts, peak and RMS, but those metrics alone do not calibrate PSG/FM relative level.
+
+**Interpretation:** the V1 mixer applies no explicit per-chip balancing gain at the source boundary. The two sources enter with unity gain, so any mismatch in their upstream numerical scales is preserved into the sum. This is a concrete architectural weakness for level calibration, but it does **not** yet prove which FM synthesis/output stage or PSG filter stage caused the reported quiet-FM/loud-PSG result. A controlled trace must capture both source streams before mixing and after resampling.
+
+No code changes to V1 are proposed. These findings are static source observations and require runtime signal capture to quantify the actual imbalance.
+
 ## 7. Acceptance test matrix
 
 | Test | Stimulus | Required result |
