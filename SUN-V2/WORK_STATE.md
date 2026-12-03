@@ -942,4 +942,3 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Execution status:** plan documented; ares build NOT RUN; MAME build NOT RUN; instrumentation NOT RUN; diagnostic ROM/generator NOT RUN; ROM SHA NOT RUN; runtime differential NOT RUN; internal traces NOT RUN; PCM NOT RUN.
 - **Production boundary:** no PSG semantic change, I/O decoder, CHRONOS integration or YM2413 work is authorized. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
 - **Next:** validate PR #1535; then implement the disposable fixture generator and reference-only instrumentation, build the pinned emulators and run the same ROM/scenario matrix. If a build or trace field is unavailable, record it as BLOCKED/NOT RUN rather than substituting an unverified proxy.
-
