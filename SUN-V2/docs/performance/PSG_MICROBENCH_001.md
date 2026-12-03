@@ -120,11 +120,12 @@ The Tone-2 cases explicitly use `Tone2NoiseClockPolicy::IndependentCounterObserv
 
 ### 7.2 Environment and runs
 
-Three independent workflow executions ran three Release processes each (nine processes total):
+Four independent workflow executions ran three Release processes each (12 processes total):
 
 - [#47212792429](https://github.com/leonardo201800478/SUN/actions/runs/47212792429), artifact `15778995590`, benchmark source SHA `6418ca5f964dd69d523a3ad66206fd6d860d1c5a`.
 - [#47212969529](https://github.com/leonardo201800478/SUN/actions/runs/47212969529), artifact `15777453014`, rustfmt-only source SHA `86a4f9f57c08854d74a6da53220c6696e8c886b8`.
-- [#47213268800](https://github.com/leonardo201800478/SUN/actions/runs/47213268800), artifact `15779000530`, PR head `fb654835fbe7df26acb72b3e1fef39d9919b7a9d`; benchmark source unchanged from the previous run, documentation/report updates only.
+- [#47213268800](https://github.com/leonardo201800478/SUN/actions/runs/47213268800), artifact `15779000530`, report-update PR head `fb654835fbe7df26acb72b3e1fef39d9919b7a9`; benchmark source unchanged.
+- [#47213505634](https://github.com/leonardo201800478/SUN/actions/runs/47213505634), artifact `15778261524`, final benchmark PR head `5e223b8567cb347fc521b062e51e04465b2e7736`; benchmark source unchanged.
 
 | Field | Value |
 |---|---|
@@ -137,39 +138,39 @@ Three independent workflow executions ran three Release processes each (nine pro
 
 ### 7.3 Aggregate results
 
-Values are medians across the nine process runs and, within each family, across its three rate/period variants. Throughput is emulated seconds per measured wall-clock second.
+Values are medians across the 12 process runs and, within each family, across its three rate/period variants. Throughput is emulated seconds per measured wall-clock second.
 
 | Workload family | Chunk | p50 (µs) | p95 (µs) | p99 (µs) | Throughput (× realtime) | ns/internal tick |
 |---|---:|---:|---:|---:|---:|---:|
-| Fixed periodic | Bulk | 59.3 | 88.7 | 104.2 | 1,578× | 2.65 |
-| Fixed periodic | 256 clocks | 71.6 | 130.5 | 142.2 | 1,292× | 3.20 |
-| Fixed periodic | 16 clocks | 232.7 | 291.9 | 355.8 | 400× | 10.40 |
-| Fixed white | Bulk | 56.3 | 64.6 | 91.0 | 1,688× | 2.52 |
-| Fixed white | 256 clocks | 71.4 | 88.2 | 101.2 | 1,375× | 3.19 |
-| Fixed white | 16 clocks | 232.1 | 314.4 | 430.5 | 407× | 10.37 |
-| Tone-2 periodic (experimental) | Bulk | 56.1 | 64.8 | 86.4 | 1,743× | 2.51 |
-| Tone-2 periodic (experimental) | 256 clocks | 70.4 | 94.3 | 104.4 | 1,328× | 3.15 |
-| Tone-2 periodic (experimental) | 16 clocks | 232.4 | 351.2 | 423.9 | 405× | 10.39 |
-| Tone-2 white (experimental) | Bulk | 53.0 | 74.8 | 84.6 | 1,759× | 2.37 |
-| Tone-2 white (experimental) | 256 clocks | 70.3 | 96.6 | 108.5 | 1,337× | 3.14 |
-| Tone-2 white (experimental) | 16 clocks | 232.1 | 326.0 | 384.8 | 410× | 10.37 |
+| Fixed periodic | Bulk | 56.1 | 63.4 | 88.8 | 1,683× | 2.51 |
+| Fixed periodic | 256 clocks | 71.3 | 103.1 | 110.0 | 1,315× | 3.19 |
+| Fixed periodic | 16 clocks | 232.0 | 280.1 | 311.0 | 421× | 10.37 |
+| Fixed white | Bulk | 56.1 | 63.2 | 89.5 | 1,722× | 2.51 |
+| Fixed white | 256 clocks | 70.1 | 81.6 | 98.9 | 1,394× | 3.13 |
+| Fixed white | 16 clocks | 232.0 | 289.1 | 322.5 | 416× | 10.37 |
+| Tone-2 periodic (experimental) | Bulk | 53.1 | 60.5 | 85.9 | 1,794× | 2.37 |
+| Tone-2 periodic (experimental) | 256 clocks | 70.1 | 90.0 | 100.3 | 1,383× | 3.13 |
+| Tone-2 periodic (experimental) | 16 clocks | 232.0 | 276.9 | 357.3 | 417× | 10.37 |
+| Tone-2 white (experimental) | Bulk | 52.6 | 68.2 | 82.4 | 1,865× | 2.35 |
+| Tone-2 white (experimental) | 256 clocks | 69.2 | 86.1 | 100.2 | 1,377× | 3.09 |
+| Tone-2 white (experimental) | 16 clocks | 232.0 | 272.3 | 351.9 | 415× | 10.37 |
 
 ### 7.4 Runner variance and interpretation
 
-Across the 27 process observations per workload family, hosted-runner throughput ranges were broad:
+Across the 36 process observations per workload family, hosted-runner throughput ranges were broad:
 
 | Workload family | Bulk range | 256-clock range | 16-clock range |
 |---|---:|---:|---:|
-| Fixed periodic | 830–1,875× | 698–1,439× | 271–430× |
-| Fixed white | 886–1,873× | 986–1,445× | 322–432× |
-| Tone-2 periodic | 777–1,937× | 639–1,443× | 273–426× |
-| Tone-2 white | 783–1,942× | 769–1,455× | 274–428× |
+| Fixed periodic | 830–2,807× | 698–2,459× | 271–821× |
+| Fixed white | 886–2,834× | 986–2,484× | 322–801× |
+| Tone-2 periodic | 777–2,774× | 639–2,403× | 273–826× |
+| Tone-2 white | 783–2,809× | 769–2,391× | 274–824× |
 
-The robust result is the relative call-granularity cost: 16-clock calls are approximately 3.9–4.3× slower than bulk advancement by median throughput. Bulk and 256-clock advancement are substantially closer. This is API-call overhead in the isolated digital core; it does not authorize changing machine-time boundaries or CHRONOS safe horizons.
+Runner scheduling noise is material, so these absolute throughput values are regression baselines, not desktop CPU predictions. The robust result is relative: 16-clock calls are approximately 4.0–4.5× slower than bulk advancement by median throughput. Bulk and 256-clock advancement are substantially closer. This is API-call overhead in the isolated digital core; it does not authorize changing machine-time boundaries or CHRONOS safe horizons.
 
-For every individual scenario, the final-state checksum was identical across all three chunk sizes and all nine process repetitions. White-noise and Tone-2 comparison workloads do not show a consistent large CPU penalty over fixed periodic noise in this benchmark. Small differences are not treated as meaningful because runner scheduling variance is substantial.
+For every individual scenario, the final-state checksum was identical across all three chunk sizes and all 12 process repetitions. White-noise and Tone-2 comparison workloads do not show a consistent large CPU penalty over fixed periodic noise in this benchmark. Small differences are not treated as meaningful because runner scheduling variance is substantial.
 
-These figures are a regression baseline, not a prediction for the user's desktop CPU. A paired run on the target Windows machine and an integrated SMS frame-level measurement are still required before performance sign-off.
+A paired run on the target Windows machine and an integrated SMS frame-level measurement are still required before performance sign-off.
 
 ### 7.5 What remains unresolved
 
