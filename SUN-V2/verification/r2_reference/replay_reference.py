@@ -97,6 +97,32 @@ def _validate_event(event: object) -> str | None:
     return None
 
 
+def _accepted_same_time_order_error(accepted: tuple[AcceptedInput, ...]) -> str | None:
+    """Reject accepted logs that cannot have a stable same-instant logical order."""
+    by_time = {}
+    for item in accepted:
+        by_time.setdefault(item.event.at_common, []).append(item.event)
+    for events in by_time.values():
+        if len(events) < 2:
+            continue
+        if all(event.commutative for event in events):
+            keys = tuple(
+                (event.logical_order if event.logical_order is not None else -1, event.identity)
+                for event in events
+            )
+            if keys != tuple(sorted(keys)):
+                return "commutative accepted inputs are not in canonical same-time order"
+            continue
+        orders = tuple(event.logical_order for event in events)
+        if (
+            any(order is None for order in orders)
+            or len(set(orders)) != len(orders)
+            or orders != tuple(sorted(orders))
+        ):
+            return "noncommutative accepted inputs lack a unique ordered same-time sequence"
+    return None
+
+
 def _validate_state(state: object) -> str | None:
     """Validate participant contracts, admitted sequence, and replay ledgers."""
     if not isinstance(state, ReplayState) or type(state.profile) is not str or not state.profile.strip():
@@ -161,15 +187,40 @@ def _validate_state(state: object) -> str | None:
         return "invalid accepted input log"
     if tuple(item.sequence for item in state.accepted) != tuple(range(1, len(state.accepted) + 1)):
         return "non-contiguous accepted input sequence"
+    order_error = _accepted_same_time_order_error(state.accepted)
+    if order_error is not None:
+        return order_error
+    contracts_by_class = {contract.input_class: contract for contract in state.contracts}
+    for accepted in state.accepted:
+        event = accepted.event
+        contract = contracts_by_class.get(event.input_class)
+        if (
+            contract is None
+            or event.owner not in contract.participants
+            or set(event.participants) != set(contract.participants)
+        ):
+            return "accepted input diverges from profile participant contract"
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
+    expected_applied_ids = tuple(
+        identity for identity in accepted_ids if identity in set(state.applied_ids)
+    )
+    if state.applied_ids != expected_applied_ids:
+        return "applied input order diverges from accepted sequence"
     if any(
         type(pair) is not tuple or len(pair) != 2
         or type(pair[0]) is not str or type(pair[1]) is not str
         for pair in state.virtual_effects
     ):
         return "invalid virtual effect ledger"
+    expected_virtual_effects = tuple(
+        (item.event.identity, item.event.payload)
+        for item in state.accepted
+        if item.event.identity in set(state.applied_ids)
+    )
+    if state.virtual_effects != expected_virtual_effects:
+        return "virtual effect ledger diverges from accepted/applied inputs"
     return None
 
 
@@ -189,6 +240,28 @@ def _frontier(state: ReplayState, participants: tuple[str, ...]) -> tuple[Replay
     return ReplayCode.OK, max(values)
 
 
+def _same_time_append_is_deterministic(
+    accepted: tuple[AcceptedInput, ...], event: ExternalInput,
+) -> bool:
+    """Require an incremental same-time input to append in the batch's canonical order."""
+    peers = [item.event for item in accepted if item.event.at_common == event.at_common]
+    if not peers:
+        return True
+    group = peers + [event]
+    if all(item.commutative for item in group):
+        keys = [
+            (item.logical_order if item.logical_order is not None else -1, item.identity)
+            for item in group
+        ]
+        return keys[-1] == max(keys)
+    orders = [item.logical_order for item in group]
+    return (
+        all(order is not None for order in orders)
+        and len(set(orders)) == len(orders)
+        and event.logical_order > max(order for order in orders[:-1] if order is not None)
+    )
+
+
 def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     """Admit an input using the complete A(E), then invalidate participant horizons."""
     invalid = _validate_state(state) or _validate_event(event)
@@ -202,6 +275,10 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     contract = next((item for item in state.contracts if item.input_class == event.input_class), None)
     if contract is None or event.owner not in contract.participants or set(event.participants) != set(contract.participants):
         return ReplayEvaluation(ReplayCode.BLOCKED, state, "profile participant contract is incomplete or mismatched")
+    if any(item.event.at_common > event.at_common for item in state.accepted):
+        return ReplayEvaluation(ReplayCode.INDETERMINATE, state, "incremental input precedes an already accepted event")
+    if not _same_time_append_is_deterministic(state.accepted, event):
+        return ReplayEvaluation(ReplayCode.INDETERMINATE, state, "incremental same-time input cannot append in a stable logical order")
     code, frontier = _frontier(state, contract.participants)
     if code is not ReplayCode.OK:
         return ReplayEvaluation(code, state, "complete admission frontier unavailable")
