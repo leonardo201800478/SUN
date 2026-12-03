@@ -13,7 +13,8 @@ The generator writes a 32 KiB ROM and a JSON manifest containing the ROM SHA-256
 
 Supported scenarios:
 
-- **cold-start-first-data** — first PSG write is a data byte, before any latch byte.
+- **cold-start-first-data** — first PSG write is a data byte after a cold power-on, before any latch byte.
+- **reset-first-data** — same ROM bytes, but the manifest requires an explicitly recorded emulator reset/software-init path before the first data byte. The ROM cannot trigger or identify the emulator's internal reset path; the harness must do so.
 - **volume-data-byte** — tests data bytes while attenuation register 1 is selected.
 - **address-alias-sweep** — tests $40, $41, $5E, $5F, $7E, $7F and negative controls $C0/$C1.
 - **high-byte-sweep** — tests OUT (C),A with B = $00, $40, $80, $C0.
