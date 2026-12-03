@@ -128,8 +128,8 @@ The ROM must expose a stable synchronization marker and execute one scenario per
 | IO-003 | Negative controls $C0 and $C1 | Confirm no PSG write on plain SMS1 profile |
 | WR-001 | Latch each attenuation register, then send data bytes without another latch | Attenuation data-byte behavior |
 | TN-001 | Tone periods 0, 1, 2, 3 and $3FF | Boundary and ordinary tone-counter behavior |
-| NZ-001 | Fixed periodic noise | Seed, reload, shift interval and output sampling |
-| NZ-002 | Fixed white noise | Feedback taps and output sampling |
+| NZ-001 | Fixed periodic noise, one selected rate per cold-start ROM | Seed, reload, shift interval and output sampling |
+| NZ-002 | Fixed white noise, one selected rate per cold-start ROM | Feedback taps and output sampling |
 | NZ-003 | Rewrite noise control at multiple phases | LFSR reset versus output/divider phase |
 | T2-001 | Tone-2-derived periodic and white noise at steady state | Baseline shift cadence |
 | T2-002 | Rewrite Tone 2 while noise is active across a controlled offset sweep | Active countdown preservation/reload/phase coupling |
@@ -149,6 +149,7 @@ Primary evidence:
 
 Supplementary evidence:
 
+- For a fixed-noise mode, continue the instrumented run until at least 65,536 LFSR shifts are recorded or a complete repeated state cycle is established. Stop by virtual shift count/state, not host wall-clock duration.
 - MAME WAV output using -wavwrite.
 - Lossless ares host audio capture if available.
 - Preserve original PCM files; any resampling, polarity inversion, gain normalization, filtering or alignment must be performed on derived copies and fully documented.
