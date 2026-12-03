@@ -31,6 +31,15 @@ MAME_SOURCES="${PIN_VALUES[6]}"
 MAME_SHORTNAME="${PIN_VALUES[7]}"
 MAME_CONFIGURATION="${PIN_VALUES[8]}"
 
+if [[ ! "$ARES_COMMIT" =~ ^[0-9a-f]{40}$ || ! "$MAME_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+  printf "Invalid pinned source commit in %s\\n" "$PINS_FILE" >&2
+  exit 2
+fi
+if [[ "$ARES_CORE" != "ms" || "$MAME_SUBTARGET" != "smspsg" || "$MAME_SOURCES" != "src/mame/sega/sms.cpp" || "$MAME_SHORTNAME" != "sms1" || "$MAME_CONFIGURATION" != "sms1_ntsc" ]]; then
+  printf "Reference pin manifest does not describe the expected SMS1 profile\\n" >&2
+  exit 2
+fi
+
 mkdir -p "$WORK_DIR" "$ARTIFACT_DIR"
 
 clone_at_commit() {
