@@ -1088,6 +1088,14 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         == snapshot.descriptor.commit_count as usize;
     let all_complete = samples_complete && commits_complete;
     let waiting = snapshot.wait.asserted || snapshot.wait.external_wait_pending;
+    let has_effects = snapshot.samples.iter().any(Option::is_some)
+        || snapshot.commits.iter().any(Option::is_some);
+    if io_operation
+        && has_effects
+        && (snapshot.wait.automatic_tw_count != 1 || snapshot.wait.sample_count < 2)
+    {
+        return false;
+    }
 
     match snapshot.state {
         TransactionState::Created => {
