@@ -23,10 +23,7 @@ fn read_driven(memory: &SmsMemory, address: u16) -> u8 {
     }
 }
 
-fn execute_one_instruction(
-    memory: &mut SmsMemory,
-    bridge: &mut Z80ChronosBridge,
-) -> u8 {
+fn execute_one_instruction(memory: &mut SmsMemory, bridge: &mut Z80ChronosBridge) -> u8 {
     bridge.begin_instruction().expect("begin instruction");
 
     loop {
