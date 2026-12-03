@@ -45,8 +45,10 @@ def run_mutant(
     environment["PYTHONHASHSEED"] = "0"
     with tempfile.TemporaryDirectory(prefix="sun-r2-mutant-") as temporary:
         destination = Path(temporary)
-        for source in HERE.glob("*.py"):
-            shutil.copy2(source, destination / source.name)
+        # Copy the complete reference fixture set, including committed CSV vectors.
+        for asset in HERE.iterdir():
+            if asset.is_file():
+                shutil.copy2(asset, destination / asset.name)
         mutant_path = destination / source_path.name
         mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
         completed = subprocess.run(
@@ -67,14 +69,31 @@ def run_mutant(
         if target_position >= 0 else ""
     )
     expected_assertion = target_position >= 0 and "AssertionError" in target_failure
-    killed = completed.returncode != 0 and expected_assertion
+    failure_lines = [
+        line.strip() for line in output.splitlines()
+        if line.startswith(("FAIL: ", "ERROR: "))
+    ]
+    error_lines = [line for line in failure_lines if line.startswith("ERROR: ")]
+    unrelated_failure_lines = [
+        line for line in failure_lines
+        if line.startswith("FAIL: ") and not line.startswith(target_marker)
+    ]
+    killed = completed.returncode != 0 and expected_assertion and not error_lines
+    if killed:
+        status = "KILLED"
+    elif completed.returncode == 0:
+        status = "SURVIVED"
+    else:
+        status = "BLOCKED"
     return {
         "name": name,
-        "status": "KILLED" if killed else "SURVIVED",
+        "status": status,
         "target_test": target_test,
         "source_relative": source_relative,
         "mutant_sha256": sha256(mutated.encode("utf-8")),
         "target_test_failed_by_assertion": expected_assertion,
+        "error_tests": error_lines[:3],
+        "unrelated_failure_tests": unrelated_failure_lines[:3],
         "target_failure_excerpt": target_failure[-240:],
     }
 
