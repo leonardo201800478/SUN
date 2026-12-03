@@ -505,11 +505,14 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         second_restore = restore_dispatch_cycle(newer_snapshot.snapshot, active_cycle=first_restore.cycle)
         self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
         self.assertEqual(second_restore.cycle.cycle_generation, 2)
+        self.assertEqual(second_restore.cycle.restore_epoch, 2)
 
         # Rolling back again from the older immutable snapshot must create a
         # fresh cut generation; it must not resurrect the first restore token.
         replayed_old = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=second_restore.cycle)
         self.assertEqual(replayed_old.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(replayed_old.cycle.cycle_generation, 1)
+        self.assertEqual(replayed_old.cycle.restore_epoch, 3)
         stale = emit_child(
             replayed_old.cycle, first_token, state, owner="cpu",
             identity="stale-branch-child", generation=1,
