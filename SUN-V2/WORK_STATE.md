@@ -909,3 +909,23 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Build small deterministic PSG test ROMs/traces for write mirrors, high-byte behavior, fixed-noise rates, Tone-2-derived noise, reset/write phase and observable audio sequence. Run the identical ROM/input sequence across references.
 - Update acceptance claims only to the strongest evidence actually available: source fact, cross-emulator observation, recording observation, inference or unknown.
 - This correction changes validation methodology/documentation only; no PSG production behavior or bus commit edge is authorized by it.
+
+
+---
+
+## SMS-PSG-007 — independent emulator source audit (2026-12-03)
+
+- **Methodology PR:** [#1532](https://github.com/leonardo201800478/SUN/pull/1532), MERGED; validated HEAD 59b22efe570a6a65084318eeed0363b1fd44760e; merge SHA 45ab1e9a008abbd498e729ff09a96ca6f9227940; CI [#47217337539](https://github.com/leonardo201800478/SUN/actions/runs/47217337539) SUCCESS. Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED, not PASS.
+- **Source-audit PR:** [#1533](https://github.com/leonardo201800478/SUN/pull/1533), OPEN; branch docs/sun-v2-psg-reference-implementation-audit. Base is the #1532 merge SHA above. Documentation-only.
+- **Deliverable:** SUN-V2/docs/sms/PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md.
+- **ares pin:** release v148, commit 0aafd85789215e84e1e43415c07d4c88461b7899. Inspected master HEAD 99a40a48677075c4b6b120ef69c656fe48fbed98; PSG scheduling and SN76489 implementation blobs are identical between release and current master.
+- **MAME pin:** current master 20d278a27f121c8ef0ca561622267775fa9cab9d. Latest inspected release 0.289 is commit f34f02505e32c1993c6a782b6814232cbfc74e36; it predates relevant commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which also changes shared SEGAPSG noise-output state after a noise-register write. Keep release and master results separately identified.
+- **Profile:** ares [Sega] Master System (NTSC-U), Model::MasterSystemI, VDP Revision default 2; MAME sms1 / sms1_ntsc, VDP 315-5124. BIOS/reset path and test ROM remain unselected.
+- **Clock source audit:** ares PSG thread/stream uses system.colorburst()/16. MAME VDP clock is 10.738635 MHz, SEGAPSG input is VDP/3, and its internal counter update is every 16 PSG input-clock cycles. This is an emulator-source rate mapping, not a physical phase/reset claim.
+- **I/O source audit:** both source paths route $40-$7F writes to PSG and include $7F; both are consistent with high-byte-insensitive decode. This remains source-level OBSERVATION, not runtime validation or physical latch-edge proof.
+- **Implementation divergences:** initial selected register (ares 0 vs MAME 3); attenuation data-byte update (ares no-op vs MAME update); LFSR output sampled before shift in ares vs after shift in MAME; noise-control output reset differs in current MAME; Tone-2 counter representations differ; both source implementations toggle period 0/1 per internal tick, conflicting with the current SMS Power constant-high OBSERVATION.
+- **Classification:** all source behavior is OBSERVATION. Steady-state 2N Tone-2 shift-cadence equivalence is HYPOTHESIS/INFERENCE. Physical behavior remains UNKNOWN where the source models disagree or have not been run.
+- **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
+- **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
+- **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
+- **Next:** after PR #1533 is validated and merged, build the pinned ares/MAME references, create and hash one deterministic SMS1 NTSC-U diagnostic ROM, execute the fixture matrix in both, and preserve all traces/PCM and configuration metadata. If they disagree, audit a third independent implementation; do not decide by majority.

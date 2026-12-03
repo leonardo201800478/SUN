@@ -24,7 +24,7 @@ This review accepts the current PSG crate only as a device-local digital state m
 | Atomic error behavior | PASS | Tone-2 blocked/unsupported advancement and arithmetic overflow return before state mutation |
 | Snapshot/restore of device state | PASS | Snapshot includes divider remainder, counters, LFSR, latch and model policies; restore validates before mutation |
 | Whole-machine snapshot | NOT IN SCOPE | CPU, bus transactions, CHRONOS deadlines and peripheral composition are not represented here |
-| Exact physical I/O acceptance | BLOCKED | Core accepts a byte after its caller decides the write has committed; it does not choose T-state/M-cycle/phase |
+| Physical silicon latch edge | UNKNOWN | Not required as a physical fact for compatibility integration; the caller must supply a bounded, evidence-backed compatibility commit event |
 
 The crate does not schedule events, resolve simultaneous hardware events, or select the regional system-clock frequency/phase. SMS Power describes CPU and PSG as sharing the system clock domain, so no separate Z80-to-PSG ratio is required; the machine/CHRONOS owner still supplies elapsed cycles from that shared domain.
 
@@ -70,7 +70,7 @@ Together with the original tests and the new preserved-countdown test, the crate
 2. Decide and record noise-divider phase behavior on noise-control writes, or keep the profile blocked.
 3. Keep Tone-2 noise blocked until its phase/write relationship is sufficiently characterized; do not enable the independent-counter observation as a silent default.
 4. Use the shared Z80/PSG system-clock domain directly for input cycles; select the regional clock frequency and preserve its rational phase in the machine/CHRONOS snapshot. The PSG's /16 remainder remains in its device snapshot.
-5. Define the bus/device-specific write-acceptance point for port $7F before calling `write_data`.
+5. Define a bounded PSG I/O compatibility commit event for port $7F from pinned independent emulator source/traces and observable differential results before calling `write_data`. The exact physical silicon latch edge may remain UNKNOWN and is not a measurement prerequisite.
 6. Compose PSG state into the SMS machine snapshot only after CPU, bus, CHRONOS and other peripheral pending state have a coherent snapshot contract.
 7. Add deterministic trace tests across machine chunk boundaries and compare the integrated state against the independent reference model.
 
@@ -86,7 +86,7 @@ Together with the original tests and the new preserved-countdown test, the crate
 - No resolution of the Mark III noise-clock label discrepancy.
 - No proven Tone-2 noise phase relation.
 - No universal reset/power-on phase.
-- No Z80 I/O decoder or port $7F commit edge; the Bus Signals equation conflicts with the software-visible port/mirror descriptions.
+- No Z80 I/O decoder or selected compatibility commit event; the Bus Signals equation conflicts with the software-visible port/mirror descriptions. The exact physical silicon latch edge may remain UNKNOWN and is not a project gate.
 - No CHRONOS integration, whole-machine snapshot, PCM, DSP, CPAL, frame pacing or gameplay validation.
 
-**Final review status:** the device-local digital core is acceptable as an isolated first implementation slice under R5. Machine integration remains blocked on the listed profile, clock and bus contracts. Issue #1509 remains OPEN.
+**Final review status:** the device-local digital core is acceptable as an isolated first implementation slice under R5. Machine integration remains blocked on the listed profile/clock, unresolved noise policies and a bounded observable I/O compatibility commit event. It is not blocked on a new physical capture or proof of the internal silicon latch edge. Issue #1509 remains OPEN.

@@ -7,7 +7,7 @@
 
 ## 1. Purpose and limits
 
-This file freezes a reproducible interpretation of the published SMS Power LFSR pseudocode so future tests can detect convention drift. The vectors are **derived from that published algorithm**. They are not independent hardware golden vectors and do not close the request for raw SMS1 captures.
+This file freezes a reproducible interpretation of the published SMS Power LFSR pseudocode so future tests can detect convention drift. The vectors are **derived from that published algorithm**. They are not independent hardware golden vectors. The current validation strategy uses deterministic runs against pinned independent emulator references; new physical captures are not required or a project gate.
 
 The source page's history reports that Charles MacDonald sampled SMS1 noise and found the same bit pattern as SMS2, Game Gear and Genesis (history entry dated 21 April 2003). The page does not publish the raw capture, acquisition setup, exact alignment to reset, or Tone-2 phase. This is an OBSERVATION supporting the SMS-specific pattern, not a complete timing oracle.
 
@@ -152,19 +152,20 @@ Classification: OBSERVATION. The page does not identify a specific SMS1 VDP revi
 
 Do not promote this to a universal reset contract. Keep register defaults, generator phase, divider phase and output flip-flop state as separate questions.
 
-## 8. Discriminating physical/reference tests still required
+## 8. Discriminating emulator-reference tests still required
 
-1. Obtain or produce a raw SMS1 capture of the first several hundred white-noise bits after a known noise-register write, including sample rate, analog path and alignment method.
-2. Repeat on a second SMS1 board/315-5124 revision where available; record board and VDP markings.
-3. Capture periodic mode to verify seed/output polarity and the 16-state loop.
-4. Capture fixed rates and compare measured shift periods against input/512, input/1024 and input/2048.
-5. Sweep Tone 2 period while noise rate 3 is active; capture both Tone 2 output and noise transitions to determine phase and edge relation.
-6. Write Tone 2 period at multiple phases while rate 3 is active; determine whether the noise divider tracks, reloads, or maintains an independent phase.
-7. Write the noise control register at multiple phases; separate LFSR reset from divider reset/phase behavior.
-8. Capture tone period updates between latch and data bytes to verify immediate mixed-register behavior on the target integrated VDP.
-9. Distinguish power-on from console reset and software initialization.
+1. Run the same deterministic SMS1 NTSC diagnostic ROM in at least two independently developed, pinned emulator builds. Record exact commits, build options, machine profiles, VDP revision, BIOS/reset path, ROM source revision and SHA-256.
+2. Compare periodic and white-noise output sequences against these derived vectors, preserving each implementation's pre-shift and post-shift state/output conventions.
+3. Compare fixed-noise shift cadence against the documented counter model; do not treat the arithmetic derivation as a physical measurement.
+4. Sweep Tone 2 period while noise rate 3 is active. Preserve exact virtual-cycle offsets and compare the next LFSR shift and complete subsequent sequence.
+5. Write Tone 2 period at multiple phases while rate 3 is active; distinguish current-countdown preservation, reload and phase-coupled alternatives.
+6. Write the noise-control register at multiple phases; record LFSR reset, output state, divider countdown and phase separately.
+7. Test period 0, 1 and 2 separately in ordinary tone and Tone-2-noise modes. Do not extrapolate from N greater than 2.
+8. Compare cold-start, software reset and first-write behavior separately. Preserve each emulator's raw trace and any source-level instrumentation patch.
+9. Capture internal digital state traces where exposed. PCM/audio may supplement them, but document sample rate, channel format, output backend, resampler, polarity, gain and temporal alignment.
+10. Existing trustworthy real-hardware recordings may be used as optional external corroboration with provenance and limitations. Do not request new hardware captures or make them a prerequisite.
 
-No raw hardware capture is included in this PR. All derived vectors remain software-reference fixtures.
+All derived vectors remain software-reference fixtures. Runtime differential results are NOT RUN until the pinned builds and identical diagnostic ROM have been executed.
 
 ## 9. References
 
@@ -175,4 +176,4 @@ No raw hardware capture is included in this PR. All derived vectors remain softw
 
 ## 10. Acceptance boundary
 
-This file adds reproducible model-derived vectors and records a source discrepancy. It does not supply an independent hardware golden sequence, close Tone-2 phase, identify the physical PSG clock node, define the reset phase, establish the I/O write-acceptance edge, or authorize production implementation/integration.
+This file adds reproducible model-derived vectors and records a source discrepancy. It does not supply an independent hardware golden sequence, close Tone-2 phase, identify the physical PSG clock node, define the reset phase, establish the observable I/O compatibility commit event, or authorize production implementation/integration. The exact physical latch edge may remain UNKNOWN; new physical measurements are not required.

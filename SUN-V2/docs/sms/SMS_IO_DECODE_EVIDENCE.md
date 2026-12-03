@@ -158,7 +158,7 @@ The service schematic shows the CPU's I/O/control wiring and the 315-5124 connec
 5. Test `$3E/$3F` readback and Japanese/export TH behavior separately on documented board revisions.
 6. Test FM `$F0-$F2` overlap only on a Japanese SMS profile with the relevant hardware present.
 7. Determine per-bit bus drive/hold behavior with a logic analyzer/oscilloscope or a source that explicitly establishes electrical behavior.
-8. Determine the VDP write acceptance edge from signal measurements or a primary chip-level source. Until then, VDP writes remain blocked.
+8. Compare pinned independent emulator source/traces and observable VDP write effects to select a bounded compatibility commit event. The exact physical 315-5124 latch edge may remain UNKNOWN; new physical measurements are not required. Keep VDP writes blocked only until an observable compatibility event is sufficiently constrained.
 
 ## 9. References
 
