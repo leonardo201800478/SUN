@@ -3,7 +3,7 @@
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
 **Branch desta atualização:** `docs/work-state-mainline-merge-reconciliation-20261203`
-**Baseline atual:** `main` — `dae8dd245dffddd95f1e045d3a8102d15960e99d` (após as integrações incrementais #1466–#1481 em 03/12/2026).
+**Baseline de código da main pré-merge desta PR documental:** `dae8dd245dffddd95f1e045d3a8102d15960e99d` (HEAD da main antes da PR #1482; esta PR altera somente documentação).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -41,7 +41,7 @@
 
 ### Fechamento das integrações incrementais — main (2026-12-03)
 
-**Baseline publicado:** `dae8dd245dffddd95f1e045d3a8102d15960e99d`.
+**Baseline de código pré-merge da PR #1482:** `dae8dd245dffddd95f1e045d3a8102d15960e99d`.
 
 | PR | Merge SHA | Conteúdo e validação |
 |---|---|---|
