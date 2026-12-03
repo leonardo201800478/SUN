@@ -1159,6 +1159,220 @@ mod tests {
     }
 
     #[test]
+    fn in_a_immediate_runs_through_chronos_and_samples_only_at_io_t3() {
+        let initial = Z80Registers {
+            pc: 0x4000,
+            a: 0xA5,
+            ..Z80Registers::default()
+        };
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        bridge.begin_instruction().unwrap();
+
+        execute_m1(&mut bridge, 0xDB);
+        execute_immediate_operand(&mut bridge, 0xBE);
+
+        let t1 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T1
+                    && pins.port_address == 0xA5BE
+                    && pins.iorq_n
+                    && pins.rd_n
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t2.action(),
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T2 && pins.wait_sample && !pins.iorq_n && !pins.rd_n
+        ));
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            tw.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ));
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t3.action(),
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
+        ));
+        let sample = bridge.sample_read(t3, 0x5A).unwrap();
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_sample: Some(sample),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xDB));
+        assert_eq!(bridge.cpu().registers().a, 0x5A);
+        assert_eq!(bridge.cpu().registers().pc, 0x4002);
+        assert_eq!(bridge.clock().total_cycles(), 11);
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
+    fn out_immediate_a_blocks_without_device_edge_and_commits_fixture_edge_once() {
+        let initial = Z80Registers {
+            pc: 0x5000,
+            a: 0x66,
+            ..Z80Registers::default()
+        };
+        let clock = ClockDomain::new(ClockRatio::new(1, 3).unwrap(), MachineTime::ZERO);
+        let cpu = Z80::new_with_identity(initial, 0x5A, 0);
+        let adapter = sun_z80_bus_adapter::Z80BusAdapter::new(0x5A, 0);
+        let mut bridge = Z80ChronosBridge::new(clock, cpu, adapter);
+        bridge.begin_instruction().unwrap();
+
+        execute_m1(&mut bridge, 0xD3);
+        execute_immediate_operand(&mut bridge, 0xBE);
+        let before_block = bridge.current_time();
+        assert_eq!(
+            bridge
+                .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+                .unwrap(),
+            GrantDecision::BlockedIoWriteBoundary {
+                port_address: 0x66BE
+            }
+        );
+        assert_eq!(bridge.current_time(), before_block);
+        assert_eq!(bridge.clock().total_cycles(), 7);
+
+        let plan = CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::DeviceSpecific(0xBEEF),
+            evidence: EvidenceClass::Fact,
+        };
+        let t1 = match bridge
+            .grant_next_tstate_with_io_write_commit_plan(
+                AdvanceConstraints::new(MachineTime::from_ticks(u128::MAX)),
+                Some(plan),
+            )
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected I/O write T1 grant, got {other:?}"),
+        };
+        assert!(matches!(
+            t1.action(),
+            Z80Action::IoWrite(pins)
+                if pins.phase == IoCyclePhase::T1
+                    && pins.port_address == 0x66BE
+                    && pins.data == 0x66
+        ));
+        bridge
+            .complete_grant(t1, Z80TStateInput::default())
+            .unwrap();
+
+        let t2 = grant_unconstrained(&mut bridge);
+        let wait_t2 = bridge
+            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                t2,
+                Z80TStateInput {
+                    wait_observation: Some(wait_t2),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let tw = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            tw.action(),
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::TwAutomatic
+        ));
+        let wait_tw = bridge
+            .record_wait_sample(tw, 1, WaitSource::Fixture, false)
+            .unwrap();
+        bridge
+            .complete_grant(
+                tw,
+                Z80TStateInput {
+                    wait_observation: Some(wait_tw),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        let t3 = grant_unconstrained(&mut bridge);
+        assert!(matches!(
+            t3.action(),
+            Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::T3 && pins.device_commit_pending
+        ));
+        let effects = Cell::new(0_u8);
+        let receipt = bridge
+            .commit_io_write(t3, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        let retry = bridge
+            .commit_io_write(t3, plan.boundary, 0x6601, || {
+                effects.set(effects.get() + 1);
+                Ok::<(), ()>(())
+            })
+            .unwrap();
+        assert_eq!(receipt, retry);
+        assert_eq!(effects.get(), 1);
+        bridge
+            .complete_grant(
+                t3,
+                Z80TStateInput {
+                    io_commit: Some(receipt),
+                    ..Z80TStateInput::default()
+                },
+            )
+            .unwrap();
+
+        assert_eq!(bridge.acknowledge_instruction_boundary(), Ok(0xD3));
+        assert_eq!(bridge.cpu().registers().a, 0x66);
+        assert_eq!(bridge.cpu().registers().pc, 0x5002);
+        assert_eq!(bridge.clock().total_cycles(), 11);
+        assert_eq!(bridge.current_time(), MachineTime::from_ticks(33));
+        assert_eq!(effects.get(), 1);
+        assert!(!bridge.adapter().has_pending_transaction());
+    }
+
+    #[test]
     fn wait_assertion_and_tw_release_preserve_transaction_identity() {
         let mut bridge = bridge(1, 3);
         bridge.begin_instruction().unwrap();
