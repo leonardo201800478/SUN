@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integrity tests** **8 R2-T12 replay-log integrity tests** and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **299 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integrity tests**, **8 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **299 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
