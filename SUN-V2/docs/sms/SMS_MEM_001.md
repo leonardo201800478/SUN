@@ -24,7 +24,7 @@
 ## Implemented behavior
 
 - Linear ROM mapping for explicitly unbanked images.
-- Sega mapper with caller-supplied initial control and bank registers.
+- Sega mapper with caller-supplied initial control and effective bank selections.
 - Optional bank shift only for an explicitly selected 512 KiB-capable mapper revision with an exactly 512 KiB image.
 - Sega mapper images larger than the documented 1 MiB bank window are rejected.
 - Three ROM slots and the fixed first 1 KiB region.
