@@ -168,6 +168,10 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(reset_manifest["scenario"], "reset-first-data")
         self.assertEqual(reset_manifest["reset_procedure"], "ares reference harness: explicit reset API path under test")
 
+    def test_reset_first_data_requires_explicit_reset_path(self):
+        with self.assertRaises(ValueError):
+            self.build("reset-first-data")
+
     def test_volume_data_byte_isolated_scenario(self):
         _, manifest = self.build("volume-data")
         stages = {write["stage"] for write in manifest["writes"]}
@@ -215,7 +219,8 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             self.assertTrue(policy["continue_after_cpu_halt"])
             self.assertEqual(policy["minimum_lfsr_shifts"], 65536)
             self.assertTrue(policy["stop_if_complete_state_cycle_repeats"])
-            self.assertIn("divider_phase", policy["cycle_detection_fields"])
+            required_fields = {"noise_lfsr", "noise_counter", "noise_flip", "noise_output", "noise_control", "divider_phase"}
+            self.assertTrue(required_fields.issubset(set(policy["cycle_detection_fields"])))
 
     def test_noise_control_rewrite_batch_window_is_2048_offsets(self):
         gaps = list(BUILDER.SWEEP_GAPS)
