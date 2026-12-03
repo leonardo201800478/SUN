@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 **Status:** WRITE-ACCEPTANCE EDGE UNKNOWN — no production I/O connection authorized
 **Profile:** SMS1 integrated PSG / 315-5124
-**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [hardware capture protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Question
 
@@ -138,7 +138,7 @@ The Z80-IO-001 adapter and CHRONOS temporal owner remain responsible for the tra
 4. Repeat for latch bytes, tone data bytes, volume bytes and noise-control bytes.
 5. Verify whether writes can be accepted on consecutive Z80 I/O cycles without an externally visible wait.
 6. Identify board revision and VDP/IO chip markings; do not generalize one revision without corroboration.
-7. Preserve the exact trace, ROM/test program hash, equipment, sampling method and limitations.
+7. Preserve the exact trace, ROM/test program hash, equipment, sampling method and limitations. The prepared procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md).
 
 ## 10. Conclusion
 
