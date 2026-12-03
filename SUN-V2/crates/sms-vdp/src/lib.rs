@@ -516,6 +516,21 @@ mod tests {
     }
 
     #[test]
+    fn read_prefetch_wraps_from_last_vram_byte_to_zero() {
+        let mut state = initial_state();
+        state.vram[0x3FFF] = 0x12;
+        state.vram[0] = 0x34;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        set_command(&mut vdp, 0x3FFF, 0);
+        assert_eq!(vdp.address(), 0);
+        assert_eq!(vdp.read_buffer(), 0x12);
+        assert_eq!(vdp.read_data_port(), 0x12);
+        assert_eq!(vdp.read_buffer(), 0x34);
+        assert_eq!(vdp.address(), 1);
+    }
+
+    #[test]
     fn data_write_updates_vram_buffer_and_wraps_fourteen_bit_address() {
         let mut vdp = vdp();
         set_command(&mut vdp, 0x3FFF, 1);
@@ -616,6 +631,7 @@ mod tests {
         assert_eq!(status.known_mask, STATUS_DRIVEN_MASK);
         assert!(!vdp.irq_line_asserted());
         assert!(!vdp.control_pending());
+        assert_eq!(vdp.read_status_port().value, 0);
     }
 
     #[test]
