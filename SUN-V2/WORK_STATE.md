@@ -962,7 +962,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Local validation:** 17/17 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes; both 2,048-ROM rewrite batches generated and counted; 0x4C header/checksum validation PASS; sample ROM SHA-256 recorded.
 - **NOT RUN:** ares/MAME builds, disposable instrumentation, reset/software-init runtime, identical emulator execution, fixed-noise 65,536-shift trace, PSG internal state comparison and PCM corroboration.
 - **Production boundary:** no production PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 code changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
-- **Next:** run the manual pinned ares/MAME reference build workflow; after both builds and smoke checks pass, add disposable digital-state instrumentation. Do not infer physical hardware FACT from source agreement alone.
+- **Next:** manually dispatch the pinned ares/MAME reference build workflow from GitHub Actions. After both builds and smoke checks pass, add disposable digital-state instrumentation. Do not infer physical hardware FACT from source agreement alone.
 
 
 ## SMS-PSG-011 — pinned reference build preparation (2026-12-03)
@@ -982,15 +982,23 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 - **PR:** [#1543](https://github.com/leonardo201800478/SUN/pull/1543), MERGED; merge SHA `9f4751d296712b14803c910d25666ddeddb83c78`; CI [#47227226472](https://github.com/leonardo201800478/SUN/actions/runs/47227226472) SUCCESS.
 - **Reason:** Keep manual dispatch available while also adding a narrowly scoped push trigger on main when only the workflow definition, reference pin manifest or build script changes. Ordinary pull requests do not trigger the expensive emulator builds.
-- **Expected action:** merging this PR changes the workflow file on main and automatically starts the pinned ares/MAME build.
+- **Trigger status:** push trigger is configured, but no workflow run was observed for the merge SHA. Manual dispatch remains the confirmed first-run path.
 - **Current build status:** ares and MAME builds NOT RUN; ROM execution, instrumentation, internal traces and PCM NOT RUN.
 - **Production boundary:** no production code changes.
 
 
 ## SMS-PSG-013 — first pinned reference build trigger (2026-12-03)
 
-- **PR:** to be opened from branch `ci/sms1-psg-reference-build-bootstrap-001`.
+- **PR:** [#1544](https://github.com/leonardo201800478/SUN/pull/1544), MERGED; merge SHA `def3aa2e44b813c64afc17171a02596a3a641ba8`; CI [#47227548601](https://github.com/leonardo201800478/SUN/actions/runs/47227548601) SUCCESS.
 - **Change:** add strict validation that the pin manifest contains 40-character commit SHAs and exactly the expected SMS1 profile (ares core ms; MAME subtarget smspsg; source src/mame/sega/sms.cpp; shortname sms1; configuration sms1_ntsc).
-- **Trigger:** this changes the build script path watched by the main-only push trigger. The first pinned reference build is expected after merge.
-- **Status:** local bash -n PASS; source builds and runtime smoke checks NOT RUN yet.
+- **Trigger:** this changes the build script path watched by the main-only push trigger. No run was observed for the merge SHA; automatic trigger execution remains NOT CONFIRMED.
+- **Status:** local bash -n PASS; source builds and runtime smoke checks NOT RUN. Manual workflow dispatch is required for the first build.
 - **Production boundary:** no production code changes.
+
+
+## SMS-PSG-014 — reference build status reconciliation (2026-12-03)
+
+- PR #1544 merged successfully with CI #47227548601 SUCCESS. The build script now rejects malformed commit pins and non-SMS1 profile values before cloning.
+- The reference build workflow is present on main and supports manual dispatch. A push trigger is configured for main changes to the workflow/pin manifest/build script, but no run was observed for merge SHA `def3aa2e44b813c64afc17171a02596a3a641ba8`; automatic trigger execution is NOT CONFIRMED.
+- ares build, MAME build, binary smoke tests, ROM execution, reset/software-init, instrumentation, internal PSG traces and PCM remain NOT RUN.
+- **Next:** manually run Actions → SMS1 PSG pinned reference builds → Run workflow → main. Preserve the resulting artifact and metadata; do not claim emulator compatibility from build success alone.
