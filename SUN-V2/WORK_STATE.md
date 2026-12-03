@@ -967,7 +967,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-011 — pinned reference build preparation (2026-12-03)
 
-- **PR:** [#1542](https://github.com/leonardo201800478/SUN/pull/1542), OPEN; branch `research/sms1-psg-reference-build-001`.
+- **PR:** [#1542](https://github.com/leonardo201800478/SUN/pull/1542), MERGED; merge SHA `731ad6e11c3518d27f5cd5f050d7121556684248`; CI [#47226753015](https://github.com/leonardo201800478/SUN/actions/runs/47226753015) SUCCESS.
 - **Source pins:** ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`; MAME pinned master `20d278a27f121c8ef0ca561622267775fa9cab9d`; optional MAME 0.289 control `f34f02505e32c1993c6a782b6814232cbfc74e36` (not built).
 - **Build path:** CMake/Ninja with `ARES_CORES=ms` for ares; driver-scoped MAME build with `SUBTARGET=smspsg`, `SOURCES=src/mame/sega/sms.cpp`, `REGENIE=1`. MAME shortname `sms1`; configuration `sms1_ntsc`.
 - **Artifacts:** build script reads `reference-pins.json`, verifies exact commits, captures compiler/CMake/Ninja versions and binary SHA-256, and packages ares staging files plus the MAME driver binary. Manual workflow uploads artifacts for 14 days.
@@ -975,4 +975,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **NOT RUN:** ares/MAME source builds, binary smoke checks, ROM execution, disposable instrumentation, reset/software-init, internal PSG traces and PCM.
 - **Trace anchors inspected:** ares `CPU::out`, PSG thread, SN76489 write/clock; MAME SMS1 I/O map, VDP `psg_w` forwarding, SN76496 write/tick path, optional Z80 `OUT (C),A` expansion.
 - **Production boundary:** no production code changes. The manual build workflow is reference tooling only; a successful compile is not compatibility evidence.
-- **Next:** validate/merge this build-preparation PR, manually dispatch the pinned reference workflow, then add version-pinned disposable trace instrumentation. Any unavailable field remains BLOCKED/NOT RUN.
+- **Next:** merge the main-only build trigger PR; the pinned ares/MAME workflow will then run automatically. After both builds and smoke checks pass, add version-pinned disposable trace instrumentation. Any unavailable field remains BLOCKED/NOT RUN.
+
+
+## SMS-PSG-012 — trigger pinned reference build after merge (2026-12-03)
+
+- **PR:** to be opened from branch `ci/sms1-psg-reference-build-trigger-001`.
+- **Reason:** GitHub connector exposes workflow/run inspection but not workflow dispatch. The reference workflow therefore retains manual dispatch and adds a narrowly scoped push trigger on main when only the workflow definition, reference pin manifest or build script changes. Ordinary pull requests do not trigger the expensive emulator builds.
+- **Expected action:** merging this PR changes the workflow file on main and automatically starts the pinned ares/MAME build.
+- **Current build status:** ares and MAME builds NOT RUN; ROM execution, instrumentation, internal traces and PCM NOT RUN.
+- **Production boundary:** no production code changes.
