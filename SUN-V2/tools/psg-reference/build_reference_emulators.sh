@@ -3,11 +3,31 @@ set -euo pipefail
 
 WORK_DIR="${1:-${RUNNER_TEMP:-/tmp}/sun-sms1-psg-reference-build}"
 ARTIFACT_DIR="${2:-${RUNNER_TEMP:-/tmp}/sun-sms1-psg-reference-artifacts}"
-ARES_REPO="https://github.com/ares-emulator/ares.git"
-ARES_COMMIT="0aafd85789215e84e1e43415c07d4c88461b7899"
-MAME_REPO="https://github.com/mamedev/mame.git"
-MAME_COMMIT="20d278a27f121c8ef0ca561622267775fa9cab9d"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PINS_FILE="$SCRIPT_DIR/reference-pins.json"
 JOBS="${BUILD_JOBS:-3}"
+mapfile -t PIN_VALUES < <(python3 - "$PINS_FILE" <<'PY'
+import json
+import sys
+pins = json.load(open(sys.argv[1], encoding="utf-8"))
+print(pins["ares"]["repository"])
+print(pins["ares"]["commit"])
+print(pins["mame"]["repository"])
+print(pins["mame"]["commit"])
+print(pins["mame"]["subtarget"])
+print(",".join(pins["mame"]["sources"]))
+print(pins["mame"]["machine_shortname"])
+print(pins["mame"]["machine_configuration"])
+PY
+)
+ARES_REPO="${PIN_VALUES[0]}"
+ARES_COMMIT="${PIN_VALUES[1]}"
+MAME_REPO="${PIN_VALUES[2]}"
+MAME_COMMIT="${PIN_VALUES[3]}"
+MAME_SUBTARGET="${PIN_VALUES[4]}"
+MAME_SOURCES="${PIN_VALUES[5]}"
+MAME_SHORTNAME="${PIN_VALUES[6]}"
+MAME_CONFIGURATION="${PIN_VALUES[7]}"
 
 mkdir -p "$WORK_DIR" "$ARTIFACT_DIR"
 
@@ -52,8 +72,8 @@ clone_at_commit "$MAME_REPO" "$MAME_DIR" "$MAME_COMMIT"
 
 printf '\n== MAME SMS driver-scoped configure/build ==\n'
 make -C "$MAME_DIR" \
-  SUBTARGET=smspsg \
-  SOURCES=src/mame/sega/sms.cpp \
+  SUBTARGET="$MAME_SUBTARGET" \
+  SOURCES="$MAME_SOURCES" \
   REGENIE=1 \
   NO_OPENGL=1 \
   NO_USE_PORTAUDIO=1 \
@@ -62,8 +82,8 @@ make -C "$MAME_DIR" \
   -j"$JOBS"
 MAME_BIN="$(find "$MAME_DIR/build" -type f -name mame_smspsg -perm -u+x -print -quit)"
 test -n "$MAME_BIN" && test -x "$MAME_BIN"
-"$MAME_BIN" -listfull sms1 > "$ARTIFACT_DIR/mame-sms1-list.txt" 2>&1
-grep -q 'sms1' "$ARTIFACT_DIR/mame-sms1-list.txt"
+"$MAME_BIN" -listfull "$MAME_SHORTNAME" > "$ARTIFACT_DIR/mame-sms1-list.txt" 2>&1
+grep -q "$MAME_SHORTNAME" "$ARTIFACT_DIR/mame-sms1-list.txt"
 mkdir -p "$ARTIFACT_DIR/mame"
 cp "$MAME_BIN" "$ARTIFACT_DIR/mame/mame_smspsg"
 
@@ -95,10 +115,10 @@ metadata = {
     "mame": {
         "repository": "https://github.com/mamedev/mame",
         "commit": run("git", "-C", mame_dir, "rev-parse", "HEAD"),
-        "subtarget": "smspsg",
-        "sources": ["src/mame/sega/sms.cpp"],
-        "machine_shortname": "sms1",
-        "machine_configuration": "sms1_ntsc",
+        "subtarget": MAME_SUBTARGET,
+        "sources": MAME_SOURCES.split(","),
+        "machine_shortname": MAME_SHORTNAME,
+        "machine_configuration": MAME_CONFIGURATION,
         "binary": str(Path(mame_bin).resolve()),
         "binary_sha256": run("sha256sum", mame_bin).split()[0],
     },
