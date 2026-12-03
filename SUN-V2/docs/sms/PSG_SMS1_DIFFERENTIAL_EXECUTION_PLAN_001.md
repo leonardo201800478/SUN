@@ -106,7 +106,7 @@ At each internal PSG counter update, record the same digital state fields as are
 
 ## 4. Diagnostic ROM strategy
 
-Create an original SUN-authored SMS diagnostic ROM source and deterministic generator. Do not copy source or binaries from third-party diagnostic ROMs with unclear redistribution rights.
+The original SUN-authored SMS diagnostic ROM generator is implemented in SUN-V2/tools/psg-reference/build_sms1_psg_diag.py. Do not copy source or binaries from third-party diagnostic ROMs with unclear redistribution rights.
 
 - The generated ROM is a local test artifact, not a production asset.
 - Keep generated .sms binaries out of Git, releases and public CI artifacts unless distribution rights and project policy are explicitly reviewed.
@@ -116,7 +116,7 @@ Create an original SUN-authored SMS diagnostic ROM source and deterministic gene
 - Keep software reset and cold power-on as separate scenarios.
 - Use Z80 instruction timings from the identified Zilog documentation to construct deterministic write spacing. Do not assume the physical PSG accepts a write at T3 or any other unproven subphase.
 
-The ROM must expose a stable synchronization marker and execute one scenario per cold-start run where phase isolation is required.
+The ROM must expose a stable synchronization marker and execute one scenario per cold-start run where phase isolation is required. For first-data scenarios, BIOS must be disabled/absent or independently verified to have made no earlier PSG writes. Reset/software-init runs must use and record an explicit emulator reset path.
 
 ### 4.1 Scenario-isolated generator implementation
 
@@ -124,9 +124,9 @@ The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sm
 
 - One ROM is generated per scenario; phase-sensitive Tone-2/noise rewrites run from separate cold starts.
 - $0200 is the stable Z80 PC synchronization marker. Each JSON manifest records the full 16-bit OUT (C),A port, data, ROM offset and instruction-boundary T-states.
-- Scenarios cover cold-start first data byte, attenuation data bytes, $40-$7F aliases and B high-byte variants, $C0/$C1 negative controls, tone periods 0/1/2/3/$3FF, fixed noise, Tone-2 steady state and controlled rewrites.
-- Tone-2 period 64 candidate sweep generates one cold-start ROM for each of 2048 consecutive gaps (18..2065 T-states); this is a candidate test-space definition, not a physical timing claim.
-- Static tests: 12/12 PASS locally. The emitted address-matrix bytecode was executed by a small test-only opcode-subset interpreter and all 162 OUT writes matched the manifest exactly. This is not ares/MAME runtime evidence.
+- Scenarios include cold-start and reset/software-init first data byte (same ROM bytes, distinct manifest reset path), attenuation data bytes, $40-$7F aliases and B high-byte variants, $C0/$C1 negative controls, Tone-0 periods 0/1/2/3/$3FF, Tone-2 periods 0/1/2 under active Tone-2 noise, fixed noise, Tone-2 steady state and controlled rewrites.
+- Tone-2 period 64 and noise-control rewrite batches each generate one cold-start ROM for each of 2048 consecutive gaps (18..2065 T-states); these are candidate test-space definitions, not physical timing claims.
+- The previous generator revision passed 12/12 static tests and the 162-write address-matrix opcode-subset check. Three additional reset/Tone-2-boundary/capture checks were added; final 15-test CI is pending. This is not ares/MAME runtime evidence.
 - Generated .sms files and per-run .json manifests remain local-only under SUN-V2/tests/roms/ and are ignored by Git.
 
 
@@ -134,7 +134,8 @@ The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sm
 
 | ID | Scenario | Primary question |
 |---|---|---|
-| RST-001 | Cold start, first data byte before any latch byte | Initial selected-register behavior |
+| RST-001 | Cold power-on, first data byte before any latch byte | Initial selected-register behavior |
+| RST-002 | Explicit emulator reset/software-init, then first data byte | Selected-register state after the later reset path |
 | IO-001 | Writes to $40, $41, $5E, $5F, $7E and $7F | Address class and aliases |
 | IO-002 | OUT (C),A with B = $00, $40, $80 and $C0 | High-byte sensitivity |
 | IO-003 | Negative controls $C0 and $C1 | Confirm no PSG write on plain SMS1 profile |
@@ -146,6 +147,7 @@ The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sm
 | T2-001 | Tone-2-derived periodic and white noise at steady state | Baseline shift cadence |
 | T2-002 | Rewrite Tone 2 while noise is active across a controlled offset sweep | Active countdown preservation/reload/phase coupling |
 | T2-003 | Tone-2 periods 0, 1 and 2 | Boundary behavior without extrapolation |
+| T2-004 | Tone-2 periods 0, 1 and 2 while Tone-2-derived noise is active | Noise clock behavior at boundary periods |
 
 For each offset sweep, start from the same cold state and use a separately identified deterministic delay. Do not run all offsets sequentially in one session if earlier cases alter the divider phase.
 
@@ -172,7 +174,7 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 - **Address decode:** classify as cross-emulator OBSERVATION only after the identical ROM shows repeatable effects through the tested aliases and no effect through negative controls.
 - **Volume data bytes:** record the exact state/output difference; do not select a hardware model from source code alone.
 - **Period 0/1:** retain the conflict with the SMS Power constant-high description until runtime outputs are compared and the evidence is reviewed. Ares/MAME agreement alone is not chip-level FACT.
-- **Fixed noise:** compare sequence, state transitions and shift intervals, preserving each implementation's output sampling convention.
+- **Fixed noise:** compare sequence, state transitions and shift intervals, preserving each implementation's output sampling convention. Continue the instrumented run after HALT until at least 65,536 LFSR shifts are captured or a complete repeated state cycle is established.
 - **Tone-2 phase:** select a compatibility model only if the same candidate explains every tested offset and repeated cold run without per-case phase patches. Otherwise keep BlockUnresolved.
 - **Write commit:** choose a bounded observable compatibility commit event only when source traces and output ordering constrain it. The physical silicon latch edge may remain UNKNOWN.
 - **Disagreement:** inspect a third independent implementation after auditing its source lineage/profile. Do not decide by majority or invent a compromise.
@@ -186,7 +188,7 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | ares source build | NOT RUN |
 | MAME source build | NOT RUN |
 | Disposable instrumentation patches | NOT RUN |
-| Diagnostic ROM source/generator | PASS — scenario-isolated builder and 12/12 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
+| Diagnostic ROM source/generator | PASS — builder implemented; prior 12/12 static tests PASS; updated 15-test suite pending CI; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
 | Sample generated ROM SHA-256 | PASS locally; manifests preserved outside Git |
 | Identical runtime differential | NOT RUN |
 | Internal trace comparison | NOT RUN |
