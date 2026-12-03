@@ -209,7 +209,6 @@ pub struct IoReadSnapshot {
     pub transaction_id: u64,
     pub port_address: u16,
     pub phase: IoCyclePhase,
-    pub external_wait_pending: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,7 +217,6 @@ pub struct IoWriteSnapshot {
     pub port_address: u16,
     pub data: u8,
     pub phase: IoCyclePhase,
-    pub external_wait_pending: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -277,7 +275,6 @@ struct IoReadState {
     transaction_id: u64,
     port_address: u16,
     phase: IoCyclePhase,
-    external_wait_pending: bool,
 }
 
 impl From<IoReadState> for IoReadSnapshot {
@@ -286,7 +283,6 @@ impl From<IoReadState> for IoReadSnapshot {
             transaction_id: value.transaction_id,
             port_address: value.port_address,
             phase: value.phase,
-            external_wait_pending: value.external_wait_pending,
         }
     }
 }
@@ -297,7 +293,6 @@ struct IoWriteState {
     port_address: u16,
     data: u8,
     phase: IoCyclePhase,
-    external_wait_pending: bool,
 }
 
 impl From<IoWriteState> for IoWriteSnapshot {
@@ -307,7 +302,6 @@ impl From<IoWriteState> for IoWriteSnapshot {
             port_address: value.port_address,
             data: value.data,
             phase: value.phase,
-            external_wait_pending: value.external_wait_pending,
         }
     }
 }
@@ -720,7 +714,6 @@ impl Z80 {
                                     transaction_id: io_transaction_id,
                                     port_address,
                                     phase: IoCyclePhase::T1,
-                                    external_wait_pending: false,
                                 })
                             }
                             (IoPortDirection::OutputAccumulator, Some(data)) => {
@@ -729,7 +722,6 @@ impl Z80 {
                                     port_address,
                                     data,
                                     phase: IoCyclePhase::T1,
-                                    external_wait_pending: false,
                                 })
                             }
                             _ => return Err(Z80Error::InvalidSnapshot),
@@ -778,7 +770,6 @@ impl Z80 {
                     observation,
                     false,
                 )?;
-                read.external_wait_pending = observation.asserted();
                 read.phase = IoCyclePhase::TwAutomatic;
             }
             IoCyclePhase::TwAutomatic => {
@@ -798,9 +789,7 @@ impl Z80 {
                     observation,
                     true,
                 )?;
-                let needs_external_wait = read.external_wait_pending || observation.asserted();
-                read.external_wait_pending = false;
-                read.phase = if needs_external_wait {
+                read.phase = if observation.asserted() {
                     IoCyclePhase::TwExternal
                 } else {
                     IoCyclePhase::T3
@@ -894,7 +883,6 @@ impl Z80 {
                     observation,
                     false,
                 )?;
-                write.external_wait_pending = observation.asserted();
                 write.phase = IoCyclePhase::TwAutomatic;
             }
             IoCyclePhase::TwAutomatic => {
@@ -914,9 +902,7 @@ impl Z80 {
                     observation,
                     true,
                 )?;
-                let needs_external_wait = write.external_wait_pending || observation.asserted();
-                write.external_wait_pending = false;
-                write.phase = if needs_external_wait {
+                write.phase = if observation.asserted() {
                     IoCyclePhase::TwExternal
                 } else {
                     IoCyclePhase::T3
@@ -1164,7 +1150,6 @@ impl Z80 {
             Z80ExecutionSnapshot::IoRead(state) => {
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || (state.port_address >> 8) as u8 != snapshot.registers.a
-                    || (state.external_wait_pending && state.phase != IoCyclePhase::TwAutomatic)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1172,14 +1157,12 @@ impl Z80 {
                     transaction_id: state.transaction_id,
                     port_address: state.port_address,
                     phase: state.phase,
-                    external_wait_pending: state.external_wait_pending,
                 })
             }
             Z80ExecutionSnapshot::IoWrite(state) => {
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || (state.port_address >> 8) as u8 != snapshot.registers.a
                     || state.data != snapshot.registers.a
-                    || (state.external_wait_pending && state.phase != IoCyclePhase::TwAutomatic)
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1188,7 +1171,6 @@ impl Z80 {
                     port_address: state.port_address,
                     data: state.data,
                     phase: state.phase,
-                    external_wait_pending: state.external_wait_pending,
                 })
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
