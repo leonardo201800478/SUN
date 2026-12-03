@@ -205,6 +205,6 @@ The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2
 - SUN V2 [PSG SMS1 digital contract](../sms/PSG_SMS1_001.md).
 - SUN V2 [PSG digital-core review](../sms/PSG_SMS1_CORE_REVIEW_001.md).
 - SUN V2 [SMS I/O evidence](../sms/SMS_IO_DECODE_EVIDENCE.md).
-- V1 [PSG A1 audit](../../../../docs/audio/psg-sn76489-a1-audit.md).
-- V1 [complete SMS audio architecture proposal](../../../../docs/audio/sms-complete-audio-architecture.md).
+- V1 [PSG A1 audit](../../../docs/audio/psg-sn76489-a1-audit.md).
+- V1 [complete SMS audio architecture proposal](../../../docs/audio/sms-complete-audio-architecture.md).
 - Issue [#1523 — PSG/FM gain staging and mixer acceptance](https://github.com/leonardo201800478/SUN/issues/1523).
