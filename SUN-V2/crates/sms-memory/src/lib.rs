@@ -523,6 +523,7 @@ mod tests {
         assert_eq!(memory.cartridge().sega_bank(0), Some(3));
         assert_eq!(memory.read(0xFFFD), BusRead::Driven(3));
         assert_eq!(memory.read(0xDFFD), BusRead::Driven(3));
+        assert_eq!(memory.read(0x0000), BusRead::Driven(0));
         assert_eq!(memory.read(0x0400), BusRead::Driven(3));
     }
 
