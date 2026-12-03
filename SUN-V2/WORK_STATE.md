@@ -734,7 +734,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **New discrepancy:** Mark III software manual labels fixed noise sources Clock/2, Clock/4, Clock/8, while SMS Power counter model derives input-clock/512, /1024, /2048 from /16 internal clock, reload 0x10/0x20/0x40 and rising-edge LFSR shifts. The clock node naming is unresolved; no V2 rate selection is made.
 - **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
 - **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
-- **Next:** obtain raw/reproducible SMS1 captures or an independent reference trace for noise sequence/rates and Tone-2 phase before implementing any PSG runtime state machine.
+- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials against pinned, independently developed SMS1 emulators. Existing real-hardware recordings are optional corroboration only; no new physical capture is required.
 
 
 
@@ -845,7 +845,7 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
 - Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The physical internal PSG latch-acceptance edge remains UNKNOWN; no emulator-derived compatibility commit boundary has yet been selected. New physical measurements are not required. Complete the pinned emulator differential described in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` before choosing the V2 compatibility commit event.
-- Tone-2-derived noise remains blocked: SMS Power supports an independent noise countdown whose reload period comes from Tone 2, but active-countdown/phase behavior across Tone-2 writes and noise-control writes remains UNKNOWN. The discriminating procedure is `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md`. Reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz, but no calibrated pin-34 measurement is available. See `AUDIO_CLOCK_RESEARCH.md`.
+- Tone-2-derived noise remains blocked: SMS Power supports an independent noise countdown whose reload period comes from Tone 2, but active-countdown/phase behavior across Tone-2 writes and noise-control writes remains UNKNOWN. The discriminating procedure is `PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md`. Reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz. These are reference-model candidates, not a request for physical measurement; PAL-M remains separately UNKNOWN while SMS1 NTSC is the initial target. See `AUDIO_CLOCK_RESEARCH.md`.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
 
@@ -883,7 +883,7 @@ All final-state checksums were identical across chunk sizes and 12 process repet
 
 Validation at exact PR HEAD `5e223b8567cb347fc521b062e51e04465b2e7736`: dedicated benchmark PASS; rustfmt PASS; Clippy PASS; workspace tests PASS; Release build PASS; PowerShell tooling PASS; V1 isolation PASS; documentation patch hygiene PASS. CHRONOS R2/R3 and workflow validation SKIPPED.
 
-These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
+These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase and divider/reset behavior. SMS1 NTSC is the initial profile; PAL-M clock uncertainty is a separate regional question and does not require new physical measurement or block the initial SMS1 work.
 ---
 
 ## Addendum — validation strategy correction: reference emulators and existing recordings (2026-12-03)
