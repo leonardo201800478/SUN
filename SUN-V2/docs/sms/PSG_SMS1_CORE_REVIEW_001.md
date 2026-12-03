@@ -86,7 +86,7 @@ Together with the original tests and the new preserved-countdown test, the crate
 - No resolution of the Mark III noise-clock label discrepancy.
 - No proven Tone-2 noise phase relation.
 - No universal reset/power-on phase.
-- No Z80 I/O decoder or port $7F commit edge.
+- No Z80 I/O decoder or port $7F commit edge; the Bus Signals equation conflicts with the software-visible port/mirror descriptions.
 - No CHRONOS integration, whole-machine snapshot, PCM, DSP, CPAL, frame pacing or gameplay validation.
 
 **Final review status:** the device-local digital core is acceptable as an isolated first implementation slice under R5. Machine integration remains blocked on the listed profile, clock and bus contracts. Issue #1509 remains OPEN.
