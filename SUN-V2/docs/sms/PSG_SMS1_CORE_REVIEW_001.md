@@ -17,6 +17,7 @@ This review accepts the current PSG crate only as a device-local digital state m
 |---|---|---|
 | One time authority | PASS at device boundary | PSG creates no clock; caller supplies input-clock cycles |
 | Exact integer phase | PASS | /16 divider remainder is retained in `input_divider_phase`; no floating point |
+| PSG/Z80 clock-domain relation | OBSERVATION ACCEPTED | SMS Power Clock Rate page states the system clock drives CPU and PSG; region frequency/phase still belongs to the machine profile |
 | Bounded advancement | PASS WITH CALLER OBLIGATION | Work is linear in internal ticks; caller must only pass elapsed cycles admitted by the R1 safe horizon |
 | No host-time influence | PASS | No host clock, callback, CPAL, PCM queue or OS interaction |
 | Device owns its internal state | PASS | Registers, counters, LFSR and output phases are private to the device instance and exposed through a complete snapshot |
@@ -25,7 +26,7 @@ This review accepts the current PSG crate only as a device-local digital state m
 | Whole-machine snapshot | NOT IN SCOPE | CPU, bus transactions, CHRONOS deadlines and peripheral composition are not represented here |
 | Exact physical I/O acceptance | BLOCKED | Core accepts a byte after its caller decides the write has committed; it does not choose T-state/M-cycle/phase |
 
-The crate does not schedule events, resolve simultaneous hardware events, or determine the PSG input-clock ratio. Those responsibilities remain with the machine/CHRONOS owner.
+The crate does not schedule events, resolve simultaneous hardware events, or select the regional system-clock frequency/phase. SMS Power describes CPU and PSG as sharing the system clock domain, so no separate Z80-to-PSG ratio is required; the machine/CHRONOS owner still supplies elapsed cycles from that shared domain.
 
 ## 3. State and API findings
 
@@ -65,10 +66,10 @@ Together with the original tests, the crate now has 18 unit tests. They validate
 
 ## 5. Required before machine integration
 
-1. Decide and record the SMS1 profile's tone-counter write policy from evidence or keep the integration blocked.
+1. Select `PreserveCurrentCounter` as the best-supported SMS1 tone-write model (Maxim's 2011 reply is explicitly “from memory”); retain the alternative only for differential testing unless new evidence contradicts it.
 2. Decide and record noise-divider phase behavior on noise-control writes, or keep the profile blocked.
 3. Keep Tone-2 noise blocked until its phase/write relationship is sufficiently characterized; do not enable the independent-counter observation as a silent default.
-4. Define the exact conversion from the machine's profile clock domain to PSG input-clock cycles, preserving the machine clock's rational remainder and phase in the machine/CHRONOS snapshot.
+4. Use the shared Z80/PSG system-clock domain directly for input cycles; select the regional clock frequency and preserve its rational phase in the machine/CHRONOS snapshot. The PSG's /16 remainder remains in its device snapshot.
 5. Define the bus/device-specific write-acceptance point for port $7F before calling `write_data`.
 6. Compose PSG state into the SMS machine snapshot only after CPU, bus, CHRONOS and other peripheral pending state have a coherent snapshot contract.
 7. Add deterministic trace tests across machine chunk boundaries and compare the integrated state against the independent reference model.
