@@ -1482,6 +1482,9 @@ mod tests {
         ledger.begin().unwrap();
         let mut observation = None;
         for index in 0..=sample_id {
+            if index == 1 {
+                ledger.record_automatic_tw(transaction_key, 0).unwrap();
+            }
             observation = Some(
                 ledger
                     .record_wait_sample(
@@ -1529,6 +1532,9 @@ mod tests {
         ledger.begin().unwrap();
         let mut observation = None;
         for index in 0..=sample_id {
+            if index == 1 {
+                ledger.record_automatic_tw(transaction_key, 0).unwrap();
+            }
             observation = Some(
                 ledger
                     .record_wait_sample(
