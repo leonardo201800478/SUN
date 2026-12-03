@@ -321,15 +321,15 @@ def main() -> int:
             "name": "B_replay_accepts_decreasing_accepted_timestamps",
             "source_relative": "replay_reference.py",
             "old": (
-                "if any(\\n"
-                "        left.event.at_common > right.event.at_common\\n"
-                "        for left, right in zip(state.accepted, state.accepted[1:])\\n"
+                "if any(\n"
+                "        left.event.at_common > right.event.at_common\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
                 "    ):"
             ),
             "new": (
-                "if False and any(\\n"
-                "        left.event.at_common > right.event.at_common\\n"
-                "        for left, right in zip(state.accepted, state.accepted[1:])\\n"
+                "if False and any(\n"
+                "        left.event.at_common > right.event.at_common\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
                 "    ):"
             ),
             "target_test": (
