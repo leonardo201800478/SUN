@@ -195,3 +195,18 @@ No production SMS I/O decoder, controller integration, PSG/FM integration, VDP w
 - **CI:** [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) — Windows x64 Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED.
 - **Issue #1506:** remains OPEN because physical bus drive/hold and the 315-5124 write-acceptance edge are still UNKNOWN.
 - **Interpretation:** the exhaustive 65,536-address test is a regression of the current mirror model, not physical decoder validation.
+
+
+## 12. PSG write-select equation and acceptance-edge discrepancy
+
+SMS Power's [Bus Signals](https://www.smspower.org/Development/BusSignals) page describes its active-low notation and gives a console-internal PSG write equation:
+
+`#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`
+
+Under the page's stated logic conventions, the equation asserts for `A7=1, A6=0, A0=0`, i.e. the even `$7E` address class. This conflicts with the software-visible `$7F` PSG port in the Sega manual and SMS Official Docs, and with the SMS Power SN76489 page's report that writes are accepted across `$40-$7F` (with `$7F` recommended and some games using `$7E`).
+
+This is retained as an OBSERVATION/source discrepancy, not silently corrected. It may be a typo, incomplete equation or a distinction in the internal signal path. It does not establish the internal PSG latch edge.
+
+The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
+
+The exact SMS1 internal write-acceptance edge, pulse width, setup/hold and mirror behavior remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). No production decoder or `$7F` bus connection is authorized.
