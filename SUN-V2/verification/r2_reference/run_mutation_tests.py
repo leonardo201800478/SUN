@@ -304,6 +304,36 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_closed_cycle_with_unresolved_claim",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "if cycle.book.watermark_common != cycle.initial_book.watermark_common and any(",
+            "new": "if False and cycle.book.watermark_common != cycle.initial_book.watermark_common and any(",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_snapshot_rejects_closed_watermark_with_unresolved_claim"
+            ),
+        },
+        {
+            "name": "B_restore_returns_forged_snapshot_cycle_on_validation_error",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "return DispatchEvaluation(active_cycle, code, detail)",
+            "new": "return DispatchEvaluation(snapshot.cycle, code, detail)",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_rejects_forged_closed_cycle_without_replacing_active_cycle"
+            ),
+        },
+        {
+            "name": "B_restore_discards_active_cycle_for_wrong_snapshot_type",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "return DispatchEvaluation(active_cycle, DeadlineCode.INVALID_INPUT, \"dispatch snapshot has an invalid type\")",
+            "new": "return DispatchEvaluation(DispatchCycle(DeadlineBook(), Fraction(0), 0, 1, (), ()), DeadlineCode.INVALID_INPUT, \"dispatch snapshot has an invalid type\")",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_wrong_snapshot_type_preserves_active_cycle"
+            ),
+        },
+        {
             "name": "B_snapshot_allows_created_transaction_with_applied_markers",
             "source_relative": "snapshot_reference.py",
             "old": "if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
