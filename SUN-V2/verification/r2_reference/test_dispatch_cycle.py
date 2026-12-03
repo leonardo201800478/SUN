@@ -778,7 +778,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             active_tokens=restored.cycle.active_tokens + (
                 DispatchToken(
                     2, 1, "root-b", 1, Fraction(10), 0,
-                    state.profile, state.profile_revision,
+                    state.profile, state.profile_revision, 1,
                 ),
             ),
             event_states=(
