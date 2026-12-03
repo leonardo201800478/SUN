@@ -1,8 +1,8 @@
 # SMS1 PSG — digital state core 001
 
-**Status:** first deterministic digital-core slice; production implementation authorized under R5, but not yet integrated into the SMS machine  
-**Profile:** SMS1 integrated PSG in Sega 315-5124 VDP  
-**Crate:** `sun-sms-psg`  
+**Status:** first deterministic digital-core slice; production implementation authorized under R5, but not yet integrated into the SMS machine
+**Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
+**Crate:** `sun-sms-psg`
 **Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Scope of this increment
