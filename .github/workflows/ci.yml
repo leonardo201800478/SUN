@@ -28,6 +28,7 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       ci: ${{ steps.filter.outputs.ci }}
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
+      psg_reference: ${{ steps.filter.outputs.psg_reference }}
       r3_benchmarks: ${{ steps.filter.outputs.r3_benchmarks }}
     steps:
       - name: Checkout history for push path classification
@@ -54,6 +55,9 @@ jobs:
               - 'SUN-V2/verification/candidates/progress_horizon/**'
               - 'SUN-V2/verification/r2b_candidate/**'
               - 'SUN-V2/crates/chronos-coordinator/tests/**'
+            psg_reference:
+              - 'SUN-V2/verification/psg_reference/**'
+              - 'SUN-V2/tests/roms/README.md'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
             ci:
@@ -315,6 +319,35 @@ jobs:
           retention-days: 14
 
 
+  windows-psg-reference-fixtures:
+    name: PSG diagnostic ROM generator tests (Windows)
+    needs: [changes]
+    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_reference == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.4"
+      - name: Run deterministic PSG fixture generator tests
+        working-directory: SUN-V2/verification/psg_reference
+        env:
+          PYTHONHASHSEED: "0"
+          PYTHONDONTWRITEBYTECODE: "1"
+        shell: pwsh
+        run: |
+          python --version
+          python -m unittest -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "PSG fixture tests modified the clean worktree"
+            git status --short
+            exit 1
+          }
+
   windows-r3-prototype-tests:
     name: CHRONOS R3 disposable prototype tests (Windows)
     needs: [changes]
@@ -549,6 +582,7 @@ jobs:
       - docs-format
       - workflow-lint
       - windows-r2-reference
+      - windows-psg-reference-fixtures
       - windows-r3-prototype-tests
     if: always()
     runs-on: ubuntu-latest
@@ -566,6 +600,8 @@ jobs:
           LINT: ${{ needs.workflow-lint.result }}
           R2_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
           R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
+          PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_reference == 'true' }}
+          PSG_WINDOWS: ${{ needs.windows-psg-reference-fixtures.result }}
           R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
         run: |
@@ -587,6 +623,7 @@ jobs:
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
+          check_conditional "PSG reference fixtures Windows x64" "$PSG_EXPECTED" "$PSG_WINDOWS"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
       - name: Publish required commit status
         if: always()
