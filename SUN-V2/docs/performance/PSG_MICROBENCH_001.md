@@ -103,3 +103,74 @@ The PSG core remains a device-local digital implementation with its adversarial 
 2. Re-run the same core benchmark after any PSG hot-path change and compare exact state checksums.
 3. Add an integrated frame-level PSG timing measurement once the SMS machine path is wired.
 4. Only after the PSG/audio contract is stable, implement the independent V2 YM2413 core and benchmark FM-only, PSG-only, hybrid and muted-but-clocked modes under the same machine-time trace.
+
+## 7. Noise-mode coverage extension (2026-12-03)
+
+### 7.1 Workloads
+
+The benchmark harness covers:
+
+- Fixed periodic noise at reload periods `0x10`, `0x20`, `0x40`.
+- Fixed white noise at reload periods `0x10`, `0x20`, `0x40`.
+- Tone-2-derived periodic noise at Tone-2 periods `0x20`, `0x40`, `0x80`.
+- Tone-2-derived white noise at Tone-2 periods `0x20`, `0x40`, `0x80`.
+- Bulk, 256-input-clock and 16-input-clock chunk sizes for every scenario.
+
+The Tone-2 cases explicitly use `Tone2NoiseClockPolicy::IndependentCounterObservation`, which remains a **non-default experimental model**. These measurements establish software cost only; they do not approve its hardware phase semantics.
+
+### 7.2 Environment and runs
+
+Three independent workflow executions ran three Release processes each (nine processes total):
+
+- [#47212792429](https://github.com/leonardo201800478/SUN/actions/runs/47212792429), artifact `15778995590`, benchmark source SHA `6418ca5f964dd69d523a3ad66206fd6d860d1c5a`.
+- [#47212969529](https://github.com/leonardo201800478/SUN/actions/runs/47212969529), artifact `15777453014`, rustfmt-only source SHA `86a4f9f57c08854d74a6da53220c6696e8c886b8`.
+- [#47213268800](https://github.com/leonardo201800478/SUN/actions/runs/47213268800), artifact `15779000530`, PR head `fb654835fbe7df26acb72b3e1fef39d9919b7a9d`; benchmark source unchanged from the previous run, documentation/report updates only.
+
+| Field | Value |
+|---|---|
+| Runner | Windows Server 2025 Datacenter x64 |
+| CPU | AMD EPYC 7763 64-Core Processor |
+| Rust/Cargo | 1.99.1 |
+| Build | Release |
+| Input clock | 3,579,545 Hz |
+| Sample | 40 × approximately 100 ms virtual time per scenario/process |
+
+### 7.3 Aggregate results
+
+Values are medians across the nine process runs and, within each family, across its three rate/period variants. Throughput is emulated seconds per measured wall-clock second.
+
+| Workload family | Chunk | p50 (µs) | p95 (µs) | p99 (µs) | Throughput (× realtime) | ns/internal tick |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed periodic | Bulk | 59.3 | 88.7 | 104.2 | 1,578× | 2.65 |
+| Fixed periodic | 256 clocks | 71.6 | 130.5 | 142.2 | 1,292× | 3.20 |
+| Fixed periodic | 16 clocks | 232.7 | 291.9 | 355.8 | 400× | 10.40 |
+| Fixed white | Bulk | 56.3 | 64.6 | 91.0 | 1,688× | 2.52 |
+| Fixed white | 256 clocks | 71.4 | 88.2 | 101.2 | 1,375× | 3.19 |
+| Fixed white | 16 clocks | 232.1 | 314.4 | 430.5 | 407× | 10.37 |
+| Tone-2 periodic (experimental) | Bulk | 56.1 | 64.8 | 86.4 | 1,743× | 2.51 |
+| Tone-2 periodic (experimental) | 256 clocks | 70.4 | 94.3 | 104.4 | 1,328× | 3.15 |
+| Tone-2 periodic (experimental) | 16 clocks | 232.4 | 351.2 | 423.9 | 405× | 10.39 |
+| Tone-2 white (experimental) | Bulk | 53.0 | 74.8 | 84.6 | 1,759× | 2.37 |
+| Tone-2 white (experimental) | 256 clocks | 70.3 | 96.6 | 108.5 | 1,337× | 3.14 |
+| Tone-2 white (experimental) | 16 clocks | 232.1 | 326.0 | 384.8 | 410× | 10.37 |
+
+### 7.4 Runner variance and interpretation
+
+Across the 27 process observations per workload family, hosted-runner throughput ranges were broad:
+
+| Workload family | Bulk range | 256-clock range | 16-clock range |
+|---|---:|---:|---:|
+| Fixed periodic | 830–1,875× | 698–1,439× | 271–430× |
+| Fixed white | 886–1,873× | 986–1,445× | 322–432× |
+| Tone-2 periodic | 777–1,937× | 639–1,443× | 273–426× |
+| Tone-2 white | 783–1,942× | 769–1,455× | 274–428× |
+
+The robust result is the relative call-granularity cost: 16-clock calls are approximately 3.9–4.3× slower than bulk advancement by median throughput. Bulk and 256-clock advancement are substantially closer. This is API-call overhead in the isolated digital core; it does not authorize changing machine-time boundaries or CHRONOS safe horizons.
+
+For every individual scenario, the final-state checksum was identical across all three chunk sizes and all nine process repetitions. White-noise and Tone-2 comparison workloads do not show a consistent large CPU penalty over fixed periodic noise in this benchmark. Small differences are not treated as meaningful because runner scheduling variance is substantial.
+
+These figures are a regression baseline, not a prediction for the user's desktop CPU. A paired run on the target Windows machine and an integrated SMS frame-level measurement are still required before performance sign-off.
+
+### 7.5 What remains unresolved
+
+This benchmark does not resolve Tone-2 hardware phase, divider reset/write phase, noise-clock node naming, SMS1 I/O acceptance, analog output gain, PCM generation or integrated frame cost. `BlockUnresolved` remains the default Tone-2 policy; no production PSG behavior was changed.
