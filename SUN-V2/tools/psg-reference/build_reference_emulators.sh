@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+WORK_DIR="${1:-${RUNNER_TEMP:-/tmp}/sun-sms1-psg-reference-build}"
+ARTIFACT_DIR="${2:-${RUNNER_TEMP:-/tmp}/sun-sms1-psg-reference-artifacts}"
+ARES_REPO="https://github.com/ares-emulator/ares.git"
+ARES_COMMIT="0aafd85789215e84e1e43415c07d4c88461b7899"
+MAME_REPO="https://github.com/mamedev/mame.git"
+MAME_COMMIT="20d278a27f121c8ef0ca561622267775fa9cab9d"
+JOBS="${BUILD_JOBS:-3}"
+
+mkdir -p "$WORK_DIR" "$ARTIFACT_DIR"
+
+clone_at_commit() {
+  local repo="$1" dir="$2" commit="$3"
+  if [[ ! -d "$dir/.git" ]]; then
+    git clone --filter=blob:none --no-checkout "$repo" "$dir"
+  fi
+  git -C "$dir" fetch --filter=blob:none origin "$commit"
+  git -C "$dir" checkout --detach "$commit"
+  test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
+}
+
+printf '\n== ares source ==\n'
+ARES_DIR="$WORK_DIR/ares"
+clone_at_commit "$ARES_REPO" "$ARES_DIR" "$ARES_COMMIT"
+git -C "$ARES_DIR" submodule update --init --recursive
+
+printf '\n== ares configure/build ==\n'
+cmake -S "$ARES_DIR" -B "$ARES_DIR/build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DARES_CORES=ms
+cmake --build "$ARES_DIR/build" --target desktop-ui --parallel "$JOBS"
+ARES_BIN="$ARES_DIR/rundir/bin/ares"
+if [[ ! -x "$ARES_BIN" ]]; then
+  ARES_BIN="$(find "$ARES_DIR/build" -type f -name ares -perm -u+x -print -quit)"
+fi
+test -n "$ARES_BIN" && test -x "$ARES_BIN"
+"$ARES_BIN" --help > "$ARTIFACT_DIR/ares-help.txt" 2>&1
+mkdir -p "$ARTIFACT_DIR/ares"
+if [[ -d "$ARES_DIR/rundir" ]]; then
+  cp -a "$ARES_DIR/rundir/." "$ARTIFACT_DIR/ares/"
+else
+  cp -a "$(dirname "$ARES_BIN")" "$ARTIFACT_DIR/ares/bin"
+fi
+
+printf '\n== MAME source ==\n'
+MAME_DIR="$WORK_DIR/mame"
+clone_at_commit "$MAME_REPO" "$MAME_DIR" "$MAME_COMMIT"
+
+printf '\n== MAME SMS driver-scoped configure/build ==\n'
+make -C "$MAME_DIR" \
+  SUBTARGET=smspsg \
+  SOURCES=src/mame/sega/sms.cpp \
+  REGENIE=1 \
+  NO_OPENGL=1 \
+  NO_USE_PORTAUDIO=1 \
+  NO_USE_PULSEAUDIO=1 \
+  USE_QTDEBUG=0 \
+  -j"$JOBS"
+MAME_BIN="$(find "$MAME_DIR/build" -type f -name mame_smspsg -perm -u+x -print -quit)"
+test -n "$MAME_BIN" && test -x "$MAME_BIN"
+"$MAME_BIN" -listfull sms1 > "$ARTIFACT_DIR/mame-sms1-list.txt" 2>&1
+grep -q 'sms1' "$ARTIFACT_DIR/mame-sms1-list.txt"
+mkdir -p "$ARTIFACT_DIR/mame"
+cp "$MAME_BIN" "$ARTIFACT_DIR/mame/mame_smspsg"
+
+printf '\n== metadata ==\n'
+python3 - "$ARTIFACT_DIR/metadata.json" "$ARES_DIR" "$MAME_DIR" "$ARES_BIN" "$MAME_BIN" <<'PY'
+import json
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+out, ares_dir, mame_dir, ares_bin, mame_bin = sys.argv[1:]
+def run(*args):
+    return subprocess.check_output(args, text=True).strip()
+metadata = {
+    "status": "BUILD_PASS; EMULATOR_RUNTIME_NOT_RUN",
+    "host": platform.platform(),
+    "python": platform.python_version(),
+    "cmake": run("cmake", "--version").splitlines()[0],
+    "ninja": run("ninja", "--version"),
+    "compiler": run("g++", "--version").splitlines()[0],
+    "ares": {
+        "repository": "https://github.com/ares-emulator/ares",
+        "commit": run("git", "-C", ares_dir, "rev-parse", "HEAD"),
+        "cores": ["ms"],
+        "binary": str(Path(ares_bin).resolve()),
+        "binary_sha256": run("sha256sum", ares_bin).split()[0],
+    },
+    "mame": {
+        "repository": "https://github.com/mamedev/mame",
+        "commit": run("git", "-C", mame_dir, "rev-parse", "HEAD"),
+        "subtarget": "smspsg",
+        "sources": ["src/mame/sega/sms.cpp"],
+        "machine_shortname": "sms1",
+        "machine_configuration": "sms1_ntsc",
+        "binary": str(Path(mame_bin).resolve()),
+        "binary_sha256": run("sha256sum", mame_bin).split()[0],
+    },
+    "runtime_execution": "NOT RUN",
+    "instrumentation": "NOT RUN",
+}
+Path(out).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+PY
+
+printf 'ares binary: %s\n' "$ARES_BIN"
+printf 'MAME binary: %s\n' "$MAME_BIN"
+printf 'Artifacts: %s\n' "$ARTIFACT_DIR"
