@@ -380,3 +380,14 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 - **Evidence boundary:** IN data sample uses the R1-bounded `IoReadT3Inference`; OUT accepts only a peripheral-owned `DeviceSpecific` plan at the supported T3 grant boundary. SMS VDP commit edge remains UNKNOWN and blocked.
 - **Merge SHA:** `2b7c348975796e1054ee56ba64f7befe57550a39`.
 - **Next:** investigate the SMS I/O decoder and device-specific commit edges without enabling VDP writes by assumption.
+
+
+## SMS-IO-001 — I/O decode evidence (2026-12-03)
+
+- **Issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506).
+- **Current baseline:** Z80-IO-001 merged; `sun-sms-vdp` remains device-state-only, not connected to Z80 I/O.
+- **Canonical ports (FACT, Sega Mark III Software Reference Manual Rev. 1):** `$3E` memory enables, `$3F` joystick control, `$7E/$7F` gun/counter inputs and PSG output at `$7F`, `$BE` VDP data, `$BF` VDP command/status, `$DC/$DD` controller inputs.
+- **Mirror model (OBSERVATION):** A7/A6/A0 decode and high-byte-insensitive I/O are reported by Charles MacDonald notes and SMS Power's 315-5216 thread. The older 2000 mirror post swaps `$80/$81` labels; canonical even=data/odd=control is established by the Sega manual and later sources. The model is regression-tested, not physically measured.
+- **Electrical status:** `known_mask=0xE0` describes semantic flags, not a drive mask. D4-D0 electrical ownership, pull-ups/keepers and bus resolution remain UNKNOWN.
+- **Timing:** 16/29 T-state access intervals are throughput constraints, not proof of the 315-5124 write-acceptance edge. VDP OUT remains BLOCKED until device-specific evidence exists.
+- **Next:** resolve 315-5216 profile/board differences, `$3E/$3F` and FM overlap; specify bus drive/hold evidence; measure or establish the VDP write edge. No production decoder, VDP write integration, PSG/FM work or snapshot composition is authorized by this research note.

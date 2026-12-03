@@ -18,7 +18,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 - Implement VRAM writes and 14-bit address wrap.
 - Implement the 32-byte SMS CRAM window and six-bit stored color value.
 - Implement VDP registers 0-10; indices 11-15 are ignored.
-- Return status bits 7/6/5 with a known-bit mask of 0xE0. Bits 4-0 remain UNKNOWN rather than being forced to zero.
+- Return status bits 7/6/5 with a logical known-bit mask of 0xE0. Bits 4-0 remain UNKNOWN rather than being forced to zero; this mask does not describe electrical bus drive.
 - Clear frame/line interrupt flags, sprite status flags and the pending control-byte flag on status read.
 - Gate the INT output using R0 bit 4 (line interrupt enable) and R1 bit 5 (frame interrupt enable).
 - Model the line-counter reload/decrement state transition when the caller supplies an abstract scanline boundary and an explicit display-height mode.
@@ -27,7 +27,7 @@ The crate owns no time. The machine/temporal owner supplies explicit initial sta
 
 | Behavior | Classification | Source / limitation |
 |---|---|---|
-| SMS VDP data/control port window and A7/A6/A0 decode | OBSERVATION | SMS VDP documentation in EmulationResources; SMS Power official-docs index documents the conventional $BE/$BF ports. Port mirroring is not claimed as a physical measurement. |
+| SMS VDP data/control port window and A7/A6/A0 decode | OBSERVATION | Charles MacDonald's SMS VDP notes and the 315-5216 forum discussion report A7/A6/A0 decode; Sega's software manual confirms canonical $BE/$BF function. The service schematic shows 315-5216 address/control connections but cannot expose its internal decode logic. |
 | Two-byte control command, command code, register index, VRAM address and read-buffer behavior | OBSERVATION | SMS VDP documentation; software-visible behavior only, not a chip-level timing trace. |
 | 32-byte SMS CRAM and six-bit color storage | OBSERVATION | SMS VDP documentation and SMS Power development material. |
 | Status bits 7/6/5 and status-read side effects | OBSERVATION | SMS VDP documentation; lower status bits remain UNKNOWN. |
@@ -41,7 +41,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 
 - No ClockDomain, MachineTime, scheduler, deadline or event queue exists in this crate.
 - on_scanline_boundary is a logical state-transition input. The caller supplies one notification per line in increasing index order; the method does not validate frame progression. It carries no timestamp or H-counter phase and does not prove a physical edge.
-- VdpStatusRead preserves the known-bit mask; a future system-bus resolver must decide how partially driven status bits interact with bus hold/open-bus behavior.
+- VdpStatusRead preserves a logical known-bit mask only. It is not a per-bit electrical drive mask. A future system-bus resolver must independently model which device drives each bit and how undriven bits resolve; those properties remain UNKNOWN.
 - sun-z80-core currently has no I/O M-cycle actions; sun-z80-bus-adapter and sun-z80-chronos-bridge do not yet admit I/O transactions.
 - R1 permits I/O-read sampling at T3 after the automatic TW as a bounded inference. I/O-write commit remains peripheral-specific. The VDP write API in this crate is a device-state function, not a production bus commit.
 - Do not wire VDP writes to the Z80 bridge until the VDP commit edge is evidenced or a formal, reviewed contract amendment resolves it.
@@ -60,7 +60,7 @@ The primary implementation reference for this increment is Charles MacDonald's u
 2. Control command tests cover read/write/register/CRAM command codes and command-pending cancellation.
 3. Buffer tests prove prefetch, old-buffer return, next-byte prefetch and 14-bit wrap.
 4. CRAM tests prove the 32-byte window and six-bit stored values.
-5. Status tests prove driven mask, flag clearing and IRQ gating.
+5. Status tests prove the logical known-bit mask, flag clearing and IRQ gating; they do not prove electrical bus ownership.
 6. Line-counter tests prove decrement/reload state transitions without assigning a horizontal phase.
 7. All initial state is caller-supplied; no universal power-on state is inferred.
 8. Rustfmt, Clippy, workspace tests and Release build pass on Windows x64 at the exact PR head.
