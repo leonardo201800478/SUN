@@ -3,7 +3,9 @@ use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 use sun_sms_memory::{BusRead, Cartridge, MemoryControl, SmsMemory};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{GrantDecision, Z80ChronosBridge};
-use sun_z80_core::{M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+use sun_z80_core::{
+    M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput,
+};
 
 fn bridge(registers: Z80Registers) -> Z80ChronosBridge {
     // Fixture-only grid: three common ticks per Z80 T-state; not an SMS clock profile.
@@ -56,7 +58,8 @@ fn execute_one_instruction(
             }
             Z80Action::M1(pins) if pins.opcode_sample => {
                 let value = read_driven(memory, pins.address);
-                input.opcode_sample = Some(bridge.sample_read(grant, value).expect("opcode sample"));
+                input.opcode_sample =
+                    Some(bridge.sample_read(grant, value).expect("opcode sample"));
             }
             Z80Action::MemoryRead(pins)
                 if pins.phase == MemoryReadPhase::T2 || pins.phase == MemoryReadPhase::Wait =>
@@ -69,7 +72,8 @@ fn execute_one_instruction(
             }
             Z80Action::MemoryRead(pins) if pins.data_sample => {
                 let value = read_driven(memory, pins.address);
-                input.memory_sample = Some(bridge.sample_read(grant, value).expect("memory sample"));
+                input.memory_sample =
+                    Some(bridge.sample_read(grant, value).expect("memory sample"));
             }
             Z80Action::MemoryWrite(pins)
                 if pins.phase == MemoryWritePhase::T2 || pins.phase == MemoryWritePhase::Wait =>
