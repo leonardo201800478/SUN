@@ -637,6 +637,28 @@ impl Z80ChronosBridge {
     }
 }
 
+fn blocked_io_write_boundary(
+    action: Z80Action,
+    commit_plan: Option<CommitPlan>,
+) -> Result<Option<u16>, BridgeError> {
+    match action {
+        Z80Action::IoWrite(pins) if pins.phase == IoCyclePhase::T1 => {
+            let Some(plan) = commit_plan else {
+                return Ok(Some(pins.port_address));
+            };
+            if plan.marker_id != 0
+                || !matches!(plan.boundary, BusBoundary::DeviceSpecific(_))
+                || plan.evidence == EvidenceClass::Unknown
+            {
+                return Err(BridgeError::InvalidIoWriteCommitPlan);
+            }
+            Ok(None)
+        }
+        _ if commit_plan.is_some() => Err(BridgeError::UnexpectedIoWriteCommitPlan),
+        _ => Ok(None),
+    }
+}
+
 fn has_endpoint_obligation(plan: AdvancePlan) -> bool {
     plan.limiting_deadline().is_some()
         || plan.limiting_external_boundary().is_some()
