@@ -424,3 +424,13 @@ The vectors are generated from the published SMS Power transition convention (se
 SMS Power also states that tone register writes update immediately per byte, so the intermediate 10-bit value after a latch byte is observable in its documented model. This still does not identify the integrated PSG's physical write-acceptance edge.
 
 No runtime implementation is authorized by this research. Tone-2-derived noise phase, reset/divider phase, clock-node reconciliation and I/O write acceptance remain open; issue #1509 remains OPEN.
+
+
+
+## SMS-PSG-002 publication closeout
+
+The evidence-vector follow-up was merged by [PR #1512](https://github.com/leonardo201800478/SUN/pull/1512), merge SHA `f43af38213499c1890b0b35806cef579a573cb45`, validated PR HEAD `35f6a9a9f3b09193baee96b061f93152ecb43840`. CI [#47198953793](https://github.com/leonardo201800478/SUN/actions/runs/47198953793) completed successfully: Windows x64 format, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and aggregate quality/unit regression PASS. R2/R3/workflow validation were SKIPPED, not PASS.
+
+The published [PSG_SMS1_REFERENCE_VECTORS.md](docs/sms/PSG_SMS1_REFERENCE_VECTORS.md) contains model-derived LFSR vectors, the SMS Power report of SMS1 noise sampling, immediate per-byte tone-register update semantics, and the unresolved clock naming discrepancy between the Mark III software manual and the reverse-engineering counter model. The vectors are not hardware captures.
+
+Issue #1509 remains OPEN. Tone-2 phase, reset/divider phase, physical clock-node/rate reconciliation and PSG write acceptance remain unresolved. No production PSG core or I/O integration is authorized by this documentation milestone.
