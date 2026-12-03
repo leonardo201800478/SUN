@@ -1,0 +1,685 @@
+#![forbid(unsafe_code)]
+
+//! SMS1 VDP device-state core.
+//!
+//! This crate deliberately does not own time. The machine/temporal owner supplies
+//! line-boundary notifications and performs all bus sampling and commit timing.
+
+use core::fmt;
+
+pub const VRAM_BYTES: usize = 0x4000;
+pub const CRAM_BYTES: usize = 32;
+pub const REGISTER_COUNT: usize = 11;
+pub const VRAM_ADDRESS_MASK: u16 = 0x3FFF;
+pub const SMS_VDP_PORT_WINDOW: u8 = 0x80;
+pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
+pub const STATUS_DRIVEN_MASK: u8 = 0xE0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpError {
+    InvalidAddress(u16),
+    InvalidCode(u8),
+}
+
+impl fmt::Display for VdpError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for VdpError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayHeight {
+    Lines192,
+    Lines224,
+    Lines240,
+}
+
+impl DisplayHeight {
+    pub const fn lines(self) -> u16 {
+        match self {
+            Self::Lines192 => 192,
+            Self::Lines224 => 224,
+            Self::Lines240 => 240,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpPort {
+    Data,
+    Control,
+}
+
+/// Decode SMS VDP ports from the low byte of the Z80 I/O address.
+///
+/// The documented decode uses A7, A6 and A0: A7=1, A6=0 selects the VDP;
+/// A0 selects data (0) or control/status (1). Other address bits are ignored.
+pub const fn decode_vdp_port(port_address: u16) -> Option<VdpPort> {
+    let low = port_address as u8;
+    if low & SMS_VDP_PORT_MASK != SMS_VDP_PORT_WINDOW {
+        None
+    } else if low & 0x01 == 0 {
+        Some(VdpPort::Data)
+    } else {
+        Some(VdpPort::Control)
+    }
+}
+
+/// Explicit initial device state. No hardware power-on defaults are inferred.
+#[derive(Debug)]
+pub struct SmsVdpInitialState {
+    pub registers: [u8; REGISTER_COUNT],
+    pub vram: Box<[u8; VRAM_BYTES]>,
+    pub cram: [u8; CRAM_BYTES],
+    pub address: u16,
+    pub code: u8,
+    pub read_buffer: u8,
+    pub control_pending: bool,
+    pub first_control_byte: u8,
+    pub frame_interrupt_pending: bool,
+    pub line_interrupt_pending: bool,
+    pub sprite_overflow: bool,
+    pub sprite_collision: bool,
+    pub line_counter: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VdpStatusRead {
+    /// Bits 7, 6 and 5 are driven; all lower bits remain unspecified.
+    pub value: u8,
+    pub known_mask: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpReadValue {
+    Data(u8),
+    Status(VdpStatusRead),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpDataTarget {
+    Vram,
+    Cram,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VdpDataWriteEffect {
+    pub target: VdpDataTarget,
+    pub address: u16,
+    pub bus_value: u8,
+    pub stored_value: u8,
+    pub next_address: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpControlEffect {
+    FirstByteLatched {
+        address: u16,
+    },
+    VramReadAddressSet {
+        address: u16,
+        prefetched: u8,
+        next_address: u16,
+    },
+    VramWriteAddressSet {
+        address: u16,
+    },
+    RegisterWritten {
+        index: u8,
+        value: u8,
+        address: u16,
+    },
+    UnsupportedRegister {
+        index: u8,
+        address: u16,
+    },
+    CramWriteAddressSet {
+        address: u16,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VdpWriteEffect {
+    Data(VdpDataWriteEffect),
+    Control(VdpControlEffect),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VdpLineEvent {
+    pub line_interrupt_raised: bool,
+    pub frame_interrupt_raised: bool,
+    pub irq_line_asserted: bool,
+}
+
+/// Device-state model for the SMS1/315-5124 two-port VDP interface.
+///
+/// No method in this type advances time. The scanline transition method consumes a
+/// caller-owned line boundary; its horizontal phase is intentionally absent.
+#[derive(Debug)]
+pub struct SmsVdp {
+    registers: [u8; REGISTER_COUNT],
+    vram: Box<[u8; VRAM_BYTES]>,
+    cram: [u8; CRAM_BYTES],
+    address: u16,
+    code: u8,
+    read_buffer: u8,
+    control_pending: bool,
+    first_control_byte: u8,
+    frame_interrupt_pending: bool,
+    line_interrupt_pending: bool,
+    sprite_overflow: bool,
+    sprite_collision: bool,
+    line_counter: u8,
+}
+
+impl SmsVdp {
+    pub fn new(initial: SmsVdpInitialState) -> Result<Self, VdpError> {
+        if initial.address > VRAM_ADDRESS_MASK {
+            return Err(VdpError::InvalidAddress(initial.address));
+        }
+        if initial.code > 0x03 {
+            return Err(VdpError::InvalidCode(initial.code));
+        }
+
+        Ok(Self {
+            registers: initial.registers,
+            vram: initial.vram,
+            cram: initial.cram,
+            address: initial.address,
+            code: initial.code,
+            read_buffer: initial.read_buffer,
+            control_pending: initial.control_pending,
+            first_control_byte: initial.first_control_byte,
+            frame_interrupt_pending: initial.frame_interrupt_pending,
+            line_interrupt_pending: initial.line_interrupt_pending,
+            sprite_overflow: initial.sprite_overflow,
+            sprite_collision: initial.sprite_collision,
+            line_counter: initial.line_counter,
+        })
+    }
+
+    pub const fn address(&self) -> u16 {
+        self.address
+    }
+
+    pub const fn code(&self) -> u8 {
+        self.code
+    }
+
+    pub const fn read_buffer(&self) -> u8 {
+        self.read_buffer
+    }
+
+    pub const fn control_pending(&self) -> bool {
+        self.control_pending
+    }
+
+    pub const fn line_counter(&self) -> u8 {
+        self.line_counter
+    }
+
+    pub const fn register(&self, index: usize) -> Option<u8> {
+        if index < REGISTER_COUNT {
+            Some(self.registers[index])
+        } else {
+            None
+        }
+    }
+
+    pub fn vram(&self) -> &[u8; VRAM_BYTES] {
+        self.vram.as_ref()
+    }
+
+    pub const fn cram(&self) -> &[u8; CRAM_BYTES] {
+        &self.cram
+    }
+
+    pub const fn irq_line_asserted(&self) -> bool {
+        let line_enabled = self.registers[0] & 0x10 != 0;
+        let frame_enabled = self.registers[1] & 0x20 != 0;
+        (self.line_interrupt_pending && line_enabled)
+            || (self.frame_interrupt_pending && frame_enabled)
+    }
+
+    pub fn read_port(&mut self, port_address: u16) -> Option<VdpReadValue> {
+        match decode_vdp_port(port_address)? {
+            VdpPort::Data => Some(VdpReadValue::Data(self.read_data_port())),
+            VdpPort::Control => Some(VdpReadValue::Status(self.read_status_port())),
+        }
+    }
+
+    pub fn write_port(&mut self, port_address: u16, value: u8) -> Option<VdpWriteEffect> {
+        match decode_vdp_port(port_address)? {
+            VdpPort::Data => Some(VdpWriteEffect::Data(self.write_data_port(value))),
+            VdpPort::Control => Some(VdpWriteEffect::Control(self.write_control_port(value))),
+        }
+    }
+
+    /// The first control byte updates the low address byte immediately.
+    /// The second byte supplies address bits 8-13 and the two-bit command code.
+    pub fn write_control_port(&mut self, value: u8) -> VdpControlEffect {
+        if !self.control_pending {
+            self.address = (self.address & 0x3F00) | u16::from(value);
+            self.first_control_byte = value;
+            self.control_pending = true;
+            return VdpControlEffect::FirstByteLatched {
+                address: self.address,
+            };
+        }
+
+        self.address = (self.address & 0x00FF) | (u16::from(value & 0x3F) << 8);
+        self.code = value >> 6;
+        self.control_pending = false;
+
+        match self.code {
+            0 => {
+                let address = self.address;
+                let prefetched = self.vram[usize::from(address)];
+                self.read_buffer = prefetched;
+                self.address = increment_vram_address(address);
+                VdpControlEffect::VramReadAddressSet {
+                    address,
+                    prefetched,
+                    next_address: self.address,
+                }
+            }
+            1 => VdpControlEffect::VramWriteAddressSet {
+                address: self.address,
+            },
+            2 => {
+                let index = value & 0x0F;
+                if usize::from(index) < REGISTER_COUNT {
+                    self.registers[usize::from(index)] = self.first_control_byte;
+                    VdpControlEffect::RegisterWritten {
+                        index,
+                        value: self.first_control_byte,
+                        address: self.address,
+                    }
+                } else {
+                    VdpControlEffect::UnsupportedRegister {
+                        index,
+                        address: self.address,
+                    }
+                }
+            }
+            3 => VdpControlEffect::CramWriteAddressSet {
+                address: self.address,
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    /// Return the old buffer, prefetch VRAM at the current address, then increment.
+    /// The operation also cancels a pending first control byte.
+    pub fn read_data_port(&mut self) -> u8 {
+        let value = self.read_buffer;
+        self.read_buffer = self.vram[usize::from(self.address)];
+        self.address = increment_vram_address(self.address);
+        self.control_pending = false;
+        value
+    }
+
+    /// Code 3 writes the 32-byte SMS CRAM; codes 0-2 write VRAM.
+    /// The data latch receives the bus byte and the address increments once.
+    pub fn write_data_port(&mut self, value: u8) -> VdpDataWriteEffect {
+        let address = self.address;
+        let (target, stored_value) = if self.code == 3 {
+            let index = usize::from(address) & (CRAM_BYTES - 1);
+            let stored = value & 0x3F;
+            self.cram[index] = stored;
+            (VdpDataTarget::Cram, stored)
+        } else {
+            self.vram[usize::from(address)] = value;
+            (VdpDataTarget::Vram, value)
+        };
+
+        self.read_buffer = value;
+        self.address = increment_vram_address(address);
+        self.control_pending = false;
+
+        VdpDataWriteEffect {
+            target,
+            address,
+            bus_value: value,
+            stored_value,
+            next_address: self.address,
+        }
+    }
+
+    /// Status read drives bits 7 (frame), 6 (sprite overflow) and
+    /// 5 (sprite collision). Lower bits are deliberately left unknown.
+    /// Reading status clears frame/line interrupt and sprite status flags.
+    pub fn read_status_port(&mut self) -> VdpStatusRead {
+        let value = (u8::from(self.frame_interrupt_pending) << 7)
+            | (u8::from(self.sprite_overflow) << 6)
+            | (u8::from(self.sprite_collision) << 5);
+
+        self.frame_interrupt_pending = false;
+        self.line_interrupt_pending = false;
+        self.sprite_overflow = false;
+        self.sprite_collision = false;
+        self.control_pending = false;
+
+        VdpStatusRead {
+            value,
+            known_mask: STATUS_DRIVEN_MASK,
+        }
+    }
+
+    /// Apply a line-counter/frame boundary supplied by the machine owner.
+    ///
+    /// The counter decrements through the active display and the first line
+    /// after it, then reloads from R10 during the remaining non-active lines.
+    /// The frame interrupt is raised on the following line. This is a line-level
+    /// state transition only; it does not assign an H-counter or sub-line phase.
+    pub fn on_scanline_start(
+        &mut self,
+        scanline_index: u16,
+        display_height: DisplayHeight,
+    ) -> VdpLineEvent {
+        let mut line_interrupt_raised = false;
+        if scanline_index <= display_height.lines() {
+            if self.line_counter == 0 {
+                self.line_interrupt_pending = true;
+                self.line_counter = self.registers[10];
+                line_interrupt_raised = true;
+            } else {
+                self.line_counter -= 1;
+            }
+        } else {
+            self.line_counter = self.registers[10];
+        }
+
+        let frame_interrupt_raised = scanline_index == display_height.lines() + 1;
+        if frame_interrupt_raised {
+            self.frame_interrupt_pending = true;
+        }
+
+        VdpLineEvent {
+            line_interrupt_raised,
+            frame_interrupt_raised,
+            irq_line_asserted: self.irq_line_asserted(),
+        }
+    }
+
+    /// Called by a future sprite evaluator when its observable result is known.
+    pub fn signal_sprite_overflow(&mut self) {
+        self.sprite_overflow = true;
+    }
+
+    /// Called by a future sprite evaluator when its observable result is known.
+    pub fn signal_sprite_collision(&mut self) {
+        self.sprite_collision = true;
+    }
+
+    /// Set the frame interrupt flag at a caller-owned VDP boundary.
+    pub fn signal_frame_interrupt(&mut self) {
+        self.frame_interrupt_pending = true;
+    }
+
+    /// Set the line interrupt flag at a caller-owned VDP boundary.
+    pub fn signal_line_interrupt(&mut self) {
+        self.line_interrupt_pending = true;
+    }
+}
+
+const fn increment_vram_address(address: u16) -> u16 {
+    address.wrapping_add(1) & VRAM_ADDRESS_MASK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        decode_vdp_port, DisplayHeight, SmsVdp, SmsVdpInitialState, VdpControlEffect,
+        VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect, CRAM_BYTES, REGISTER_COUNT,
+        STATUS_DRIVEN_MASK, VRAM_BYTES,
+    };
+
+    fn initial_state() -> SmsVdpInitialState {
+        SmsVdpInitialState {
+            registers: [0; REGISTER_COUNT],
+            vram: Box::new([0; VRAM_BYTES]),
+            cram: [0; CRAM_BYTES],
+            address: 0,
+            code: 0,
+            read_buffer: 0,
+            control_pending: false,
+            first_control_byte: 0,
+            frame_interrupt_pending: false,
+            line_interrupt_pending: false,
+            sprite_overflow: false,
+            sprite_collision: false,
+            line_counter: 0,
+        }
+    }
+
+    fn vdp() -> SmsVdp {
+        SmsVdp::new(initial_state()).unwrap()
+    }
+
+    fn set_command(vdp: &mut SmsVdp, address: u16, code: u8) {
+        vdp.write_control_port(address as u8);
+        vdp.write_control_port(((code & 0x03) << 6) | ((address >> 8) as u8 & 0x3F));
+    }
+
+    #[test]
+    fn port_decode_uses_a7_a6_a0_and_ignores_other_address_bits() {
+        assert_eq!(decode_vdp_port(0x0080), Some(VdpPort::Data));
+        assert_eq!(decode_vdp_port(0x00BE), Some(VdpPort::Data));
+        assert_eq!(decode_vdp_port(0xABBE), Some(VdpPort::Data));
+        assert_eq!(decode_vdp_port(0x00BF), Some(VdpPort::Control));
+        assert_eq!(decode_vdp_port(0xAB81), Some(VdpPort::Control));
+        assert_eq!(decode_vdp_port(0x007E), None);
+        assert_eq!(decode_vdp_port(0x0040), None);
+    }
+
+    #[test]
+    fn read_command_prefetches_and_data_read_returns_buffer_before_next_prefetch() {
+        let mut state = initial_state();
+        state.vram[0x1234] = 0xA5;
+        state.vram[0x1235] = 0x5A;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        set_command(&mut vdp, 0x1234, 0);
+        assert_eq!(vdp.address(), 0x1235);
+        assert_eq!(vdp.read_buffer(), 0xA5);
+        assert_eq!(vdp.read_data_port(), 0xA5);
+        assert_eq!(vdp.read_buffer(), 0x5A);
+        assert_eq!(vdp.address(), 0x1236);
+    }
+
+    #[test]
+    fn data_write_updates_vram_buffer_and_wraps_fourteen_bit_address() {
+        let mut vdp = vdp();
+        set_command(&mut vdp, 0x3FFF, 1);
+
+        let effect = vdp.write_data_port(0xA6);
+        assert_eq!(effect.target, VdpDataTarget::Vram);
+        assert_eq!(effect.address, 0x3FFF);
+        assert_eq!(effect.stored_value, 0xA6);
+        assert_eq!(effect.next_address, 0);
+        assert_eq!(vdp.vram()[0x3FFF], 0xA6);
+        assert_eq!(vdp.read_buffer(), 0xA6);
+        assert_eq!(vdp.address(), 0);
+    }
+
+    #[test]
+    fn cram_write_uses_thirty_two_byte_sms_window_and_six_bit_color() {
+        let mut vdp = vdp();
+        set_command(&mut vdp, 0x003F, 3);
+
+        let effect = vdp.write_data_port(0xFF);
+        assert_eq!(effect.target, VdpDataTarget::Cram);
+        assert_eq!(effect.address, 0x003F);
+        assert_eq!(effect.stored_value, 0x3F);
+        assert_eq!(vdp.cram()[31], 0x3F);
+        assert_eq!(vdp.read_buffer(), 0xFF);
+        assert_eq!(vdp.address(), 0x0040);
+    }
+
+    #[test]
+    fn register_write_uses_first_byte_and_second_byte_index() {
+        let mut vdp = vdp();
+        let first = vdp.write_control_port(0xA5);
+        assert!(matches!(first, VdpControlEffect::FirstByteLatched { .. }));
+        let second = vdp.write_control_port(0x83);
+
+        assert_eq!(
+            second,
+            VdpControlEffect::RegisterWritten {
+                index: 3,
+                value: 0xA5,
+                address: 0x03A5,
+            }
+        );
+        assert_eq!(vdp.register(3), Some(0xA5));
+        assert_eq!(vdp.address(), 0x03A5);
+    }
+
+    #[test]
+    fn register_indices_eleven_through_fifteen_are_ignored() {
+        let mut vdp = vdp();
+        vdp.write_control_port(0xA5);
+        let effect = vdp.write_control_port(0x8F);
+
+        assert_eq!(
+            effect,
+            VdpControlEffect::UnsupportedRegister {
+                index: 15,
+                address: 0x0FA5,
+            }
+        );
+        assert_eq!(vdp.register(10), Some(0));
+    }
+
+    #[test]
+    fn data_access_and_status_read_cancel_pending_control_byte() {
+        let mut data_read_vdp = vdp();
+        data_read_vdp.write_control_port(0x34);
+        assert!(data_read_vdp.control_pending());
+        data_read_vdp.read_data_port();
+        assert!(!data_read_vdp.control_pending());
+
+        let mut data_write_vdp = vdp();
+        data_write_vdp.write_control_port(0x34);
+        data_write_vdp.write_data_port(0x56);
+        assert!(!data_write_vdp.control_pending());
+
+        let mut status_vdp = vdp();
+        status_vdp.write_control_port(0x34);
+        status_vdp.read_status_port();
+        assert!(!status_vdp.control_pending());
+    }
+
+    #[test]
+    fn status_read_drives_only_three_high_flags_and_clears_pending_state() {
+        let mut state = initial_state();
+        state.registers[0] = 0x10;
+        state.registers[1] = 0x20;
+        state.frame_interrupt_pending = true;
+        state.line_interrupt_pending = true;
+        state.sprite_overflow = true;
+        state.sprite_collision = true;
+        state.control_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        assert!(vdp.irq_line_asserted());
+        let status = vdp.read_status_port();
+        assert_eq!(status.value, 0xE0);
+        assert_eq!(status.known_mask, STATUS_DRIVEN_MASK);
+        assert!(!vdp.irq_line_asserted());
+        assert!(!vdp.control_pending());
+    }
+
+    #[test]
+    fn irq_line_is_gated_by_the_two_enable_register_bits() {
+        let mut state = initial_state();
+        state.frame_interrupt_pending = true;
+        state.line_interrupt_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        assert!(!vdp.irq_line_asserted());
+        vdp.write_control_port(0x10);
+        vdp.write_control_port(0x80);
+        assert!(vdp.irq_line_asserted());
+        vdp.write_control_port(0x20);
+        vdp.write_control_port(0xA1);
+        assert!(vdp.irq_line_asserted());
+    }
+
+    #[test]
+    fn line_counter_decrements_through_post_active_line_then_reloads() {
+        let mut state = initial_state();
+        state.registers[10] = 5;
+        state.registers[0] = 0x10;
+        state.registers[1] = 0x20;
+        state.line_counter = 1;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        let first = vdp.on_scanline_start(0, DisplayHeight::Lines192);
+        assert!(!first.line_interrupt_raised);
+        assert_eq!(vdp.line_counter(), 0);
+
+        let second = vdp.on_scanline_start(1, DisplayHeight::Lines192);
+        assert!(second.line_interrupt_raised);
+        assert_eq!(vdp.line_counter(), 5);
+        assert!(second.irq_line_asserted);
+
+        let post_active = vdp.on_scanline_start(192, DisplayHeight::Lines192);
+        assert!(!post_active.frame_interrupt_raised);
+        assert_eq!(vdp.line_counter(), 4);
+
+        let vblank = vdp.on_scanline_start(193, DisplayHeight::Lines192);
+        assert!(vblank.frame_interrupt_raised);
+        assert_eq!(vdp.line_counter(), 5);
+        assert!(vblank.irq_line_asserted);
+    }
+
+    #[test]
+    fn register_ten_changes_reload_value_not_current_line_counter() {
+        let mut state = initial_state();
+        state.registers[10] = 0x22;
+        state.line_counter = 0x44;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        vdp.write_control_port(0x11);
+        vdp.write_control_port(0x8A);
+        assert_eq!(vdp.register(10), Some(0x11));
+        assert_eq!(vdp.line_counter(), 0x44);
+
+        vdp.on_scanline_start(193, DisplayHeight::Lines192);
+        assert_eq!(vdp.line_counter(), 0x11);
+    }
+
+    #[test]
+    fn status_read_clears_line_and_frame_flags_but_irq_is_gated() {
+        let mut state = initial_state();
+        state.registers[0] = 0x10;
+        state.line_interrupt_pending = true;
+        let mut vdp = SmsVdp::new(state).unwrap();
+
+        assert!(vdp.irq_line_asserted());
+        let status = vdp.read_status_port();
+        assert_eq!(status.value & 0xE0, 0);
+        assert!(!vdp.irq_line_asserted());
+    }
+
+    #[test]
+    fn invalid_initial_address_and_code_are_rejected() {
+        let mut state = initial_state();
+        state.address = 0x4000;
+        assert_eq!(
+            SmsVdp::new(state).err(),
+            Some(super::VdpError::InvalidAddress(0x4000))
+        );
+
+        let mut state = initial_state();
+        state.code = 4;
+        assert_eq!(
+            SmsVdp::new(state).err(),
+            Some(super::VdpError::InvalidCode(4))
+        );
+    }
+}
