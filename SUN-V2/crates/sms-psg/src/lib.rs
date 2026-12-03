@@ -717,6 +717,26 @@ mod tests {
     }
 
     #[test]
+    fn preserved_tone_countdown_uses_new_period_only_after_expiry() {
+        let mut initial = state();
+        initial.tone_periods[0] = 10;
+        initial.tone_counters[0] = 3;
+        let mut psg = SmsPsg::new(initial).unwrap();
+
+        psg.write_data(0x85).unwrap();
+        assert_eq!(psg.tone_periods()[0], 5);
+        assert_eq!(psg.snapshot().tone_counters[0], 3);
+
+        psg.advance_input_clocks(32).unwrap();
+        assert!(!psg.channel_logic_levels()[0]);
+        assert_eq!(psg.snapshot().tone_counters[0], 1);
+
+        psg.advance_input_clocks(16).unwrap();
+        assert!(psg.channel_logic_levels()[0]);
+        assert_eq!(psg.snapshot().tone_counters[0], 5);
+    }
+
+    #[test]
     fn tone_counter_write_policy_is_explicit() {
         let mut preserve = state();
         preserve.tone_periods[0] = 10;

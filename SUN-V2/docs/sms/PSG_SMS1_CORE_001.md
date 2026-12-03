@@ -37,11 +37,12 @@ This crate does not own time. The caller supplies PSG input-clock cycles as an i
 | Latch/data byte format and eight register layout | FACT — Sega Mark III software reference and SMS software documentation | Implemented |
 | Register latch remains selected after data bytes | OBSERVATION — SMS Power reverse-engineering documentation | Implemented |
 | Tone period updates immediately per byte | OBSERVATION — SMS Power page and its 2002 history note | Implemented |
+| PSG input clock shares the system/Z80 clock domain | OBSERVATION — SMS Power Clock Rate page | Caller may supply Z80 T-state clock cycles as PSG input cycles; region rate/phase remains profile-owned |
 | Input divider /16 | OBSERVATION — SMS Power integrated PSG model | Implemented as explicit SMS1 model |
 | Tone period 0/1 constant logic-high | OBSERVATION — SMS Power; V1 comparator agrees | Implemented |
 | Fixed noise counter reloads 0x10/0x20/0x40 | OBSERVATION — SMS Power counter model | Implemented as `SmsPowerCounterObservation` |
 | LFSR width 16, seed 0x8000, taps 0x0009, right shift, post-shift bit 0 | OBSERVATION — SMS Power; published algorithm-derived vectors | Implemented and tested against derived vectors |
-| Tone counter reload behavior on period writes | UNKNOWN | Explicit `ToneCounterWritePolicy` required in snapshot |
+| Tone counter reload behavior on period writes | OBSERVATION — Maxim's 2011 SMS Power timing reply says counters run down to zero and reload from the latest register value; author qualifies it as “from memory” | `PreserveCurrentCounter` is the best-supported SMS1 model; policy remains explicit and reload-on-write stays available for comparison |
 | Noise divider phase on noise-register write | UNKNOWN | Explicit `NoiseDividerWritePolicy` required in snapshot |
 | Tone-2-derived noise phase | UNKNOWN | Default policy `BlockUnresolved`; optional independent-counter observation is non-default and makes no phase-lock claim |
 | Noise rate labels versus Mark III manual Clock/2,/4,/8 naming | UNKNOWN discrepancy | Crate explicitly selects the SMS Power counter model; no claim that the manual's clock node is reconciled |
@@ -77,7 +78,7 @@ The register index is encoded by bits 6–4 of a latch byte:
 
 A latch byte immediately writes the low four bits of the selected register. For tone registers, a data byte writes the high six bits. For volume/noise registers, a data byte updates the low relevant bits. The selected register remains latched.
 
-Tone-period register changes do not silently choose a counter policy. `ToneCounterWritePolicy` is part of the explicit snapshot:
+Tone-period register changes do not silently choose a counter policy. SMS Power's 2011 timing discussion has Maxim state (explicitly “from memory”) that the counter runs down to zero and then reloads from the last written value. This supports `PreserveCurrentCounter` as the best-supported SMS1 profile selection, but it is an OBSERVATION rather than a direct measurement. `ToneCounterWritePolicy` remains part of the explicit snapshot:
 
 - `PreserveCurrentCounter`: update the period register and let the active countdown continue.
 - `ReloadOnEveryTonePeriodByte`: reload the active countdown after every tone-period byte.
@@ -86,13 +87,13 @@ Likewise, `NoiseDividerWritePolicy` explicitly chooses whether a noise-control w
 
 ## 5. Time advancement
 
-`advance_input_clocks(u128)` converts input-clock cycles to internal PSG ticks using the exact /16 divider and retains the remainder in the snapshot.
+`advance_input_clocks(u128)` converts input-clock cycles to internal PSG ticks using the exact /16 divider and retains the remainder in the snapshot. SMS Power's Clock Rate page says the system clock is used by both CPU and PSG; for the SMS profile, the machine may therefore pass Z80 T-state clock cycles directly as PSG input-clock cycles. The regional clock frequency and its rational phase remain owned by the machine/CHRONOS profile.
 
 No floating point, host time, sample rate, callback, lock or heap allocation is used. The method reports input clocks consumed, internal ticks processed and the remaining divider phase.
 
 Chunk invariance is tested: advancing the same total input-clock cycles in different chunk sizes produces identical complete snapshots.
 
-The PSG does not schedule events or advance CHRONOS. The future SMS machine/CHRONOS owner must supply elapsed cycles from the identified profile clock domain.
+The PSG does not schedule events or advance CHRONOS. The future SMS machine/CHRONOS owner must supply elapsed cycles from the shared system/Z80 clock domain, using the selected regional profile frequency. Do not add a second Z80-to-PSG ratio conversion; the PSG's /16 divider is internal to this device.
 
 ## 6. Noise and unresolved modes
 
@@ -129,6 +130,7 @@ Unit tests cover:
 - Immediate latch/data writes and latch persistence.
 - Volume/noise data-byte updates.
 - Tone counter period-2 transition.
+- Preserved active countdown across a tone-period write, with the new period used on reload.
 - Period 0/1 constant-high observation.
 - /16 divider phase and chunk invariance.
 - Fixed noise-rate first and steady-state intervals.
@@ -137,20 +139,21 @@ Unit tests cover:
 - Explicit independent-counter comparison mode.
 - Both noise-divider write policies.
 - Atomic snapshot restore validation.
+- Snapshot round-trip with identical future trace and atomic arithmetic overflow.
 
 These are software-model tests. No ROM, physical hardware, analog capture, PSG I/O timing or gameplay compatibility validation is claimed by this increment.
 
 ## 9. Adversarial review
 
-The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the crate now has 18 unit tests.
+The API review is recorded in [PSG_SMS1_CORE_REVIEW_001.md](PSG_SMS1_CORE_REVIEW_001.md). Result: PASS WITH LIMITATIONS for device-local digital state only. It does not approve CHRONOS/machine integration, Z80 I/O connection, whole-machine snapshot or gameplay validation. The review adds snapshot continuation, atomic overflow and Tone-2 period 0/1 rejection tests; the clock-domain follow-up adds a preserved-countdown tone-write test. The crate now has 19 unit tests.
 
 ## 10. Integration gates and next work
 
-1. Adversarially review the core API and the explicit policies against R1 v0.3.18 and the R5 dossier.
+1. The device-local API review against R1 v0.3.18 and R5 is recorded in `PSG_SMS1_CORE_REVIEW_001.md`; maintain its PASS WITH LIMITATIONS boundary.
 2. Close or retain as explicit blockers the Tone-2 phase/write interactions and noise-divider reset semantics in issue #1509.
-3. Integrate the PSG as a CHRONOS-owned participant only when the SMS machine can supply the exact PSG input-clock advance; no per-instruction host callback.
+3. Integrate the PSG as a CHRONOS-owned participant using the shared Z80/PSG system-clock domain and selected regional clock profile; preserve the machine's rational phase and do not add an external Z80-to-PSG divider. No per-instruction host callback.
 4. Connect port $7F only after the device-specific write acceptance boundary is supported by the approved temporal contract and the I/O evidence work.
 5. Add the core to the integrated SMS machine and test deterministic trace/snapshot composition before claiming F2.
 6. Add PCM/mixer/host output only after the digital state and multi-source audio contract are stable.
 
-This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Profile clock conversion and the port $7F commit boundary remain required before machine integration.
+This increment is a digital device-state core, not an integrated or gameplay-validated SMS machine. Regional clock selection/phase and the port $7F commit boundary remain required before machine integration.
