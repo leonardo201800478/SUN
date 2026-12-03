@@ -23,7 +23,8 @@
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
 **HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
 **HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
-**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).\n**HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
+**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
+**HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
