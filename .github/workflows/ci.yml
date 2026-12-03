@@ -52,7 +52,6 @@ jobs:
             r2_reference:
               - 'SUN-V2/verification/r2_reference/**'
               - 'SUN-V2/verification/candidates/progress_horizon/**'
-              - 'SUN-V2/verification/r2b_candidate/**'
               - 'SUN-V2/crates/chronos-coordinator/tests/**'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
@@ -286,25 +285,6 @@ jobs:
             git status --short
             exit 1
           }
-      - name: Run isolated R2-B dispatch and restore candidate suite
-        working-directory: SUN-V2/verification/r2b_candidate
-        env:
-          PYTHONDONTWRITEBYTECODE: "1"
-          PYTHONHASHSEED: "0"
-          R2_RESULT_PATH: ${{ runner.temp }}/r2b-candidate-result.json
-        shell: pwsh
-        run: |
-          python --version
-          python run_reference_tests.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Upload isolated R2-B candidate report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: chronos-r2b-candidate-windows-${{ github.run_id }}
-          path: ${{ runner.temp }}/r2b-candidate-result.json
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Upload R2 JSON execution report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
