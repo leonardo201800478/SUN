@@ -295,6 +295,20 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(restored.active_state, active)
         self.assertIsNone(restored.restored_state)
 
+    def test_created_transaction_at_positive_admission_time_round_trips(self):
+        state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.CREATED, Fraction(10),
+            admitted_at_common=Fraction(10),
+        ),))
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state, state)
+
     def test_created_transaction_rejects_applied_markers_atomically(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(transactions=(TransactionRecord(
