@@ -2,7 +2,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/sun-v2-sms-io-001-closeout`
+**Branch desta atualização:** `docs/sun-v2-psg-benchmark-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -21,7 +21,7 @@
 **HEAD da main após PR #1518:** `04a672c2e6bde67d07b37f1b82bce71d466a769c` (closeout da revisão adversarial).
 **HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
-**HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
+**HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).\n**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -804,3 +804,48 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
 - **Next:** keep port $7F disconnected until a trace or stronger board-specific source resolves the write-select conflict and internal latch edge.
+
+
+---
+
+## Addendum — PSG device-local performance baseline (2026-12-03)
+
+**PR #1526:** [perf(sun-v2): add SMS1 PSG Release microbenchmark](https://github.com/leonardo201800478/SUN/pull/1526) — MERGED.  
+**Merge SHA:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d`.  
+**Benchmark source code SHA:** `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`; subsequent commits in that PR changed only the report, not benchmark code.
+
+### Scope and results
+
+The Release benchmark is limited to `sun-sms-psg` device-local digital state advancement. It excludes CHRONOS, Z80, bus, VDP, PCM, DSP, resampling, mixer, CPAL, GUI and frame pacing.
+
+Environment: Windows Server 2025 x64, AMD EPYC 7763 64-Core Processor, Rust/Cargo 1.99.1. Two workflow campaigns (#47209169805 and #47209631707) produced six independent process repetitions. A further PR-head run #47209941113 also passed; its raw artifact was uploaded. The report aggregates the first two campaigns because they use the same benchmark source; runner variance is explicitly recorded.
+
+Median throughput across six independent processes:
+- Fixed-noise selection 0: 2,037× realtime in bulk, 1,883× with 256-clock chunks, 573× with 16-clock chunks.
+- Fixed-noise selection 1: 1,832×, 1,381×, 582× respectively.
+- Fixed-noise selection 2: 2,268×, 1,870×, 604× respectively.
+
+Final state checksums matched across chunk sizes within each tested noise scenario. The 16-clock call path is materially slower than bulk advancement, indicating measurable API-call overhead under extremely fine-grained calls. Do not infer that the user's desktop CPU has the same throughput; hosted-runner scheduling variance was significant. Full data and methodology: [PSG_MICROBENCH_001.md](docs/performance/PSG_MICROBENCH_001.md).
+
+### Validation at merged PR HEAD
+
+For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
+- Dedicated PSG Release benchmark: PASS.
+- Windows x64 Rust workspace: rustfmt PASS, Clippy PASS, tests PASS, Release build PASS.
+- PowerShell tooling, V1 isolation, workflow validation and documentation patch hygiene: PASS.
+- CHRONOS R2/R3 jobs: SKIPPED; not PASS.
+
+### State after the benchmark
+
+- PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED** by the documented SMS1 I/O write-acceptance edge and the unresolved evidence items in `PSG_SMS1_WRITE_ACCEPTANCE_001.md` and `PSG_SMS1_001.md`.
+- Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions.
+- No PCM output, analog gain, mixer or YM2413 integration was added.
+- The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
+
+### Next sequence
+
+1. Complete SMS1 PSG profile and I/O acceptance under the existing evidence ledger; do not guess the latch edge or import the discrete SN76489AN wait into SMS1.
+2. Integrate PSG under the approved CHRONOS/machine-time owner, then validate snapshots, writes, deterministic traces and gameplay-relevant vectors.
+3. Measure PSG again in the integrated machine and identify actual frame-level cost.
+4. Only after PSG/audio stability, reimplement YM2413 independently in V2. V1 remains a differential/reference baseline, not a path dependency or code source. Preserve the maintainer's standalone-FM listening observation as a reference target, while reconciling it with the V1 scorecard's unapproved real-game fixtures through controlled FM-source captures.
