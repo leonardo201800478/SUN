@@ -1,9 +1,9 @@
 # SMS1 PSG — device-local Release microbenchmark 001
 
-**Status:** PASS — reproducible device-local benchmark completed  
-**Benchmark source:** `crates/sms-psg/examples/psg-microbench.rs`  
-**Benchmark SHA:** `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`  
-**Workflow:** [SUN V2 PSG microbenchmarks — run 47209169805](https://github.com/leonardo201800478/SUN/actions/runs/47209169805)  
+**Status:** PASS — reproducible device-local benchmark completed
+**Benchmark source:** `crates/sms-psg/examples/psg-microbench.rs`
+**Benchmark SHA:** `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`
+**Workflow:** [SUN V2 PSG microbenchmarks — run 47209169805](https://github.com/leonardo201800478/SUN/actions/runs/47209169805)
 **Artifact:** `sun-v2-psg-microbench-ba4a1ba660dfacbbf5aad858a3734bcfb3d6a15d` (three raw CSV repetitions)
 
 ## 1. Scope and limitations
