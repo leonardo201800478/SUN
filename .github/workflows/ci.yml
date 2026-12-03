@@ -51,6 +51,7 @@ jobs:
               - '**/*.txt'
             r2_reference:
               - 'SUN-V2/verification/r2_reference/**'
+              - 'SUN-V2/verification/candidates/progress_horizon/**'
               - 'SUN-V2/crates/chronos-coordinator/tests/**'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
@@ -253,6 +254,14 @@ jobs:
         run: |
           python --version
           python run_reference_tests.py
+      - name: Run isolated P_d / H_d candidate tests
+        working-directory: SUN-V2
+        env:
+          PYTHONHASHSEED: "0"
+        shell: pwsh
+        run: |
+          python --version
+          python -m unittest discover -s verification/candidates/progress_horizon -p "test_*.py" -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain --untracked-files=all) {
             Write-Error "R2 runner modified the clean worktree"
