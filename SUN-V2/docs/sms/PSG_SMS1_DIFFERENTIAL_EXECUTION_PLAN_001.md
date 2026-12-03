@@ -1,9 +1,9 @@
 # SMS1 PSG — differential execution plan 001
 
-**Date:** 2026-12-03  
-**Status:** EXECUTION PLAN — NOT RUN  
-**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
-**Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533  
+**Date:** 2026-12-03
+**Status:** EXECUTION PLAN — NOT RUN
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
+**Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Objective
