@@ -11,8 +11,8 @@
 use core::fmt;
 
 use sun_bus_core::{
-    BusBoundary, BusSample, CommitError, CommitReceipt, TransactionKey, WaitBoundary,
-    WaitObservation, WaitSource,
+    BusBoundary, BusSample, CommitError, CommitPlan, CommitReceipt, EvidenceClass, TransactionKey,
+    WaitBoundary, WaitObservation, WaitSource,
 };
 use sun_chronos_coordinator::{
     AdvanceConstraints, AdvanceOutcome, AdvancePlan, LimitSource, StopReason, plan_advance,
@@ -46,6 +46,8 @@ pub enum BridgeError {
     GrantIdExhausted,
     Faulted,
     IdentityMismatch,
+    UnexpectedIoWriteCommitPlan,
+    InvalidIoWriteCommitPlan,
 }
 
 impl fmt::Display for BridgeError {
@@ -98,12 +100,18 @@ pub enum GrantDecision {
         at: MachineTime,
         plan: AdvancePlan,
     },
+    /// An I/O write cannot start because its device owner has not supplied a
+    /// supported commit boundary. No virtual time or CPU state was advanced.
+    BlockedIoWriteBoundary {
+        port_address: u16,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct PendingEndpoint {
     at: MachineTime,
     action: Z80Action,
+    io_write_commit_plan: Option<CommitPlan>,
 }
 
 /// Owns the common-time clock, CPU continuation and the single pending bus
