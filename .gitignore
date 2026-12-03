@@ -36,3 +36,4 @@ SUN-V2/tests/roms/*.sms
 SUN-V2/tests/roms/*.SMS
 SUN-V2/tests/roms/**/*.sms
 SUN-V2/tests/roms/**/*.SMS
+SUN-V2/tests/roms/**/*.manifest.json
