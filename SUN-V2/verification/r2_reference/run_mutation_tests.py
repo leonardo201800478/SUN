@@ -12,8 +12,6 @@ from pathlib import Path
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "deadline_reference.py"
-
 
 def sha256(data: bytes) -> str:
     """Return a SHA-256 digest for exact source bytes."""
@@ -26,9 +24,11 @@ def run_mutant(
     old: str,
     new: str,
     target_test: str,
+    source_relative: str = "deadline_reference.py",
 ) -> dict[str, object]:
-    """Run one targeted regression against an isolated, deliberately mutated oracle."""
-    original = SOURCE.read_text(encoding="utf-8")
+    """Run one targeted regression against an isolated, deliberately mutated oracle module."""
+    source_path = HERE / source_relative
+    original = source_path.read_text(encoding="utf-8")
     occurrences = original.count(old)
     if occurrences != 1:
         return {
@@ -45,7 +45,7 @@ def run_mutant(
         destination = Path(temporary)
         for source in HERE.glob("*.py"):
             shutil.copy2(source, destination / source.name)
-        mutant_path = destination / SOURCE.name
+        mutant_path = destination / source_path.name
         mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", "-v"],
@@ -75,6 +75,7 @@ def run_mutant(
         "name": name,
         "status": "KILLED" if killed else "SURVIVED",
         "target_test": target_test,
+        "source_relative": source_relative,
         "scope": "full unittest discovery suite",
         "tests_run": next((line.strip() for line in output.splitlines() if line.strip().startswith("Ran ")), None),
         "mutant_sha256": sha256(mutated.encode("utf-8")),
@@ -116,6 +117,136 @@ def main() -> int:
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_without_causal_relation_is_indeterminate"
+            ),
+        },
+        {
+            "name": "B_snapshot_restore_discards_failed_deadline_state",
+            "source_relative": "snapshot_reference.py",
+            "old": "restored_state=artifact.state",
+            "new": "restored_state=__import__('dataclasses').replace(artifact.state, deadlines=())",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_failed_deadline_preserves_error_and_partial_effect_ledger"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_pre_dispatch_deadline_commits",
+            "source_relative": "snapshot_reference.py",
+            "old": "if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "new": "if False and deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_terminal_transaction_next_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:",
+            "new": "if False and tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_completed_and_cancelled_transactions_reject_next_marker_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_pending_ack_commit_at_closed_watermark",
+            "source_relative": "snapshot_reference.py",
+            "old": "and irq.commit_at_common <= state.watermark",
+            "new": "and False and irq.commit_at_common <= state.watermark",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_ack_commit_cannot_cross_closed_watermark"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_pending_ack_commit_without_active_acknowledge",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "new": "if False and irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_ack_commit_requires_active_acknowledge_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_ack_commit_coordinate_without_effect",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
+            "new": "if False and irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_ack_commit_coordinate_requires_a_present_device_effect"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_acknowledge_without_accepted_int",
+            "source_relative": "snapshot_reference.py",
+            "old": 'if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "new": 'if False and (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_blank_interrupt_vector_sample",
+            "source_relative": "snapshot_reference.py",
+            "old": "and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
+            "new": "and False and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_interrupt_vector_sample_must_be_nonblank_when_present"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_ready_transaction_without_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.READY and tx.next_marker is None:",
+            "new": "if False and tx.state is TransactionState.READY and tx.next_marker is None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_ready_transaction_requires_a_reached_next_marker_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_created_transaction_consumed_progress",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.CREATED and tx.progress_common != 0:",
+            "new": "if False and tx.state is TransactionState.CREATED and tx.progress_common != 0:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_created_transaction_rejects_consumed_progress_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_created_transaction_with_applied_markers",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
+            "new": "if False and tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_created_transaction_rejects_applied_markers_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_malformed_optional_error_metadata",
+            "source_relative": "snapshot_reference.py",
+            "old": "return value is None or (type(value) is str and bool(value.strip()))",
+            "new": "return True",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_optional_error_metadata_must_be_nonblank_text"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_invalid_transaction_next_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.next_marker is not None and (",
+            "new": "if False and tx.next_marker is not None and (",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_transaction_next_marker_prevents_snapshot"
             ),
         },
     )
