@@ -206,6 +206,45 @@ impl TransactionDescriptor {
         )
     }
 
+    pub fn io_read(key: TransactionKey, port_address: u16) -> Result<Self, TransactionError> {
+        Self::new(
+            key,
+            BusOperation::IoRead,
+            port_address,
+            None,
+            &[SamplePlan {
+                marker_id: 0,
+                boundary: BusBoundary::IoReadT3Inference,
+                evidence: EvidenceClass::Inference,
+            }],
+            &[],
+            false,
+        )
+    }
+
+    pub fn io_write(
+        key: TransactionKey,
+        port_address: u16,
+        data: u8,
+        commit_plan: CommitPlan,
+    ) -> Result<Self, TransactionError> {
+        if commit_plan.marker_id != 0
+            || !matches!(commit_plan.boundary, BusBoundary::DeviceSpecific(_))
+            || commit_plan.evidence == EvidenceClass::Unknown
+        {
+            return Err(TransactionError::InvalidDescriptor);
+        }
+        Self::new(
+            key,
+            BusOperation::IoWrite,
+            port_address,
+            Some(data),
+            &[],
+            &[commit_plan],
+            false,
+        )
+    }
+
     pub const fn key(self) -> TransactionKey {
         self.key
     }
