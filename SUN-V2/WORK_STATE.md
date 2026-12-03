@@ -818,7 +818,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 The Release benchmark is limited to `sun-sms-psg` device-local digital state advancement. It excludes CHRONOS, Z80, bus, VDP, PCM, DSP, resampling, mixer, CPAL, GUI and frame pacing.
 
-Environment: Windows Server 2025 x64, AMD EPYC 7763 64-Core Processor, Rust/Cargo 1.99.1. Two workflow campaigns (#47209169805 and #47209631707) produced six independent process repetitions. A further PR-head run #47209941113 also passed; its raw artifact was uploaded. The report aggregates the first two campaigns because they use the same benchmark source; runner variance is explicitly recorded.
+Environment: Windows Server 2025 x64, AMD EPYC 7763 64-Core Processor, Rust/Cargo 1.99.1. Three workflow campaigns (#47209169805, #47209631707 and #47209941113) produced nine independent process repetitions, all using the same benchmark source code. Their raw artifacts are recorded in the performance report; runner variance is explicitly aggregated.
 
 Median throughput across six independent processes:
 - Fixed-noise selection 0: 2,037× realtime in bulk, 1,883× with 256-clock chunks, 573× with 16-clock chunks.
