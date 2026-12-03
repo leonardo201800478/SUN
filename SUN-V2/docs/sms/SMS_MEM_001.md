@@ -13,7 +13,7 @@
 | Port 3E bit 6 enables the cartridge slot when zero | FACT | SMS Power Port 3E |
 | Sega mapper exposes three 16 KiB ROM slots and a fixed first 1 KiB at slot 0 | FACT | SMS Power Mappers |
 | Mapper writes at FFFC-FFFF are mirrored by system RAM; reads return the RAM mirror | FACT | SMS Power Memory Map and Mappers |
-| Bank-shift bits are applied to bank values when a bank register is written | FACT | SMS Power Mappers |
+| Bank-shift bits are applied to bank values when a bank register is written on the documented 512 KiB-capable mapper revision | FACT | SMS Power Mappers; not generalized to every mapper revision |
 | Universal mapper reset banks | UNKNOWN | SMS Power documents revision-dependent/undefined reset states |
 | Open-bus byte for unpopulated or disabled regions | UNKNOWN | Not selected by this slice |
 | Cartridge SRAM mapping and electrical contention | OUT OF SCOPE | No SRAM device is modeled |
@@ -22,7 +22,8 @@
 ## Implemented behavior
 
 - Linear ROM mapping for explicitly unbanked images.
-- Sega mapper with caller-supplied initial bank registers.
+- Sega mapper with caller-supplied initial control and bank registers.
+- Optional bank shift only for an explicitly selected 512 KiB-capable mapper revision.
 - Three ROM slots and the fixed first 1 KiB region.
 - 8 KiB system RAM and 8 KiB mirroring across C000-FFFF.
 - Active-low cartridge and system-RAM enable state.
