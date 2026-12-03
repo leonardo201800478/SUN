@@ -414,6 +414,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_ready_transaction_without_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.READY and tx.next_marker is None:",
+            "new": "if False and tx.state is TransactionState.READY and tx.next_marker is None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_ready_transaction_requires_a_reached_next_marker_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_allows_created_transaction_consumed_progress",
             "source_relative": "snapshot_reference.py",
             "old": "if tx.state is TransactionState.CREATED and tx.progress_common != 0:",
