@@ -1,0 +1,52 @@
+# SMS-MEM-001 — Memory, cartridge and Z80 bus slice
+
+**Status:** implementation candidate; acceptance depends on Windows x64 CI at the exact commit SHA.  
+**Target:** Sega Master System / Mark III common cartridge memory map, first implementation slice.  
+**Authority:** approved R1 v0.3.18, approved R2, R5 accepted architecture and limitations.
+
+## Evidence classification
+
+| Statement | Class | Source / limitation |
+|---|---|---|
+| Cartridge region occupies 0000-BFFF; system RAM is C000-DFFF mirrored at E000-FFFF | FACT | SMS Power Memory Map and RAM |
+| System RAM is 8 KiB and port 3E bit 4 disables it (active low) | FACT | SMS Power RAM and Port 3E |
+| Port 3E bit 6 enables the cartridge slot when zero | FACT | SMS Power Port 3E |
+| Sega mapper exposes three 16 KiB ROM slots and a fixed first 1 KiB at slot 0 | FACT | SMS Power Mappers |
+| Mapper writes at FFFC-FFFF are mirrored by system RAM; reads return the RAM mirror | FACT | SMS Power Memory Map and Mappers |
+| Bank-shift bits are applied to bank values when a bank register is written | FACT | SMS Power Mappers |
+| Universal mapper reset banks | UNKNOWN | SMS Power documents revision-dependent/undefined reset states |
+| Open-bus byte for unpopulated or disabled regions | UNKNOWN | Not selected by this slice |
+| Cartridge SRAM mapping and electrical contention | OUT OF SCOPE | No SRAM device is modeled |
+| Port 3E Z80 I/O cycle timing | OUT OF SCOPE | Z80 I/O actions are not implemented in the current CPU subset |
+
+## Implemented behavior
+
+- Linear ROM mapping for explicitly unbanked images.
+- Sega mapper with caller-supplied initial bank registers.
+- Three ROM slots and the fixed first 1 KiB region.
+- 8 KiB system RAM and 8 KiB mirroring across C000-FFFF.
+- Active-low cartridge and system-RAM enable state.
+- FFFC-FFFF mapper writes, including RAM write-through.
+- Unmapped reads represented as BusRead::Unmapped.
+- Z80 bridge integration tests for opcode fetch, immediate operand reads, RAM writes and mapper-register commits.
+
+## Causal boundary
+
+The memory component owns no clock and advances no time. Reads are sampled by the existing Z80/CHRONOS bridge at its declared read boundary. Writes are applied only inside the bridge's WR-deassertion commit closure. This slice does not claim a multi-device common timeline; VDP/PSG participant composition remains future work.
+
+## Acceptance
+
+1. Existing workspace tests remain passing.
+2. Memory-map and mapper unit tests pass.
+3. Z80 integration tests pass through existing CHRONOS grants and transaction ledger.
+4. Formatting, Clippy and Release build pass on Windows x64.
+5. No R1/R2/R5 canonical document or CHRONOS production implementation is modified.
+6. WORK_STATE records the exact validated SHA and leaves F2 NOT RUN / BLOCKED.
+
+## References
+
+- https://www.smspower.org/Development/MemoryMap
+- https://www.smspower.org/Development/Mappers
+- https://www.smspower.org/Development/RAM
+- https://www.smspower.org/Development/Port3E
+- https://www.smspower.org/Development/GettingStarted
