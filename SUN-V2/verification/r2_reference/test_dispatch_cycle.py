@@ -7,7 +7,7 @@ from chronos_reference import (
     ClockDomain, DispatchParentChildRelation, PhaseEvidenceBinding,
     PhaseRelation, make_state,
 )
-from deadline_reference import DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
+from deadline_reference import Deadline, DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
     DispatchEventStatus,
     DispatchToken,
@@ -520,6 +520,43 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
         self.assertEqual(stale.cycle, replayed_old.cycle)
+
+    def test_restore_preserves_cancelled_and_failed_terminal_deadlines(self):
+        state = machine()
+        cases = (
+            (DeadlineStatus.CANCELLED, DispatchEventStatus.CANCELLED),
+            (DeadlineStatus.FAILED, DispatchEventStatus.FAILED),
+        )
+        for status, expected in cases:
+            with self.subTest(status=status):
+                identity = f"terminal-{status.value.lower()}"
+                deadline = Deadline(
+                    owner="cpu", identity=identity, generation=1,
+                    at_common=Fraction(10), effect_id=f"effect:{identity}:1",
+                    status=status,
+                )
+                created = new_dispatch_cycle(
+                    DeadlineBook(deadlines=(deadline,)), at_common=Fraction(10)
+                )
+                self.assertEqual(created.code, DeadlineCode.ACCEPTED)
+                self.assertEqual(
+                    created.cycle.event_states, ((identity, 1, expected),)
+                )
+
+                captured = snapshot_dispatch_cycle(created.cycle)
+                self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
+                restored = restore_dispatch_cycle(
+                    captured.snapshot, active_cycle=created.cycle
+                )
+                self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+                self.assertEqual(restored.cycle.event_states, ((identity, 1, expected),))
+                self.assertEqual(restored.cycle.book.deadlines, (deadline,))
+
+                claim = claim_dispatch_event(
+                    restored.cycle, state, identity=identity, generation=1
+                )
+                self.assertEqual(claim.code, DeadlineCode.STALE_IGNORED)
+                self.assertEqual(claim.cycle, restored.cycle)
 
     def test_restore_does_not_reset_sequential_token_allocator(self):
         cycle, state = published_roots(
