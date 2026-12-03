@@ -30,7 +30,7 @@ This is a source audit only. No emulator binary was built or executed, no test R
 - Relevant release and current-master blobs are identical:
   - ares/ms/psg/psg.cpp: **2557b94164cf835f30333e34e6bcd79764c67466**
   - ares/component/audio/sn76489/sn76489.cpp: **f023c0979d4932ab77b3a4518207cb9cde98e153**
-- CPU memory/I/O source was refactored after v148; the current-master SMS PSG decode path remains address mask 0xC0 equals 0x40.
+- CPU memory/I/O source was refactored after v148. At current master HEAD `99a40a48677075c4b6b120ef69c656fe48fbed98`, `ares/ms/cpu/memory.cpp` has blob **3b5a746110e23821bec4e2d80c3eb837fa458b5e**; `CPU::out()` still tests `(address & 0xc0) == 0x40` before calling `psg.write(data)`. This pins the current-master decode claim separately from the v148 release source.
 
 Relevant source:
 - [Master System system configuration](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/system/system.cpp)
@@ -131,9 +131,9 @@ All items below are **OBSERVATION of the named implementation** unless explicitl
 ### 6.1 Initial selected register
 
 - ares SN76489::power() assigns latch = {}, which initializes the selected channel/type fields to zero.
-- MAME device_start() assigns m_last_register = 3 for Sega-style PSG.
+- MAME `device_start()` assigns `m_last_register = 3` for Sega-style PSG. Its inline comment calls this the “selected period reg for 2nd channel”; however, the write switch maps numeric index `3` to `case 3` (tone 1 volume). Preserve this source-comment/dispatch discrepancy rather than silently translating index `3` into a register function.
 
-**Assessment:** the emulators begin with different selected-register state. The physical SMS1 initial selected register remains **UNKNOWN**. Compare cold-start behavior with a controlled first data byte, and distinguish emulator power-on from software reset. Do not silently choose one implementation's initial latch as a hardware fact.
+**Assessment:** the cold-initialization paths expose different selected-register state: ares `power()` clears its latch, while MAME assigns `m_last_register` in `device_start()`. This does not establish how either emulator handles a later console reset or software initialization. The physical SMS1 initial selected register remains **UNKNOWN**. Compare cold-start and reset/software-init as separate scenarios with a controlled first data byte. Do not silently choose one implementation's initial latch as a hardware fact.
 
 ### 6.2 Data bytes while an attenuation register is selected
 
@@ -198,7 +198,8 @@ The same deterministic ROM and write schedule must be used for both pinned imple
 
 | Fixture | Discriminating question | Required observation |
 |---|---|---|
-| Reset + data byte | Which register remains selected after cold start/reset? | First data-byte effect and channel state |
+| Cold-start + first data byte | Which register remains selected after device initialization? | First data-byte effect and channel state; preserve the numeric selected index and actual dispatch case |
+| Reset/software-init + first data byte | Does the selected-register state change after the emulator's explicit reset/software-init path? | Record the exact reset path and first data-byte effect; do not assume `device_start()` is rerun |
 | Volume data byte | Does a data byte update the selected attenuation register? | Channel output/attenuation before and after |
 | Address aliases | Which $40-$7F aliases write PSG? | Same pattern through $40, $5E, $7E, $7F |
 | High address byte | Is high byte ignored for OUT (C),A? | Repeat with B = $00, $40, $80, $C0 |
