@@ -6,6 +6,7 @@ use sun_z80_chronos_bridge::{GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
 fn bridge(registers: Z80Registers) -> Z80ChronosBridge {
+    // Fixture-only grid: three common ticks per Z80 T-state; not an SMS clock profile.
     let ratio = ClockRatio::new(1, 3).expect("valid fixture ratio");
     let clock = ClockDomain::new(ratio, MachineTime::ZERO);
     let cpu = Z80::new_with_identity(registers, 0x534D_5301, 0);
