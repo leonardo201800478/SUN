@@ -20,7 +20,7 @@ MAME system identity is shortname sms1; sms1_ntsc is the machine configuration. 
 ## 2. Reproducible build entry points
 
 - Script: SUN-V2/tools/psg-reference/build_reference_emulators.sh
-- Manual workflow: .github/workflows/psg-reference-build.yml
+- Workflow: .github/workflows/psg-reference-build.yml (manual dispatch + main pin/build changes)
 - Host: Ubuntu 24.04 x86-64
 - Compiler: runner GCC toolchain; version captured in metadata.json
 - CMake/Ninja versions captured in metadata.json
@@ -86,7 +86,7 @@ The disposable trace design should use fixed-size binary records and buffered ou
 |---|---|
 | Source commits pinned | PASS (manifest only) |
 | Build script shell syntax | PASS locally |
-| Workflow YAML / action lint | PENDING PR CI |
+| Workflow YAML / action lint | PASS — PR #1542 CI #47226753015 |
 | ares source build | NOT RUN |
 | MAME driver-scoped build | NOT RUN |
 | Binary smoke tests | NOT RUN |

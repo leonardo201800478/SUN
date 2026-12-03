@@ -2,6 +2,13 @@ name: SMS1 PSG pinned reference builds
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/psg-reference-build.yml
+      - SUN-V2/tools/psg-reference/build_reference_emulators.sh
+      - SUN-V2/tools/psg-reference/reference-pins.json
 
 permissions:
   contents: read
