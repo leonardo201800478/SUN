@@ -1,8 +1,8 @@
 # SMS1 PSG — pinned reference build 001
 
-**Date:** 2026-12-03  
-**Status:** BUILD WORKFLOW PREPARED — NOT RUN  
-**Purpose:** Produce reproducible reference binaries for disposable SMS1 PSG instrumentation.  
+**Date:** 2026-12-03
+**Status:** BUILD WORKFLOW PREPARED — NOT RUN
+**Purpose:** Produce reproducible reference binaries for disposable SMS1 PSG instrumentation.
 **Production impact:** None.
 
 ## 1. Pinned sources
