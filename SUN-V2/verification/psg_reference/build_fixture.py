@@ -139,6 +139,7 @@ def build_fixture(
 ) -> tuple[bytes, dict[str, Any]]:
     valid = {
         "cold-start-first-data",
+        "reset-first-data",
         "volume-data-byte",
         "address-alias-sweep",
         "high-byte-sweep",
@@ -159,8 +160,9 @@ def build_fixture(
     p = Program()
     p.preamble()
 
-    if scenario == "cold-start-first-data":
-        p.psg_write(DEFAULT_PORT, 0x01, "first-data-byte-after-cold-start")
+    if scenario in {"cold-start-first-data", "reset-first-data"}:
+        label = "first-data-byte-after-cold-start" if scenario == "cold-start-first-data" else "first-data-byte-after-reset-software-init"
+        p.psg_write(DEFAULT_PORT, 0x01, label)
 
     elif scenario == "volume-data-byte":
         p.psg_write(DEFAULT_PORT, tone_latch(TONE0, 0x80), "tone0-period-latch")
@@ -234,6 +236,7 @@ def build_fixture(
         "rom_sha256": digest,
         "entry_point": "0x0000",
         "bios_assumption": "record actual emulator BIOS/reset configuration; ROM itself contains no BIOS",
+        "reset_procedure": "cold_power_on" if scenario == "cold-start-first-data" else ("emulator_reset_or_software_init_before_boot" if scenario == "reset-first-data" else None),
         "uniform_delay_tstates": delay_tstates if scenario in {"volume-data-byte", "address-alias-sweep", "high-byte-sweep", "tone-period-boundaries"} else None,
         "sweep_count": sweep_count if scenario in {"noise-control-rewrite-sweep", "tone2-rewrite-sweep"} else None,
         "noise_control": noise_control if scenario == "fixed-noise" else None,
@@ -248,7 +251,7 @@ def build_fixture(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate original deterministic SUN SMS1 PSG diagnostic ROMs.")
     parser.add_argument("--scenario", required=True, choices=sorted({
-        "cold-start-first-data", "volume-data-byte", "address-alias-sweep",
+        "cold-start-first-data", "reset-first-data", "volume-data-byte", "address-alias-sweep",
         "high-byte-sweep", "tone-period-boundaries", "fixed-noise",
         "noise-control-rewrite-sweep", "tone2-rewrite-sweep",
     }))
