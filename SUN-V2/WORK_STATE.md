@@ -2,20 +2,21 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `test/sun-v2-sms-io-decode-evidence`
+**Branch desta atualização:** `docs/sun-v2-sms-io-001-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
 **HEAD da main após PR #1502:** `826610e144c2cbc367305c5d80a7b26e02993d5f` (VDP device-state core integrado).
 **HEAD da main após PR #1505:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf` (Z80-IO-001 merge record e limites publicados).
+**HEAD da main após PR #1507:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4` (SMS I/O evidence ledger, VDP mirror regression e status known-mask semantics).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
 
 ## 1. Estado executivo
 
-**Fase ativa:** SMS-IO-001 — caracterização do mapa I/O, espelhamento, semântica por direção e fronteiras de periféricos; sem decoder de produção até fechar evidências aplicáveis.
-**Subetapa atual:** Z80-IO-001 concluído (PR #1504). SMS-IO-001 documenta o mapa candidato e as divergências das fontes; o VDP permanece sem integração de I/O e sem commit plan. A máscara `known_mask=0xE0` é semântica, não elétrica. Escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN.
+**Fase ativa:** SMS-IO-001 — pesquisa de perfil/board, propriedade elétrica do barramento e fronteiras de commit dos periféricos. PR #1507 integrada; decoder de produção continua bloqueado pelos UNKNOWN remanescentes.
+**Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan. Escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -671,10 +672,12 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 ## SMS-IO-001 — evidence triage (2026-12-03)
 
 - **Issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506), still OPEN.
-- **Branch:** `test/sun-v2-sms-io-decode-evidence` from main `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf`.
-- **Current result:** Sega Mark III Software Reference Manual confirms canonical `$BE` data and `$BF` command/status, plus the direction of `$3E/$3F/$7E/$7F/$DC/$DD`. Charles MacDonald notes and SMS Power 2002 discussion report the A7/A6/A0 mirror model. The 2000 SMS Power mirror post's `$80/$81` row is reversed relative to the manual and later mapping; recorded as a swapped illustrative row.
+- **Branch:** `test/sun-v2-sms-io-decode-evidence`; PR #1507 MERGED into main.
+- **Merge SHA:** `4fb9e4ae70dc3625f7fe8a9955b131e095bf3ca4`.
+- **Current result:** Sega Mark III Software Reference Manual confirms canonical `$BE` data and `$BF` command/status, plus the direction of `$3E/$3F/$7E/$7F/$DC/$DD`. Charles MacDonald notes and SMS Power 2002 discussion report the A7/A6/A0 mirror model. The 2000 SMS Power mirror post transposes its A0 even/odd function labels, while its parenthetical `$BD/$BE` examples align with the later mapping; this is documented precisely.
 - **Schematic boundary:** Sega service manual sheet 13 identifies 315-5216/315-5124 and their external signal connections, but does not expose internal decode logic or the VDP write latch edge.
 - **Status semantics correction:** VDP status `known_mask=0xE0` means documented flag bits only. It does not prove electrical drive on D4-D0; bus drive/hold remains UNKNOWN.
-- **Code scope:** exhaustive regression of the current 16-bit Z80 I/O VDP mirror model; no runtime decoder behavior change. Rename the status mask to `STATUS_KNOWN_MASK` and clarify its semantics.
+- **Code scope:** exhaustive regression of the current 16-bit Z80 I/O VDP mirror model; no runtime decoder behavior change. `STATUS_DRIVEN_MASK` was renamed to `STATUS_KNOWN_MASK` to distinguish semantic status knowledge from electrical drive.
 - **Hard blockers:** 315-5124 physical I/O write acceptance edge, per-bit bus drive/hold, profile-specific `$3E/$3F` and FM overlap.
-- **Next:** independent adversarial review and Windows x64 CI. Do not connect VDP writes or create a production SMS I/O decoder from this provisional model.
+- **Validation:** Windows x64 Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS in CI [#47170367467](https://github.com/leonardo201800478/SUN/actions/runs/47170367467) on HEAD `31dec2e075eed3f9c573d4ad9c58168c4aee6542`. R2/R3/workflow-validation jobs SKIPPED, not counted as PASS.
+- **Next:** resolve board/profile-specific `$3E/$3F` behavior, electrical bus ownership, and the VDP write acceptance edge. Do not connect VDP writes or create a production SMS I/O decoder from this provisional model.
