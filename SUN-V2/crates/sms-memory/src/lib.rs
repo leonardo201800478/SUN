@@ -66,7 +66,7 @@ impl SegaMapper {
         }
     }
 
-    const fn bank_shift(control: u8, revision: SegaMapperRevision) -> u8 {
+    fn bank_shift(control: u8, revision: SegaMapperRevision) -> u8 {
         match revision {
             SegaMapperRevision::Standard => 0,
             SegaMapperRevision::BankShift512K => match control & 0x03 {
@@ -87,7 +87,8 @@ impl SegaMapper {
             }
             0xFFFD..=0xFFFF => {
                 let slot = usize::from(address - 0xFFFD);
-                self.banks[slot] = value.wrapping_add(Self::bank_shift(self.control, self.revision));
+                self.banks[slot] =
+                    value.wrapping_add(Self::bank_shift(self.control, self.revision));
                 true
             }
             _ => false,
@@ -205,7 +206,7 @@ impl Cartridge {
         })
     }
 
-    pub const fn mapper_kind(&self) -> MapperKind {
+    pub fn mapper_kind(&self) -> MapperKind {
         match &self.mapper {
             CartridgeMapper::Linear => MapperKind::Linear,
             CartridgeMapper::Sega(_) => MapperKind::Sega,
