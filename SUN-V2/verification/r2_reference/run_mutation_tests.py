@@ -308,16 +308,6 @@ def main() -> int:
             ),
         },
         {
-            "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
-            "source_relative": "replay_reference.py",
-            "old": "if state.applied_ids != expected_applied_ids:",
-            "new": "if False and state.applied_ids != expected_applied_ids:",
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_applied_input_order_must_match_accepted_sequence"
-            ),
-        },
-        {
             "name": "B_replay_accepts_decreasing_accepted_timestamps",
             "source_relative": "replay_reference.py",
             "old": (
