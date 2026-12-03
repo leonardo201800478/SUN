@@ -556,7 +556,6 @@ mod tests {
         assert_eq!(memory.cartridge().sega_bank(0), Some(0x01));
     }
 
-
     #[test]
     fn power_of_two_rom_size_mirrors_out_of_range_bank_numbers() {
         let mut rom = vec![0; 4 * 0x4000];
