@@ -379,7 +379,8 @@ def validate_artifacts(rom: bytes, manifest: dict[str, object]) -> None:
             raise ValueError("cold-start scenario must begin with an unlatch data byte to $007F")
         if len(writes) < 2 or writes[1]["data"] != 0x8E:
             raise ValueError("first-data discriminator must next select tone 0 low nibble")
-        if manifest["scenario"] == "reset-first-data" and not str(manifest.get("reset_procedure", "")).strip():
+        reset_path = manifest.get("reset_procedure")
+        if manifest["scenario"] == "reset-first-data" and (not isinstance(reset_path, str) or not reset_path.strip()):
             raise ValueError("reset-first-data requires an explicit external reset procedure")
     if manifest["scenario"] == "tone2-noise-period":
         period = int(manifest["parameter"])
