@@ -24,6 +24,7 @@
 **HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
 **HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
 **HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
+**HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -859,9 +860,10 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 
 ## Addendum — PSG all-noise-mode performance baseline (2026-12-03)
 
-**PR #1530:** [perf(sun-v2): benchmark all SMS1 PSG noise modes](https://github.com/leonardo201800478/SUN/pull/1530) — OPEN; dedicated benchmark PASS in three campaigns, final general CI pending at report-update HEAD.
-**Benchmark runs:** #47212792429, #47212969529 and #47213268800; three independent Release processes per run (nine total). Raw artifacts: `15778995590`, `15777453014`, `15779000530`.
-**Benchmark source SHAs:** `6418ca5f964dd69d523a3ad66206fd6d860d1c5a`, `86a4f9f57c08854d74a6da53220c6696e8c886b8` (rustfmt-only), and `fb654835fbe7df26acb72b3e1fef39d9919b7a9d` (report/work-state changes only; benchmark source unchanged).
+**PR #1530:** [perf(sun-v2): benchmark all SMS1 PSG noise modes](https://github.com/leonardo201800478/SUN/pull/1530) — MERGED.
+**Merge SHA:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5`.
+**Benchmark runs:** #47212792429, #47212969529, #47213268800 and #47213505634; three independent Release processes per run (12 total). Raw artifacts: `15778995590`, `15777453014`, `15779000530`, `15778261524`.
+**Benchmark source:** original scenario/checksum implementation SHA `6418ca5f964dd69d523a3ad66206fd6d860d1c5a`; rustfmt-only follow-up `86a4f9f57c08854d74a6da53220c6696e8c886b8`; subsequent benchmark runs used unchanged source.
 
 ### Scenario coverage
 - Fixed periodic noise: 0x10 / 0x20 / 0x40 reload.
@@ -869,14 +871,16 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 - Tone-2 periodic and white noise: Tone-2 periods 0x20 / 0x40 / 0x80, using the explicit non-default `IndependentCounterObservation` model.
 - Bulk, 256-clock and 16-clock advancement; 40 × ~100 ms samples per scenario/process.
 
-### Median throughput across nine processes
+### Median throughput across 12 processes
 | Workload | Bulk | 256 clocks | 16 clocks |
 |---|---:|---:|---:|
-| Fixed periodic | 1,578× | 1,292× | 400× |
-| Fixed white | 1,688× | 1,375× | 407× |
-| Tone-2 periodic (experimental) | 1,743× | 1,328× | 405× |
-| Tone-2 white (experimental) | 1,759× | 1,337× | 410× |
+| Fixed periodic | 1,683× | 1,315× | 421× |
+| Fixed white | 1,722× | 1,394× | 416× |
+| Tone-2 periodic (experimental) | 1,794× | 1,383× | 417× |
+| Tone-2 white (experimental) | 1,865× | 1,377× | 415× |
 
-All final-state checksums were identical across chunk sizes and nine process repetitions for every individual scenario. Fine-grained 16-clock calls remain approximately 3.9–4.3× slower than bulk. The Tone-2 comparison model shows no obvious standalone CPU bottleneck, but its phase semantics remain unvalidated and `BlockUnresolved` stays the default.
+All final-state checksums were identical across chunk sizes and 12 process repetitions for every individual scenario. Fine-grained 16-clock calls remain approximately 4.0–4.5× slower than bulk. Tone-2 comparison mode shows no obvious standalone CPU bottleneck, but phase semantics remain unvalidated and `BlockUnresolved` stays the default.
 
-These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. The hosted runner is not a desktop CPU performance prediction. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
+Validation at exact PR HEAD `5e223b8567cb347fc521b062e51e04465b2e7736`: dedicated benchmark PASS; rustfmt PASS; Clippy PASS; workspace tests PASS; Release build PASS; PowerShell tooling PASS; V1 isolation PASS; documentation patch hygiene PASS. CHRONOS R2/R3 and workflow validation SKIPPED.
+
+These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. Hosted-runner variance is wide; the numbers are not desktop CPU predictions. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
