@@ -1,8 +1,8 @@
 # SMS1 PSG — digital-core contract and evidence ledger
 
-**Date:** 2026-12-03  
-**Status:** CONTRACT DEFINITION — no V2 PSG implementation or I/O integration in this increment  
-**Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)  
+**Date:** 2026-12-03
+**Status:** CONTRACT DEFINITION — no V2 PSG implementation or I/O integration in this increment
+**Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
