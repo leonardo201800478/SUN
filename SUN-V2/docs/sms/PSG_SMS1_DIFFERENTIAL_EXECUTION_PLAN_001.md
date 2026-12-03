@@ -120,7 +120,7 @@ The ROM must expose a stable synchronization marker and execute one scenario per
 
 ### 4.1 Scenario-isolated generator implementation
 
-The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sms1_psg_diag.py (follow-up PR #1538).
+The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sms1_psg_diag.py (follow-up PR #1540).
 
 - One ROM is generated per scenario; phase-sensitive Tone-2/noise rewrites run from separate cold starts.
 - $0200 is the stable Z80 PC synchronization marker. Each JSON manifest records the full 16-bit OUT (C),A port, data, ROM offset and instruction-boundary T-states.
