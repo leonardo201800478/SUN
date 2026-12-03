@@ -304,6 +304,26 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
+            "source_relative": "replay_reference.py",
+            "old": "if state.applied_ids != expected_applied_ids:",
+            "new": "if False and state.applied_ids != expected_applied_ids:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_order_must_match_accepted_sequence"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_virtual_effect_payload_divergence",
+            "source_relative": "replay_reference.py",
+            "old": "if state.virtual_effects != expected_virtual_effects:",
+            "new": "if False and state.virtual_effects != expected_virtual_effects:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_virtual_effect_ledger_must_match_applied_input_payloads"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_closed_cycle_with_unresolved_claim",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "if cycle.book.watermark_common != cycle.initial_book.watermark_common and any(",
