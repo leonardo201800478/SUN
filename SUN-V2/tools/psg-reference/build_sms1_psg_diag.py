@@ -260,3 +260,60 @@ def build_scenario(scenario: str, parameter: int | None) -> tuple[bytes, dict[st
 
     else:
         raise ValueError(f"unknown scenario: {scenario}")
+
+
+    z.label("halt_forever")
+    z.emit(0x76)
+    z.emit(0x18, 0xFD)
+    z.label("delay_de")
+    z.emit(0x1B, 0x7A, 0xB3)
+    z.jr_nz("delay_de")
+    z.emit(0xC9)
+
+    program = z.finish()
+    rom = bytearray([0xFF]) * ROM_SIZE
+    rom[0:3] = bytes((0xC3, 0x00, 0x01))
+    rom[BOOTSTRAP_OFFSET:BOOTSTRAP_OFFSET + len(program)] = program
+    rom[HEADER_OFFSET:HEADER_OFFSET + 16] = b"TMR SEGA" + bytes(8)
+    checksum = sum(rom[:HEADER_OFFSET] + rom[HEADER_OFFSET + 16:]) & 0xFFFF
+    rom[HEADER_OFFSET + 10] = checksum & 0xFF
+    rom[HEADER_OFFSET + 11] = (checksum >> 8) & 0xFF
+    rom[HEADER_OFFSET + 12:HEADER_OFFSET + 15] = bytes((0, 0, 0))
+    rom[HEADER_OFFSET + 15] = 0x42
+
+    digest = hashlib.sha256(rom).hexdigest()
+    duration_tstates = z.tstates
+    manifest: dict[str, object] = {
+        "title": "SUN SMS1 PSG Diagnostic 001",
+        "scenario": scenario,
+        "parameter": parameter,
+        "profile": "SMS1 NTSC-U / VDP 315-5124 / MAME sms1_ntsc",
+        "bios": "disabled/absent; cold-start fixtures require no prior PSG writes",
+        "rom_size_bytes": ROM_SIZE,
+        "header_offset": HEADER_OFFSET,
+        "header_region_size_byte": "0x42 (SMS export, 32 KiB)",
+        "reset_entry": 0x0000,
+        "bootstrap_entry": BOOTSTRAP_OFFSET,
+        "test_entry": TEST_ENTRY,
+        "sync_marker": "Z80 PC=$0200 at scenario entry; first scenario instruction, before any scenario PSG write",
+        "program_end": BOOTSTRAP_OFFSET + len(program) - 1,
+        "sha256": digest,
+        "write_count": len(z.writes),
+        "timestamp_basis": "OUT instruction start/end T-states relative to test_entry; not a PSG physical/internal commit-edge claim",
+        "writes": z.writes,
+        "delay_loop_counts": z.delay_counts,
+        "delay_loop_tstates": "26*n + 5 in delay_de; LD DE + CALL overhead adds 27 T-states",
+        "exact_gap_tstates": z.exact_gaps,
+        "program_tstates_before_halt": duration_tstates,
+        "estimated_emulated_seconds_at_sms1_ntsc_u": duration_tstates / CPU_CLOCK_HZ,
+        "limitations": [
+            "Original SUN-authored stimulus; no third-party ROM code or binary data.",
+            "Generated .sms binaries and per-run manifests belong only in the ignored SUN-V2/tests/roms directory; never commit them.",
+            "The ROM is a deterministic stimulus generator, not a physical hardware oracle.",
+            "Internal PSG/LFSR state and sub-cycle acceptance require disposable instrumented emulator builds; PCM alone is insufficient.",
+            "Tone periods 0 and 1 require digital traces; ordinary PCM cannot resolve their output frequency reliably.",
+            "Tone-2 rewrite scenarios are independent cold-start runs. The chosen offset set must be recorded; one offset does not close the full phase sweep."
+        ]
+    }
+    validate_artifacts(bytes(rom), manifest)
+    return bytes(rom), manifest
