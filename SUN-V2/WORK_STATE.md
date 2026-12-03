@@ -807,7 +807,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
-- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/clock plus IC5 pin-10 audio capture.
+- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/system-clock plus IC5 pin-10 audio capture. For PAL-M it also requires measured IC5 pin-30 master clock and pin-34 CPU clock; the 3.575611 MHz PAL-M burst must not be used as a proxy.
 - **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
 
 
@@ -844,7 +844,7 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 
 - PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
 - Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The internal PSG latch-acceptance edge remains UNKNOWN; no bus commit plan is authorized. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` and `PSG_SMS1_001.md`.
-- Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions.
+- Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions. For TecToy PAL-M, MAME's 10.726833 MHz master / 3.575611 MHz CPU/PSG model is a candidate; a 2016 SMS Power post reports one 10.746168 MHz XTAL marking and suggests 10.726834 MHz, but no calibrated pin-34 measurement is available. See `AUDIO_CLOCK_RESEARCH.md`.
 - No PCM output, analog gain, mixer or YM2413 integration was added.
 - The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
 
