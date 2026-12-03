@@ -21,6 +21,7 @@ pub enum AdapterError {
     WrongOperation,
     Ledger(TransactionError),
     SnapshotIncompatible,
+    TransactionAlreadyTerminal,
 }
 
 impl From<TransactionError> for AdapterError {
@@ -38,6 +39,8 @@ pub struct Z80BusAdapterSnapshot {
     pub pending_address: Option<u16>,
     pub pending_write_data: Option<u8>,
     pub pending: Option<BusTransactionSnapshot>,
+    /// Highest Z80 transaction ID already completed or cancelled in this generation.
+    pub terminal_through: Option<u64>,
 }
 
 /// Owns one in-flight Z80 bus transaction and delegates temporal authority to
@@ -52,6 +55,7 @@ pub struct Z80BusAdapter {
     pending_address: Option<u16>,
     pending_write_data: Option<u8>,
     pending: Option<PendingBusTransaction>,
+    terminal_through: Option<u64>,
 }
 
 impl Z80BusAdapter {
@@ -64,6 +68,7 @@ impl Z80BusAdapter {
             pending_address: None,
             pending_write_data: None,
             pending: None,
+            terminal_through: None,
         }
     }
 
@@ -113,6 +118,9 @@ impl Z80BusAdapter {
                 return Ok(key);
             }
             return Err(AdapterError::PendingTransactionActive);
+        }
+        if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+            return Err(AdapterError::TransactionAlreadyTerminal);
         }
         if m1_refresh {
             return Err(AdapterError::NoPendingTransaction);
@@ -234,6 +242,7 @@ impl Z80BusAdapter {
             .ok_or(AdapterError::NoPendingTransaction)?
             .complete()
             .map_err(AdapterError::Ledger)?;
+        self.terminal_through = Some(key.id);
         self.clear_pending();
         Ok(())
     }
@@ -245,6 +254,7 @@ impl Z80BusAdapter {
             .ok_or(AdapterError::NoPendingTransaction)?
             .cancel()
             .map_err(AdapterError::Ledger)?;
+        self.terminal_through = Some(key.id);
         self.clear_pending();
         Ok(())
     }
@@ -261,6 +271,7 @@ impl Z80BusAdapter {
                 Some(pending) => Some(pending.snapshot()),
                 None => None,
             },
+            terminal_through: self.terminal_through,
         }
     }
 
@@ -276,7 +287,8 @@ impl Z80BusAdapter {
         }
 
         if let Some(key) = snapshot.pending_key
-            && (key.owner != snapshot.owner || key.generation != snapshot.generation)
+            && (key.owner != snapshot.owner || key.generation != snapshot.generation
+                || snapshot.terminal_through.is_some_and(|terminal| key.id <= terminal))
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
@@ -320,6 +332,7 @@ impl Z80BusAdapter {
             pending_address: snapshot.pending_address,
             pending_write_data: snapshot.pending_write_data,
             pending,
+            terminal_through: snapshot.terminal_through,
         })
     }
 
