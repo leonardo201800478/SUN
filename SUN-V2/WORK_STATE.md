@@ -2,18 +2,19 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `feat/sun-v2-vdp-sms1-001`
+**Branch desta atualização:** `docs/vdp-sms1-ci-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
+**HEAD da main após PR #1502:** `826610e144c2cbc367305c5d80a7b26e02993d5f` (VDP device-state core integrado).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
 
 ## 1. Estado executivo
 
-**Fase ativa:** primeira fatia vertical SMS — VDP-SMS1-001 device-state core após SMS-MEM-001.
-**Subetapa atual:** VDP-SMS1-001 em implementação como core de estado sem clock; integração Z80 I/O/CHRONOS permanece bloqueada até formalizar o commit edge do VDP.
+**Fase ativa:** integração SMS incremental — SMS-MEM-001 e VDP-SMS1-001 device-state core aprovados; próxima dependência Z80-IO-001.
+**Subetapa atual:** VDP-SMS1-001 concluída no escopo de device-state core. Próximo trabalho: Z80-IO-001; integração de escrita VDP continua bloqueada pelo commit edge físico UNKNOWN.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -35,7 +36,7 @@
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. sun-sms-vdp agora possui core de estado isolado; ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, renderer VDP, PSG ou máquina SMS completa |
 | Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
-| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core only)` | sun-sms-vdp implementa portas/estado; sem I/O Z80, renderer ou timing sub-line. PSG permanece NOT STARTED |
+| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core PASS)` | sun-sms-vdp device-state core integrado; sem I/O Z80, renderer ou timing sub-line. PSG permanece NOT STARTED |
 | ZEXDOC / ZEXALL | `NOT RUN` | Não iniciar campanha completa antes dos pré-requisitos semânticos |
 | ROMs diagnósticas SMS | `NOT RUN` | ROMs locais; não versionar binários |
 
@@ -70,7 +71,7 @@
 
 **PRs antigas encerradas como superseded:** #1402–#1405, #1408, #1410/#1411, #1420–#1431, #1434, #1440/#1441–#1444, #1446–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. As PRs #1410/#1411/#1420 e #1421–#1446 foram consolidadas nas PRs #1484, #1490, #1492 e #1494; as demais mantêm seus respectivos registros de substituição. Nenhum histórico foi apagado.
 
-**PR desta atualização:** #1502 — VDP-SMS1-001 (`feat/sun-v2-vdp-sms1-001`). PR #1500 (código SMS-MEM-001) e #1501 (closeout documental) foram integradas; PRs #1496–#1499 foram encerradas como superseded. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
+**PR documental desta atualização:** #1503 — closeout de VDP-SMS1-001 (`docs/vdp-sms1-ci-closeout`). PR #1502 (VDP core), #1501 (closeout SMS-MEM-001) e #1500 (SMS-MEM-001) foram integradas; PRs #1496–#1499 foram encerradas como superseded. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
 
 ### Consolidação das PRs CHRONOS — 2026-12-03
 
@@ -113,7 +114,7 @@ Os estados são deliberadamente estritos:
 | `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `PARTIAL` | PR #1389 HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 e benchmark #46582515139 SUCCESS; três processos por OS, 43/43 digests idênticos Linux/Windows. Resultados em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Sem escolha de agenda; capacidade/OOM não modelados |
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `PASS` | PR #1500 MERGED; CI #47139795699 SUCCESS no HEAD validado `6d83ba4f59b33c84d30b11294af0ee638cc64b48`; merge SHA `7fa9530b2d5d706f50de3774bddb77984441ead1`. Escopo não inclui VDP/PSG/gameplay |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
-| `VDP-SMS1-001` | VDP SMS1 device-state core | `IN PROGRESS` | PR #1502; sem clock/renderer/I/O bridge; commit edge de escrita permanece UNKNOWN |
+| `VDP-SMS1-001` | VDP SMS1 device-state core | `PASS` | PR #1502 MERGED; CI #47143509617 SUCCESS no HEAD validado `ed09a087b48ca5c779fd554f1c3951ab8d55427b`; merge SHA `826610e144c2cbc367305c5d80a7b26e02993d5f`. Sem clock/renderer/I/O bridge; commit edge de escrita permanece UNKNOWN |
 | `Z80-IO-001` | Z80 I/O M-cycles + bridge/adapter | `NOT STARTED` | Dependência para integrar VDP ports; preservar TW automático, WAIT externo, sample T3 e commit device-specific |
 | `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Posterior ao contrato de I/O e à estabilização VDP |
 | `F2-SMS-001` | Primeira máquina SMS vertical validada | `BLOCKED` | Só avaliar após CPU, barramento/memória/cartucho, VDP e PSG integrados |
@@ -613,7 +614,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 ---
 
-## VDP-SMS1-001 — core de estado do VDP iniciado (2026-12-03)
+## VDP-SMS1-001 — registro inicial do core de estado (2026-12-03; superseded pelo closeout final abaixo)
 
 - **Baseline main:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (após PR #1501).
 - **Branch:** `feat/sun-v2-vdp-sms1-001`.
@@ -621,6 +622,25 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Sem integração temporal:** o crate não possui ClockDomain, MachineTime, scheduler ou timestamps. on_scanline_boundary recebe uma transição lógica sem H-counter/sub-line phase.
 - **UNKNOWN preservados:** status bits 4-0; H/V counter sampling; HBlank/sub-line phase; fetch arbitration; sprite evaluation; commit edge físico de I/O write do 315-5124.
 - **Dependência:** Z80 core ainda não emite I/O actions; adapter/bridge não admitem I/O transactions. R1 v0.3.18 permite sample T3 para I/O read como INFERENCE, mas exige commit device-specific para I/O write. Não ligar VDP writes à bridge até evidência ou revisão formal.
-- **Testes:** 16 testes unitários planejados/implementados no crate; execução CI Windows x64 pendente. Nenhum teste de ROM, renderer, áudio ou gameplay.
+- **Testes no registro inicial:** 16 testes unitários implementados; a CI ainda estava pendente naquele momento. O resultado final vinculado ao SHA exato está no closeout abaixo. Nenhum teste de ROM, renderer, áudio ou gameplay.
 - **Limite:** VDP-SMS1-001 é device-state core, não VDP integrado nem F2-SMS-001. PSG permanece NOT STARTED.
 - **Próxima unidade após este core:** Z80-IO-001, com ciclo I/O, TW automático, WAIT externo e amostragem T3; a escrita no VDP continua bloqueada pelo commit edge UNKNOWN.
+
+
+---
+
+## Retificação — VDP-SMS1-001 device-state core integrado (2026-12-03)
+
+- **PR:** #1502 — https://github.com/leonardo201800478/SUN/pull/1502 — MERGED por squash.
+- **Baseline:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e`.
+- **HEAD validado:** `ed09a087b48ca5c779fd554f1c3951ab8d55427b`.
+- **Merge SHA / main após integração:** `826610e144c2cbc367305c5d80a7b26e02993d5f`.
+- **CI Windows x64:** run #47143509617 SUCCESS no HEAD exato. PASS: Rustfmt, Clippy, workspace tests, Release build, V1 isolation, PowerShell tooling, change impact classification, documentation patch hygiene e quality/unit regression. R2, R3 e workflow validation ficaram SKIPPED; não são contabilizados como PASS.
+- **Testes do novo crate:** 16/16 unitários PASS. A suíte workspace completa terminou PASS; SMS-MEM-001 permaneceu 16/16 unitários e 3/3 integração PASS.
+- **Testes locais:** NOT RUN; a sessão não possui toolchain Rust. A evidência executável é a CI Windows x64 vinculada ao SHA acima.
+- **Implementação integrada:** novo crate dependency-free `sun-sms-vdp`; decode dos ports; command pair; VRAM/CRAM; read buffer; registers 0-10; status known-mask; IRQ flags/gating; transição lógica do line counter.
+- **Limitações:** sem Z80 I/O M-cycles, adapter/bridge integration, renderer, H/V counters, fetch pipeline, sprite evaluator, snapshot, PSG ou gameplay. A escrita VDP não está ligada ao barramento de produção porque o commit edge físico do 315-5124 permanece UNKNOWN.
+- **Evidência:** EmulationResources é referência secundária de reverse engineering, commit `b7615f379f6685788a42100d71ba9474e82f783e`; não é datasheet Sega nem medição física. A comparação V1/ares permanece OBSERVATION, não prova.
+- **Estado:** VDP-SMS1-001 PASS somente no escopo device-state core; F2-SMS-001 permanece BLOCKED / NOT RUN.
+- **Histórico de CI:** run #47143022286 (HEAD `b9a62546e1c4fc990c63b51605fa4f8af2e6e59a`) falhou Rustfmt por vírgula ausente no match; run #47143289028 (HEAD `a289a7a830eddad08ea990f6ee831f1ac0749397`) falhou Rustfmt por ordenação de imports. Ambas as correções foram incorporadas antes do HEAD final `ed09a087...`; apenas #47143509617 é a validação final PASS.
+- **Próxima unidade:** Z80-IO-001: I/O M-cycles, TW automático, WAIT externo, sample T3 e commit device-specific. Não inventar o commit edge do VDP; manter a integração de escrita bloqueada até evidência ou revisão formal.
