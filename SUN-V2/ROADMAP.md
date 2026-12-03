@@ -498,7 +498,7 @@ Foi adicionado teste para o countdown preservado após escrita; o crate possui 1
 
 ## SMS-PSG-006 — write-select e latch edge do PSG
 
-A nova evidência está em [PSG_SMS1_WRITE_ACCEPTANCE_001.md](docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md). SMS Power [Bus Signals](https://www.smspower.org/Development/BusSignals) publica uma equação ativa-baixa de PSG write baseada em /IORQ, /WR e A7/A6/A0; pela convenção declarada, o termo A0 seleciona a classe par $7E. Isso conflita com o port $7F dos manuais e com a documentação SN76489 que reporta aliases em $40-$7F.
+A nova evidência está em [PSG_SMS1_WRITE_ACCEPTANCE_001.md](docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md). SMS Power [Bus Signals](https://www.smspower.org/Development/BusSignals) publica uma equação ativa-baixa de PSG write baseada em /IORQ, /WR e A7/A6/A0; pela convenção declarada, assumindo bits A7/A6/A0 brutos do Z80, a equação seleciona A7=1/A6=0/A0=0, classe $BE (VDP data), não $7E. A versão anterior omitiu A7/A6; a interpretação foi corrigida pela PR #1521. Isso conflita ainda mais com o port PSG $7F dos manuais e com a documentação SN76489 que reporta aliases em $40-$7F.
 
 A documentação TI SN76489AN de chip discreto (CE/WE/READY, ~32 clocks) não é transferida para o PSG integrado Sega. A nota “immediate latch/no wait” do manual Game Gear é apenas comparação de outro perfil. O edge interno de aceitação, pulse width, setup/hold e espelhamento efetivo do SMS1 permanecem UNKNOWN.
 
@@ -508,3 +508,6 @@ Sem alteração runtime ou decoder. Port $7F permanece desconectado até a discr
 ### Correction — Bus Signals equation interpretation
 
 The literal active-low interpretation of `#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`, assuming raw Z80 address bits, selects A7=1/A6=0/A0=0, i.e. the `$BE` VDP-data class. An earlier draft called it `$7E` by considering only A0; that was incorrect. The source's A7/A6/A0 polarity remains ambiguous and the equation still conflicts with the documented PSG $7F/$40-$7F write descriptions. No production decode is inferred.
+
+
+O closeout de SMS-PSG-006 foi publicado por [PR #1520](https://github.com/leonardo201800478/SUN/pull/1520), merge SHA `e13b3b040171aacc115b7fb811a4a0068835e6bf`, CI #47203701127 SUCCESS. A correção da interpretação literal da equação foi publicada por [PR #1521](https://github.com/leonardo201800478/SUN/pull/1521), merge SHA `d4ea09fa6a7b790f55eb82196997d474239a0975`, CI #47204318797 SUCCESS. O resultado permanece UNKNOWN para o latch edge interno; nenhuma integração de I/O foi feita.
