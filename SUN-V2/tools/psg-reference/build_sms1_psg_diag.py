@@ -158,8 +158,9 @@ def build_scenario(scenario: str, parameter: int | None) -> tuple[bytes, dict[st
     z = Z80Builder()
     emit_bootstrap(z)
 
-    if scenario == "cold-start":
-        z.out_c_a(0x007F, 0x0F, "cold_start_first_data_byte")
+    if scenario in ("cold-start", "reset-first-data"):
+        first_stage = "cold_start_first_data_byte" if scenario == "cold-start" else "reset_first_data_byte"
+        z.out_c_a(0x007F, 0x0F, first_stage)
         z.out_c_a(0x007F, 0x8E, "cold_start_tone0_low_nibble_only")
         z.out_c_a(0x007F, 0x90, "tone0_volume_max")
         z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
@@ -209,6 +210,19 @@ def build_scenario(scenario: str, parameter: int | None) -> tuple[bytes, dict[st
         z.out_c_a(0x007F, 0x80 | (parameter & 0x0F), f"tone_period_{parameter}_latch")
         z.out_c_a(0x007F, (parameter >> 4) & 0x3F, f"tone_period_{parameter}_data")
         z.delay_loop()
+
+    elif scenario == "tone2-boundaries":
+        z.out_c_a(0x007F, 0x9F, "tone0_volume_mute")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xC0, "tone2_period64_latch")
+        z.out_c_a(0x007F, 0x04, "tone2_period64_data")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xF0, "noise_volume_max")
+        z.out_c_a(0x007F, 0xE3, "tone2_noise_periodic_enable")
+        for period in (0, 1, 2):
+            z.out_c_a(0x007F, 0xC0 | (period & 0x0F), f"tone2_noise_period_{period}_latch")
+            z.out_c_a(0x007F, (period >> 4) & 0x3F, f"tone2_noise_period_{period}_data")
+            z.delay_loop(0x3FFF)
 
     elif scenario == "noise-control":
         if parameter not in NOISE_CONTROLS:
@@ -288,7 +302,9 @@ def build_scenario(scenario: str, parameter: int | None) -> tuple[bytes, dict[st
         "scenario": scenario,
         "parameter": parameter,
         "profile": "SMS1 NTSC-U / VDP 315-5124 / MAME sms1_ntsc",
-        "bios": "disabled/absent; cold-start fixtures require no prior PSG writes",
+        "bios": "record actual BIOS/reset configuration; first-write fixtures require BIOS disabled/absent or verified no prior PSG writes",
+        "reset_procedure": "cold_power_on" if scenario == "cold-start" else ("emulator_reset_or_software_init_before_boot" if scenario == "reset-first-data" else None),
+        "post_halt_trace_requirement": "capture_at_least_65536_LFSR_shifts_or_establish_complete_repeated_state_cycle" if scenario == "noise-control" else None,
         "rom_size_bytes": ROM_SIZE,
         "header_offset": HEADER_OFFSET,
         "header_region_size_byte": "0x42 (SMS export, 32 KiB)",
@@ -345,10 +361,11 @@ def validate_artifacts(rom: bytes, manifest: dict[str, object]) -> None:
         raise ValueError("OUT instruction timestamps are not strictly increasing")
     if any(not BOOTSTRAP_OFFSET <= int(write["rom_offset"]) < HEADER_OFFSET for write in writes):
         raise ValueError("write instruction offset overlaps header or lies outside ROM")
-    if manifest["scenario"] == "cold-start":
+    if manifest["scenario"] in ("cold-start", "reset-first-data"):
         first = writes[0]
-        if first["stage"] != "cold_start_first_data_byte" or first["port16"] != 0x007F or first["data"] != 0x0F:
-            raise ValueError("cold-start scenario must begin with an unlatch data byte to $007F")
+        expected_stage = "cold_start_first_data_byte" if manifest["scenario"] == "cold-start" else "reset_first_data_byte"
+        if first["stage"] != expected_stage or first["port16"] != 0x007F or first["data"] != 0x0F:
+            raise ValueError("first-write scenario must begin with an unlatch data byte to $007F")
         if len(writes) < 2 or writes[1]["data"] != 0x8E:
             raise ValueError("cold-start discriminator must next select tone 0 low nibble")
     if manifest["scenario"] == "address-matrix":
@@ -388,27 +405,31 @@ def write_scenario(output_dir: Path, scenario: str, parameter: int | None) -> di
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build original scenario-isolated SUN SMS1 PSG diagnostic ROMs.")
     parser.add_argument("--scenario", choices=(
-        "cold-start", "volume-data", "address-matrix", "tone-period",
-        "noise-control", "tone2-steady", "tone2-rewrite", "noise-control-rewrite"
+        "cold-start", "reset-first-data", "volume-data", "address-matrix", "tone-period",
+        "noise-control", "tone2-steady", "tone2-boundaries", "tone2-rewrite", "noise-control-rewrite"
     ))
     parser.add_argument("--parameter", help="scenario parameter: period, noise control byte, or exact T-state gap (use 0x prefix for hex)")
     parser.add_argument("--batch-tone2-sweep", action="store_true", help="generate one cold-start ROM for every 18..2065 T-state gap")
+    parser.add_argument("--batch-noise-control-rewrite-sweep", action="store_true", help="generate one cold-start ROM for every 18..2065 T-state noise-control rewrite gap")
     parser.add_argument("--out-dir", type=Path, default=Path("SUN-V2/tests/roms"), help="local ignored ROM directory")
     args = parser.parse_args()
 
-    if args.batch_tone2_sweep:
+    if args.batch_tone2_sweep and args.batch_noise_control_rewrite_sweep:
+        parser.error("choose only one batch sweep")
+    if args.batch_tone2_sweep or args.batch_noise_control_rewrite_sweep:
         if args.scenario is not None or args.parameter is not None:
-            parser.error("--batch-tone2-sweep cannot be combined with --scenario or --parameter")
-        results = [write_scenario(args.out_dir, "tone2-rewrite", gap) for gap in range(18, 2066)]
+            parser.error("batch sweep cannot be combined with --scenario or --parameter")
+        scenario = "tone2-rewrite" if args.batch_tone2_sweep else "noise-control-rewrite"
+        results = [write_scenario(args.out_dir, scenario, gap) for gap in range(18, 2066)]
         print("Static ROM validation: PASS")
-        print(f"Generated {len(results)} independent cold-start Tone-2 rewrite ROMs (gaps 18..2065 T-states).")
+        print(f"Generated {len(results)} independent cold-start {scenario} ROMs (gaps 18..2065 T-states).")
         print(f"Output: {args.out_dir}")
         print(f"First SHA-256: {results[0]['sha256']}")
         print(f"Last SHA-256: {results[-1]['sha256']}")
         return
 
     if args.scenario is None:
-        parser.error("--scenario is required unless --batch-tone2-sweep is used")
+        parser.error("--scenario is required unless a batch sweep is used")
     parameter = parse_parameter(args.parameter)
     result = write_scenario(args.out_dir, args.scenario, parameter)
     print("Static ROM validation: PASS")
