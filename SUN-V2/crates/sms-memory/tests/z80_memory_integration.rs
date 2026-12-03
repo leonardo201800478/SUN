@@ -139,7 +139,7 @@ fn z80_memory_write_commits_to_mirrored_sms_system_ram() {
 #[test]
 fn z80_commits_mapper_register_write_at_wr_deassertion() {
     let mut rom = vec![0; 4 * 0x4000];
-    for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+    for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
         bytes.fill(bank as u8);
     }
     let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
