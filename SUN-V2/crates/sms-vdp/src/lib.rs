@@ -243,6 +243,8 @@ impl SmsVdp {
             || (self.frame_interrupt_pending && frame_enabled)
     }
 
+    /// Read a VDP port at a sample boundary already established by the caller.
+    /// This device core does not determine or advance that boundary.
     pub fn read_port(&mut self, port_address: u16) -> Option<VdpReadValue> {
         match decode_vdp_port(port_address)? {
             VdpPort::Data => Some(VdpReadValue::Data(self.read_data_port())),
@@ -250,6 +252,9 @@ impl SmsVdp {
         }
     }
 
+    /// Apply a VDP port write only after the caller has established its
+    /// peripheral-specific commit boundary. The physical 315-5124 edge remains
+    /// UNKNOWN here; this method does not establish a production bus commit.
     pub fn write_port(&mut self, port_address: u16, value: u8) -> Option<VdpWriteEffect> {
         match decode_vdp_port(port_address)? {
             VdpPort::Data => Some(VdpWriteEffect::Data(self.write_data_port(value))),
@@ -321,6 +326,7 @@ impl SmsVdp {
         value
     }
 
+    /// Apply a data-port write after the caller-established peripheral commit.
     /// Code 3 writes the 32-byte SMS CRAM; codes 0-2 write VRAM.
     /// The data latch receives the bus byte and the address increments once.
     pub fn write_data_port(&mut self, value: u8) -> VdpDataWriteEffect {
@@ -348,6 +354,7 @@ impl SmsVdp {
         }
     }
 
+    /// Apply a status-port read at the caller-established sample boundary.
     /// Status read drives bits 7 (frame), 6 (sprite overflow) and
     /// 5 (sprite collision). Lower bits are deliberately left unknown.
     /// Reading status clears frame/line interrupt and sprite status flags.
