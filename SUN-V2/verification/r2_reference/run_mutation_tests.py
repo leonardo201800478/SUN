@@ -220,6 +220,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_finish_retains_consumed_token",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "active_tokens=tuple(item for item in updated.active_tokens if item != token),",
+            "new": "active_tokens=updated.active_tokens,",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_dispatch_token_is_single_use_and_child_rejection_is_atomic"
+            ),
+        },
+        {
             "name": "B_restore_allows_interleaved_dispatch",
             "source_relative": "dispatch_cycle_reference.py",
             "old": 'if pending_renewals and action != "renew":',
