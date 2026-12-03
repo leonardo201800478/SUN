@@ -859,9 +859,9 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 
 ## Addendum — PSG all-noise-mode performance baseline (2026-12-03)
 
-**PR #1530:** [perf(sun-v2): benchmark all SMS1 PSG noise modes](https://github.com/leonardo201800478/SUN/pull/1530) — OPEN; benchmark and general CI running/passed per exact PR head once completed.
-**Benchmark runs:** #47212792429 and #47212969529; three independent Release processes per run (six total). Raw artifacts: `15778995590`, `15777453014`.
-**Source SHAs:** `6418ca5f964dd69d523a3ad66206fd6d860d1c5a` and rustfmt-only follow-up `86a4f9f57c08854d74a6da53220c6696e8c886b8`.
+**PR #1530:** [perf(sun-v2): benchmark all SMS1 PSG noise modes](https://github.com/leonardo201800478/SUN/pull/1530) — OPEN; dedicated benchmark PASS in three campaigns, final general CI pending at report-update HEAD.
+**Benchmark runs:** #47212792429, #47212969529 and #47213268800; three independent Release processes per run (nine total). Raw artifacts: `15778995590`, `15777453014`, `15779000530`.
+**Benchmark source SHAs:** `6418ca5f964dd69d523a3ad66206fd6d860d1c5a`, `86a4f9f57c08854d74a6da53220c6696e8c886b8` (rustfmt-only), and `fb654835fbe7df26acb72b3e1fef39d9919b7a9d` (report/work-state changes only; benchmark source unchanged).
 
 ### Scenario coverage
 - Fixed periodic noise: 0x10 / 0x20 / 0x40 reload.
@@ -869,14 +869,14 @@ For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
 - Tone-2 periodic and white noise: Tone-2 periods 0x20 / 0x40 / 0x80, using the explicit non-default `IndependentCounterObservation` model.
 - Bulk, 256-clock and 16-clock advancement; 40 × ~100 ms samples per scenario/process.
 
-### Median throughput across six processes
+### Median throughput across nine processes
 | Workload | Bulk | 256 clocks | 16 clocks |
 |---|---:|---:|---:|
-| Fixed periodic | 1,509× | 1,278× | 410× |
-| Fixed white | 1,675× | 1,378× | 407× |
-| Tone-2 periodic (experimental) | 1,742× | 1,351× | 411× |
-| Tone-2 white (experimental) | 1,812× | 1,348× | 409× |
+| Fixed periodic | 1,578× | 1,292× | 400× |
+| Fixed white | 1,688× | 1,375× | 407× |
+| Tone-2 periodic (experimental) | 1,743× | 1,328× | 405× |
+| Tone-2 white (experimental) | 1,759× | 1,337× | 410× |
 
-All final-state checksums were identical across chunk sizes and six process repetitions for each individual scenario. Fine-grained 16-clock calls remain approximately 3.7–4.4× slower than bulk. The Tone-2 comparison model shows no obvious standalone CPU bottleneck, but its phase semantics remain unvalidated and `BlockUnresolved` stays the default.
+All final-state checksums were identical across chunk sizes and nine process repetitions for every individual scenario. Fine-grained 16-clock calls remain approximately 3.9–4.3× slower than bulk. The Tone-2 comparison model shows no obvious standalone CPU bottleneck, but its phase semantics remain unvalidated and `BlockUnresolved` stays the default.
 
 These remain device-local digital-core measurements on Windows Server 2025 / AMD EPYC 7763 / Rust 1.99.1. They exclude machine/bus/CHRONOS, PCM, DSP, mixer, CPAL, GUI and frame pacing. The hosted runner is not a desktop CPU performance prediction. Full PSG integration remains blocked by write acceptance, Tone-2 phase, divider/reset behavior and target PAL-M clock measurement.
