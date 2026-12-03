@@ -304,6 +304,26 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_created_transaction_with_applied_markers",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
+            "new": "if False and tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_created_transaction_rejects_applied_markers_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_cancelled_transaction_with_committed_effects",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.CANCELLED and tx.committed_effects:",
+            "new": "if False and tx.state is TransactionState.CANCELLED and tx.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_cancelled_transaction_rejects_committed_effects_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_malformed_optional_error_metadata",
             "source_relative": "snapshot_reference.py",
             "old": "return value is None or (type(value) is str and bool(value.strip()))",
