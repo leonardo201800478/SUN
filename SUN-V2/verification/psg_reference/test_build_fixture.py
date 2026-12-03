@@ -90,7 +90,7 @@ class FixtureGeneratorTests(unittest.TestCase):
             w["out_end_tstate"] for w in manifest["writes"]
             if w["label"] == "initial-periodic-tone2-noise"
         )
-        elapsed_ticks = (manifest["tstates_before_halt"] - noise_start) / 16
+        elapsed_ticks = (manifest["tstates_through_halt"] - noise_start) / 16
         self.assertGreater(elapsed_ticks, 128)  # 2 * N1, where N1 = 0x40
 
     def test_invalid_delay_is_rejected(self):
