@@ -1,0 +1,210 @@
+# SMS1 audio mixer — gain staging and acceptance contract
+
+**Date:** 2026-12-03  
+**Status:** DESIGN CONTRACT / RESEARCH — no V2 mixer, PCM path or analog model implemented by this document  
+**Issue:** [#1523](https://github.com/leonardo201800478/SUN/issues/1523)  
+**Related PSG issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)  
+**Scope:** future SMS1 PSG + Japanese FM (YM2413) composition; not an analog calibration for every SMS board revision.
+
+## 1. Problem statement
+
+The V1 listening report identifies two user-visible regressions:
+
+- PSG is excessively loud and can sound clipped/overdriven.
+- YM2413/FM is comparatively quiet.
+- FM processing is also perceived as computationally expensive.
+
+These are **OBSERVATIONS reported by the user**, not a proven root-cause analysis. The imbalance must not be “fixed” by blindly lowering PSG or multiplying FM by an arbitrary constant. The V1 path must be traced to distinguish chip-output scaling, per-source filtering, resampling, summation, output conversion and host/master volume.
+
+The V2 objective is a deterministic, profile-aware audio path in which neither chip dominates because of an accidental numerical convention.
+
+## 2. Architectural boundaries
+
+The eventual graph is:
+
+```text
+CHRONOS / SMS machine time
+  ├── SMS1 PSG digital state ──> PSG electrical/output adapter ──┐
+  └── YM2413 digital state ────> FM electrical/output adapter ──┤
+                                                                v
+                                      common-time source alignment
+                                                                |
+                                                                v
+                                      per-source fixed calibration
+                                                                |
+                                                                v
+                                      PSG/FM routing and summation
+                                                                |
+                                                                v
+                                      board-output model (when evidenced)
+                                                                |
+                                                                v
+                                      reconstruction / anti-alias resampling
+                                                                |
+                                                                v
+                                      host master volume / CPAL sink
+```
+
+Responsibilities:
+
+1. **Chip cores:** own only their digital hardware state and advance from machine-supplied clocks. They do not know CPAL, host sample rate, mixer gain or master volume.
+2. **Output adapters:** convert chip-specific digital/output state into a documented source representation. Electrical polarity, DAC transfer and source scale must not be guessed.
+3. **Time alignment:** map both sources to one deterministic virtual timeline. Blocks with different origins, durations or timestamps must never be silently added by array index.
+4. **Mixer:** own routing, fixed per-profile source gains, summation and explicit headroom policy. It is the only PSG/FM composition point.
+5. **Board-output model:** model only supported board-specific circuitry. It is not interchangeable with anti-alias filtering.
+6. **Reconstruction DSP:** convert to host rate without feeding host timing back into virtual hardware time.
+7. **Host output:** master volume and device format are presentation controls, not chip state.
+
+PSG and YM2413 remain independent generators. Muting either source must not stop its clocks or change its internal state evolution. “Absent”, “installed but muted” and “installed and audible” are distinct machine configurations.
+
+## 3. Gain staging rules
+
+### 3.1 No unsupported absolute amplitude
+
+The current V2 PSG contract explicitly leaves digital output polarity, absolute gain and analog transfer UNKNOWN. The user-supplied audio proposal's per-channel peak of 0.225, FM gain of 1.0–1.25x, fixed headroom, and proposed filter/soft-clip constants are design hypotheses, not SMS1 electrical measurements.
+
+Therefore:
+
+- Do not import V1's amplitude scale as a hardware fact.
+- Do not hard-code 0.225 per PSG channel or 1.0–1.25x FM as a universal board ratio.
+- Do not infer analog gain from the nominal 2 dB attenuation steps alone.
+- Keep chip register attenuation semantics separate from the output adapter's numerical scale.
+- Store eventual gain calibration in an explicit SMS hardware/output profile, not in either chip core.
+
+### 3.2 Fixed gain, not automatic gain control
+
+After source scales and profile evidence are established, use deterministic fixed gains:
+
+`y[n] = g_{PSG,p} \, x_{PSG}[n] + g_{FM,p} \, x_{FM}[n]`
+
+where `p` identifies the supported SMS hardware/output profile.
+
+The gains are intentionally **UNSELECTED** in this document. They must be selected from source-level measurements and available board/schematic evidence, with limitations recorded.
+
+Do not use:
+- per-block peak normalization;
+- per-frame RMS normalization;
+- dynamic AGC or compression that changes the musical balance as notes/channels change;
+- a “divide by number of active chips” rule that changes level when FM is enabled;
+- independent clipping of PSG and FM before summation.
+
+A user-facing master-volume control may scale the final output, but must not modify the emulated PSG/FM balance or device state.
+
+### 3.3 Headroom and clipping
+
+The mixer must reserve sufficient fixed headroom for the worst supported simultaneous source combination. The required margin is a measured design result, not an assumed constant.
+
+- Preserve source dynamics through linear fixed-gain summation.
+- Record pre-limit peak, post-mix peak, RMS, crest factor and clipping count in tests/diagnostics.
+- Do not silently clamp intermediate PSG or FM blocks.
+- Do not introduce `tanh`, a compressor or a limiter as an alleged SMS transistor model without board-specific evidence.
+- Final integer PCM conversion may saturate as a format-safety boundary, but every saturation event must be observable in tests/telemetry; routine clipping is a failure, not an accepted sound characteristic.
+
+If evidence later supports a nonlinear board stage, implement it as a separate profile-specific stage after source summation, with its own tests and coefficients.
+
+## 4. Source alignment and resampling
+
+- Both sources must be associated with exact virtual-time intervals.
+- If their native production rates differ, resample each source deterministically onto a common mixer timeline, or use an equivalent timestamped event representation.
+- Preserve rational clock remainder and phase; do not use floating point as temporal truth.
+- Resampler phase/history is state and must be included in the appropriate snapshot contract.
+- Chunking must not change the resulting PCM sequence.
+- CPAL callback cadence, VSync, wall clock and host buffer occupancy must never advance PSG or YM2413.
+
+The existing V1 worker's FM preparation path describes resampling FM onto a PSG-derived timeline. That is a useful audit target, not proof that this is the correct V2 boundary or the source of the V1 level imbalance.
+
+## 5. Required operating modes
+
+| Mode | PSG state advances | FM state advances | Mixer contribution |
+|---|---:|---:|---|
+| PSG only / no FM hardware | Yes | Not present | PSG |
+| PSG + FM installed, FM muted | Yes | Yes | PSG |
+| FM only routing | Yes | Yes | FM |
+| Hybrid | Yes | Yes | PSG + FM |
+| Total output mute | Yes | Yes | Silence |
+
+Routing/mute changes must not reset either chip, resampler phase or synthesis state. A muted source must produce the same future internal state as the same source when audible, given identical machine time and writes.
+
+The physical SMS1 $F2 routing behavior and its exact electrical implementation remain subject to the separate FM hardware evidence ledger. This contract does not assert a universal analog switch truth table.
+
+## 6. V1 root-cause audit checklist
+
+Before changing V1 or selecting V2 gains, trace the complete signal path at the exact baseline SHA:
+
+1. PSG channel attenuation table and channel summation rule.
+2. PSG output polarity, DC component and numerical peak range.
+3. PSG FIR/resampler gain (including coefficient normalization and passband gain).
+4. FM synthesis output scale, MO/RO combination and any FM-specific resampling.
+5. FM-to-PSG timeline conversion and block alignment.
+6. Mixer source gains, summation order, normalization and clipping behavior.
+7. Final float-to-integer conversion and device format.
+8. Host master volume and OS/device gain.
+
+For each stage, record input/output peak, RMS, DC mean, crest factor and clipping count using repeatable source traces. Compare PSG-only, FM-only and hybrid runs. Do not attribute the V1 symptom to any single stage until this trace is complete.
+
+## 7. Acceptance test matrix
+
+| Test | Stimulus | Required result |
+|---|---|---|
+| PSG isolated | Each tone/noise channel individually; then all four channels | Stable level, attenuation monotonicity, no unexpected clipping |
+| FM isolated | Representative melodic presets, user patch and rhythm voices | Stable source scale; no unexplained attenuation or clipping |
+| Hybrid | PSG + FM active simultaneously | No source disappears; fixed gain relation; no routine clipping |
+| Routing transition | PSG/FM mute and unmute while notes sustain | No chip reset, phase jump or state divergence |
+| Muted-but-clocked | Same writes/time with source muted vs audible | Identical internal chip snapshots |
+| Alignment | Different source production rates and irregular block sizes | Same common-time output with no drift or block-index misalignment |
+| Chunk invariance | Same virtual interval partitioned into different chunks | Identical PCM sequence |
+| Headroom | Worst supported concurrent source levels | No routine saturation at mixer/output boundary |
+| Determinism | Repeat same ROM/profile/input trace | Identical digital states and PCM |
+| Host isolation | Different CPAL buffer sizes/device rates | Identical virtual hardware state and source trace |
+
+Minimum numerical metrics: per-source and post-mix peak, RMS, crest factor, DC mean, clipping/saturation count, resampler phase, underruns/overruns and CPU cost. Loudness measurements may supplement these metrics but do not replace peak and deterministic PCM checks.
+
+## 8. Performance requirements
+
+The earlier V1 FM cost report is an observation to investigate, not a reason to lower synthesis quality or skip chip clocks.
+
+- Profile PSG core, YM2413 core, source adapters, resamplers and mixer separately.
+- Distinguish chip advancement cost from output rendering and host submission.
+- Avoid allocations and locks in per-tick/per-sample hot paths.
+- Reuse bounded buffers at frame/batch boundaries.
+- SIMD may be considered only for independent post-synthesis sample operations after scalar equivalence is established.
+- Do not parallelize order-dependent PSG transitions or the serial YM2413 operator/slot pipeline.
+- Report p50/p95/p99 and throughput with FM absent, installed-muted and active.
+
+## 9. Evidence classification and current blockers
+
+| Item | Classification / status |
+|---|---|
+| V1 PSG perceived too loud and FM perceived too quiet | USER OBSERVATION; root cause not established |
+| V1 PSG core averages four channel contributions and applies FIR | V1 CODE OBSERVATION; not a hardware amplitude specification |
+| SMS1 PSG absolute output polarity/gain | UNKNOWN in current V2 PSG contract |
+| SMS1 board-specific PSG/FM relative gain | UNKNOWN; requires board/profile evidence |
+| Proposal's 0.225 PSG channel peak and FM 1.0–1.25x | HYPOTHESIS / candidate implementation values only |
+| Proposal's 35 Hz HPF, 7.5/12 kHz LPF and tanh | HYPOTHESIS; not measured transfer functions |
+| V2 PSG device-local digital core | PASS WITH LIMITATIONS; no PCM/DSP/mixer |
+| V2 YM2413 synthesis/output-to-PCM path | Not yet an integrated SMS audio source |
+| V2 mixer and CPAL path | Not implemented by this contract |
+
+The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2 behavior, reset/phase policy and PSG write-acceptance boundary) remain tracked by issue #1509. This mixer contract does not bypass them.
+
+## 10. Implementation order
+
+1. Complete the remaining PSG device/profile/write-acceptance requirements under issue #1509.
+2. Audit the V1 PSG/FM gain and DSP path, recording findings without copying its implementation.
+3. Complete the independent YM2413 synthesis/output contract and its timing/profile evidence.
+4. Define a common source-sample representation and exact timestamp alignment.
+5. Implement the smallest deterministic mixer slice with PSG-only tests first.
+6. Add FM-only tests, then hybrid tests and fixed profile gain calibration.
+7. Add board-output modeling only where supported by board-specific evidence.
+8. Integrate reconstruction DSP and CPAL last; validate host isolation and real-time behavior.
+
+**No production mixer, gain constants, analog filters or CPAL integration are authorized by this document alone.**
+
+## 11. References
+
+- SUN V2 [PSG SMS1 digital contract](../sms/PSG_SMS1_001.md).
+- SUN V2 [PSG digital-core review](../sms/PSG_SMS1_CORE_REVIEW_001.md).
+- SUN V2 [SMS I/O evidence](../sms/SMS_IO_DECODE_EVIDENCE.md).
+- V1 [PSG A1 audit](../../../../docs/audio/psg-sn76489-a1-audit.md).
+- V1 [complete SMS audio architecture proposal](../../../../docs/audio/sms-complete-audio-architecture.md).
+- Issue [#1523 — PSG/FM gain staging and mixer acceptance](https://github.com/leonardo201800478/SUN/issues/1523).
