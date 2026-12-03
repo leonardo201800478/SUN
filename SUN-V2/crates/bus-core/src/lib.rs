@@ -1286,6 +1286,51 @@ mod tests {
     }
 
     #[test]
+    fn sample_with_applies_side_effectful_device_read_once() {
+        let transaction_key = key(8);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
+        transaction.begin().unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                false,
+            )
+            .unwrap();
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                1,
+                WaitSource::Fixture,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
+
+        let effects = Cell::new(0_u8);
+        let first = transaction
+            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
+            .unwrap();
+        let retry = transaction
+            .sample_with(transaction_key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+
+        assert_eq!(first, retry);
+        assert_eq!(first.value(), 0x5A);
+        assert_eq!(effects.get(), 1);
+    }
+
+    #[test]
     fn memory_write_commit_applies_effect_once() {
         let transaction_key = key(1);
         let descriptor =
