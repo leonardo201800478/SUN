@@ -270,10 +270,10 @@ def main() -> int:
             ),
         },
         {
-            "name": "B_snapshot_restore_recovers_failed_deadline",
+            "name": "B_snapshot_restore_discards_failed_deadline_state",
             "source_relative": "snapshot_reference.py",
             "old": "restored_state=artifact.state",
-            "new": "restored_state=__import__('dataclasses').replace(artifact.state, deadlines=tuple(__import__('dataclasses').replace(item, status=DeadlineState.SCHEDULED) if item.status is DeadlineState.FAILED else item for item in artifact.state.deadlines))",
+            "new": "restored_state=active_state if any(item.status is DeadlineState.FAILED for item in artifact.state.deadlines) else artifact.state",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger"
