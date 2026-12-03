@@ -261,8 +261,9 @@ impl SmsPsg {
             let index = (byte >> 4) & 0x07;
             PsgRegister::from_index(index).ok_or(PsgError::InvalidLatchedRegister(index))?
         } else {
-            PsgRegister::from_index(self.state.latched_register)
-                .ok_or(PsgError::InvalidLatchedRegister(self.state.latched_register))?
+            PsgRegister::from_index(self.state.latched_register).ok_or(
+                PsgError::InvalidLatchedRegister(self.state.latched_register),
+            )?
         };
 
         let data = if is_latch { byte & 0x0f } else { byte & 0x3f };
@@ -334,9 +335,7 @@ fn validate_snapshot(state: &SmsPsgSnapshotV1) -> Result<(), PsgError> {
         return Err(PsgError::InvalidNoiseControl(state.noise_control));
     }
     if state.latched_register > 7 {
-        return Err(PsgError::InvalidLatchedRegister(
-            state.latched_register,
-        ));
+        return Err(PsgError::InvalidLatchedRegister(state.latched_register));
     }
     if state.input_divider_phase >= INPUT_CLOCK_DIVIDER {
         return Err(PsgError::InvalidInputDividerPhase(
@@ -379,9 +378,7 @@ fn apply_register_write(
         };
         state.tone_periods[channel] = new_period;
 
-        if state.tone_counter_write_policy
-            == ToneCounterWritePolicy::ReloadOnEveryTonePeriodByte
-        {
+        if state.tone_counter_write_policy == ToneCounterWritePolicy::ReloadOnEveryTonePeriodByte {
             state.tone_counters[channel] = new_period;
         }
         if new_period <= 1 {
@@ -414,9 +411,7 @@ fn apply_register_write(
     state.lfsr = SMS_LFSR_INITIAL_STATE;
     lfsr_reinitialized = true;
 
-    if state.noise_divider_write_policy
-        == NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite
-    {
+    if state.noise_divider_write_policy == NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite {
         state.noise_counter = noise_counter_reload_for_write(state);
         state.noise_counter_output = false;
         noise_divider_phase_changed = true;
@@ -460,9 +455,7 @@ fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
             1 => Ok(0x20),
             2 => Ok(0x40),
             _ => match state.tone2_noise_clock_policy {
-                Tone2NoiseClockPolicy::BlockUnresolved => {
-                    Err(PsgError::Tone2NoiseClockBlocked)
-                }
+                Tone2NoiseClockPolicy::BlockUnresolved => Err(PsgError::Tone2NoiseClockBlocked),
                 Tone2NoiseClockPolicy::IndependentCounterObservation => {
                     let period = state.tone_periods[2];
                     if period <= 1 {
@@ -644,8 +637,8 @@ mod tests {
         initial.noise_control = 0;
         let mut psg = SmsPsg::new(initial).unwrap();
         let expected = [
-            0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100, 0x0080, 0x0040, 0x0020,
-            0x0010, 0x0008, 0x0004, 0x0002, 0x0001, 0x8000,
+            0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100, 0x0080, 0x0040, 0x0020, 0x0010,
+            0x0008, 0x0004, 0x0002, 0x0001, 0x8000,
         ];
 
         psg.advance_input_clocks(256).unwrap();
@@ -662,10 +655,9 @@ mod tests {
         initial.noise_control = 0x04;
         let mut psg = SmsPsg::new(initial).unwrap();
         let expected = [
-            0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100, 0x0080, 0x0040, 0x0020,
-            0x0010, 0x0008, 0x8004, 0x4002, 0x2001, 0x9000, 0x4800, 0x2400, 0x1200, 0x0900,
-            0x0480, 0x0240, 0x0120, 0x0090, 0x0048, 0x8024, 0x4012, 0x2009, 0x1004, 0x0802,
-            0x0401, 0x8200,
+            0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100, 0x0080, 0x0040, 0x0020, 0x0010,
+            0x0008, 0x8004, 0x4002, 0x2001, 0x9000, 0x4800, 0x2400, 0x1200, 0x0900, 0x0480, 0x0240,
+            0x0120, 0x0090, 0x0048, 0x8024, 0x4012, 0x2009, 0x1004, 0x0802, 0x0401, 0x8200,
         ];
 
         psg.advance_input_clocks(256).unwrap();
@@ -694,8 +686,7 @@ mod tests {
     fn independent_tone_two_noise_counter_is_an_explicit_non_default_model() {
         let mut initial = state();
         initial.noise_control = 0x03;
-        initial.tone2_noise_clock_policy =
-            Tone2NoiseClockPolicy::IndependentCounterObservation;
+        initial.tone2_noise_clock_policy = Tone2NoiseClockPolicy::IndependentCounterObservation;
         initial.tone_periods[2] = 4;
         initial.noise_counter = 4;
         let mut psg = SmsPsg::new(initial).unwrap();
@@ -707,8 +698,7 @@ mod tests {
     #[test]
     fn unresolved_tone_two_noise_write_is_accepted_but_advance_is_blocked() {
         let mut initial = state();
-        initial.noise_divider_write_policy =
-            NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite;
+        initial.noise_divider_write_policy = NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite;
         let mut psg = SmsPsg::new(initial).unwrap();
 
         let effect = psg.write_data(0xe3).unwrap();
@@ -738,8 +728,7 @@ mod tests {
         let mut reload = state();
         reload.tone_periods[0] = 10;
         reload.tone_counters[0] = 7;
-        reload.tone_counter_write_policy =
-            ToneCounterWritePolicy::ReloadOnEveryTonePeriodByte;
+        reload.tone_counter_write_policy = ToneCounterWritePolicy::ReloadOnEveryTonePeriodByte;
         let mut reload_psg = SmsPsg::new(reload).unwrap();
         reload_psg.write_data(0x85).unwrap();
         assert_eq!(reload_psg.snapshot().tone_counters[0], 5);
@@ -758,8 +747,7 @@ mod tests {
         let mut reload = state();
         reload.noise_counter = 7;
         reload.noise_counter_output = true;
-        reload.noise_divider_write_policy =
-            NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite;
+        reload.noise_divider_write_policy = NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite;
         let mut reload_psg = SmsPsg::new(reload).unwrap();
         let effect = reload_psg.write_data(0xe5).unwrap();
         assert_eq!(reload_psg.snapshot().noise_counter, 0x20);
