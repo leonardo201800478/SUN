@@ -477,8 +477,7 @@ fn noise_counter_reload(state: &SmsPsgSnapshotV1) -> Result<u16, PsgError> {
 }
 
 fn tick_internal(state: &mut SmsPsgSnapshotV1, noise_reload: u16) {
-    for channel in 0..3 {
-        let period = state.tone_periods[channel];
+    for (channel, period) in state.tone_periods.iter().copied().enumerate() {
         if period <= 1 {
             state.tone_outputs[channel] = true;
             continue;
@@ -587,11 +586,11 @@ mod tests {
         let mut psg = SmsPsg::new(state()).unwrap();
 
         psg.advance_input_clocks(16).unwrap();
-        assert_eq!(psg.channel_logic_levels()[0], false);
+        assert!(!psg.channel_logic_levels()[0]);
         assert_eq!(psg.snapshot().tone_counters[0], 1);
 
         psg.advance_input_clocks(16).unwrap();
-        assert_eq!(psg.channel_logic_levels()[0], true);
+        assert!(psg.channel_logic_levels()[0]);
         assert_eq!(psg.snapshot().tone_counters[0], 2);
     }
 
@@ -602,7 +601,7 @@ mod tests {
         let mut psg = SmsPsg::new(initial).unwrap();
 
         assert_eq!(psg.channel_logic_levels()[0], true);
-        assert_eq!(psg.channel_logic_levels()[1], true);
+        assert!(psg.channel_logic_levels()[1]);
         psg.advance_input_clocks(4096).unwrap();
         assert_eq!(psg.channel_logic_levels()[0], true);
         assert_eq!(psg.channel_logic_levels()[1], true);
