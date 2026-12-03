@@ -9,6 +9,7 @@ Primeira camada de integração entre as intenções do `sun-z80-core` e o ledge
 - Emite `WaitObservation`, `BusSample` e `CommitReceipt` por meio do ledger.
 - Mantém WAIT externo/fixture separado de TW automático.
 - Suporta complete/cancel e snapshot/restore do ledger pendente.
+- Preserva `terminal_through`, um high-water mark de IDs monotônicos por owner/generation: depois de complete/cancel, nenhum ID já consumido pode ser admitido novamente. O marcador faz parte do snapshot/restore, impedindo que restore reabra uma identidade terminal.
 
 ## Fora do escopo
 
@@ -18,6 +19,6 @@ A camada não decide quando o CHRONOS concede tempo. Ela apenas preserva a ident
 
 ## Integração
 
-O chamador obtém `Z80Action` via `Z80::next_action`, chama `admit_action` para obter a chave, registra WAIT/sample/commit nos pontos declarados e entrega os tokens ao Z80 por `Z80TStateInput`. Depois que a CPU consome o resultado e avança, o chamador chama `complete` para encerrar o ledger anterior.
+O chamador obtém `Z80Action` via `Z80::next_action`, chama `admit_action` para obter a chave, registra WAIT/sample/commit nos pontos declarados e entrega os tokens ao Z80 por `Z80TStateInput`. Depois que a CPU consome o resultado e avança, o chamador chama `complete` para encerrar o ledger anterior. IDs terminais são rejeitados com `TransactionAlreadyTerminal`; a API do adapter não reabre nem reaplica a mesma identidade. IDs do Z80 devem permanecer monotônicos dentro da geração.
 
 Esta é uma camada transacional candidata, não uma alegação de compatibilidade SMS ou de integração completa CHRONOS.
