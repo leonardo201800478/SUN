@@ -11,7 +11,7 @@
 
 ## 1. Estado executivo
 
-**Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
+**Fase ativa:** primeira fatia vertical SMS — VDP-SMS1-001 device-state core após SMS-MEM-001.
 **Subetapa atual:** VDP-SMS1-001 em implementação como core de estado sem clock; integração Z80 I/O/CHRONOS permanece bloqueada até formalizar o commit edge do VDP.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
@@ -31,7 +31,7 @@
 | P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
-| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. Ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, VDP/PSG ou máquina SMS completa |
+| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. sun-sms-vdp agora possui core de estado isolado; ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, renderer VDP, PSG ou máquina SMS completa |
 | Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
 | VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core only)` | sun-sms-vdp implementa portas/estado; sem I/O Z80, renderer ou timing sub-line. PSG permanece NOT STARTED |
