@@ -81,7 +81,7 @@ A estimativa de storage do BTreeMap é aproximada: a biblioteca padrão não exp
 **TIME-REP-002 permanece IN PROGRESS.** Não selecionar sorted vector, heap ou BTreeMap. Não selecionar largura u64/u128, grade de tempo ou fase física a partir deste benchmark.
 
 Próximas evidências:
-1. repetir em hardware Windows x64 representativo, usando `run_windows_benchmark.ps1` (script adicionado; parse/audit PowerShell PASS na CI #46593144586; execução no PC local ainda NOT RUN);
+1. **Concluída posteriormente:** execução local em hardware Windows x64 com `run_windows_benchmark.ps1`, registrada na seção 8 (01/12/2026). O rótulo NOT RUN desta linha descrevia apenas o estado anterior à execução local.
 2. definir contrato candidate-local de capacidade, reserva, erro de capacidade, OOM/falha de alocação, atomicidade, cancelamento e compactação;
 3. incluir snapshots completos/replay antes de qualquer decisão de agenda;
 4. manter PAL/PAL-M e reset phase UNKNOWN até haver fonte física rastreável.
