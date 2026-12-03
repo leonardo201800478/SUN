@@ -1,6 +1,6 @@
 # SMS-MEM-001 — Memory, cartridge and Z80 bus slice
 
-**Status:** implementation candidate; acceptance depends on Windows x64 CI at the exact commit SHA.
+**Status:** IMPLEMENTED — SMS-MEM-001 acceptance PASS. This does not imply full SMS machine or gameplay validation.
 **Target:** Sega Master System / Mark III common cartridge memory map, first implementation slice.
 **Authority:** approved R1 v0.3.18, approved R2, R5 accepted architecture and limitations.
 
@@ -37,6 +37,23 @@
 ## Causal boundary
 
 The memory component owns no clock and advances no time. Reads are sampled by the existing Z80/CHRONOS bridge at its declared read boundary. Writes are applied only inside the bridge's WR-deassertion commit closure. This slice does not claim a multi-device common timeline; VDP/PSG participant composition remains future work.
+
+## Validation record
+
+- **PR:** #1500 — merged by squash.
+- **Validated code HEAD:** 6d83ba4f59b33c84d30b11294af0ee638cc64b48.
+- **Merge SHA:** 7fa9530b2d5d706f50de3774bddb77984441ead1.
+- **Windows x64 CI:** run #47139795699 SUCCESS.
+- **Rustfmt:** PASS.
+- **Clippy:** PASS.
+- **Workspace tests:** PASS.
+- **SMS memory unit tests:** 16/16 PASS.
+- **Z80/CHRONOS integration tests:** 3/3 PASS.
+- **Release build:** PASS.
+- **V1 isolation, PowerShell tooling, change impact classification and documentation hygiene:** PASS.
+- **R2, R3 and workflow validation:** SKIPPED; not counted as PASS.
+- **Local Rust tests:** NOT RUN.
+- **F2-SMS-001 / gameplay:** BLOCKED / NOT RUN.
 
 ## Acceptance
 
