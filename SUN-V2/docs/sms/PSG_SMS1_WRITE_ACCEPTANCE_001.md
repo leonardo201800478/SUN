@@ -1,8 +1,8 @@
 # SMS1 PSG — I/O write acceptance evidence 001
 
-**Date:** 2026-12-03  
-**Status:** WRITE-ACCEPTANCE EDGE UNKNOWN — no production I/O connection authorized  
-**Profile:** SMS1 integrated PSG / 315-5124  
+**Date:** 2026-12-03
+**Status:** WRITE-ACCEPTANCE EDGE UNKNOWN — no production I/O connection authorized
+**Profile:** SMS1 integrated PSG / 315-5124
 **Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Question
