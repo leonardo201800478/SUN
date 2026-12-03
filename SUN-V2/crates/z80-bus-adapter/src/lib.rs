@@ -591,8 +591,21 @@ mod tests {
         assert_eq!(sample, retry);
         assert_eq!(sample.value(), 0x5A);
         assert_eq!(effects.get(), 1);
-        restored.complete(key).unwrap();
-        assert!(!restored.has_pending_transaction());
+
+        // Snapshot after the side effect: restore must retain the sample marker
+        // and must not execute the device closure again on retry.
+        let sampled_snapshot = restored.snapshot();
+        let mut restored_after_sample = Z80BusAdapter::restore(sampled_snapshot).unwrap();
+        let retry_after_restore = restored_after_sample
+            .sample_read_with(key, 0, BusBoundary::IoReadT3Inference, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry_after_restore);
+        assert_eq!(effects.get(), 1);
+        restored_after_sample.complete(key).unwrap();
+        assert!(!restored_after_sample.has_pending_transaction());
     }
 
     #[test]
