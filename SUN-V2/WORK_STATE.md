@@ -1,19 +1,21 @@
 # SUN V2 — estado de trabalho e continuidade
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-01
-**Branch desta atualização documental:** `docs/time-rep-002-capacity-failpoints-closeout-20261201`
-**Baseline consultada:** `main` em `4156cfa88e36886f06544028c1cde59f63fd6697`
-**Regra:** o estado deste documento nunca substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. Em caso de conflito, prevalecem os documentos normativos e o código efetivamente publicado.
+**Última atualização:** 2026-12-03
+**Branch desta atualização:** `fix/audit-findings-2026-12-03`
+**Baseline auditada:** `main` — `59336ee3c41386fa9cca0dd2fdf77b71edce89ff` (auditoria estática de 03/12/2026).
+**Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
 
 ## 1. Estado executivo
 
 **Fase ativa:** primeira fatia vertical SMS — integração incremental CHRONOS/Z80/barramento.
-**Subetapa atual:** provar a codificação temporal candidata e ampliar a integração CHRONOS/Z80 sem congelar tipos ou agenda antes das evidências exigidas.
-**Estado da subetapa:** `IN PROGRESS` — bridge Z80/CHRONOS publicada pela PR #1377 (merge SHA `da455a7b9658616c45fea4f1d00158b92ef1f9c0`); testes bounded e nove vetores u128/u64 de fronteira pelas PRs #1382 e #1387. CI #46579877617 e resultados Linux associados são evidência histórica; pela política atual, somente Windows x64 é validação executável autoritativa. TIME-REP-002 avançou pelas PRs #1394, #1396, #1397 e #1398 (merge SHAs `895979a20137cc868ce36326ce87c3aaa8a86a85`, `bb0fe282bfa10d92af837dd4f84ec2f25e1839c1`, `f147053a9b6f26084e212a71d86d39c03a219c61` e `4156cfa88e36886f06544028c1cde59f63fd6697`): limites u128/PAL e A/B mínimo u64/u128; três agendas candidate-local com `RationalInstant` e equivalência 54/54; contrato candidate-local de capacidade/OOM; modelo de failpoints para sorted vector e heap+HashMap. CI Windows x64 #46594761301 e benchmark temporal #46594761366 SUCCESS; 13/13 testes do crate temporal, incluindo sete testes de capacidade/failpoints. Nenhuma largura, grade, fase ou agenda foi selecionada e nenhum runtime CHRONOS foi alterado. Script de benchmark local está na main, mas execução em hardware representativo permanece `NOT RUN`. Permanecem abertos: medição local, decisão explícita de política OOM, limites de capacidade derivados de workload SMS, snapshots completos/replay e evidência física PAL/PAL-M/fases. Próxima tarefa: executar benchmark local e fechar contrato candidate-local sem promover código de produção.
-**Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem conectados sob CHRONOS e validados em conjunto.
+**Subetapa atual:** corrigir os findings operacionais da auditoria antes de ampliar a integração de hardware.
+**Estado da correção:** `IN PROGRESS`. O adapter recebeu nesta branch uma proteção candidate contra reabertura de IDs terminais, incluindo persistência no snapshot e testes dirigidos; aguarda validação Windows x64. O workflow do oráculo YM2413 foi migrado para Windows x64/MSVC; o filtro do benchmark temporal e a documentação operacional também foram corrigidos nesta branch. Nenhum desses itens deve ser tratado como PASS até CI no HEAD final.
+**Bloqueio de arquitetura:** a emenda candidata R1 v0.3.19/R2-B permanece não aprovada e contém os dois blockers registrados abaixo neste documento. Não iniciar admission/watermark de produção nem tratar protótipos como autoridade normativa até resolução e aprovação formal da candidata.
+**Próxima fatia autorizada após as correções:** revisar o contrato de barramento/adapter e avançar somente nas dependências SMS autorizadas pelo R5; F2 segue bloqueada até CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489 estarem integrados e validados em conjunto.
+**Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
 
 ### Resumo do que existe
 
@@ -21,9 +23,9 @@
 |---|---|---|
 | R0–R5 | `CLOSED` conforme closeouts | R4/R5 têm limitações aceitas; consultar documentos normativos |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
-| CHRONOS coordinator | `PASS` na fundação/cross-check delimitado | Sem agenda, dispatch, lifecycle de deadlines ou orquestração de participantes |
+| CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
-| Bus ledger/adapter | `PASS` como primitiva transacional | Sem mapa/decode SMS, dispositivos ou integração operacional completa |
+| Bus ledger/adapter | `PASS` como primitiva; finding de idempotência em correção | Sem mapa/decode SMS; retry de ID terminal não pode reabrir transação; patch candidato nesta branch aguarda CI |
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; CI #46577212418 SUCCESS no HEAD `8d731114812ad2aef27920e2b1ce7da41b504a03`; sem agenda/deadline dispatch, fronteiras externas, mapa SMS ou máquina integrada |
 | Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
