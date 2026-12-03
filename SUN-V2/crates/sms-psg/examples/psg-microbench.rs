@@ -58,14 +58,20 @@ fn advance(psg: &mut SmsPsg, clocks: u128, chunk: u128) {
 }
 
 fn checksum(state: SmsPsgSnapshotV1) -> u64 {
-    let tones = state.tone_periods.iter().fold(0_u64, |a, v| a.rotate_left(7) ^ u64::from(*v));
-    let counters = state.tone_counters.iter().fold(0_u64, |a, v| a.rotate_left(11) ^ u64::from(*v));
+    let tones = state
+        .tone_periods
+        .iter()
+        .fold(0_u64, |a, v| a.rotate_left(7) ^ u64::from(*v));
+    let counters = state
+        .tone_counters
+        .iter()
+        .fold(0_u64, |a, v| a.rotate_left(11) ^ u64::from(*v));
     tones
         ^ counters
         ^ u64::from(state.lfsr)
         ^ u64::from(state.noise_counter)
         ^ u64::from(state.input_divider_phase)
-        ^ u64::from(state.noise_counter_output)
+        ^ (state.noise_counter_output as u64)
 }
 
 fn percentile(sorted: &[u128], percentile: usize) -> u128 {
@@ -82,13 +88,13 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
     let started = Instant::now();
     let mut final_checksum = 0_u64;
 
-    for _ in 0..SAMPLES {
+    for sample_index in 0..SAMPLES {
         psg.restore(initial).expect("restore benchmark state");
         let sample_started = Instant::now();
         advance(&mut psg, INPUT_CLOCKS_PER_SAMPLE, chunk);
         let elapsed = sample_started.elapsed();
         let snapshot = black_box(psg.snapshot());
-        final_checksum ^= checksum(snapshot);
+        final_checksum = final_checksum.rotate_left(5) ^ checksum(snapshot) ^ sample_index as u64;
         samples.push(elapsed.as_nanos());
         debug_assert_eq!(snapshot.input_divider_phase, (INPUT_CLOCKS_PER_SAMPLE % 16) as u8);
         debug_assert!(expected_ticks > 0);
@@ -127,9 +133,21 @@ fn run_scenario(scenario: Scenario, chunk: u128) {
 
 fn main() {
     let scenarios = [
-        Scenario { name: "fixed_noise_div16", noise_control: 0, noise_counter: 0x10 },
-        Scenario { name: "fixed_noise_div32", noise_control: 1, noise_counter: 0x20 },
-        Scenario { name: "fixed_noise_div64", noise_control: 2, noise_counter: 0x40 },
+        Scenario {
+            name: "fixed_noise_div16",
+            noise_control: 0,
+            noise_counter: 0x10,
+        },
+        Scenario {
+            name: "fixed_noise_div32",
+            noise_control: 1,
+            noise_counter: 0x20,
+        },
+        Scenario {
+            name: "fixed_noise_div64",
+            noise_control: 2,
+            noise_counter: 0x40,
+        },
     ];
 
     println!("# benchmark=sun-sms-psg-device-local-v1");
