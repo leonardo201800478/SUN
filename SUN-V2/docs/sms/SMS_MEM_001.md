@@ -12,6 +12,7 @@
 | System RAM is 8 KiB and port 3E bit 4 disables it (active low) | FACT | SMS Power RAM and Port 3E |
 | Port 3E bit 6 enables the cartridge slot when zero | FACT | SMS Power Port 3E |
 | Sega mapper exposes three 16 KiB ROM slots and a fixed first 1 KiB at slot 0 | FACT | SMS Power Mappers |
+| Largest documented Sega mapper bank select is 6 bits (1 MiB); bank-shift behavior is documented for a 512 KiB mapper revision | FACT | SMS Power Mappers |
 | Mapper writes at FFFC-FFFF are mirrored by system RAM; reads return the RAM mirror | FACT | SMS Power Memory Map and Mappers |
 | Bank-shift bits are applied to bank values when a bank register is written on the documented 512 KiB-capable mapper revision | FACT | SMS Power Mappers; not generalized to every mapper revision |
 | Universal mapper reset banks | UNKNOWN | SMS Power documents revision-dependent/undefined reset states |
@@ -23,7 +24,8 @@
 
 - Linear ROM mapping for explicitly unbanked images.
 - Sega mapper with caller-supplied initial control and bank registers.
-- Optional bank shift only for an explicitly selected 512 KiB-capable mapper revision.
+- Optional bank shift only for an explicitly selected 512 KiB-capable mapper revision with an exactly 512 KiB image.
+- Sega mapper images larger than the documented 1 MiB bank window are rejected.
 - Three ROM slots and the fixed first 1 KiB region.
 - 8 KiB system RAM and 8 KiB mirroring across C000-FFFF.
 - Active-low cartridge and system-RAM enable state.
