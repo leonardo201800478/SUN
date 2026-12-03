@@ -679,6 +679,23 @@ mod tests {
     }
 
     #[test]
+    fn frame_interrupt_boundary_tracks_explicit_display_height() {
+        let mut state_224 = initial_state();
+        state_224.registers[1] = 0x20;
+        let mut vdp_224 = SmsVdp::new(state_224).unwrap();
+        let event_224 = vdp_224.on_scanline_boundary(225, DisplayHeight::Lines224);
+        assert!(event_224.frame_interrupt_raised);
+        assert!(event_224.irq_line_asserted);
+
+        let mut state_240 = initial_state();
+        state_240.registers[1] = 0x20;
+        let mut vdp_240 = SmsVdp::new(state_240).unwrap();
+        let event_240 = vdp_240.on_scanline_boundary(241, DisplayHeight::Lines240);
+        assert!(event_240.frame_interrupt_raised);
+        assert!(event_240.irq_line_asserted);
+    }
+
+    #[test]
     fn register_ten_changes_reload_value_not_current_line_counter() {
         let mut state = initial_state();
         state.registers[10] = 0x22;
