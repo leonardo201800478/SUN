@@ -787,6 +787,11 @@ mod tests {
         for (control, first_shift, next_shift) in [(1, 512, 1024), (2, 1024, 2048)] {
             let mut initial = state();
             initial.noise_control = control | 0x04;
+            initial.noise_counter = match control {
+                1 => 0x20,
+                2 => 0x40,
+                _ => 0x10,
+            };
             let mut psg = SmsPsg::new(initial).unwrap();
 
             psg.advance_input_clocks(first_shift - 1).unwrap();
