@@ -31,8 +31,8 @@
 | P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
-| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; handshake de fronteira T-state com `AdvanceConstraints` integrado pela #1414 e modelo auxiliar Z80-INT-002B (#1477); ainda sem agenda/dispatcher operacional, admission/watermark global, mapa SMS ou máquina integrada |
-| Mapa/memória/cartucho SMS | `NOT STARTED` | Sem decode, RAM/cartucho integrados |
+| Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. Ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, VDP/PSG ou máquina SMS completa |
+| Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
 | VDP SMS1 / PSG SN76489 | `NOT STARTED` na máquina V2 integrada | Não confundir com subsistemas V1 |
 | ZEXDOC / ZEXALL | `NOT RUN` | Não iniciar campanha completa antes dos pré-requisitos semânticos |
@@ -69,7 +69,7 @@
 
 **PRs antigas encerradas como superseded:** #1402–#1405, #1408, #1410/#1411, #1420–#1431, #1434, #1440/#1441–#1444, #1446–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. As PRs #1410/#1411/#1420 e #1421–#1446 foram consolidadas nas PRs #1484, #1490, #1492 e #1494; as demais mantêm seus respectivos registros de substituição. Nenhum histórico foi apagado.
 
-**PRs abertas:** #1500 — SMS-MEM-001 (`feat/sun-v2-sms-mem-001-validated`), aberta contra a baseline `674d925...`; CI Windows x64 final pendente. PRs #1496–#1499 foram encerradas como superseded durante a correção/renovação das execuções de CI. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
+**PR documental desta atualização:** #1501 — closeout de SMS-MEM-001 (`docs/sms-mem-001-ci-closeout`). PR #1500 foi integrada; PRs #1496–#1499 foram encerradas como superseded. As 17 PRs CHRONOS originais permanecem encerradas como superseded.
 
 ### Consolidação das PRs CHRONOS — 2026-12-03
 
@@ -110,7 +110,7 @@ Os estados são deliberadamente estritos:
 | `TIME-REP-001` | Oráculo bounded para conversão exata, chunk invariance, restore e bordas racionais | `PASS` delimitado | PR #1382; merge SHA `a0506fa99730e0a372fdb992e78f5c125706c1be`; CI #46578541352 SUCCESS no HEAD `cacae00298dfc0614362e86147b32b82298215d7`; domínio pequeno, não prova overflow global nem congela representação |
 | `TIME-REP-002` | Prova de limites/overflow e equivalência diferencial da codificação temporal candidata | `IN PROGRESS` | PR #1387 merge SHA `9d15b4494e8e73a27612fd6f69e8ee285e353db9`; CI #46579877617 SUCCESS; nove vetores de fronteira e 261 testes R2. O benchmark foi publicado pela PR #1389; ainda faltam intervalo de sessão e mapeamento de perfis |
 | `TIME-BENCH-001` | Benchmark Rust de aritmética temporal e candidatos de agenda | `PARTIAL` | PR #1389 HEAD `d729ed484b24ef264a5688c2ae09e8a64bd09f86`; CI #46582515168 e benchmark #46582515139 SUCCESS; três processos por OS, 43/43 digests idênticos Linux/Windows. Resultados em `docs/temporal-core/TIME_BENCH_001_RESULTS_2026-12-01.md`. Sem escolha de agenda; capacidade/OOM não modelados |
-| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `IN PROGRESS` | PR #1500; novo crate `sun-sms-memory`, aguardando CI Windows x64 e revisão final |
+| `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `PASS` | PR #1500 MERGED; CI #47139795699 SUCCESS no HEAD validado `6d83ba4f59b33c84d30b11294af0ee638cc64b48`; merge SHA `7fa9530b2d5d706f50de3774bddb77984441ead1`. Escopo não inclui VDP/PSG/gameplay |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
 | `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Sob a mesma autoridade temporal |
