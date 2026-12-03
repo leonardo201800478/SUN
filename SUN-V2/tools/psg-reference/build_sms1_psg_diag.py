@@ -152,3 +152,111 @@ def emit_noise_setup(z: Z80Builder) -> None:
     z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
     z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
     z.out_c_a(0x007F, 0xF0, "noise_volume_max")
+
+
+def build_scenario(scenario: str, parameter: int | None) -> tuple[bytes, dict[str, object]]:
+    z = Z80Builder()
+    emit_bootstrap(z)
+
+    if scenario == "cold-start":
+        z.out_c_a(0x007F, 0x0F, "cold_start_first_data_byte")
+        z.out_c_a(0x007F, 0x8E, "cold_start_tone0_low_nibble_only")
+        z.out_c_a(0x007F, 0x90, "tone0_volume_max")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xFF, "noise_volume_mute")
+        z.delay_loop()
+
+    elif scenario == "volume-data":
+        emit_tone0_setup(z)
+        z.out_c_a(0x007F, 0x9F, "volume_latch_mute")
+        z.delay_loop()
+        z.out_c_a(0x007F, 0x00, "volume_data_byte_unmute")
+        z.delay_loop()
+        z.out_c_a(0x007F, 0x0F, "volume_data_byte_mute")
+        z.delay_loop()
+
+    elif scenario == "address-matrix":
+        emit_tone0_setup(z)
+        for low in ADDRESS_PORTS:
+            for high in ADDRESS_HIGH_BYTES:
+                stage = f"address_{low:02X}_high_{high:02X}"
+                z.out_c_a(0x007F, 0x90, stage + "_canonical_restore")
+                z.delay_loop(0x3FFF)
+                address = (high << 8) | low
+                for index, value in enumerate((0x9F, 0x90, 0x9F, 0x90)):
+                    z.out_c_a(address, value, f"{stage}_toggle_{index}")
+                    z.delay_loop(0x3FFF)
+                z.out_c_a(0x007F, 0x90, stage + "_canonical_end")
+                z.delay_loop(0x3FFF)
+        for low in (0xC0, 0xC1):
+            stage = f"negative_{low:02X}"
+            z.out_c_a(0x007F, 0x90, stage + "_canonical_restore")
+            z.delay_loop(0x3FFF)
+            for index, value in enumerate((0x9F, 0x90, 0x9F, 0x90)):
+                z.out_c_a(low, value, f"{stage}_toggle_{index}")
+                z.delay_loop(0x3FFF)
+            z.out_c_a(0x007F, 0x90, stage + "_canonical_end")
+            z.delay_loop(0x3FFF)
+
+    elif scenario == "tone-period":
+        if parameter not in (0, 1, 2, 3, 0x3FF):
+            raise ValueError("tone-period parameter must be 0, 1, 2, 3 or 0x3FF")
+        z.out_c_a(0x007F, 0x90, "tone0_volume_max")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xFF, "noise_volume_mute")
+        z.out_c_a(0x007F, 0x80 | (parameter & 0x0F), f"tone_period_{parameter}_latch")
+        z.out_c_a(0x007F, (parameter >> 4) & 0x3F, f"tone_period_{parameter}_data")
+        z.delay_loop()
+
+    elif scenario == "noise-control":
+        if parameter not in NOISE_CONTROLS:
+            raise ValueError("noise-control parameter must be one of E0,E1,E2,E4,E5,E6")
+        emit_noise_setup(z)
+        z.out_c_a(0x007F, parameter, f"noise_control_{parameter:02X}")
+        z.delay_loop()
+
+    elif scenario == "tone2-steady":
+        if parameter not in (0xE3, 0xE7):
+            raise ValueError("tone2-steady parameter must be E3 (periodic) or E7 (white)")
+        z.out_c_a(0x007F, 0x9F, "tone0_volume_mute")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xC0, "tone2_period64_latch")
+        z.out_c_a(0x007F, 0x04, "tone2_period64_data")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xF0, "noise_volume_max")
+        z.out_c_a(0x007F, parameter, f"tone2_noise_control_{parameter:02X}")
+        z.delay_loop()
+
+    elif scenario == "tone2-rewrite":
+        if parameter is None or not 18 <= parameter <= 4096:
+            raise ValueError("tone2-rewrite parameter must be an exact gap of 18..4096 T-states")
+        z.out_c_a(0x007F, 0x9F, "tone0_volume_mute")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xC0, "tone2_period64_latch")
+        z.out_c_a(0x007F, 0x04, "tone2_period64_data")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xF0, "noise_volume_max")
+        z.out_c_a(0x007F, 0xE3, "tone2_noise_periodic_enable")
+        z.exact_gap(parameter)
+        z.out_c_a(0x007F, 0xC0, "tone2_rewrite_period32_latch")
+        z.out_c_a(0x007F, 0x02, "tone2_rewrite_period32_data")
+        z.delay_loop(0x3FFF)
+
+    elif scenario == "noise-control-rewrite":
+        if parameter is None or not 18 <= parameter <= 4096:
+            raise ValueError("noise-control-rewrite parameter must be an exact gap of 18..4096 T-states")
+        z.out_c_a(0x007F, 0x9F, "tone0_volume_mute")
+        z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
+        z.out_c_a(0x007F, 0xC0, "tone2_period64_latch")
+        z.out_c_a(0x007F, 0x04, "tone2_period64_data")
+        z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
+        z.out_c_a(0x007F, 0xF0, "noise_volume_max")
+        z.out_c_a(0x007F, 0xE3, "noise_control_initial_tone2_periodic")
+        z.exact_gap(parameter)
+        z.out_c_a(0x007F, 0xE3, "noise_control_rewrite_same_value")
+        z.delay_loop(0x3FFF)
+
+    else:
+        raise ValueError(f"unknown scenario: {scenario}")
