@@ -43,6 +43,7 @@ class FixtureGeneratorTests(unittest.TestCase):
         self.assertEqual(reset_rom, rom)
         self.assertEqual(reset_manifest["reset_procedure"], "emulator_reset_or_software_init_before_boot")
         self.assertEqual(reset_manifest["writes"][0]["label"], "first-data-byte-after-reset-software-init")
+        self.assertEqual(reset_manifest["bios_requirement"], "disabled_or_verified_no_prior_PSG_writes")
 
     def test_volume_data_byte_sequence(self):
         _, manifest = build_fixture("volume-data-byte")
