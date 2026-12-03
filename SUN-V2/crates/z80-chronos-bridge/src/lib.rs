@@ -225,10 +225,7 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
-            let effective_io_plan = match (
-                pending.io_write_commit_plan,
-                io_write_commit_plan,
-            ) {
+            let effective_io_plan = match (pending.io_write_commit_plan, io_write_commit_plan) {
                 (Some(stored), Some(provided)) if stored != provided => {
                     return Err(BridgeError::InvalidIoWriteCommitPlan);
                 }
@@ -503,9 +500,7 @@ impl Z80ChronosBridge {
             {
                 BusBoundary::MemoryReadT3
             }
-            Z80Action::IoRead(pins)
-                if pins.phase == IoCyclePhase::T3 && pins.data_sample =>
-            {
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
                 BusBoundary::IoReadT3Inference
             }
             _ => {
@@ -545,9 +540,7 @@ impl Z80ChronosBridge {
             {
                 BusBoundary::MemoryReadT3
             }
-            Z80Action::IoRead(pins)
-                if pins.phase == IoCyclePhase::T3 && pins.data_sample =>
-            {
+            Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample => {
                 BusBoundary::IoReadT3Inference
             }
             _ => {
