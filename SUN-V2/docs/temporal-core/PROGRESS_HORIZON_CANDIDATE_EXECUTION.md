@@ -1,13 +1,13 @@
 # CHRONOS — execução candidata de P_d / H_d / grants
 
 **Status:** CANDIDATO EXPERIMENTAL — NÃO NORMATIVO, NÃO APROVADO
-**Branch:** `verification/chronos-progress-horizon-candidate-20261201`
-**Base:** `d8c04c72c7852821600f4d7d3e63f203dfc4c25f`
+**Branch:** `verification/progress-horizon-candidate-isolated-20261203`
+**Base:** `42e334497dd2869df38d9acf9c37a610c0937736`
 **Desenho de origem:** PR #1410, arquivo `PARTICIPANT_PROGRESS_HORIZON_PROTOCOL_DESIGN.md`, blob `81348a764c39ae57c925a0575aa2a1d37210c400`.
 
 ## 1. Limite da atividade
 
-Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Preserva como referências históricas o texto R1 v0.3.18 (SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`) e o merge do oracle R2 (SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`). Na governança ativa de 02/12/2026, R1 permanece em elaboração e R2–R5 pendentes. A conversão afim abstrata usa como referência matemática o `ClockDomain` do artefato histórico do oracle R2 (blob SHA `d644b824c9d7fc182a1c0688f1675d6d39f9c1b4`), sem alterar esse módulo. Não modifica os arquivos de referência `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
+Este incremento cria um modelo Python isolado de verificação e testes determinísticos. Preserva como referências históricas o texto R1 v0.3.18 (SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`) e o merge do oracle R2 (SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`). Na governança vigente em 03/12/2026, R1 v0.3.18 e R2 estão aprovados; R3 está encerrado sem candidato selecionado; R4/R5 estão encerrados, com R5 aprovado e limitações aceitas. A conversão afim abstrata usa como referência matemática o `ClockDomain` do artefato histórico do oracle R2 (blob SHA `d644b824c9d7fc182a1c0688f1675d6d39f9c1b4`), sem alterar esse módulo. Não modifica os arquivos de referência `chronos_reference.py`, `deadline_reference.py` ou `replay_reference.py`; não importa crates Rust; não é implementação de runtime; não escolhe representação temporal de produção.
 
 O modelo usa operações serializadas explícitas para estudar duas ordens:
 - commit de progresso antes da admissão: o novo P_d é autoridade e a entrada é reavaliada;
@@ -17,7 +17,7 @@ O modelo usa operações serializadas explícitas para estudar duas ordens:
 
 ## 2. Elementos modelados
 
-Arquivo: `SUN-V2/verification/r2_reference/progress_horizon_candidate.py`.
+Arquivo: `SUN-V2/verification/candidates/progress_horizon/progress_horizon_candidate.py`.
 
 - `Participant`: progresso efetivo, revisão, geração, horizonte e vínculo de validade do horizonte à geração/revisão.
 - `ProgressReport`: identidade, participante, revisão e coordenada de progresso; retry idêntico é idempotente, identidade divergente é inválida.
@@ -30,7 +30,7 @@ Arquivo: `SUN-V2/verification/r2_reference/progress_horizon_candidate.py`.
 
 ## 3. Cobertura experimental
 
-O módulo `test_progress_horizon_candidate.py` contém 62 testes exploratórios. Eles cobrem: relatórios P/H identificados e idempotentes; declaração de conjunto de participantes vinculada ao perfil/revisão; owner e presença dos membros; conversão local→comum racional exata e rejeição de evidência ausente/inválida/obsoleta; H abaixo de P; grants limitados ao H atual; ciclo de vida, invalidação/fencing e ordens seriais de admissão/commit; bloqueio conservador diante de grant em execução; e round-trip básico de snapshot.
+O módulo `SUN-V2/verification/candidates/progress_horizon/test_progress_horizon_candidate.py` contém 62 testes exploratórios. Eles cobrem: relatórios P/H identificados e idempotentes; declaração de conjunto de participantes vinculada ao perfil/revisão; owner e presença dos membros; conversão local→comum racional exata e rejeição de evidência ausente/inválida/obsoleta; H abaixo de P; grants limitados ao H atual; ciclo de vida, invalidação/fencing e ordens seriais de admissão/commit; bloqueio conservador diante de grant em execução; e round-trip básico de snapshot.
 
 Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH-01–PH-26 estejam todos implementados ou provados**.
 
@@ -60,9 +60,9 @@ Esses testes são uma fatia inicial do desenho, **não uma afirmação de que PH
 
 ## 5. Validação e interpretação
 
-A suíte R2 runner descobre os testes `test_*.py` deste diretório. No SHA `14bae8003e3bb6eee10c38fe4ddefcc2b45d06c0`, o runner executou 299/299 testes (38 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN antes/depois no Windows Server 2025 / Python 3.14.4. CI #46679432046 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46679432046` (ID `15504099762`) tem digest SHA-256 `cb60fc3940ed7152c69dbd0319551bfe0d2a16dea5431fb9351421ccfb5eb0f4`. Oracle SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`; runner SHA-256 `de284c4ed3da81573468ea294dfdeefb18adf0e72cb9ae894d2ded8e74b2ed76`. Esse resultado valida somente o SHA indicado. O próximo incremento de completude do perfil ainda requer CI no seu SHA próprio; não se transfere evidência dos 299 testes.
+A suíte isolada deve ser executada diretamente no diretório candidato; ela não integra nem modifica o runner do oracle R2 aprovado. Comando a partir da raiz: `python -m unittest discover -s SUN-V2/verification/candidates/progress_horizon -p "test_*.py" -v`. Evidência histórica da branch de origem: no SHA `14bae8003e3bb6eee10c38fe4ddefcc2b45d06c0`, o runner executou 299/299 testes (38 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN antes/depois no Windows Server 2025 / Python 3.14.4. CI #46679432046 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46679432046` (ID `15504099762`) tem digest SHA-256 `cb60fc3940ed7152c69dbd0319551bfe0d2a16dea5431fb9351421ccfb5eb0f4`. Oracle SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`; runner SHA-256 `de284c4ed3da81573468ea294dfdeefb18adf0e72cb9ae894d2ded8e74b2ed76`. Essa evidência pertence apenas àquele SHA/runner e não valida esta cópia isolada.
 
-No SHA `11599ef7049f79ce036e3b850e794fcbabf142eb`, o runner executou 310/310 testes (49 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN no Windows Server 2025 / Python 3.14.4. CI #46680916599 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46680916599` (ID `15504789077`) tem digest SHA-256 `e1c289cce946717533311bc3a82cec8857d62da8c6d194793392c82fedc48579`. Esse resultado valida somente o SHA indicado; não se transfere evidência para o incremento de conversão.
+Evidência histórica adicional: no SHA `11599ef7049f79ce036e3b850e794fcbabf142eb`, o runner executou 310/310 testes (49 candidatos), zero failures/errors, mutation PASS, first divergence ausente e worktree CLEAN no Windows Server 2025 / Python 3.14.4. CI #46680916599 terminou SUCCESS; o artefato JSON `chronos-r2-windows-46680916599` (ID `15504789077`) tem digest SHA-256 `e1c289cce946717533311bc3a82cec8857d62da8c6d194793392c82fedc48579`. Essa evidência pertence apenas àquele SHA/runner e não valida esta cópia isolada.
 
 Mesmo que todos os testes passem, o resultado demonstra apenas a consistência do modelo abstrato e dos casos implementados. Não demonstra:
 - completude do conjunto de participantes do perfil;
