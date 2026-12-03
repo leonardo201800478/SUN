@@ -810,8 +810,8 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 
 ## Addendum — PSG device-local performance baseline (2026-12-03)
 
-**PR #1526:** [perf(sun-v2): add SMS1 PSG Release microbenchmark](https://github.com/leonardo201800478/SUN/pull/1526) — MERGED.  
-**Merge SHA:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d`.  
+**PR #1526:** [perf(sun-v2): add SMS1 PSG Release microbenchmark](https://github.com/leonardo201800478/SUN/pull/1526) — MERGED.
+**Merge SHA:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d`.
 **Benchmark source code SHA:** `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`; subsequent commits in that PR changed only the report, not benchmark code.
 
 ### Scope and results
