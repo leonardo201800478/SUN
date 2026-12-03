@@ -394,6 +394,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_terminal_transaction_next_marker",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:",
+            "new": "if False and tx.state in (TransactionState.COMPLETED, TransactionState.CANCELLED) and tx.next_marker is not None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_completed_and_cancelled_transactions_reject_next_marker_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_allows_pre_dispatch_deadline_commits",
             "source_relative": "snapshot_reference.py",
             "old": "if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
