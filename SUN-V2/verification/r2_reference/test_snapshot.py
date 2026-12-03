@@ -134,6 +134,33 @@ class R2T11SnapshotTests(unittest.TestCase):
                 state,
             )
 
+    def test_pending_ack_commit_cannot_cross_closed_watermark(self):
+        active = machine(watermark=Fraction(9))
+        for commit_at in (Fraction(7), Fraction(8)):
+            invalid_state = machine(
+                watermark=Fraction(8),
+                interrupts=InterruptRecord(
+                    acknowledge_active=False,
+                    device_effect_presence=AckPresence.PRESENT,
+                    device_effect_commit=AckCommit.PENDING,
+                    commit_at_common=commit_at,
+                ),
+            )
+            with self.subTest(commit_at=commit_at):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
     def test_ack_commit_coordinate_requires_a_present_device_effect(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(interrupts=InterruptRecord(
