@@ -114,7 +114,8 @@ Os estados são deliberadamente estritos:
 | `SMS-MEM-001` | Mapa/decode, RAM e cartucho SMS | `PASS` | PR #1500 MERGED; CI #47139795699 SUCCESS no HEAD validado `6d83ba4f59b33c84d30b11294af0ee638cc64b48`; merge SHA `7fa9530b2d5d706f50de3774bddb77984441ead1`. Escopo não inclui VDP/PSG/gameplay |
 | `SNAP-001` | Snapshot/restore/replay composto | `NOT STARTED` | Deve preservar estado e transações pendentes sem reexecutar efeitos |
 | `VDP-SMS1-001` | VDP SMS1 device-state core | `IN PROGRESS` | PR #1502; sem clock/renderer/I/O bridge; commit edge de escrita permanece UNKNOWN |
-| `Z80-IO-001` | Z80 I/O M-cycles + bridge/adapter | `NOT STARTED` | Dependência para integrar VDP ports; preservar TW automático, WAIT externo, sample T3 e commit device-specific |\n| `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Posterior ao contrato de I/O e à estabilização VDP |
+| `Z80-IO-001` | Z80 I/O M-cycles + bridge/adapter | `NOT STARTED` | Dependência para integrar VDP ports; preservar TW automático, WAIT externo, sample T3 e commit device-specific |
+| `PSG-001` | PSG SN76489 mínimo integrado | `NOT STARTED` | Posterior ao contrato de I/O e à estabilização VDP |
 | `F2-SMS-001` | Primeira máquina SMS vertical validada | `BLOCKED` | Só avaliar após CPU, barramento/memória/cartucho, VDP e PSG integrados |
 
 Os estados PASS acima qualificam apenas o escopo explicitamente descrito. Não implicam compatibilidade geral, precisão elétrica, performance ou conclusão de F2.
