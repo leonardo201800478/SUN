@@ -434,3 +434,11 @@ The evidence-vector follow-up was merged by [PR #1512](https://github.com/leonar
 The published [PSG_SMS1_REFERENCE_VECTORS.md](docs/sms/PSG_SMS1_REFERENCE_VECTORS.md) contains model-derived LFSR vectors, the SMS Power report of SMS1 noise sampling, immediate per-byte tone-register update semantics, and the unresolved clock naming discrepancy between the Mark III software manual and the reverse-engineering counter model. The vectors are not hardware captures.
 
 Issue #1509 remains OPEN. Tone-2 phase, reset/divider phase, physical clock-node/rate reconciliation and PSG write acceptance remain unresolved. No production PSG core or I/O integration is authorized by this documentation milestone.
+
+
+
+### SMS-PSG-002 publication record
+
+PR #1512 published the SMS1 PSG derived reference vectors and clock-source discrepancy ledger (merge SHA `f43af38213499c1890b0b35806cef579a573cb45`, CI #47198953793 SUCCESS). PR #1513 recorded that closeout (merge SHA `dbc1c10f84e04b84984dbb676d3e263a7b78aef5`, CI #47199254267 SUCCESS). Both CI runs passed the applicable Windows x64, PowerShell, V1-isolation, documentation and quality checks; R2/R3/workflow validation were skipped.
+
+Issue #1509 remains OPEN. The reference vectors are algorithm-derived, not hardware captures. Tone-2 noise phase, reset/divider phase, clock-node reconciliation and the PSG write-acceptance edge remain UNKNOWN. No production PSG implementation or port integration is implied.
