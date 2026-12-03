@@ -10,6 +10,8 @@ SMS Power informa que o PSG recebe clock de entrada nominal:
 
 O clock interno é dividido por 16. Os contadores de tom e ruído avançam nesse domínio dividido. A variante Sega integrada usa LFSR de 16 bits, distinta de algumas versões discretas.
 
+A página [SMS Power — Clock Rate](https://www.smspower.org/Development/ClockRate) descreve o clock de sistema derivado do master clock como sendo usado por CPU, PSG e demais dispositivos. Isso sustenta a classificação **OBSERVATION** de que o PSG integrado e o Z80 compartilham o mesmo domínio de clock de entrada no perfil SMS; o divisor /16 é interno ao PSG. Portanto, não há um divisor externo Z80→PSG a ser aplicado pelo host. A frequência absoluta ainda depende do perfil regional e das incertezas listadas abaixo. A fonte é documentação de engenharia reversa, não medição independente da placa-alvo.
+
 Fonte: [SMS Power — SN76489](https://www.smspower.org/Development/SN76489).
 
 ### PAL-M
