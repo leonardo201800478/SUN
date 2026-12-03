@@ -21,7 +21,8 @@
 **HEAD da main após PR #1518:** `04a672c2e6bde67d07b37f1b82bce71d466a769c` (closeout da revisão adversarial).
 **HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
-**HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).\n**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
+**HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
+**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -820,10 +821,10 @@ The Release benchmark is limited to `sun-sms-psg` device-local digital state adv
 
 Environment: Windows Server 2025 x64, AMD EPYC 7763 64-Core Processor, Rust/Cargo 1.99.1. Three workflow campaigns (#47209169805, #47209631707 and #47209941113) produced nine independent process repetitions, all using the same benchmark source code. Their raw artifacts are recorded in the performance report; runner variance is explicitly aggregated.
 
-Median throughput across six independent processes:
-- Fixed-noise selection 0: 2,037× realtime in bulk, 1,883× with 256-clock chunks, 573× with 16-clock chunks.
-- Fixed-noise selection 1: 1,832×, 1,381×, 582× respectively.
-- Fixed-noise selection 2: 2,268×, 1,870×, 604× respectively.
+Median throughput across nine independent processes:
+- Fixed-noise selection 0: 1,759× realtime in bulk, 1,587× with 256-clock chunks, 566× with 16-clock chunks.
+- Fixed-noise selection 1: 1,753×, 1,504×, 617× respectively.
+- Fixed-noise selection 2: 1,714×, 1,559×, 590× respectively.
 
 Final state checksums matched across chunk sizes within each tested noise scenario. The 16-clock call path is materially slower than bulk advancement, indicating measurable API-call overhead under extremely fine-grained calls. Do not infer that the user's desktop CPU has the same throughput; hosted-runner scheduling variance was significant. Full data and methodology: [PSG_MICROBENCH_001.md](docs/performance/PSG_MICROBENCH_001.md).
 
