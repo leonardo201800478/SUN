@@ -1062,6 +1062,8 @@ impl Z80 {
             Execution::M1(m1) => Z80ExecutionSnapshot::M1(m1.into()),
             Execution::MemoryRead(read) => Z80ExecutionSnapshot::MemoryRead(read.into()),
             Execution::MemoryWrite(write) => Z80ExecutionSnapshot::MemoryWrite(write.into()),
+            Execution::IoRead(read) => Z80ExecutionSnapshot::IoRead(read.into()),
+            Execution::IoWrite(write) => Z80ExecutionSnapshot::IoWrite(write.into()),
             Execution::InstructionBoundary { opcode } => {
                 Z80ExecutionSnapshot::InstructionBoundary { opcode }
             }
@@ -1118,9 +1120,23 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::MemoryRead(state) => {
+                let purpose_valid = match state.purpose {
+                    MemoryReadPurpose::LoadAImmediate => true,
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction: IoPortDirection::InputAccumulator,
+                        high_address,
+                        output_data: None,
+                    } => high_address == snapshot.registers.a,
+                    MemoryReadPurpose::IoPortImmediate {
+                        direction: IoPortDirection::OutputAccumulator,
+                        high_address,
+                        output_data: Some(data),
+                    } => high_address == snapshot.registers.a && data == snapshot.registers.a,
+                    _ => false,
+                };
                 if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
                     || state.address != snapshot.registers.pc
-                    || state.purpose != MemoryReadPurpose::LoadAImmediate
+                    || !purpose_valid
                 {
                     return Err(Z80Error::InvalidSnapshot);
                 }
@@ -1145,8 +1161,38 @@ impl Z80 {
                     phase: state.phase,
                 })
             }
+            Z80ExecutionSnapshot::IoRead(state) => {
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || (state.port_address >> 8) as u8 != snapshot.registers.a
+                    || (state.external_wait_pending && state.phase != IoCyclePhase::TwAutomatic)
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::IoRead(IoReadState {
+                    transaction_id: state.transaction_id,
+                    port_address: state.port_address,
+                    phase: state.phase,
+                    external_wait_pending: state.external_wait_pending,
+                })
+            }
+            Z80ExecutionSnapshot::IoWrite(state) => {
+                if state.transaction_id.checked_add(1) != Some(snapshot.next_transaction_id)
+                    || (state.port_address >> 8) as u8 != snapshot.registers.a
+                    || state.data != snapshot.registers.a
+                    || (state.external_wait_pending && state.phase != IoCyclePhase::TwAutomatic)
+                {
+                    return Err(Z80Error::InvalidSnapshot);
+                }
+                Execution::IoWrite(IoWriteState {
+                    transaction_id: state.transaction_id,
+                    port_address: state.port_address,
+                    data: state.data,
+                    phase: state.phase,
+                    external_wait_pending: state.external_wait_pending,
+                })
+            }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
-                if opcode == 0x00 || opcode == 0x3E || opcode == 0x77 =>
+                if opcode == 0x00 || opcode == 0x3E || opcode == 0x77 || opcode == 0xDB || opcode == 0xD3 =>
             {
                 Execution::InstructionBoundary { opcode }
             }
