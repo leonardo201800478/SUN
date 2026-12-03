@@ -68,29 +68,14 @@ def run_mutant(
     )
     expected_assertion = target_position >= 0 and "AssertionError" in target_failure
     killed = completed.returncode != 0 and expected_assertion
-    diagnostic_lines = [
-        line.strip()
-        for line in output.splitlines()
-        if "FAIL:" in line or "ERROR:" in line or "AssertionError:" in line
-    ]
     return {
         "name": name,
         "status": "KILLED" if killed else "SURVIVED",
         "target_test": target_test,
         "source_relative": source_relative,
-        "scope": "full unittest discovery suite",
-        "tests_run": next((line.strip() for line in output.splitlines() if line.strip().startswith("Ran ")), None),
         "mutant_sha256": sha256(mutated.encode("utf-8")),
-        "exit_code": completed.returncode,
-        "first_divergence": diagnostic_lines[:3],
         "target_test_failed_by_assertion": expected_assertion,
-        "target_test_failure_excerpt": target_failure[-1800:],
-        "trace": ["full-suite", target_test],
-        "minimal_state": {
-            "kind": "hand-authored boundary fixture",
-            "test_id": target_test,
-            "reduction": "the named test is the minimal deterministic fixture for this mutation",
-        },
+        "target_failure_excerpt": target_failure[-240:],
     }
 
 
