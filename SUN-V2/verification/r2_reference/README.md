@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integrity tests** and **8 R2-T12 replay-log integrity tests**, bringing this checkout to **283 deterministic tests** across 16 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integrity tests** **8 R2-T12 replay-log integrity tests** and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **299 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -48,16 +48,21 @@ The approved R2 reference baseline is extended with **14 R2-T11 snapshot-integri
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
 | `test_snapshot.py` | 32 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
 | `test_replay.py` | 28 | T12: A(E), accepted sequence, logical ordering, profile participant contract, applied-ID order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
+| `test_z80_bridge_boundary_model.py` | 16 | Z80-INT-002B auxiliary model: safe horizon and pre-edge/endpoint obligations, tie sets, explicit resolution, same-edge release, stale grants, LateInput and fractional-edge rejection |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
 | `test_atomicity.py` | 10 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **283** | 261-test baseline plus 14 R2-T11 snapshot-integrity tests and 8 R2-T12 replay-log integrity tests. The 13 snapshot mutants, 6 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive oracle hardening, not gate promotion. |
+| **Total** | **299** | 261-test baseline plus 14 R2-T11, 8 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 6 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
+
+
+
+**Z80-INT-002B boundary-handshake auxiliary model (2026-12-03):** 16 tests distinguish reaching a temporal edge from granting CPU consumption of the T-state. They cover safe-horizon stops, pre-edge obligations, endpoint ties as an unordered set, partial/full resolution, same-edge release without double-advance, stale grants, LateInput and rejection of fractional edges. The model is independent Python using exact `Fraction`; it does not implement admission, global W, deadlines lifecycle, WAIT, IRQ/NMI, I/O, snapshot composition or production Rust. These cases are auxiliary evidence for the already implemented bridge handshake and do not reopen R3 or promote a gate.
 
 **R2-T12 replay-log integrity extension (2026-12-03):** eight cases validate accepted-log consistency with profile participant contracts, deterministic same-time ordering for commutative/noncommutative inputs, monotonic incremental admission time, applied-ID sequence and virtual-effect payload correspondence. Six targeted replay mutants exercise the guards. The extension does not change R1 v0.3.18, the approved R2 closeout or production Rust/CHRONOS.
 
