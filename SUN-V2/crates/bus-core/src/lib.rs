@@ -1336,6 +1336,46 @@ mod tests {
     }
 
     #[test]
+    fn terminal_transactions_reject_wait_samples_without_mutation() {
+        let cancelled_key = key(81);
+        let cancelled_descriptor =
+            TransactionDescriptor::io_read(cancelled_key, 0x00BE).unwrap();
+        let mut cancelled = PendingBusTransaction::new(cancelled_descriptor).unwrap();
+        cancelled.begin().unwrap();
+        cancelled.cancel().unwrap();
+        let cancelled_before = cancelled.snapshot();
+        assert_eq!(
+            cancelled.record_wait_sample(
+                cancelled_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                true,
+            ),
+            Err(TransactionError::InvalidState)
+        );
+        assert_eq!(cancelled.snapshot(), cancelled_before);
+
+        let failed_key = key(82);
+        let failed_descriptor = TransactionDescriptor::io_read(failed_key, 0x00BE).unwrap();
+        let mut failed = PendingBusTransaction::new(failed_descriptor).unwrap();
+        failed.begin().unwrap();
+        failed.fail(0x1001).unwrap();
+        let failed_before = failed.snapshot();
+        assert_eq!(
+            failed.record_wait_sample(
+                failed_key,
+                0,
+                WaitSource::Fixture,
+                WaitBoundary::T2Falling,
+                true,
+            ),
+            Err(TransactionError::InvalidState)
+        );
+        assert_eq!(failed.snapshot(), failed_before);
+    }
+
+    #[test]
     fn memory_write_commit_applies_effect_once() {
         let transaction_key = key(1);
         let descriptor =
