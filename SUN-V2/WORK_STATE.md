@@ -967,7 +967,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-011 — pinned reference build preparation (2026-12-03)
 
-- **Branch:** `research/sms1-psg-reference-build-001`; PR to be opened after local script and workflow validation.
+- **PR:** [#1542](https://github.com/leonardo201800478/SUN/pull/1542), OPEN; branch `research/sms1-psg-reference-build-001`.
 - **Source pins:** ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`; MAME pinned master `20d278a27f121c8ef0ca561622267775fa9cab9d`; optional MAME 0.289 control `f34f02505e32c1993c6a782b6814232cbfc74e36` (not built).
 - **Build path:** CMake/Ninja with `ARES_CORES=ms` for ares; driver-scoped MAME build with `SUBTARGET=smspsg`, `SOURCES=src/mame/sega/sms.cpp`, `REGENIE=1`. MAME shortname `sms1`; configuration `sms1_ntsc`.
 - **Artifacts:** build script reads `reference-pins.json`, verifies exact commits, captures compiler/CMake/Ninja versions and binary SHA-256, and packages ares staging files plus the MAME driver binary. Manual workflow uploads artifacts for 14 days.
