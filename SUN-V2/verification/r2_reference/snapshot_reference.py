@@ -167,6 +167,8 @@ def _validate_state(state: object) -> str | None:
             return "invalid deadline effect ledger"
         if set(deadline.committed_effects).intersection(deadline.pending_effects):
             return "overlapping deadline effect ledger"
+        if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:
+            return "pre-dispatch deadline contains committed effects"
         if deadline.state is DeadlineState.COMPLETED and deadline.pending_effects:
             return "completed deadline has pending effects"
         if not _optional_nonblank_text(deadline.error):
