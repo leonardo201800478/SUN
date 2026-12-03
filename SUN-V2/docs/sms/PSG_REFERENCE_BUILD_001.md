@@ -86,7 +86,9 @@ The disposable trace design should use fixed-size binary records and buffered ou
 |---|---|
 | Source commits pinned | PASS (manifest only) |
 | Build script shell syntax | PASS locally |
-| Workflow YAML / action lint | PASS — PR #1542 CI #47226753015 |
+| Workflow YAML / action lint | PASS — PR #1542 CI #47226753015; trigger configuration actionlint PASS — PR #1543 CI #47227226472 |
+| Main push-trigger execution | NOT CONFIRMED — no run observed for merge SHA def3aa2e44b813c64afc17171a02596a3a641ba8 |
+| Manual workflow dispatch | NOT RUN |
 | ares source build | NOT RUN |
 | MAME driver-scoped build | NOT RUN |
 | Binary smoke tests | NOT RUN |
