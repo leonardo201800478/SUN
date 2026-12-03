@@ -18,6 +18,7 @@ pub enum AdapterError {
     PendingTransactionActive,
     NoPendingTransaction,
     StaleKey,
+    DescriptorMismatch,
     WrongOperation,
     MissingIoWriteCommitPlan,
     UnexpectedIoWriteCommitPlan,
@@ -73,6 +74,14 @@ impl Z80BusAdapter {
             pending: None,
             terminal_through: None,
         }
+    }
+
+    pub const fn has_pending_transaction(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    pub const fn pending_key(&self) -> Option<TransactionKey> {
+        self.pending_key
     }
 
     /// Admit the bus operation represented by a current CPU action. Repeated
@@ -140,7 +149,7 @@ impl Z80BusAdapter {
             if io_write_commit_plan.is_some() {
                 return Err(AdapterError::UnexpectedIoWriteCommitPlan);
             }
-            if pending.key() != key {
+            if pending.descriptor().key() != key {
                 return Err(AdapterError::PendingTransactionActive);
             }
             if pending.descriptor().operation() != operation
@@ -153,7 +162,7 @@ impl Z80BusAdapter {
         }
 
         if m1_refresh {
-            return Err(AdapterError::MissingPendingTransaction);
+            return Err(AdapterError::NoPendingTransaction);
         }
 
         let descriptor = match operation {
