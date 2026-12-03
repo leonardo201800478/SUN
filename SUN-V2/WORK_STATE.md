@@ -2,8 +2,8 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/work-state-mainline-merge-reconciliation-20261203`
-**Baseline de código da main pré-merge desta PR documental:** `dae8dd245dffddd95f1e045d3a8102d15960e99d` (HEAD da main antes da PR #1482; esta PR altera somente documentação).
+**Branch desta atualização:** `docs/work-state-pr-consolidation-closeout-20261203`
+**Baseline de código da main após a consolidação CHRONOS:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (HEAD após a PR #1494; alterações apenas de documentação e modelos de verificação candidatos).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -25,7 +25,9 @@
 | R0–R5 | `CLOSED` conforme closeouts | R4/R5 têm limitações aceitas; consultar documentos normativos |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
-| R2 reference oracle | `PASS` como evidência independente | 302 testes, 22 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
+| R2 reference oracle aprovado | `PASS` como evidência independente | 302 testes, 22 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
+| R2-B candidate reference model | `PASS` experimental no SHA validado | 384/384 testes, 23/23 mutantes KILLED, Windows x64; isolado em `verification/r2b_candidate/`, sem autoridade normativa |
+| P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
 | Bus ledger/adapter | `PASS` como primitiva com fence terminal integrado | PR #1466 merged; IDs completados/cancelados não são reabertos após restore. Sem mapa/decode SMS |
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge `sun-z80-chronos-bridge` publicada pela PR #1377; handshake de fronteira T-state com `AdvanceConstraints` integrado pela #1414 e modelo auxiliar Z80-INT-002B (#1477); ainda sem agenda/dispatcher operacional, admission/watermark global, mapa SMS ou máquina integrada |
@@ -64,9 +66,23 @@
 
 **Limites de validação:** R3 e workflow validation foram SKIPPED nas execuções aplicáveis; não contam como PASS. Nenhum teste de ROM comercial/diagnóstica SMS, F2, compatibilidade de gameplay, frame pacing, input-to-photon ou áudio integrado foi executado. Road Rash RR-SMS-01/02/03 permanece BLOCKED / NOT RUN até a máquina SMS vertical.
 
-**PRs antigas encerradas como superseded:** #1402, #1403, #1404, #1405, #1408, #1441–#1444, #1447–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. O conteúdo necessário foi reaplicado em PRs limpas diretamente contra a main atual; o histórico permanece preservado.
+**PRs antigas encerradas como superseded:** #1402–#1405, #1408, #1410/#1411, #1420–#1431, #1434, #1440/#1441–#1444, #1446–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. As PRs #1410/#1411/#1420 e #1421–#1446 foram consolidadas nas PRs #1484, #1490, #1492 e #1494; as demais mantêm seus respectivos registros de substituição. Nenhum histórico foi apagado.
 
-**PRs ainda abertas e não aptas para merge:** #1410/#1411 (proposta/modelo P_d/H_d com lacunas e status documental corrigido nos corpos das PRs), #1420/#1421 (resolução/emenda R1 v0.3.19/R2-B com blockers), #1422–#1434 (cadeia dependente da emenda candidata), #1440/#1446 (modelo de dispatch-cycle ainda dependente do módulo candidato da #1421). Não integrar essa cadeia até decisão formal e refresh baseado na main.
+**PRs abertas:** nenhuma na consulta após o merge da #1494. As 17 PRs CHRONOS originais foram encerradas como superseded depois da extração e validação dos incrementos; nenhuma permanece aberta ou aguardando merge.
+
+### Consolidação das PRs CHRONOS — 2026-12-03
+
+- **#1484:** desenho P_d/H_d com governança atualizada; merged, SHA `80fa24d7aeb89fdc53b8e1365654376b3e6282ff`.
+- **#1488:** auditoria das 17 PRs e plano de consolidação; merged, SHA `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.
+- **#1490:** resolução documental candidata dos blockers de deadline; merged, SHA `532e885311e9fa473de3803691addd46a9343e03`.
+- **#1492:** modelo P_d/H_d isolado e etapa Windows específica; merged, SHA `58b7f884a24e16f615d161d4fc2f64eca46857ab`. CI #47108342734: suíte R2 canônica PASS e 62/62 testes candidatos PASS.
+- **#1494:** modelo R2-B isolado, com cópia completa do oracle aprovado e overlay candidato de dispatch/restore; merged, SHA `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08`.
+
+**Evidência R2-B candidata:** CI Windows x64 #47109766128 no HEAD `38fc0d3d1a05aea858de61b9d54128606b27bad0`: 384/384 testes PASS, 23/23 mutantes KILLED, worktree CLEAN. O primeiro run detectou um mutante sobrevivente no incremento de `cycle_generation`; foi acrescentada asserção discriminante e a execução final matou o mutante. Rust workspace, PowerShell, isolamento V1, docs hygiene, workflow validation e quality/unit regression PASS. R3 ficou SKIPPED; isso não reabre nem aprova R3.
+
+**Isolamento e autoridade:** R1 v0.3.18 e o oracle R2 aprovado permanecem inalterados em seus paths canônicos. Os documentos R1 v0.3.19, traceability R2-B e os módulos/testes R2-B foram publicados apenas em `verification/r2b_candidate/`; P_d/H_d está em `verification/candidates/progress_horizon/`. Ambos são candidatos de pesquisa, não código de produção e não promovem gates. R3 permanece CLOSED — NO CANDIDATE SELECTED. Nenhuma alteração Rust de produção foi feita por esta consolidação.
+
+**Próximo passo:** retomar a fatia vertical SMS autorizada sob R1 v0.3.18/R2 e limitações do R5. Não implementar semântica R1 v0.3.19/R2-B em produção nem declarar F2, gameplay, áudio integrado ou frame pacing validados.
 
 ---
 
