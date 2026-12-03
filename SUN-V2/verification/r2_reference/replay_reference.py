@@ -97,6 +97,32 @@ def _validate_event(event: object) -> str | None:
     return None
 
 
+def _accepted_same_time_order_error(accepted: tuple[AcceptedInput, ...]) -> str | None:
+    """Reject accepted logs that cannot have a stable same-instant logical order."""
+    by_time = {}
+    for item in accepted:
+        by_time.setdefault(item.event.at_common, []).append(item.event)
+    for events in by_time.values():
+        if len(events) < 2:
+            continue
+        if all(event.commutative for event in events):
+            keys = tuple(
+                (event.logical_order if event.logical_order is not None else -1, event.identity)
+                for event in events
+            )
+            if keys != tuple(sorted(keys)):
+                return "commutative accepted inputs are not in canonical same-time order"
+            continue
+        orders = tuple(event.logical_order for event in events)
+        if (
+            any(order is None for order in orders)
+            or len(set(orders)) != len(orders)
+            or orders != tuple(sorted(orders))
+        ):
+            return "noncommutative accepted inputs lack a unique ordered same-time sequence"
+    return None
+
+
 def _validate_state(state: object) -> str | None:
     """Validate participant contracts, admitted sequence, and replay ledgers."""
     if not isinstance(state, ReplayState) or type(state.profile) is not str or not state.profile.strip():
@@ -161,6 +187,9 @@ def _validate_state(state: object) -> str | None:
         return "invalid accepted input log"
     if tuple(item.sequence for item in state.accepted) != tuple(range(1, len(state.accepted) + 1)):
         return "non-contiguous accepted input sequence"
+    order_error = _accepted_same_time_order_error(state.accepted)
+    if order_error is not None:
+        return order_error
     contracts_by_class = {contract.input_class: contract for contract in state.contracts}
     for accepted in state.accepted:
         event = accepted.event
