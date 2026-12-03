@@ -160,6 +160,30 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 
+    def test_invalid_transaction_next_marker_prevents_snapshot(self):
+        tx = TransactionRecord(
+            "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
+        )
+        state = machine(transactions=(tx,))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_invalid_transaction_next_marker_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
+        ),))
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        result = restore(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
     def test_failed_transaction_does_not_auto_recover_on_restore(self):
         tx = TransactionRecord(
             "tx", 0, TransactionState.FAILED, Fraction(5),
