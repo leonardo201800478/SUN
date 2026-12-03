@@ -1270,6 +1270,41 @@ fn memory_read_pins(read: MemoryReadState) -> MemoryReadPins {
     }
 }
 
+fn io_read_pins(read: IoReadState) -> IoReadPins {
+    let active = read.phase != IoCyclePhase::T1;
+    let wait_sample = matches!(
+        read.phase,
+        IoCyclePhase::T2 | IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal
+    );
+    IoReadPins {
+        transaction_id: read.transaction_id,
+        phase: read.phase,
+        port_address: read.port_address,
+        iorq_n: !active,
+        rd_n: !active,
+        wait_sample,
+        data_sample: read.phase == IoCyclePhase::T3,
+    }
+}
+
+fn io_write_pins(write: IoWriteState) -> IoWritePins {
+    let active = write.phase != IoCyclePhase::T1;
+    let wait_sample = matches!(
+        write.phase,
+        IoCyclePhase::T2 | IoCyclePhase::TwAutomatic | IoCyclePhase::TwExternal
+    );
+    IoWritePins {
+        transaction_id: write.transaction_id,
+        phase: write.phase,
+        port_address: write.port_address,
+        data: write.data,
+        iorq_n: !active,
+        wr_n: !active,
+        wait_sample,
+        device_commit_pending: write.phase == IoCyclePhase::T3,
+    }
+}
+
 fn m1_pins(m1: M1State) -> M1Pins {
     let (address, m1_n, mreq_n, rd_n, rfsh_n, wait_sample, opcode_sample) = match m1.phase {
         M1Phase::T1 => (m1.address, false, true, true, true, false, false),
