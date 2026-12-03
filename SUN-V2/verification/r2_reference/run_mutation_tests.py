@@ -304,6 +304,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_replay_accepts_forged_ambiguous_same_time_log",
+            "source_relative": "replay_reference.py",
+            "old": "order_error = _accepted_same_time_order_error(state.accepted)",
+            "new": "order_error = None",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_forged_accepted_log_rejects_ambiguous_same_time_order"
+            ),
+        },
+        {
             "name": "B_replay_accepts_incremental_same_time_without_stable_order",
             "source_relative": "replay_reference.py",
             "old": "if not _same_time_append_is_deterministic(state.accepted, event):",
