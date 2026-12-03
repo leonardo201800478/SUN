@@ -409,7 +409,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             not isinstance(entry, tuple) or len(entry) != 11
             or not isinstance(entry[0], str)
             or not isinstance(entry[1], str)
-            or (not entry[1].strip() and entry[0] != "restore")
+            or (not entry[1].strip() and entry[0] not in ("restore", "restore_epoch"))
             or not isinstance(entry[2], int) or isinstance(entry[2], bool) or entry[2] < 0
             or not isinstance(entry[3], str)
             or not isinstance(entry[4], int) or isinstance(entry[4], bool)
@@ -422,6 +422,15 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         ):
             return "dispatch transition receipt is malformed"
         action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision, relation_shape = entry
+        if action == "restore_epoch":
+            if (
+                identity != "" or generation != 0 or parent_id != ""
+                or parent_generation != -1 or token_id != 0
+                or token_generation <= 0 or relation_id != ""
+                or relation_profile != "" or relation_revision != "" or relation_shape is not None
+            ):
+                return "dispatch restore-epoch receipt is malformed"
+            continue
         if action == "restore":
             if (
                 identity != "" or generation != 0 or parent_id != ""
@@ -554,9 +563,15 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
     replay_next_token_id = 1
     replayed_book = cycle.initial_book
     replay_generation = 0
+    replay_restore_epoch = 0
     pending_renewals: set[int] = set()
     for entry in cycle.dispatch_log:
         action, identity, generation, parent_id, parent_generation, token_id, token_generation, relation_id, relation_profile, relation_revision, relation_shape = entry
+        if action == "restore_epoch":
+            if pending_renewals or token_generation <= replay_restore_epoch:
+                return "restore epoch must advance monotonically outside a renewal batch"
+            replay_restore_epoch = token_generation
+            continue
         if action == "restore":
             if pending_renewals:
                 return "restore receipt interleaves with an unfinished token-renewal batch"
@@ -601,7 +616,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
                 return "begin receipt does not follow a unique logical claim"
             used_token_ids.add(token_id)
             replay_next_token_id += 1
-            active[token_id] = (key, event.microstep, token_generation)
+            active[token_id] = (key, event.microstep, token_generation, replay_restore_epoch)
             states[key] = DispatchEventStatus.DISPATCHING
         elif action == "emit":
             parent_key = (parent_id, parent_generation)
@@ -653,7 +668,7 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             ):
                 return "token renewal does not follow an active pre-restore context"
             pending_renewals.remove(token_id)
-            active[token_id] = (context[0], context[1], token_generation)
+            active[token_id] = (context[0], context[1], token_generation, replay_restore_epoch)
         elif action == "finish":
             context = active.get(token_id)
             if (
@@ -716,12 +731,13 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         return "next token identity does not match sequential begin-dispatch history"
     if set(tokens_by_id) != set(active):
         return "active dispatch tokens do not match the replayed transition log"
-    for token_id, (key, microstep, _begin_generation) in active.items():
+    for token_id, (key, microstep, _begin_generation, _begin_restore_epoch) in active.items():
         token = tokens_by_id[token_id]
         if (
             (token.parent_identity, token.parent_generation) != key
             or token.parent_microstep != microstep
             or _begin_generation != cycle.cycle_generation
+            or _begin_restore_epoch != cycle.restore_epoch
             or _find(cycle.book, *key) is None
         ):
             return "active dispatch token does not match its replayed parent context"
@@ -731,6 +747,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         return "restore receipt omitted one or more active-token renewals"
     if replay_generation != cycle.cycle_generation:
         return "dispatch cycle generation does not match replayed restore history"
+    if replay_restore_epoch != cycle.restore_epoch:
+        return "dispatch restore epoch does not match replayed restore-epoch receipts"
     if effective_state is not None:
         if cycle.book.watermark_common == cycle.initial_book.watermark_common:
             expected_book = replayed_book
@@ -1360,7 +1378,8 @@ def restore_dispatch_cycle(
         code, detail = _validation_failure(active_invalid)
         return DispatchEvaluation(active_cycle, code, "active dispatch cycle is invalid: " + detail)
     if (
-        active_cycle.at_common != snapshot.cycle.at_common
+        active_cycle.restore_epoch < snapshot.cycle.restore_epoch
+        or active_cycle.at_common != snapshot.cycle.at_common
         or active_cycle.initial_book != snapshot.cycle.initial_book
         or active_cycle.authorization_state != snapshot.cycle.authorization_state
     ):
@@ -1381,13 +1400,18 @@ def restore_dispatch_cycle(
         )
         for token in snapshot.cycle.active_tokens
     )
+    restore_epoch_receipt: DispatchLogEntry = (
+        "restore_epoch", "", 0, "", -1, 0, restore_epoch, "", "", "", None,
+    )
     restore_receipt: DispatchLogEntry = (
         "restore", "", 0, "", -1, 0, generation, "", "", "", None,
     )
     restored = replace(
         snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch,
         active_tokens=tokens,
-        dispatch_log=snapshot.cycle.dispatch_log + (restore_receipt,) + renewals,
+        dispatch_log=(
+            snapshot.cycle.dispatch_log + (restore_epoch_receipt, restore_receipt) + renewals
+        ),
     )
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
                               "snapshot restored; prior restore-epoch tokens invalidated")
