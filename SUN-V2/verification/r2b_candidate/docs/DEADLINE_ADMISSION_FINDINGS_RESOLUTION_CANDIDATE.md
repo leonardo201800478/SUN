@@ -153,7 +153,7 @@ Somente após todas as verificações terem sucesso a transição composta pode 
 
 - Este documento e a implementação R2-B desta branch são candidatos de verificação, não normativos.
 - Os artefatos R1 v0.3.18 e o merge histórico do oracle R2 permanecem preservados em `main`; são registros históricos e não autoridade de gate ativa. Nenhum código de produção foi alterado.
-- O protótipo R2-B implementa relações de fase profile-owned e `deadline_replace` em `verification/r2_reference`, com transição imutável e testes de ausência de mutação nos caminhos de rejeição.
+- O protótipo R2-B implementa relações de fase profile-owned e `deadline_replace` em `verification/r2b_candidate`, com transição imutável e testes de ausência de mutação nos caminhos de rejeição.
 - A emenda R1 v0.3.19 candidata descreve a relação profile-owned, a semântica da substituição, os conjuntos de participantes e a atomicidade; permanece não aprovada.
 - O protótipo atual não resolve microstep por uma relação lógica separada; sem fase profile-owned válida, C=D permanece `IndeterminateCausalOrder`.
 - A validação R2-B no Windows x64 foi concluída no HEAD `f5f15837933baebbbab7cbe631eb866186af05d7`, CI [#46780147769](https://github.com/leonardo201800478/SUN/actions/runs/46780147769): 283 testes, zero falhas/erros, mutation checks PASS e worktree CLEAN. Os demais jobs aplicáveis de Rust, PowerShell, isolamento V1, workflow validation, classificação de impacto e higiene documental também passaram; R3 permaneceu SKIPPED.
@@ -216,7 +216,7 @@ Registro histórico da revisão pré-emenda: naquele ponto, a resolução candid
 
 ### 8.1 Modelo
 
-Foi criado `verification/r2_reference/dispatch_cycle_reference.py` como modelo de referência de verificação, sem dependência de produção CHRONOS.
+Foi criado `verification/r2b_candidate/dispatch_cycle_reference.py` como modelo de referência de verificação, sem dependência de produção CHRONOS.
 
 - `DeadlineBook` continua sendo o ledger de publicação e mantém os deadlines em `SCHEDULED` enquanto W permanece aberto.
 - `DispatchCycle.event_states` é um ledger lógico separado para `PENDING → CLAIMED → DISPATCHING → COMPLETED`; não força o estado `CLAIMED` do DeadlineBook antes do fechamento de W, pois o invariante atual do livro exige W fechado para deadlines claimados.
