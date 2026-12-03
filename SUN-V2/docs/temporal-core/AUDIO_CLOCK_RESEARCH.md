@@ -96,7 +96,7 @@ Antes de fixar coeficientes DSP, identificar revisão de placa, esquema e valore
 
 Domínios candidatos:
 - Z80: clock de entrada da CPU;
-- PSG: clock de entrada e divisor /16;
+- PSG: mesmo domínio de clock de sistema do Z80 (OBSERVATION — SMS Power Clock Rate), seguido pelo divisor interno /16;
 - YM2413: clock de entrada e temporizações internas derivadas, incluindo fM/72;
 - VDP: clock de entrada próprio, relacionado ao Z80 conforme perfil.
 
