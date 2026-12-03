@@ -2,7 +2,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/sun-v2-sms-io-001-closeout`
+**Branch desta atualização:** `docs/sun-v2-psg-write-select-corroboration`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -22,6 +22,7 @@
 **HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
 **HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
+**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).\n**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -798,9 +799,54 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Correction PR #1521:** MERGED; validated HEAD `d0a680e6fae593ea54016aeeb1eb616512fc436c`; merge SHA `d4ea09fa6a7b790f55eb82196997d474239a0975`; CI [#47204318797](https://github.com/leonardo201800478/SUN/actions/runs/47204318797) SUCCESS.
 - **Deliverable:** `SUN-V2/docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md`; cross-reference in `SMS_IO_DECODE_EVIDENCE.md`, PSG core contract and adversarial review.
 - **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under a literal raw-Z80-bit interpretation it selects A7=1,A6=0,A0=0 ($BE VDP-data class), not $7E; an earlier draft's $7E interpretation was corrected because it omitted A7/A6.
-- **Address class now corroborated:** Charles MacDonald's 2012 SMS Power address table maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes; the 2002 315-5216 discussion says those three address lines are decoded; 2016 I/O mapping and the SMS I/O Port Map show PSG writes across $40-$7F. Preferred compatibility model: A7=0, A6=1, A0 ignored (OBSERVATION, not Sega chip-level FACT).
+- **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
 - **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
-- **Source discrepancy:** Bus Signals equation still selects the opposite A7/A6 class under its stated notation; likely transcription/polarity error or undocumented signal convention. It is not used as the decoder model.\n- **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
+- **Address class now corroborated:** Charles MacDonald's 2012 SMS Power address table maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes; the 2002 315-5216 discussion says those three address lines are decoded; 2016 I/O mapping and the SMS I/O Port Map show PSG writes across $40-$7F. Preferred compatibility model: A7=0, A6=1, A0 ignored (OBSERVATION, not Sega chip-level FACT).\n- **Source discrepancy:** Bus Signals equation still selects the opposite A7/A6 class under its stated notation; likely transcription/polarity error or undocumented signal convention. It is not used as the decoder model.\n- **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
-- **Next:** retain the cross-corroborated $40-$7F address class as provisional SMS1 compatibility observation, but keep the bus commit plan and port $7F integration blocked until the internal latch-acceptance event is evidenced.
+- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/clock plus IC5 pin-10 audio capture.\n- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
+
+
+---
+
+## Addendum — PSG device-local performance baseline (2026-12-03)
+
+**PR #1526:** [perf(sun-v2): add SMS1 PSG Release microbenchmark](https://github.com/leonardo201800478/SUN/pull/1526) — MERGED.
+**Merge SHA:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d`.
+**Benchmark source code SHA:** `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`; subsequent commits in that PR changed only the report, not benchmark code.
+
+### Scope and results
+
+The Release benchmark is limited to `sun-sms-psg` device-local digital state advancement. It excludes CHRONOS, Z80, bus, VDP, PCM, DSP, resampling, mixer, CPAL, GUI and frame pacing.
+
+Environment: Windows Server 2025 x64, AMD EPYC 7763 64-Core Processor, Rust/Cargo 1.99.1. Three workflow campaigns (#47209169805, #47209631707 and #47209941113) produced nine independent process repetitions, all using the same benchmark source code. Their raw artifacts are recorded in the performance report; runner variance is explicitly aggregated.
+
+Median throughput across nine independent processes:
+- Fixed-noise selection 0: 1,759× realtime in bulk, 1,587× with 256-clock chunks, 566× with 16-clock chunks.
+- Fixed-noise selection 1: 1,753×, 1,504×, 617× respectively.
+- Fixed-noise selection 2: 1,714×, 1,559×, 590× respectively.
+
+Final state checksums matched across chunk sizes within each tested noise scenario. The 16-clock call path is materially slower than bulk advancement, indicating measurable API-call overhead under extremely fine-grained calls. Do not infer that the user's desktop CPU has the same throughput; hosted-runner scheduling variance was significant. Full data and methodology: [PSG_MICROBENCH_001.md](docs/performance/PSG_MICROBENCH_001.md).
+
+### Validation at merged PR HEAD
+
+For PR HEAD `d71a9b7e1890afe8dbce8ba3731035634b64775a`:
+- Dedicated PSG Release benchmark: PASS.
+- Windows x64 Rust workspace: rustfmt PASS, Clippy PASS, tests PASS, Release build PASS.
+- PowerShell tooling, V1 isolation, workflow validation and documentation patch hygiene: PASS.
+- CHRONOS R2/R3 jobs: SKIPPED; not PASS.
+
+### State after the benchmark
+
+- PSG digital state core remains **PASS WITH LIMITATIONS** under the adversarial review; this PR adds performance evidence only.
+- Full PSG machine integration remains **IN PROGRESS / BLOCKED**: the `$40-$7F` write-select class is now cross-corroborated by Charles MacDonald's 2002/2012 SMS Power posts, the 2016 I/O mapping and the SMS I/O Port Map. The Bus Signals equation conflicts with these address tables and is retained as a likely source transcription/polarity discrepancy. The internal PSG latch-acceptance edge remains UNKNOWN; no bus commit plan is authorized. See `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` and `PSG_SMS1_001.md`.
+- Tone-2-derived noise remains blocked; reset/divider phase and regional profile scope remain explicit, unresolved questions.
+- No PCM output, analog gain, mixer or YM2413 integration was added.
+- The benchmark is not proof of game compatibility, integrated frame pacing, audio quality or target-PC CPU usage.
+
+### Next sequence
+
+1. Complete SMS1 PSG profile and I/O acceptance under the existing evidence ledger; do not guess the latch edge or import the discrete SN76489AN wait into SMS1.
+2. Integrate PSG under the approved CHRONOS/machine-time owner, then validate snapshots, writes, deterministic traces and gameplay-relevant vectors.
+3. Measure PSG again in the integrated machine and identify actual frame-level cost.
+4. Only after PSG/audio stability, reimplement YM2413 independently in V2. V1 remains a differential/reference baseline, not a path dependency or code source. Preserve the maintainer's standalone-FM listening observation as a reference target, while reconciling it with the V1 scorecard's unapproved real-game fixtures through controlled FM-source captures.
