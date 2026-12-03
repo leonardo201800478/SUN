@@ -57,7 +57,7 @@ pub enum VdpPort {
 /// The documented decode uses A7, A6 and A0: A7=1, A6=0 selects the VDP;
 /// A0 selects data (0) or control/status (1). Other address bits are ignored.
 pub const fn decode_vdp_port(port_address: u16) -> Option<VdpPort> {
-    let low = port_address as u8;
+    let low = port_address.to_le_bytes()[0];
     if low & SMS_VDP_PORT_MASK != SMS_VDP_PORT_WINDOW {
         None
     } else if low & 0x01 == 0 {
@@ -460,8 +460,9 @@ mod tests {
     }
 
     fn set_command(vdp: &mut SmsVdp, address: u16, code: u8) {
-        vdp.write_control_port(address as u8);
-        vdp.write_control_port(((code & 0x03) << 6) | ((address >> 8) as u8 & 0x3F));
+        let [low, high] = address.to_le_bytes();
+        vdp.write_control_port(low);
+        vdp.write_control_port(((code & 0x03) << 6) | (high & 0x3F));
     }
 
     #[test]
