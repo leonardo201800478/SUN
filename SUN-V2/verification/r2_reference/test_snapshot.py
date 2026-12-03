@@ -134,6 +134,29 @@ class R2T11SnapshotTests(unittest.TestCase):
                 state,
             )
 
+    def test_interrupt_vector_sample_must_be_nonblank_when_present(self):
+        active = machine(watermark=Fraction(9))
+        for vector in ("", "   "):
+            invalid_state = machine(interrupts=InterruptRecord(
+                accepted="INT", vector_sampled=vector,
+                device_effect_presence=AckPresence.NONE,
+                device_effect_commit=AckCommit.NOT_APPLICABLE,
+            ))
+            with self.subTest(vector=repr(vector)):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.18",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
     def test_created_transaction_rejects_consumed_progress_atomically(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(transactions=(TransactionRecord(
