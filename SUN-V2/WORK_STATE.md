@@ -933,7 +933,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-008 — differential execution plan (2026-12-03)
 
-- **PR:** [#1535](https://github.com/leonardo201800478/SUN/pull/1535), OPEN; branch docs/sun-v2-psg-differential-execution-plan; base SHA 1b0ea347faf0c613182262677736fee8e77aeabb. Documentation-only.
+- **PR:** [#1535](https://github.com/leonardo201800478/SUN/pull/1535), MERGED; validated HEAD 9536ce73137cd996fb1def9ebe1de25f80a2ef9e; merge SHA cdc18f55368a3ba46005f9f5612e8e7997cf9d5e; CI [#47220885299](https://github.com/leonardo201800478/SUN/actions/runs/47220885299) SUCCESS. Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED, not PASS.
 - **Deliverable:** SUN-V2/docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md.
 - **Purpose:** define disposable reference-only instrumentation and a deterministic runtime fixture batch after the ares/MAME source audit.
 - **Primary pins:** ares v148 commit 0aafd85789215e84e1e43415c07d4c88461b7899; MAME master commit 20d278a27f121c8ef0ca561622267775fa9cab9d. MAME 0.289 remains a separately identified optional control.
