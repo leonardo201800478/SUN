@@ -308,7 +308,7 @@ def main() -> int:
             ),
         },
         {
-            "name": "B_replay_accepts_nonprefix_applied_ids",
+            "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
             "source_relative": "replay_reference.py",
             "old": "if state.applied_ids != expected_applied_ids:",
             "new": "if False and state.applied_ids != expected_applied_ids:",
@@ -335,6 +335,16 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_forged_accepted_log_rejects_decreasing_timestamps"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_nonprefix_applied_ids",
+            "source_relative": "replay_reference.py",
+            "old": "if state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
+            "new": "if False and state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_ledger_must_be_accepted_log_prefix"
             ),
         },
         {
