@@ -788,12 +788,12 @@ fn exact_machine_time(edge: RationalInstant) -> Result<MachineTime, BridgeError>
 mod tests {
     use super::{BridgeError, GrantDecision, Z80ChronosBridge};
     use std::cell::Cell;
-    use sun_bus_core::WaitSource;
+    use sun_bus_core::{BusBoundary, CommitPlan, EvidenceClass, WaitSource};
     use sun_chronos_coordinator::{
         AdvanceConstraints, LimitSource, OwnedBoundary, OwnedDeadline, TemporalIdentity,
     };
     use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-    use sun_z80_core::{M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
+    use sun_z80_core::{IoCyclePhase, M1Phase, Z80, Z80Action, Z80Registers, Z80TStateInput};
 
     fn bridge(numerator: u64, denominator: u64) -> Z80ChronosBridge {
         let ratio = ClockRatio::new(numerator, denominator).unwrap();
@@ -829,6 +829,58 @@ mod tests {
             input.opcode_sample = Some(bridge.sample_read(grant, 0x00).unwrap());
         }
         bridge.complete_grant(grant, input).unwrap();
+    }
+
+    fn grant_unconstrained(bridge: &mut Z80ChronosBridge) -> super::TStateGrant {
+        match bridge
+            .grant_next_tstate(MachineTime::from_ticks(u128::MAX))
+            .unwrap()
+        {
+            GrantDecision::Granted(grant) => grant,
+            other => panic!("expected grant, got {other:?}"),
+        }
+    }
+
+    fn execute_m1(bridge: &mut Z80ChronosBridge, opcode: u8) {
+        for _ in 0..4 {
+            let grant = grant_unconstrained(bridge);
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::M1(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::M1(pins) if pins.opcode_sample => {
+                    input.opcode_sample = Some(bridge.sample_read(grant, opcode).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
+    }
+
+    fn execute_immediate_operand(bridge: &mut Z80ChronosBridge, value: u8) {
+        for _ in 0..3 {
+            let grant = grant_unconstrained(bridge);
+            let mut input = Z80TStateInput::default();
+            match grant.action() {
+                Z80Action::MemoryRead(pins) if pins.wait_sample => {
+                    input.wait_observation = Some(
+                        bridge
+                            .record_wait_sample(grant, 0, WaitSource::Fixture, false)
+                            .unwrap(),
+                    );
+                }
+                Z80Action::MemoryRead(pins) if pins.data_sample => {
+                    input.memory_sample = Some(bridge.sample_read(grant, value).unwrap());
+                }
+                _ => {}
+            }
+            bridge.complete_grant(grant, input).unwrap();
+        }
     }
 
     #[test]
