@@ -242,8 +242,8 @@ def main() -> int:
         {
             "name": "B_restore_resets_sequential_token_allocator",
             "source_relative": "dispatch_cycle_reference.py",
-            "old": "snapshot.cycle, cycle_generation=generation, active_tokens=tokens,",
-            "new": "snapshot.cycle, cycle_generation=generation, next_token_id=1, active_tokens=tokens,",
+            "old": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch, active_tokens=tokens,",
+            "new": "snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch, next_token_id=1, active_tokens=tokens,",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_does_not_reset_sequential_token_allocator"
@@ -252,8 +252,8 @@ def main() -> int:
         {
             "name": "B_restore_reuses_snapshot_restore_epoch",
             "source_relative": "dispatch_cycle_reference.py",
-            "old": "restore_epoch=active_cycle.restore_epoch + 1",
-            "new": "restore_epoch=snapshot.cycle.restore_epoch + 1",
+            "old": "restore_epoch = active_cycle.restore_epoch + 1",
+            "new": "restore_epoch = snapshot.cycle.restore_epoch + 1",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_of_older_snapshot_cannot_reuse_prior_restore_generation"
