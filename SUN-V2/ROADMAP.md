@@ -481,9 +481,9 @@ A integração ainda depende da seleção baseada em evidência das políticas d
 
 A revisão adversarial foi publicada e integrada pela [PR #1517](https://github.com/leonardo201800478/SUN/pull/1517), merge SHA `acff39859deba7b3028bac2ea7c3bf543df08460`, validated HEAD `5cafdc4b55117d7be49493f96cde5b034f86be86`. CI [#47201990340](https://github.com/leonardo201800478/SUN/actions/runs/47201990340) passou: Rustfmt, Clippy, testes do workspace, Release build, PowerShell, isolamento V1, documentação e quality/unit regression PASS. R2/R3/workflow validation foram SKIPPED.
 
-O resultado é PASS WITH LIMITATIONS para o estado digital local. O crate possui 18 testes unitários, incluindo continuação determinística após snapshot, overflow aritmético atômico e bloqueio de Tone-2 period 0/1.
+O resultado é PASS WITH LIMITATIONS para o estado digital local. O crate possui 19 testes unitários, incluindo continuação determinística após snapshot, overflow aritmético atômico, bloqueio de Tone-2 period 0/1 e preservação do countdown após tone write.
 
-Próxima etapa: resolver/registrar o clock ratio/phase do perfil e o commit edge do port $7F antes da integração CHRONOS/máquina. Issue #1509 permanece OPEN.
+Próxima etapa: selecionar a frequência regional e fase racional do perfil, e definir o commit edge do port $7F antes da integração CHRONOS/máquina. Issue #1509 permanece OPEN.
 
 
 
