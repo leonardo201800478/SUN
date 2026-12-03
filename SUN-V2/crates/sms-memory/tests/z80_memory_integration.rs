@@ -1,6 +1,6 @@
 use sun_bus_core::WaitSource;
 use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
-use sun_sms_memory::{BusRead, Cartridge, MemoryControl, SmsMemory, SYSTEM_RAM_BYTES};
+use sun_sms_memory::{BusRead, Cartridge, MemoryControl, SYSTEM_RAM_BYTES, SmsMemory};
 use sun_z80_bus_adapter::Z80BusAdapter;
 use sun_z80_chronos_bridge::{GrantDecision, Z80ChronosBridge};
 use sun_z80_core::{
