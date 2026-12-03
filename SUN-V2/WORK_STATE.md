@@ -952,3 +952,19 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Splits cold-start and reset/software-init fixtures.
 - VDP write acceptance remains blocked pending a VDP-specific source audit/differential. The PSG audit cannot select a VDP compatibility commit event.
 - No production PSG/VDP semantics, I/O decoder or CHRONOS code changes.
+
+
+## SMS-PSG-010 — deterministic PSG fixture generator (2026-12-03)
+
+- **PR:** [#1539](https://github.com/leonardo201800478/SUN/pull/1539), OPEN; rebased branch test/sun-v2-psg-reference-fixture-generator-rebased; base SHA 54d0c94a82775a35a8436d034838af9fa8017cba; initial head ff40ef9d00debd5f38b89217fa46ba82612b466b.
+- **Superseded PR:** #1538 was closed after PR #1537 advanced main with source-audit corrections. Its fixture/CI work was reapplied on the new main; no work was discarded.
+- **Deliverables:** original standard-library Python ROM generator, 11 unit tests, usage documentation, CI path filter/job, generated-manifest ignore rule and updated local ROM policy.
+- **Scenarios:** cold-start first data byte; reset/software-init first data byte; attenuation data bytes; I/O aliases and negative controls; high-byte decode; tone periods 0/1/2/3/$3FF; fixed noise (one mode per cold-start ROM); noise-control rewrite sweep; Tone-2 rewrite sweep.
+- **Reset separation:** cold-start and reset/software-init fixtures have identical ROM bytes but distinct manifest procedures. The reference harness must execute and record the emulator's exact reset path; the ROM cannot trigger or identify the internal reset implementation.
+- **Tone-2 schedule:** default 32 rewrites/64 OUT writes; OUT instruction starts cover all 16 residues modulo 16 T-states and the schedule spans more than 128 PSG input ticks (candidate 2*N1 for N1=$40). This is fixture-schedule coverage only, not emulator/hardware evidence.
+- **Fixed-noise capture:** select one control value per ROM; instrumented trace should capture at least 65,536 LFSR shifts or establish a complete repeated state cycle.
+- **Local validation:** 11/11 standard-library unit tests PASS. Sample Tone-2 ROM SHA-256 64520433bd42538c613a5ff1f04af534764b3d8c64bca33cb5d59784dc0f51cb; manifest status GENERATED_NOT_EXECUTED.
+- **CI:** pending on the final PR HEAD; dedicated Windows fixture tests, workflow lint and aggregate quality gate are mandatory before merge.
+- **Runtime status:** ares/MAME builds NOT RUN; ROM execution NOT RUN; internal traces NOT RUN; PCM NOT RUN.
+- **Production boundary:** verification tooling only. No PSG semantics, SMS I/O decoder, CHRONOS, mixer, CPAL or YM2413 production changes. Tone2NoiseClockPolicy::BlockUnresolved remains the default. VDP writes remain separately BLOCKED pending the VDP-specific source audit/differential recorded in SMS_IO_DECODE_EVIDENCE.md.
+- **Next:** validate and merge PR #1539, then implement disposable source instrumentation for pinned ares/MAME and execute the same fixture set. If a trace field is unavailable without changing emulator semantics, mark it unavailable and preserve the corresponding question as UNKNOWN/BLOCKED.
