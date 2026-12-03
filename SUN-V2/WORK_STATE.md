@@ -926,9 +926,9 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Implementation divergences:** initial selected register (ares 0 vs MAME 3); attenuation data-byte update (ares no-op vs MAME update); LFSR output sampled before shift in ares vs after shift in MAME; noise-control output reset differs in current MAME; Tone-2 counter representations differ; both source implementations toggle period 0/1 per internal tick, conflicting with the current SMS Power constant-high OBSERVATION.
 - **Classification:** all source behavior is OBSERVATION. Steady-state 2N Tone-2 shift-cadence equivalence is HYPOTHESIS/INFERENCE. Physical behavior remains UNKNOWN where the source models disagree or have not been run.
 - **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
-- **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
+- **Runtime status:** source audit PASS; scenario-isolated generator/static validation now PASS locally (16/16 tests); sample ROM SHA and both 2,048-ROM rewrite batch materializations PASS locally. ares build NOT RUN; MAME build NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
 - **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
-- **Next:** implement the scenario-isolated diagnostic ROM generator and disposable reference instrumentation described in `PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`; build the pinned ares/MAME references and execute identical fixtures. If they disagree, audit a third independent implementation; do not decide by majority.
+- **Next:** validate/merge the corrected generator PR; then build the pinned ares/MAME references, add disposable instrumentation and execute identical fixtures. If they disagree, audit a third independent implementation; do not decide by majority.
 
 
 ## SMS-PSG-008 — differential execution plan (2026-12-03)
@@ -946,9 +946,20 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## SMS-PSG-009 — source-audit review corrections (2026-12-03)
 
-- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), OPEN; branch `docs/sun-v2-psg-audit-review-fixes-rebase-20261203`. Documentation-only.
+- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), MERGED; merge SHA `54d0c94a82775a35a8436d034838af9fa8017cba`; CI [#47222513009](https://github.com/leonardo201800478/SUN/actions/runs/47222513009) SUCCESS. Documentation-only.
 - Pins the current-master ares CPU I/O decode blob `3b5a746110e23821bec4e2d80c3eb837fa458b5e` at master commit `99a40a48677075c4b6b120ef69c656fe48fbed98`.
 - Clarifies MAME `device_start()` versus later reset/software-init behavior and records the source-comment versus `case 3` dispatch discrepancy for `m_last_register = 3`.
 - Splits cold-start and reset/software-init fixtures.
 - VDP write acceptance remains blocked pending a VDP-specific source audit/differential. The PSG audit cannot select a VDP compatibility commit event.
 - No production PSG/VDP semantics, I/O decoder or CHRONOS code changes.
+
+
+## SMS-PSG-010 — diagnostic ROM generator review corrections (2026-12-03)
+
+- **Prior PR:** [#1540](https://github.com/leonardo201800478/SUN/pull/1540), CLOSED UNMERGED after review. Its changes were not merged; the corrected work is being carried on a new branch. Preserve the review findings; do not reopen the stale PR.
+- **Review findings incorporated:** correct SMS ROM header byte to `0x4C` for SMS Export + 32 KiB; separate cold-power-on from reset/software-init first-data scenarios; require exact external reset API/path in the reset manifest; fixed-noise capture continues after CPU HALT until at least 65,536 LFSR shifts or a complete repeated state cycle; add Tone-2 periods 0/1/2 while Tone-2-derived noise is active; add the 2,048-offset noise-control rewrite batch.
+- **Current branch:** `test/sms1-psg-diagnostic-rom-002`; corrected PR to be opened after local verification.
+- **Local validation:** 16/16 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes; both 2,048-ROM rewrite batches generated and counted; 0x4C header/checksum validation PASS; sample ROM SHA-256 recorded.
+- **NOT RUN:** ares/MAME builds, disposable instrumentation, reset/software-init runtime, identical emulator execution, fixed-noise 65,536-shift trace, PSG internal state comparison and PCM corroboration.
+- **Production boundary:** no production PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 code changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
+- **Next:** open and validate the corrected generator PR, then proceed to pinned reference builds and disposable digital-state instrumentation. Do not infer physical hardware FACT from source agreement alone.
