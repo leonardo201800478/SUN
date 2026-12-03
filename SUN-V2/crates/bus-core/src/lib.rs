@@ -1208,7 +1208,7 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         }
         TransactionState::InProgress => {
             !waiting && !all_complete && snapshot.failure_code.is_none()
-        },
+        }
         TransactionState::Waiting => waiting && snapshot.failure_code.is_none(),
         TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none(),
         TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none(),
