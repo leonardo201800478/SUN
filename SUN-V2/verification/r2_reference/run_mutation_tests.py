@@ -308,13 +308,33 @@ def main() -> int:
             ),
         },
         {
-            "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
+            "name": "B_replay_accepts_nonprefix_applied_ids",
             "source_relative": "replay_reference.py",
             "old": "if state.applied_ids != expected_applied_ids:",
             "new": "if False and state.applied_ids != expected_applied_ids:",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_applied_input_order_must_match_accepted_sequence"
+            ),
+        },
+        {
+            "name": "B_replay_accepts_decreasing_accepted_timestamps",
+            "source_relative": "replay_reference.py",
+            "old": (
+                "if any(\\n"
+                "        left.event.at_common > right.event.at_common\\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\\n"
+                "    ):"
+            ),
+            "new": (
+                "if False and any(\\n"
+                "        left.event.at_common > right.event.at_common\\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\\n"
+                "    ):"
+            ),
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_forged_accepted_log_rejects_decreasing_timestamps"
             ),
         },
         {
