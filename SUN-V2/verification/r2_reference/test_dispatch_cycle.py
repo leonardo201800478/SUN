@@ -487,6 +487,37 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(child.cycle, second_token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
 
+    def test_restore_of_older_snapshot_cannot_reuse_prior_restore_generation(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(cycle, state, identity="root", generation=1)
+        begun = begin_dispatch(claimed.cycle, identity="root", generation=1)
+        old_snapshot = snapshot_dispatch_cycle(begun.cycle)
+        self.assertEqual(old_snapshot.code, DeadlineCode.ACCEPTED)
+
+        first_restore = restore_dispatch_cycle(old_snapshot.snapshot)
+        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
+        first_token = active_dispatch_token(
+            first_restore.cycle, identity="root", generation=1
+        )
+        self.assertIsNotNone(first_token)
+
+        newer_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
+        second_restore = restore_dispatch_cycle(newer_snapshot.snapshot)
+        self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second_restore.cycle.cycle_generation, 2)
+
+        # Rolling back again from the older immutable snapshot must create a
+        # fresh cut generation; it must not resurrect the first restore token.
+        replayed_old = restore_dispatch_cycle(old_snapshot.snapshot)
+        self.assertEqual(replayed_old.code, DeadlineCode.ACCEPTED)
+        stale = emit_child(
+            replayed_old.cycle, first_token, state, owner="cpu",
+            identity="stale-branch-child", generation=1,
+            effect_id="effect:stale-branch-child:1",
+        )
+        self.assertEqual(stale.code, DeadlineCode.STALE_IGNORED)
+        self.assertEqual(stale.cycle, replayed_old.cycle)
+
     def test_restore_does_not_reset_sequential_token_allocator(self):
         cycle, state = published_roots(
             descriptors=(("root-a", 1, 0, True), ("root-b", 1, 0, True))
