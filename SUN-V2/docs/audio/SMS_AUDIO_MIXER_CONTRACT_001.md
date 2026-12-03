@@ -223,7 +223,7 @@ The PSG core's own blockers (regional profile selection, unresolved noise/Tone-2
 - Issue [#1523 — PSG/FM gain staging and mixer acceptance](https://github.com/leonardo201800478/SUN/issues/1523).
 
 
-## 10. Equal-loudness calibration — acceptance extension
+## 12. Equal-loudness calibration — acceptance extension
 
 The user-facing target is **PSG and FM perceived at an equivalent reference loudness**, not assigned identical numeric gains. Equal gain coefficients are not evidence of equal loudness because the two generators have different digital scales, spectra, crest factors and output paths.
 
@@ -250,13 +250,13 @@ The corpus, weighting standard, capture point, board/profile, source revision an
 - User master volume is applied only after the calibrated source mix.
 - Compare the same game excerpt in PSG-only, FM-only and hybrid routing to detect routing/fallback mistakes; do not infer that each source should have identical instantaneous waveforms or spectral energy.
 
-## 11. Joint PSG + YM2413 CPU benchmark protocol
+## 13. Joint PSG + YM2413 CPU benchmark protocol
 
 ### 11.1 Current implementation boundary
 
 At this repository state, V2 contains the device-local `sun-sms-psg` core. The YM2413 synthesis implementation and the existing SMS hybrid runtime benchmark belong to the legacy/V1 tree; there is not yet a V2 YM2413 device core integrated with the V2 PSG. Therefore **a V2 combined-chip benchmark cannot honestly be reported yet**. V1 results may be collected as a comparison baseline only and must not be presented as V2 performance.
 
-The existing Windows real-game procedure in `docs/testing/ym2413-real-game-ab-2026-11-22.md` is an available V1 diagnostic. It records YM2413 advance time, total frame processing, audio preparation/submission and CPAL health, but it does not yet provide a matched V2 PSG-vs-FM per-chip benchmark.
+The existing [Windows real-game procedure](../../../docs/testing/ym2413-real-game-ab-2026-11-22.md) is an available V1 diagnostic. It records YM2413 advance time, total frame processing, audio preparation/submission and CPAL health, but it does not yet provide a matched V2 PSG-vs-FM per-chip benchmark.
 
 ### 11.2 Required benchmark matrix
 
