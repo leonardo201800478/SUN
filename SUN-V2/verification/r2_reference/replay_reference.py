@@ -208,9 +208,13 @@ def _validate_state(state: object) -> str | None:
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
-    expected_applied_ids = accepted_ids[: len(state.applied_ids)]
+    expected_applied_ids = tuple(
+        identity for identity in accepted_ids if identity in set(state.applied_ids)
+    )
     if state.applied_ids != expected_applied_ids:
         return "applied input order diverges from accepted sequence"
+    if state.applied_ids != accepted_ids[: len(state.applied_ids)]:
+        return "applied input ledger is not an accepted-log prefix"
     if any(
         type(pair) is not tuple or len(pair) != 2
         or type(pair[0]) is not str or type(pair[1]) is not str
