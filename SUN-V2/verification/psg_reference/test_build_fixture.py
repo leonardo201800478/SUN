@@ -39,6 +39,10 @@ class FixtureGeneratorTests(unittest.TestCase):
         self.assertEqual(writes[0]["data"], 0x01)
         self.assertEqual(writes[0]["out_start_tstate"], 31)
         self.assertEqual(rom[:2], bytes([0xF3, 0x31]))
+        reset_rom, reset_manifest = build_fixture("reset-first-data")
+        self.assertEqual(reset_rom, rom)
+        self.assertEqual(reset_manifest["reset_procedure"], "emulator_reset_or_software_init_before_boot")
+        self.assertEqual(reset_manifest["writes"][0]["label"], "first-data-byte-after-reset-software-init")
 
     def test_volume_data_byte_sequence(self):
         _, manifest = build_fixture("volume-data-byte")
