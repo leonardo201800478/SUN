@@ -1256,7 +1256,7 @@ mod tests {
     #[test]
     fn external_fixture_wait_and_automatic_tw_remain_distinct() {
         let transaction_key = key(1);
-        let descriptor = TransactionDescriptor::memory_read(transaction_key, 0x8000).unwrap();
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0x00BE).unwrap();
         let mut transaction = PendingBusTransaction::new(descriptor).unwrap();
         transaction.begin().unwrap();
 
@@ -1271,20 +1271,12 @@ mod tests {
             .unwrap();
         assert_eq!(transaction.state(), TransactionState::Waiting);
         assert_eq!(
-            transaction.sample(transaction_key, 0, BusBoundary::MemoryReadT3, 0x11),
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11),
             Err(TransactionError::Blocked)
         );
 
-        assert_eq!(
-            transaction.record_wait_sample(
-                transaction_key,
-                1,
-                WaitSource::Fixture,
-                WaitBoundary::TwFalling,
-                false
-            ),
-            Err(TransactionError::InvalidWaitSource)
-        );
+        transaction.record_automatic_tw(transaction_key, 0).unwrap();
+        assert_eq!(transaction.automatic_tw_count(), 1);
         transaction
             .record_wait_sample(
                 transaction_key,
@@ -1294,9 +1286,36 @@ mod tests {
                 false,
             )
             .unwrap();
+        // The T2 assertion still requires one external TW even though WAIT
+        // was released during the mandatory automatic I/O TW.
+        assert_eq!(transaction.state(), TransactionState::Waiting);
+        assert_eq!(
+            transaction.sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x11),
+            Err(TransactionError::Blocked)
+        );
+        transaction
+            .record_wait_sample(
+                transaction_key,
+                2,
+                WaitSource::External,
+                WaitBoundary::TwFalling,
+                false,
+            )
+            .unwrap();
         assert_eq!(transaction.state(), TransactionState::InProgress);
-        assert_eq!(transaction.wait_sample_count(), 2);
+        assert_eq!(transaction.wait_sample_count(), 3);
         assert_eq!(transaction.last_wait_source(), Some(WaitSource::External));
+
+        assert_eq!(
+            transaction.record_wait_sample(
+                transaction_key,
+                3,
+                WaitSource::AutomaticTw,
+                WaitBoundary::TwFalling,
+                false
+            ),
+            Err(TransactionError::InvalidWaitSource)
+        );
 
         let fixture_key = key(2);
         let fixture_descriptor = TransactionDescriptor::memory_read(fixture_key, 0x8001).unwrap();
@@ -1314,19 +1333,6 @@ mod tests {
         assert_eq!(
             fixture_transaction.last_wait_source(),
             Some(WaitSource::Fixture)
-        );
-
-        transaction.record_automatic_tw(transaction_key, 0).unwrap();
-        assert_eq!(transaction.automatic_tw_count(), 1);
-        assert_eq!(
-            transaction.record_wait_sample(
-                transaction_key,
-                2,
-                WaitSource::AutomaticTw,
-                WaitBoundary::TwFalling,
-                false
-            ),
-            Err(TransactionError::InvalidWaitSource)
         );
     }
 
