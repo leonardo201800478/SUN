@@ -187,6 +187,11 @@ def _validate_state(state: object) -> str | None:
         return "invalid accepted input log"
     if tuple(item.sequence for item in state.accepted) != tuple(range(1, len(state.accepted) + 1)):
         return "non-contiguous accepted input sequence"
+    if any(
+        left.event.at_common > right.event.at_common
+        for left, right in zip(state.accepted, state.accepted[1:])
+    ):
+        return "accepted input timestamps decrease"
     order_error = _accepted_same_time_order_error(state.accepted)
     if order_error is not None:
         return order_error
@@ -203,11 +208,8 @@ def _validate_state(state: object) -> str | None:
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
-    expected_applied_ids = tuple(
-        identity for identity in accepted_ids if identity in set(state.applied_ids)
-    )
-    if state.applied_ids != expected_applied_ids:
-        return "applied input order diverges from accepted sequence"
+    if state.applied_ids != accepted_ids[: len(state.applied_ids)]:
+        return "applied input ledger is not an accepted-log prefix"
     if any(
         type(pair) is not tuple or len(pair) != 2
         or type(pair[0]) is not str or type(pair[1]) is not str
