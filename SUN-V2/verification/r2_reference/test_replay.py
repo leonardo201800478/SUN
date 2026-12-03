@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from replay_reference import (
-    ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
+    AcceptedInput, ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
     accept_batch, accept_input, advance_to, recalculate_horizon, replay,
 )
 
@@ -154,6 +154,25 @@ class R2T12ReplayTests(unittest.TestCase):
         result = recalculate_horizon(state, "cpu", Fraction(0))
         self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
         self.assertEqual(result.state, state)
+
+    def test_accepted_log_must_match_profile_participant_contract(self):
+        valid_event = event("accepted", 5, payload="A", order=1)
+        invalid_events = (
+            replace(valid_event, input_class="unregistered-class"),
+            replace(valid_event, owner="sound-device"),
+            replace(valid_event, participants=("cpu",)),
+        )
+        for invalid_event in invalid_events:
+            with self.subTest(event=invalid_event):
+                forged = replace(
+                    initial(),
+                    accepted=(AcceptedInput(1, invalid_event),),
+                )
+                result = advance_to(forged, Fraction(7))
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.state, forged)
+                self.assertEqual(result.state.applied_ids, ())
+                self.assertEqual(result.state.virtual_effects, ())
 
     def test_applied_input_order_must_match_accepted_sequence(self):
         valid = replay(
