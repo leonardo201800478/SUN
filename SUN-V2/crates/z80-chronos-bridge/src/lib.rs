@@ -1194,7 +1194,7 @@ mod tests {
                 if pins.phase == IoCyclePhase::T2 && pins.wait_sample && !pins.iorq_n && !pins.rd_n
         ));
         let wait_t2 = bridge
-            .record_wait_sample(t2, 0, WaitSource::Fixture, false)
+            .record_wait_sample(t2, 0, WaitSource::Fixture, true)
             .unwrap();
         bridge
             .complete_grant(
