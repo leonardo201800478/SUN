@@ -105,7 +105,7 @@ class DispatchDiagnostic:
 
 @dataclass(frozen=True)
 class DispatchToken:
-    """Value capability bound to one profile revision, parent and dispatch generation."""
+    """Capability bound to profile, parent, local generation and restore epoch."""
     token_id: int
     cycle_generation: int
     parent_identity: str
@@ -119,7 +119,7 @@ class DispatchToken:
 
 @dataclass(frozen=True)
 class DispatchCycle:
-    """Immutable same-instant dispatch cut layered over a published DeadlineBook."""
+    """Immutable dispatch cut with local history generation and monotonic restore epoch."""
     book: DeadlineBook
     at_common: Fraction
     cycle_generation: int
