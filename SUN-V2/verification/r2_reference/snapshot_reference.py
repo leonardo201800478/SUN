@@ -221,7 +221,10 @@ def _validate_state(state: object) -> str | None:
         return "invalid interrupt state"
     if any(type(flag) is not bool for flag in (irq.int_level, irq.nmi_level, irq.nmi_edge_pending, irq.acknowledge_active)):
         return "invalid interrupt flags"
-    if irq.accepted not in (None, "INT", "NMI") or (irq.vector_sampled is not None and type(irq.vector_sampled) is not str):
+    if irq.accepted not in (None, "INT", "NMI") or (
+        irq.vector_sampled is not None
+        and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())
+    ):
         return "invalid interrupt sample"
     if not isinstance(irq.device_effect_presence, AckPresence) or not isinstance(irq.device_effect_commit, AckCommit):
         return "invalid acknowledge effect state"
