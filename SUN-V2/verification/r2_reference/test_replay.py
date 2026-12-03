@@ -259,14 +259,20 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
         self.assertEqual(result.state, forged)
 
+    def test_applied_input_ledger_must_be_accepted_log_prefix(self):
+        valid = replay(
+            initial(),
+            (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
+        ).state
         non_prefix = replace(
             valid,
             applied_ids=("b",),
             virtual_effects=(("b", "B"),),
         )
-        non_prefix_result = accept_batch(non_prefix, ())
-        self.assertEqual(non_prefix_result.code, ReplayCode.INVALID_INPUT)
-        self.assertEqual(non_prefix_result.state, non_prefix)
+        result = accept_batch(non_prefix, ())
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, non_prefix)
 
     def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
         valid = replay(
