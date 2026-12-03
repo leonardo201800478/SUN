@@ -1,0 +1,113 @@
+# SMS1 PSG — diagnostic ROM generator 001
+
+**Date:** 2026-12-03  
+**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN  
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
+**Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md  
+**Local output:** SUN-V2/tests/roms/ (Git-ignored)
+
+## 1. Deliverables
+
+- Generator: SUN-V2/tools/psg-reference/build_sms1_psg_diag.py
+- Unit tests: SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
+- Usage: SUN-V2/tools/psg-reference/README.md
+- Generator SHA-256: d91a47ae595ebcca63801e6e752c37e1666fd943b1638f57c7c8156d06444216
+- Test source SHA-256: 3cde400b291a7ed80e4ec79a2b1da798f3bc1e8fbb182bb5f8454a376979eee2
+
+The generator uses only Python's standard library and emits original SUN-authored Z80 code. It does not copy third-party diagnostic ROM data.
+
+## 2. ROM format and synchronization
+
+- 32 KiB, mapperless image.
+- SMS header signature TMR SEGA at $7FF0.
+- Header byte at $7FFF is **0x4C**: high nibble 4 selects SMS Export; low nibble C declares a 32 KiB checksum range. The checksum field at $7FFA covers bytes $0000-$7FEF (the first 32 KiB excluding the 16-byte header). This follows the SMS Power ROM Header reference: https://www.smspower.org/Development/ROMHeader.
+- Reset vector at $0000 jumps to bootstrap $0100.
+- Bootstrap disables interrupts, sets SP=$DFF0, then jumps to scenario entry $0200.
+- $0200 is the stable synchronization marker in instrumented traces. The manifest records every OUT (C),A instruction's ROM offset and start/end T-states relative to this entry.
+- These T-states describe Z80 instruction boundaries only. They do not claim the physical PSG latch edge or a particular internal commit subphase.
+- BIOS must be disabled/absent for the cold-start first-write scenario.
+
+## 3. Scenario isolation and coverage
+
+| Scenario | Parameter | Purpose |
+|---|---|---|
+| cold-start | none | First data byte before any latch byte; selected-register discriminator |
+| reset-first-data | exact reset API/path string | Same ROM bytes as cold-start, distinct manifest; records the external reset/software-init path actually invoked |
+| volume-data | none | Data-byte writes after selecting tone-0 attenuation |
+| address-matrix | none | $40-$7F aliases, B high-byte variants, $C0/$C1 negative controls |
+| tone-period | 0, 1, 2, 3, 0x3FF | Tone-0 boundary/ordinary period cases |
+| tone2-noise-period | 0, 1, 2 | Rewrites Tone-2 period while Tone-2-derived periodic noise is already active |
+| noise-control | E0, E1, E2, E4, E5, E6 | Fixed periodic/white noise settings |
+| tone2-steady | E3, E7 | Tone-2-derived periodic/white noise steady state |
+| tone2-rewrite | gap 18–4096 T-states | Tone-2 rewrite while Tone-2-derived noise is active |
+| noise-control-rewrite | gap 18–4096 T-states | Rewrite the noise control at a controlled offset |
+
+The reset-first-data scenario uses the same binary ROM bytes as cold-start. Its JSON manifest is distinct and requires a non-empty reset-procedure value supplied by the reference harness. No equivalence is assumed between ares power/reset or MAME device_start/device_reset.
+
+For the candidate Tone-2 period 64 model, the candidate interval 2 * N * 16 is 2048 T-states. Both Tone-2 and noise-control rewrite batch modes generate one cold-start ROM per gap from 18 through 2065 inclusive. This is a test-space definition for the candidate model, not a physical timing claim.
+
+## 4. Capture policy
+
+- Fixed-noise scenarios require the reference emulator to continue after CPU HALT until at least **65,536 LFSR shifts** are captured, or until a complete repeated state cycle is established.
+- Cycle detection must include noise LFSR, noise counter, flip/output state, control value and divider phase. Matching the LFSR value alone is insufficient.
+- Tone-2 steady/boundary scenarios request at least 4,096 PSG ticks after the final noise write.
+- Tone-2/noise-control rewrite scenarios request at least 1,024 PSG ticks after the target write.
+- HALT stops CPU instruction execution, not the machine scheduler or PSG. The emulator harness must continue virtual time according to the manifest capture policy.
+
+The delay loop inside a ROM is not evidence that the required trace duration was captured.
+
+## 5. Static validation
+
+Local validation on the generated source:
+
+- python -m unittest -v test_build_sms1_psg_diag.py: **16/16 PASS**.
+- Emitted Z80 opcode-subset execution versus manifest: cold-start, reset-first-data, volume-data, Tone-2 rewrite and Tone-2 boundary cases PASS.
+- Address-matrix bytecode execution: all **162 OUT writes** matched manifest port, data, ROM offset and T-state boundaries.
+- Full 2048-gap exact-padding range: PASS.
+- Tone-2 rewrite batch: 2,048 ROMs + 2,048 manifests generated and counted locally.
+- Noise-control rewrite batch: 2,048 ROMs + 2,048 manifests generated and counted locally.
+- ROM size, header signature, 0x4C size/region byte, checksum and SHA-256/manifest consistency: PASS.
+- Reset metadata, fixed-noise capture policy, Tone-2 boundary write order and scenario isolation: PASS.
+
+The opcode-subset interpreter is a builder bytecode smoke test, not a full Z80 emulator. These results validate ROM generation and metadata only. They do not validate ares, MAME or physical hardware.
+
+## 6. Sample generated images
+
+All samples below are 32 KiB. SHA-256 values are reproduced in the local JSON manifests.
+
+| Scenario | SHA-256 |
+|---|---|
+| cold-start | 947e2ee451d9fbd39695cee46c7fcda169c59f8cefcd40f58b8f6e76ab4a9071 |
+| volume-data | 18d2c3e7df80bce08f548e0bf7b245c0281531a622459b83095a9b9ef017dfeb |
+| address-matrix | f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99 |
+| tone-period 0 | b94ae83c1b62212f967966d85cb7a313086f0aae36a25a110b5282ac85a58b9c |
+| tone-period 1 | e2e44b43d96cfaf34b138828bad76dd8d0050fd7d5f93794f145b360941455c5 |
+| tone-period 2 | 011102f82b6c4d8dd4cbecb0cebb9d7c71fac9d1730600b07fdddfae833fb9b4 |
+| tone2-noise-period 0 | c59b485762d9e05f4a554265639cc3256d2428cb3ee4912bea340e25589ec833 |
+| tone2-noise-period 1 | 082c1cc44bdbc9743463b32789fe3d8e6b1a65eb4d4686ea0f40650fa41ebe64 |
+| tone2-noise-period 2 | 06f48de00a9cb7631078405aa4cf5525d182fe2ddafdd35417b48a57270bc564 |
+| noise-control E0 | f1a0929de2550bdfb29cfd296e0a36f6a94cc05bd85c1d2570fffd414417e037 |
+| noise-control E4 | c5a230029f28f8ff450d72ac9c3b0a327698cea2e039de78b79e1b9973b08e68 |
+| tone2-steady E3 | 21d77f8f19fa1add98a471c9a98923760719e4e8d0ea5a687dcd152ac694be0a |
+| tone2-steady E7 | f2246b106f75e68bda6ad3096c04e903cc6eb76fd8b82bc00361342002125696 |
+| tone2-rewrite gap 18 | edf68d7b8812c6df0a7d0df72107ade2616a1cccb24c2f933c6572655fff516a |
+| noise-control-rewrite gap 18 | ad5c61372c0a8e597b5fa1f943d4bc59d3c2a212af948e50d24602ec92c258cc |
+
+## 7. Remaining execution gates
+
+| Activity | Status |
+|---|---|
+| Generator implementation | PASS locally |
+| Static generator tests | PASS locally, 16/16 |
+| Both 2048-ROM rewrite batch modes | PASS locally; files counted then discarded from temporary smoke directory |
+| Sample ROM generation and SHA | PASS locally |
+| ares pinned source build | NOT RUN |
+| MAME pinned source build | NOT RUN |
+| Disposable instrumentation patches | NOT RUN |
+| Reset/software-init execution in reference emulators | NOT RUN |
+| Identical ROM/scenario execution | NOT RUN |
+| Fixed-noise 65,536-shift capture | NOT RUN |
+| PSG internal trace comparison | NOT RUN |
+| PCM corroboration | NOT RUN |
+
+**Production boundary:** no PSG semantics, SMS I/O decoder, CHRONOS, mixer, CPAL or YM2413 code is changed or authorized by this generator. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
