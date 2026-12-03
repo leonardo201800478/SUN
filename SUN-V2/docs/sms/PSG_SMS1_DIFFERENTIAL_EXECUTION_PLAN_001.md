@@ -116,13 +116,14 @@ An original SUN-authored SMS diagnostic ROM source and deterministic generator a
 - Keep software reset and cold power-on as separate scenarios.
 - Use Z80 instruction timings from the identified Zilog documentation to construct deterministic write spacing. Do not assume the physical PSG accepts a write at T3 or any other unproven subphase.
 
-The ROM must expose a stable synchronization marker and execute one scenario per cold-start run where phase isolation is required.
+The ROM must expose a stable synchronization marker and execute one scenario per cold-start run where phase isolation is required. Cold-start and reset/software-init first-data fixtures use identical ROM bytes but distinct manifest reset procedures; the harness must perform and record the exact emulator reset path before running the reset/software-init case. Do not assume MAME device_start() is rerun or that ares power() and reset() are equivalent.
 
 ## 5. First fixture batch
 
 | ID | Scenario | Primary question |
 |---|---|---|
-| RST-001 | Cold start, first data byte before any latch byte | Initial selected-register behavior |
+| RST-001 | Cold power-on, first data byte before any latch byte | Initial selected-register behavior |
+| RST-002 | Explicit emulator reset/software-init, then first data byte | Whether the selected-register state changes on the later reset path |
 | IO-001 | Writes to $40, $41, $5E, $5F, $7E and $7F | Address class and aliases |
 | IO-002 | OUT (C),A with B = $00, $40, $80 and $C0 | High-byte sensitivity |
 | IO-003 | Negative controls $C0 and $C1 | Confirm no PSG write on plain SMS1 profile |
