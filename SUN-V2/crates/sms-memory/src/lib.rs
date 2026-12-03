@@ -75,7 +75,7 @@ impl SegaMapper {
             SegaMapperRevision::Standard => 0,
             SegaMapperRevision::BankShift512K => {
                 [0x00, 0x18, 0x10, 0x08][usize::from(control & 0x03)]
-            },
+            }
         }
     }
 
@@ -128,9 +128,7 @@ impl SegaMapper {
             return None;
         };
 
-        let offset = bank
-            .checked_mul(ROM_BANK_BYTES)?
-            .checked_add(bank_offset)?;
+        let offset = bank.checked_mul(ROM_BANK_BYTES)?.checked_add(bank_offset)?;
         rom.get(offset).copied()
     }
 }
@@ -380,15 +378,14 @@ impl SmsMemory {
             && self.memory_control.cartridge_enabled()
             && self.cartridge.write_mapper_register(address, value);
 
-        let system_ram_written = if address >= SYSTEM_RAM_START
-            && self.memory_control.system_ram_enabled()
-        {
-            let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
-            self.system_ram[index] = value;
-            true
-        } else {
-            false
-        };
+        let system_ram_written =
+            if address >= SYSTEM_RAM_START && self.memory_control.system_ram_enabled() {
+                let index = usize::from(address) & (SYSTEM_RAM_BYTES - 1);
+                self.system_ram[index] = value;
+                true
+            } else {
+                false
+            };
 
         WriteOutcome {
             system_ram_written,
@@ -400,8 +397,8 @@ impl SmsMemory {
 #[cfg(test)]
 mod tests {
     use super::{
-        BusRead, Cartridge, CartridgeError, MapperKind, MemoryControl, SegaMapperRevision,
-        SmsMemory, SYSTEM_RAM_BYTES,
+        BusRead, Cartridge, CartridgeError, MapperKind, MemoryControl, SYSTEM_RAM_BYTES,
+        SegaMapperRevision, SmsMemory,
     };
 
     fn enabled_memory(cartridge: Cartridge) -> SmsMemory {
@@ -530,13 +527,9 @@ mod tests {
     #[test]
     fn sega_mapper_bank_shift_is_applied_when_bank_register_is_written() {
         let rom = vec![0x5A; 32 * 0x4000];
-        let cartridge = Cartridge::new_sega_with_revision(
-            rom,
-            [0, 1, 2],
-            0,
-            SegaMapperRevision::BankShift512K,
-        )
-        .unwrap();
+        let cartridge =
+            Cartridge::new_sega_with_revision(rom, [0, 1, 2], 0, SegaMapperRevision::BankShift512K)
+                .unwrap();
         let mut memory = enabled_memory(cartridge);
 
         memory.write(0xFFFC, 0b01);
