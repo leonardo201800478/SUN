@@ -304,6 +304,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_malformed_optional_error_metadata",
+            "source_relative": "snapshot_reference.py",
+            "old": "return value is None or (type(value) is str and bool(value.strip()))",
+            "new": "return True",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_optional_error_metadata_must_be_nonblank_text"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_invalid_transaction_next_marker",
             "source_relative": "snapshot_reference.py",
             "old": "if tx.next_marker is not None and (",
