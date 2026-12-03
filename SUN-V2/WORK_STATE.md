@@ -59,7 +59,7 @@
 
 **Limites de validação:** R3 e workflow validation foram SKIPPED nas execuções aplicáveis; não contam como PASS. Nenhum teste de ROM comercial/diagnóstica SMS, F2, compatibilidade de gameplay, frame pacing, input-to-photon ou áudio integrado foi executado. Road Rash RR-SMS-01/02/03 permanece BLOCKED / NOT RUN até a máquina SMS vertical.
 
-**PRs antigas encerradas como superseded:** #1402, #1403, #1404, #1405, #1408, #1441–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. O conteúdo necessário foi reaplicado em PRs limpas diretamente contra a main atual; o histórico permanece preservado.
+**PRs antigas encerradas como superseded:** #1402, #1403, #1404, #1405, #1408, #1441–#1444, #1447–#1450, #1452–#1459, #1462, #1464, #1470, #1472 e #1473. O conteúdo necessário foi reaplicado em PRs limpas diretamente contra a main atual; o histórico permanece preservado.
 
 **PRs ainda abertas e não aptas para merge:** #1410/#1411 (proposta/modelo P_d/H_d com lacunas e status documental corrigido nos corpos das PRs), #1420/#1421 (resolução/emenda R1 v0.3.19/R2-B com blockers), #1422–#1434 (cadeia dependente da emenda candidata), #1440/#1446 (modelo de dispatch-cycle ainda dependente do módulo candidato da #1421). Não integrar essa cadeia até decisão formal e refresh baseado na main.
 
