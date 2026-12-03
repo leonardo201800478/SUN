@@ -1262,7 +1262,21 @@ mod tests {
             t3.action(),
             Z80Action::IoRead(pins) if pins.phase == IoCyclePhase::T3 && pins.data_sample
         ));
-        let sample = bridge.sample_read(t3, 0x5A).unwrap();
+        let effects = Cell::new(0_u8);
+        let sample = bridge
+            .sample_read_with(t3, || {
+                effects.set(effects.get() + 1);
+                0x5A
+            })
+            .unwrap();
+        let retry = bridge
+            .sample_read_with(t3, || {
+                effects.set(effects.get() + 1);
+                0xEE
+            })
+            .unwrap();
+        assert_eq!(sample, retry);
+        assert_eq!(effects.get(), 1);
         bridge
             .complete_grant(
                 t3,
