@@ -188,7 +188,7 @@ This conflicts with the SMS Power reverse-engineering description currently reco
 
 ### 6.8 Digital output polarity and host audio
 
-MAME configures SEGAPSG with output negation enabled; ares exposes positive channel contributions. Their sample rates and host mixing/resampling paths also differ.
+MAME configures SEGAPSG with output negation enabled; ares exposes positive channel contributions and applies a 20 Hz high-pass filter to its PSG stream. Their sample rates and host mixing/resampling paths also differ.
 
 Do not compare raw PCM checksums or signed amplitudes as if they were direct digital logic states. Prefer instrumented channel/LFSR traces. If PCM is used, preserve raw captures and document polarity normalization, gain normalization, sample-rate conversion, channel layout and alignment method.
 
