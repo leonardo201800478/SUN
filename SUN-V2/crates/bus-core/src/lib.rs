@@ -844,6 +844,72 @@ impl PendingBusTransaction {
     /// Apply a device effect and record its commit in the same caller-owned
     /// atomic section. The closure must itself be atomic: on Err it must not
     /// leave a partial device mutation.
+    /// Capture a device value and its read-side effect exactly once.
+    ///
+    /// The closure is not invoked when this marker was already sampled; the
+    /// recorded value is returned instead. It is also not invoked when the
+    /// transaction, boundary, WAIT state, or automatic-TW prerequisites fail.
+    /// The closure must be infallible and must apply the device's sample effect
+    /// atomically with producing the value.
+    pub fn sample_with<F>(
+        &mut self,
+        key: TransactionKey,
+        marker_id: u8,
+        boundary: BusBoundary,
+        sample_device: F,
+    ) -> Result<BusSample, TransactionError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_key(key)?;
+        let (index, plan) = self
+            .descriptor
+            .sample_plan(marker_id)
+            .ok_or(TransactionError::UnknownSampleMarker)?;
+        if plan.boundary != boundary {
+            return Err(TransactionError::WrongBoundary);
+        }
+        if let Some(previous) = self.samples[index] {
+            if previous.boundary == boundary {
+                return Ok(BusSample {
+                    key,
+                    marker_id,
+                    boundary,
+                    value: previous.value,
+                });
+            }
+            return Err(TransactionError::ConflictingSample);
+        }
+        if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(TransactionError::Blocked);
+        }
+        if self.descriptor.operation == BusOperation::IoRead
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(TransactionError::Blocked);
+        }
+        if !matches!(
+            self.state,
+            TransactionState::InProgress | TransactionState::Ready
+        ) {
+            return Err(TransactionError::InvalidState);
+        }
+
+        let value = sample_device();
+        self.samples[index] = Some(SampleRecord {
+            marker_id,
+            boundary,
+            value,
+        });
+        self.refresh_state();
+        Ok(BusSample {
+            key,
+            marker_id,
+            boundary,
+            value,
+        })
+    }
+
     pub fn commit_with<E, F>(
         &mut self,
         key: TransactionKey,
