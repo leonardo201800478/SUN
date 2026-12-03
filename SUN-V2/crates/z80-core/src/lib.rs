@@ -1393,6 +1393,8 @@ mod tests {
             opcode_sample: None,
             memory_sample: None,
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         }
     }
 
@@ -1448,6 +1450,8 @@ mod tests {
             opcode_sample: None,
             memory_sample: Some(sample),
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         }
     }
 
@@ -1466,6 +1470,8 @@ mod tests {
             opcode_sample: Some(sample),
             memory_sample: None,
             memory_commit: None,
+            io_sample: None,
+            io_commit: None,
         }
     }
 
