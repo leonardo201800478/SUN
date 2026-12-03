@@ -260,6 +260,26 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_restore_resurrects_cancelled_terminal_deadline",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "active_tokens=tokens,",
+            "new": "event_states=tuple((identity, generation, DispatchEventStatus.PENDING if status is DispatchEventStatus.CANCELLED else status) for identity, generation, status in snapshot.cycle.event_states), active_tokens=tokens,",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_preserves_cancelled_and_failed_terminal_deadlines"
+            ),
+        },
+        {
+            "name": "B_restore_resurrects_failed_terminal_deadline",
+            "source_relative": "dispatch_cycle_reference.py",
+            "old": "active_tokens=tokens,",
+            "new": "event_states=tuple((identity, generation, DispatchEventStatus.PENDING if status is DispatchEventStatus.FAILED else status) for identity, generation, status in snapshot.cycle.event_states), active_tokens=tokens,",
+            "target_test": (
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
+                "test_restore_preserves_cancelled_and_failed_terminal_deadlines"
+            ),
+        },
+        {
             "name": "B_restore_does_not_advance_token_generation",
             "source_relative": "dispatch_cycle_reference.py",
             "old": "generation = snapshot.cycle.cycle_generation + 1",
