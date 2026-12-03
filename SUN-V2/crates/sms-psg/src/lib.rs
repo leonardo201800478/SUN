@@ -802,8 +802,7 @@ mod tests {
         let mut initial = state();
         initial.noise_control = 0x03;
         initial.tone_periods[2] = 1;
-        initial.tone2_noise_clock_policy =
-            Tone2NoiseClockPolicy::IndependentCounterObservation;
+        initial.tone2_noise_clock_policy = Tone2NoiseClockPolicy::IndependentCounterObservation;
         let mut psg = SmsPsg::new(initial).unwrap();
         let before = psg.snapshot();
 
