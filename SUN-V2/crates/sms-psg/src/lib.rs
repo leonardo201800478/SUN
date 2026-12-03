@@ -770,6 +770,51 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_round_trip_preserves_the_complete_future_trace() {
+        let mut psg = SmsPsg::new(state()).unwrap();
+        psg.advance_input_clocks(1_234).unwrap();
+        psg.write_data(0x85).unwrap();
+
+        let snapshot = psg.snapshot();
+        let mut restored = SmsPsg::new(snapshot).unwrap();
+
+        psg.advance_input_clocks(98_765).unwrap();
+        restored.advance_input_clocks(98_765).unwrap();
+        assert_eq!(psg.snapshot(), restored.snapshot());
+    }
+
+    #[test]
+    fn input_clock_arithmetic_overflow_is_atomic() {
+        let mut initial = state();
+        initial.input_divider_phase = 1;
+        let mut psg = SmsPsg::new(initial).unwrap();
+        let before = psg.snapshot();
+
+        assert_eq!(
+            psg.advance_input_clocks(u128::MAX),
+            Err(PsgError::ArithmeticOverflow)
+        );
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
+    fn tone_two_noise_rejects_period_zero_or_one_without_mutation() {
+        let mut initial = state();
+        initial.noise_control = 0x03;
+        initial.tone_periods[2] = 1;
+        initial.tone2_noise_clock_policy =
+            Tone2NoiseClockPolicy::IndependentCounterObservation;
+        let mut psg = SmsPsg::new(initial).unwrap();
+        let before = psg.snapshot();
+
+        assert_eq!(
+            psg.advance_input_clocks(16),
+            Err(PsgError::Tone2PeriodTooSmall(1))
+        );
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
     fn noise_rate_one_and_two_have_the_expected_steady_state_periods() {
         for (control, first_shift, next_shift) in [(1, 512, 1024), (2, 1024, 2048)] {
             let mut initial = state();
