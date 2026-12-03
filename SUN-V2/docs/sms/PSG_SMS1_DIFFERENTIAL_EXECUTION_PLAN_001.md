@@ -129,7 +129,7 @@ The original SUN generator is in SUN-V2/tools/psg-reference/build_sms1_psg_diag.
 - Tone-2 periods 0/1/2 are rewritten after Tone-2-derived periodic noise has been enabled.
 - Fixed-noise manifests require capture to continue after CPU HALT until at least 65,536 LFSR shifts or a complete repeated state cycle. Cycle detection includes LFSR, noise counter, flip/output, control and divider phase. CPU HALT is not the end of PSG capture.
 - Both Tone-2 rewrite and noise-control rewrite batch modes generate 2,048 independent cold-start ROMs for gaps 18..2065 T-states.
-- Local static validation: 16/16 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes to the manifest; both 2,048-ROM batches were generated and counted. This is generator evidence only, not ares/MAME runtime evidence.
+- Local static validation: 17/17 Python tests PASS; address-matrix bytecode smoke interpreter matched all 162 OUT writes to the manifest; both 2,048-ROM batches were generated and counted. This is generator evidence only, not ares/MAME runtime evidence.
 - MAME machine shortname is sms1; sms1_ntsc is its machine configuration.
 
 
