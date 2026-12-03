@@ -1,7 +1,7 @@
 # SMS1 PSG — differential execution plan 001
 
 **Date:** 2026-12-03
-**Status:** EXECUTION PLAN — NOT RUN
+**Status:** EXECUTION PLAN — ROM GENERATOR STATIC VALIDATION PASS; REFERENCE EXECUTION NOT RUN
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -118,6 +118,18 @@ Create an original SUN-authored SMS diagnostic ROM source and deterministic gene
 
 The ROM must expose a stable synchronization marker and execute one scenario per cold-start run where phase isolation is required.
 
+### 4.1 Scenario-isolated generator implementation
+
+The original SUN generator is implemented in SUN-V2/tools/psg-reference/build_sms1_psg_diag.py (follow-up PR #1538).
+
+- One ROM is generated per scenario; phase-sensitive Tone-2/noise rewrites run from separate cold starts.
+- $0200 is the stable Z80 PC synchronization marker. Each JSON manifest records the full 16-bit OUT (C),A port, data, ROM offset and instruction-boundary T-states.
+- Scenarios cover cold-start first data byte, attenuation data bytes, $40-$7F aliases and B high-byte variants, $C0/$C1 negative controls, tone periods 0/1/2/3/$3FF, fixed noise, Tone-2 steady state and controlled rewrites.
+- Tone-2 period 64 candidate sweep generates one cold-start ROM for each of 2048 consecutive gaps (18..2065 T-states); this is a candidate test-space definition, not a physical timing claim.
+- Static tests: 12/12 PASS locally. The emitted address-matrix bytecode was executed by a small test-only opcode-subset interpreter and all 162 OUT writes matched the manifest exactly. This is not ares/MAME runtime evidence.
+- Generated .sms files and per-run .json manifests remain local-only under SUN-V2/tests/roms/ and are ignored by Git.
+
+
 ## 5. First fixture batch
 
 | ID | Scenario | Primary question |
@@ -174,8 +186,8 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | ares source build | NOT RUN |
 | MAME source build | NOT RUN |
 | Disposable instrumentation patches | NOT RUN |
-| Diagnostic ROM source/generator | NOT RUN |
-| Generated ROM SHA-256 | NOT RUN |
+| Diagnostic ROM source/generator | PASS — scenario-isolated builder and 12/12 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
+| Sample generated ROM SHA-256 | PASS locally; manifests preserved outside Git |
 | Identical runtime differential | NOT RUN |
 | Internal trace comparison | NOT RUN |
 | PCM corroboration | NOT RUN |
