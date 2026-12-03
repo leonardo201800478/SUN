@@ -523,6 +523,46 @@ impl Z80ChronosBridge {
 
     /// Commit a memory write at WR deassertion. The closure must be atomic on
     /// error; a failed commit poisons this bridge rather than replaying time.
+    /// Capture a read value and any device-side read effect exactly once.
+    /// The device closure is invoked only if this transaction marker has not
+    /// already been sampled. It must be infallible and atomic with its value.
+    pub fn sample_read_with<F>(
+        &mut self,
+        grant: TStateGrant,
+        sample_device: F,
+    ) -> Result<BusSample, BridgeError>
+    where
+        F: FnOnce() -> u64,
+    {
+        self.validate_grant(grant)?;
+        let key = grant.key.ok_or(BridgeError::StaleGrant)?;
+        let boundary = match grant.action {
+            Z80Action::M1(pins) if pins.phase == M1Phase::T3 && pins.opcode_sample => {
+                BusBoundary::M1OpcodeT3
+            }
+            Z80Action::MemoryRead(pins)
+                if pins.phase == MemoryReadPhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::MemoryReadT3
+            }
+            Z80Action::IoRead(pins)
+                if pins.phase == IoCyclePhase::T3 && pins.data_sample =>
+            {
+                BusBoundary::IoReadT3Inference
+            }
+            _ => {
+                self.faulted = true;
+                return Err(BridgeError::StaleGrant);
+            }
+        };
+        self.adapter
+            .sample_read_with(key, 0, boundary, sample_device)
+            .map_err(|error| {
+                self.faulted = true;
+                BridgeError::Adapter(error)
+            })
+    }
+
     pub fn commit_write<E, F>(
         &mut self,
         grant: TStateGrant,
