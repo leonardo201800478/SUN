@@ -1,0 +1,15 @@
+[package]
+name = "sun-sms-memory"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+sun-bus-core = { path = "../bus-core" }
+sun-chronos-time = { path = "../chronos-time" }
+sun-z80-bus-adapter = { path = "../z80-bus-adapter" }
+sun-z80-chronos-bridge = { path = "../z80-chronos-bridge" }
+sun-z80-core = { path = "../z80-core" }
