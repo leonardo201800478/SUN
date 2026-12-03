@@ -164,7 +164,7 @@ impl Cartridge {
     }
 
     pub const fn mapper_kind(&self) -> MapperKind {
-        match self.mapper {
+        match &self.mapper {
             CartridgeMapper::Linear => MapperKind::Linear,
             CartridgeMapper::Sega(_) => MapperKind::Sega,
         }
