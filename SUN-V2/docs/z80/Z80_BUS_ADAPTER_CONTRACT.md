@@ -183,3 +183,13 @@ A implementação ainda não é o barramento SMS completo. Permanecem fora do es
 ## 12. CI pós-merge
 
 A CI pós-merge #46561137759 no merge SHA `df79727ae3b55ad375567b198df72c950d3e15e1` terminou SUCCESS. Rust workspace regression, Rust quality/unit regression, workflow validation, R2 independente Linux, R2 Python Windows, change impact e higiene documental PASS. VDP/PSG/YM2413/R3/frame pacing/desktop/input e Z80 focused legado SKIPPED; nenhum desses resultados é declarado PASS.
+
+
+
+## Addendum Z80-IO-001 — I/O transaction descriptors
+
+The adapter now admits `IoRead` and `IoWrite` actions. IoRead has a single first-slice sample boundary `IoReadT3Inference`; IoWrite requires a non-UNKNOWN `DeviceSpecific` commit plan. The adapter keeps the peripheral effect in the exactly-once ledger and preserves the descriptor/WAIT state in snapshots.
+
+Every I/O M-cycle records one mandatory automatic TW separately from external WAIT. The T2 sample and automatic-TW sample are distinct; the automatic TW satisfies a T2 wait request if WAIT is released by the automatic-TW sample. WAIT still asserted at that sample requests an external TW, repeated until release. Sample/commit is rejected until the mandatory TW and its WAIT sample are recorded.
+
+The bridge, not this adapter, blocks an OUT T1 before virtual-time advancement when no supported device commit plan is supplied. This does not provide SMS I/O decode or establish a VDP write edge. See [Z80_IO_001.md](Z80_IO_001.md). R1/R2/R5 are unchanged.
