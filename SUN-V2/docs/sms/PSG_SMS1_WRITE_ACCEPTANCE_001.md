@@ -41,7 +41,7 @@ SMS Power's Bus Signals page defines active-low notation (`#` means active-low),
 
 `#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`
 
-Under the page's stated conventions, the output is asserted low when:
+Under the page's stated conventions, and assuming `A7/A6/A0` are the raw Z80 address bits, the output is asserted low when:
 
 - `#IOREQ = 0` (I/O request active);
 - `A7 = 1`;
@@ -49,9 +49,11 @@ Under the page's stated conventions, the output is asserted low when:
 - `A0 = 0`;
 - `#WR = 0` (write active).
 
-That address condition corresponds to the even `$7E` class, not the documented odd `$7F` port. It also appears narrower than the `$40-$7F` write range described by the SN76489 software page.
+The address class is therefore `A7:A6:A0 = 1:0:0`, i.e. `$BE` (VDP data-port class), **not** `$7E`. This is an even stronger conflict with the documented PSG port `$7F` and the reported `$40-$7F` PSG write aliases. The source does not clarify whether its A7/A6/A0 variables are inverted signals despite the stated logical-NOT convention, or whether the equation contains a transcription/polarity error.
 
-This is a source discrepancy. It may reflect a documentation error, an incomplete signal description, or an unrecorded hardware distinction. The equation is not silently corrected here, and it is not used as a production decoder.
+**Correction note:** an earlier draft of this evidence record described the equation as selecting `$7E` by considering only A0. That interpretation omitted the A7/A6 terms and was incorrect. This corrected revision supersedes it.
+
+This remains a source discrepancy. The equation is not silently corrected, and it is not used as a production decoder.
 
 Source: https://www.smspower.org/Development/BusSignals
 
