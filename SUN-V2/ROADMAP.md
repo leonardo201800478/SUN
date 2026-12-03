@@ -494,3 +494,12 @@ A pesquisa atualiza [AUDIO_CLOCK_RESEARCH.md](docs/temporal-core/AUDIO_CLOCK_RES
 O tópico SMS Power [SN76489 timing](https://www.smspower.org/forums/13337-SN76489Timing) contém resposta de Maxim (qualificada “from memory”) de que o contador de tom continua até zero e então recarrega do último valor escrito. Isso torna `PreserveCurrentCounter` a escolha de modelo mais bem sustentada para SMS1, sem promovê-la a medição física.
 
 Foi adicionado teste para o countdown preservado após escrita; o crate possui 19 testes. O write-acceptance edge do port $7F, reset/phase do noise divider e Tone-2 noise continuam abertos. Sem integração CHRONOS/I/O nesta etapa.
+
+
+## SMS-PSG-006 — write-select e latch edge do PSG
+
+A nova evidência está em [PSG_SMS1_WRITE_ACCEPTANCE_001.md](docs/sms/PSG_SMS1_WRITE_ACCEPTANCE_001.md). SMS Power [Bus Signals](https://www.smspower.org/Development/BusSignals) publica uma equação ativa-baixa de PSG write baseada em /IORQ, /WR e A7/A6/A0; pela convenção declarada, o termo A0 seleciona a classe par $7E. Isso conflita com o port $7F dos manuais e com a documentação SN76489 que reporta aliases em $40-$7F.
+
+A documentação TI SN76489AN de chip discreto (CE/WE/READY, ~32 clocks) não é transferida para o PSG integrado Sega. A nota “immediate latch/no wait” do manual Game Gear é apenas comparação de outro perfil. O edge interno de aceitação, pulse width, setup/hold e espelhamento efetivo do SMS1 permanecem UNKNOWN.
+
+Sem alteração runtime ou decoder. Port $7F permanece desconectado até a discrepância ser resolvida com evidência de board/trace.
