@@ -117,7 +117,7 @@ The following locations were inspected at the exact revisions recorded in refere
 - MAME digital state: src/devices/sound/sn76496.cpp. Instrument write() and the internal divider/counter/LFSR update in sound_stream_update().
 - Optional MAME full-port trace: src/devices/cpu/z80/z80.lst at the OUT (C),A expansion point, before the SMS 8-bit address map. Use this only if the low-byte route trace does not preserve the high-byte discriminator.
 
-The reference build script and manual/main-pin-change workflow are described in PSG_REFERENCE_BUILD_001.md. The initial build workflow is manual and does not execute ROMs or instrument PSG state.
+The reference build script and workflow are described in PSG_REFERENCE_BUILD_001.md. Manual dispatch is the confirmed first-run path; the configured main push trigger remains unconfirmed. The initial build workflow is manual and does not execute ROMs or instrument PSG state.
 
 ## 4. Diagnostic ROM strategy
 
@@ -156,7 +156,7 @@ The original SUN generator is in SUN-V2/tools/psg-reference/build_sms1_psg_diag.
 - Workflow: .github/workflows/psg-reference-build.yml (manual dispatch and main-only pin/build changes).
 - ares v148 is built with ARES_CORES=ms using CMake/Ninja.
 - MAME is built from the pinned commit using the driver-scoped SOURCES=src/mame/sega/sms.cpp mechanism and subtarget smspsg.
-- The workflow verifies source commits, records toolchain versions and binary SHA-256 values, and uploads the build artifacts. It runs manually or after a main-branch change to the workflow, pin manifest or build script. It performs only executable/system-registration smoke checks.
+- The workflow verifies source commits, records toolchain versions and binary SHA-256 values, and uploads the build artifacts. Manual dispatch is available; a main-branch push trigger is configured but has not yet been observed to execute. It performs only executable/system-registration smoke checks.
 - The MAME 0.289 control revision is pinned as optional and is not built by this initial workflow.
 
 Build infrastructure is prepared; both emulator builds remain NOT RUN until the manual workflow completes. A successful compile is not PSG compatibility evidence.
