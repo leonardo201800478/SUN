@@ -304,6 +304,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_replay_accepts_log_outside_profile_participant_contract",
+            "source_relative": "replay_reference.py",
+            "old": "if (\n            contract is None\n            or event.owner not in contract.participants\n            or set(event.participants) != set(contract.participants)\n        ):",
+            "new": "if False and (\n            contract is None\n            or event.owner not in contract.participants\n            or set(event.participants) != set(contract.participants)\n        ):",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_accepted_log_must_match_profile_participant_contract"
+            ),
+        },
+        {
             "name": "B_replay_accepts_applied_ids_out_of_accepted_order",
             "source_relative": "replay_reference.py",
             "old": "if state.applied_ids != expected_applied_ids:",
