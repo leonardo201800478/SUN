@@ -2,8 +2,9 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/work-state-pr-consolidation-closeout-20261203`
-**Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).\n**HEAD atual da main na continuidade de 2026-12-03:** `674d92535d33d23126433311400d5c53a63a8866` (após a consolidação documental da PR #1495).
+**Branch desta atualização:** `feat/sun-v2-sms-mem-001`
+**Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
+**HEAD atual da main na continuidade de 2026-12-03:** `674d92535d33d23126433311400d5c53a63a8866` (após a consolidação documental da PR #1495).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
