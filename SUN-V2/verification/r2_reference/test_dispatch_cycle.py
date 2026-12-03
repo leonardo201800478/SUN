@@ -311,7 +311,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
 
         captured = snapshot_dispatch_cycle(emitted.cycle)
         self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=emitted.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.cycle_generation, 1)
 
@@ -431,7 +431,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         captured = snapshot_dispatch_cycle(begun.cycle)
         self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
 
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         new_token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
@@ -462,7 +462,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             claimed.cycle, identity="root", generation=1
         )
         first_snapshot = snapshot_dispatch_cycle(begun.cycle)
-        first_restore = restore_dispatch_cycle(first_snapshot.snapshot)
+        first_restore = restore_dispatch_cycle(first_snapshot.snapshot, active_cycle=begun.cycle)
         self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
         first_token = active_dispatch_token(
             first_restore.cycle, identity="root", generation=1
@@ -471,7 +471,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
 
         second_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
         self.assertEqual(second_snapshot.code, DeadlineCode.ACCEPTED)
-        second_restore = restore_dispatch_cycle(second_snapshot.snapshot)
+        second_restore = restore_dispatch_cycle(second_snapshot.snapshot, active_cycle=first_restore.cycle)
         self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
         second_token = active_dispatch_token(
             second_restore.cycle, identity="root", generation=1
@@ -494,7 +494,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         old_snapshot = snapshot_dispatch_cycle(begun.cycle)
         self.assertEqual(old_snapshot.code, DeadlineCode.ACCEPTED)
 
-        first_restore = restore_dispatch_cycle(old_snapshot.snapshot)
+        first_restore = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=begun.cycle)
         self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
         first_token = active_dispatch_token(
             first_restore.cycle, identity="root", generation=1
@@ -502,13 +502,13 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIsNotNone(first_token)
 
         newer_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
-        second_restore = restore_dispatch_cycle(newer_snapshot.snapshot)
+        second_restore = restore_dispatch_cycle(newer_snapshot.snapshot, active_cycle=first_restore.cycle)
         self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
         self.assertEqual(second_restore.cycle.cycle_generation, 2)
 
         # Rolling back again from the older immutable snapshot must create a
         # fresh cut generation; it must not resurrect the first restore token.
-        replayed_old = restore_dispatch_cycle(old_snapshot.snapshot)
+        replayed_old = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=second_restore.cycle)
         self.assertEqual(replayed_old.code, DeadlineCode.ACCEPTED)
         stale = emit_child(
             replayed_old.cycle, first_token, state, owner="cpu",
@@ -533,7 +533,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(first_finish.code, DeadlineCode.ACCEPTED)
 
         captured = snapshot_dispatch_cycle(first_finish.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=first_finish.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.next_token_id, 2)
 
@@ -766,7 +766,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             claimed.cycle, identity="root-a", generation=1
         )
         captured = snapshot_dispatch_cycle(begun.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
         renew = restored.cycle.dispatch_log[-1]
         marker_and_prefix = restored.cycle.dispatch_log[:-1]
         forged = replace(
@@ -802,7 +802,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             claimed.cycle, identity="root", generation=1
         )
         captured = snapshot_dispatch_cycle(begun.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
         token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
         )
@@ -824,7 +824,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         finished = finish_dispatch(begun.cycle, begun.token)
         captured = snapshot_dispatch_cycle(finished.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=finished.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.cycle_generation, 1)
         self.assertEqual(restored.cycle.dispatch_log[-1][0], "restore")
@@ -846,7 +846,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             second_claim.cycle, identity="root-b", generation=1
         )
         captured = snapshot_dispatch_cycle(second_begin.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=second_begin.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(
             {token.cycle_generation for token in restored.cycle.active_tokens},
@@ -870,7 +870,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             generation=1, effect_id="effect:child:1",
         )
         captured = snapshot_dispatch_cycle(child.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=child.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         self.assertEqual(restored.cycle.parent_links, (("child", 1, "root", 1),))
         token = active_dispatch_token(restored.cycle, identity="root", generation=1)
@@ -1448,7 +1448,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             claimed.cycle, identity="root", generation=1
         )
         captured = snapshot_dispatch_cycle(begun.cycle)
-        restored = restore_dispatch_cycle(captured.snapshot)
+        restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
         token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
