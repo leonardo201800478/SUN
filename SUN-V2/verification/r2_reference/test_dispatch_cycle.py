@@ -10,6 +10,7 @@ from chronos_reference import (
 from deadline_reference import Deadline, DeadlineBook, DeadlineCode, DeadlineStatus, publish_deadline
 from dispatch_cycle_reference import (
     DispatchEventStatus,
+    DispatchSnapshot,
     DispatchToken,
     active_dispatch_token,
     begin_dispatch,
@@ -1331,6 +1332,52 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertIn("claim receipt bypasses causal/profile ordering", result.detail)
         self.assertEqual(result.cycle, forged)
         self.assertIsNone(result.cycle.book.watermark_common)
+
+    def test_snapshot_rejects_closed_watermark_with_unresolved_claim(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1,
+        )
+        self.assertEqual(claimed.code, DeadlineCode.ACCEPTED)
+        forged_book = replace(
+            claimed.cycle.book,
+            deadlines=tuple(
+                replace(item, status=DeadlineStatus.COMPLETED)
+                for item in claimed.cycle.book.deadlines
+            ),
+            watermark_common=Fraction(10),
+        )
+        forged_cycle = replace(claimed.cycle, book=forged_book)
+        result = snapshot_dispatch_cycle(forged_cycle)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, forged_cycle)
+        self.assertIsNone(result.snapshot)
+
+    def test_restore_rejects_forged_closed_cycle_without_replacing_active_cycle(self):
+        cycle, state = published_roots()
+        claimed = claim_dispatch_event(
+            cycle, state, identity="root", generation=1,
+        )
+        forged_book = replace(
+            claimed.cycle.book,
+            deadlines=tuple(
+                replace(item, status=DeadlineStatus.COMPLETED)
+                for item in claimed.cycle.book.deadlines
+            ),
+            watermark_common=Fraction(10),
+        )
+        forged_cycle = replace(claimed.cycle, book=forged_book)
+        result = restore_dispatch_cycle(
+            DispatchSnapshot(forged_cycle), active_cycle=claimed.cycle,
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, claimed.cycle)
+
+    def test_restore_wrong_snapshot_type_preserves_active_cycle(self):
+        cycle, _state = published_roots()
+        result = restore_dispatch_cycle(object(), active_cycle=cycle)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.cycle, cycle)
 
     def test_forged_completed_lifecycle_without_transition_receipts_is_rejected(self):
         cycle, state = published_roots()
