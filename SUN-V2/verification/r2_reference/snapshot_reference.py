@@ -210,6 +210,8 @@ def _validate_state(state: object) -> str | None:
             return "created transaction contains already-applied markers"
         if tx.state is TransactionState.WAITING and (tx.wait_source is None or not tx.wait_source.strip()):
             return "waiting transaction lacks wait source"
+        if tx.state is TransactionState.READY and tx.next_marker is None:
+            return "ready transaction lacks reached marker"
         if tx.state is TransactionState.COMPLETED and tx.pending_effects:
             return "completed transaction has pending effects"
         if tx.state is TransactionState.FAILED and (type(tx.error) is not str or not tx.error.strip()):
