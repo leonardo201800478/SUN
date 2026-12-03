@@ -114,6 +114,7 @@ class DispatchToken:
     parent_microstep: int
     profile: str
     profile_revision: str
+    restore_epoch: int = 0
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ class DispatchCycle:
     dispatch_log: tuple[DispatchLogEntry, ...] = ()
     initial_book: DeadlineBook | None = None
     authorization_state: ReferenceState | None = None
+    restore_epoch: int = 0
 
 
 @dataclass(frozen=True)
@@ -318,6 +320,8 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
         or isinstance(cycle.cycle_generation, bool) or cycle.cycle_generation < 0
         or not isinstance(cycle.next_token_id, int)
         or isinstance(cycle.next_token_id, bool) or cycle.next_token_id < 1
+        or not isinstance(cycle.restore_epoch, int)
+        or isinstance(cycle.restore_epoch, bool) or cycle.restore_epoch < cycle.cycle_generation
         or not isinstance(cycle.root_events, tuple)
         or not isinstance(cycle.event_states, tuple)
         or not isinstance(cycle.parent_links, tuple)
@@ -689,6 +693,9 @@ def _validate_cycle(cycle: object, state: ReferenceState | None = None) -> str |
             or isinstance(token.cycle_generation, bool)
             or token.cycle_generation < 0
             or token.cycle_generation != cycle.cycle_generation
+            or not isinstance(token.restore_epoch, int)
+            or isinstance(token.restore_epoch, bool)
+            or token.restore_epoch != cycle.restore_epoch
             or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
             or not isinstance(token.parent_generation, int)
             or isinstance(token.parent_generation, bool) or token.parent_generation < 0
@@ -1072,6 +1079,7 @@ def begin_dispatch(cycle: DispatchCycle, *, identity: str, generation: int) -> D
         cycle.next_token_id, cycle.cycle_generation, identity, generation,
         cycle.at_common, parent.microstep,
         authorization.profile, authorization.profile_revision,
+        cycle.restore_epoch,
     )
     updated = _set_event_state(cycle, key, DispatchEventStatus.DISPATCHING)
     updated = replace(
@@ -1106,6 +1114,8 @@ def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
         or token.token_id <= 0
         or not isinstance(token.cycle_generation, int)
         or isinstance(token.cycle_generation, bool) or token.cycle_generation < 0
+        or not isinstance(token.restore_epoch, int)
+        or isinstance(token.restore_epoch, bool) or token.restore_epoch < 0
         or not isinstance(token.parent_identity, str) or not token.parent_identity.strip()
         or not isinstance(token.parent_generation, int)
         or isinstance(token.parent_generation, bool) or token.parent_generation < 0
@@ -1119,6 +1129,7 @@ def _is_active_token(cycle: DispatchCycle, token: object) -> bool:
     return any(
         active.token_id == token.token_id
         and active.cycle_generation == token.cycle_generation
+        and active.restore_epoch == token.restore_epoch
         and active.parent_identity == token.parent_identity
         and active.parent_generation == token.parent_generation
         and active.at_common == token.at_common
@@ -1331,18 +1342,38 @@ def snapshot_dispatch_cycle(cycle: DispatchCycle) -> DispatchEvaluation:
 
 
 @_diagnosed
-def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
-    """Restore a snapshot and advance generation so pre-restore tokens become stale."""
+def restore_dispatch_cycle(
+    snapshot: DispatchSnapshot, *, active_cycle: DispatchCycle
+) -> DispatchEvaluation:
+    """Restore an older cut while fencing tokens against the active cycle epoch."""
     if not isinstance(snapshot, DispatchSnapshot):
         empty = DispatchCycle(DeadlineBook(), Fraction(0), 0, 1, (), ())
         return DispatchEvaluation(empty, DeadlineCode.INVALID_INPUT, "dispatch snapshot has an invalid type")
+    if not isinstance(active_cycle, DispatchCycle):
+        return DispatchEvaluation(active_cycle, DeadlineCode.INVALID_INPUT, "active dispatch cycle has an invalid type")
     invalid = _validate_cycle(snapshot.cycle)
     if invalid is not None:
         code, detail = _validation_failure(invalid)
         return DispatchEvaluation(snapshot.cycle, code, detail)
+    active_invalid = _validate_cycle(active_cycle)
+    if active_invalid is not None:
+        code, detail = _validation_failure(active_invalid)
+        return DispatchEvaluation(active_cycle, code, "active dispatch cycle is invalid: " + detail)
+    if (
+        active_cycle.at_common != snapshot.cycle.at_common
+        or active_cycle.initial_book != snapshot.cycle.initial_book
+        or active_cycle.authorization_state != snapshot.cycle.authorization_state
+    ):
+        return DispatchEvaluation(
+            active_cycle, DeadlineCode.INCOMPATIBLE,
+            "snapshot belongs to a different dispatch cycle or authorization context",
+        )
     generation = snapshot.cycle.cycle_generation + 1
-    tokens = tuple(replace(item, cycle_generation=generation)
-                   for item in snapshot.cycle.active_tokens)
+    restore_epoch = active_cycle.restore_epoch + 1
+    tokens = tuple(
+        replace(item, cycle_generation=generation, restore_epoch=restore_epoch)
+        for item in snapshot.cycle.active_tokens
+    )
     renewals = tuple(
         (
             "renew", token.parent_identity, token.parent_generation, "", -1,
@@ -1354,8 +1385,9 @@ def restore_dispatch_cycle(snapshot: DispatchSnapshot) -> DispatchEvaluation:
         "restore", "", 0, "", -1, 0, generation, "", "", "", None,
     )
     restored = replace(
-        snapshot.cycle, cycle_generation=generation, active_tokens=tokens,
+        snapshot.cycle, cycle_generation=generation, restore_epoch=restore_epoch,
+        active_tokens=tokens,
         dispatch_log=snapshot.cycle.dispatch_log + (restore_receipt,) + renewals,
     )
     return DispatchEvaluation(restored, DeadlineCode.ACCEPTED,
-                              "snapshot restored; prior-generation tokens invalidated")
+                              "snapshot restored; prior restore-epoch tokens invalidated")
