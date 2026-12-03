@@ -2,19 +2,20 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-03
-**Branch desta atualização:** `docs/vdp-sms1-ci-closeout`
+**Branch desta atualização:** `test/sun-v2-sms-io-decode-evidence`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
 **HEAD da main após PR #1502:** `826610e144c2cbc367305c5d80a7b26e02993d5f` (VDP device-state core integrado).
+**HEAD da main após PR #1505:** `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf` (Z80-IO-001 merge record e limites publicados).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
 
 ## 1. Estado executivo
 
-**Fase ativa:** integração SMS incremental — Z80-IO-001 merged na main (PR #1504); próxima unidade: pesquisa do contrato de I/O SMS e fronteiras de periféricos.
-**Subetapa atual:** Z80-IO-001 concluído e publicado no merge SHA `2b7c348975796e1054ee56ba64f7befe57550a39`. Próximo trabalho: investigar o mapa/decoding I/O do SMS e evidenciar as fronteiras de commit de cada periférico; escrita VDP permanece bloqueada pelo commit edge físico UNKNOWN.
+**Fase ativa:** SMS-IO-001 — caracterização do mapa I/O, espelhamento, semântica por direção e fronteiras de periféricos; sem decoder de produção até fechar evidências aplicáveis.
+**Subetapa atual:** Z80-IO-001 concluído (PR #1504). SMS-IO-001 documenta o mapa candidato e as divergências das fontes; o VDP permanece sem integração de I/O e sem commit plan. A máscara `known_mask=0xE0` é semântica, não elétrica. Escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -36,7 +37,7 @@
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. sun-sms-vdp agora possui core de estado isolado; ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, renderer VDP, PSG ou máquina SMS completa |
 | Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
-| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core PASS)` | sun-sms-vdp device-state core integrado; sem I/O Z80, renderer ou timing sub-line. PSG permanece NOT STARTED |
+| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core PASS)` | sun-sms-vdp device-state core integrado; sem I/O Z80, renderer ou timing sub-line. A known-mask de status não é drive-mask elétrica. PSG permanece NOT STARTED |
 | ZEXDOC / ZEXALL | `NOT RUN` | Não iniciar campanha completa antes dos pré-requisitos semânticos |
 | ROMs diagnósticas SMS | `NOT RUN` | ROMs locais; não versionar binários |
 
@@ -665,3 +666,15 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Validation:** CI run [#47154789440](https://github.com/leonardo201800478/SUN/actions/runs/47154789440) on candidate HEAD `abf6a3a608d9a41b13dec0fef648d65e58f03eb0`: Windows x64 `cargo fmt` PASS, workspace Clippy PASS, workspace tests PASS, release build PASS; V1 isolation PASS; PowerShell tooling PASS; documentation patch hygiene PASS; quality/unit regression PASS. R2/R3 prototype jobs were SKIPPED (not part of this change). Local execution NOT RUN. ROM/hardware validation NOT RUN.
 - **Merge:** `2b7c348975796e1054ee56ba64f7befe57550a39` (squash merge of PR #1504).
 - **Next action:** research SMS I/O decode and peripheral-owned commit edges. Do not connect VDP writes until its acceptance edge is evidenced; keep composite machine snapshot NOT STARTED.
+
+
+## SMS-IO-001 — evidence triage (2026-12-03)
+
+- **Issue:** [#1506](https://github.com/leonardo201800478/SUN/issues/1506), still OPEN.
+- **Branch:** `test/sun-v2-sms-io-decode-evidence` from main `f838fa322042b6b6f85f25ce68f5cc94cdd29cbf`.
+- **Current result:** Sega Mark III Software Reference Manual confirms canonical `$BE` data and `$BF` command/status, plus the direction of `$3E/$3F/$7E/$7F/$DC/$DD`. Charles MacDonald notes and SMS Power 2002 discussion report the A7/A6/A0 mirror model. The 2000 SMS Power mirror post's `$80/$81` row is reversed relative to the manual and later mapping; recorded as a swapped illustrative row.
+- **Schematic boundary:** Sega service manual sheet 13 identifies 315-5216/315-5124 and their external signal connections, but does not expose internal decode logic or the VDP write latch edge.
+- **Status semantics correction:** VDP status `known_mask=0xE0` means documented flag bits only. It does not prove electrical drive on D4-D0; bus drive/hold remains UNKNOWN.
+- **Code scope:** exhaustive regression of the current 16-bit Z80 I/O VDP mirror model; no runtime decoder behavior change. Rename the status mask to `STATUS_KNOWN_MASK` and clarify its semantics.
+- **Hard blockers:** 315-5124 physical I/O write acceptance edge, per-bit bus drive/hold, profile-specific `$3E/$3F` and FM overlap.
+- **Next:** independent adversarial review and Windows x64 CI. Do not connect VDP writes or create a production SMS I/O decoder from this provisional model.

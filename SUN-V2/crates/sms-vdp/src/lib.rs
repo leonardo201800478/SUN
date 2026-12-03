@@ -13,7 +13,9 @@ pub const REGISTER_COUNT: usize = 11;
 pub const VRAM_ADDRESS_MASK: u16 = 0x3FFF;
 pub const SMS_VDP_PORT_WINDOW: u8 = 0x80;
 pub const SMS_VDP_PORT_MASK: u8 = 0xC0;
-pub const STATUS_DRIVEN_MASK: u8 = 0xE0;
+/// Logical mask of status bits whose meanings are defined by the SMS1 VDP documentation.
+/// This is not an electrical data-bus drive mask; bus ownership for bits 4-0 remains UNKNOWN.
+pub const STATUS_KNOWN_MASK: u8 = 0xE0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VdpError {
@@ -87,8 +89,9 @@ pub struct SmsVdpInitialState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VdpStatusRead {
-    /// Bits 7, 6 and 5 are driven; all lower bits remain unspecified.
+    /// Status value with only documented flag bits semantically defined.
     pub value: u8,
+    /// Logical known-bit mask, not an electrical bus-drive mask.
     pub known_mask: u8,
 }
 
@@ -357,8 +360,7 @@ impl SmsVdp {
     }
 
     /// Apply a status-port read at the caller-established sample boundary.
-    /// Apply a status-port read at the caller-established sample boundary.
-    /// Status read drives bits 7 (frame), 6 (sprite overflow) and
+    /// Bits 7 (frame), 6 (sprite overflow) and
     /// 5 (sprite collision). Lower bits are deliberately left unknown.
     /// Reading status clears frame/line interrupt and sprite status flags.
     pub fn read_status_port(&mut self) -> VdpStatusRead {
@@ -374,7 +376,7 @@ impl SmsVdp {
 
         VdpStatusRead {
             value,
-            known_mask: STATUS_DRIVEN_MASK,
+            known_mask: STATUS_KNOWN_MASK,
         }
     }
 
@@ -444,7 +446,7 @@ const fn increment_vram_address(address: u16) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::{
-        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_DRIVEN_MASK, SmsVdp, SmsVdpInitialState,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_KNOWN_MASK, SmsVdp, SmsVdpInitialState,
         VRAM_BYTES, VdpControlEffect, VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect,
         decode_vdp_port,
     };
@@ -480,12 +482,35 @@ mod tests {
     #[test]
     fn port_decode_uses_a7_a6_a0_and_ignores_other_address_bits() {
         assert_eq!(decode_vdp_port(0x0080), Some(VdpPort::Data));
+        assert_eq!(decode_vdp_port(0x0081), Some(VdpPort::Control));
         assert_eq!(decode_vdp_port(0x00BE), Some(VdpPort::Data));
-        assert_eq!(decode_vdp_port(0xABBE), Some(VdpPort::Data));
         assert_eq!(decode_vdp_port(0x00BF), Some(VdpPort::Control));
+        assert_eq!(decode_vdp_port(0x00BD), Some(VdpPort::Control));
+        assert_eq!(decode_vdp_port(0xABBE), Some(VdpPort::Data));
         assert_eq!(decode_vdp_port(0xAB81), Some(VdpPort::Control));
         assert_eq!(decode_vdp_port(0x007E), None);
         assert_eq!(decode_vdp_port(0x0040), None);
+
+        // Exhaust the complete 16-bit Z80 I/O address space against the
+        // current A7/A6/A0 mirror model. This protects the model; it is not
+        // independent physical-hardware evidence for the decode.
+        for address in 0..=u16::MAX {
+            let low = address as u8;
+            let expected = if low & 0xC0 == 0x80 {
+                if low & 0x01 == 0 {
+                    Some(VdpPort::Data)
+                } else {
+                    Some(VdpPort::Control)
+                }
+            } else {
+                None
+            };
+            assert_eq!(
+                decode_vdp_port(address),
+                expected,
+                "unexpected VDP decode for Z80 I/O address {address:#06X}"
+            );
+        }
     }
 
     #[test]
@@ -501,7 +526,7 @@ mod tests {
         assert!(matches!(
             vdp.read_port(0x00BF),
             Some(VdpReadValue::Status(status))
-                if status.value == 0x80 && status.known_mask == STATUS_DRIVEN_MASK
+                if status.value == 0x80 && status.known_mask == STATUS_KNOWN_MASK
         ));
 
         set_command(&mut vdp, 0x0000, 1);
@@ -640,7 +665,7 @@ mod tests {
         assert!(vdp.irq_line_asserted());
         let status = vdp.read_status_port();
         assert_eq!(status.value, 0xE0);
-        assert_eq!(status.known_mask, STATUS_DRIVEN_MASK);
+        assert_eq!(status.known_mask, STATUS_KNOWN_MASK);
         assert!(!vdp.irq_line_asserted());
         assert!(!vdp.control_pending());
         assert_eq!(vdp.read_status_port().value, 0);

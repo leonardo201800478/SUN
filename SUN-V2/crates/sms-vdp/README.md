@@ -6,13 +6,13 @@ This crate has no clock, scheduler, renderer, host dependency or Z80 dependency.
 
 ## Implemented
 
-- SMS VDP port decode using Z80 A7, A6 and A0.
+- SMS VDP port decode using the current A7/A6/A0 mirror model (OBSERVATION; regression-tested across the 16-bit I/O address space, not a physical measurement).
 - Two-byte control command state.
 - VRAM address/code state and 14-bit address wrap.
 - VRAM read-buffer prefetch and data-port sequencing.
 - VRAM and 32-byte SMS CRAM writes.
 - VDP registers 0-10.
-- Status bits 7/6/5 with an explicit driven-bit mask; lower bits remain unknown.
+- Status bits 7/6/5 with an explicit logical known-bit mask; lower bits remain unknown. This mask does not claim electrical bus drive or open-bus behavior.
 - Frame/line interrupt pending flags and register-gated INT output.
 - Explicit line-counter transition input for 192/224/240-line display modes.
 
