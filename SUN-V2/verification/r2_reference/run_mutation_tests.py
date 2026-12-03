@@ -414,6 +414,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_accepts_blank_interrupt_vector_sample",
+            "source_relative": "snapshot_reference.py",
+            "old": "and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
+            "new": "and False and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_interrupt_vector_sample_must_be_nonblank_when_present"
+            ),
+        },
+        {
             "name": "B_snapshot_allows_ready_transaction_without_marker",
             "source_relative": "snapshot_reference.py",
             "old": "if tx.state is TransactionState.READY and tx.next_marker is None:",
