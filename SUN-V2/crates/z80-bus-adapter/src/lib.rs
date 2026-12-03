@@ -119,7 +119,10 @@ impl Z80BusAdapter {
             }
             return Err(AdapterError::PendingTransactionActive);
         }
-        if self.terminal_through.is_some_and(|terminal| transaction_id <= terminal) {
+        if self
+            .terminal_through
+            .is_some_and(|terminal| transaction_id <= terminal)
+        {
             return Err(AdapterError::TransactionAlreadyTerminal);
         }
         if m1_refresh {
@@ -287,8 +290,11 @@ impl Z80BusAdapter {
         }
 
         if let Some(key) = snapshot.pending_key
-            && (key.owner != snapshot.owner || key.generation != snapshot.generation
-                || snapshot.terminal_through.is_some_and(|terminal| key.id <= terminal))
+            && (key.owner != snapshot.owner
+                || key.generation != snapshot.generation
+                || snapshot
+                    .terminal_through
+                    .is_some_and(|terminal| key.id <= terminal))
         {
             return Err(AdapterError::SnapshotIncompatible);
         }
