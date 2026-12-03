@@ -414,6 +414,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_pending_ack_commit_at_closed_watermark",
+            "source_relative": "snapshot_reference.py",
+            "old": "and irq.commit_at_common <= state.watermark",
+            "new": "and False and irq.commit_at_common <= state.watermark",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_ack_commit_cannot_cross_closed_watermark"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_ack_commit_coordinate_without_effect",
             "source_relative": "snapshot_reference.py",
             "old": "if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
