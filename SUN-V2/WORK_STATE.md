@@ -916,7 +916,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 ## SMS-PSG-007 — independent emulator source audit (2026-12-03)
 
 - **Methodology PR:** [#1532](https://github.com/leonardo201800478/SUN/pull/1532), MERGED; validated HEAD 59b22efe570a6a65084318eeed0363b1fd44760e; merge SHA 45ab1e9a008abbd498e729ff09a96ca6f9227940; CI [#47217337539](https://github.com/leonardo201800478/SUN/actions/runs/47217337539) SUCCESS. Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED, not PASS.
-- **Source-audit PR:** [#1533](https://github.com/leonardo201800478/SUN/pull/1533), OPEN; branch docs/sun-v2-psg-reference-implementation-audit. Base is the #1532 merge SHA above. Documentation-only.
+- **Source-audit PR:** [#1533](https://github.com/leonardo201800478/SUN/pull/1533), MERGED; validated HEAD `e70aa3e56e6c0d7b1b22b537af397a3b6d485f67`; merge SHA `1b0ea347faf0c613182262677736fee8e77aeabb`; CI [#47219931835](https://github.com/leonardo201800478/SUN/actions/runs/47219931835) SUCCESS. Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation patch hygiene and quality/unit regression PASS. R2/R3/workflow validation SKIPPED, not PASS. Documentation-only.
 - **Deliverable:** SUN-V2/docs/sms/PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md.
 - **ares pin:** release v148, commit 0aafd85789215e84e1e43415c07d4c88461b7899. Inspected master HEAD 99a40a48677075c4b6b120ef69c656fe48fbed98; PSG scheduling and SN76489 implementation blobs are identical between release and current master.
 - **MAME pin:** current master 20d278a27f121c8ef0ca561622267775fa9cab9d. Latest inspected release 0.289 is commit f34f02505e32c1993c6a782b6814232cbfc74e36; it predates relevant commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which also changes shared SEGAPSG noise-output state after a noise-register write. Keep release and master results separately identified.
@@ -928,4 +928,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
 - **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
 - **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
-- **Next:** after PR #1533 is validated and merged, build the pinned ares/MAME references, create and hash one deterministic SMS1 NTSC-U diagnostic ROM, execute the fixture matrix in both, and preserve all traces/PCM and configuration metadata. If they disagree, audit a third independent implementation; do not decide by majority.
+- **Next:** build the pinned ares/MAME references, create and hash one deterministic SMS1 NTSC-U diagnostic ROM, execute the fixture matrix in both, and preserve all traces/PCM and configuration metadata. If they disagree, audit a third independent implementation; do not decide by majority.
+
+
+### Source-audit review corrections — follow-up PR in progress
+
+- Independent review confirmed the source-level clock, I/O mask and documented PSG divergences against the pinned ares/MAME files.
+- Follow-up documentation records the current-master ares CPU I/O blob, distinguishes MAME `device_start()` from later reset/software initialization, and preserves the mismatch between MAME's `m_last_register` comment and write-switch case mapping.
+- VDP write-acceptance evidence remains separate: the PSG audit cannot authorize a VDP compatibility commit event. A VDP-specific pinned source/differential audit is required; the physical silicon latch edge may remain UNKNOWN.
+- No PSG/VDP production behavior or CHRONOS integration is authorized by these documentation corrections.
