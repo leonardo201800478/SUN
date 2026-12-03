@@ -64,7 +64,7 @@ jobs:
           EOF
           "$RUNNER_TEMP/ym2413-nuked-trace.exe" --calls 200 \
             --events "$RUNNER_TEMP/events.csv" > "$RUNNER_TEMP/trace.jsonl"
-          python3 - "$RUNNER_TEMP/trace.jsonl" <<'PY'
+          python - "$RUNNER_TEMP/trace.jsonl" <<'PY'
           import json
           import sys
 
@@ -86,7 +86,7 @@ jobs:
           PY
 
           "$RUNNER_TEMP/ym2413-nuked-trace.exe" --calls 20 --pg-only > "$RUNNER_TEMP/pg-only.jsonl"
-          python3 - "$RUNNER_TEMP/pg-only.jsonl" <<'PY'
+          python - "$RUNNER_TEMP/pg-only.jsonl" <<'PY'
           import json
           import sys
 
@@ -98,7 +98,7 @@ jobs:
           PY
 
           "$RUNNER_TEMP/ym2413-nuked-trace.exe" --calls 20 --pg-phase-only > "$RUNNER_TEMP/pg-phase-only.jsonl"
-          python3 - "$RUNNER_TEMP/pg-phase-only.jsonl" <<'PY'
+          python - "$RUNNER_TEMP/pg-phase-only.jsonl" <<'PY'
           import json
           import sys
 
@@ -129,13 +129,13 @@ jobs:
 
       - name: Validate oracle Python tooling
         run: |
-          python3 -m unittest discover -s tools/ym2413-nuked-oracle -p 'test_*.py'
-          python3 -m compileall -q tools/ym2413-nuked-oracle
+          python -m unittest discover -s tools/ym2413-nuked-oracle -p 'test_*.py'
+          python -m compileall -q tools/ym2413-nuked-oracle
 
       - name: Validate compact output trace schema
         run: |
           "$RUNNER_TEMP/ym2413-nuked-trace.exe" --calls 20 --output-only > "$RUNNER_TEMP/output-only.jsonl"
-          python3 - "$RUNNER_TEMP/output-only.jsonl" <<'PY'
+          python - "$RUNNER_TEMP/output-only.jsonl" <<'PY'
           import json
           import sys
 
@@ -150,7 +150,7 @@ jobs:
           assert all({"ch_out_before", "output_pins_m", "output_pins_r"} <= row.keys() for row in samples)
           PY
           "$RUNNER_TEMP/ym2413-nuked-trace.exe" --calls 20 --output-only --from-call 10 > "$RUNNER_TEMP/output-only-from10.jsonl"
-          python3 - "$RUNNER_TEMP/output-only-from10.jsonl" <<'PY'
+          python - "$RUNNER_TEMP/output-only-from10.jsonl" <<'PY'
           import json
           import sys
 
@@ -187,7 +187,7 @@ jobs:
               --events "$EVENTS" \
               --output-only \
               --from-call "$CAPTURE_START" > "$RUNNER_TEMP/volume${VOLUME}-nuked-output.jsonl"
-            python3 tools/ym2413-nuked-oracle/compare_volume_capture.py \
+            python tools/ym2413-nuked-oracle/compare_volume_capture.py \
               --trace "$RUNNER_TEMP/volume${VOLUME}-nuked-output.jsonl" \
               --capture "$CAPTURE" \
               --capture-start-call "$CAPTURE_START" \
