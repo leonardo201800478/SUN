@@ -1070,7 +1070,8 @@ impl PendingBusTransaction {
         let io_automatic_tw_pending = matches!(
             self.descriptor.operation,
             BusOperation::IoRead | BusOperation::IoWrite
-        ) && (self.wait.automatic_tw_count == 0 || self.wait.sample_count < 2);
+        ) && (self.wait.automatic_tw_count == 0
+            || self.wait.sample_count < 2);
         if self.wait.asserted || self.wait.external_wait_pending || io_automatic_tw_pending {
             self.state = TransactionState::Waiting;
         } else if self.all_markers_complete() {
@@ -1107,9 +1108,7 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
     if snapshot.wait.automatic_tw_count > 1
         || (!io_operation && snapshot.wait.automatic_tw_count != 0)
         || (snapshot.wait.automatic_tw_count == 1 && snapshot.wait.sample_count == 0)
-        || (io_operation
-            && snapshot.wait.sample_count > 1
-            && snapshot.wait.automatic_tw_count != 1)
+        || (io_operation && snapshot.wait.sample_count > 1 && snapshot.wait.automatic_tw_count != 1)
     {
         return false;
     }
@@ -1185,11 +1184,10 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         .count()
         == snapshot.descriptor.commit_count as usize;
     let all_complete = samples_complete && commits_complete;
-    let io_automatic_tw_pending = io_operation
-        && (snapshot.wait.automatic_tw_count == 0 || snapshot.wait.sample_count < 2);
-    let waiting = snapshot.wait.asserted
-        || snapshot.wait.external_wait_pending
-        || io_automatic_tw_pending;
+    let io_automatic_tw_pending =
+        io_operation && (snapshot.wait.automatic_tw_count == 0 || snapshot.wait.sample_count < 2);
+    let waiting =
+        snapshot.wait.asserted || snapshot.wait.external_wait_pending || io_automatic_tw_pending;
     let has_effects = snapshot.samples.iter().any(Option::is_some)
         || snapshot.commits.iter().any(Option::is_some);
     if io_operation
@@ -1208,7 +1206,9 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
                 && !snapshot.commits.iter().any(Option::is_some)
                 && snapshot.failure_code.is_none()
         }
-        TransactionState::InProgress => !waiting && !all_complete && snapshot.failure_code.is_none(),
+        TransactionState::InProgress => {
+            !waiting && !all_complete && snapshot.failure_code.is_none()
+        },
         TransactionState::Waiting => waiting && snapshot.failure_code.is_none(),
         TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none(),
         TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none(),
@@ -1533,9 +1533,11 @@ mod tests {
             .unwrap();
         assert_eq!(transaction.state(), TransactionState::InProgress);
         assert!(!transaction.external_wait_pending());
-        assert!(transaction
-            .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x22)
-            .is_ok());
+        assert!(
+            transaction
+                .sample(transaction_key, 0, BusBoundary::IoReadT3Inference, 0x22)
+                .is_ok()
+        );
     }
 
     #[test]
