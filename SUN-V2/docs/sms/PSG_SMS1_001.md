@@ -1,14 +1,14 @@
 # SMS1 PSG — digital-core contract and evidence ledger
 
 **Date:** 2026-12-03
-**Status:** CONTRACT DEFINITION — no V2 PSG implementation or I/O integration in this increment
+**Status:** EVIDENCE LEDGER — device-local digital PSG core implemented; machine/I/O integration remains blocked
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 **Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
 
-Define the boundary for a future V2 digital PSG core without importing the V1 implementation or treating a proposed analog model as measured hardware.
+Maintain the evidence boundary and compatibility contract for the V2 digital PSG core without importing the V1 implementation or treating a proposed analog model as measured hardware.
 
 Classifications:
 
@@ -146,9 +146,9 @@ V2 separation:
 
 No FIR/IIR, PCM queue, sample rate, `f32`/ `f64` math, CPAL or analog filter belongs in the initial digital PSG device-state core.
 
-## 7. V2 implementation contract — proposed, not yet implemented
+## 7. V2 implementation contract — current baseline and remaining requirements
 
-A future `sun-sms-psg` increment should satisfy:
+The initial device-local `sun-sms-psg` digital core is already integrated. Its implemented subset and limits are recorded in `WORK_STATE.md` (SMS-PSG-003) and `PSG_SMS1_CORE_001.md`. The following constraints continue to govern future core increments and machine integration; they do not authorize an I/O commit boundary or imply that unresolved behavior is implemented.
 
 - Pure Rust and `#![forbid(unsafe_code)]`.
 - Fixed-size state for all registers, counters, divider phase, LFSR, output bits and latch state.
