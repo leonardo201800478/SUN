@@ -3,7 +3,7 @@
 **Date:** 2026-12-03
 **Status:** WRITE-ACCEPTANCE EDGE UNKNOWN — no production I/O connection authorized
 **Profile:** SMS1 integrated PSG / 315-5124
-**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+**Related:** [SMS_IO_DECODE_EVIDENCE.md](SMS_IO_DECODE_EVIDENCE.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), [hardware capture protocol](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Z80 bus adapter contract](../z80/Z80_BUS_ADAPTER_CONTRACT.md), issues [#1506](https://github.com/leonardo201800478/SUN/issues/1506) and [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Question
 
@@ -57,6 +57,29 @@ This remains a source discrepancy. The equation is not silently corrected, and i
 
 Source: https://www.smspower.org/Development/BusSignals
 
+## 4.1 OBSERVATION — independent address-class corroboration
+
+The equation above is not the only available reverse-engineering description of the console-side decode. Two SMS Power discussions by Charles MacDonald provide a more direct address-class table:
+
+- In the 2002 discussion of the 315-5216, the board schematic is described as connecting only Z80 address lines A7, A6 and A0 to the I/O chip. The initial table maps A7:A6:A0 = `0:1:1` to PSG / scanline, while A0=0 was left unresolved in that post.
+- In the 2012 discussion *Minimum circuit necessary to drive the VDP*, Charles MacDonald explicitly gives both `0:1:0` and `0:1:1` as “read scanline/pixel counter / write PSG”. The same table assigns `1:0:0` to VDP data and `1:0:1` to VDP control.
+
+Taken literally as raw Z80 address bits, this supports the following write-select class:
+
+`A7=0, A6=1, A0=don't-care` → low-byte I/O region `$40-$7F` → PSG write.
+
+This agrees with the SMS Power SN76489 page, the SMS I/O port map and the 2016 *I/O complete mapping* forum post, which state that writes to any address in `$40-$7F` reach the PSG. It also agrees with the software-visible `$7F` port and `$7E` counter/PSG asymmetry.
+
+**Assessment:** the `$40-$7F` PSG write address class is now a well-corroborated **OBSERVATION** and is the preferred SMS1 compatibility decode model. It is not a Sega-published internal logic specification and is not a physical capture of the 315-5124 latch.
+
+The Bus Signals equation in section 4 selects the opposite A7/A6 class under its own stated notation. The available sources do not establish whether that row contains a transcription/polarity error or whether the author intended a different internal signal convention. Do not silently rewrite the published equation as if its correction were confirmed. Prefer the cross-corroborated address table for the provisional software decoder, and retain the equation discrepancy in the evidence ledger.
+
+Sources:
+- SMS Power, [315-5216 I/O Chip information needed](https://www.smspower.org/forums/1913-3155216IOChipInformationNeeded), 2002, Charles MacDonald / board-address observation.
+- SMS Power, [Minimum circuit necessary to drive the VDP](https://www.smspower.org/forums/13947-MinimumCircuitNecessaryToDriveTheVDP), 2012, Charles MacDonald / explicit A7,A6,A0 table.
+- SMS Power, [I/O complete mapping](https://www.smspower.org/forums/16468-IOCompleteMapping), 2016, quoted `$40-$7F` write range.
+- SMS Power, [I/O Port Map](https://www.smspower.org/Development/IOPortMap).
+- Charles MacDonald, [Sega Master System VDP documentation](https://github.com/franckverrot/EmulationResources/blob/master/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt).
 ## 5. FACT — Z80 bus-level write envelope
 
 The Z80 bus documentation describes `/IORQ` and `/WR` as active-low signals. During an I/O write, `/IORQ` identifies an I/O operation and `/WR` indicates that the data bus carries valid data to be stored by the addressed device.
@@ -91,7 +114,7 @@ The available evidence does not establish whether the SMS1 integrated PSG regist
 - a clock-qualified internal edge;
 - or another device-specific event.
 
-The Bus Signals equation identifies a candidate console-side active-low signal but does not describe the PSG's internal latch edge, pulse width, setup/hold requirements, or behavior across mirrored addresses.
+The cross-corroborated `$40-$7F` address class identifies the software-visible write-select region, while the contradictory Bus Signals equation remains a source discrepancy. Neither source describes the PSG's internal latch edge, pulse width, setup/hold requirements, or exact acceptance behavior across consecutive writes.
 
 No T-state number, M-cycle phase, T3 grant, `/WR` edge or 32-clock wait is asserted here.
 
@@ -101,7 +124,7 @@ The PSG core's `write_data(byte)` method is a device-state operation. It must be
 
 - Do not call `write_data` merely because an `OUT` instruction reached T3.
 - Do not infer a commit edge from the discrete SN76489AN datasheet.
-- Do not use the Bus Signals equation as a complete production decoder while its address condition conflicts with the documented port aliases.
+- Do not use the Bus Signals equation as a production decoder. The `$40-$7F` address class is the preferred OBSERVATION-backed compatibility model, but the exact device commit event remains unresolved.
 - Keep the `DeviceSpecific` bus commit plan unresolved until the SMS1 evidence is sufficient.
 - Preserve exactly-once semantics across WAIT, suspension, snapshot and restore.
 
@@ -115,10 +138,10 @@ The Z80-IO-001 adapter and CHRONOS temporal owner remain responsible for the tra
 4. Repeat for latch bytes, tone data bytes, volume bytes and noise-control bytes.
 5. Verify whether writes can be accepted on consecutive Z80 I/O cycles without an externally visible wait.
 6. Identify board revision and VDP/IO chip markings; do not generalize one revision without corroboration.
-7. Preserve the exact trace, ROM/test program hash, equipment, sampling method and limitations.
+7. Preserve the exact trace, ROM/test program hash, equipment, sampling method and limitations. The prepared procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md).
 
 ## 10. Conclusion
 
-The software-visible PSG port is documented. The Z80 bus-level write envelope is documented. Reverse-engineering documentation gives a console-side write equation, but its address condition conflicts with the software-visible `$7F` port and the reported `$40-$7F` mirror range. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
+The software-visible PSG port and the `$40-$7F` PSG write address class are documented/strongly corroborated. The Bus Signals equation conflicts with the address tables from Charles MacDonald and other SMS Power documentation; it remains a source discrepancy and is not used as the decode model. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
 
-**The SMS1 PSG write-acceptance edge remains UNKNOWN.** No production `$7F` I/O integration is authorized by this evidence package.
+**The SMS1 PSG write-acceptance edge remains UNKNOWN.** The address class can now be represented as a provisional SMS1 compatibility observation, but no production bus commit plan or `$7F` write integration is authorized until the acceptance event is established.
