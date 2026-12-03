@@ -928,7 +928,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
 - **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
 - **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
-- **Next:** after PR #1533 is validated and merged, build the pinned ares/MAME references, create and hash one deterministic SMS1 NTSC-U diagnostic ROM, execute the fixture matrix in both, and preserve all traces/PCM and configuration metadata. If they disagree, audit a third independent implementation; do not decide by majority.
+- **Next:** implement the scenario-isolated diagnostic ROM generator and disposable reference instrumentation described in `PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`; build the pinned ares/MAME references and execute identical fixtures. If they disagree, audit a third independent implementation; do not decide by majority.
 
 
 ## SMS-PSG-008 — differential execution plan (2026-12-03)
@@ -942,3 +942,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Execution status:** plan documented; ares build NOT RUN; MAME build NOT RUN; instrumentation NOT RUN; diagnostic ROM/generator NOT RUN; ROM SHA NOT RUN; runtime differential NOT RUN; internal traces NOT RUN; PCM NOT RUN.
 - **Production boundary:** no PSG semantic change, I/O decoder, CHRONOS integration or YM2413 work is authorized. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
 - **Next:** validate PR #1535; then implement the disposable fixture generator and reference-only instrumentation, build the pinned emulators and run the same ROM/scenario matrix. If a build or trace field is unavailable, record it as BLOCKED/NOT RUN rather than substituting an unverified proxy.
+
+
+## SMS-PSG-009 — source-audit review corrections (2026-12-03)
+
+- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), OPEN; branch `docs/sun-v2-psg-audit-review-fixes-rebase-20261203`. Documentation-only.
+- Pins the current-master ares CPU I/O decode blob `3b5a746110e23821bec4e2d80c3eb837fa458b5e` at master commit `99a40a48677075c4b6b120ef69c656fe48fbed98`.
+- Clarifies MAME `device_start()` versus later reset/software-init behavior and records the source-comment versus `case 3` dispatch discrepancy for `m_last_register = 3`.
+- Splits cold-start and reset/software-init fixtures.
+- VDP write acceptance remains blocked pending a VDP-specific source audit/differential. The PSG audit cannot select a VDP compatibility commit event.
+- No production PSG/VDP semantics, I/O decoder or CHRONOS code changes.
