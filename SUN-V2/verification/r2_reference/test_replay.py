@@ -174,6 +174,28 @@ class R2T12ReplayTests(unittest.TestCase):
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
 
+    def test_forged_accepted_log_rejects_ambiguous_same_time_order(self):
+        invalid_groups = (
+            (event("a", 5, payload="A"), event("b", 5, payload="B")),
+            (event("a", 5, payload="A", order=1), event("b", 5, payload="B", order=1)),
+            (event("a", 5, payload="A", order=2), event("b", 5, payload="B", order=1)),
+            (event("z", 5, commutative=True), event("a", 5, commutative=True)),
+        )
+        for group in invalid_groups:
+            with self.subTest(group=group):
+                forged = replace(
+                    initial(),
+                    accepted=tuple(
+                        AcceptedInput(index, item)
+                        for index, item in enumerate(group, start=1)
+                    ),
+                )
+                result = advance_to(forged, Fraction(7))
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.state, forged)
+                self.assertEqual(result.state.applied_ids, ())
+                self.assertEqual(result.state.virtual_effects, ())
+
     def test_incremental_noncommutative_same_time_inputs_require_logical_order(self):
         first = accept_input(initial(), event("a", 5, payload="A"))
         self.assertEqual(first.code, ReplayCode.OK)
