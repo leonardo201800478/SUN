@@ -444,9 +444,9 @@ const fn increment_vram_address(address: u16) -> u16 {
 #[cfg(test)]
 mod tests {
     use super::{
-        decode_vdp_port, DisplayHeight, SmsVdp, SmsVdpInitialState, VdpControlEffect,
-        VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect, CRAM_BYTES, REGISTER_COUNT,
-        STATUS_DRIVEN_MASK, VRAM_BYTES,
+        CRAM_BYTES, DisplayHeight, REGISTER_COUNT, STATUS_DRIVEN_MASK, SmsVdp, SmsVdpInitialState,
+        VRAM_BYTES, VdpControlEffect, VdpDataTarget, VdpPort, VdpReadValue, VdpWriteEffect,
+        decode_vdp_port,
     };
 
     fn initial_state() -> SmsVdpInitialState {
