@@ -6,6 +6,10 @@ on:
     paths:
       - "SUN-V2/benchmarks/temporal/**"
       - "SUN-V2/crates/chronos-time/**"
+      - "SUN-V2/Cargo.toml"
+      - "SUN-V2/Cargo.lock"
+      - "rust-toolchain"
+      - "rust-toolchain.toml"
       - ".github/workflows/sun-v2-temporal-benchmarks.yml"
   workflow_dispatch:
 
