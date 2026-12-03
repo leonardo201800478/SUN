@@ -1,8 +1,8 @@
 # CHRONOS — auditoria e plano de consolidação das PRs abertas
 
-**Data:** 2026-12-03  
-**Escopo:** PRs #1410, #1411, #1420–#1431, #1434, #1440 e #1446.  
-**Baseline de comparação:** `main` em `42e334497dd2869df38d9acf9c37a610c0937736`.  
+**Data:** 2026-12-03
+**Escopo:** PRs #1410, #1411, #1420–#1431, #1434, #1440 e #1446.
+**Baseline de comparação:** `main` em `42e334497dd2869df38d9acf9c37a610c0937736`.
 **Natureza:** auditoria documental e plano de reorganização; não aprova R1 v0.3.19/R2-B e não autoriza código CHRONOS de produção.
 
 ## 1. Estado normativo que deve ser preservado
