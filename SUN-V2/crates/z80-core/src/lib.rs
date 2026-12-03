@@ -700,8 +700,7 @@ impl Z80 {
                         output_data,
                     } => {
                         let low_address = sample.value() as u8;
-                        let port_address =
-                            (u16::from(high_address) << 8) | u16::from(low_address);
+                        let port_address = (u16::from(high_address) << 8) | u16::from(low_address);
                         let io_transaction_id = self.next_transaction_id;
                         let next_transaction_id = io_transaction_id
                             .checked_add(1)
@@ -1174,7 +1173,11 @@ impl Z80 {
                 })
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
-                if opcode == 0x00 || opcode == 0x3E || opcode == 0x77 || opcode == 0xDB || opcode == 0xD3 =>
+                if opcode == 0x00
+                    || opcode == 0x3E
+                    || opcode == 0x77
+                    || opcode == 0xDB
+                    || opcode == 0xD3 =>
             {
                 Execution::InstructionBoundary { opcode }
             }
@@ -1497,19 +1500,11 @@ mod tests {
         }
     }
 
-    fn io_write_wait(
-        id: u64,
-        sample_id: u32,
-        asserted: bool,
-    ) -> Z80TStateInput {
+    fn io_write_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
         let transaction_key = key(id);
-        let descriptor = TransactionDescriptor::io_write(
-            transaction_key,
-            0x66BE,
-            0x66,
-            io_write_plan(),
-        )
-        .unwrap();
+        let descriptor =
+            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, io_write_plan())
+                .unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         let mut observation = None;
@@ -1580,13 +1575,8 @@ mod tests {
     fn io_write_commit(id: u64, effect_id: u64) -> Z80TStateInput {
         let transaction_key = key(id);
         let plan = io_write_plan();
-        let descriptor = TransactionDescriptor::io_write(
-            transaction_key,
-            0x66BE,
-            0x66,
-            plan,
-        )
-        .unwrap();
+        let descriptor =
+            TransactionDescriptor::io_write(transaction_key, 0x66BE, 0x66, plan).unwrap();
         let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
         ledger.begin().unwrap();
         ledger
@@ -1689,13 +1679,8 @@ mod tests {
         cpu.complete_memory_read_tstate(Z80TStateInput::default())
             .unwrap();
         cycles += 1;
-        cpu.complete_memory_read_tstate(wait(
-            operand_id,
-            0,
-            WaitBoundary::T2Falling,
-            false,
-        ))
-        .unwrap();
+        cpu.complete_memory_read_tstate(wait(operand_id, 0, WaitBoundary::T2Falling, false))
+            .unwrap();
         cycles += 1;
         cpu.complete_memory_read_tstate(memory(operand_id, 0xBE))
             .unwrap();
