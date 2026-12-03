@@ -467,6 +467,8 @@ struct WaitState {
     sample_count: u32,
     last_sample: Option<WaitSampleRecord>,
     asserted: bool,
+    t2_wait_asserted: bool,
+    external_wait_pending: bool,
     automatic_tw_count: u8,
 }
 
@@ -573,6 +575,10 @@ impl PendingBusTransaction {
         self.wait.asserted
     }
 
+    pub const fn external_wait_pending(&self) -> bool {
+        self.wait.external_wait_pending
+    }
+
     pub const fn last_wait_source(&self) -> Option<WaitSource> {
         match self.wait.last_sample {
             Some(sample) => Some(sample.source),
@@ -641,22 +647,44 @@ impl PendingBusTransaction {
             if sample_id < previous.sample_id {
                 return Err(TransactionError::StaleWaitSample);
             }
-            if previous.source != source {
-                return Err(TransactionError::InvalidWaitSource);
-            }
             let expected = previous
                 .sample_id
                 .checked_add(1)
                 .ok_or(TransactionError::WaitCounterOverflow)?;
-            if sample_id != expected {
+            if sample_id != expected || previous.source != source {
                 return Err(TransactionError::OutOfOrderWaitSample);
             }
-            if !previous.asserted || boundary != WaitBoundary::TwFalling {
+            if boundary != WaitBoundary::TwFalling {
                 return Err(TransactionError::InvalidWaitBoundary);
             }
-        } else if sample_id != 0 || boundary != WaitBoundary::T2Falling {
-            return Err(TransactionError::InvalidWaitBoundary);
+
+            let io_operation = matches!(
+                self.descriptor.operation,
+                BusOperation::IoRead | BusOperation::IoWrite
+            );
+            if io_operation && sample_id == 1 {
+                // The mandatory automatic TW exists regardless of WAIT at T2.
+                if self.wait.automatic_tw_count != 1 || previous.sample_id != 0 {
+                    return Err(TransactionError::InvalidWaitBoundary);
+                }
+                self.wait.external_wait_pending = self.wait.t2_wait_asserted || asserted;
+            } else {
+                // Every external TW must have been requested by the previous
+                // WAIT sample, including a T2 assertion carried across the
+                // mandatory automatic I/O TW.
+                if !self.wait.external_wait_pending {
+                    return Err(TransactionError::InvalidWaitBoundary);
+                }
+                self.wait.external_wait_pending = asserted;
+            }
+        } else {
+            if sample_id != 0 || boundary != WaitBoundary::T2Falling {
+                return Err(TransactionError::InvalidWaitBoundary);
+            }
+            self.wait.t2_wait_asserted = asserted;
+            self.wait.external_wait_pending = asserted;
         }
+
         if !matches!(
             self.state,
             TransactionState::InProgress | TransactionState::Waiting | TransactionState::Ready
@@ -686,13 +714,18 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Record a CPU-generated automatic TW. This is not an external WAIT sample.
     pub fn record_automatic_tw(
         &mut self,
         key: TransactionKey,
         tw_index: u8,
     ) -> Result<(), TransactionError> {
         self.validate_key(key)?;
+        if !matches!(
+            self.descriptor.operation,
+            BusOperation::IoRead | BusOperation::IoWrite
+        ) {
+            return Err(TransactionError::InvalidWaitBoundary);
+        }
         if tw_index < self.wait.automatic_tw_count {
             return if tw_index + 1 == self.wait.automatic_tw_count {
                 Ok(())
@@ -700,7 +733,18 @@ impl PendingBusTransaction {
                 Err(TransactionError::StaleWaitSample)
             };
         }
-        if tw_index != self.wait.automatic_tw_count {
+        if tw_index != 0
+            || self.wait.automatic_tw_count != 0
+            || self.wait.sample_count != 1
+            || !matches!(
+                self.wait.last_sample,
+                Some(WaitSampleRecord {
+                    sample_id: 0,
+                    boundary: WaitBoundary::T2Falling,
+                    ..
+                })
+            )
+        {
             return Err(TransactionError::OutOfOrderWaitSample);
         }
         if !matches!(
@@ -709,11 +753,7 @@ impl PendingBusTransaction {
         ) {
             return Err(TransactionError::InvalidState);
         }
-        self.wait.automatic_tw_count = self
-            .wait
-            .automatic_tw_count
-            .checked_add(1)
-            .ok_or(TransactionError::AutomaticTwOverflow)?;
+        self.wait.automatic_tw_count = 1;
         Ok(())
     }
 
@@ -743,7 +783,7 @@ impl PendingBusTransaction {
             }
             return Err(TransactionError::ConflictingSample);
         }
-        if self.wait.asserted {
+        if self.wait.asserted || self.wait.external_wait_pending {
             return Err(TransactionError::Blocked);
         }
         if !matches!(
@@ -804,7 +844,7 @@ impl PendingBusTransaction {
                 TransactionError::ConflictingCommit,
             ));
         }
-        if self.wait.asserted {
+        if self.wait.asserted || self.wait.external_wait_pending {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
         if !matches!(
@@ -922,7 +962,7 @@ impl PendingBusTransaction {
         ) {
             return;
         }
-        if self.wait.asserted {
+        if self.wait.asserted || self.wait.external_wait_pending {
             self.state = TransactionState::Waiting;
         } else if self.all_markers_complete() {
             self.state = TransactionState::Ready;
@@ -951,8 +991,23 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         return false;
     }
 
+    let io_operation = matches!(
+        snapshot.descriptor.operation,
+        BusOperation::IoRead | BusOperation::IoWrite
+    );
+    if snapshot.wait.automatic_tw_count > 1
+        || (!io_operation && snapshot.wait.automatic_tw_count != 0)
+        || (snapshot.wait.automatic_tw_count == 1 && snapshot.wait.sample_count == 0)
+    {
+        return false;
+    }
+
     if snapshot.wait.sample_count == 0 {
-        if snapshot.wait.last_sample.is_some() || snapshot.wait.asserted {
+        if snapshot.wait.last_sample.is_some()
+            || snapshot.wait.asserted
+            || snapshot.wait.t2_wait_asserted
+            || snapshot.wait.external_wait_pending
+        {
             return false;
         }
     } else {
@@ -965,6 +1020,22 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
             || (last.sample_id == 0 && last.boundary != WaitBoundary::T2Falling)
             || (last.sample_id > 0 && last.boundary != WaitBoundary::TwFalling)
         {
+            return false;
+        }
+        if last.sample_id == 0 {
+            if snapshot.wait.t2_wait_asserted != last.asserted
+                || snapshot.wait.external_wait_pending != last.asserted
+            {
+                return false;
+            }
+        } else if io_operation && last.sample_id == 1 {
+            if snapshot.wait.automatic_tw_count != 1
+                || snapshot.wait.external_wait_pending
+                    != (snapshot.wait.t2_wait_asserted || last.asserted)
+            {
+                return false;
+            }
+        } else if snapshot.wait.external_wait_pending != last.asserted {
             return false;
         }
     }
@@ -1003,26 +1074,21 @@ fn snapshot_is_valid(snapshot: &BusTransactionSnapshot) -> bool {
         .count()
         == snapshot.descriptor.commit_count as usize;
     let all_complete = samples_complete && commits_complete;
+    let waiting = snapshot.wait.asserted || snapshot.wait.external_wait_pending;
 
     match snapshot.state {
         TransactionState::Created => {
             snapshot.wait.sample_count == 0
                 && snapshot.wait.automatic_tw_count == 0
-                && !snapshot.wait.asserted
+                && !waiting
                 && !snapshot.samples.iter().any(Option::is_some)
                 && !snapshot.commits.iter().any(Option::is_some)
                 && snapshot.failure_code.is_none()
         }
-        TransactionState::InProgress => {
-            !snapshot.wait.asserted && !all_complete && snapshot.failure_code.is_none()
-        }
-        TransactionState::Waiting => snapshot.wait.asserted && snapshot.failure_code.is_none(),
-        TransactionState::Ready => {
-            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
-        }
-        TransactionState::Completed => {
-            !snapshot.wait.asserted && all_complete && snapshot.failure_code.is_none()
-        }
+        TransactionState::InProgress => !waiting && !all_complete && snapshot.failure_code.is_none(),
+        TransactionState::Waiting => waiting && snapshot.failure_code.is_none(),
+        TransactionState::Ready => !waiting && all_complete && snapshot.failure_code.is_none(),
+        TransactionState::Completed => !waiting && all_complete && snapshot.failure_code.is_none(),
         TransactionState::Cancelled => {
             !snapshot.commits.iter().any(Option::is_some)
                 && (snapshot.descriptor.cancellable_after_sample
