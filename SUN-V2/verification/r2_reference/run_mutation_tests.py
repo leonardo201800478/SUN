@@ -266,17 +266,17 @@ def main() -> int:
             "new": "event_states=tuple((identity, generation, DispatchEventStatus.PENDING if status is DispatchEventStatus.CANCELLED else status) for identity, generation, status in snapshot.cycle.event_states), active_tokens=tokens,",
             "target_test": (
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_restore_preserves_cancelled_and_failed_terminal_deadlines"
+                "test_restore_preserves_cancelled_terminal_deadline"
             ),
         },
         {
-            "name": "B_restore_resurrects_failed_terminal_deadline",
-            "source_relative": "dispatch_cycle_reference.py",
-            "old": "active_tokens=tokens,",
-            "new": "event_states=tuple((identity, generation, DispatchEventStatus.PENDING if status is DispatchEventStatus.FAILED else status) for identity, generation, status in snapshot.cycle.event_states), active_tokens=tokens,",
+            "name": "B_snapshot_restore_recovers_failed_deadline",
+            "source_relative": "snapshot_reference.py",
+            "old": "restored_state=artifact.state",
+            "new": "restored_state=__import__('dataclasses').replace(artifact.state, deadlines=tuple(__import__('dataclasses').replace(item, status=DeadlineState.SCHEDULED) if item.status is DeadlineState.FAILED else item for item in artifact.state.deadlines))",
             "target_test": (
-                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_restore_preserves_cancelled_and_failed_terminal_deadlines"
+                "test_snapshot.R2T11SnapshotTests."
+                "test_failed_deadline_preserves_error_and_partial_effect_ledger"
             ),
         },
         {
