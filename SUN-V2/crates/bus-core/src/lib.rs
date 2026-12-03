@@ -786,6 +786,11 @@ impl PendingBusTransaction {
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(TransactionError::Blocked);
         }
+        if self.descriptor.operation == BusOperation::IoRead
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
+            return Err(TransactionError::Blocked);
+        }
         if !matches!(
             self.state,
             TransactionState::InProgress | TransactionState::Ready
@@ -845,6 +850,11 @@ impl PendingBusTransaction {
             ));
         }
         if self.wait.asserted || self.wait.external_wait_pending {
+            return Err(CommitError::Transaction(TransactionError::Blocked));
+        }
+        if self.descriptor.operation == BusOperation::IoWrite
+            && (self.wait.automatic_tw_count != 1 || self.wait.sample_count < 2)
+        {
             return Err(CommitError::Transaction(TransactionError::Blocked));
         }
         if !matches!(
