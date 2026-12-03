@@ -84,4 +84,4 @@ The script builds the ares Master System core (ARES_CORES=ms) and a driver-scope
 
 MAME machine shortname is sms1; sms1_ntsc is the machine configuration. The optional MAME 0.289 control revision is pinned but not built by the initial workflow.
 
-The build workflow supports manual dispatch and automatic execution on main only when the workflow, pinned source manifest or build script changes. It does not run for ordinary pull requests. It does not execute ROMs or claim PSG compatibility. ROM execution, reset-path validation and internal state tracing are separate follow-up activities.
+The build workflow supports manual dispatch. A main-branch push trigger is configured for changes to the workflow, pin manifest or build script, but its execution has not yet been confirmed; use manual dispatch for the first reference build. The workflow does not run for ordinary pull requests and does not execute ROMs or claim PSG compatibility. ROM execution, reset-path validation and internal state tracing are separate follow-up activities.
