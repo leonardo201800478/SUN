@@ -155,6 +155,35 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
         self.assertEqual(result.state, state)
 
+    def test_applied_input_order_must_match_accepted_sequence(self):
+        valid = replay(
+            initial(),
+            (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
+        ).state
+        forged = replace(
+            valid,
+            applied_ids=("b", "a"),
+            virtual_effects=(("a", "A"), ("b", "B")),
+        )
+        result = advance_to(forged, Fraction(8))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, forged)
+
+    def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
+        valid = replay(
+            initial(),
+            (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
+        ).state
+        forged = replace(
+            valid,
+            virtual_effects=(("a", "tampered"), ("b", "B")),
+        )
+        result = accept_batch(forged, ())
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, forged)
+
     def test_empty_batch_still_validates_replay_state(self):
         state = replace(initial(), applied_ids=["malformed"])
         result = accept_batch(state, ())
