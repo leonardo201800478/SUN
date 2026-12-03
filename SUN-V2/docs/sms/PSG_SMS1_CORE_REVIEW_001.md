@@ -62,7 +62,7 @@ The follow-up tests add:
 - Atomic failure when input-clock accumulation overflows `u128`.
 - Atomic rejection of Tone-2 noise when the selected independent-counter model receives Tone-2 period 0/1.
 
-Together with the original tests, the crate now has 18 unit tests. They validate the software model and API invariants, not physical silicon behavior.
+Together with the original tests and the new preserved-countdown test, the crate now has 19 unit tests. They validate the software model and API invariants, not physical silicon behavior.
 
 ## 5. Required before machine integration
 
