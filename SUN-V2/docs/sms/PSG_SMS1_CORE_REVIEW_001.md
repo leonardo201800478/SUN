@@ -1,8 +1,8 @@
 # SMS1 PSG core — adversarial API review 001
 
-**Date:** 2026-12-03  
-**Target:** `sun-sms-psg` / `SmsPsgSnapshotV1` / `SmsPsg::advance_input_clocks`  
-**Review result:** **PASS WITH LIMITATIONS — device-local digital-state core only**  
+**Date:** 2026-12-03
+**Target:** `sun-sms-psg` / `SmsPsgSnapshotV1` / `SmsPsg::advance_input_clocks`
+**Review result:** **PASS WITH LIMITATIONS — device-local digital-state core only**
 **Related:** [R1 v0.3.18](../temporal-core/R1_TEMPORAL_CONTRACTS.md), [R5 architecture dossier](../temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md), [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Decision boundary
