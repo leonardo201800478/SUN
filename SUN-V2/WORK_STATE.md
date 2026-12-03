@@ -22,7 +22,8 @@
 **HEAD da main após PR #1519:** `448c8b587302bd4a13b8cfd9f09e74cdebcbb7bc` (domínio de clock Z80/PSG e modelo de tone countdown).
 **HEAD da main após PR #1520:** `e13b3b040171aacc115b7fb811a4a0068835e6bf` (PSG write-select e latch-edge evidence).
 **HEAD da main após PR #1521:** `d4ea09fa6a7b790f55eb82196997d474239a0975` (correção da classe de endereço da equação Bus Signals).
-**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).\n**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
+**HEAD da main após PR #1526:** `fe50a53a1054d9fd6eddca73d2adbcaf03a9e84d` (benchmark Release device-local do PSG SMS1 e relatório de desempenho).
+**HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
@@ -801,10 +802,13 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **OBSERVATION:** SMS Power Bus Signals publishes an active-low PSG write equation using /IORQ, /WR, A7/A6/A0. Under a literal raw-Z80-bit interpretation it selects A7=1,A6=0,A0=0 ($BE VDP-data class), not $7E; an earlier draft's $7E interpretation was corrected because it omitted A7/A6.
 - **Conflict:** Sega/SMS Official Docs specify $7F; SMS Power SN76489 docs report writes in $40-$7F, with $7F recommended and some games using $7E. The equation's A0 condition is inconsistent with that port/mirror description.
 - **Comparator boundary:** TI SN76489AN's discrete CE/WE/READY and ~32-clock transfer are not applied to the Sega integrated PSG. GG official docs' no-wait statement is comparison only, not SMS1 FACT.
-- **Address class now corroborated:** Charles MacDonald's 2012 SMS Power address table maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes; the 2002 315-5216 discussion says those three address lines are decoded; 2016 I/O mapping and the SMS I/O Port Map show PSG writes across $40-$7F. Preferred compatibility model: A7=0, A6=1, A0 ignored (OBSERVATION, not Sega chip-level FACT).\n- **Source discrepancy:** Bus Signals equation still selects the opposite A7/A6 class under its stated notation; likely transcription/polarity error or undocumented signal convention. It is not used as the decoder model.\n- **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
+- **Address class now corroborated:** Charles MacDonald's 2012 SMS Power address table maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes; the 2002 315-5216 discussion says those three address lines are decoded; 2016 I/O mapping and the SMS I/O Port Map show PSG writes across $40-$7F. Preferred compatibility model: A7=0, A6=1, A0 ignored (OBSERVATION, not Sega chip-level FACT).
+- **Source discrepancy:** Bus Signals equation still selects the opposite A7/A6 class under its stated notation; likely transcription/polarity error or undocumented signal convention. It is not used as the decoder model.
+- **UNKNOWN:** exact internal PSG latch edge, write pulse width and setup/hold. No T3, /WR edge or 32-clock delay is inferred.
 - **Runtime:** documentation-only; no decoder, bus commit plan or PSG runtime change.
 - **Correction:** the literal raw-bit interpretation of the equation selects `$BE` VDP-data class, not `$7E`; the previous draft omitted A7/A6 and was corrected by PR #1521.
-- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/clock plus IC5 pin-10 audio capture.\n- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
+- **Capture plan:** `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` prepared; **NOT RUN**. It specifies address/mirror tests and synchronized `/IORQ`/`/WR`/address/data/clock plus IC5 pin-10 audio capture.
+- **Next:** retain `$40-$7F` as provisional SMS1 compatibility address class, but keep the bus commit plan and port `$7F` integration blocked until the internal latch-acceptance event is evidenced.
 
 
 ---
