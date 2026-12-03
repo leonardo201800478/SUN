@@ -454,3 +454,13 @@ A fatia implementa o estado digital SMS1: latch/data, três tone periods, quatro
 As incertezas são políticas explícitas no snapshot: reload/preserve de tone counter em escrita, reload/preserve do noise divider em escrita e Tone-2 noise bloqueado por padrão. O modelo Tone-2 independente é opt-in e não afirma phase-lock. A discrepância do clock de ruído e o commit edge do port $7F permanecem UNKNOWN.
 
 Esta etapa não inclui integração CHRONOS, decoder I/O, mixer, PCM, DSP, CPAL ou gameplay. Issue #1509 permanece OPEN; a próxima etapa depende de revisão adversarial e CI do crate.
+
+
+
+## SMS-PSG-003 — closeout do núcleo digital SMS1 PSG
+
+A primeira fatia do núcleo digital foi integrada pela [PR #1515](https://github.com/leonardo201800478/SUN/pull/1515), merge SHA `7353c09012d7e0a16498fa718a0a337628418bff`, validada no HEAD `c16f30041f257463d49d74a2c4482a9819eee215`. CI [#47201032543](https://github.com/leonardo201800478/SUN/actions/runs/47201032543) passou: Rustfmt, Clippy, testes do workspace, Release build, PowerShell tooling, isolamento V1, documentação, change-impact e quality/unit regression. O temporal microbench [#47201032765](https://github.com/leonardo201800478/SUN/actions/runs/47201032765) também concluiu com sucesso, mas não é benchmark de PSG. R2/R3/workflow validation foram SKIPPED.
+
+O crate `sun-sms-psg` oferece estado digital SMS1, protocolo latch/data, counters, /16 phase, fixed-noise observation model, LFSR e snapshot/restore explícito. Não possui clock independente e ainda não está integrado ao CHRONOS/máquina.
+
+Issue #1509 permanece OPEN. Tone-2 noise é bloqueado por padrão; políticas de escrita de counters continuam explícitas; a discrepância de clock e o commit edge de $7F continuam UNKNOWN. Sem mixer/PCM/DSP/CPAL, I/O decoder, hardware ou gameplay validation. Próxima etapa: revisão adversarial do core e planejamento de integração temporal.

@@ -15,14 +15,15 @@
 **HEAD da main após PR #1512:** `f43af38213499c1890b0b35806cef579a573cb45` (vetores LFSR derivados e discrepância de clock do ruído).
 **HEAD da main após PR #1513:** `dbc1c10f84e04b84984dbb676d3e263a7b78aef5` (closeout documental da atualização de evidências PSG).
 **HEAD da main após PR #1514:** `97662c75ba44fd741488cc8a737ee4c202ec64a2` (closeout final de SMS-PSG-002).
+**HEAD da main após PR #1515:** `7353c09012d7e0a16498fa718a0a337628418bff` (primeiro núcleo digital SMS1 PSG).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ---
 
 ## 1. Estado executivo
 
-**Fase ativa:** primeira fatia vertical SMS — início do PSG digital core em paralelo à pesquisa SMS-IO-001. PR #1507 integrada; decoder de produção continua bloqueado pelos UNKNOWN remanescentes.
-**Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan; escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN. O crate `sun-sms-psg` foi criado em branch própria, com estado digital explícito e avanço por ciclos inteiros; ainda não está integrado ao CHRONOS/máquina.
+**Fase ativa:** primeira fatia vertical SMS — revisão adversarial e integração temporal do PSG digital core em paralelo à pesquisa SMS-IO-001. PR #1515 integrada; decoder de produção continua bloqueado pelos UNKNOWN remanescentes.
+**Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan; escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN. O crate `sun-sms-psg` foi integrado ao workspace pela PR #1515, com estado digital explícito e avanço por ciclos inteiros; ainda não está integrado ao CHRONOS/máquina.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
 **Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
@@ -44,7 +45,7 @@
 | Integração CHRONOS + Z80 + adapter | `IN PROGRESS` | Bridge e handshake T-state publicados; SMS-MEM-001 exercita opcode fetch, leitura e commit de escrita. sun-sms-vdp possui core de estado isolado e sun-sms-psg possui core digital isolado; ainda sem agenda/dispatcher operacional, admission/watermark global, I/O Z80, renderer VDP, integração PSG ou máquina SMS completa |
 | Mapa/memória/cartucho SMS | `PASS (SMS-MEM-001)` | Memória, ROM linear, Sega mapper e RAM SMS integrados/testados; SRAM, BIOS e I/O ainda fora do escopo |
 | Snapshot composto | `NOT STARTED` | CPU, adapter e coordenador ainda não compõem uma máquina restaurável |
-| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core PASS; PSG digital core initial slice)` | `sun-sms-vdp` device-state core integrado; sem I/O Z80, renderer ou timing sub-line. A known-mask de status não é drive-mask elétrica. `sun-sms-psg` criado com latch/data, tone counters, fixed-noise observation model, LFSR, /16 phase e snapshot explícito; sem integração CHRONOS/I/O/PCM. Tone-2 noise permanece bloqueado por política default; políticas de fase de escrita permanecem explícitas.
+| VDP SMS1 / PSG SN76489 | `IN PROGRESS (VDP core PASS; PSG digital core initial slice)` | `sun-sms-vdp` device-state core integrado; sem I/O Z80, renderer ou timing sub-line. A known-mask de status não é drive-mask elétrica. `sun-sms-psg` core digital inicial MERGED pela PR #1515 (CI #47201032543 PASS): latch/data, tone counters, fixed-noise observation model, LFSR, /16 phase e snapshot explícito; sem integração CHRONOS/I/O/PCM. Tone-2 noise permanece bloqueado por política default; políticas de fase de escrita permanecem explícitas.
 | ZEXDOC / ZEXALL | `NOT RUN` | Não iniciar campanha completa antes dos pré-requisitos semânticos |
 | ROMs diagnósticas SMS | `NOT RUN` | ROMs locais; não versionar binários |
 
@@ -740,11 +741,14 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 ## SMS-PSG-003 — SMS1 digital PSG core (2026-12-03)
 
 - **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509), OPEN.
-- **Branch:** `feat/sun-v2-sms1-psg-digital-core`, baseada na main após PR #1514: `97662c75ba44fd741488cc8a737ee4c202ec64a2`.
-- **Crate:** `SUN-V2/crates/sms-psg`, package `sun-sms-psg`; registrado em `SUN-V2/Cargo.toml`.
+- **PR:** [#1515](https://github.com/leonardo201800478/SUN/pull/1515), MERGED.
+- **Validated PR HEAD:** `c16f30041f257463d49d74a2c4482a9819eee215`.
+- **Merge SHA:** `7353c09012d7e0a16498fa718a0a337628418bff`.
+- **CI:** [#47201032543](https://github.com/leonardo201800478/SUN/actions/runs/47201032543) SUCCESS. Windows x64 Rustfmt, Clippy, workspace tests, Release build, PowerShell tooling, V1 isolation, documentation hygiene, change-impact classification and quality/unit regression PASS. Temporal microbench [#47201032765](https://github.com/leonardo201800478/SUN/actions/runs/47201032765) SUCCESS (CHRONOS-only benchmark; not a PSG performance benchmark). R2/R3/workflow validation SKIPPED, not PASS.
+- **Crate:** `SUN-V2/crates/sms-psg`, package `sun-sms-psg`; registered in `SUN-V2/Cargo.toml` and `Cargo.lock`.
 - **Contrato:** `SUN-V2/docs/sms/PSG_SMS1_CORE_001.md`.
 - **Escopo implementado:** protocolo latch/data; 3 tone periods de 10 bits; 4 attenuation registers; divisor /16 com fase inteira; 3 tone counters; fixed noise counter model 0x10/0x20/0x40; LFSR de 16 bits, taps 0x0009 e saída bit 0 pós-shift; estado/snapshot explícito e restore atômico.
 - **Políticas explícitas:** tone counter preserve/reload on write; noise divider preserve/reload on noise write; Tone-2 noise blocked ou modelo de contador independente opt-in. Não há defaults de power-on/fase.
 - **Limites:** Tone-2 noise usa `BlockUnresolved` como política padrão; modelo independente é apenas OBSERVATION comparativa e não declara phase-lock. Divergência de clock manual Mark III/SMS Power permanece UNKNOWN. Sem I/O decoder/commit edge, CHRONOS integration, mixer, PCM, DSP, CPAL ou gameplay.
-- **Validação planejada:** CI Windows x64 com fmt, clippy, workspace tests e Release build; testes unitários do crate cobrem protocolo, contador, /16 chunk invariance, vetores LFSR derivados, rate 3 block atomic e snapshot/restore.
-- **Next:** revisar adversarialmente API e políticas, executar CI no SHA exato, depois integrar o PSG como participante temporal sem relógio independente. Não conectar $7F antes do commit edge de I/O estar sustentado pela evidência.
+- **Validação:** 15 testes unitários no crate e validação Windows x64 CI no SHA exato. O primeiro CI identificou ausência do package no lockfile e diferenças de rustfmt; ambos foram corrigidos antes da execução final PASS.
+- **Next:** revisão adversarial da API e políticas; depois integrar o PSG como participante temporal sem relógio independente. Não conectar $7F antes do commit edge de I/O estar sustentado pela evidência.
