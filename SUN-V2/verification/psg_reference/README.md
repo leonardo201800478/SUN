@@ -7,6 +7,7 @@ This directory contains an original, standard-library-only Python generator for 
 Run from this directory:
 
     python build_fixture.py --scenario tone2-rewrite-sweep --output ../../tests/roms/psg-differential/tone2-rewrite.sms --manifest ../../tests/roms/psg-differential/tone2-rewrite.manifest.json
+    python build_fixture.py --scenario fixed-noise --noise-control 0xE5 --output ../../tests/roms/psg-differential/white-rate1.sms --manifest ../../tests/roms/psg-differential/white-rate1.manifest.json
 
 The generator writes a 32 KiB ROM and a JSON manifest containing the ROM SHA-256, scenario, PSG write sequence, instruction T-state positions and explicit delay intervals.
 
@@ -17,7 +18,7 @@ Supported scenarios:
 - **address-alias-sweep** — tests $40, $41, $5E, $5F, $7E, $7F and negative controls $C0/$C1.
 - **high-byte-sweep** — tests OUT (C),A with B = $00, $40, $80, $C0.
 - **tone-period-boundaries** — tests tone periods 0, 1, 2, 3 and $3FF.
-- **fixed-noise** — tests periodic and white fixed-noise selections.
+- **fixed-noise** — emits one fixed-noise mode per ROM; select E0/E1/E2 for periodic rates 0..2 or E4/E5/E6 for white rates 0..2 with the noise-control parameter. The ROM halts after the control write; the reference trace harness must capture at least 65,535 LFSR shifts for a full-cycle comparison.
 - **noise-control-rewrite-sweep** — repeats noise-control writes across a deterministic phase schedule.
 - **tone2-rewrite-sweep** — starts Tone-2 periodic noise at N1=$40, then alternates N2=$20 and N1=$40 for 32 writes. The generated write schedule covers all 16 residues modulo the 16-T-state PSG input divider and spans more than the candidate 2*N1 interval. This is a property of the generated instruction schedule, not a hardware result.
 
