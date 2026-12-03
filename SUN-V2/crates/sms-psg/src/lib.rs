@@ -706,6 +706,47 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_tone_two_noise_write_is_accepted_but_advance_is_blocked() {
+        let mut initial = state();
+        initial.noise_divider_write_policy =
+            NoiseDividerWritePolicy::ReloadOnNoiseRegisterWrite;
+        let mut psg = SmsPsg::new(initial).unwrap();
+
+        let effect = psg.write_data(0xe3).unwrap();
+        assert_eq!(effect.new_value, 3);
+        assert!(effect.lfsr_reinitialized);
+        assert!(effect.noise_divider_phase_changed);
+        assert_eq!(psg.noise_control(), 3);
+        assert_eq!(psg.snapshot().noise_counter, 4);
+
+        let before = psg.snapshot();
+        assert_eq!(
+            psg.advance_input_clocks(16),
+            Err(PsgError::Tone2NoiseClockBlocked)
+        );
+        assert_eq!(psg.snapshot(), before);
+    }
+
+    #[test]
+    fn tone_counter_write_policy_is_explicit() {
+        let mut preserve = state();
+        preserve.tone_periods[0] = 10;
+        preserve.tone_counters[0] = 7;
+        let mut preserve_psg = SmsPsg::new(preserve).unwrap();
+        preserve_psg.write_data(0x85).unwrap();
+        assert_eq!(preserve_psg.snapshot().tone_counters[0], 7);
+
+        let mut reload = state();
+        reload.tone_periods[0] = 10;
+        reload.tone_counters[0] = 7;
+        reload.tone_counter_write_policy =
+            ToneCounterWritePolicy::ReloadOnEveryTonePeriodByte;
+        let mut reload_psg = SmsPsg::new(reload).unwrap();
+        reload_psg.write_data(0x85).unwrap();
+        assert_eq!(reload_psg.snapshot().tone_counters[0], 5);
+    }
+
+    #[test]
     fn noise_write_phase_policy_is_explicit_and_snapshot_preserved() {
         let mut preserve = state();
         preserve.noise_counter = 7;
