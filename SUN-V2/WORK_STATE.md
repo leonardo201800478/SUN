@@ -644,3 +644,23 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **Estado:** VDP-SMS1-001 PASS somente no escopo device-state core; F2-SMS-001 permanece BLOCKED / NOT RUN.
 - **Histórico de CI:** run #47143022286 (HEAD `b9a62546e1c4fc990c63b51605fa4f8af2e6e59a`) falhou Rustfmt por vírgula ausente no match; run #47143289028 (HEAD `a289a7a830eddad08ea990f6ee831f1ac0749397`) falhou Rustfmt por ordenação de imports. Ambas as correções foram incorporadas antes do HEAD final `ed09a087...`; apenas #47143509617 é a validação final PASS.
 - **Próxima unidade:** Z80-IO-001: I/O M-cycles, TW automático, WAIT externo, sample T3 e commit device-specific. Não inventar o commit edge do VDP; manter a integração de escrita bloqueada até evidência ou revisão formal.
+
+
+---
+
+## Z80-IO-001 — immediate accumulator I/O M-cycles (2026-12-03)
+
+- **Branch:** `feat/sun-v2-z80-io-001`.
+- **Baseline main:** `d840f181ecb96cea6c85103ff5e00a796f8c5064` (reconfirmed before branch creation).
+- **Current implementation HEAD at documentation update:** `d90dacf02cc3e3d78053e4c3fb16825e14ca209f`.
+- **Status:** `IN PROGRESS`; Windows x64 CI, clippy, fmt and tests are pending. Do not report PASS until checks are tied to the final PR HEAD.
+- **Scope:** implement only Z80 `IN A,(n)` (`0xDB`) and `OUT (n),A` (`0xD3`) as resumable M-cycles. No complete Z80 claim, no SMS I/O decoder, no VDP/PSG integration.
+- **CPU behavior:** M1 fetch + immediate memory operand read + I/O M-cycle; 11 base T-states (4+3+4). Port address is A:n. IN samples a resolved byte at R1 `IoReadT3Inference`; OUT retains A as data and requires a peripheral-owned `DeviceSpecific` commit plan.
+- **WAIT/automatic TW:** one automatic TW is mandatory for every I/O M-cycle. WAIT is sampled at T2 and at the automatic TW; the automatic TW satisfies the T2 request if WAIT is released by its own sample. WAIT still asserted at the automatic-TW sample requests an external TW, sampled until release. The bus ledger records automatic TW separately from external/fixture WAIT and preserves this state in snapshots.
+- **Safety boundary:** OUT without a supported device commit plan returns `BlockedIoWriteBoundary` before advancing time. This increment accepts a DeviceSpecific commit only at the current T3 grant boundary; sub-T-state device edges remain unsupported. SMS VDP writes remain blocked until their acceptance edge is evidenced.
+- **Implementation files:** `crates/z80-core/src/lib.rs`, `crates/bus-core/src/lib.rs`, `crates/z80-bus-adapter/src/lib.rs`, `crates/z80-chronos-bridge/src/lib.rs`; contracts/READMEs and `docs/z80/Z80_IO_001.md`.
+- **Tests added:** CPU-level IN/OUT and WAIT/snapshot cases; bus-core automatic-TW versus external-WAIT cases; adapter I/O sample/commit/restore; bridge end-to-end IN/OUT, pre-time block, and exactly-once commit.
+- **Evidence:** Zilog UM008011-0816, I/O cycle Figure 7 and instruction descriptions; approved R1 v0.3.18 §7.5. IN T3 remains an R1-bounded inference. No R1/R2/R5 files changed.
+- **Dependencies:** none added; no Cargo manifest/lockfile changes.
+- **Validation:** `NOT RUN` locally in this session; CI pending. No ROM or hardware test run.
+- **Next action:** inspect the full diff for protocol consistency, run Windows x64 workspace fmt/Clippy/tests/release through CI, correct failures, then open/review PR. Merge only after the final PR SHA has all applicable required checks PASS. Update this entry with final HEAD, run IDs and merge SHA after completion.
