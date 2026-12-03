@@ -424,6 +424,16 @@ def main() -> int:
             ),
         },
         {
+            "name": "B_snapshot_allows_pending_ack_commit_without_active_acknowledge",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "new": "if False and irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_ack_commit_requires_active_acknowledge_atomically"
+            ),
+        },
+        {
             "name": "B_snapshot_accepts_ack_commit_coordinate_without_effect",
             "source_relative": "snapshot_reference.py",
             "old": "if irq.device_effect_presence is AckPresence.NONE and irq.commit_at_common is not None:",
