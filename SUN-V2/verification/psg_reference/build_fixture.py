@@ -237,7 +237,7 @@ def build_fixture(
         "delay_tstates": delay_tstates,
         "sweep_count": sweep_count,
         "noise_control": noise_control if scenario == "fixed-noise" else None,
-        "tstates_before_halt": p.tstates,
+        "tstates_through_halt": p.tstates,
         "writes": [asdict(w) for w in p.writes],
         "delays": p.delays,
         "status": "GENERATED_NOT_EXECUTED",
