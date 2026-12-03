@@ -846,16 +846,14 @@ impl PendingBusTransaction {
         })
     }
 
-    /// Apply a device effect and record its commit in the same caller-owned
-    /// atomic section. The closure must itself be atomic: on Err it must not
-    /// leave a partial device mutation.
     /// Capture a device value and its read-side effect exactly once.
     ///
     /// The closure is not invoked when this marker was already sampled; the
     /// recorded value is returned instead. It is also not invoked when the
     /// transaction, boundary, WAIT state, or automatic-TW prerequisites fail.
     /// The closure must be infallible and must apply the device's sample effect
-    /// atomically with producing the value.
+    /// atomically with producing the value. The machine owner must include the
+    /// device state and this ledger in the same composite snapshot cut.
     pub fn sample_with<F>(
         &mut self,
         key: TransactionKey,
@@ -915,6 +913,9 @@ impl PendingBusTransaction {
         })
     }
 
+    /// Apply a device effect and record its commit in the same caller-owned
+    /// atomic section. The closure must be atomic: on Err, it must not leave
+    /// a partial device mutation.
     pub fn commit_with<E, F>(
         &mut self,
         key: TransactionKey,
