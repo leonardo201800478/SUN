@@ -1,8 +1,8 @@
 # SMS1 PSG — independent emulator source audit 001
 
-**Date:** 2026-12-03  
-**Status:** SOURCE-LEVEL AUDIT COMPLETE — RUNTIME DIFFERENTIAL NOT RUN  
-**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
+**Date:** 2026-12-03
+**Status:** SOURCE-LEVEL AUDIT COMPLETE — RUNTIME DIFFERENTIAL NOT RUN
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Related:** [issue #1509](https://github.com/leonardo201800478/SUN/issues/1509), [PSG_SMS1_001.md](PSG_SMS1_001.md), [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md), [PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 
 ## 1. Purpose and evidence rules
