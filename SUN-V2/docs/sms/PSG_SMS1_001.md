@@ -3,6 +3,7 @@
 **Date:** 2026-12-03
 **Status:** CONTRACT DEFINITION — no V2 PSG implementation or I/O integration in this increment
 **Related issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
+**Capture protocols:** [write acceptance](PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md), [Tone-2 noise phase](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 **Scope:** SMS1 integrated PSG in the Sega 315-5124 VDP. SMS2/315-5246, SG-1000 discrete PSG and PAL-M board clocks are not implicitly covered.
 
 ## 1. Purpose and evidence policy
@@ -70,7 +71,9 @@ SMS Power describes the Sega-integrated noise generator as using a 16-bit LFSR, 
 
 V1's SMS profile uses seed `0x8000`, a 16-bit state, and taps 0/3 for white noise. These are useful comparison observations, not independent hardware proof.
 
-**BLOCKED detail — Tone 2 coupling:** V1 uses a dedicated noise counter with a derived period and a separate phase toggle. Its own A1 audit identifies the phase relationship to the Tone 2 output as unproven, especially across writes and divider boundaries. Do not replace this with a direct Tone 2 edge connection or copy the V1 counter model into V2 until a discriminating reference sequence exists.
+**OBSERVATION — candidate Tone 2 noise model:** SMS Power's SN76489 reverse-engineering page describes a dedicated noise counter whose reload is selected as `0x10`, `0x20`, `0x40`, or the Tone 2 period. That counter output toggles at expiry; the LFSR shifts on its rising transition. This supports an independent noise-counter model whose *period* is sourced from Tone 2, rather than proving that the Tone 2 output pin directly clocks the LFSR. The Sega SMS Official Docs separately describes Tone Generator #3 as the selectable noise-clock source. Sources: [SMS Power — SN76489, Noise channel](https://www.smspower.org/Development/SN76489), [SMS Power — SMS Official Docs, Noise Generator Control](https://www.smspower.org/Development/SMSOfficialDocs).
+
+**BLOCKED detail — Tone 2 phase:** neither source defines whether a Tone 2 period write changes an already-running noise countdown, whether the noise divider synchronizes to Tone 2 output phase, or how the divider behaves when the noise-control register is rewritten. The V1 A1 audit likewise identifies phase behavior across writes and divider boundaries as unproven. V2 therefore retains `IndependentCounterObservation` as an explicit non-default comparison model and `BlockUnresolved` as the default policy. Do not promote the candidate model to the SMS1 profile without a discriminating reference sequence or hardware capture.
 
 **UNKNOWN:** whether a noise-control write resets only the LFSR or also changes/reset the divider phase on every supported SMS1 board revision. Preserve these as separate state questions.
 
@@ -102,9 +105,9 @@ The Sega service manual documents the NTSC VDP reference clock and Z80 clock. Th
 |---|---:|---|---|
 | SMS1 NTSC | 3.579545 MHz | FACT for Z80 clock from service manual; PSG equality and /16 are OBSERVATION | Absolute reset phase remains UNKNOWN |
 | European PAL | 3.546893 / 3.546895 MHz candidates | OBSERVATION / source discrepancy | Do not collapse the two values |
-| Brazilian PAL-M | 3.575611 MHz candidate versus 3.579545 MHz V1 setting | UNKNOWN for the target TecToy board | Video subcarrier does not prove CPU/PSG clock |
+| Brazilian PAL-M / TecToy | 3.575611 MHz candidate (MAME: 10.726833 MHz / 3); V1 uses 3.579545 MHz | OBSERVATION candidate / UNKNOWN for target board | 3.575611 MHz is also the PAL-M burst frequency; measure IC5 pin 34 (CPU clock) and pin 30 (VDP master clock) on the target board |
 
-The exact source distinctions and derivations are maintained in [AUDIO_CLOCK_RESEARCH.md](../temporal-core/AUDIO_CLOCK_RESEARCH.md) and [CLOCK_DOMAIN_RESEARCH.md](../temporal-core/CLOCK_DOMAIN_RESEARCH.md). A V2 profile must select an explicitly evidenced input clock and preserve integer divider remainder/phase. It must not derive PSG time from host sample rate.
+The exact source distinctions and derivations are maintained in [AUDIO_CLOCK_RESEARCH.md](../temporal-core/AUDIO_CLOCK_RESEARCH.md) and [CLOCK_DOMAIN_RESEARCH.md](../temporal-core/CLOCK_DOMAIN_RESEARCH.md). The 2016 TecToy PAL-M thread reports one XTAL marking of 10.746168 MHz and a community-suggested nominal 10.726834 MHz; neither post supplies a calibrated clock measurement. Do not select the PSG input from the color-burst frequency alone. A V2 profile must select an explicitly evidenced input clock and preserve integer divider remainder/phase. It must not derive PSG time from host sample rate.
 
 ## 5. UNKNOWN — reset, phase and write acceptance
 

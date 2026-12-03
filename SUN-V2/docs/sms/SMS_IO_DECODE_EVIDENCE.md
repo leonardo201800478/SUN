@@ -169,7 +169,10 @@ The service schematic shows the CPU's I/O/control wiring and the 315-5124 connec
 
 ### Reverse-engineering observations (not standalone hardware proof)
 
-- SMS Power, *315-5216 I/O Chip information needed* (2002): https://www.smspower.org/forums/1913-3155216IOChipInformationNeeded
+- SMS Power, *315-5216 I/O Chip information needed* (2002; A7/A6/A0 connection and initial address table): https://www.smspower.org/forums/1913-3155216IOChipInformationNeeded
+- SMS Power, *Minimum circuit necessary to drive the VDP* (2012; Charles MacDonald explicitly maps A7:A6:A0 = 010 and 011 to counter reads / PSG writes): https://www.smspower.org/forums/13947-MinimumCircuitNecessaryToDriveTheVDP
+- SMS Power, *I/O complete mapping* (2016; quotes writes to any address in $40-$7F as PSG writes): https://www.smspower.org/forums/16468-IOCompleteMapping
+- SMS Power, *I/O Port Map* (per-profile SMS1/SMS2/Mark III read/write table): https://www.smspower.org/Development/IOPortMap
 - SMS Power, *SMS I/O mirrors* (2000; contains the transposed A0 row labels noted above, while its parenthetical $BD/$BE examples align with the later mapping): https://www.smspower.org/forums/1069-SMSIOMirrors
 - SMS Power, *Any other Z80 I/O Mirrors?* (2006; lists the even/odd mirror sets and identifies A0/A6/A7 as decoded bits): https://www.smspower.org/forums/9286-AnyOtherZ80IOMirrors
 - Charles MacDonald, *SMS/GG hardware notes*, reproduced in Gearsystem: https://github.com/drhelius/Gearsystem/blob/master/skills/gearsystem-debugging/references/smstech.md
@@ -203,12 +206,14 @@ SMS Power's [Bus Signals](https://www.smspower.org/Development/BusSignals) page 
 
 `#(psg write) = #IOREQ + !A7 + A6 + A0 + #WR`
 
-Under the page's stated logic conventions, and assuming A7/A6/A0 are raw Z80 address bits, the equation asserts for A7=1, A6=0, A0=0: the `$BE` VDP-data address class, not `$7E`. This is an even stronger conflict with the software-visible `$7F` PSG port in the Sega manual and SMS Official Docs, and with the SMS Power SN76489 page's report that writes are accepted across `$40-$7F` (with `$7F` recommended and some games using `$7E`). The source does not clarify whether its address variables are inverted signals or whether the equation contains a polarity/transcription error.
+Under the page's stated logic conventions, and assuming A7/A6/A0 are raw Z80 address bits, the equation asserts for A7=1, A6=0, A0=0: the `$BE` VDP-data address class. This conflicts with the software-visible `$7F` PSG port and the reported `$40-$7F` write range.
 
-**Correction note:** an earlier draft called this the `$7E` class by considering only A0; that omitted A7/A6 and was incorrect.
+However, Charles MacDonald's 2012 SMS Power response explicitly maps both `A7:A6:A0 = 0:1:0` and `0:1:1` to counter reads / PSG writes. The 2002 315-5216 discussion says those three address lines are connected to the I/O decoder, and the 2016 I/O mapping post states that writes to any address in `$40-$7F` reach the PSG. Charles MacDonald's VDP notes independently describe the same mirrored range. Taken together, these sources support the provisional write-select class `A7=0, A6=1, A0=don't-care` (low-byte region `$40-$7F`) as an **OBSERVATION**.
 
-This is retained as an OBSERVATION/source discrepancy, not silently corrected. It may be a typo, incomplete equation or a distinction in the internal signal path. It does not establish the internal PSG latch edge.
+**Assessment:** the Bus Signals equation row is inconsistent with the more explicit address table and mirror descriptions, and likely contains a transcription/polarity error or an undocumented signal convention. We retain it as a source discrepancy rather than silently correcting the published page. The preferred provisional SMS1 compatibility decode is the cross-corroborated `$40-$7F` write class; it is not a Sega-published internal logic specification or physical capture.
+
+**Correction note:** an earlier draft called the equation's result the `$7E` class by considering only A0; that omitted A7/A6 and was incorrect. The literal raw-bit result is `$BE`.
 
 The TI SN76489AN's discrete `CE/WE/READY` handshake and approximately 32-clock load interval are not imported into the Sega integrated PSG. Game Gear documentation's “immediately latched/no wait” statement is a separate profile comparison, not SMS1 proof.
 
-The exact SMS1 internal write-acceptance edge, pulse width, setup/hold and mirror behavior remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). No production decoder or `$7F` bus connection is authorized.
+The exact SMS1 internal write-acceptance edge, pulse width and setup/hold remain UNKNOWN. See [PSG_SMS1_WRITE_ACCEPTANCE_001.md](PSG_SMS1_WRITE_ACCEPTANCE_001.md). No production bus commit plan or `$7F` integration is authorized until the acceptance event is established.
