@@ -492,11 +492,11 @@ mod tests {
     #[test]
     fn sega_mapper_keeps_the_first_kibibyte_fixed_and_maps_three_slots() {
         let mut rom = vec![0; 4 * 0x4000];
-        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
         let cartridge = Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap();
-        let mut memory = enabled_memory(cartridge);
+        let memory = enabled_memory(cartridge);
 
         assert_eq!(memory.read(0x0000), BusRead::Driven(0));
         assert_eq!(memory.read(0x03FF), BusRead::Driven(0));
@@ -509,7 +509,7 @@ mod tests {
     #[test]
     fn sega_mapper_register_writes_also_update_the_ram_mirror() {
         let mut rom = vec![0; 4 * 0x4000];
-        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
@@ -556,7 +556,7 @@ mod tests {
     #[test]
     fn power_of_two_rom_size_mirrors_out_of_range_bank_numbers() {
         let mut rom = vec![0; 4 * 0x4000];
-        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn non_power_of_two_rom_size_does_not_mirror_unavailable_banks() {
         let mut rom = vec![0; 3 * 0x4000];
-        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
@@ -589,7 +589,7 @@ mod tests {
     #[test]
     fn mapper_register_remains_active_when_system_ram_is_disabled() {
         let mut rom = vec![0; 4 * 0x4000];
-        for (bank, bytes) in rom.chunks_exact_mut(0x4000).enumerate() {
+        for (bank, bytes) in rom.chunks_mut(0x4000).enumerate() {
             bytes.fill(bank as u8);
         }
         let mut memory = enabled_memory(Cartridge::new_sega(rom, [0, 1, 2], 0).unwrap());
