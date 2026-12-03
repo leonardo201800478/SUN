@@ -654,7 +654,7 @@ impl PendingBusTransaction {
         }
 
         let mut next_t2_wait_asserted = self.wait.t2_wait_asserted;
-        let mut next_external_wait_pending = self.wait.external_wait_pending;
+        let next_external_wait_pending;
 
         if let Some(previous) = self.wait.last_sample {
             if sample_id == previous.sample_id {
