@@ -34,7 +34,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Current candidate coverage
 
-The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integrity tests**, **9 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **301 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **302 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -47,7 +47,7 @@ The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integri
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
 | `test_snapshot.py` | 33 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
-| `test_replay.py` | 29 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
+| `test_replay.py` | 30 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
 | `test_z80_bridge_boundary_model.py` | 16 | Z80-INT-002B auxiliary model: safe horizon and pre-edge/endpoint obligations, tie sets, explicit resolution, same-edge release, stale grants, LateInput and fractional-edge rejection |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
@@ -55,7 +55,7 @@ The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integri
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **301** | 261-test baseline plus 15 R2-T11, 9 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 7 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 8 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
@@ -64,7 +64,7 @@ The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integri
 
 **Z80-INT-002B boundary-handshake auxiliary model (2026-12-03):** 16 tests distinguish reaching a temporal edge from granting CPU consumption of the T-state. They cover safe-horizon stops, pre-edge obligations, endpoint ties as an unordered set, partial/full resolution, same-edge release without double-advance, stale grants, LateInput and rejection of fractional edges. The model is independent Python using exact `Fraction`; it does not implement admission, global W, deadlines lifecycle, WAIT, IRQ/NMI, I/O, snapshot composition or production Rust. These cases are auxiliary evidence for the already implemented bridge handshake and do not reopen R3 or promote a gate.
 
-**R2-T12 replay-log integrity extension (2026-12-03):** nine cases validate accepted-log consistency with profile participant contracts, monotonically nondecreasing accepted timestamps, deterministic same-time ordering for commutative/noncommutative inputs, monotonic incremental admission time, applied-ID accepted-log prefix/order and virtual-effect payload correspondence. Seven targeted replay mutants exercise the guards. The extension does not change R1 v0.3.18, the approved R2 closeout or production Rust/CHRONOS.
+**R2-T12 replay-log integrity extension (2026-12-03):** ten cases validate accepted-log consistency with profile participant contracts, monotonically nondecreasing accepted timestamps, deterministic same-time ordering for commutative/noncommutative inputs, monotonic incremental admission time, applied-ID accepted-log prefix/order and virtual-effect payload correspondence. Eight targeted replay mutants exercise the guards. The extension does not change R1 v0.3.18, the approved R2 closeout or production Rust/CHRONOS.
 
 **R2-T11 snapshot-integrity extension (2026-12-03):** the 15 added cases reject malformed/impossible transaction lifecycle markers, CREATED progress that differs from its admission coordinate (while allowing a positive absolute admission coordinate), committed effects before dispatch, inconsistent IRQ acknowledge/vector/device-commit state, pending acknowledge effects crossing the watermark, and malformed optional error/marker metadata. Capture and forged-restore paths are tested for atomic rejection. The mutation runner copies the complete fixture directory (including committed CSV vectors), targets both `deadline_reference.py` and `snapshot_reference.py`, and executes the full suite for each mutant. A mutant is KILLED only when its named target fails by assertion and no test errors occur; a test error makes the result BLOCKED, not KILLED. This extension does not alter R1 v0.3.18, the R2 closeout, or production Rust/CHRONOS.
 
