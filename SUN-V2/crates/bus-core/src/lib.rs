@@ -653,6 +653,9 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidWaitSource);
         }
 
+        let mut next_t2_wait_asserted = self.wait.t2_wait_asserted;
+        let mut next_external_wait_pending = self.wait.external_wait_pending;
+
         if let Some(previous) = self.wait.last_sample {
             if sample_id == previous.sample_id {
                 if previous.source == source
@@ -692,7 +695,7 @@ impl PendingBusTransaction {
                 if self.wait.automatic_tw_count != 1 || previous.sample_id != 0 {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
-                self.wait.external_wait_pending = asserted;
+                next_external_wait_pending = asserted;
             } else {
                 // Every external TW must have been requested by the previous
                 // WAIT sample. For I/O, the mandatory automatic TW satisfies a
@@ -700,7 +703,7 @@ impl PendingBusTransaction {
                 if !self.wait.external_wait_pending {
                     return Err(TransactionError::InvalidWaitBoundary);
                 }
-                self.wait.external_wait_pending = asserted;
+                next_external_wait_pending = asserted;
             }
         } else {
             if sample_id != 0 || boundary != WaitBoundary::T2Falling {
@@ -710,8 +713,8 @@ impl PendingBusTransaction {
                 self.descriptor.operation,
                 BusOperation::IoRead | BusOperation::IoWrite
             );
-            self.wait.t2_wait_asserted = asserted;
-            self.wait.external_wait_pending = !io_operation && asserted;
+            next_t2_wait_asserted = asserted;
+            next_external_wait_pending = !io_operation && asserted;
         }
 
         if !matches!(
@@ -721,6 +724,8 @@ impl PendingBusTransaction {
             return Err(TransactionError::InvalidState);
         }
 
+        self.wait.t2_wait_asserted = next_t2_wait_asserted;
+        self.wait.external_wait_pending = next_external_wait_pending;
         self.wait.sample_count = self
             .wait
             .sample_count
