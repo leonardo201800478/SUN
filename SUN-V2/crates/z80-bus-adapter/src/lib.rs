@@ -473,6 +473,73 @@ mod tests {
     }
 
     #[test]
+    fn completed_transaction_id_cannot_be_admitted_again_after_restore() {
+        let action = Z80Action::M1(M1Pins {
+            transaction_id: 21,
+            phase: M1Phase::T1,
+            address: 0x4000,
+            m1_n: false,
+            mreq_n: true,
+            rd_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            opcode_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x61, 3);
+        let key = adapter.admit_action(action).unwrap();
+        adapter
+            .sample_read(key, 0, BusBoundary::M1OpcodeT3, 0x00)
+            .unwrap();
+        adapter.complete(key).unwrap();
+
+        let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+        assert_eq!(
+            restored.admit_action(action),
+            Err(AdapterError::TransactionAlreadyTerminal)
+        );
+        assert!(!restored.has_pending_transaction());
+    }
+
+    #[test]
+    fn cancelled_transaction_id_and_descriptor_reuse_are_rejected() {
+        let action = Z80Action::M1(M1Pins {
+            transaction_id: 22,
+            phase: M1Phase::T1,
+            address: 0x4000,
+            m1_n: false,
+            mreq_n: true,
+            rd_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            opcode_sample: false,
+        });
+        let mut adapter = Z80BusAdapter::new(0x62, 3);
+        let key = adapter.admit_action(action).unwrap();
+        adapter.cancel(key).unwrap();
+
+        assert_eq!(
+            adapter.admit_action(action),
+            Err(AdapterError::TransactionAlreadyTerminal)
+        );
+        let different_descriptor = Z80Action::M1(M1Pins {
+            transaction_id: 22,
+            phase: M1Phase::T1,
+            address: 0x5000,
+            m1_n: false,
+            mreq_n: true,
+            rd_n: true,
+            rfsh_n: true,
+            wait_sample: false,
+            opcode_sample: false,
+        });
+        assert_eq!(
+            adapter.admit_action(different_descriptor),
+            Err(AdapterError::TransactionAlreadyTerminal)
+        );
+        assert!(!adapter.has_pending_transaction());
+    }
+
+    #[test]
     fn stale_generation_is_rejected_and_pending_snapshot_is_restorable() {
         let mut cpu = Z80::new(Z80Registers::default());
         cpu.begin_instruction().unwrap();
