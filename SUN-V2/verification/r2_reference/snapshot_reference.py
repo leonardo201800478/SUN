@@ -204,6 +204,8 @@ def _validate_state(state: object) -> str | None:
             return "invalid transaction effect ledger"
         if set(tx.committed_effects).intersection(tx.pending_effects):
             return "overlapping transaction effects"
+        if tx.state is TransactionState.CREATED and tx.progress_common != 0:
+            return "created transaction has consumed temporal progress"
         if tx.state is TransactionState.CREATED and (tx.sampled or tx.committed_effects):
             return "created transaction contains already-applied markers"
         if tx.state is TransactionState.WAITING and (tx.wait_source is None or not tx.wait_source.strip()):
