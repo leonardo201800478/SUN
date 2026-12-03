@@ -39,29 +39,38 @@ Each measured sample restores an identical explicit starting snapshot outside th
 
 ## 3. Results
 
-The table reports the **median of the three process-level statistics**. p50/p95/p99 are per-sample elapsed times for approximately 100 ms of virtual PSG time. Throughput is emulated seconds per measured wall-clock second, calculated from the aggregate measured advance durations.
+Two independent workflow executions were collected, each running three separate benchmark processes:
+- Run [#47209169805](https://github.com/leonardo201800478/SUN/actions/runs/47209169805), artifact `15774368892`, at PR code SHA `b4549a9827e2c8b2a4c389e39c03b110fc2a510e`.
+- Repeat [#47209631707](https://github.com/leonardo201800478/SUN/actions/runs/47209631707), artifact `15775338589`, at report-only PR HEAD `ed1dae09b762f3f4ad9975fe0aa8defbcc6eede3`. The benchmark source itself was unchanged from the first run.
+
+The table reports the **median across all six process runs**. p50/p95/p99 are medians of each process's per-sample percentile for approximately 100 ms of virtual PSG time. Throughput is the median of the six process-level aggregate throughput values.
 
 | Noise selection | Input-clock chunk | p50 (µs) | p95 (µs) | p99 (µs) | Throughput (× realtime) | ns/internal tick |
 |---|---:|---:|---:|---:|---:|---:|
-| Fixed rate 0 | 357,954 | 34.2 | 36.4 | 60.4 | 2,851× | 1.53 |
-| Fixed rate 0 | 256 | 39.3 | 49.9 | 56.9 | 2,501× | 1.76 |
-| Fixed rate 0 | 16 | 128.0 | 151.6 | 178.5 | 761× | 5.72 |
-| Fixed rate 1 | 357,954 | 40.0 | 49.1 | 56.8 | 2,469× | 1.79 |
-| Fixed rate 1 | 256 | 41.7 | 50.1 | 67.0 | 2,349× | 1.86 |
-| Fixed rate 1 | 16 | 120.3 | 210.2 | 219.3 | 791× | 5.38 |
-| Fixed rate 2 | 357,954 | 36.9 | 37.0 | 37.3 | 2,710× | 1.65 |
-| Fixed rate 2 | 256 | 41.5 | 43.5 | 58.3 | 2,360× | 1.85 |
-| Fixed rate 2 | 16 | 117.8 | 137.6 | 165.0 | 837× | 5.27 |
+| Fixed rate 0 | 357,954 | 48.3 | 63.9 | 79.6 | 2,037× | 2.16 |
+| Fixed rate 0 | 256 | 56.1 | 73.5 | 87.9 | 1,883× | 2.51 |
+| Fixed rate 0 | 16 | 185.6 | 255.3 | 279.7 | 573× | 8.29 |
+| Fixed rate 1 | 357,954 | 54.6 | 65.2 | 87.9 | 1,832× | 2.44 |
+| Fixed rate 1 | 256 | 70.6 | 85.2 | 106.1 | 1,381× | 3.15 |
+| Fixed rate 1 | 16 | 174.8 | 240.7 | 243.3 | 582× | 7.81 |
+| Fixed rate 2 | 357,954 | 44.7 | 50.0 | 64.3 | 2,268× | 2.00 |
+| Fixed rate 2 | 256 | 56.1 | 68.8 | 75.1 | 1,870× | 2.51 |
+| Fixed rate 2 | 16 | 175.0 | 226.8 | 236.7 | 604× | 7.82 |
 
-### 3.1 Interpretation
+### 3.1 Runner variance and interpretation
 
-- In bulk mode, the isolated digital core processed approximately **2,469–2,851 seconds of virtual PSG time per wall-clock second** on this runner.
-- At 256 input clocks per call, throughput remained approximately **2,349–2,501× realtime**.
-- At 16 clocks per call, throughput fell to approximately **761–837× realtime**. The extra call overhead is measurable: around 2.9–3.4× the bulk per-tick cost in these fixtures.
-- The relative cost ranking varies with chunk size; this small fixture does not support a robust claim that one fixed-noise selection is universally more expensive. These are software workload timings, not measurements of physical PSG power or sound level.
-- Matching final-state checksums across chunk sizes provide a useful chunk-invariance check for these tested states and intervals; they do not replace the complete machine-level trace/property suite.
+The repeat at the same benchmark source SHA had noticeable process-to-process timing variance on the hosted runner, including outlier runs. Across all six process runs, the observed throughput ranges were:
+- Bulk: approximately 776–2,919× realtime.
+- 256-clock chunks: approximately 701–2,506×.
+- 16-clock chunks: approximately 273–870×.
 
-The result indicates that **the PSG digital-state core is not an obvious standalone CPU bottleneck** under coarse advancement. The next performance gate is to measure it inside the integrated SMS machine, where scheduler call frequency, bus interactions, VDP and audio-output work may change the cost distribution.
+Therefore the medians above are a regression baseline, not a precise prediction for the user's desktop CPU. The more stable first three-run campaign alone was faster; the repeat demonstrates that shared-runner scheduling noise is material. Future A/B decisions must use paired runs on the same runner class and, before performance sign-off, repeat on the target Windows machine.
+
+The robust result across both campaigns is the **relative call-granularity cost**: advancing one /16 PSG tick per API call is substantially slower than batching 256 or more input clocks. In the six-run aggregate, 16-clock chunks achieved roughly 573–604× realtime, versus 1,832–2,268× for bulk chunks. This indicates measurable API-call overhead in extremely fine-grained advancement. It does not authorize changing machine-time boundaries; the integrated scheduler must choose safe horizons under CHRONOS contracts.
+
+Matching final-state checksums across chunk sizes provide a useful chunk-invariance check for these tested states and intervals. They do not replace the complete machine-level trace/property suite.
+
+The result indicates that **the PSG digital-state core is not an obvious standalone CPU bottleneck under coarse advancement**. The next performance gate is to measure it inside the integrated SMS machine, where scheduler call frequency, bus interactions, VDP and audio-output work may change the cost distribution.
 
 ## 4. Validation
 
