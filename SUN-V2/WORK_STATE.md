@@ -928,7 +928,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
 - **Runtime status:** source audit PASS; ares build NOT RUN; MAME build NOT RUN; diagnostic ROM/SHA NOT RUN; identical emulator execution NOT RUN; bus/internal traces NOT RUN; PCM NOT RUN. These are not PASS.
 - **Production boundary:** no PSG semantics, I/O decoder, CHRONOS integration, YM2413 or Rust production code changed. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
-- **Next:** implement the scenario-isolated diagnostic ROM generator and disposable reference instrumentation described in `PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`; build the pinned ares/MAME references and execute identical fixtures. If they disagree, audit a third independent implementation; do not decide by majority.
+- **Next:** the scenario-isolated diagnostic ROM generator is implemented in PR #1540; after validation/merge, build the pinned ares/MAME references, add disposable instrumentation, and execute identical fixtures. If they disagree, audit a third independent implementation; do not decide by majority.
 
 
 ## SMS-PSG-008 — differential execution plan (2026-12-03)
@@ -939,16 +939,28 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Primary pins:** ares v148 commit 0aafd85789215e84e1e43415c07d4c88461b7899; MAME master commit 20d278a27f121c8ef0ca561622267775fa9cab9d. MAME 0.289 remains a separately identified optional control.
 - **Instrumentation:** log I/O writes and PSG internal tick/state in temporary source builds only. No patch is copied into SUN production code. Preserve native tick/counter representations and exact patch hashes.
 - **Fixture scope:** cold-start selected register; $40-$7F aliases; high-byte sensitivity; volume data bytes; periods 0/1/2; periodic/white noise; noise-control writes; Tone-2 steady state and controlled rewrite sweeps.
-- **Execution status:** plan documented; ares build NOT RUN; MAME build NOT RUN; instrumentation NOT RUN; diagnostic ROM/generator NOT RUN; ROM SHA NOT RUN; runtime differential NOT RUN; internal traces NOT RUN; PCM NOT RUN.
+- **Execution status:** plan documented; scenario-isolated generator/static tests now PASS in PR #1540; sample ROM SHA recorded locally. ares build NOT RUN; MAME build NOT RUN; instrumentation NOT RUN; emulator runtime differential NOT RUN; internal traces NOT RUN; PCM NOT RUN.
 - **Production boundary:** no PSG semantic change, I/O decoder, CHRONOS integration or YM2413 work is authorized. Tone2NoiseClockPolicy::BlockUnresolved remains the default.
-- **Next:** validate PR #1535; then implement the disposable fixture generator and reference-only instrumentation, build the pinned emulators and run the same ROM/scenario matrix. If a build or trace field is unavailable, record it as BLOCKED/NOT RUN rather than substituting an unverified proxy.
+- **Next:** validate/merge PR #1540; then build the pinned emulators and add disposable reference-only instrumentation before running the same ROM/scenario matrix. If a build or trace field is unavailable, record it as BLOCKED/NOT RUN rather than substituting an unverified proxy.
 
 
 ## SMS-PSG-009 — source-audit review corrections (2026-12-03)
 
-- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), OPEN; branch `docs/sun-v2-psg-audit-review-fixes-rebase-20261203`. Documentation-only.
+- **Follow-up PR:** [#1537](https://github.com/leonardo201800478/SUN/pull/1537), MERGED; merge SHA `54d0c94a82775a35a8436d034838af9fa8017cba`; CI [#47222513009](https://github.com/leonardo201800478/SUN/actions/runs/47222513009) SUCCESS. Documentation-only.
 - Pins the current-master ares CPU I/O decode blob `3b5a746110e23821bec4e2d80c3eb837fa458b5e` at master commit `99a40a48677075c4b6b120ef69c656fe48fbed98`.
 - Clarifies MAME `device_start()` versus later reset/software-init behavior and records the source-comment versus `case 3` dispatch discrepancy for `m_last_register = 3`.
 - Splits cold-start and reset/software-init fixtures.
 - VDP write acceptance remains blocked pending a VDP-specific source audit/differential. The PSG audit cannot select a VDP compatibility commit event.
 - No production PSG/VDP semantics, I/O decoder or CHRONOS code changes.
+
+
+## SMS-PSG-010 — scenario-isolated diagnostic ROM generator (2026-12-03)
+
+- **PR:** [#1540](https://github.com/leonardo201800478/SUN/pull/1540), OPEN; branch `test/sms1-psg-diagnostic-rom-001`.
+- **Deliverables:** `SUN-V2/tools/psg-reference/build_sms1_psg_diag.py`, `test_build_sms1_psg_diag.py`, `README.md`, and `SUN-V2/docs/sms/PSG_SMS1_DIAGNOSTIC_ROM_001.md`.
+- **Generator SHA-256:** `fd66565e072e53a1275b1094cae27a082c6ea3b5bde24e1be037453ef6984e8a`; **test source SHA-256:** `c26e2465384aaba0d51563305fce4cb98ee2b6893e7401553f0353f3b59f7397`.
+- **Local validation:** Python unit tests 12/12 PASS; test-only Z80 opcode-subset execution matched all 162 address-matrix OUT writes to the manifest (port/data/ROM offset/T-state); full 2048-gap exact-padding range PASS; sample ROM generation and SHA-256 PASS.
+- **CI:** adds a path-filtered Windows x64 Python 3.14.4 test job. Generated .sms and per-run .json files are ignored and remain local-only.
+- **NOT RUN:** full 2048-ROM batch materialization; ares/MAME pinned builds; disposable instrumentation; emulator runtime differential; internal PSG/LFSR traces; PCM corroboration.
+- **Production boundary:** test tooling only; no PSG semantics, SMS I/O decoder, CHRONOS, VDP, mixer, CPAL or YM2413 changes. `Tone2NoiseClockPolicy::BlockUnresolved` remains default.
+- **Next:** validate/merge PR #1540, then build pinned ares/MAME references and execute the scenario ROMs with disposable source instrumentation. Do not infer hardware facts from source agreement alone.
