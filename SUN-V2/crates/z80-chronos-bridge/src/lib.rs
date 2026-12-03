@@ -190,14 +190,29 @@ impl Z80ChronosBridge {
         &mut self,
         constraints: AdvanceConstraints,
     ) -> Result<GrantDecision, BridgeError> {
+        self.grant_next_tstate_with_io_write_commit_plan(constraints, None)
+    }
+
+    /// Grant one T-state, optionally supplying the peripheral-owned I/O-write
+    /// commit plan for an IoWrite T1 action. Without a supported plan, the
+    /// bridge returns BlockedIoWriteBoundary before advancing virtual time.
+    ///
+    /// For this increment, a supplied DeviceSpecific commit boundary must be
+    /// representable at the current T3 grant boundary. Sub-T-state device edges
+    /// remain unsupported and must not be approximated.
+    pub fn grant_next_tstate_with_io_write_commit_plan(
+        &mut self,
+        constraints: AdvanceConstraints,
+        io_write_commit_plan: Option<CommitPlan>,
+    ) -> Result<GrantDecision, BridgeError> {
         self.ensure_operational()?;
         if self.pending_grant.is_some() || self.pending_plan.is_some() {
             return Err(BridgeError::GrantAlreadyPending);
         }
 
         // An endpoint may already have been reached while its CPU T-state was
-        // withheld. Re-plan at the current coordinate; retain the edge until
-        // all deadline/external/causal obligations tied there are resolved.
+        // withheld. Re-plan at the current coordinate; retain the edge and the
+        // I/O-write commit plan until all obligations tied there are resolved.
         if let Some(pending) = self.pending_endpoint {
             let current = self.clock.current_time();
             if current != pending.at {
@@ -209,6 +224,20 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::StaleGrant);
             }
+            let effective_io_plan = match (
+                pending.io_write_commit_plan,
+                io_write_commit_plan,
+            ) {
+                (Some(stored), Some(provided)) if stored != provided => {
+                    return Err(BridgeError::InvalidIoWriteCommitPlan);
+                }
+                (Some(stored), _) => Some(stored),
+                (None, provided) => provided,
+            };
+            if let Some(port_address) = blocked_io_write_boundary(action, effective_io_plan)? {
+                return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
+            }
+
             let plan =
                 plan_advance(current, current, constraints).map_err(|_| BridgeError::Plan)?;
             if has_endpoint_obligation(plan) {
@@ -231,7 +260,10 @@ impl Z80ChronosBridge {
 
             let id = self.next_grant_id;
             let next_grant_id = id.checked_add(1).ok_or(BridgeError::GrantIdExhausted)?;
-            let key = match self.adapter.admit_action(action) {
+            let key = match self
+                .adapter
+                .admit_action_with_io_write_commit_plan(action, effective_io_plan)
+            {
                 Ok(key) => Some(key),
                 Err(error) => {
                     self.faulted = true;
@@ -255,6 +287,9 @@ impl Z80ChronosBridge {
         let action = self.cpu.next_action().map_err(BridgeError::Z80)?;
         if matches!(action, Z80Action::InstructionBoundary { .. }) {
             return Err(BridgeError::InstructionBoundaryPending);
+        }
+        if let Some(port_address) = blocked_io_write_boundary(action, io_write_commit_plan)? {
+            return Ok(GrantDecision::BlockedIoWriteBoundary { port_address });
         }
 
         let edge = self.clock.edge_time_after(1).map_err(BridgeError::Clock)?;
@@ -305,9 +340,6 @@ impl Z80ChronosBridge {
             });
         }
 
-        // The next edge itself is a constrained endpoint. Advance the common
-        // coordinate once, but do not admit a bus transaction or consume the CPU
-        // T-state until the owner-managed obligation has been resolved.
         if has_endpoint_obligation(plan) {
             let preview = self
                 .clock
@@ -334,7 +366,11 @@ impl Z80ChronosBridge {
                 self.faulted = true;
                 return Err(BridgeError::Outcome);
             }
-            self.pending_endpoint = Some(PendingEndpoint { at: target, action });
+            self.pending_endpoint = Some(PendingEndpoint {
+                at: target,
+                action,
+                io_write_commit_plan,
+            });
             return Ok(GrantDecision::StoppedAtEndpoint { at: target, plan });
         }
 
@@ -355,7 +391,10 @@ impl Z80ChronosBridge {
             .commit_advance(preview)
             .map_err(BridgeError::Clock)?;
         self.next_grant_id = next_grant_id;
-        let key = match self.adapter.admit_action(action) {
+        let key = match self
+            .adapter
+            .admit_action_with_io_write_commit_plan(action, io_write_commit_plan)
+        {
             Ok(key) => Some(key),
             Err(error) => {
                 self.faulted = true;
