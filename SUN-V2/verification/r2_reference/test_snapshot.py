@@ -188,6 +188,7 @@ class R2T11SnapshotTests(unittest.TestCase):
 
         supported_pending = machine(
             interrupts=InterruptRecord(
+                accepted="INT",
                 acknowledge_active=True,
                 device_effect_presence=AckPresence.PRESENT,
                 device_effect_commit=AckCommit.PENDING,
