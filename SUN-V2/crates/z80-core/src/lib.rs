@@ -1335,13 +1335,13 @@ fn m1_pins(m1: M1State) -> M1Pins {
 #[cfg(test)]
 mod tests {
     use super::{
-        M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error, Z80ExecutionSnapshot,
-        Z80Registers, Z80TStateInput,
+        IoCyclePhase, M1Phase, MemoryReadPhase, MemoryWritePhase, Z80, Z80Action, Z80Error,
+        Z80ExecutionSnapshot, Z80Registers, Z80TStateInput,
     };
     use std::cell::Cell;
     use sun_bus_core::{
-        BusBoundary, BusOperation, PendingBusTransaction, TransactionDescriptor, TransactionKey,
-        WaitBoundary, WaitSource,
+        BusBoundary, BusOperation, CommitPlan, EvidenceClass, PendingBusTransaction,
+        TransactionDescriptor, TransactionKey, WaitBoundary, WaitSource,
     };
 
     fn key(id: u64) -> TransactionKey {
@@ -1472,6 +1472,122 @@ mod tests {
             memory_commit: None,
             io_sample: None,
             io_commit: None,
+        }
+    }
+
+    fn io_read_wait(id: u64, sample_id: u32, asserted: bool) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            observation = Some(
+                ledger
+                    .record_wait_sample(
+                        transaction_key,
+                        index,
+                        WaitSource::Fixture,
+                        if index == 0 {
+                            WaitBoundary::T2Falling
+                        } else {
+                            WaitBoundary::TwFalling
+                        },
+                        if index == sample_id { asserted } else { true },
+                    )
+                    .unwrap(),
+            );
+        }
+        Z80TStateInput {
+            wait_observation: observation,
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_write_plan() -> CommitPlan {
+        CommitPlan {
+            marker_id: 0,
+            boundary: BusBoundary::DeviceSpecific(0x1234),
+            evidence: EvidenceClass::Fact,
+        }
+    }
+
+    fn io_write_wait(
+        id: u64,
+        sample_id: u32,
+        asserted: bool,
+    ) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::io_write(
+            transaction_key,
+            0x66BE,
+            0x66,
+            io_write_plan(),
+        )
+        .unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let mut observation = None;
+        for index in 0..=sample_id {
+            observation = Some(
+                ledger
+                    .record_wait_sample(
+                        transaction_key,
+                        index,
+                        WaitSource::Fixture,
+                        if index == 0 {
+                            WaitBoundary::T2Falling
+                        } else {
+                            WaitBoundary::TwFalling
+                        },
+                        if index == sample_id { asserted } else { true },
+                    )
+                    .unwrap(),
+            );
+        }
+        Z80TStateInput {
+            wait_observation: observation,
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_read_sample(id: u64, value: u8) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let descriptor = TransactionDescriptor::io_read(transaction_key, 0xA5BE).unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let sample = ledger
+            .sample(
+                transaction_key,
+                0,
+                BusBoundary::IoReadT3Inference,
+                u64::from(value),
+            )
+            .unwrap();
+        Z80TStateInput {
+            io_sample: Some(sample),
+            ..Z80TStateInput::default()
+        }
+    }
+
+    fn io_write_commit(id: u64, effect_id: u64) -> Z80TStateInput {
+        let transaction_key = key(id);
+        let plan = io_write_plan();
+        let descriptor = TransactionDescriptor::io_write(
+            transaction_key,
+            0x66BE,
+            0x66,
+            plan,
+        )
+        .unwrap();
+        let mut ledger = PendingBusTransaction::new(descriptor).unwrap();
+        ledger.begin().unwrap();
+        let receipt = ledger
+            .commit_with(transaction_key, 0, plan.boundary, effect_id, || Ok(()))
+            .unwrap();
+        Z80TStateInput {
+            io_commit: Some(receipt),
+            ..Z80TStateInput::default()
         }
     }
 
