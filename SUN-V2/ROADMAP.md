@@ -373,9 +373,10 @@ A conformidade da fundação do coordenador com a interseção R2-A/R2-T04 foi v
 
 ## Z80-IO-001 — validated candidate (2026-12-03)
 
-- **Candidate branch:** `feat/sun-v2-z80-io-001`; PR #1504 (draft validation PR, not yet merged).
+- **Branch:** `feat/sun-v2-z80-io-001`; PR #1504 MERGED.
 - **Validated HEAD:** `abf6a3a608d9a41b13dec0fef648d65e58f03eb0`.
 - **CI:** [#47154789440](https://github.com/leonardo201800478/SUN/actions/runs/47154789440) SUCCESS — Windows x64 Rust format, Clippy, workspace tests and Release build; V1 isolation, PowerShell tooling, documentation hygiene and quality/unit regression PASS.
 - **Scope:** only `IN A,(n)` and `OUT (n),A`; no SMS I/O decoder, VDP/PSG connection, full Z80 claim or composite machine snapshot. R2/R3 jobs SKIPPED because this change does not modify those reference/prototype suites.
 - **Evidence boundary:** IN data sample uses the R1-bounded `IoReadT3Inference`; OUT accepts only a peripheral-owned `DeviceSpecific` plan at the supported T3 grant boundary. SMS VDP commit edge remains UNKNOWN and blocked.
-- **Next:** finish PR review and merge after final-head checks. Then investigate the SMS I/O decoder and device-specific commit edges without enabling VDP writes by assumption.
+- **Merge SHA:** `2b7c348975796e1054ee56ba64f7befe57550a39`.
+- **Next:** investigate the SMS I/O decoder and device-specific commit edges without enabling VDP writes by assumption.
