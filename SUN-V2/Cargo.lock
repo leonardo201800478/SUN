@@ -40,6 +40,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sun-sms-vdp"
+version = "0.1.0"
+
+[[package]]
 name = "sun-z80-bus-adapter"
 version = "0.1.0"
 dependencies = [
