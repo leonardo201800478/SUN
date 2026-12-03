@@ -464,3 +464,13 @@ A primeira fatia do núcleo digital foi integrada pela [PR #1515](https://github
 O crate `sun-sms-psg` oferece estado digital SMS1, protocolo latch/data, counters, /16 phase, fixed-noise observation model, LFSR e snapshot/restore explícito. Não possui clock independente e ainda não está integrado ao CHRONOS/máquina.
 
 Issue #1509 permanece OPEN. Tone-2 noise é bloqueado por padrão; políticas de escrita de counters continuam explícitas; a discrepância de clock e o commit edge de $7F continuam UNKNOWN. Sem mixer/PCM/DSP/CPAL, I/O decoder, hardware ou gameplay validation. Próxima etapa: revisão adversarial do core e planejamento de integração temporal.
+
+
+
+## SMS-PSG-004 — revisão adversarial da API
+
+A revisão [PSG_SMS1_CORE_REVIEW_001.md](docs/sms/PSG_SMS1_CORE_REVIEW_001.md) avalia o núcleo contra R1 v0.3.18 e R5. Resultado: **PASS WITH LIMITATIONS**, exclusivamente para o estado digital local do dispositivo. Não autoriza integração CHRONOS/máquina, decoder I/O, snapshot integral ou áudio.
+
+Foram adicionados testes de round-trip de snapshot com continuação determinística, overflow aritmético atômico e bloqueio de Tone-2 period 0/1. O crate passa a ter 18 testes. O avanço continua dependendo de ciclos fornecidos pelo owner temporal e deve respeitar o horizonte seguro R1.
+
+A integração ainda depende da seleção baseada em evidência das políticas de escrita, do clock ratio/phase do perfil, do commit edge do port $7F e do fechamento/isolamento das incertezas de Tone-2 noise e clock de ruído.
