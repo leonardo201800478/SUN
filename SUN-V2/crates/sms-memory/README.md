@@ -10,7 +10,7 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 - Explicit initial mapper banks; no universal reset values are assumed.
 - Optional Sega mapper bank-shift behavior only when the board revision is explicitly identified as the 512 KiB-capable variant and the image is exactly 512 KiB.
 - Explicit initial mapper control and bank registers; no universal reset state is assumed.
-- 8 KiB system RAM mirrored through C000-FFFF.
+- 8 KiB system RAM mirrored through C000-FFFF, with initial contents supplied explicitly by the caller.
 - Active-low cartridge and RAM enable state from I/O port 3E.
 - Mapper register writes at FFFC-FFFF and their system-RAM mirror.
 - Unmapped reads remain explicit; no open-bus byte is invented.
@@ -26,7 +26,7 @@ This crate provides the first SMS1 memory/cartridge implementation slice.
 - VDP, PSG, IRQ, full-machine scheduling and composite snapshots.
 - Physical power-on mapper register values.
 
-The initial memory-control port value and Sega mapper bank registers are supplied explicitly by the caller. This avoids silently promoting revision-dependent reset behavior to a universal hardware fact.
+The initial memory-control port value, Sega mapper control/bank registers and system RAM contents are supplied explicitly by the caller. Zero-filled RAM is a deterministic fixture policy, not a hardware reset fact. This avoids silently promoting revision-dependent reset behavior to a universal hardware fact.
 
 ## References
 
