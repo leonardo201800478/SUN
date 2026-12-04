@@ -63,7 +63,7 @@ jobs:
   gearsystem-noise-delay-instrumented:
     name: Gearsystem 3.9.27 disposable noise-delay instrumentation
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout SUN test harness and instrumentation patch
         uses: actions/checkout@v4
@@ -111,4 +111,4 @@ jobs:
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
             --instrumented
           python3 SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
-            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
