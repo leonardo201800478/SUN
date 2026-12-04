@@ -72,13 +72,21 @@ jobs:
             --output-dir "$RUNNER_TEMP/gearsystem-psg-pcm-001" \
             --frames 2
 
+      - name: Verify Gearsystem PCM output directory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/gearsystem-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          test -n "$(find "$RUNNER_TEMP/gearsystem-psg-pcm-001" -maxdepth 1 -type f -print -quit)"
+
       - name: Upload Gearsystem PCM evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sun-gearsystem-psg-pcm-001-${{ github.sha }}
-          path: ${{ runner.temp }}/gearsystem-psg-pcm-001/
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/gearsystem-psg-pcm-001/*
+          if-no-files-found: error
           retention-days: 90
 
   ares-pcm:
@@ -172,11 +180,19 @@ jobs:
             --max-ticks 8192 \
             --pcm-frames 4096
 
+      - name: Verify ares PCM output directory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/ares-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          test -n "$(find "$RUNNER_TEMP/ares-psg-pcm-001" -maxdepth 1 -type f -print -quit)"
+
       - name: Upload ares PCM and digital trace evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sun-ares-psg-pcm-001-${{ github.sha }}
-          path: ${{ runner.temp }}/ares-psg-pcm-001/
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/ares-psg-pcm-001/*
+          if-no-files-found: error
           retention-days: 90
