@@ -794,3 +794,12 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - Fonte Ares v148 fixada: `ares/component/audio/sn76489/sn76489.cpp`, blob `f023c0979d4932ab77b3a4518207cb9cde98e153`. No evento flip 0→1, atribui `output = lfsr.bit(0)` antes de deslocar o LFSR à direita. Noise-control write redefine rate/enable/LFSR, sem atribuir output/counter/flip; `power()` zera a estrutura noise.
 - Vetores discriminantes do trace: GEAR-005 tick 479 `0x4002 → 0x2001`, bits pré/pós 0/1, output Ares 0; tick 511 `0x2001 → 0x9000`, bits 1/0, output 1. GEAR-006 tick 479 `0x0002 → 0x0001`, bits 0/1, output 0; tick 511 `0x0001 → 0x8000`, bits 1/0, output 1. Nos quatro eventos, Ares coincide com bit pré-shift.
 - **Disposição:** reconciliação de software/documentação concluída; fase física SMS1 continua UNKNOWN. Nenhuma mudança de PSG de produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado.
+
+
+## 17.12 Auditoria secundária MAME source-only — fase de saída (2026-12-04)
+
+- MAME está fixado em `20d278a27f121c8ef0ca561622267775fa9cab9d`; fonte `src/devices/sound/sn76496.cpp`, blob `85bae2ff3d26af11460232af3b2472ebe30ec4cd`.
+- O VDP 315-5124 instancia `SEGAPSG` (`src/devices/video/315_5124.cpp`, blob `e343586abfd580461975e66253ecd194e86d02f4)); o driver SMS encaminha ports `0x40–0x7f` ao PSG do VDP (`src/mame/sega/sms.cpp`, blob `b494978702c4368f2f18798d883ec21b12bda74b`).
+- No caminho Sega-style, MAME desloca `m_RNG` à direita e depois define `m_output[3] = m_RNG & 1`; o write de noise também reinicializa RNG e output. **OBSERVATION de fonte:** a saída é derivada pós-shift e o write atualiza a saída, diferentemente do latch independente Ares v148.
+- Esta é auditoria source-only: MAME não foi compilado nem executado. Não arbitra Ares/MAME nem demonstra o chip físico.
+- Disposição: existem duas famílias de implementação de software nas fontes fixadas (Ares pré-shift/latch independente; MAME pós-shift/saída derivada). SMS Power tem prosa/pseudocódigo com diferença de fase. Hardware SMS1 permanece UNKNOWN; nenhuma mudança de produção autorizada.
