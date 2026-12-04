@@ -880,18 +880,12 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - O autor relata uma sequência empírica de comprimento 32767 (2^15−1), compatível com registrador de 15 bits, e apresenta uma fórmula em que a saída é o inverso de new_value[0] depois do shift.
 - **Limite:** o alvo da medição é o SN76489 discreto usado no BBC; a própria análise descreve uma construção de 15 bits. Não é evidência direta do PSG Sega de 16 bits do SMS1. Serve para demonstrar que variantes da família não devem compartilhar convenções sem evidência.
 
-### Disposição consolidada
-
-### Correção de escopo — SMS Power histórico (2026-12-04)
-
-A nota histórica de 21/04/2003 sobre amostragem do padrão SMS1, isoladamente, não publica fase. Entretanto, a discussão SMS Power de 22–25/03/2002 [SN76489 noise thread](https://www.smspower.org/forums/1764-SN76489NoiseThread) publica um algoritmo derivado de dados amostrados que lê bit 0 antes do shift e relata correspondência com o sample bit data. Ver `PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md`. Portanto, não é mais correto dizer que nenhuma evidência histórica trata da fase: há suporte documental forte para pré-shift na sequência observável. O que permanece UNKNOWN é a topologia física do latch, o alinhamento absoluto com reset e a reação física imediata a writes/reset.
-
-### Disposição consolidada
+### Disposição consolidada — atualização com a evidência histórica de 2002
 
 - TI AN confirma o clear do shift register após alteração do noise control no discrete IC, mas não especifica o latch de saída.
-- SMS Power registra amostragem empírica do padrão SMS1, mas não o alinhamento temporal nem o reset/latch.
-- Ares v148 e MAME fixados divergem na representação da saída; o comparador candidato de latch pré-shift está em validação research-only.
-- **UNKNOWN físico mantido:** fase exata de amostragem do output SMS1, latch independente versus saída combinacional, retenção após noise-control write e estado após reset de host.
+- A nota histórica de 21/04/2003 sobre amostragem do padrão SMS1, isoladamente, não publica fase. Entretanto, a discussão SMS Power de 22–25/03/2002 [SN76489 noise thread](https://www.smspower.org/forums/1764-SN76489NoiseThread) publica um algoritmo derivado de dados amostrados que lê bit 0 antes do shift e relata correspondência com o sample bit data. Ver `PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md`.
+- Há, portanto, suporte documental forte para pré-shift na sequência de saída observável. Ares v148 implementa essa convenção; MAME fixado deriva a saída pós-shift. A divergência é de implementação de software, e a evidência histórica favorece o modelo pré-shift sem provar topologia física.
+- **UNKNOWN físico mantido:** arquitetura de latch independente versus saída combinacional, alinhamento absoluto do primeiro bit com reset, retenção/reação imediata após noise-control write e estado após reset de host.
 - Nenhuma promoção de política ou alteração de produção baseada nessas fontes isoladamente.
 
 
