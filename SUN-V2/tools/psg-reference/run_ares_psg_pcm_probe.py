@@ -344,6 +344,18 @@ def run_fixture(
         pcm_metadata, samples = parse_pcm(pcm_path)
         if pcm_metadata["sample_frames"] != pcm_frames:
             raise RuntimeError(f"{fixture}: PCM frame count mismatch: {pcm_metadata}")
+        source_frame_budget = math.floor(
+            max_ticks * pcm_metadata["sample_rate_hz"] / pcm_metadata["source_frequency_hz"]
+        )
+        safe_frame_budget = math.floor(source_frame_budget * 0.90)
+        if pcm_frames > safe_frame_budget:
+            raise RuntimeError(
+                f"{fixture}: PCM capture exceeds trace-supported sample budget: "
+                f"frames={pcm_frames}, safe_budget={safe_frame_budget}, "
+                f"source_budget={source_frame_budget}"
+            )
+        pcm_metadata["trace_supported_sample_budget"] = source_frame_budget
+        pcm_metadata["safe_capture_sample_budget"] = safe_frame_budget
         trace_metadata = trace_summary(trace_path, expected_writes, max_ticks)
         write_raw_f64(raw_path, pcm_path)
         wav_metadata = convert_to_wav(
