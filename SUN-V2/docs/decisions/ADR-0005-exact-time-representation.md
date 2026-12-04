@@ -1,6 +1,8 @@
 # ADR-0005 — política de representação exata do tempo virtual
 
-- **Status:** ACCEPTED BY OWNER — SEMANTIC POLICY; CONCRETE ENCODING OPEN.
+> **Estado vigente após reset de governança de 04/12/2026:** esta ADR permanece como proposta/decisão histórica de 30/11/2026, mas não é aprovação normativa/arquitetural vigente. R1 e R5 atuais estão **NÃO APROVADOS**; a política e sua codificação precisam ser reavaliadas antes de qualquer implementação de produção.
+
+- **Status histórico:** ACCEPTED BY OWNER em 30/11/2026 para a política semântica; não constitui aprovação vigente após reset de governança de 04/12/2026.
 - **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS.
 - **Decisores:** responsável pelo projeto SUN V2.
