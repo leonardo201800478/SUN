@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import platform
 import shutil
 import subprocess
 import tempfile
@@ -257,6 +258,8 @@ def capture_fixture(
         "emulator": "Gearsystem",
         "version": GEARSYSTEM_VERSION,
         "source_commit": GEARSYSTEM_COMMIT,
+        "host_platform": platform.platform(),
+        "python_version": platform.python_version(),
         "release_asset_sha256": GEARSYSTEM_RELEASE_ASSET_SHA256,
         "binary_sha256": binary_sha256,
         "rom_path": rom_path.name,
