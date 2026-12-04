@@ -25,7 +25,7 @@ Sources: [SMS Official Docs — PSG noise control](https://www.smspower.org/Deve
 
 ## 3. Reference execution setup (no physical hardware required)
 
-Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. Prefer ares and MAME as independent references; add Gearsystem or jgenesis only after confirming the exact SMS1 profile and build revision.
+Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. For this campaign use ares v148 as the primary digital reference and Gearsystem 3.9.27 as the secondary implementation. MAME remains source-only; do not rebuild it.
 
 - Select the same SMS1 region/video profile in every emulator; do not mix Mark III, Game Gear, PAL and NTSC results.
 - Record BIOS presence, reset path, emulator options, test ROM SHA-256 and exact virtual-cycle spacing between writes.
@@ -90,3 +90,17 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 - Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
 - V2 default remains `Tone2NoiseClockPolicy::BlockUnresolved`; `IndependentCounterObservation` remains a non-default comparison model.
 - No production behavior is changed by this protocol.
+
+
+### Case E — noise-generator advancement while attenuated
+
+1. Select fixed periodic noise and record the LFSR state after a synchronization marker.
+2. Keep the debugger channel-mute flag disabled. Set PSG channel 3 attenuation to 15 (silent output).
+3. Advance an exact, recorded number of PSG input-clock ticks.
+4. Read the LFSR and divider state, then restore audible attenuation without rewriting the noise-control register.
+5. Repeat from the same reset state with channel 3 audible for the same number of ticks.
+6. Compare both runs in ares and Gearsystem. Repeat with white noise.
+
+**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source currently skips its LFSR stepping loop when `volume == 0`; this is a source-level implementation observation and must be confirmed by runtime execution.
+
+Do not treat ares/Gearsystem agreement or disagreement as physical silicon proof. The hardware behavior remains UNKNOWN until supported by primary documentation or external measurement.
