@@ -200,12 +200,12 @@ def main() -> int:
     )
     replace_once(
         sn_cpp,
-        """  }
+        """  );
 }
 
 auto SN76489::power() -> void {
   tone0 = {};""",
-        """  }
+        """  );
   emit_write(9);  // psg_write_after
 }
 
