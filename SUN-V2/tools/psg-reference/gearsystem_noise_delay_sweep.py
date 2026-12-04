@@ -106,13 +106,26 @@ def run_variant(
     set_breakpoint(client, before)
     tool_payload(client, "debug_continue")
     wait_for_breakpoint(client, before)
+    before_state = get_noise_state(client)
     tool_payload(client, "remove_breakpoint", {"address": before, "memory_area": "rom_ram"})
+
+    after_latch_pc = f"{rewrite_pc + 4:04X}"
+    set_breakpoint(client, after_latch_pc)
+    tool_payload(client, "debug_continue")
+    wait_for_breakpoint(client, after_latch_pc)
+    after_latch_state = get_noise_state(client)
+    tool_payload(client, "remove_breakpoint", {"address": after_latch_pc, "memory_area": "rom_ram"})
+
     set_breakpoint(client, after)
     tool_payload(client, "debug_continue")
     wait_for_breakpoint(client, after)
-    state = get_noise_state(client)
+    after_period_write_state = get_noise_state(client)
     tool_payload(client, "remove_breakpoint", {"address": after, "memory_area": "rom_ram"})
-    return state
+    return {
+        "before_rewrite": before_state,
+        "after_latch": after_latch_state,
+        "after_period_write": after_period_write_state,
+    }
 
 
 def main() -> int:
@@ -190,19 +203,21 @@ def main() -> int:
                 for gap in offsets:
                     control = run_variant(client, temp_dir, gap, f"control_r{repeat_index}", 0x04)
                     doubled = run_variant(client, temp_dir, gap, f"doubled_r{repeat_index}", 0x08)
+                    control_final = control["after_period_write"]
+                    doubled_final = doubled["after_period_write"]
                     checks = {
-                        "control_period_ticks_2048": control["noise_period_ticks"] == 2048,
-                        "doubled_period_ticks_4096": doubled["noise_period_ticks"] == 4096,
+                        "control_period_ticks_2048": control_final["noise_period_ticks"] == 2048,
+                        "doubled_period_ticks_4096": doubled_final["noise_period_ticks"] == 4096,
                         "same_delay": (
-                            control["noise_delay"] == doubled["noise_delay"]
-                            and 0 <= control["noise_delay"] < 2048
+                            control_final["noise_delay"] == doubled_final["noise_delay"]
+                            and 0 <= control_final["noise_delay"] < 2048
                         ),
-                        "same_lfsr": control["noise_shifter"] == doubled["noise_shifter"],
-                        "same_apu_timestamp": control["apu_last_time"] == doubled["apu_last_time"],
+                        "same_lfsr": control_final["noise_shifter"] == doubled_final["noise_shifter"],
+                        "same_apu_timestamp": control_final["apu_last_time"] == doubled_final["apu_last_time"],
                     }
                     # A zero remainder is a valid equal-state observation, but it
                     # does not discriminate carry from reload. Track it separately.
-                    remainder_discriminating = control["noise_delay"] > 0
+                    remainder_discriminating = control_final["noise_delay"] > 0
                     status = "PASS" if all(checks.values()) else "FAIL"
                     result = {
                         "repeat": repeat_index + 1,
@@ -217,14 +232,14 @@ def main() -> int:
                     if status != "PASS":
                         print(json.dumps(result, sort_keys=True))
                         raise RuntimeError(f"GEAR-003 offset {gap}, repeat {repeat_index + 1} failed")
-                    delay = control["noise_delay"]
+                    delay = control_final["noise_delay"]
                     if delay > 0:
                         nonzero_remainder_pairs += 1
                     else:
                         zero_remainder_pairs += 1
                     min_delay = delay if min_delay is None else min(min_delay, delay)
                     max_delay = delay if max_delay is None else max(max_delay, delay)
-                    lfsr_states.add(control["noise_shifter"])
+                    lfsr_states.add(control_final["noise_shifter"])
                 print(json.dumps({
                     "repeat": repeat_index + 1,
                     "status": "PASS",
