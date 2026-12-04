@@ -1180,3 +1180,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Ares v148 fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`, fonte `sn76489.cpp` blob `f023c0979d4932ab77b3a4518207cb9cde98e153`: saída é copiada do bit 0 pré-shift no evento flip 0→1; noise-control write preserva output/counter/flip no caminho de escrita; power zera a estrutura noise.
 - Quatro eventos discriminantes dos traces GEAR-005/006 (ticks 479 e 511) mostram Ares output igual ao bit pré-shift e diferente do pós-shift.
 - Resultado: ambiguidade documental de fase explicitada; Ares é compatibilidade de software; fase física SMS1 permanece UNKNOWN. Nenhuma alteração de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3.
+
+
+### PSG — auditoria secundária MAME source-only (2026-12-04)
+
+- Inspecionado MAME fixado `20d278a27f121c8ef0ca561622267775fa9cab9d`, sem build/runtime: `sn76496.cpp` blob `85bae2ff3d26af11460232af3b2472ebe30ec4cd`; VDP 315-5124 blob `e343586abfd580461975e66253ecd194e86d02f4`; driver SMS blob `b494978702c4368f2f18798d883ec21b12bda74b`.
+- A implementação Sega-style MAME deriva `m_output[3]` do bit 0 pós-shift e atualiza a saída no noise-register write. Ares v148 captura bit 0 pré-shift em latch separado e o caminho normal de noise-control write não atribui esse latch.
+- Resultado: divergência de implementação Ares/MAME documentada; sem votação/maioria e sem conclusão física. SMS1 continua UNKNOWN; nenhuma alteração de produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado.
