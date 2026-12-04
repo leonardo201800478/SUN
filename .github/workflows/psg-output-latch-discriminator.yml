@@ -210,6 +210,8 @@ jobs:
         run: |
           cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- artifacts/ares_output_latch_events.bin
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- artifacts/ares_reset_latch_events.bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run SMS PSG crate regression tests
         shell: pwsh
