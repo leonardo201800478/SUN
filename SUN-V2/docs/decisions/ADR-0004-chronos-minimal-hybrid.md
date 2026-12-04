@@ -1,6 +1,8 @@
 # ADR-0004 — arquitetura-alvo CHRONOS como híbrido mínimo
 
-- **Status:** ACCEPTED BY OWNER — R5 ARCHITECTURAL DECISION.
+> **Estado vigente após reset de governança de 04/12/2026:** esta ADR permanece como proposta/decisão histórica de 30/11/2026, mas não é aprovação arquitetural vigente. R5 atual está **NÃO APROVADO**; não autoriza implementação de produção até nova deliberação formal.
+
+- **Status histórico:** ACCEPTED BY OWNER em 30/11/2026; não constitui aprovação vigente após reset de governança de 04/12/2026.
 - **Data:** 2026-11-30.
 - **Contexto:** SUN V2 / CHRONOS / Sega Master System.
 - **Decisores:** responsável pelo projeto SUN V2.

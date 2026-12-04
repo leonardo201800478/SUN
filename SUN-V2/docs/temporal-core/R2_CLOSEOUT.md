@@ -1,6 +1,8 @@
 # SUN V2 — CHRONOS R2 implementation closeout
 
-**Status:** R2-T01–T15 revisado; parecer do responsável sem blocker funcional; dois P2 documentais corrigidos; CI #10798 SUCCESS no HEAD documental final; gate formal aprovado e merged pela PR #1283 em 25/11/2026.
+> **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de R2 e da CI #10798. Após reset de governança determinado pelo responsável, o estado vigente de R2 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
+
+**Status histórico:** R2-T01–T15 foi revisado e a versão histórica foi aprovada/merged pela PR #1283 em 25/11/2026. **Status vigente do gate R2: NÃO APROVADO**, sujeito a revalidação após R1 atual.
 **R1:** APROVADO em 24/11/2026 — v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, PR #1281 / merge `88e105d6495f7f5105502e53666a7b0d29f77572`.
 **R2:** issue #1282; PR #1283 fechada por merge em `main`, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
 **R3:** autorizado para protótipos descartáveis após aprovação formal R2, CI final verde e merge da PR. P-A W00–W09 permanece em andamento na branch `research/chronos-r3-disposable-prototypes`, PR #1284 Draft; CI #10937 validou 125/125 testes por OS, 351 pontos por OS e equivalência canônica Linux/Windows. Os findings W06/W07 e a lacuna do oráculo estão documentados separadamente; revisão independente pendente. **R4–R5:** pendentes. Nenhum código de produção CHRONOS/V2 autorizado antes de R5.

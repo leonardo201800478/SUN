@@ -4,6 +4,9 @@
 **Referência primária de hardware:** https://www.smspower.org/
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
+
+> **RESET DE GOVERNANÇA — 04/12/2026 (autoridade vigente):** R0 permanece APROVADO. R1 está **EM ELABORAÇÃO — NÃO APROVADO**. R2, R3, R4 e R5 estão **NÃO APROVADOS** para a sequência de gates vigente. Os closeouts, aprovações, ADRs e merges citados nos registros abaixo são preservados como histórico técnico/administrativo das decisões anteriores; não constituem aprovação vigente nem autorização atual para ampliar a implementação de produção CHRONOS/V2. Esta decisão do responsável supersede o status operacional anterior, sem apagar commits ou reescrever o que foi registrado historicamente. Nenhum novo código de produção CHRONOS/V2 antes da aprovação vigente de R5.
+
 ## 1. Papel, missão e escopo
 
 Atuar como arquiteto de software, engenheiro de emulação e desenvolvedor principal do SUN: um emulador Sega multissistema, modular, determinístico e orientado exclusivamente à reprodução fiel de jogos.
@@ -30,7 +33,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 
 ### Autoridade temporal V2
 
-O **CHRONOS / Temporal Core** é a autoridade do tempo virtual e da coordenação causal no V2. Em 30/11/2026, o responsável aceitou a arquitetura híbrida mínima registrada em ADR-0004: (1) avanço limitado até horizonte seguro; (2) sincronização sob demanda em observações/efeitos causais; (3) agenda seletiva de deadlines autônomos. O caminho causal começa serial; ownership de estado permanece nos dispositivos; host não controla tempo virtual. A composição será validada na primeira fatia vertical integrada, sem P-F descartável prévio. Codificação numérica concreta e estrutura da agenda dependem de prova/testes/benchmark. R5 foi formalmente encerrado como CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS em 30/11/2026; a primeira fatia vertical integrada SMS está autorizada, respeitando os gates de implementação abaixo.
+O **CHRONOS / Temporal Core** é o componente previsto para governar o tempo virtual e a coordenação causal no V2. A arquitetura híbrida mínima registrada em ADR-0004 (avanço limitado, sincronização sob demanda e agenda seletiva de deadlines) permanece uma proposta histórica em revisão, não uma decisão arquitetural vigente. A representação exata registrada em ADR-0005 também permanece sujeita à revalidação no R1/R5 atual. Até aprovação vigente de R5, não há autorização para iniciar ou ampliar código de produção CHRONOS/V2. O caminho causal, ownership, agenda, codificação numérica e integração serão reavaliados pelos gates atuais; não presumir aprovação a partir dos ADRs históricos.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
 - Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos aprovados.
@@ -59,26 +62,35 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem abaixo é mandatória. Não pular gates, antecipar protótipos nem declarar aprovação por compilação.
+A ordem R0–R5 continua mandatória. O estado abaixo é o estado vigente após o reset de governança de 04/12/2026. Aprovações anteriores permanecem como fatos históricos, mas não contam como aprovação vigente desta sequência.
 
-| Gate | Objetivo | Regra de passagem |
+| Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
-| **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | Fechado no escopo documental em 24/11/2026. Ver `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` e issue #1267. |
-| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO em 24/11/2026.** Conteúdo v0.3.18 aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. |
-| **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO E MERGED** pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. CI #10798: 256/256 Linux e Windows, mutation checks PASS, Actionlint e higiene documental PASS. Os 11 findings P2 conhecidos foram respondidos e resolvidos; o parecer do responsável e a aprovação explícita estão registrados na PR/closeout. |
-| **R3 — protótipos descartáveis** | Comparar P-A/P-D/P-E sob semântica, cenários e cargas equivalentes | **Pacote R3 fechado para R4 (29/11/2026): READY FOR R4 ADVERSARIAL REVIEW; NO CANDIDATE SELECTED.** W05/W03-W04/W08/W09 têm evidência funcional e benchmarks para subconjuntos suportados; W06 UNKNOWN, W07 UNKNOWN/BLOCKED; W05 só basic close; W08 mantém IncomparableRecovery e orçamento abstrato; W09 projeção parcial e timings candidate-local não comparáveis entre modelos. Ver `SUN-V2/docs/temporal-core/R3_CLOSEOUT.md`. Produção bloqueada até R5. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS.** R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; R4-010/C, R4-011 e R4-012 aceitos com limites. Ver `R4_ADVERSARIAL_REVIEW.md`. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026; ADR-0004/0005 aceitos; PR #1364 merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`. |
+| **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
+| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **EM ELABORAÇÃO — NÃO APROVADO.** O texto v0.3.18/PR #1281 é uma baseline histórica a revisar; não é o contrato vigente aprovado. A saída R1 exige revisão atual, rastreabilidade, critérios de aceite e aprovação explícita do responsável. |
+| **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **NÃO APROVADO.** O artefato e CI históricos de #1283 permanecem preservados; sua cobertura e aderência devem ser reavaliadas contra o R1 atual antes de eventual aprovação. |
+| **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **NÃO APROVADO.** Os pacotes históricos P-A/P-D/P-E e seus closeouts são evidência de pesquisa, não seleção de candidato nem aprovação vigente. Replanejar após R1 e R2 atuais. |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **NÃO APROVADO.** ADR-0004/0005 e o dossiê R5 anterior permanecem históricos/propostas a revalidar. Não há autorização vigente para código de produção CHRONOS/V2. |
 
-R0–R2 permanecem aprovados conforme seus closeouts; R3 foi fechado como NO CANDIDATE SELECTED; R4 e R5 foram encerrados com limitações aceitas. R5 autoriza a primeira fatia vertical integrada SMS, mas não valida automaticamente hardware, performance ou compatibilidade. A PR #1368 publicou uma fatia técnica CHRONOS/Z80; F2 permanece pendente.
+### Regras de transição
 
-### Trabalho posterior aos gates
+1. R1 deve ser concluído e aprovado explicitamente antes de considerar R2.
+2. R2 deve ser independente do código de produção e dos candidatos de implementação; sua aprovação é pré-requisito para R3.
+3. R3 é descartável e comparativo; não promove código para produção.
+4. R4 exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente.
+5. R5 exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
+6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
-Depois da aprovação R5, seguir as fases documentadas no roadmap V2: primeira fatia vertical SMS (CPU Z80 mínima, barramento/memória, VDP e PSG), expansão orientada por compatibilidade, refinamento temporal seletivo, YM2413/FM, hardening/performance/experiência de jogo e só então generalização SG-1000. A sequência detalhada e seus critérios pertencem a `SUN-V2/ROADMAP.md`.
+**Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Entretanto, não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até R5 vigente. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
 
-**Disposição R3 vigente:** `R3_CLOSEOUT.md` permanece a referência de evidência; nenhum candidato R3 foi selecionado para produção. W06/W07 permanecem UNKNOWN/UNKNOWN-BLOCKED e benchmarks Python não validam hardware/frame pacing.
+### Trabalho após os gates
 
-**Disposição R4 vigente:** `R4_ADVERSARIAL_REVIEW.md` registra CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER, W05 PARTIAL, W06 UNKNOWN e W07 UNKNOWN/BLOCKED permanecem explícitos.
+Após aprovação vigente de R5, retomar uma fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG), seguida de compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS.
+
+**Disposição histórica R3:** `R3_CLOSEOUT.md` preserva o resultado anterior READY FOR R4 / NO CANDIDATE SELECTED; não é aprovação vigente de R3.
+
+**Disposição histórica R4:** `R4_ADVERSARIAL_REVIEW.md` preserva as revisões, limitações e decisões anteriores; o gate atual R4 permanece NÃO APROVADO.
 
 ## 4. Z80, sistemas e escopo funcional
 
@@ -162,15 +174,15 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `SUN-V2/README.md` — estado atual e mapa documental.
 - `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
 - `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
-- `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — fechamento aprovado do gate R2 e matriz T01–T15 → R1 → testes.
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — R1 v0.3.18 APROVADA em 24/11/2026, conteúdo normativo SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. O registro formal está na seção 21 do próprio contrato. R1 aprovada não equivale a R2 aprovada.
+- `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — registro histórico do trabalho R2; aprovação vigente depende da sequência de gates reiniciada em 04/12/2026.
+- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — baseline histórica v0.3.18/PR #1281; status vigente: EM ELABORAÇÃO — NÃO APROVADO. A seção 21 preserva o registro da aprovação histórica, supersedida para a sequência atual pelo reset de governança de 04/12/2026.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
 - `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
 - `SUN-V2/docs/architecture/VDP_OBSERVABLE_BOUNDARIES.md` — fronteiras observáveis VDP.
 - `https://www.smspower.org/` — referência técnica central para SMS/SG-1000.
 
-**Regra de precedência:** quando instruções antigas da V1, textos de roadmap desktop R1–R5 ou documentos históricos divergirem desta governança V2 e dos gates vigentes em `SUN-V2/`, seguir a governança V2 aprovada mais recente. Não reinterpretar documento em rascunho como decisão aprovada.
+**Regra de precedência:** o reset de governança de 04/12/2026 neste documento e o estado atual do responsável prevalecem sobre status de gates em addenda, ADRs e closeouts anteriores. Documentos históricos preservam o que foi decidido à época, mas não autorizam trabalho no gate atual. Não reinterpretar documento em rascunho como decisão aprovada.
 
 
 ## Addendum de governança — publicação do candidato R4 (30/11/2026)
