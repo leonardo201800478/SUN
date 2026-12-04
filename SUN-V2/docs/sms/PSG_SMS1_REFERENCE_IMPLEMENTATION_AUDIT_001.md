@@ -221,14 +221,14 @@ Use emulator-side internal traces where available. If source instrumentation is 
 | Pin source commits/releases | **PASS** |
 | Inspect source implementation and SMS profile wiring | **PASS** |
 | Confirm separate code repositories/implementation structures | **PASS WITH LIMITATIONS** |
-| Build ares v148 | **NOT RUN** |
+| Build ares v148 | **PASS — pinned v148 source; disposable instrumented SMS core build** |
 | Build MAME master 20d278a... | **NOT RUN** |
-| Select test ROM and calculate SHA-256 | **NOT RUN** |
-| Execute identical ROM in both emulators | **NOT RUN** |
-| Collect internal PSG/LFSR traces | **NOT RUN** |
+| Select test ROM and calculate SHA-256 | **PASS — shared GEAR-004 ROM SHA-256 recorded** |
+| Execute identical ROM in both emulators | **PASS — GEAR-004 executed in both; ares trace complete despite initial harness shutdown failure** |
+| Collect internal PSG/LFSR traces | **PARTIAL — ares 65,536-clock binary trace; Gearsystem GEAR-004 state observations** |
 | Collect and normalize PCM | **NOT RUN** |
 | Differential result for $40-$7F and high byte | **NOT RUN** |
-| Differential result for volume data bytes | **NOT RUN** |
+| Differential result for volume data bytes | **OBSERVATION — Gearsystem [0,15,3], ares [0,0,0]; physical behavior UNKNOWN** |
 | Differential result for period 0/1 | **NOT RUN** |
 | Differential result for fixed noise and Tone-2 phase | **NOT RUN** |
 
@@ -297,3 +297,16 @@ This confirms the source behavior for this Gearsystem runtime fixture. It remain
 ### 8.5 Audio-path interpretation
 
 Gearsystem's PSG uses the `Sms_Snd_Emu` oscillator implementation and Blip_Buffer synthesis, with separate square/noise synthesis paths and treble EQ controls. Its pleasant perceived timbre is a valid listening observation, but gain, EQ, resampling and analog-output modeling must be separated from digital state fidelity. Do not use subjective preference as a substitute for state or PCM measurements.
+
+
+### 8.6 ares v148 × Gearsystem GEAR-004 runtime observation
+
+The same generated 32 KiB ROM was executed against Gearsystem 3.9.27 and instrumented ares v148. Both runs used ROM SHA-256 `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda` and the write sequence `0x90, 0x0F, 0x03` to PSG port alias `0x7F`.
+
+- **Runtime OBSERVATION — Gearsystem 3.9.27:** channel-0 attenuation was `0 → 15 → 3`; workflow 47306988939.
+- **Runtime OBSERVATION — ares v148:** the internal trace recorded `tone0.volume=0` after all three writes, with `latch.type=1` and `latch.channel=0`; workflow 47306388695.
+- The ares trace contains 65,536 PSG clock records plus three port-write and three post-write records. Raw trace SHA-256: `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`.
+- The pinned ares source explains this result: data bytes with bit 7 clear update a register only when `!latch.type`; the volume latch leaves `latch.type=1`, so the following bytes are ignored by this implementation.
+- The first harness attempted to call `std::exit(0)` from the PSG worker thread at the capture limit. GDB showed process teardown entering GTK/Hiro window destruction concurrently with GUI geometry processing. The harness was corrected to close the trace and let the parent process terminate the process group after the expected byte count. Corrected rerun: workflow 47306987588, pending at the time of this audit update.
+
+**Assessment:** implementation-level differential OBSERVATION for this exact fixture. Neither implementation is treated as a physical hardware oracle. Hardware behavior remains UNKNOWN; no production PSG changes are authorized.
