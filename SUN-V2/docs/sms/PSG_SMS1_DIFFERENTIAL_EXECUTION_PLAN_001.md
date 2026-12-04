@@ -348,24 +348,34 @@ The first ares parser attempt (workflow 47308348455) included a pre-configuratio
 No production PSG or CHRONOS modification is authorized by this implementation-level observation.
 
 
-## 12. GEAR-006 ares v148 mute/unmute differential — pending
+## 12. GEAR-006 — ares v148 mute/unmute differential
 
-The Gearsystem 3.9.27 fixture was rerun after correcting its comments about the PSG write protocol: `0xFF` and `0xF0` have bit 7 set and are volume **latch bytes**, not data bytes. The fixture tests periodic N/512 noise, audible interval, attenuation 15, muted interval, attenuation 0, and the next 512-T-state audible segment. The ROM bytes are unchanged.
+**Runtime capture: PASS** — [ares v148 workflow 47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634), noise trace job [144966919502](https://github.com/leonardo201800478/SUN/actions/runs/47310979634/job/144966919502), artifact [15829261719](https://github.com/leonardo201800478/SUN/actions/runs/47310979634).
 
-- Gearsystem 3.9.27: **PASS**, [workflow 47310979805](https://github.com/leonardo201800478/SUN/actions/runs/47310979805); ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`.
-- Observed Gearsystem LFSR: `0x0800` at mute; unchanged through the muted interval; `0x0400` immediately after the unmute latch; `0x0200` after the following 512-T-state audible segment.
-- ares v148 runner: `SUN-V2/tools/psg-reference/run_ares_gear006_probe.py`; integrated into the existing pinned ares workflow and reuses the same ares build/instrumentation as GEAR-005.
-- ares workflow [47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634): **PENDING** at this documentation update; no ares GEAR-006 runtime result is accepted yet.
+**Same fixture on Gearsystem 3.9.27: PASS** — [workflow 47311314451](https://github.com/leonardo201800478/SUN/actions/runs/47311314451), ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`.
 
-The ares runner validates the five PSG writes, five post-write states, periodic N/512 mode, attenuation windows and 65,536 clock records. It separately counts internal LFSR transitions during audible-before-mute, muted and audible-after-unmute windows. A completed capture is required before classifying the cross-implementation result.
+The ROM is 32 KiB and performs periodic N/512 setup, an audible interval, attenuation 15, a muted interval, attenuation 0 and a final 512-T-state audible segment. PSG writes are `0xE0, 0xF0, 0xFF, 0xF0, 0xF0`; post-write noise attenuation is `15, 0, 15, 0, 0`. **Important protocol correction:** `0xFF` and `0xF0` have bit 7 set and are volume latch bytes, not data bytes. The fixture tests mute/unmute attenuation behavior, not data-byte persistence.
+
+**ares trace:**
+- 65,546 records: 5 port writes, 5 post-write states and 65,536 PSG clock records.
+- Raw trace SHA-256: `004c4dff83d791e888eba2850a9f64817ede28620968efaf77886b5fb659aa23`.
+- Artifact ZIP SHA-256: `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d`.
+- Post-write LFSR states: `0x8000, 0x8000, 0x1000, 0x0080, 0x0040`.
+- Audible-before-mute window: 97 ares PSG clock records, 3 LFSR transitions.
+- Muted window: 161 ares PSG clock records at attenuation 15, **5 LFSR transitions** (`0x1000 → 0x0800 → 0x0400 → 0x0200 → 0x0100 → 0x0080`).
+- Audible-after-unmute window: 33 ares PSG clock records, 1 LFSR transition (`0x0080 → 0x0040`).
+- The external process stop returned `-15` after the complete trace was flushed; the runner validated the exact record count before reporting PASS.
+
+**Gearsystem observation:** the LFSR was `0x0800` at mute and remained `0x0800` through the muted interval. At the unmute instruction boundary it was `0x0400`, then `0x0200` after the following 512 T-states.
+
+**Cross-implementation classification — OBSERVATION:** Gearsystem's exposed LFSR remained unchanged during the muted window, whereas ares v148 recorded five LFSR transitions while `noise_volume=15`. The ares timestamps are PSG clock invocations; they are not relabeled as Z80 T-states. Absolute states at the write boundaries are not treated as phase-aligned between implementations. This is an implementation-level difference in internal generator advancement under attenuation, not proof of audible divergence or physical SN76489 behavior.
 
 | Activity | Status |
 |---|---|
-| Gearsystem GEAR-006 fixture and runtime | PASS |
-| ares GEAR-006 runner and workflow integration | PASS — source published |
-| ares GEAR-006 runtime capture | PENDING |
-| Cross-implementation LFSR comparison | NOT RUN |
-| PCM/output comparison | NOT RUN |
+| Gearsystem GEAR-006 runtime | PASS |
+| ares v148 GEAR-006 build/runtime/trace | PASS |
+| Muted-window LFSR behavior | OBSERVATION — Gearsystem stable; ares 5 transitions |
+| PCM/output equivalence | NOT RUN |
 | Physical hardware verdict | UNKNOWN |
 
-No PSG production or CHRONOS changes.
+No production PSG or CHRONOS changes.
