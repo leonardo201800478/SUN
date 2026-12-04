@@ -346,3 +346,26 @@ The first ares parser attempt (workflow 47308348455) included a pre-configuratio
 | Physical hardware verdict | UNKNOWN |
 
 No production PSG or CHRONOS modification is authorized by this implementation-level observation.
+
+
+## 12. GEAR-006 ares v148 mute/unmute differential — pending
+
+The Gearsystem 3.9.27 fixture was rerun after correcting its comments about the PSG write protocol: `0xFF` and `0xF0` have bit 7 set and are volume **latch bytes**, not data bytes. The fixture tests periodic N/512 noise, audible interval, attenuation 15, muted interval, attenuation 0, and the next 512-T-state audible segment. The ROM bytes are unchanged.
+
+- Gearsystem 3.9.27: **PASS**, [workflow 47310979805](https://github.com/leonardo201800478/SUN/actions/runs/47310979805); ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`.
+- Observed Gearsystem LFSR: `0x0800` at mute; unchanged through the muted interval; `0x0400` immediately after the unmute latch; `0x0200` after the following 512-T-state audible segment.
+- ares v148 runner: `SUN-V2/tools/psg-reference/run_ares_gear006_probe.py`; integrated into the existing pinned ares workflow and reuses the same ares build/instrumentation as GEAR-005.
+- ares workflow [47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634): **PENDING** at this documentation update; no ares GEAR-006 runtime result is accepted yet.
+
+The ares runner validates the five PSG writes, five post-write states, periodic N/512 mode, attenuation windows and 65,536 clock records. It separately counts internal LFSR transitions during audible-before-mute, muted and audible-after-unmute windows. A completed capture is required before classifying the cross-implementation result.
+
+| Activity | Status |
+|---|---|
+| Gearsystem GEAR-006 fixture and runtime | PASS |
+| ares GEAR-006 runner and workflow integration | PASS — source published |
+| ares GEAR-006 runtime capture | PENDING |
+| Cross-implementation LFSR comparison | NOT RUN |
+| PCM/output comparison | NOT RUN |
+| Physical hardware verdict | UNKNOWN |
+
+No PSG production or CHRONOS changes.
