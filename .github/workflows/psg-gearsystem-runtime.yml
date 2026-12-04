@@ -7,6 +7,7 @@ on:
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
       - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
       - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py"
   workflow_dispatch:
 
 permissions:
@@ -112,3 +113,5 @@ jobs:
             --instrumented
           python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py \\
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
