@@ -78,3 +78,28 @@ A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION
 | GEAR-006 tick 511 | `0x0001 → 0x8000` | 1 | 0 | 1 |
 
 **OBSERVATION:** os quatro eventos favorecem a interpretação “bit deslocado para fora”/pré-shift na implementação Ares. A ordem literal do pseudocódigo SMS Power (shift à direita e depois ler bit 0) selecionaria o antigo bit 1. Tratar como ambiguidade de fase documental; não declarar qual convenção é fisicamente correta para SMS1.
+
+
+## 8. Reexecução dos vetores — OUTPUT-LATCH / RESET-LATCH / PCM (2026-12-04)
+
+### OUTPUT-LATCH-001 — Ares v148
+
+- Workflow [#47398921951](https://github.com/leonardo201800478/SUN/actions/runs/47398921951), artefato [15873369026](https://github.com/leonardo201800478/SUN/actions/runs/47398921951/artifacts/15873369026), ZIP SHA-256 `76497d47158e150b6338991f1bbca756fcaa90da87cc027798cd2b767f37a05b`.
+- 256 atribuições de latch: pré-shift 256/256; pós-shift 152/256. Noise-control rewrite tick 516 preserva output=1 mesmo com LFSR reiniciado para `0x8000`. Mute tick 517 preserva output=1; 33 clock exits enquanto muted; latch atualiza para 0 no tick 545; unmute tick 550 preserva output=0.
+- PCM pós-resampler PSG-only: 48 kHz mono float64 LE, first nonzero sample 110.
+
+### RESET-LATCH-002 — reset de host com latch não-zero
+
+- Mesmo workflow, ROM SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- Antes do reset host: counter=5, flip=0, LFSR=`0xB269`, output=1. Depois de `emulator->root->power(true)`: counter=0, flip=0, LFSR=`0x8000`, output=0.
+- Primeiro noise clock pós-reset no tick 3421: counter 0→16, flip 0→1, LFSR `0x8000→0x4000`, output permanece 0.
+- Reset trace SHA-256 `856a54f2d940c93cdd6bf0bb357feaaf1f56904f918823136a2fce22403e2d27`. Evidência de caminho Ares host API, não de botão/reset físico SMS1.
+
+### PCM-001 — GEAR-005/006
+
+- Workflow [#47398921853](https://github.com/leonardo201800478/SUN/actions/runs/47398921853), artefato [15877077378](https://github.com/leonardo201800478/SUN/actions/runs/47398921853/artifacts/15877077378), ZIP SHA-256 `d3017bf7d77bd44fe2416f3a3ccbf6b8110e809d14399f60af2ec616351157c1`.
+- Ambos os fixtures: PSG-only pós-resampler, 48 kHz, first nonzero sample=110, erro=0. YM2413 excluído.
+- Comparador SUN Release: 8.191 ticks; zero mismatch em counter/flip/LFSR; saída: 3.520 mismatches GEAR-005 e 994 GEAR-006; primeiro mismatch tick 479. PASS é sucesso do comparador, não equivalência de output.
+- GEAR-005 trace SHA-256 `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e`; GEAR-006 trace SHA-256 `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464`.
+
+**Limite:** os vetores estabelecem comportamento das implementações Ares/SUN fixadas. Não promovem uma política física SMS1 nem alteram a default Tone2.
