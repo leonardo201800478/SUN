@@ -1,9 +1,9 @@
 # PSG-PCM-001 — Captura PCM independente dos emuladores de referência
 
-**Status:** IN PROGRESS — ares PCM capturado; primeiro caminho Gearsystem AVI rejeitado; tap direto Gearsystem em implementação.  
-**Escopo:** GEAR-005 white noise e GEAR-006 mute/unmute.  
-**Perfil:** SMS1 NTSC-U.  
-**Produção SUN:** nenhuma alteração.  
+**Status:** IN PROGRESS — ares PCM capturado; primeiro caminho Gearsystem AVI rejeitado; tap direto Gearsystem em implementação.
+**Escopo:** GEAR-005 white noise e GEAR-006 mute/unmute.
+**Perfil:** SMS1 NTSC-U.
+**Produção SUN:** nenhuma alteração.
 **Hardware físico:** UNKNOWN.
 
 ## 1. Objetivo
