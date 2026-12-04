@@ -1039,3 +1039,15 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Workflow `.github/workflows/psg-pcm-capture.yml` mantém build ares restrito ao core `ms`; MAME permanece source-only. A workflow está temporariamente manual enquanto o método Gearsystem é refinado.
 - Nenhuma alteração em PSG de produção, CHRONOS, `Tone2NoiseClockPolicy::BlockUnresolved` ou gates.
 - Próxima ação: executar o build Gearsystem instrumentado, preservar o artifact e comparar o prefixo PCM válido ares com os dois fixtures.
+
+
+## PSG-PCM-001 — hierarquia de referência e correção do tap ares (04/12/2026)
+
+- **Decisão do responsável:** ares v148 (commit `0aafd85789215e84e1e43415c07d4c88461b7899`) é a referência primária de comportamento emulado para compatibilidade do PSG SMS1. Gearsystem 3.9.27 não é considerado preciso; não arbitra divergências, não escolhe política e não é critério de aceitação. Seu material permanece apenas como diagnóstico histórico não autoritativo. Ares continua sendo referência de software, não FACT isolado sobre o chip físico.
+- **CI anterior:** SUN V2 CI #47333496639 PASS integral, incluindo fmt, Clippy, workspace tests, Release build, ROM generator tests, workflow validation, documentation hygiene e quality/unit regression. R2/R3 permaneceram SKIPPED.
+- **Achado crítico no PCM ares:** artifact 15834752973 foi baixado e inspecionado. O instrumentador anterior gravava todas as instâncias de `Core::Audio::Stream::read()`. A fonte ares v148 confirma que SMS PSG cria stream mono nomeado `PSG` e OPLL cria stream mono `YM2413`; ambos usam o mesmo método de leitura. O arquivo mostra padrão alternado de valores reais e resíduos próximos a 7.07e-26, consistente com mistura do stream YM2413 silencioso. O artifact PCM é **REJECTED** e não pode fundamentar RMS, waveform, silêncio ou alinhamento do PSG. Os traces digitais ares não são invalidados.
+- **Correção:** `instrument_ares_psg_pcm.py` agora captura somente `name() == "PSG"`, excluindo explicitamente YM2413. Fonte verificada nos arquivos `ares/ms/psg/psg.cpp`, `ares/ms/opll/opll.cpp`, `ares/ares/node/object.hpp` e `ares/ares/node/audio/stream.cpp`, todos no commit fixado v148.
+- **Workflow:** `.github/workflows/psg-pcm-capture.yml` agora dispara em push nesta branch para o experimento Ares. Gearsystem passou a opt-in manual (default false), identificado como diagnóstico não autoritativo. Captura Ares permanece 1.536 frames, abaixo do horizonte seguro de 8.192 clocks PSG.
+- **Relatório atualizado:** `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md`. Relatório de divergência atualizado para não tratar Gearsystem como referência de precisão.
+- **Produção:** nenhuma alteração em PSG, CHRONOS, áudio, VDP ou YM2413; `Tone2NoiseClockPolicy::BlockUnresolved` preservado; nenhum gate promovido.
+- **Próxima ação:** validar CI da nova revisão, executar a workflow Ares-only disparada no push, baixar o artefato e confirmar isolamento do stream PSG antes de qualquer análise PCM. Em seguida, preparar comparação Ares × SUN; não usar Gearsystem para decidir semântica.
