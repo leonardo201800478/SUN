@@ -882,6 +882,12 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 
 ### Disposição consolidada
 
+### Correção de escopo — SMS Power histórico (2026-12-04)
+
+A nota histórica de 21/04/2003 sobre amostragem do padrão SMS1, isoladamente, não publica fase. Entretanto, a discussão SMS Power de 22–25/03/2002 [SN76489 noise thread](https://www.smspower.org/forums/1764-SN76489NoiseThread) publica um algoritmo derivado de dados amostrados que lê bit 0 antes do shift e relata correspondência com o sample bit data. Ver `PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md`. Portanto, não é mais correto dizer que nenhuma evidência histórica trata da fase: há suporte documental forte para pré-shift na sequência observável. O que permanece UNKNOWN é a topologia física do latch, o alinhamento absoluto com reset e a reação física imediata a writes/reset.
+
+### Disposição consolidada
+
 - TI AN confirma o clear do shift register após alteração do noise control no discrete IC, mas não especifica o latch de saída.
 - SMS Power registra amostragem empírica do padrão SMS1, mas não o alinhamento temporal nem o reset/latch.
 - Ares v148 e MAME fixados divergem na representação da saída; o comparador candidato de latch pré-shift está em validação research-only.
