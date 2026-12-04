@@ -288,6 +288,8 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 
 ## 9. Estado inicial e próxima ação
 
+> **Registros históricos:** os addenda de execução e closeouts a seguir registram decisões da sequência anterior. Qualquer referência neles a R4/R5 aprovados ou produção autorizada descreve somente o estado histórico na data indicada e não substitui o reset de governança no cabeçalho deste roadmap.
+
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
