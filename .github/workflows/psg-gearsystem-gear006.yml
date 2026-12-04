@@ -1,0 +1,49 @@
+name: Gearsystem 3.9.27 GEAR-006 first unmute sequence probe
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-gearsystem-gear006.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_unmute_sequence_probe.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gearsystem-gear006:
+    name: Gearsystem 3.9.27 GEAR-006 first unmute sequence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+
+      - name: Install SDL3 runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip
+
+      - name: Download pinned official Gearsystem release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
+          test -n "$binary"
+          chmod +x "$binary"
+          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
+          ldd "$binary"
+
+      - name: Run GEAR-006 mute/unmute first-sequence probe
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_unmute_sequence_probe.py --binary "$GEARSYSTEM_BINARY"

@@ -1,0 +1,116 @@
+name: Gearsystem 3.9.27 runtime MCP smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-gearsystem-runtime.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gearsystem-mcp-smoke:
+    name: Gearsystem 3.9.27 headless MCP runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+
+      - name: Install SDL3 runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-0
+
+      - name: Download pinned official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          echo "Archive contents:"
+          unzip -l "$archive"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
+          if [ -z "$binary" ]; then
+            echo "Could not locate Gearsystem executable in official release archive"
+            exit 1
+          fi
+          chmod +x "$binary"
+          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
+          file "$binary"
+          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-ldd.txt"
+          if grep -q "not found" "$RUNNER_TEMP/gearsystem-ldd.txt"; then
+            echo "Unresolved shared library dependency"
+            exit 1
+          fi
+
+      - name: Run headless MCP handshake and tool discovery
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
+
+  gearsystem-noise-delay-instrumented:
+    name: Gearsystem 3.9.27 disposable noise-delay instrumentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout SUN test harness and instrumentation patch
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Gearsystem source
+        uses: actions/checkout@v4
+        with:
+          repository: drhelius/Gearsystem
+          ref: 7babc530c30b5bfd06f300a899e44074f8cadcbc
+          path: gearsystem
+          persist-credentials: false
+
+      - name: Install pinned runner build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev
+
+      - name: Apply exact-anchor disposable instrumentation
+        run: |
+          set -euo pipefail
+          script="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+          python3 "$script" --source-root gearsystem
+          git -C gearsystem diff --check
+          git -C gearsystem diff --stat
+          sha256sum "$script"
+
+      - name: Build instrumented Gearsystem (not MAME)
+        run: |
+          set -euo pipefail
+          make -C gearsystem/platforms/linux -j2
+          test -x gearsystem/platforms/linux/gearsystem
+          ldd gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"
+          if grep -q "not found" "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"; then
+            echo "Unresolved shared library dependency"
+            exit 1
+          fi
+
+      - name: Run GEAR-001 through GEAR-004 with instrumented MCP
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
+            --instrumented
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"

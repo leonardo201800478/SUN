@@ -1,6 +1,6 @@
 # SMS1 PSG — Tone-2 noise phase differential protocol 001
 
-**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; real-hardware recording optional
+**Status:** GEARSYSTEM GEAR-001–006 RUNTIME PASS; ares GEAR-004/005/006 RUNTIME PASS; real-hardware recording optional
 **Target:** SMS1 integrated PSG inside VDP 315-5124
 **Related:** `PSG_SMS1_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -25,7 +25,7 @@ Sources: [SMS Official Docs — PSG noise control](https://www.smspower.org/Deve
 
 ## 3. Reference execution setup (no physical hardware required)
 
-Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. Prefer ares and MAME as independent references; add Gearsystem or jgenesis only after confirming the exact SMS1 profile and build revision.
+Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. For this campaign use ares v148 as the primary digital reference and Gearsystem 3.9.27 as the secondary implementation. MAME remains source-only; do not rebuild it.
 
 - Select the same SMS1 region/video profile in every emulator; do not mix Mark III, Game Gear, PAL and NTSC results.
 - Record BIOS presence, reset path, emulator options, test ROM SHA-256 and exact virtual-cycle spacing between writes.
@@ -84,9 +84,30 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 
 - Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; cross-emulator differential pending**.
 - Independent noise counter versus direct Tone-2 output phase: **NOT DISCRIMINATED**.
-- Tone-2 period write effect on active noise countdown: **UNKNOWN / NOT RUN**.
+- Tone-2 period write effect on active noise countdown: **OBSERVATION — Gearsystem full offset sweep only**. GEAR-002 confirms rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz). GEAR-003 completed a full 2048-offset sweep (18..2065 T-states) with two fresh-load repeats: 4096/4096 pairs PASS. Pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero remainder. This is a full Gearsystem implementation observation for the tested fixture; ares runtime and hardware behavior remain UNKNOWN.
 - Noise-control write effect on divider phase: **UNKNOWN / NOT RUN**.
 - Period 0/1 behavior under Tone-2 noise mode: **UNKNOWN / NOT RUN**.
 - Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
+- Gearsystem 3.9.27 GEAR-001: **PASS, implementation-specific** — periodic N/512 LFSR changed from `0x4000` to `0x8000` during the audible interval and remained `0x8000` through the measured attenuation-15 interval; sampled before the unmute write. This specific GEAR-001 fixture is periodic-only; white-noise runtime is covered separately by GEAR-005.
+- Gearsystem 3.9.27 GEAR-002: **PASS, implementation-specific** — rate-3 frequency followed Tone-2 period 64 → 128 with ratio 0.5.
+- Gearsystem 3.9.27 GEAR-003: **PASS, full offset sweep, implementation-specific** — workflow 47262210737; 2048 offsets (18..2065 T-states) × 2 fresh-load repeats = 4096/4096 pairs PASS. The pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero non-discriminating remainder. Effective period checks, pre-mutation delay/period/LFSR/timestamp equality and post-mutation LFSR/timestamp equality passed. ares GEAR-003 runtime and cross-emulator phase comparison remain UNKNOWN; ares GEAR-004/005/006 runtime has separate evidence below.
 - V2 default remains `Tone2NoiseClockPolicy::BlockUnresolved`; `IndependentCounterObservation` remains a non-default comparison model.
 - No production behavior is changed by this protocol.
+
+
+### Case E — noise-generator advancement while attenuated
+
+1. Select fixed periodic noise and record the LFSR state after a synchronization marker.
+2. Keep the debugger channel-mute flag disabled. Set PSG channel 3 attenuation to 15 (silent output).
+3. Advance a deterministic, recorded interval using a ROM loop and debugger breakpoint.
+4. Read the exposed LFSR state before unmuting, without rewriting the noise-control register.
+5. Repeat from the same reset state with channel 3 audible for the same interval.
+6. Compare the periodic-noise fixture in ares and Gearsystem. White-noise sequence behavior is covered separately by GEAR-005; white-noise mute advancement is not covered here. Private divider remainder requires compile-time-only instrumentation; it is not exposed by Gearsystem's public MCP status.
+
+**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation:** Gearsystem GEAR-001/006 observed no LFSR advancement in the measured periodic-noise muted windows. ares GEAR-006 observed five internal LFSR transitions during 161 PSG clock invocations at attenuation 15. This is an implementation-level differential; exact divider remainder, white-noise mute advancement and physical hardware remain untested.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-006:** the LFSR was `0x0800` at the mute write and remained unchanged through the muted interval. At the breakpoint immediately after the unmute OUT instruction it was `0x0400`, then `0x0200` after the next 512-T-state audible segment. This fixture observed the first shift at the unmute instruction/scheduler boundary and one further shift in the following 512 T-states. Workflow 47285881090. This is implementation-specific; see the ares differential below.
+
+**GEAR-006 rerun:** workflow 47310979805 **PASS** on the same ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. The bytes `0xFF` and `0xF0` in this fixture are volume latch bytes (bit 7 set), not data bytes; this corrects the earlier source comments without changing the ROM. The observed states remain `0x0800` at mute and throughout the muted interval, `0x0400` after the unmute latch, and `0x0200` after the following 512-T-state segment. ares v148 runtime workflow 47310979634 **PASS**. Its trace recorded five LFSR transitions during the 161-clock muted window at attenuation 15, while Gearsystem held the exposed LFSR at `0x0800` for the same ROM interval. This is an implementation-level OBSERVATION only; PCM/output comparison remains NOT RUN and physical hardware remains UNKNOWN.
+
+Do not treat ares/Gearsystem agreement or disagreement as physical silicon proof. The hardware behavior remains UNKNOWN until supported by primary documentation or external measurement.

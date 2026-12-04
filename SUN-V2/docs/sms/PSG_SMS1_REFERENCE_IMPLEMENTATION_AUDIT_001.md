@@ -221,14 +221,14 @@ Use emulator-side internal traces where available. If source instrumentation is 
 | Pin source commits/releases | **PASS** |
 | Inspect source implementation and SMS profile wiring | **PASS** |
 | Confirm separate code repositories/implementation structures | **PASS WITH LIMITATIONS** |
-| Build ares v148 | **NOT RUN** |
+| Build ares v148 | **PASS — pinned v148 source; disposable instrumented SMS core build** |
 | Build MAME master 20d278a... | **NOT RUN** |
-| Select test ROM and calculate SHA-256 | **NOT RUN** |
-| Execute identical ROM in both emulators | **NOT RUN** |
-| Collect internal PSG/LFSR traces | **NOT RUN** |
+| Select test ROM and calculate SHA-256 | **PASS — shared GEAR-004 ROM SHA-256 recorded** |
+| Execute identical ROM in both emulators | **PASS — GEAR-004 executed in both; ares trace complete despite initial harness shutdown failure** |
+| Collect internal PSG/LFSR traces | **PARTIAL — ares 65,536-clock binary trace; Gearsystem GEAR-004 state observations** |
 | Collect and normalize PCM | **NOT RUN** |
 | Differential result for $40-$7F and high byte | **NOT RUN** |
-| Differential result for volume data bytes | **NOT RUN** |
+| Differential result for volume data bytes | **OBSERVATION — Gearsystem [0,15,3], ares [0,0,0]; physical behavior UNKNOWN** |
 | Differential result for period 0/1 | **NOT RUN** |
 | Differential result for fixed noise and Tone-2 phase | **NOT RUN** |
 
@@ -246,3 +246,106 @@ No item marked NOT RUN is a PASS.
 8. Update the evidence ledger from runtime results, not from this source audit alone.
 
 **Production boundary:** this audit authorizes no PSG semantic change, no I/O decoder, no CHRONOS integration and no YM2413 implementation. The existing digital core and benchmark evidence remain unchanged.
+
+
+## 8. Gearsystem 3.9.27 source audit
+
+**Pin:** Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`. Relevant source blobs are recorded in `tools/psg-reference/reference-pins.json`.
+
+This is an additional source-level implementation audit. It does not replace ares v148 as the primary reference and does not elevate Gearsystem behavior to physical hardware FACT.
+
+### 8.1 Clocking while the noise channel is attenuated
+
+**OBSERVATION — Gearsystem:** `Sms_Apu::run_until()` invokes each oscillator's `run()` when its output is connected and it is not debugger-muted. Inside `Sms_Noise::run()`, however, `if (!volume) time = end_time;` bypasses the LFSR stepping loop when the channel's amplitude is zero. The volume table maps attenuation register 15 to amplitude zero.
+
+**OBSERVATION — ares v148:** `SN76489::clock()` invokes `noise.clock()` unconditionally before constructing the output sample. Output volume gates the emitted channel value, not the noise generator's state advancement.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27:** the pinned headless MCP probe configured periodic N/512 noise. It captured LFSR `0x4000` before an audible interval, `0x8000` after the interval and attenuation-15 write, and `0x8000` after the muted interval, sampled before the unmute write. The result confirms that the exposed LFSR did not advance during this measured muted interval in Gearsystem 3.9.27. Workflow: 47246039851.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-006:** after an audible periodic N/512 interval, the LFSR was `0x0800` at the mute write and remained `0x0800` through the muted interval. At the breakpoint immediately after the unmute OUT instruction, it was `0x0400` (the first shift occurred at that instruction/scheduler boundary). After the following 512-T-state audible segment, it was `0x0200` (one further shift). Workflow 47285881090; ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. This confirms the observed first post-unmute sequence in this Gearsystem fixture; it does not establish hardware behavior or cross-emulator equivalence.
+
+**ares status:** source audit only; equivalent runtime fixture NOT RUN. **Hardware status:** UNKNOWN. This result is implementation-specific and does not establish physical SMS1 behavior or the full divider phase.
+
+**Fixture coverage and remaining work:** GEAR-001 exercises periodic N/512 noise with channel 3 attenuation 0 and 15, using a deterministic Z80 loop and breakpoints. It does not yet cover white-noise mode, exact tick-count calibration, post-unmute sequence, or an equivalent ares runtime capture. The channel's debugger mute flag remains disabled; the test concerns the PSG attenuation register.
+
+### 8.2 Noise timing state and Tone-2 source
+
+**OBSERVATION — Gearsystem:** `Sms_Noise::run()` carries time overshoot in `delay`. Its next transition interval is `*period * 2`, with the Tone-2 mode pointing `noise.period` at `squares[2].period`. A Tone-2 period write changes the referenced period but does not explicitly reset `noise.delay` in `write_data()`.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27:** GEAR-002 configured rate-3 noise with Tone 2 period 64, then rewrote Tone 2 period to 128 without rewriting the noise-control register. MCP status reported the noise frequency changing from 1747.8247 Hz to 873.9124 Hz (ratio 0.5), while noise rate remained 3. Workflow: 47246341148.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-003:** a disposable observability-only build exposed private `Sms_Noise::delay`, effective period ticks and APU time through the MCP status. A same-period control rewrite and a period-doubled rewrite produced identical state at the final write boundary: `noise_delay=2001`, `noise_shifter=0x4000`, `apu_last_time=0`; effective period changed from 2048 to 4096 ticks. This confirms delay carry for this exact sequence in the pinned Gearsystem implementation. Workflow: 47247366350.
+
+**HYPOTHESIS/INFERENCE:** the source and this one runtime offset support a phase-carrying countdown whose reload interval is sourced from Tone 2. The result is not a full offset sweep and does not establish equivalence to ares's `counter/flip` representation or MAME's `m_count[3]` representation. Keep those models separate until a tick-level differential trace is obtained.
+
+### 8.3 LFSR and output observations
+
+**OBSERVATION — Gearsystem:** the LFSR starts at `0x8000`; SMS feedback is converted to the internal Galois representation in `reset()`. The noise loop shifts the LFSR at each noise-period interval and emits an amplitude transition when the low two LFSR bits differ. The debugger state exposes `noise_shifter`, `noise_feedback`, noise mode and rate, but `Sms_Apu_State` does not expose the private `delay`/counter phase.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-005:** fixed N/512 periodic mode (`0xE0`) and white-noise mode (`0xE4)) were each sampled at reset and after 20 consecutive 512-T-state intervals. Both began at LFSR `0x8000`; periodic mode exposed active feedback mask `0x8000`, `noise_white=false`, while white mode exposed `0x9000`, `noise_white=true`. The 20-step LFSR sequences diverged when feedback was applied, and every exposed state matched the recurrence in the pinned `Sms_Noise::run()`. Workflow 47285445242. The script also derives candidate amplitude-transition events from the source condition (pre-shift low bits 0 and 1 differ); it does **not** directly capture PCM or the internal `last_amp` variable.
+
+**Limitation:** the public status/trace surface cannot by itself establish every internal shift timestamp or the active divider remainder. The GEAR-005 transition-event list is source-derived from sampled LFSR states, not an independent audio-output measurement. Tick-level phase tests require disposable instrumentation of the pinned source or a harness that can observe private state without changing its behavior.
+
+### 8.4 Attenuation data-byte writes
+
+**OBSERVATION — Gearsystem:** `write_data()` updates the selected attenuation register whenever the latched register has its volume bit set, including subsequent data bytes without a new latch byte.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27:** GEAR-004 selected channel-0 attenuation with latch `0x90`, then sent data bytes `0x0F` and `0x03` without another latch. The exposed channel-0 `volume_reg` was observed as 0 after the latch, 15 after the first data byte, and 3 after the second. Workflow 47285089190; diagnostic ROM SHA-256 `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`.
+
+This confirms the source behavior for this Gearsystem runtime fixture. It remains an implementation-specific observation to compare with ares runtime and the documented reference observations; it is not a physical hardware verdict.
+
+### 8.5 Audio-path interpretation
+
+Gearsystem's PSG uses the `Sms_Snd_Emu` oscillator implementation and Blip_Buffer synthesis, with separate square/noise synthesis paths and treble EQ controls. Its pleasant perceived timbre is a valid listening observation, but gain, EQ, resampling and analog-output modeling must be separated from digital state fidelity. Do not use subjective preference as a substitute for state or PCM measurements.
+
+
+### 8.6 ares v148 × Gearsystem GEAR-004 runtime observation
+
+The same generated 32 KiB ROM was executed against Gearsystem 3.9.27 and instrumented ares v148. Both runs used ROM SHA-256 `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda` and the write sequence `0x90, 0x0F, 0x03` to PSG port alias `0x7F`.
+
+- **Runtime OBSERVATION — Gearsystem 3.9.27:** channel-0 attenuation was `0 → 15 → 3`; workflow 47306988939.
+- **Runtime OBSERVATION — ares v148:** the internal trace recorded `tone0.volume=0` after all three writes, with `latch.type=1` and `latch.channel=0`; workflow 47306388695.
+- The ares trace contains 65,536 PSG clock records plus three port-write and three post-write records. Raw trace SHA-256: `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`.
+- The pinned ares source explains this result: data bytes with bit 7 clear update a register only when `!latch.type`; the volume latch leaves `latch.type=1`, so the following bytes are ignored by this implementation.
+- The first harness attempted to call `std::exit(0)` from the PSG worker thread at the capture limit. GDB showed process teardown entering GTK/Hiro window destruction concurrently with GUI geometry processing. This was an instrumentation-induced shutdown path. The corrected harness closes the trace on the PSG worker and lets the parent process terminate the GUI process group only after the exact expected byte count. Corrected executions completed successfully in workflows 47306987588 and 47307242706; the latter ran against PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`.
+
+**Assessment:** implementation-level differential OBSERVATION for this exact fixture. Neither implementation is treated as a physical hardware oracle. Hardware behavior remains UNKNOWN; no production PSG changes are authorized.
+
+
+### 8.7 Corrected ares GEAR-004 capture — verification closeout
+
+**PASS — corrected external-stop harness executed twice.** Workflows [47306987588](https://github.com/leonardo201800478/SUN/actions/runs/47306987588) and [47307242706](https://github.com/leonardo201800478/SUN/actions/runs/47307242706) completed the pinned ares v148 build, shared-ROM runtime, trace validation and artifact upload. Workflow 47307242706 ran on PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`.
+
+Both traces contain 65,542 records: 3 PSG port writes, 3 post-write state records and 65,536 clock records. The ROM SHA-256 is `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`. The port sequence is `0x90`, `0x0F`, `0x03` at aliases `0x7F`; the post-write states retain latch type 1/channel 0 and tone0 attenuation `0 → 0 → 0`. Raw trace SHA-256 is `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`. The two corrected raw trace files are byte-identical.
+
+The external process stop returns `-15` (SIGTERM) after the complete trace has been flushed. This is expected harness control flow and the workflow validates the trace before reporting PASS.
+
+**Differential OBSERVATION:** Gearsystem 3.9.27 reports channel-0 attenuation `0 → 15 → 3`; ares v148 reports tone0 attenuation `0 → 0 → 0` for the same ROM and write schedule. This is an implementation-level disagreement between pinned revisions, not a physical hardware verdict. The source-level `!latch.type` condition is consistent with the ares trace. Physical SMS1/SN76489 behavior remains **UNKNOWN**. PCM corroboration remains **NOT RUN**; no production PSG or CHRONOS change is authorized.
+
+
+### 8.8 GEAR-005 — corrected ares capture and internal-state comparison
+
+Gearsystem 3.9.27: [workflow 47308913129](https://github.com/leonardo201800478/SUN/actions/runs/47308913129), **PASS**. ares v148 corrected run: [workflow 47308913203](https://github.com/leonardo201800478/SUN/actions/runs/47308913203), **PASS**, artifact [15828845625](https://github.com/leonardo201800478/SUN/actions/runs/47308913203).
+
+Both shared ROMs are 32 KiB: periodic `0xE0`, SHA-256 `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`; white `0xE4`, SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`. Each corrected ares trace has 65,540 records (2 writes, 2 post-write states, 65,536 clocks); 65,535 clocks are after noise configuration. Reset seed `0x8000`, rate 0 and attenuation 0 in both modes; `noise_enable=0` periodic and `1` white. Ares PSG tick intervals: first transition 30 ticks after configuration, then 32 ticks per transition; these are not assumed Z80 T-states.
+
+Trace hashes: periodic `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d0242788d`; white `38c0640a6b8bcdb6f7f95c531257104ff2b7a3ab91c988076a053d281d7ea26d`; corrected ZIP `35ee3f891df2431a05e4fe05be4252ca0e8db2af4937af61450a477d3542e009`.
+
+**OBSERVATION:** the first 21 periodic LFSR states match exactly. In white mode, the raw state sequences match through index 12 (`0x0008)), differ at indices 13–15 (Gearsystem `0x0004, 0x0002, 0x0001`; ares `0x8004, 0x4002, 0x2001`), then match again from index 16 (`0x9000)) through index 20. This is only a difference in exposed internal states. No output/PCM normalization or phase comparison was performed; audible equivalence and physical hardware behavior remain UNKNOWN.
+
+The initial ares parser attempt (workflow 47308348455) included a pre-configuration clock and is not accepted. The raw trace was retained; the parser was corrected to exclude clocks at or before the noise-control post-write tick. Corrected workflow 47308913203 passed and the corrected artifact was independently decoded.
+
+**Status:** Gearsystem and ares runtime capture PASS; periodic state comparison OBSERVATION (exact match); white state comparison OBSERVATION (three intermediate differences); output/PCM equivalence NOT RUN; hardware verdict UNKNOWN. No production PSG or CHRONOS changes.
+
+
+### 8.9 GEAR-006 — ares v148 mute/unmute differential
+
+ares v148 runtime capture **PASS**: [workflow 47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634), job [144966919502](https://github.com/leonardo201800478/SUN/actions/runs/47310979634/job/144966919502), artifact [15829261719](https://github.com/leonardo201800478/SUN/actions/runs/47310979634). Gearsystem 3.9.27 same-fixture rerun **PASS**: [workflow 47311314451](https://github.com/leonardo201800478/SUN/actions/runs/47311314451).
+
+Shared 32 KiB ROM SHA-256: `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. Writes: `0xE0, 0xF0, 0xFF, 0xF0, 0xF0`; post-write attenuation: `15, 0, 15, 0, 0`. The `0xFF` and `0xF0` bytes are volume latch bytes (bit 7 set), not data bytes. The fixture's intent is mute/unmute generator advancement, not testing data-byte persistence.
+
+ares raw trace SHA-256: `004c4dff83d791e888eba2850a9f64817ede28620968efaf77886b5fb659aa23`; artifact ZIP SHA-256: `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d`. The trace contains 65,546 records (5 writes, 5 post-write states, 65,536 PSG clocks). Post-write LFSR states: `0x8000, 0x8000, 0x1000, 0x0080, 0x0040`. Within the muted volume-15 interval, 161 ares PSG clock records contained **5 LFSR transitions**. The first audible interval contained 3 transitions in 97 clocks; the post-unmute 512-T-state segment contained 1 transition in 33 clocks. The clocks are ares PSG clock invocations, not assumed Z80 T-states.
+
+Gearsystem's exposed LFSR was `0x0800` at mute and remained unchanged through the muted interval; it was `0x0400` immediately after the unmute OUT boundary and `0x0200` after the next 512 T-states.
+
+**Cross-implementation OBSERVATION:** Gearsystem held its exposed LFSR during attenuation 15, while ares advanced it five times in the corresponding muted fixture window. This is a difference in implementation-level internal state progression. Absolute LFSR phase at write boundaries is not normalized between implementations; no audible PCM/output divergence is claimed. PCM comparison **NOT RUN**; physical hardware behavior **UNKNOWN**. No production PSG or CHRONOS changes.
