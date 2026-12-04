@@ -661,3 +661,72 @@ Nenhuma correção de produção é autorizada por esse plano. Não alterar PSG 
 - SUN V2 CI #47363680522 no mesmo SHA: **PASS** nas validações aplicáveis; CHRONOS R2/R3 **SKIPPED**, não PASS.
 - PSG microbenchmarks #47363680494 no mesmo SHA: **PASS**. O resultado não é evidência de fidelidade ou frame pacing.
 - Nenhum código de produção foi alterado; nenhum gate foi promovido; PR #1551 permanece aberto e sem merge.
+
+
+## 17. Auditoria do call graph de reset/power — Ares v148 (2026-12-04)
+
+### 17.1 Proveniência
+
+Auditoria feita nos arquivos do repositório `ares-emulator/ares`, todos lidos no commit fixado `0aafd85789215e84e1e43415c07d4c88461b7899` (v148). Os valores abaixo são Git blob SHA-1, não SHA-256:
+
+| Arquivo | Blob SHA-1 |
+|---|---|
+| `ares/ms/system/system.cpp` | `ad53ffbb7d04287623d33b50e75cde2096536398` |
+| `ares/ms/system/system.hpp` | `3a8435950ca872832ce7f4b382c00744df6c91af` |
+| `ares/ms/system/controls.cpp` | `0a58b7ec7d11049ba9ae7560f4defc09e3dd7b70` |
+| `ares/ms/system/serialization.cpp` | `4468a61dcdb356117b89fbbb299d93a022314fc2` |
+| `ares/ms/psg/psg.cpp` | `2557b94164cf835f30333e34e6bcd79764c67466` |
+| `ares/ms/psg/psg.hpp` | `4896835dc4b338f59356a6f21c1e537d7aac5a11` |
+| `ares/component/audio/sn76489/sn76489.cpp` | `f023c0979d4932ab77b3a4518207cb9cde98e153` |
+| `ares/component/audio/sn76489/sn76489.hpp` | `625ca5accf900323c618cf94e3e137939d45471f` |
+| `ares/ares/node/system.hpp` | `31c96348cead7bd8e75bad7bbfc1eb31d2fe1c8c` |
+| `desktop-ui/input/hotkeys.cpp` | `772f69b23c945a44f605e2798b783872b613713e` |
+| `desktop-ui/presentation/presentation.cpp` | `72f3bfcd1c4af964f117d6b224e3b833381b6112` |
+| `desktop-ui/emulator/emulator.cpp` | `8e0e1d32b4638c518d0f1a0b6ea1bac79d41eb7a` |
+
+### 17.2 FACT — caminho de reset do host
+
+1. O carregamento de um jogo no desktop chama `root->power()` depois de `Emulator::load()`; esse é o caminho de cold power.
+2. O atalho de host `Reset System` e o item `System → Reset` chamam `emulator->root->power(true)`.
+3. `Node::System::power(bool reset = false)` encaminha o argumento para o callback registrado em `System::load()`, que é `std::bind_front(&System::power, this)`.
+4. `MasterSystem::System::power(bool reset)` executa `psg.power()` sem ramificação em `reset`. Portanto, para o PSG, o caminho observado de cold power e o reset de host chegam ao mesmo método `PSG::power()`.
+5. `PSG::power()` chama `SN76489::power()` e recria a thread PSG com `Thread::create(system.colorburst() / 16.0, ...)`.
+6. `SN76489::power()` zera `tone0`, `tone1`, `tone2`, `noise` e `latch`. Como `noise.output` faz parte de `noise`, essa atribuição também zera o latch digital de saída da implementação.
+
+**Consequência de compatibilidade de software:** no código Ares v148 fixado, um reset de host executado com latch previamente não-zero deve zerar o latch ao passar por `SN76489::power()`. Isso é uma dedução direta do caminho-fonte; ainda não é uma captura runtime do estado anterior/depois.
+
+### 17.3 Distinções que não podem ser colapsadas
+
+- **Cold power:** `Emulator::load()` chama `root->power()` com o argumento default `false`.
+- **Reset do host:** hotkey/menu chamam `root->power(true)`; o callback Master System recebe `reset=true`, mas o corpo de `System::power(bool reset)` não diferencia esse valor no caminho PSG.
+- **Escrita do controle de ruído:** `SN76489::write()` atualiza `noise.rate`, `noise.enable` e `noise.lfsr = 0x8000`; não atribui `noise.output`. Isso explica a retenção observada na fixture de escrita sem tornar a escrita equivalente a power.
+- **Reset do controle SMS no perfil NTSC-U:** `Controls::poll()` apenas encaminha o estado do botão `Reset` para `platform->input(reset)`; não chama `System::power(true)`. O botão `Pause` provoca NMI na CPU. Não usar o botão de pausa como reset do PSG.
+- **Restore de save state:** `System::unserialize()`, quando `synchronize` é verdadeiro, chama `power()` e em seguida restaura os componentes por `serialize(s, synchronize)`. O estado final do PSG é sobrescrito pelo estado serializado; esse fluxo não deve ser confundido com um reset de host.
+
+### 17.4 Disposição e lacunas
+
+| Questão | Resultado | Status |
+|---|---|---|
+| Cold power chama o caminho PSG → SN76489 power | Confirmado no código | FACT |
+| Reset do host chama `Node::System::power(true)` | Confirmado em hotkey e menu | FACT |
+| Reset do host chega a `SN76489::power()` | Confirmado pelo callback e call graph | FACT |
+| Reset de host limpa `noise.output` em Ares | Consequência do `noise = {}` | FACT — fonte |
+| Latch não-zero antes/depois de reset real | Ainda não capturado em runtime | NOT RUN |
+| Primeiro clock PSG depois do reset e fase/divisor | Ainda não capturado | NOT RUN |
+| Botão Reset SMS NTSC-U executa power no core Ares | Não; o caminho lido apenas encaminha input | FACT — código v148 |
+| Comportamento físico do reset no SMS1 | Sem evidência física | UNKNOWN |
+
+### 17.5 Próxima execução discriminante — RESET-LATCH-002
+
+O experimento precisa acionar a API pública `Node::System::power(true)`, não chamar diretamente `SN76489::power()` como substituto do reset.
+
+- Produzir latch Ares=1 com a mesma fixture determinística, verificar o estado imediatamente antes do reset e preservar o evento/tick que o produziu.
+- Acionar `Node::System::power(true)` por um adaptador de teste de host que invoque o mesmo callback público usado pelo menu/atalho. Registrar o ponto de invocação, argumento `true`, identidade do callback e a cadeia `System::power → PSG::power → SN76489::power`. Não chamar o método de dispositivo diretamente.
+- Manter cold power como controle separado e manter noise-control write como terceiro cenário independente.
+- Evoluir o trace para schema versionado (proposta `SUNPSGE2`): o schema atual `SUNPSGE1` não representa sem ambiguidade a entrada/saída de `System::power(reset)`, o valor de `reset`, o chamador, o mute externo do PSG e os limites de `PSG::power()`. Não reutilizar IDs/campos antigos com semântica nova.
+- Capturar estado antes/depois em fronteiras distintas: `System::power`, `PSG::power`, `SN76489::power`; incluir LFSR, output latch, counter, flip, rate, enable, volume, mute e tick monotônico. Registrar a primeira entrada de clock PSG após o retorno da API.
+- A fase do scheduler/Thread deve ser registrada apenas se o estado interno real estiver acessível sem alterar a semântica. Se não estiver disponível, marcar o campo UNKNOWN; não inferir fase apenas pelo primeiro evento.
+- Se o adaptador não puder chamar deterministicamente a API pública fora do método do dispositivo, marcar BLOCKED e não substituir por uma chamada direta.
+- PCM PSG-only continua suplementar; não usar PCM para inferir o latch quando o trace digital estiver disponível.
+
+**Estado deste closeout:** auditoria do call graph concluída; RESET-LATCH-002 ainda NOT RUN. Nenhum código de produção SUN foi alterado. Ares permanece referência de compatibilidade de software, não autoridade física. Nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
