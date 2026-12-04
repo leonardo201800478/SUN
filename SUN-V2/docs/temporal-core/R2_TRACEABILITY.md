@@ -1,7 +1,9 @@
 # R2 — matriz de rastreabilidade T01–T15
 
+> **Estado vigente após reset de governança de 04/12/2026:** esta matriz é evidência histórica de cobertura do modelo R2 contra a baseline R1 v0.3.18. R2 está **NÃO APROVADO** na sequência atual; revalidar a matriz e os testes contra R1 vigente após sua aprovação. O status de cobertura executável não promove gate.
+
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`.
+**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; não equivale ao contrato R1 vigente após o reset de 04/12/2026.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
