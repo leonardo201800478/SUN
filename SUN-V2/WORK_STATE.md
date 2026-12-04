@@ -1128,3 +1128,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 4. Somente após R5 vigente, retomar fatia vertical SMS. Não iniciar SG-1000, YM2413 ou novas otimizações de produção antes da máquina SMS integrada.
 
 **Limites:** CI PASS não equivale a compatibilidade de jogos; microbenchmark PSG local não equivale a frame benchmark; SKIPPED não é PASS; capturas de emuladores de referência não são prova de hardware; nenhum código de produção CHRONOS/V2 foi alterado nesta sequência documental.
+
+
+---
+
+## Continuidade após auditoria de rotina — atualização de SHA (2026-12-04)
+
+- PR #1563 MERGED: refresh de auditoria operacional e estado dos subsistemas; merge SHA `33529268671c85d6b4eb66831db8fbd10ba6010b`.
+- CI da PR #1563: SUCCESS no HEAD `6c6c338b34a73426070d59ade732bb5e32dcd349`; CI pós-merge para o merge SHA não observado.
+- R1 v0.3.19 permanece draft/não aprovado; issue #1451 continua aguardando decisão explícita sobre atomicidade de `accept_batch()`.
