@@ -803,3 +803,57 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - No caminho Sega-style, MAME desloca `m_RNG` à direita e depois define `m_output[3] = m_RNG & 1`; o write de noise também reinicializa RNG e output. **OBSERVATION de fonte:** a saída é derivada pós-shift e o write atualiza a saída, diferentemente do latch independente Ares v148.
 - Esta é auditoria source-only: MAME não foi compilado nem executado. Não arbitra Ares/MAME nem demonstra o chip físico.
 - Disposição: existem duas famílias de implementação de software nas fontes fixadas (Ares pré-shift/latch independente; MAME pós-shift/saída derivada). SMS Power tem prosa/pseudocódigo com diferença de fase. Hardware SMS1 permanece UNKNOWN; nenhuma mudança de produção autorizada.
+
+
+## 17.13 Reexecução completa — latch, reset, PCM e microbenchmark (2026-12-04)
+
+### CI do HEAD documental corrigido
+
+- HEAD validado: `fd8e204ac90f2224657782693e1caf43213716d0`.
+- SUN V2 CI [#47399029754](https://github.com/leonardo201800478/SUN/actions/runs/47399029754): **SUCCESS**. Windows Rust workspace (fmt, Clippy, tests, Release), PowerShell tooling, V1 isolation, PSG diagnostic ROM generator, documentation patch hygiene, workflow validation e quality/unit regression: **PASS**.
+- CHRONOS R2 e R3: **SKIPPED**, não contabilizados como PASS e sem promoção de gate.
+- PSG device-local microbench [#47399029774](https://github.com/leonardo201800478/SUN/actions/runs/47399029774): **SUCCESS**. Artefato `15874053126`, ZIP SHA-256 `8f6e5cd54a003442128539753cabf30e5c9f417bf6014d2334a8b8a494e5d9e7`.
+
+### OUTPUT-LATCH-001 reexecutado
+
+- Workflow [#47398921951](https://github.com/leonardo201800478/SUN/actions/runs/47398921951): Ares v148 instrumentado, captura e comparador compilado: **SUCCESS**. Artefato [15873369026](https://github.com/leonardo201800478/SUN/actions/runs/47398921951/artifacts/15873369026), ZIP SHA-256 `76497d47158e150b6338991f1bbca756fcaa90da87cc027798cd2b767f37a05b`.
+- Ares commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binário SHA-256 `c6912cdcfd888158f20fc6368a24419201fcc416db1c813a69ab53195b41c9c7`; ROM SHA-256 `84a4bcde585d45406b42223b495fab3583144f7073f176a54975cee0979a11d2`.
+- 17.932 eventos capturados, 256 atribuições do latch: candidato pré-shift **256/256**, pós-shift **152/256** (104 divergências). Retenção do latch: 0 divergências em 17.931 fronteiras de eventos.
+- Noise-control rewrite no tick 516: output `1 → 1`, LFSR reinicializado para `0x8000`; candidato de preservar latch coincide, candidato de copiar o bit do seed não coincide.
+- Mute write no tick 517 preserva output=1; 33 saídas de clock ocorrem durante mute, incluindo atualização do latch no tick 545 para output=0. Unmute no tick 550 preserva output=0. Portanto, nessa implementação, mute não congela a evolução interna do ruído e os writes mute/unmute não reescrevem diretamente o latch.
+- PCM PSG-only pós-resampler: 48 kHz, mono, float64 LE, 1.536 amostras; primeira amostra não-zero=110. Container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; payload SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
+- Trace de eventos SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`. A captura e o comparador demonstram propriedades do build Ares fixado; não demonstram o chip físico.
+
+### RESET-LATCH-002 reexecutado com latch ativo
+
+- No mesmo workflow #47398921951, o adaptador chamou `emulator->root->power(true)` no tick 3420, mesma expressão pública usada pelo hotkey/menu Reset System do Ares.
+- Antes de `SN76489::power()`: counter=5, flip=0, LFSR=`0xB269`, mute=0, output=1. Depois: counter=0, flip=0, LFSR=`0x8000`, mute=0, output=0.
+- Ordem observada: host request → System power entry → PSG power entry → PSG power exit → System power exit → host return.
+- Primeiro clock pós-reset no tick 3421: counter 0→16, flip 0→1, LFSR `0x8000 → 0x4000`, output 0→0.
+- Reset trace SHA-256 `856a54f2d940c93cdd6bf0bb357feaaf1f56904f918823136a2fce22403e2d27`; trace principal associado ao reset SHA-256 `3e42d08b3085f9f03f7f8c0f80ba8953a846651df0abbe714a2c75db0612105e`; ROM SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- **OBSERVATION:** a chamada pública de reset do host Ares limpa latch não-zero e reinicializa o estado interno conforme acima. Continua sendo observação do caminho de software Ares, não reset de hardware SMS1.
+
+### PCM-001 e comparador digital reexecutados
+
+- Workflow [#47398921853](https://github.com/leonardo201800478/SUN/actions/runs/47398921853): Ares v148 PSG-only PCM + traces e comparador SUN compilado: **SUCCESS**. Artefato [15877077378](https://github.com/leonardo201800478/SUN/actions/runs/47398921853/artifacts/15877077378), ZIP SHA-256 `d3017bf7d77bd44fe2416f3a3ccbf6b8110e809d14399f60af2ec616351157c1`.
+- GEAR-005 ROM SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`; trace SHA-256 `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e`.
+- GEAR-006 ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`; trace SHA-256 `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464`.
+- Nos dois casos, captura PSG-only pós-resampler a 48 kHz encontrou a primeira amostra não-zero em 110, com erro 0 em relação ao valor esperado do fixture. YM2413 excluído. Gearsystem opcional: **SKIPPED**.
+- Comparador SUN Release: 8.191 ticks por fixture; zero divergências internas em counter/flip/LFSR; saída diverge em 3.520 ticks GEAR-005 e 994 ticks GEAR-006, primeiro mismatch no tick 479 em ambos. O job PASS significa que os resultados esperados do comparador foram reproduzidos; não é equivalência do output.
+
+### Microbenchmark device-local reexecutado
+
+- Ambiente de workflow Windows x64; três processos independentes, 40 amostras por cenário, 100 ms de tempo virtual por amostra; clock de entrada 3.579.545 Hz e 22.372 internal ticks por amostra.
+- Escopo estrito: núcleo digital do PSG isolado, sem CHRONOS, bus, PCM, DSP, mixer, CPAL ou GUI. Modos Tone2 são comparações experimentais, não aprovação de perfil.
+- No cenário fixo periódico div16, mediana das três estatísticas por processo (não percentil agregado das 120 amostras):
+  - bulk: p50 50,3 µs; p95 52,8 µs; p99 81,3 µs;
+  - chunk 256: p50 56,9 µs; p95 58,7 µs; p99 77,1 µs;
+  - chunk 16: p50 159,8 µs; p95 314,5 µs; p99 324,0 µs.
+- No cenário fixo white div16, mesma agregação:
+  - bulk: p50 55,5 µs; p95 67,6 µs; p99 71,5 µs;
+  - chunk 256: p50 62,1 µs; p95 73,2 µs; p99 76,3 µs;
+  - chunk 16: p50 184,3 µs; p95 331,4 µs; p99 342,5 µs.
+- Esses números são medianas das métricas p50/p95/p99 reportadas por cada um dos três processos. Não são p95/p99 globais de todas as amostras, nem custo de frame SMS ou medição no PC do responsável.
+- O benchmark não autoriza otimização sem perfil integrado, nem prova cumprimento do orçamento de 8 ms/frame.
+
+**Disposição atual:** evidência digital Ares para rewrite, mute/unmute e reset host está reproduzida; divergência do output SUN/Ares persiste. SMS1 físico permanece UNKNOWN. Nenhuma mudança de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; CHRONOS R2/R3 SKIPPED; PR #1551 aberta e sem merge.
