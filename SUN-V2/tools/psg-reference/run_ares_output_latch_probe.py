@@ -150,16 +150,17 @@ def compare_candidates(events: list[dict[str, int]]) -> dict[str, Any]:
     mute_pairs = [(a, b) for a, b in writes if a["data"] == 0xFF]
     unmute_pairs = [(a, b) for a, b in writes if a["data"] == 0xF0]
     noise_control_pairs = [(a, b) for a, b in writes if a["data"] == 0xE4]
-    if len(mute_pairs) != 1 or len(unmute_pairs) != 1 or len(noise_control_pairs) != 2:
+    if len(mute_pairs) != 1 or len(unmute_pairs) != 2 or len(noise_control_pairs) != 2:
         raise RuntimeError(
             "fixture write coverage mismatch: "
-            f"mute={len(mute_pairs)}, unmute={len(unmute_pairs)}, "
+            f"mute={len(mute_pairs)}, volume-zero writes={len(unmute_pairs)}, "
             f"noise_control={len(noise_control_pairs)}"
         )
 
     if mute_pairs[0][0]["output"] != mute_pairs[0][1]["output"]:
         raise RuntimeError("noise output changed across mute write boundary")
-    if unmute_pairs[0][0]["output"] != unmute_pairs[0][1]["output"]:
+    unmute_pair = unmute_pairs[-1]  # the first 0xF0 is initial setup; the last is unmute
+    if unmute_pair[0]["output"] != unmute_pair[1]["output"]:
         raise RuntimeError("noise output changed across unmute write boundary")
 
     rewrite_before, rewrite_after = noise_control_pairs[-1]
@@ -186,7 +187,7 @@ def compare_candidates(events: list[dict[str, int]]) -> dict[str, Any]:
         (item for item in events if item["event"] == 4 and item["output"] == 1), None
     )
     mute_tick = mute_pairs[0][0]["tick"]
-    unmute_tick = unmute_pairs[0][0]["tick"]
+    unmute_tick = unmute_pair[0]["tick"]
     if first_nonzero is None or first_nonzero["tick"] >= mute_tick:
         raise RuntimeError("mute boundary was not scheduled after output latch became 1")
     muted_clocks = [
@@ -219,8 +220,8 @@ def compare_candidates(events: list[dict[str, int]]) -> dict[str, Any]:
         },
         "unmute": {
             "tick": unmute_tick,
-            "output_before": unmute_pairs[0][0]["output"],
-            "output_after": unmute_pairs[0][1]["output"],
+            "output_before": unmute_pair[0]["output"],
+            "output_after": unmute_pair[1]["output"],
         },
         "noise_control_rewrite": {
             "tick": rewrite_before["tick"],
