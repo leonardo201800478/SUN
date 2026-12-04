@@ -16,7 +16,7 @@ import wave
 from pathlib import Path
 from typing import Any
 
-from gearsystem_mcp_smoke import McpProcess, PROTOCOL_VERSION, tool_payload
+from gearsystem_mcp_smoke import McpProcess, PROTOCOL_VERSION, require_success, tool_payload
 from gearsystem_noise_sequence_probe import make_rom as make_gear005_rom
 from gearsystem_unmute_sequence_probe import build_rom as build_gear006_rom
 
@@ -41,9 +41,8 @@ def sha256_file(path: Path) -> str:
 
 def require_tools(client: McpProcess, required: set[str]) -> None:
     """Fail early if the pinned MCP server does not expose the recording tools."""
-    response = client.request("tools/list")
-    result = response.get("result")
-    tools = result.get("tools") if isinstance(result, dict) else None
+    result = require_success(client.request("tools/list"), "tools/list")
+    tools = result.get("tools")
     if not isinstance(tools, list):
         raise RuntimeError(f"MCP tools/list returned an invalid result: {response}")
     available = {
@@ -66,8 +65,10 @@ def initialize(client: McpProcess) -> None:
             "clientInfo": {"name": "SUN-PSG-PCM-001", "version": "1"},
         },
     )
-    if "error" in response:
-        raise RuntimeError(f"MCP initialize failed: {response['error']}")
+    initialized = require_success(response, "initialize")
+    server = initialized.get("serverInfo", {})
+    if server.get("name") != "gearsystem-mcp-server" or server.get("version") != GEARSYSTEM_VERSION:
+        raise RuntimeError(f"Unexpected Gearsystem identity/version: {server}")
     client.notify("notifications/initialized")
     require_tools(
         client,
@@ -219,13 +220,13 @@ def capture_fixture(
             "debug_step_frame",
             {"frames": frames, "mode": "sync"},
         )
-        if stepped.get("success") is False:
-            raise RuntimeError(f"{name}: debug_step_frame failed: {stepped}")
+        if stepped.get("success") is not True:
+            raise RuntimeError(f"{name}: debug_step_frame did not confirm success: {stepped}")
     finally:
         if started:
             stopped = tool_payload(client, "stop_video_recording")
-            if stopped.get("success") is False:
-                raise RuntimeError(f"{name}: stop_video_recording failed: {stopped}")
+            if stopped.get("success") is not True:
+                raise RuntimeError(f"{name}: stop_video_recording did not confirm success: {stopped}")
 
     final_status = psg_status(client)
     channels = final_status.get("channels")
@@ -236,6 +237,11 @@ def capture_fixture(
         raise RuntimeError(f"{name}: wrong final noise mode: {noise}")
     if int(noise.get("volume_reg", -1)) != expected_attenuation:
         raise RuntimeError(f"{name}: wrong final attenuation: {noise}")
+    expected_feedback = 0x9000 if expected_white_noise else 0x8000
+    if int(noise.get("noise_rate", -1)) != 0:
+        raise RuntimeError(f"{name}: unexpected noise divider: {noise}")
+    if int(final_status.get("noise_feedback", -1)) != expected_feedback:
+        raise RuntimeError(f"{name}: unexpected LFSR feedback mask: {final_status}")
 
     if not avi_path.is_file() or avi_path.stat().st_size <= 1024:
         raise RuntimeError(f"{name}: AVI was not created or is unexpectedly small")
