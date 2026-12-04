@@ -1,6 +1,6 @@
 # SMS1 PSG — Tone-2 noise phase differential protocol 001
 
-**Status:** GEARSYSTEM GEAR-001–003 RUNTIME PASS; ARES DIFFERENTIAL PENDING; real-hardware recording optional
+**Status:** GEARSYSTEM GEAR-001–006 RUNTIME PASS; ares GEAR-004/005 RUNTIME PASS; ares GEAR-006 PENDING; real-hardware recording optional
 **Target:** SMS1 integrated PSG inside VDP 315-5124
 **Related:** `PSG_SMS1_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -107,5 +107,7 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 **Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation (Gearsystem only):** workflow 47246039851 observed LFSR `0x4000` before the audible interval, `0x8000` after the audible interval and mute write, and `0x8000` after the muted interval sampled before the unmute write. This confirms the source observation for this periodic-noise fixture in Gearsystem 3.9.27; ares runtime, white-noise mode, exact divider remainder and physical hardware remain untested.
 
 **Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-006:** the LFSR was `0x0800` at the mute write and remained unchanged through the muted interval. At the breakpoint immediately after the unmute OUT instruction it was `0x0400`, then `0x0200` after the next 512-T-state audible segment. This fixture observed the first shift at the unmute instruction/scheduler boundary and one further shift in the following 512 T-states. Workflow 47285881090. This is implementation-specific; ares runtime and physical hardware remain untested.
+
+**GEAR-006 rerun:** workflow 47310979805 **PASS** on the same ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. The bytes `0xFF` and `0xF0` in this fixture are volume latch bytes (bit 7 set), not data bytes; this corrects the earlier source comments without changing the ROM. The observed states remain `0x0800` at mute and throughout the muted interval, `0x0400` after the unmute latch, and `0x0200` after the following 512-T-state segment. Ares v148 runtime workflow 47310979634 is pending; no differential conclusion yet.
 
 Do not treat ares/Gearsystem agreement or disagreement as physical silicon proof. The hardware behavior remains UNKNOWN until supported by primary documentation or external measurement.
