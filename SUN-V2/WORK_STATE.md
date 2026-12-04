@@ -1051,3 +1051,15 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Relatório atualizado:** `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md`. Relatório de divergência atualizado para não tratar Gearsystem como referência de precisão.
 - **Produção:** nenhuma alteração em PSG, CHRONOS, áudio, VDP ou YM2413; `Tone2NoiseClockPolicy::BlockUnresolved` preservado; nenhum gate promovido.
 - **Próxima ação:** validar CI da nova revisão, executar a workflow Ares-only disparada no push, baixar o artefato e confirmar isolamento do stream PSG antes de qualquer análise PCM. Em seguida, preparar comparação Ares × SUN; não usar Gearsystem para decidir semântica.
+
+
+## PSG-ARES-OUTPUT-001 — Ares versus SUN noise-output phase (04/12/2026)
+
+- **Reference policy:** ares v148 remains the primary software compatibility reference. Gearsystem is non-authoritative and excluded from this comparison.
+- **Corrected Ares PCM:** workflow #47334445958 PASS; artifact 15840794599; ZIP SHA-256 `380642ece73a37152675722140a866973ecddc04bf58d354ac6edc0a169c2303`. Disposable tap filters `Core::Audio::Stream::read()` by `name() == "PSG"`, excluding `YM2413`. Both fixtures produced 1.536 frames, mono float64 LE at 48 kHz, source rate 223.721,5909 Hz. The old artifact 15834752973 remains REJECTED.
+- **Alignment:** GEAR-005/006 first ares `noise_output` transition is tick 511. The rate conversion predicts sample 110; both corrected PCM files first become nonzero at sample 110 (0-sample onset error). This is a deterministic trace/PCM alignment observation, not a physical timing claim.
+- **Ares-vs-SUN source-derived replay:** seeded from each fixture's exact ares post-write state at tick 1, current SUN `tick_internal`/LFSR rules reproduce ares `noise_counter`, `noise_flip` and `noise_lfsr` for all 8,191 subsequent ticks (0 internal-state mismatches). This replay is source-derived; the compiled Rust crate has not yet been executed against the imported trace.
+- **Output mismatch:** ares latches `noise.output = lfsr.bit(0)` before shifting; SUN currently exposes post-shift `lfsr & 1` in `channel_logic_levels()[3]`. First difference is tick 479 (SUN bit=1, ares output=0); ares output becomes 1 at tick 511, one 32-tick N/512 LFSR interval later. Source-derived output-bit mismatches: 3,520/8,191 white-noise records; 994/8,191 periodic GEAR-006 records.
+- **Classification:** OBSERVATION of pinned source and deterministic trace replay; HYPOTHESIS/INFERENCE that an explicit latched output bit is required for Ares-compatible SUN output; physical SMS1 output phase remains UNKNOWN.
+- **Production boundary:** no code change to `sun-sms-psg`; `Tone2NoiseClockPolicy::BlockUnresolved` unchanged; no gate promoted.
+- **Next:** run a compiled Rust-side differential test seeded from the ares post-write snapshots, then compare the SUN output-bit sequence and (when SUN PCM exists) PCM onset against ares. Do not modify production semantics until the required architectural authorization and review are satisfied.
