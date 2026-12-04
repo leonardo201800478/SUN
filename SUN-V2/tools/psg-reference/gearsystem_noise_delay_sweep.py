@@ -182,6 +182,8 @@ def main() -> int:
         results: list[dict[str, Any]] = []
         min_delay: int | None = None
         max_delay: int | None = None
+        nonzero_remainder_pairs = 0
+        zero_remainder_pairs = 0
         lfsr_states: set[int] = set()
         with tempfile.TemporaryDirectory(prefix="sun-gear003-sweep-") as temp_dir:
             for repeat_index in range(args.repeats):
@@ -191,18 +193,22 @@ def main() -> int:
                     checks = {
                         "control_period_ticks_2048": control["noise_period_ticks"] == 2048,
                         "doubled_period_ticks_4096": doubled["noise_period_ticks"] == 4096,
-                        "same_nonzero_delay": (
+                        "same_delay": (
                             control["noise_delay"] == doubled["noise_delay"]
-                            and 0 < control["noise_delay"] < 2048
+                            and 0 <= control["noise_delay"] < 2048
                         ),
                         "same_lfsr": control["noise_shifter"] == doubled["noise_shifter"],
                         "same_apu_timestamp": control["apu_last_time"] == doubled["apu_last_time"],
                     }
+                    # A zero remainder is a valid equal-state observation, but it
+                    # does not discriminate carry from reload. Track it separately.
+                    remainder_discriminating = control["noise_delay"] > 0
                     status = "PASS" if all(checks.values()) else "FAIL"
                     result = {
                         "repeat": repeat_index + 1,
                         "offset_tstates": gap,
                         "status": status,
+                        "remainder_discriminating": remainder_discriminating,
                         "checks": checks,
                         "control": control,
                         "period_doubled": doubled,
@@ -212,6 +218,10 @@ def main() -> int:
                         print(json.dumps(result, sort_keys=True))
                         raise RuntimeError(f"GEAR-003 offset {gap}, repeat {repeat_index + 1} failed")
                     delay = control["noise_delay"]
+                    if delay > 0:
+                        nonzero_remainder_pairs += 1
+                    else:
+                        zero_remainder_pairs += 1
                     min_delay = delay if min_delay is None else min(min_delay, delay)
                     max_delay = delay if max_delay is None else max(max_delay, delay)
                     lfsr_states.add(control["noise_shifter"])
@@ -236,11 +246,17 @@ def main() -> int:
             "pair_count": len(results),
             "offset_range": [offsets[0], offsets[-1]],
             "delay_range": {"min": min_delay, "max": max_delay},
+            "remainder_classification": {
+                "nonzero_discriminating_pairs": nonzero_remainder_pairs,
+                "zero_nondiscriminating_pairs": zero_remainder_pairs,
+            },
             "observed_lfsr_states": sorted(lfsr_states),
             "interpretation": (
                 "For every tested exact gap and fresh-load repeat, the instrumented Gearsystem "
-                "runtime preserved the observed nonzero noise delay, LFSR state, and APU timestamp "
-                "across same-period versus period-doubled Tone-2 rewrites. This is implementation-"
+                "runtime preserved the observed noise delay (including explicitly classified zero "
+                "remainders), LFSR state, and APU timestamp across same-period versus period-doubled "
+                "Tone-2 rewrites. Zero-remainder pairs are equality checks but do not discriminate "
+                "carry from reload; the summary reports their count separately. This is implementation-"
                 "specific evidence for the tested offsets, not a physical hardware verdict."
             ),
         }, indent=2, sort_keys=True))
