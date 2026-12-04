@@ -1,6 +1,8 @@
 # CHRONOS R3 — Closeout técnico
 
-**Status proposto:** READY FOR R4 ADVERSARIAL REVIEW
+> **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de pacote de protótipos descartáveis P-A/P-D/P-E. Após reset de governança determinado pelo responsável, o estado vigente de R3 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
+
+**Status histórico do pacote:** READY FOR R4 ADVERSARIAL REVIEW (29/11/2026); **status vigente do gate R3: NÃO APROVADO**
 **Decisão de seleção:** NO CANDIDATE SELECTED
 **Main de referência:** `c159ac1a22171b6e67aa03d170809b1f75171b8c`
 **Data de corte:** 29/11/2026
