@@ -1,9 +1,6 @@
 name: PSG-PCM-001 reference emulator PCM capture
 
 on:
-  push:
-    branches:
-      - research/psg-pcm-001-capture
   workflow_dispatch:
     inputs:
       run_gearsystem:
