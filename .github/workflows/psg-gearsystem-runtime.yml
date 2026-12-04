@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+
       - name: Install SDL3 runtime
         run: |
           sudo apt-get update
@@ -40,8 +43,6 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
           echo "Archive contents:"
           unzip -l "$archive"
-          echo "Extracted files:"
-          find "$RUNNER_TEMP/gearsystem" -maxdepth 4 -type f -print -exec file {} \;
           binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
           if [ -z "$binary" ]; then
             echo "Could not locate Gearsystem executable in official release archive"
