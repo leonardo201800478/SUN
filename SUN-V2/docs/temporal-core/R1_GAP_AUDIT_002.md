@@ -1,8 +1,8 @@
 # R1 — auditoria de lacunas de snapshot, replay e admissão
 
-**Data:** 2026-12-04  
-**Estado:** AUDITORIA PARCIAL — R1 v0.3.19 DRAFT / NÃO APROVADO  
-**Baseline histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`  
+**Data:** 2026-12-04
+**Estado:** AUDITORIA PARCIAL — R1 v0.3.19 DRAFT / NÃO APROVADO
+**Baseline histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`
 **Governança:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
 
 ## 1. Emendas incorporadas ao rascunho v0.3.19
