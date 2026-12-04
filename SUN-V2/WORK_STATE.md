@@ -1172,3 +1172,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Matriz separa output latch, LFSR, contador/divisor, mute, reset host, power-on e PCM pós-resampler. Ares é evidência de compatibilidade de software; SMS1 físico continua UNKNOWN.
 - Próximo trabalho: revisão da convenção de bit/índice SMS Power e vetores determinísticos para pré/pós-shift, rewrite, mute e reset. Sem alteração de produção até evidência suficiente.
 - V1 segue source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; PR #1551 OPEN e sem merge.
+
+
+### PSG — reconciliação BIT-PHASE-001 (2026-12-04)
+
+- Criado `docs/sms/PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md`: formaliza a diferença entre “bit deslocado para fora” e pseudocódigo SMS Power que lê bit 0 após o shift à direita.
+- Ares v148 fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`, fonte `sn76489.cpp` blob `f023c0979d4932ab77b3a4518207cb9cde98e153`: saída é copiada do bit 0 pré-shift no evento flip 0→1; noise-control write preserva output/counter/flip no caminho de escrita; power zera a estrutura noise.
+- Quatro eventos discriminantes dos traces GEAR-005/006 (ticks 479 e 511) mostram Ares output igual ao bit pré-shift e diferente do pós-shift.
+- Resultado: ambiguidade documental de fase explicitada; Ares é compatibilidade de software; fase física SMS1 permanece UNKNOWN. Nenhuma alteração de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3.
