@@ -1011,3 +1011,20 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - The reference build workflow is present on main and supports manual dispatch. A push trigger is configured for main changes to the workflow/pin manifest/build script, but no run was observed for merge SHA `def3aa2e44b813c64afc17171a02596a3a641ba8`; automatic trigger execution is NOT CONFIRMED.
 - ares build, MAME build, binary smoke tests, ROM execution, reset/software-init, instrumentation, internal PSG traces and PCM remain NOT RUN.
 - **Next:** manually run Actions → SMS1 PSG pinned reference builds → Run workflow → main. Preserve the resulting artifact and metadata; do not claim emulator compatibility from build success alone.
+
+
+---
+
+## PSG-005/006 — implementação divergente e preparação de PCM (2026-12-04)
+
+- **Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`.
+- **Branch:** `research/psg-gear005-006-output-analysis`.
+- **Relatório:** `SUN-V2/docs/sms/PSG_SMS1_GEAR005_006_IMPLEMENTATION_DIVERGENCE_001.md`.
+- Reabertos PR #1547, os relatórios PSG e os traces originais do artifact 15829261719. ZIP SHA-256 recalculado e confirmado: `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d`; hashes dos três traces coincidem com o workflow.
+- **GEAR-006:** inspeção dos commits fixados explica a divergência: ares chama `noise.clock()` independentemente da atenuação; Gearsystem define `time = end_time` quando `volume == 0`, antes do loop do LFSR. Trace ares: 161 clock records muted / 5 transições. Gearsystem: LFSR exposto inalterado na janela muted. Isso é OBSERVATION de implementação; hardware UNKNOWN.
+- **GEAR-005 white:** os estados internos diferem nos índices 13–15 e convergem no índice 16; o bit 0 amostrado coincide nos 21 estados do fixture. A polaridade de saída mapeada nas duas fontes é complementar. PCM não foi capturado; não declarar equivalência audível.
+- **PCM:** tecnicamente viável por captura post-resampler no `Stream::read()` ares e por `m_pBuffer->read_samples()`/buffers debug no Gearsystem. **NOT RUN** nesta etapa.
+- **Produção:** NO CODE CHANGE. Nenhuma mudança em PSG, CHRONOS, mixer, CPAL, VDP ou YM2413; `BlockUnresolved` preservado; nenhum gate promovido.
+- **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
+- **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
+- **Governança:** `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md` na main declaram R1–R5 aprovados/fechados com limitações aceitas; o resumo de continuidade fornecido nesta sessão descreve R1 como não aprovado. Nenhuma decisão temporal foi tomada aqui. Resolver essa divergência documental antes de qualquer trabalho que dependa da situação normativa dos gates.
