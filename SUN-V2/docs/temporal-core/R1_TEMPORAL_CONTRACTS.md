@@ -720,7 +720,7 @@ Regras de leitura:
 
 ## 18. Requisitos de desempenho e observabilidade
 
-R1 não escolhe estrutura de agenda, mas define os requisitos de capacidade e observabilidade que deverão ser demonstrados em R3. Esta seção não exige benchmark nem medição integrada para a aprovação documental de R1:
+R1 não escolhe estrutura de agenda, mas define os requisitos de capacidade e observabilidade que deverão ser comparados em R3 para os mecanismos abstratos e medidos novamente na integração do runtime. Esta seção não exige benchmark nem medição integrada para a aprovação documental de R1:
 - como recomendação C16 (SHOULD), evitar alocação dinâmica por T-state/instrução no caminho comum; justificar exceções e medi-las em R3;
 - publicação e despacho de deadlines devem ter custo limitado e mensurável; crescimento de agenda deve possuir capacidade/limite e política explícita de falha;
 - o estado temporal deve permitir contadores de diagnóstico sem instrumentação obrigatória no hot path;
@@ -728,7 +728,9 @@ R1 não escolhe estrutura de agenda, mas define os requisitos de capacidade e ob
 - benchmark de protótipo deve separar avanço de dispositivo, sincronização, publicação/dispatch, snapshot, alocações e pior caso;
 - nenhuma medição headless será tratada como prova de 60 FPS apresentados; frame pacing, CPAL e input-to-photon são métricas posteriores e separadas.
 
-O objetivo de produto continua 60 FPS estáveis (16,67 ms/frame), mas R1 não declara esse objetivo validado. R3/F6 deve medir o runtime e a apresentação reais e interromper expansão de features se houver regressão abaixo da meta.
+**Orçamento de máquina SMS:** `SMS_PERF_BUDGET_001.md` estabelece teto de 8,00 ms para o processamento backend de um frame SMS base sem FM, com PSG ativo. Esse é um critério de aceitação da máquina integrada, não uma propriedade temporal isolada nem um critério de aprovação documental R1. Benchmarks sintéticos R3 e microbenchmarks device-local não demonstram esse teto. A validação exige a máquina SMS vertical completa e medição de `step_frame()` com Z80, barramento/memória, VDP, PSG e CHRONOS; atribuir também o custo exclusivo do CHRONOS sem dupla contagem. O perfil FM+PSG possui orçamento próprio ainda não definido.
+
+O objetivo externo de apresentação continua 60 FPS estáveis (16,67 ms/frame), mas R1 não declara esse objetivo validado. R3 compara mecanismos abstratos; F2/F6 e a validação integrada posterior devem medir o runtime e a apresentação reais e interromper expansão de features se houver regressão abaixo da meta.
 
 ## 19. Resposta à revisão adversarial da linha de base
 
