@@ -355,6 +355,7 @@ def run_fixture(
 
         metadata = {
             "fixture": fixture,
+            "output_directory": str(output_dir),
             "system_profile": "SMS1 NTSC-U",
             "emulator": "ares",
             "version": "v148",
@@ -408,7 +409,7 @@ def main() -> int:
 
     binary = args.binary.resolve()
     working_dir = args.working_dir.resolve()
-    output_dir = args.output_dir.resolve()
+    output_dir = args.output_dir.absolute()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise SystemExit(f"ares binary missing or not executable: {binary}")
     if args.max_ticks < 2048:
@@ -423,6 +424,7 @@ def main() -> int:
     ]
     summary = {
         "capture_suite": "PSG-PCM-001",
+        "output_directory": str(output_dir),
         "emulator": "ares v148",
         "source_commit": ARES_COMMIT,
         "results": results,
