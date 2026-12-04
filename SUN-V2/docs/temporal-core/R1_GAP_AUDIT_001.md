@@ -11,7 +11,7 @@
 
 - **Classificação:** DOCUMENTATION / TRACEABILITY GAP.
 - **Observação:** a seção 14 contém R1-EXIT-01 (taxonomia temporal) e R1-EXIT-03 (ciclo de vida transacional), mas o requisito de classificação normativa C01–C16 aparece como bullet sem ID.
-- **Impacto:** a matriz de saída não tem identificador contínuo e rastreável para comprovar classificação MUST/SHOULD/MAY, proprietário, pré/pós-condições, erros, proveniência e vínculo com R2.
+- **Impacto:** a matriz de saída não tem identificador contínuo e rastreável para comprovar classificação MUST/SHOULD/MAY, proprietário, pré/pós-condições, erros, proveniência e vínculo com a etapa de validação aplicável (R2/R3/F6). C16 é SHOULD e aponta a benchmarks R3 e medição integrada F6; não deve receber propriedade R2 artificial.
 - **Correção aplicada nesta revisão:** atribuído explicitamente o ID **R1-EXIT-02 — Classificação normativa e rastreabilidade** ao requisito existente. O escopo semântico não foi ampliado; foi formalizada a identidade do critério.
 - **Estado:** CORRIGIDO DOCUMENTALMENTE; conteúdo da matriz 17.1 ainda requer auditoria adversarial e aprovação R1.
 
