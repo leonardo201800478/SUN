@@ -65,3 +65,16 @@ Separar as hipóteses de saída do LFSR, retenção do output latch, comportamen
 Revisar a convenção de índice/bit na descrição SMS Power e construir um pequeno conjunto de vetores determinísticos que separe explicitamente: bit pré-shift, bit pós-shift, retenção de latch em noise-control write, evolução durante mute e reset de host. Sem nova evidência física, os resultados permanecem uma comparação de implementações e nenhuma política de produção deve ser promovida.
 
 **Estado:** nenhum código de produção alterado; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; nenhum gate R2/R3 promovido.
+
+## 7. BIT-PHASE-001 — reconciliação pré/pós-shift
+
+A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md](PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md).
+
+| Evento | LFSR antes → depois | bit 0 antes | bit 0 depois | Ares output |
+|---|---|---:|---:|---:|
+| GEAR-005 tick 479 | `0x4002 → 0x2001` | 0 | 1 | 0 |
+| GEAR-005 tick 511 | `0x2001 → 0x9000` | 1 | 0 | 1 |
+| GEAR-006 tick 479 | `0x0002 → 0x0001` | 0 | 1 | 0 |
+| GEAR-006 tick 511 | `0x0001 → 0x8000` | 1 | 0 | 1 |
+
+**OBSERVATION:** os quatro eventos favorecem a interpretação “bit deslocado para fora”/pré-shift na implementação Ares. A ordem literal do pseudocódigo SMS Power (shift à direita e depois ler bit 0) selecionaria o antigo bit 1. Tratar como ambiguidade de fase documental; não declarar qual convenção é fisicamente correta para SMS1.
