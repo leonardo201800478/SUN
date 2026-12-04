@@ -29,7 +29,6 @@ PREFIX = bytes([
     0x3E, 0xE3, 0xD3, 0x7F,  # periodic noise, rate 3 (Tone 2)
 ])
 SUFFIX_PREFIX = bytes([0x3E, 0xC0, 0xD3, 0x7F])  # rewrite Tone 2 latch
-SUFFIX_TAIL = bytes([0xD3, 0x7F, 0x18, 0xFE])  # data OUT then stable JR
 
 
 def exact_gap(cycles: int) -> bytes:
@@ -63,7 +62,7 @@ def make_rom(gap: int, high_period_byte: int, destination: Path) -> tuple[int, i
         raise ValueError("high period byte must be 0x04 (control) or 0x08 (doubled)")
     padding = exact_gap(gap)
     rewrite_pc = len(PREFIX) + len(padding)
-    code = PREFIX + padding + SUFFIX_PREFIX + bytes([high_period_byte]) + SUFFIX_TAIL
+    code = PREFIX + padding + SUFFIX_PREFIX + bytes([0x3E, high_period_byte, 0xD3, 0x7F, 0x18, 0xFE])
     if len(code) >= 0x4000:
         raise ValueError("test program exceeds first 16 KiB ROM bank")
     image = bytearray(0x8000)
