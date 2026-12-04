@@ -356,7 +356,29 @@ def run_fixture(
             )
         pcm_metadata["trace_supported_sample_budget"] = source_frame_budget
         pcm_metadata["safe_capture_sample_budget"] = safe_frame_budget
+        pcm_metrics = summarize_samples(samples)
         trace_metadata = trace_summary(trace_path, expected_writes, max_ticks)
+        if not trace_metadata["noise_output_transition_ticks"]:
+            raise RuntimeError(f"{fixture}: trace has no noise-output transition for PCM alignment")
+        first_output_tick = trace_metadata["noise_output_transition_ticks"][0]
+        expected_first_sample = round(
+            first_output_tick * pcm_metadata["sample_rate_hz"] / pcm_metadata["source_frequency_hz"]
+        )
+        observed_first_sample = pcm_metrics["first_nonzero_sample"]
+        if observed_first_sample is None or abs(observed_first_sample - expected_first_sample) > 1:
+            raise RuntimeError(
+                f"{fixture}: PCM/trace onset alignment mismatch: "
+                f"tick={first_output_tick}, expected_sample={expected_first_sample}, "
+                f"observed_sample={observed_first_sample}"
+            )
+        alignment = {
+            "marker": "first ares noise_output transition",
+            "marker_tick": first_output_tick,
+            "expected_first_nonzero_sample": expected_first_sample,
+            "observed_first_nonzero_sample": observed_first_sample,
+            "sample_error": observed_first_sample - expected_first_sample,
+            "tolerance_samples": 1,
+        }
         write_raw_f64(raw_path, pcm_path)
         wav_metadata = convert_to_wav(
             raw_path,
@@ -377,11 +399,13 @@ def run_fixture(
             "python_version": platform.python_version(),
             "core": "ms",
             "rom_sha256": rom_sha256,
-            "capture_method": "Core::Audio::Stream::read after core resampler/high-pass; ALSA null PCM consumer",
+            "capture_method": "Core::Audio::Stream::read for Node::Object::name() == PSG only, after core resampler/high-pass; ALSA null PCM consumer",
+            "stream_filter": "name() == PSG; YM2413 stream excluded",
             "audio_driver": "ALSA",
             "alsa_config": "pcm.!default { type null }",
             "pcm": pcm_metadata,
-            "pcm_metrics": summarize_samples(samples),
+            "pcm_metrics": pcm_metrics,
+            "pcm_trace_alignment": alignment,
             "wav_stream": wav_metadata,
             "trace": trace_metadata,
             "instrumentation": {
