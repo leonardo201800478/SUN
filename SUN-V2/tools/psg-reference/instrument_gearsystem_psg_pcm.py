@@ -15,6 +15,7 @@ PCM_HEADER = r'''#pragma once
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstddef>
 
 namespace sun_gearsystem_pcm {
 
