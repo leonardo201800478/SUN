@@ -33,8 +33,8 @@ diff --git a/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp b/platforms/shar
 @@ -959,6 +959,9 @@
              channel["noise_rate_name"] = noise_rate_names[psg_state.noise_rate];
              channel["noise_shifter"] = psg_state.noise_shifter;
-+	            channel["noise_delay"] = psg_state.noise_delay;
-+	            channel["noise_period_ticks"] = psg_state.noise_period_ticks;
-+	            channel["apu_last_time"] = psg_state.apu_last_time;
++            channel["noise_delay"] = psg_state.noise_delay;
++            channel["noise_period_ticks"] = psg_state.noise_period_ticks;
++            channel["apu_last_time"] = psg_state.apu_last_time;
  
              if (psg_state.noise_rate < 3)
