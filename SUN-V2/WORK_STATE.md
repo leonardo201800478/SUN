@@ -743,7 +743,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **New discrepancy:** Mark III software manual labels fixed noise sources Clock/2, Clock/4, Clock/8, while SMS Power counter model derives input-clock/512, /1024, /2048 from /16 internal clock, reload 0x10/0x20/0x40 and rising-edge LFSR shifts. The clock node naming is unresolved; no V2 rate selection is made.
 - **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
 - **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
-- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials against pinned, independently developed SMS1 emulators. Existing real-hardware recordings are optional corroboration only; no new physical capture is required.
+- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials between SUN and pinned ares v148, the primary software compatibility reference. MAME is source-only secondary audit; Gearsystem is non-authoritative historical diagnostics only. Existing real-hardware recordings remain optional corroboration; no new physical capture is required.
 
 
 
@@ -900,7 +900,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 **Project constraint reaffirmed:** SUN has no physical SMS/SG-1000 console, oscilloscope, logic analyzer or other hardware test equipment available. New physical measurements/captures are NOT prerequisites and must not block progress.
 
 ### Validation authority and evidence classes
-- Primary executable comparison path: deterministic, pinned runs against at least two independently developed SMS1-capable emulators, with exact emulator release/commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded.
+- Primary executable comparison path: deterministic, pinned runs against ares v148 and SUN, with exact ares commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded. Gearsystem is not accepted as a precision reference or policy arbiter.
 - Prefer ares and MAME as independent references where the relevant SMS1 behavior is implemented; Gearsystem and jgenesis may be additional comparators after their exact revisions/profile support are verified.
 - Compare software-visible I/O behavior, bus traces where exposed, register effects, deterministic state/output, and lossless PCM/audio captures. Keep native timestamp domains and document conversion before comparing.
 - Existing recordings of real hardware may be used as optional external golden references. Preserve provenance, original artifact/hash, console/profile details if known, capture format, edits/compression and temporal limits. Do not require new hardware recordings.
