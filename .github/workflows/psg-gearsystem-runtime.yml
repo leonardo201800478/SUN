@@ -1,6 +1,12 @@
 name: Gearsystem 3.9.27 runtime MCP smoke
 
 on:
+  push:
+    branches:
+      - "test/psg-gearsystem-reference"
+    paths:
+      - ".github/workflows/psg-gearsystem-runtime.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
   pull_request:
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
