@@ -5,7 +5,7 @@
 //! Run:
 //! cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- <events.bin>
 
-use std::{collections::BTreeMap, env, error::Error, fs};
+use std::{collections::BTreeMap, env, error::Error, fs, io};
 
 use sun_sms_psg::{
     NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
@@ -99,7 +99,7 @@ fn snapshot_from_event(event: Event) -> Result<SmsPsgSnapshotV1, Box<dyn Error>>
         .latch_channel
         .checked_mul(2)
         .and_then(|value| value.checked_add(event.latch_type))
-        .ok_or("invalid Ares latch index")?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid Ares latch index"))?;
     if latched_register > 7 {
         return Err(format!("invalid Ares latch index {latched_register}").into());
     }
@@ -129,7 +129,7 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
         .iter()
         .copied()
         .find(|event| event.kind == 11)
-        .ok_or("event trace has no power_after state")?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "event trace has no power_after state"))?;
     let mut psg = SmsPsg::new(snapshot_from_event(initial)?)?;
 
     let mut ticks = 0usize;
@@ -193,19 +193,19 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
         }
     }
     if latch_after.len() != lfsr_before.len() || latch_after.len() != lfsr_after.len() {
-        return Err("latch and LFSR sub-event counts differ".into());
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "latch and LFSR sub-event counts differ").into());
     }
     let mut pre_matches = 0usize;
     let mut post_matches = 0usize;
     for (tick, latch) in &latch_after {
-        let before = lfsr_before.get(tick).ok_or("missing pre-shift LFSR event")?;
-        let after = lfsr_after.get(tick).ok_or("missing post-shift LFSR event")?;
-        pre_matches += usize::from(latch.output == (before.lfsr & 1) as u8);
-        post_matches += usize::from(latch.output == (after.lfsr & 1) as u8);
+        let before = lfsr_before.get(tick).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing pre-shift LFSR event"))?;
+        let after = lfsr_after.get(tick).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing post-shift LFSR event"))?;
+        if latch.output == (before.lfsr & 1) as u8 { pre_matches += 1; }
+        if latch.output == (after.lfsr & 1) as u8 { post_matches += 1; }
     }
 
     if ticks == 0 {
-        return Err("no PSG clock exits were captured".into());
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "no PSG clock exits were captured").into());
     }
     if internal_mismatches != 0 {
         return Err(format!(
@@ -222,9 +222,9 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
-    let path = args.next().ok_or("usage: ares-output-events-compare <events.bin>")?;
+    let path = args.next().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: ares-output-events-compare <events.bin>"))?;
     if args.next().is_some() {
-        return Err("usage: ares-output-events-compare <events.bin>".into());
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "usage: ares-output-events-compare <events.bin>").into());
     }
     run(&path)
 }
