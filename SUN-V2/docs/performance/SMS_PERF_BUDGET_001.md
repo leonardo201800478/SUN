@@ -1,8 +1,8 @@
 # SMS V2 — frame performance budget and benchmark availability
 
-**ID:** SMS-PERF-BUDGET-001  
-**Recorded:** 2026-12-04  
-**Status:** REQUIREMENT RECORDED; integrated SMS benchmark BLOCKED  
+**ID:** SMS-PERF-BUDGET-001
+**Recorded:** 2026-12-04
+**Status:** REQUIREMENT RECORDED; integrated SMS benchmark BLOCKED
 **Scope:** Sega Master System V2, backend processing cost
 
 ## 1. Mandatory performance criterion
