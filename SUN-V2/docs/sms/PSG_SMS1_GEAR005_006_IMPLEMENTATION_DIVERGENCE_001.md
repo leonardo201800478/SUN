@@ -323,3 +323,14 @@ Acceptance is a reproducible Ares PCM artifact with source/patch identity, ROM S
 - Mathematical recurrence: 0x8000 → 0x4000 after one shift; both seeds traverse the 57,337-state white recurrence. This makes the forum's 0x4000 starting state consistent with, but does not prove, a capture that began after the first shift.
 - The 2004 forum estimate of 53,537 is tentative and conflicts with the exact recurrence and 2013 manual; retain it as unresolved historical data.
 - The published algorithm samples bit 0 pre-shift. This is independent historical support for the Ares pre-shift sequence model, not proof of a physical latch component or write/reset behaviour.
+
+
+## 10. SMS Power sampled-sequence provenance
+
+The 57,337-state recurrence used in the source-derived comparison is not an arbitrary emulator convention. The SMS Power [2002 SN76489 noise thread](https://www.smspower.org/forums/1764-SN76489NoiseThread) reports a reconstruction derived from sampled SMS output with initial sequence state 0x4000, taps 0/3 and period 57,337. The follow-up code samples bit 0 before shifting and reports matching the supplied sample data.
+
+The [2013–2014 SUPER PSG manual](https://alyjameslab.com/wa_files/SPSG_SN76489_USER_MANUAL.pdf) separately reports the Sega integrated 16-bit configuration, 0x8000 reset seed and 57,337 period. The recurrence maps 0x8000 to 0x4000 in one shift; this is a plausible, not proven, explanation for the different reported sequence start.
+
+A 2004 SMS Power post tentatively mentions 53,537 states. Direct enumeration of the exact 2002 recurrence gives 57,337, consistent with the 2013 manual. Preserve the 2004 estimate as unresolved historical data.
+
+**Assessment:** the sampled-sequence evidence supports pre-shift bit-0 output for the SMS noise sequence. It does not establish a physically separate latch or the physical response to noise-control writes/reset. No production decision follows from this report.
