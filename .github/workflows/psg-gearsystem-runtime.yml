@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "SUN-V2/tools/psg-reference/patches/gearsystem-3.9.27-expose-noise-delay.patch"
   workflow_dispatch:
 
 permissions:
@@ -57,3 +58,55 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
+
+  gearsystem-noise-delay-instrumented:
+    name: Gearsystem 3.9.27 disposable noise-delay instrumentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout SUN test harness and instrumentation patch
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Gearsystem source
+        uses: actions/checkout@v4
+        with:
+          repository: drhelius/Gearsystem
+          ref: 7babc530c30b5bfd06f300a899e44074f8cadcbc
+          path: gearsystem
+          persist-credentials: false
+
+      - name: Install pinned runner build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
+          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-dev
+
+      - name: Apply disposable observability-only patch
+        run: |
+          set -euo pipefail
+          patch="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/patches/gearsystem-3.9.27-expose-noise-delay.patch"
+          git -C gearsystem apply --check "$patch"
+          git -C gearsystem apply "$patch"
+          git -C gearsystem diff --check
+          git -C gearsystem diff --stat
+          sha256sum "$patch"
+
+      - name: Build instrumented Gearsystem (not MAME)
+        run: |
+          set -euo pipefail
+          make -C gearsystem/platforms/linux -j2
+          test -x gearsystem/platforms/linux/gearsystem
+          ldd gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"
+          if grep -q "not found" "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"; then
+            echo "Unresolved shared library dependency"
+            exit 1
+          fi
+
+      - name: Run GEAR-001 through GEAR-003 with instrumented MCP
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
+            --instrumented
