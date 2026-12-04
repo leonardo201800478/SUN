@@ -92,6 +92,12 @@ def capture_mode(client: McpProcess, temp_dir: str, name: str, control: int) -> 
             )
         if sample["noise_white"] != bool(control & 0x04):
             raise RuntimeError(f"{name} white-noise mode mismatch: {sample}")
+        expected_feedback = 0x9000 if (control & 0x04) else 0x8000
+        if sample["noise_feedback"] != expected_feedback:
+            raise RuntimeError(
+                f"{name} active feedback mask mismatch: expected 0x{expected_feedback:04X}, "
+                f"got 0x{sample['noise_feedback']:04X}"
+            )
         if sample["noise_rate"] != 0 or sample["volume_reg"] != 0:
             raise RuntimeError(f"{name} rate/volume configuration mismatch: {sample}")
         expected = ((feedback if (expected & 1) else 0) ^ (expected >> 1)) & 0xFFFF
@@ -160,8 +166,15 @@ def main() -> int:
         white_states = [sample["noise_shifter"] for sample in white["samples"]]
         if periodic_states == white_states:
             raise RuntimeError("Periodic and white-noise LFSR sequences did not diverge in 20 shifts")
-        if periodic["samples"][-1]["noise_feedback"] != white["samples"][-1]["noise_feedback"]:
-            raise RuntimeError("Global white-noise feedback mask changed unexpectedly between fixtures")
+        periodic_feedback = periodic["samples"][-1]["noise_feedback"]
+        white_feedback = white["samples"][-1]["noise_feedback"]
+        if periodic_feedback == white_feedback:
+            raise RuntimeError("Periodic and white-noise modes exposed the same active feedback mask")
+        if periodic_feedback != 0x8000 or white_feedback != 0x9000:
+            raise RuntimeError(
+                f"Unexpected active feedback masks: periodic=0x{periodic_feedback:04X}, "
+                f"white=0x{white_feedback:04X}"
+            )
 
         print(json.dumps({
             "case": "GEAR-005 fixed periodic and white-noise LFSR sequences",
