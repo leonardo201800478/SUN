@@ -1,5 +1,7 @@
 # SUN V2 — estado de trabalho e continuidade
 
+> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.19 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
+
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-04
 **Branch desta atualização:** `docs/sms-frame-budget-8ms`
@@ -42,22 +44,22 @@
 
 ## 1. Estado executivo
 
-**Fase ativa:** primeira fatia vertical SMS — fechamento de clock/profile e write-acceptance para PSG, preparando integração temporal; pesquisa SMS-IO-001 continua em paralelo. PR #1515 e revisão #1517 integradas; clock-domain Z80/PSG documentado; seleção de frequência regional e write-acceptance de $7F ainda pendentes.
+**Fase ativa (snapshot histórico anterior ao reset de 04/12/2026):** primeira fatia vertical SMS — fechamento de clock/profile e write-acceptance para PSG. Este estado foi supersedido pelo reset vigente. PR #1515 e revisão #1517 integradas; clock-domain Z80/PSG documentado; seleção de frequência regional e write-acceptance de $7F ainda pendentes.
 **Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan; escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN. O crate `sun-sms-psg` foi integrado ao workspace pela PR #1515, com estado digital explícito e avanço por ciclos inteiros; ainda não está integrado ao CHRONOS/máquina. A revisão `PSG_SMS1_CORE_REVIEW_001.md` aceita apenas o limite device-local; frequência regional e bus commit continuam pré-requisitos para integração. SMS Power documenta CPU e PSG no mesmo domínio de clock de sistema; sem conversão externa Z80→PSG.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
-**Autoridade temporal:** R1 v0.3.18 e R2 continuam APROVADOS; R3 está CLOSED — NO CANDIDATE SELECTED; R4/R5 estão CLOSED, com R5 aprovado e limitações aceitas. A emenda candidata R1 v0.3.19/R2-B permanece NOT APPROVED e contém blockers de comparabilidade causal e atomicidade de replace. Não importar semântica da emenda candidata para produção; trabalhar contra os contratos aprovados e o R5 dossier.
-**Próxima fatia autorizada:** avançar na integração SMS (CPU, barramento/memória/cartucho, VDP SMS e PSG SN76489) sob os limites do R5. F2 segue bloqueada até esses subsistemas estarem integrados e validados em conjunto.
+**Autoridade temporal (snapshot histórico supersedido em 04/12/2026):** R1 v0.3.18/R2 aprovados e R3–R5 fechados eram o status anterior. O reset vigente revogou essa autorização para a sequência atual: R0 APROVADO; R1 v0.3.19 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
+**Próxima fatia (registro histórico, não autorização vigente):** integração SMS sob o R5 anterior. Após o reset de 04/12/2026, nenhuma nova implementação de produção CHRONOS/V2 está autorizada antes de R5 vigente.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
 
 ### Resumo do que existe
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | `CLOSED` conforme closeouts | R4/R5 têm limitações aceitas; consultar documentos normativos |
+| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente é o reset de 04/12/2026 em PROJECT_INSTRUCTIONS.md; R0 aprovado e R1–R5 conforme sequência atual |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
-| R2 reference oracle aprovado | `PASS` como evidência independente | 302 testes, 22 mutações direcionadas; não é produção nem prova de gameplay. R3 continua CLOSED |
+| R2 reference oracle histórico | Evidência histórica de testes | Não representa aprovação vigente de R2; revalidar após R1 atual aprovado |
 | R2-B candidate reference model | `PASS` experimental no SHA validado | 384/384 testes, 23/23 mutantes KILLED, Windows x64; isolado em `verification/r2b_candidate/`, sem autoridade normativa |
 | P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
@@ -112,9 +114,9 @@
 
 **Evidência R2-B candidata:** CI Windows x64 #47109766128 no HEAD `38fc0d3d1a05aea858de61b9d54128606b27bad0`: 384/384 testes PASS, 23/23 mutantes KILLED, worktree CLEAN. O primeiro run detectou um mutante sobrevivente no incremento de `cycle_generation`; foi acrescentada asserção discriminante e a execução final matou o mutante. Rust workspace, PowerShell, isolamento V1, docs hygiene, workflow validation e quality/unit regression PASS. R3 ficou SKIPPED; isso não reabre nem aprova R3.
 
-**Isolamento e autoridade:** R1 v0.3.18 e o oracle R2 aprovado permanecem inalterados em seus paths canônicos. Os documentos R1 v0.3.19, traceability R2-B e os módulos/testes R2-B foram publicados apenas em `verification/r2b_candidate/`; P_d/H_d está em `verification/candidates/progress_horizon/`. Ambos são candidatos de pesquisa, não código de produção e não promovem gates. R3 permanece CLOSED — NO CANDIDATE SELECTED. Nenhuma alteração Rust de produção foi feita por esta consolidação.
+**Isolamento e autoridade (snapshot histórico supersedido em 04/12/2026):** R1 v0.3.18/R2 aprovado e R3 CLOSED eram o status anterior. A sequência vigente é R1 v0.3.19 em elaboração/não aprovado e R2–R5 não aprovados; artefatos anteriores permanecem históricos e não autorizam produção.
 
-**Próximo passo:** retomar a fatia vertical SMS autorizada sob R1 v0.3.18/R2 e limitações do R5. Não implementar semântica R1 v0.3.19/R2-B em produção nem declarar F2, gameplay, áudio integrado ou frame pacing validados.
+**Próximo passo (snapshot histórico supersedido em 04/12/2026):** a fatia vertical SMS sob R1 v0.3.18/R2 e R5 anterior não está atualmente autorizada. Aguardar R5 vigente antes de novas implementações de produção.
 
 ---
 
@@ -1147,3 +1149,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - CI da PR #1564: SUCCESS no HEAD exato `860e7f264516bb8b5eec7cfc5714e43cf4bb7dc8`; jobs aplicáveis de Rust fmt/Clippy/tests/Release, PowerShell, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3/ROM-generator/workflow-validation SKIPPED.
 - CI pós-merge da main #47423764282 estava IN_PROGRESS no momento deste registro; não classificar como PASS até conclusão.
 - Decisão do responsável sobre `accept_batch()` continua pendente na issue #1451; recomendação documentada: lote atômico. R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
+
+
+## Continuidade — auditoria adversarial do cursor e linhagem de replay (2026-12-04)
+
+- R1-AUD-012: `input_cursor` não possui semântica formal de unidade/base e não está ligado ao accepted/applied log no R2 histórico. O snapshot R2 valida apenas inteiro não negativo; replay R2 mantém sequência e `applied_ids`, sem cursor. A recomendação é cursor como quantidade de entradas aplicadas, mas depende de decisão normativa em R1.
+- R1-AUD-013: `SnapshotArtifact` e `ReplayState` não compõem identidade do replay, digest, ROM/estado inicial, `causal_line_id` ou `restore_operation_id`; R2 não prova retry/fork nem fencing entre linhas.
+- R1-AUD-014: cabeçalho e resumo executivo inicial deste WORK_STATE foram marcados como históricos/supersedidos para eliminar contradição com o reset de 04/12/2026.
+- Nenhum código de produção ou implementação R2 foi alterado. R1 continua draft/não aprovado; R2–R5 continuam não aprovados.
