@@ -175,7 +175,7 @@ jobs:
       - name: Rust formatting and lint checks
         shell: pwsh
         run: |
-          cargo fmt --all -- --check
+          cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo clippy --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --examples -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
