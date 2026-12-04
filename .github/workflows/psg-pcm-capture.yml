@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sun-psg-pcm-001-\${{ github.ref }}
+  group: sun-psg-pcm-001-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -76,8 +76,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sun-gearsystem-psg-pcm-001-\${{ github.sha }}
-          path: \${{ runner.temp }}/gearsystem-psg-pcm-001/
+          name: sun-gearsystem-psg-pcm-001-${{ github.sha }}
+          path: ${{ runner.temp }}/gearsystem-psg-pcm-001/
           if-no-files-found: warn
           retention-days: 90
 
@@ -176,7 +176,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sun-ares-psg-pcm-001-\${{ github.sha }}
-          path: \${{ runner.temp }}/ares-psg-pcm-001/
+          name: sun-ares-psg-pcm-001-${{ github.sha }}
+          path: ${{ runner.temp }}/ares-psg-pcm-001/
           if-no-files-found: warn
           retention-days: 90
