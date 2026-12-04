@@ -33,7 +33,7 @@
 
 ### PSG-ARES-OUTPUT-001 — closeout da captura e comparação compilada
 
-- PR #1551, branch `research/psg-pcm-001-capture`, HEAD validado na execução: `49b19a9afc89912a7e070526c44831d643691901`. PR permanece aberta; nenhuma autorização de merge foi dada.
+- PR #1551, branch `research/psg-pcm-001-capture`, HEAD efetivamente validado pela execução #47341748807: `76a9249dab6303a9b460d1c026980c408fa1de50`. PR permanece OPEN e não integrada. O closeout anterior em `49b19a9afc89912a7e070526c44831d643691901` é histórico, não o HEAD desta execução.
 - Ares v148 pinned (`0aafd85789215e84e1e43415c07d4c88461b7899`) build + captura PSG-only PCM/digital trace: workflow [47336421238](https://github.com/leonardo201800478/SUN/actions/runs/47336421238) **PASS**; artifact `15842362120`, SHA-256 `8be11509d990f66fca7ea548e7dbae6090da7dd032d2104eb887f48537490b7e`. O filtro captura apenas stream `PSG`, excluindo `YM2413`; a captura anterior com streams misturados foi rejeitada.
 - PCM GEAR-005/006: primeiro sample não-zero 110; transição digital `noise_output` ares tick 511; alinhamento esperado/medido 110, erro 0 samples em ambos.
 - Job de replay compilado [145054522770](https://github.com/leonardo201800478/SUN/actions/runs/47336421238/job/145054522770) **PASS**: SUN Release Rust 1.99.1 comparado por 8.191 ticks em cada fixture. Counter/flip/LFSR mismatches = 0 nos dois; output-bit mismatches = 3.520 (GEAR-005 white) e 994 (GEAR-006), primeiro mismatch tick 479.
@@ -42,6 +42,18 @@
 - Nenhuma mudança em código de produção PSG, CHRONOS, mixer, CPAL ou YM2413. `Tone2NoiseClockPolicy::BlockUnresolved` permanece. R2/R3 não foram promovidos; gameplay/F2 continuam NOT RUN.
 - Próxima investigação: trace discriminante research-only para old/new LFSR bit, ares latched `noise_output`, saída SUN e semântica de reset/hold do latch nos limites de shift, mute e noise-control write. Só reavaliar produção após revisão explícita de evidência.
 - Closeout detalhado: `docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`, seção 13.
+
+### PSG-ARES-OUTPUT-001 — output-latch discriminator audit
+
+- Workflow #47341748807 confirmado no HEAD `76a9249dab6303a9b460d1c026980c408fa1de50`: Ares build/capture PASS; SUN compiled differential PASS; Gearsystem SKIPPED. Artifact `15847040577`, ZIP SHA-256 `ccbf59af1276b5b0a58d74f1d6cf1da228191bbf1c5c99b74425193482661b37`.
+- Artifact baixado e inspecionado. ROMs: GEAR-005 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`; GEAR-006 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. Ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binary SHA-256 `965a87aa33339b13890a9f3dbbddf56c249b7874a296652c49611af3557c2d47`.
+- Trace observado: Ares noise_output acompanha o bit 0 do LFSR anterior ao shift nos eventos de tick 479/511. No tick 479, bit anterior 0, bit pós-shift 1 e saída 0; no tick 511, bit anterior 1, bit pós-shift 0 e saída 1. É OBSERVATION da implementação Ares, corroborada pela inspeção de SN76489::Noise::clock(); não é FACT físico.
+- GEAR-006 mute/unmute ocorre nos ticks 98/259, antes de noise_output se tornar 1. O LFSR avança cinco vezes durante mute, mas o fixture não testa retenção de latch não-zero. Nenhum fixture reescreve o controle de ruído após latch=1. O trace atual não instrumenta power().
+- Status do discriminador: PARTIAL / BLOCKED. Faltam mute pós-latch=1, noise-control rewrite pós-latch=1, runtime cold-power/reset event, eventos explícitos old/new antes/depois e SHA-256 do patch completo de instrumentação. Não selecionar política nem alterar produção.
+- Atualização documental: commit `34f22575224072e7375ab229078dd7285b44afe8` adiciona seção 14 ao plano diferencial com fonte, hashes, observações, lacunas e requisitos do próximo experimento.
+- Nenhuma alteração de código de produção. Tone2NoiseClockPolicy::BlockUnresolved preservado; Gearsystem não é autoridade; MAME source-only; nenhum gate promovido.
+- Próxima etapa: novo trace versionado e fixtures discriminantes em Ares pinned, com manifest de patch hash e comparação compilada exata. Consultar seção 14 do plano antes de implementar.
+
 
 ---
 
