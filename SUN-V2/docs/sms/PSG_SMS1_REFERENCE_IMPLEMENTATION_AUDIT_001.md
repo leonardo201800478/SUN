@@ -19,6 +19,10 @@ No physical console, capture device, measurement or new hardware recording is re
 
 This is a source audit only. No emulator binary was built or executed, no test ROM was run, and no PCM or bus trace was collected in this increment.
 
+
+
+**Reference hierarchy correction (owner decision, 2026-12-04):** ares v148 (`0aafd85789215e84e1e43415c07d4c88461b7899`) is the primary software compatibility reference for SUN SMS1 PSG behavior. MAME remains source-only secondary audit material in the current campaign. Gearsystem 3.9.27 findings are historical implementation observations only; Gearsystem is not considered a precision emulator and must not select behavior, arbitrate differences, or satisfy acceptance criteria. This hierarchy does not turn ares into physical-hardware FACT; source and hardware evidence retain their own classifications.
+
 ## 2. Pinned references and provenance
 
 ### 2.1 ares
