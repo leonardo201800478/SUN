@@ -29,6 +29,9 @@ Source anchors:
 - [Gearsystem SMS APU](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp)
 - [Gearsystem SMS oscillator declarations](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Oscs.h)
 - [Gearsystem audio output path](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Audio.cpp)
+- [Gearsystem desktop audio/video recording bridge](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/emu.cpp)
+- [Gearsystem AVI PCM recorder](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/video_recorder.cpp)
+- [Gearsystem MCP video-recording tool](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/mcp/mcp_server.cpp)
 
 These are source observations about the pinned implementations, not physical SMS1 hardware facts.
 
@@ -155,8 +158,11 @@ An independent software PCM capture is technically feasible without a physical c
 ### Gearsystem 3.9.27
 
 - `Audio::EndFrame()` calls `m_pBuffer->read_samples(m_pSampleBuffer, GS_AUDIO_BUFFER_SIZE)`; this is the Blip-resampled PSG output before the later global mute/mixer path.
-- The APU also exposes per-channel debug buffers through `init_debug_buffers()` and `read_debug_samples()`.
-- A disposable compile-time tap can write the PSG-only output samples and their frame/sample counts without requiring an audio device.
+- The APU exposes per-channel debug buffers through `init_debug_buffers()` and `read_debug_samples()`.
+- A less invasive capture path already exists: the MCP `start_video_recording` tool records an AVI with a PCM audio stream. The MCP README states that the same tools work in headless mode.
+- The desktop bridge passes `audio_buffer` to `video_recorder_add_audio(audio_buffer, sampleCount)` while recording. The recorder is started with `GS_AUDIO_SAMPLE_RATE`, which is **44,100 Hz** in this pinned revision.
+- The AVI audio stream is signed 16-bit PCM, stereo (2 channels), 44,100 Hz, block-align 4. For the SMS1 fixtures with YM2413 absent/disabled, PSG enabled, master and PSG volume at 1.0, and global mute off, the recorded audio is the PSG output after the normal emulator output path.
+- Prefer this existing AVI/PCM path for the first capture; extract its audio stream to WAV without modifying the original AVI. Use the per-channel debug buffers only if the mixed PCM leaves an ambiguity.
 
 ### Comparison constraints
 
@@ -175,12 +181,13 @@ An independent software PCM capture is technically feasible without a physical c
 
 1. Add disposable capture-only instrumentation to the exact pinned ares v148 and Gearsystem 3.9.27 source trees. No upstream commit or SUN production hot path is modified.
 2. Reuse the existing GEAR-005 white-noise ROM and GEAR-006 mute/unmute ROM; do not rerun the internal-state probes merely to reproduce their PASS results.
-3. Capture PSG-only post-resampler PCM at the tap points in Section 6, with channel attenuation and global mute explicitly kept separate.
-4. Capture enough pre-mute, muted and post-unmute samples to identify the first audible transition and its relation to the same ROM marker.
-5. Compare output edge timing and polarity after documenting sample-rate conversion and filter differences.
-6. If the two output paths disagree, reduce the result to the earliest differing output transition and design one new discriminating fixture around that boundary.
+3. On Gearsystem, use the existing headless MCP `start_video_recording`/`stop_video_recording` path to create an AVI with PCM audio; extract the audio stream to WAV and retain the original AVI.
+4. On ares, add disposable capture-only instrumentation at the post-resampler `Node::Audio::Stream::read()` path and enable a consuming audio backend with a null sink (PulseAudio or an equivalent backend); do not use `Audio/Driver=None` for the capture run.
+5. Keep channel attenuation, global mute and host stream mute distinct. Capture enough pre-mute, muted and post-unmute samples to identify the first audible transition relative to the same ROM marker.
+6. Compare output edge timing and polarity after documenting sample-rate conversion and filter differences.
+7. If the two output paths disagree, reduce the result to the earliest differing output transition and design one new discriminating fixture around that boundary.
 
-Acceptance is a reproducible pair of PCM artifacts with source/patch identity, ROM SHA, sample format/rate, capture method and limitations. A successful capture is not a hardware verdict.
+Acceptance is a reproducible pair of PCM artifacts with source/patch identity, ROM SHA, sample format/rate, capture method and limitations. Preserve the Gearsystem AVI as well as its extracted WAV. A successful capture is not a hardware verdict.
 
 ## 8. Architecture and production disposition
 
