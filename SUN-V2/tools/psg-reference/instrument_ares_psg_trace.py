@@ -186,7 +186,6 @@ inline auto recordClockState(
     std::fflush(file);
     std::fclose(file);
     file = nullptr;
-    std::exit(0);
   }
 }
 
