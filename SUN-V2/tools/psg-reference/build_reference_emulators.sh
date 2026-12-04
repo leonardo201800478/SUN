@@ -91,7 +91,7 @@ make -C "$MAME_DIR" \
   NO_USE_PULSEAUDIO=1 \
   USE_QTDEBUG=0 \
   -j"$JOBS"
-MAME_BIN="$(find "$MAME_DIR/build" -type f -name "mame_${MAME_SUBTARGET}" -perm -u+x -print -quit)"
+MAME_BIN="$(find "$MAME_DIR/build" -type f -name "$MAME_SUBTARGET" -perm -u+x -print -quit)"
 test -n "$MAME_BIN" && test -x "$MAME_BIN"
 "$MAME_BIN" -listfull "$MAME_SHORTNAME" > "$ARTIFACT_DIR/mame-sms1-list.txt" 2>&1
 grep -q "$MAME_SHORTNAME" "$ARTIFACT_DIR/mame-sms1-list.txt"
