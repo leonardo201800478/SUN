@@ -57,7 +57,7 @@ Esta confirmação é apenas uma inspeção documental inicial. Não demonstra c
 1. Auditar cada C01–C16 contra o texto normativo, proprietário, pré/pós-condições, falhas, proveniência e propriedades R2.
 2. Verificar a matriz de fronteiras de barramento da §7.5, distinguindo FACT, INFERENCE e UNKNOWN por classe de operação/perfil.
 3. Verificar consistência entre §§3–16, §17.1, §18 e os critérios R1-EXIT-01/02/03.
-4. Resolver R1-AUD-004 com referência explícita ao orçamento SMS de 8 ms, sem promover microbenchmark PSG local a benchmark de frame.
+4. Preservar a separação entre o orçamento SMS de 8 ms, benchmark integrado de frame e medições device-local; reavaliar essa distinção se o orçamento ou o perfil de hardware mudar.
 5. Revalidar a cobertura R2 existente somente como evidência histórica; não iniciar nova aprovação R2 antes da aprovação atual de R1.
 6. Publicar a versão candidata de R1 em PR própria, com revisão independente no SHA exato e aprovação explícita do responsável.
 
