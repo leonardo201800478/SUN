@@ -17,7 +17,7 @@ diff --git a/src/audio/Sms_Apu.h b/src/audio/Sms_Apu.h
 diff --git a/src/audio/Sms_Apu.cpp b/src/audio/Sms_Apu.cpp
 --- a/src/audio/Sms_Apu.cpp
 +++ b/src/audio/Sms_Apu.cpp
-@@ -521,7 +521,10 @@
+@@ -521,6 +521,9 @@
  	state.latch = latch;
  	state.ggstereo = ggstereo_save;
  	state.noise_shifter = noise.shifter;
