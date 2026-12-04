@@ -80,7 +80,7 @@ jobs:
           name: sun-gearsystem-psg-pcm-001-\${{ github.sha }}
           path: \${{ runner.temp }}/gearsystem-psg-pcm-001/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90
 
   ares-pcm:
     name: ares v148 post-resampler PCM via ALSA null
@@ -179,4 +179,4 @@ jobs:
           name: sun-ares-psg-pcm-001-\${{ github.sha }}
           path: \${{ runner.temp }}/ares-psg-pcm-001/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90
