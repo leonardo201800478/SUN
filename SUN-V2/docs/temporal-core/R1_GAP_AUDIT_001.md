@@ -1,0 +1,68 @@
+# R1 — auditoria inicial de lacunas documentais
+
+**Data:** 2026-12-04  
+**Estado:** AUDITORIA PARCIAL — NÃO APROVA R1  
+**Baseline:** R1 v0.3.18, SHA histórico `ac912f342ff303b3fdc554b90d00e85b23d86c76`  
+**Governança:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
+
+## 1. Achados confirmados
+
+### R1-AUD-001 — critério de saída sem identificador R1-EXIT-02
+
+- **Classificação:** DOCUMENTATION / TRACEABILITY GAP.
+- **Observação:** a seção 14 contém R1-EXIT-01 (taxonomia temporal) e R1-EXIT-03 (ciclo de vida transacional), mas o requisito de classificação normativa C01–C16 aparece como bullet sem ID.
+- **Impacto:** a matriz de saída não tem identificador contínuo e rastreável para comprovar classificação MUST/SHOULD/MAY, proprietário, pré/pós-condições, erros, proveniência e vínculo com R2.
+- **Correção aplicada nesta revisão:** atribuído explicitamente o ID **R1-EXIT-02 — Classificação normativa e rastreabilidade** ao requisito existente. O escopo semântico não foi ampliado; foi formalizada a identidade do critério.
+- **Estado:** CORRIGIDO DOCUMENTALMENTE; conteúdo da matriz 17.1 ainda requer auditoria adversarial e aprovação R1.
+
+### R1-AUD-002 — status normativo divergente entre documentos
+
+- **Classificação:** GOVERNANCE / DOCUMENTATION.
+- **Observação:** `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md` continham autorizações R5 e estados aprovados que divergiam do estado de governança atual; `R4_ADVERSARIAL_REVIEW.md` já registrava R4 como IN PROGRESS — NOT APPROVED.
+- **Correção:** reset de governança publicado na PR #1555 e refletido em `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, R1–R5 closeouts e ADR-0004/0005.
+- **Estado:** CORRIGIDO NA MAIN pelo merge SHA `13e868ac1ad94c50ae038c0451fe769ae3f1da1e`.
+
+### R1-AUD-003 — baseline R1 v0.3.18 preservada como histórico
+
+- **Classificação:** VERSIONING / GOVERNANCE.
+- **Observação:** o conteúdo v0.3.18 e a aprovação histórica de 24/11/2026 continuam disponíveis, mas a sequência vigente exige R1 em elaboração.
+- **Correção:** banner de estado atual em `R1_TEMPORAL_CONTRACTS.md`; registro da aprovação anterior preservado como histórico.
+- **Estado:** CORRIGIDO DOCUMENTALMENTE; revisão integral do contrato ainda NÃO EXECUTADA.
+
+### R1-AUD-004 — requisitos de desempenho atualizados após a baseline
+
+- **Classificação:** TRACEABILITY / PERFORMANCE.
+- **Observação:** C16/§18 de R1 remete a benchmarks R3 e à medição integrada futura; desde então foi registrado o teto de 8,00 ms/frame para SMS base sem FM em `docs/performance/SMS_PERF_BUDGET_001.md`.
+- **Impacto:** a revisão R1 deve verificar se C16/§18 e o critério de aceitação do Temporal Core referenciam corretamente o orçamento de 8 ms sem confundir benchmark local, custo de frame e frame pacing.
+- **Estado:** OPEN — NÃO ALTERAR SEM REVISÃO DO ESCOPO NORMATIVO.
+
+## 2. Pontos já cobertos na baseline, sujeitos à revalidação
+
+A leitura inicial confirma que o contrato contém regras explícitas para:
+- monotonicidade, conversões exatas e preservação de resto/fase;
+- progresso local, horizonte seguro inclusivo, watermark e conjunto completo de participantes;
+- deadlines com proprietário/ID/geração e cancelamento causal;
+- simultaneidade, microsteps e UNKNOWN sem precedência por ordem de inserção;
+- transações retomáveis, amostragem/commit separados, ledger e exactly-once;
+- TW automático Z80, WAIT externo e WAIT de fixture;
+- IRQ/NMI/acknowledge com fronteiras por perfil/dispositivo;
+- snapshots suportados, eventos e transações pendentes, e `UnsupportedSnapshot` em cortes ambíguos;
+- independência de áudio/vídeo/host e critérios de erro.
+
+Esta confirmação é apenas uma inspeção documental inicial. Não demonstra completude, coerência integral, independência do R2 ou fidelidade física.
+
+## 3. Próximas tarefas de R1
+
+1. Auditar cada C01–C16 contra o texto normativo, proprietário, pré/pós-condições, falhas, proveniência e propriedades R2.
+2. Verificar a matriz de fronteiras de barramento da §7.5, distinguindo FACT, INFERENCE e UNKNOWN por classe de operação/perfil.
+3. Verificar consistência entre §§3–16, §17.1, §18 e os critérios R1-EXIT-01/02/03.
+4. Resolver R1-AUD-004 com referência explícita ao orçamento SMS de 8 ms, sem promover microbenchmark PSG local a benchmark de frame.
+5. Revalidar a cobertura R2 existente somente como evidência histórica; não iniciar nova aprovação R2 antes da aprovação atual de R1.
+6. Publicar a versão candidata de R1 em PR própria, com revisão independente no SHA exato e aprovação explícita do responsável.
+
+## 4. Limites
+
+- Não iniciar protótipos R3 nem código de produção CHRONOS/V2.
+- Não transformar observações de Ares/MAME/Gearsystem em FACT físico.
+- Não alterar política de fase, WAIT, commit de barramento ou snapshot sem evidência e rastreabilidade.
+- CI documental PASS não aprova R1; SKIPPED não é PASS.
