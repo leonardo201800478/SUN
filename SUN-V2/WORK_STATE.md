@@ -1137,3 +1137,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - PR #1563 MERGED: refresh de auditoria operacional e estado dos subsistemas; merge SHA `33529268671c85d6b4eb66831db8fbd10ba6010b`.
 - CI da PR #1563: SUCCESS no HEAD `6c6c338b34a73426070d59ade732bb5e32dcd349`; CI pós-merge para o merge SHA não observado.
 - R1 v0.3.19 permanece draft/não aprovado; issue #1451 continua aguardando decisão explícita sobre atomicidade de `accept_batch()`.
+
+
+---
+
+## Índice canônico R1 v0.3.19 — atualização final (2026-12-04)
+
+- PR #1564 MERGED: README, PROJECT_INSTRUCTIONS e ROADMAP agora identificam R1 v0.3.19 como rascunho atual em `main`; v0.3.18/PR #1281 permanece histórico. Merge SHA `f0a9994aaa58334777b53ec52b2a6007d1a6b1a1`.
+- CI da PR #1564: SUCCESS no HEAD exato `860e7f264516bb8b5eec7cfc5714e43cf4bb7dc8`; jobs aplicáveis de Rust fmt/Clippy/tests/Release, PowerShell, V1 isolation, docs hygiene e quality/unit regression PASS. R2/R3/ROM-generator/workflow-validation SKIPPED.
+- CI pós-merge da main #47423764282 estava IN_PROGRESS no momento deste registro; não classificar como PASS até conclusão.
+- Decisão do responsável sobre `accept_batch()` continua pendente na issue #1451; recomendação documentada: lote atômico. R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
