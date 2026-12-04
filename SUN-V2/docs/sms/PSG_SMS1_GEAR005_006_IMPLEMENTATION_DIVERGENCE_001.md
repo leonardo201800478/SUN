@@ -1,9 +1,9 @@
 # SMS1 PSG — GEAR-005/006 implementation divergence analysis 001
 
-**Date:** 2026-12-04  
-**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; PCM NOT RUN; FOLLOW-UP EXPERIMENT DEFINED  
-**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
-**Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`  
+**Date:** 2026-12-04
+**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; PCM NOT RUN; FOLLOW-UP EXPERIMENT DEFINED
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
+**Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`
 **Related:** PR [#1547](https://github.com/leonardo201800478/SUN/pull/1547), [PSG differential plan](PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md), [noise phase protocol](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
 
 ## 1. Scope and result
@@ -62,9 +62,9 @@ In `SN76489::clock()`, ares calls `noise.clock()` unconditionally alongside the 
 
 ### 3.4 Independently decoded ares trace
 
-Artifact: [ares GEAR-005/006 traces](https://github.com/leonardo201800478/SUN/actions/runs/47310979634/artifacts/15829261719)  
-Workflow: [#47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634)  
-Artifact ID: `15829261719`  
+Artifact: [ares GEAR-005/006 traces](https://github.com/leonardo201800478/SUN/actions/runs/47310979634/artifacts/15829261719)
+Workflow: [#47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634)
+Artifact ID: `15829261719`
 Artifact ZIP SHA-256: `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d`
 
 The ZIP was downloaded and its SHA-256 recomputed. The three embedded trace hashes match the values emitted by the workflow.
@@ -206,4 +206,3 @@ Acceptance is a reproducible pair of PCM artifacts with source/patch identity, R
 | PCM capture | NOT RUN |
 | Physical SMS1 behavior | UNKNOWN |
 | Production changes | NONE |
-
