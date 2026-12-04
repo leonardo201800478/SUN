@@ -1,6 +1,11 @@
 name: SMS1 PSG pinned ares reference build
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-reference-build.yml"
+      - "SUN-V2/tools/psg-reference/build_reference_emulators.sh"
+      - "SUN-V2/tools/psg-reference/reference-pins.json"
   workflow_dispatch:
   push:
     branches:
@@ -17,7 +22,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate-ares-reference-build:
+    if: github.event_name == 'pull_request'
+    name: Validate ares-only reference build script
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Bash syntax and pin manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n SUN-V2/tools/psg-reference/build_reference_emulators.sh
+          python3 -m json.tool SUN-V2/tools/psg-reference/reference-pins.json >/dev/null
+          if grep -Eq 'make -C|MAME_BIN|clone_at_commit "\$MAME' SUN-V2/tools/psg-reference/build_reference_emulators.sh; then
+            echo "MAME build logic is forbidden; MAME must remain source-only."
+            exit 1
+          fi
+
   build-pinned-ares:
+    if: github.event_name != 'pull_request'
     name: Build pinned ares v148 SMS core (Ubuntu x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
