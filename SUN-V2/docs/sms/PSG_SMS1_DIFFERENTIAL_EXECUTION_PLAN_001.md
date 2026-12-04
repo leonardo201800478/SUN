@@ -314,30 +314,35 @@ Both runs completed all steps: pinned source checkout, disposable instrumentatio
 | Production PSG/CHRONOS modifications | NOT AUTHORIZED |
 
 
-## 11. ares GEAR-005 — raw trace captured; parser correction pending
+## 11. GEAR-005 — ares runtime and cross-implementation state comparison
 
-Gearsystem 3.9.27 GEAR-005 rerun **PASS** in [workflow 47308913129](https://github.com/leonardo201800478/SUN/actions/runs/47308913129), with the same 32 KiB fixture hashes:
-- Periodic N/512, `0xE0`: `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`.
-- White N/512, `0xE4`: `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
+Gearsystem 3.9.27 GEAR-005 **PASS**: [workflow 47308913129](https://github.com/leonardo201800478/SUN/actions/runs/47308913129). ares v148 corrected runner **PASS**: [workflow 47308913203](https://github.com/leonardo201800478/SUN/actions/runs/47308913203), artifact [15828845625](https://github.com/leonardo201800478/SUN/actions/runs/47308913203).
 
-ares v148 workflow [47308348455](https://github.com/leonardo201800478/SUN/actions/runs/47308348455) built and ran both fixtures and uploaded artifact [15827467296](https://github.com/leonardo201800478/SUN/actions/runs/47308348455). Each trace has 65,540 records: 2 writes, 2 post-write states and 65,536 PSG clock records. Raw trace SHA-256:
+Shared 32 KiB ROMs:
+- Periodic N/512, control `0xE0`, SHA-256 `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`.
+- White N/512, control `0xE4`, SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
+
+Corrected ares traces each contain 65,540 records: 2 writes, 2 post-write states and 65,536 PSG clock records; 65,535 clock records occur after the noise-control write. Both modes reset the internal LFSR to `0x8000`, rate 0, attenuation 0; periodic `noise_enable=0`, white `noise_enable=1`. The first transition occurs 30 ares PSG clock ticks after configuration; subsequent transitions are 32 ticks apart. These are ares PSG clock invocations, not assumed Z80 T-states.
+
+Raw trace SHA-256:
 - Periodic: `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d0242788d`.
 - White: `38c0640a6b8bcdb6f7f95c531257104ff2b7a3ab91c988076a053d281d7ea26d`.
-- ZIP SHA-256: `59003715094080ba173210004e544e3936c12b6381a278e16e7ed61e6f6509dc`.
+- Corrected artifact ZIP: `35ee3f891df2431a05e4fe05be4252ca0e8db2af4937af61450a477d3542e009`.
 
-**Harness defect found during trace review:** the first parser included one clock record between the initial volume write and the noise-control write. That contaminated the reported first-21 sequence, although the raw trace itself is complete. Independent decoding, starting strictly after the noise-control post-write state at tick 1, confirms 20 transitions in each mode and distinct sequences. The ares reset seed is `0x8000`; periodic mode has `noise_enable=0`, white mode `noise_enable=1`, both rate 0 and attenuation 0. The first transition occurs 30 ares PSG clock ticks after configuration; subsequent transitions are spaced 32 ares PSG ticks apart. These are ares clock invocations, not assumed Z80 T-states.
+**Cross-implementation raw state comparison (OBSERVATION):**
+- Periodic: the first 21 exposed LFSR states match exactly between Gearsystem and ares.
+- White: states match through sample index 12 (`0x0008)); differ at indices 13–15 (Gearsystem: `0x0004, 0x0002, 0x0001`; ares: `0x8004, 0x4002, 0x2001`); they match again from index 16 (`0x9000`) through the remainder of the 21-state window.
+- This is a difference in exposed internal state sequences, not evidence of audible divergence. The LFSR state/output representation and phase relationship have not been normalized or validated across implementations. PCM/output comparison remains **NOT RUN**.
 
-The corrected runner now excludes all clock records with `tick <= configured.tick`. It was published in commits `afc4afd9a016bbff4ee20dbb258fe9fbb6b38c40` and `153effd2afb7cf27122a3f92fa965781605f078c`. Corrected rerun: [workflow 47308913203](https://github.com/leonardo201800478/SUN/actions/runs/47308913203), currently **PENDING** at this documentation update.
+The first ares parser attempt (workflow 47308348455) included a pre-configuration clock and is **not accepted**. The raw trace was preserved; the parser was corrected to filter `tick <= configured.tick`, and the corrected run above passed. The independent decode and corrected runner agree.
 
 | Activity | Status |
 |---|---|
 | Gearsystem GEAR-005 | PASS |
-| ares source build and raw trace capture | PASS |
-| First ares parser result | FAIL — pre-configuration clock contamination |
-| Independent raw-trace decode after configuration | OBSERVATION — 20 shifts/mode; periodic and white sequences differ |
-| Corrected ares parser rerun | PENDING |
-| Cross-emulator LFSR state equivalence | NOT RUN |
-| PCM comparison | NOT RUN |
+| ares v148 build, runtime and corrected trace parser | PASS |
+| Periodic raw LFSR state comparison (21 samples) | OBSERVATION — exact match |
+| White raw LFSR state comparison (21 samples) | OBSERVATION — differences at indices 13–15 |
+| Output/PCM equivalence | NOT RUN |
 | Physical hardware verdict | UNKNOWN |
 
-Do not count the first ares runner's JSON `status: PASS` as accepted GEAR-005 parser validation. Raw internal LFSR representations are not assumed equivalent across ares and Gearsystem. No production PSG or CHRONOS modification is authorized.
+No production PSG or CHRONOS modification is authorized by this implementation-level observation.
