@@ -71,6 +71,16 @@ Repeat the same noise-control value during an active sequence at several control
 ### Case D — boundary periods
 
 After the primary `N > 1` experiment, test Tone-2 periods `0`, `1` and `2` separately. Record each emulator's output; do not extrapolate the ordinary-period model to these boundary values.
+### Case F — latched noise output versus current LFSR bit
+
+1. Run the same fixed-noise ROM against pinned ares v148 and SUN from deterministic, matched post-write states.
+2. Record, per ares PSG tick, `noise_lfsr`, `noise_flip` and the separate `noise_output` flag. In SUN, record `lfsr`, `noise_counter_output` and `channel_logic_levels()[3]`.
+3. Compare internal counter/flip/LFSR state separately from the digital channel-output bit.
+4. Preserve the update order: ares samples bit 0 before the LFSR shift; do not replace the latched output with a post-shift bit comparison.
+5. Compare PCM only after aligning it to the same trace marker; PCM is corroboration of the output sequence, not proof of internal state.
+
+The current source-derived replay identifies a possible one-LFSR-shift output-phase difference between ares and SUN. Treat it as an Ares-compatibility finding to validate with the compiled Rust crate; do not infer physical silicon behavior or change production code from this protocol alone.
+
 ## 6. Analysis and acceptance
 
 Preserve each emulator's raw PCM and exact register-write/bus trace. Align outputs to the first controlled PSG write or another explicit synchronization marker. Compare predicted LFSR-shift/output-bit sequences against each independent implementation; do not align by host wall-clock start.
