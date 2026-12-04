@@ -13,6 +13,7 @@ on:
     paths:
       - .github/workflows/psg-reference-build.yml
       - SUN-V2/tools/psg-reference/build_reference_emulators.sh
+      - SUN-V2/tools/psg-reference/reference-pins.json
 
 permissions:
   contents: read
