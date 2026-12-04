@@ -1028,3 +1028,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
 - **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+
+### PSG-PCM-001 — captura PCM de referência (04/12/2026)
+
+- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`; PR ainda não aberto nesta atualização.
+- Criado protocolo `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md` para capturar GEAR-005 white e GEAR-006 mute/unmute em Gearsystem 3.9.27 e ares v148.
+- Harness Gearsystem usa MCP headless `start_video_recording`/AVI PCM S16LE 44,1 kHz; ares usa tap descartável em `Core::Audio::Stream::read` pós-resampler com consumidor ALSA null, preservando float64 bruto e trace digital.
+- Workflow `.github/workflows/psg-pcm-capture.yml` compila somente ares core `ms`; MAME permanece source-only.
+- **Ainda NOT RUN:** captura Gearsystem PCM; captura ares PCM; comparação de waveform/lag. Nenhum artefato PCM foi produzido ou aceito nesta etapa.
+- Nenhuma alteração em PSG de produção, CHRONOS, `Tone2NoiseClockPolicy::BlockUnresolved` ou gates.
+- Próxima ação: validar os scripts/workflow, executar ambos os jobs e inspecionar os artefatos e hashes antes de interpretar a saída.
