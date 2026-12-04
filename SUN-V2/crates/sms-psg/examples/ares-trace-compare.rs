@@ -115,11 +115,7 @@ fn snapshot_from_ares(record: TraceRecord) -> Result<SmsPsgSnapshotV1, Box<dyn E
         latched_register,
         input_divider_phase: 0,
         tone_counters: [record.tone0_counter, 1, record.tone2_counter],
-        tone_outputs: [
-            record.tone0_output != 0,
-            true,
-            record.tone2_output != 0,
-        ],
+        tone_outputs: [record.tone0_output != 0, true, record.tone2_output != 0],
         noise_counter: record.noise_counter,
         noise_counter_output: record.noise_flip != 0,
         lfsr: record.noise_lfsr,
@@ -130,10 +126,7 @@ fn snapshot_from_ares(record: TraceRecord) -> Result<SmsPsgSnapshotV1, Box<dyn E
     })
 }
 
-fn compare_trace(
-    path: &str,
-    expected_output_mismatches: usize,
-) -> Result<(), Box<dyn Error>> {
+fn compare_trace(path: &str, expected_output_mismatches: usize) -> Result<(), Box<dyn Error>> {
     let records = load_trace(path)?;
     let post_writes: Vec<_> = records.iter().copied().filter(|r| r.kind == 2).collect();
     if post_writes.len() < 2 {
@@ -155,7 +148,11 @@ fn compare_trace(
     let mut first_internal_mismatch = None;
     let mut first_output_mismatch = None;
 
-    for record in records.iter().copied().filter(|r| r.kind == 3 && r.tick > seed.tick) {
+    for record in records
+        .iter()
+        .copied()
+        .filter(|r| r.kind == 3 && r.tick > seed.tick)
+    {
         // One ares SMS PSG thread tick is one /16 internal clock supplied to SUN.
         psg.advance_input_clocks(16)?;
         let state = psg.snapshot();
@@ -183,18 +180,16 @@ fn compare_trace(
         if sun_output != record.noise_output {
             output_mismatches += 1;
             if first_output_mismatch.is_none() {
-                first_output_mismatch = Some((
-                    record.tick,
-                    sun_output,
-                    record.noise_output,
-                    state.lfsr,
-                ));
+                first_output_mismatch =
+                    Some((record.tick, sun_output, record.noise_output, state.lfsr));
             }
         }
     }
 
     if ticks_compared != EXPECTED_TICKS {
-        return Err(format!("{path}: compared {ticks_compared} ticks, expected {EXPECTED_TICKS}").into());
+        return Err(
+            format!("{path}: compared {ticks_compared} ticks, expected {EXPECTED_TICKS}").into(),
+        );
     }
     if internal_mismatches != 0 {
         return Err(format!(
@@ -228,7 +223,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     if args.len() != 3 {
         return Err(format!(
             "usage: {} <ares-trace.bin> <expected-output-mismatches>",
-            args.first().map(String::as_str).unwrap_or("ares-trace-compare")
+            args.first()
+                .map(String::as_str)
+                .unwrap_or("ares-trace-compare")
         )
         .into());
     }
