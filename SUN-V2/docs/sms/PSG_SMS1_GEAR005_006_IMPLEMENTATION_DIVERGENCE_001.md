@@ -1,7 +1,7 @@
 # SMS1 PSG — GEAR-005/006 implementation divergence analysis 001
 
 **Date:** 2026-12-04
-**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; ARES PRIMARY SOFTWARE REFERENCE; PCM FOLLOW-UP IN PROGRESS
+**Status:** ARES PRIMARY SOFTWARE REFERENCE; DIGITAL TRACE RE-AUDIT COMPLETE; CORRECTED ARES PCM CAPTURE PASS; ARES-vs-SUN OUTPUT-PHASE DISCREPANCY IDENTIFIED (SOURCE-DERIVED)
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`
 **Related:** PR [#1547](https://github.com/leonardo201800478/SUN/pull/1547), [PSG differential plan](PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md), [noise phase protocol](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
@@ -212,6 +212,33 @@ Across the 57,337-shift source-model period, both output sequences have 28,668 t
 The original ares GEAR-005 white trace also records the internal `noise_output` flag. With noise configuration at tick 1, its first two output-flag transitions occur at ticks 511 and 543 (shift indices 16 and 17; the trace's tick unit is not assumed to be a Z80 T-state). The Gearsystem GEAR-005 runtime log's source-derived `source_transition_condition` is true after samples 15 and 16. This is consistent with the model's one-shift lead: Gearsystem's source-derived transitions precede the corresponding ares runtime output-flag transitions by one LFSR shift. The Gearsystem side is still source-derived from sampled private state, not a directly captured runtime output flag or PCM.
 
 The Gearsystem GEAR-005 workflow explicitly describes its transition events as source-derived, not as a direct PCM/output-buffer capture. The ares GEAR-005 trace is an internal digital-state trace. Neither artifact contains captured PCM.
+
+
+### 4.3 Ares v148 versus SUN V2 — digital output phase (source-derived differential)
+
+The ares trace can be replayed from its post-write state into the current SUN device-local transition rules without assuming a cold-power-on phase. The comparison uses the exact ares post-write snapshot at PSG tick 1 for each fixture:
+
+- `noise_counter` → SUN `noise_counter`;
+- ares `noise_flip` → SUN `noise_counter_output`;
+- ares `noise_lfsr` → SUN `lfsr`;
+- the fixture's noise-control value is retained.
+
+Replaying the current SUN `tick_internal` / `shift_lfsr` rules from that exact state reproduces the ares `noise_counter`, `noise_flip` and `noise_lfsr` fields for all 8,191 subsequent trace records in both fixtures: **0 internal-state mismatches**. This is a source-derived replay of the Rust transition rules, not yet an execution of the compiled Rust crate against the trace.
+
+The digital channel-output mapping does not match:
+
+- ares `SN76489::Noise::clock()` assigns `output = lfsr.bit(0)` **before** shifting the LFSR, then shifts the register. The mixer consumes the latched `noise.output` field.
+- SUN `SmsPsg::channel_logic_levels()[3]` returns the current `lfsr & 1`, i.e. the post-shift LFSR bit 0. The snapshot has no separate latched noise-channel output bit.
+
+For both GEAR-005 white and GEAR-006 periodic N/512 traces, the first source-derived output mismatch is tick 479: SUN's current LFSR bit 0 is 1 while ares `noise_output` remains 0. At tick 511, ares samples the old bit 0 and changes `noise_output` to 1 while the post-shift LFSR bit 0 is 0. The separation is **32 ares PSG thread ticks**, one LFSR shift interval in these fixtures. The source-derived replay reports 3,520/8,191 output-bit mismatches for GEAR-005 white and 994/8,191 for GEAR-006 periodic; these counts describe the two different binary sequences over the captured windows, not physical hardware.
+
+**Classification:**
+- **OBSERVATION:** pinned ares v148 latches the noise output bit before its LFSR shift; current SUN exposes post-shift bit 0 as channel logic.
+- **OBSERVATION — source-derived replay:** SUN's current internal LFSR/counter/flip transition rules match the seeded ares trace for 8,191 clocks in each fixture; the channel-output bit sequence does not.
+- **HYPOTHESIS/INFERENCE:** Ares-compatible output may require explicit latched noise-output state in the SUN PSG snapshot/state machine. This is a compatibility candidate only; no production change is authorized here.
+- **UNKNOWN:** whether the physical SMS1 integrated PSG uses the same pre-shift output latch behavior.
+
+The corrected Ares PCM capture below independently corroborates the ares-side onset: its first nonzero sample is sample 110, matching the first ares `noise_output` transition at tick 511. SUN PCM has not been captured, so the predicted earlier SUN onset at tick 479 is not yet an observed PCM difference.
 
 ## 5. Internal state, channel output and PCM are separate observables
 
