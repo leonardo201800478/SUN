@@ -20,8 +20,8 @@ No production PSG, I/O or CHRONOS code is authorized by this plan.
 
 | Reference | Pin | Use |
 |---|---|---|
-| ares | v148, commit 0aafd85789215e84e1e43415c07d4c88461b7899 | Primary reference A |
-| MAME | master, commit 20d278a27f121c8ef0ca561622267775fa9cab9d | Primary reference B |
+| ares | v148, commit 0aafd85789215e84e1e43415c07d4c88461b7899 | Primary software compatibility reference |
+| MAME | master, commit 20d278a27f121c8ef0ca561622267775fa9cab9d | Source-only secondary audit; not runtime acceptance |
 
 MAME 0.289, commit f34f02505e32c1993c6a782b6814232cbfc74e36, remains historical source context only. It predates MAME commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which changes the output bit after a Sega-style noise-register reset.
 
@@ -34,17 +34,16 @@ This host choice is for reproducible software execution only. Host wall-clock ti
 Build strategy:
 
 - Build ares from the pinned source using its upstream Linux build instructions.
-- Build MAME from the pinned source. First evaluate a driver-scoped build using the SMS source file; confirm that the resulting executable includes all required SMS/VDP/PSG dependencies before accepting it.
-- If driver-scoped MAME build is unsupported or incomplete, use the full supported MAME build and record the exact command.
-- Do not substitute a moving nightly or unpinned prebuilt binary.
-- Build ares and MAME separately. Do not share generated state or traces between runs.
+- Do not build MAME in this campaign; retain it as source-only secondary audit material.
+- Do not use Gearsystem to select, arbitrate or validate PSG behavior.
+- Do not substitute a moving nightly or unpinned prebuilt ares binary.
 
 Upstream build/CLI references:
 - [ares build and command-line instructions](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/README.md)
 - [MAME build documentation](https://docs.mamedev.org/initialsetup/compilingmame.html)
 - [MAME command-line options](https://docs.mamedev.org/commandline/commandline-all.html)
 
-ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. Gearsystem provides per-channel debug audio buffers and a PSG state inspection surface; its public state omits private noise delay/counter phase. Therefore the primary comparison remains digital-state traces. PCM and listening are supplemental and must not be the only source for phase conclusions.
+ares is the primary software compatibility reference. Gearsystem is excluded from the precision-reference set and its historical runs do not satisfy any acceptance criterion. ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. Gearsystem provides per-channel debug audio buffers and a PSG state inspection surface; its public state omits private noise delay/counter phase. Therefore the primary comparison remains digital-state traces. PCM and listening are supplemental and must not be the only source for phase conclusions.
 
 ## 3. Disposable source instrumentation
 
