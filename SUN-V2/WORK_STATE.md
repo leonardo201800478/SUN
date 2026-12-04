@@ -1030,3 +1030,22 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
 - **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+
+
+---
+
+## Reset de governança dos gates temporais — 2026-12-04
+
+**Decisão vigente do responsável:** R0 permanece APROVADO; R1 está EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 estão NÃO APROVADOS na sequência atual. Nenhum novo código de produção CHRONOS/V2 até aprovação vigente de R5.
+
+- Branch de documentação: `governance/reset-r1-r5-status-2026-12-04`.
+- A atualização preserva os registros históricos, SHAs, CI runs, closeouts e decisões anteriores; não apaga commits, não reescreve fatos passados e não reverte automaticamente o código já publicado.
+- Documentos reconciliados nesta branch: `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, `R1_TEMPORAL_CONTRACTS.md`, `R2_CLOSEOUT.md`, `R3_CLOSEOUT.md`, `R4_ADVERSARIAL_REVIEW.md`, `R5_ARCHITECTURE_DECISION_DOSSIER.md`, ADR-0004 e ADR-0005.
+- A inconsistência anterior entre ROADMAP e R4_ADVERSARIAL_REVIEW foi tratada: os estados de R4/R5 dos registros antigos são históricos, não aprovações atuais.
+- A versão R1 v0.3.18/PR #1281 é baseline histórica a revisar. O gate R1 atual exige revisão do contrato, rastreabilidade, critérios de saída e aprovação explícita.
+- R2/PR #1283 e CI #10798 permanecem artefatos históricos. Aderência ao R1 atual deve ser reavaliada antes de qualquer aprovação de R2.
+- R3/P-A/P-D/P-E, R4 waivers/limitações e ADR-0004/0005 permanecem registros técnicos históricos. Não autorizam transição de gate ou produção na sequência atual.
+- Componentes já presentes na main permanecem preservados para auditoria; este reset bloqueia novas ampliações de produção, não determina rollback automático.
+- CI/merge da PR documental não promove gate técnico. Para arquivos Markdown, executar higiene documental e classificação de impacto; testes Rust não são pertinentes.
+
+**Próxima etapa autorizada:** revisão e atualização do R1. Somente após aprovação explícita de R1 poderá ser iniciado o ciclo atual de R2, seguido estritamente por R3, R4 e R5.
