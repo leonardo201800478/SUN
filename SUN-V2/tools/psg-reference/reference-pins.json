@@ -23,5 +23,20 @@
     "revision_label": "0.289",
     "commit": "f34f02505e32c1993c6a782b6814232cbfc74e36",
     "status": "OPTIONAL_CONTROL_NOT_BUILT"
+  },
+  "gearsystem": {
+    "repository": "https://github.com/drhelius/Gearsystem.git",
+    "revision_label": "3.9.27",
+    "commit": "7babc530c30b5bfd06f300a899e44074f8cadcbc",
+    "profile": "SMS1 NTSC-U",
+    "release_asset": "Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip",
+    "release_asset_sha256": "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7",
+    "source_blobs": {
+      "src/audio/Sms_Apu.cpp": "72f0ead3b40b3b1a6905127dc7ea132837bad811",
+      "src/audio/Sms_Apu.h": "3544eddc19b747916197d0703fa4afc5e9609d5a",
+      "src/Audio.cpp": "f0682de5d2693901953a1732b29f0a6b90c64a64",
+      "src/Audio.h": "251808bb108def40da92aa36e01eca06077d52d9"
+    },
+    "role": "Secondary independent implementation and PCM/listening reference; not a hardware oracle"
   }
 }
