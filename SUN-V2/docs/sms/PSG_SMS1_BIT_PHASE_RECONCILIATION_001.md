@@ -95,3 +95,16 @@ Arquivos e blobs inspecionados:
 **OBSERVATION — implementação MAME fixada:** a amostra lógica exposta em `m_output[3]` é derivada do bit 0 pós-shift, e o caminho de escrita do registrador de ruído atualiza a saída a partir do RNG reinicializado. Isso difere do Ares v148, que mantém `noise.output` separado e não o atribui no caminho normal de noise-control write.
 
 **Limite:** MAME é a auditoria secundária source-only prevista pelo plano. A divergência Ares/MAME prova somente que as implementações selecionam/atualizam o sinal de saída de forma diferente. Não usar maioria, MAME ou Ares isoladamente para escolher a semântica física SMS1. Não executar MAME nesta etapa.
+
+
+## 7. Historical SMS sampled-sequence reconstruction (2026-12-04)
+
+New source: [PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md](PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md).
+
+The SMS Power forum thread from 22–25 March 2002 reports a noise algorithm derived from sampled SMS output. Maxim gives initial sequence state 0x4000, taps 0/3 and period 57,337; Heliophobe's follow-up code reads bit 0 before shifting and matches the supplied sample data. This is stronger historical evidence for the **pre-shift output-bit sequence** than the current development-page pseudocode alone.
+
+The 2013–2014 SUPER PSG manual independently reports the Sega integrated 16-bit configuration, taps B0/B3, period 57,337 and initial/reset state 0x8000. One recurrence step maps 0x8000 → 0x4000, so the forum's 0x4000 may be a post-first-shift observation. This remains an inference because the forum capture has no reset synchronization marker.
+
+The 2004 forum's 53,537-state statement is explicitly tentative and conflicts with the 2002 model, direct enumeration (57,337) and 2013 manual. Preserve it as an unresolved historical estimate, not as the accepted period.
+
+**Disposition:** the historical sampled-output model supports pre-shift bit 0 and is recurrence-equivalent to Ares v148. This does not prove a physically separate output latch or settle the output response to noise-control rewrite/reset. The SMS Power development-page pseudocode remains an ordering ambiguity. Physical latch/reset semantics remain UNKNOWN.
