@@ -123,7 +123,10 @@ def main() -> int:
         raise SystemExit(f"Refusing to overwrite existing reset instrumentation header: {header}")
     header.write_text(HEADER, encoding="utf-8")
 
-    reset_include = '#include <component/audio/sn76489/sun_psg_reset_events.hpp>\n'
+    reset_include = (
+        '#include <component/audio/sn76489/sun_psg_output_events.hpp>\\n'
+        '#include <component/audio/sn76489/sun_psg_reset_events.hpp>\\n'
+    )
     system_cpp = root / "ares/ms/system/system.cpp"
     replace_once(
         system_cpp,
