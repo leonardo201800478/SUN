@@ -9,8 +9,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import platform
 import shutil
+import struct
 import subprocess
 import tempfile
 import wave
@@ -160,6 +162,29 @@ def extract_wav(avi_path: Path, wav_path: Path) -> dict[str, int]:
             "sample_width_bytes": wav.getsampwidth(),
             "sample_frames": wav.getnframes(),
         }
+        pcm_bytes = wav.readframes(wav.getnframes())
+    values = [item[0] for item in struct.iter_unpack("<h", pcm_bytes)]
+    if not values:
+        raise RuntimeError(f"Empty PCM sample payload: {wav_path}")
+
+    def channel_metrics(samples: list[int]) -> dict[str, Any]:
+        peak = max(abs(value) for value in samples)
+        return {
+            "sample_values": len(samples),
+            "minimum": min(samples),
+            "maximum": max(samples),
+            "peak_absolute": peak,
+            "rms": math.sqrt(sum(value * value for value in samples) / len(samples)),
+            "zero_samples": sum(value == 0 for value in samples),
+            "first_nonzero_sample": next((i for i, value in enumerate(samples) if value != 0), None),
+            "unique_sample_values": len(set(samples)),
+        }
+
+    details["metrics"] = {
+        "interleaved": channel_metrics(values),
+        "left": channel_metrics(values[0::2]),
+        "right": channel_metrics(values[1::2]),
+    }
     if details["sample_rate"] != EXPECTED_SAMPLE_RATE:
         raise RuntimeError(f"Unexpected WAV sample rate: {details}")
     if details["channels"] != EXPECTED_CHANNELS:
@@ -209,7 +234,7 @@ def capture_fixture(
             client,
             "start_video_recording",
             {
-                "file_path": str(avi_path.resolve()),
+                "file_path": str(avi_path.absolute()),
                 "scale": 1,
                 "aspect_ratio": "screen",
                 "quality": "low",
@@ -254,6 +279,7 @@ def capture_fixture(
 
     metadata = {
         "fixture": name,
+        "output_directory": str(output_dir),
         "system_profile": "SMS1 NTSC-U",
         "emulator": "Gearsystem",
         "version": GEARSYSTEM_VERSION,
@@ -300,7 +326,7 @@ def main() -> int:
     args = parser.parse_args()
 
     binary = args.binary.resolve()
-    output_dir = args.output_dir.resolve()
+    output_dir = args.output_dir.absolute()
     if not binary.is_file() or not binary.exists():
         raise SystemExit(f"Gearsystem binary not found: {binary}")
     if args.frames < 1 or args.frames > 10:
@@ -347,6 +373,7 @@ def main() -> int:
 
     summary = {
         "capture_suite": "PSG-PCM-001",
+        "output_directory": str(output_dir),
         "emulator": "Gearsystem",
         "source_commit": GEARSYSTEM_COMMIT,
         "results": results,
