@@ -732,30 +732,40 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 **Estado deste closeout:** auditoria do call graph concluída; RESET-LATCH-002 ainda NOT RUN. Nenhum código de produção SUN foi alterado. Ares permanece referência de compatibilidade de software, não autoridade física. Nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
 
 
-### 17.6 Harness runtime RESET-LATCH-002 — preparado, ainda NOT RUN
+### 17.6 RESET-LATCH-002 — execução runtime concluída
 
-Implementação de pesquisa adicionada à branch, sem alteração no código de produção SUN ou no repositório Ares:
+**Status: PASS para o caminho de software Ares v148; UNKNOWN para hardware físico SMS1.**
 
-- `SUN-V2/tools/psg-reference/instrument_ares_reset_events.py`: aplica instrumentação descartável no checkout Ares v148 para eventos de host API, `System::power` e `PSG::power`. Registra `SUNPSGR1`, separado do trace legado `SUNPSGE1`.
-- `SUN-V2/tools/psg-reference/run_ares_reset_latch_probe.py`: fixture SMS1 NTSC-U com latch ativo e sem novas escritas após o período inicial; solicita reset pelo host e compara os limites de chamada e o primeiro clock posterior.
-- Fixture ROM: 32 KiB, SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
-- Adaptador automatizado no `Program::main()` do checkout Ares instrumentado: após o tick configurado, sob `Program::Guard`, chama exatamente `emulator->root->power(true)`, a mesma expressão usada no menu/atalho. Não chama `SN76489::power()` diretamente.
-- Eventos do trace de reset: 1 host request; 2 host return; 3/4 entrada/saída de `System::power(reset)`; 5/6 entrada/saída de `PSG::power()`. O trace de saída existente continua capturando eventos 10/11 de `SN76489::power()`, estados de clock e writes.
-- O workflow `.github/workflows/psg-output-latch-discriminator.yml` foi estendido para compilar os dois scripts, aplicar a instrumentação, construir `desktop-ui` sob Xvfb e executar os dois probes em processos separados.
+- Workflow de captura: [#47391370980](https://github.com/leonardo201800478/SUN/actions/runs/47391370980). Jobs `Pinned ares v148 event trace and PSG-only PCM` e `Compiled SUN PSG versus event-level Ares trace`: **SUCCESS**.
+- Artefato: [15872075200](https://github.com/leonardo201800478/SUN/actions/runs/47391370980/artifacts/15872075200), ZIP SHA-256 `fa8d2e0c41e317fd25fb17fb5c548482fe20d32755b44f4d1021cc703ad0383d`.
+- Ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binário SHA-256 `c6912cdcfd888158f20fc6368a24419201fcc416db1c813a69ab53195b41c9c7`.
+- Perfil SMS1 NTSC-U. Fixture ROM de reset: SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- O adaptador de teste no host invocou exatamente `emulator->root->power(true)`, a mesma expressão usada pelo hotkey/menu Reset System, sob `Program::Guard`. Não chamou `SN76489::power()` diretamente.
+- `reset_api_matches_host_hotkey_and_menu_expression=true`; ordem observada: host request → System power entry → PSG power entry → PSG power exit → System power exit → host return.
+- Antes de `PSG::power()`: counter=15, flip=0, LFSR=`0x6D34`, mute=0, output latch=1. Depois: counter=0, flip=0, LFSR=`0x8000`, mute=0, output latch=0. O limite de `SN76489::power()` confirmou output 1 → 0.
+- Primeiro clock de ruído após o retorno da API: tick PSG 7155; counter 0 → 16; flip 0 → 1; LFSR `0x8000` → `0x4000`; output permaneceu 0. O pedido de reset foi registrado no tick 7154.
+- Trace de eventos de reset: 10 registros; SHA-256 `cdf721dd9c23abef8a30ab6c070c41a241c43e43fea4cd1436b9382b903b7ddd`. Trace digital combinado: 17.937 registros; SHA-256 `e9fc1bf3abf7eeab9630a58a71d3054f7ca6c6895600b94e7faf7937591a67f2`.
+- PCM corroborativo da fixture de reset: stream PSG isolado, YM2413 excluído, post-resampler, 48 kHz mono float64 LE, 1.536 frames; primeiro sample não zero 110; container SHA-256 `6cf31638f1ec70a262a32680b3b64cd28f46a664a31a693f143f8008a5392bd1`; raw SHA-256 `39721a913e421e694e081b8636e5840dd52ced5dd8c7f75c34a1a2c966b2cc1c`. PCM não substitui o trace digital.
 
-Commits de implementação relevantes:
-- instrumenter: `de20c2e13b4ea8acef2b38f1703c517a62675db1`
-- runner: `a820da72f36c155381926f66f9a4f79d93b34359`
-- workflow e correções: `ae700b0d4a2cabee363a60bd4b52325d04b525f0`, `d8f9c861492de480f41b151ae984c39c87789e9d`, `3e373e402b0867b93e95bdd243cf8488b0f5c3f5`, `1ee1a5fcb21fb47c08655b47504a712acb8324f5`, `164e9e4f21e892ac85b0faba342248d2091924d4`.
+**Classificação:**
+- **FACT — call graph Ares v148:** o reset de host passa por `Node::System::power(true)` → `System::power` → `PSG::power` → `SN76489::power`.
+- **OBSERVATION — runtime Ares:** nesta fixture, o latch não zero foi limpo e o primeiro clock pós-reset produziu a transição de contador/flip/LFSR acima.
+- **UNKNOWN:** se o hardware SMS1 real possui a mesma semântica de reset, a mesma fase de divisor ou a mesma sequência de primeiro clock. O experimento não acionou botão físico nem mediu silício; o adaptador chamou a API de host diretamente.
 
-**Validação:** os arquivos e o workflow estão na branch, mas a consulta de execuções para o commit mais recente não retornou um run associado. Portanto, compilação C++, `py_compile`, captura runtime e comparação permanecem **NOT RUN**. Não classificar o harness como PASS até existir um run e artefato íntegro.
+### 17.7 Comparador de saída e regressão no mesmo SHA
 
-Critérios do resultado esperado (ainda não observados):
-- latch Ares=1 no snapshot de entrada do reset;
-- evento de host com `reset=true`;
-- ordem host → System → PSG → SN76489;
-- latch Ares=0 após `SN76489::power()`;
-- primeiro evento de clock após o retorno da API preservando a ordem temporal global;
-- fase/divisor do scheduler só será afirmada se capturada diretamente; caso contrário, UNKNOWN.
+- Workflow PCM PSG-only: [#47391371023](https://github.com/leonardo201800478/SUN/actions/runs/47391371023), **SUCCESS**; artefato [15870851333](https://github.com/leonardo201800478/SUN/actions/runs/47391371023/artifacts/15870851333), ZIP SHA-256 `e74d4590f37aec2cf46c4df4a6fe5c1dc79c74044319ea3707c721c5c17172eb`.
+- GEAR-005 white e GEAR-006 mute/unmute: captura do stream PSG apenas, depois do resampler/high-pass do core Ares, sem YM2413; 48 kHz mono float64 LE, 1.536 frames por fixture; primeiro sample não zero 110 em ambas.
+- O comparador SUN Release executou 8.191 ticks por fixture com zero divergências de contador/flip/LFSR. A saída lógica SUN divergiu do latch de saída Ares em 3.520/8.191 ticks no GEAR-005 white e 994/8.191 no GEAR-006; primeiro mismatch no tick 479. Isso é resultado diferencial, não equivalência aprovada.
+- O comparador de eventos do output latch executou 8.192 ticks: zero divergências internas, 3.328 divergências de saída SUN, primeiro mismatch tick 481; candidato pré-shift Ares 256/256, candidato pós-shift 152/256. O status PASS significa que a captura e o comparador executaram e verificaram os resultados esperados, não que as saídas sejam iguais.
+- SUN V2 CI [#47391378818](https://github.com/leonardo201800478/SUN/actions/runs/47391378818): **PASS** nos jobs aplicáveis. CHRONOS R2/R3 **SKIPPED**, não PASS. Crate `sun-sms-psg`: fmt/Clippy dos exemplos PASS e testes Release 19/19 PASS.
+- Microbenchmark PSG device-local [#47391378790](https://github.com/leonardo201800478/SUN/actions/runs/47391378790): **SUCCESS**, artefato [15870203447](https://github.com/leonardo201800478/SUN/actions/runs/47391378790/artifacts/15870203447). Runner Windows Server 2025, Intel Xeon Platinum 8573C, Rust 1.99.1; 3 processos × 40 amostras por cenário. Medianas agregadas das 36 observações por granularidade: bulk p50 55,3 µs / p95 69,4 µs / p99 82,95 µs (1.721,6× realtime); chunks 256 p50 68,2 µs / p95 85,85 µs / p99 98,25 µs (1.400,5×); chunks 16 p50 179,3 µs / p95 276,2 µs / p99 314,95 µs (524,3×). São custos do núcleo digital isolado, não custo por frame SMS, nem medição no PC do responsável.
 
-O adaptador automatizado chama a API pública correta, mas não simula uma tecla/menu físico. Essa distinção deve permanecer explícita no relatório. PR #1551 permanece OPEN, sem merge.
+### 17.8 Próxima tarefa — comparação do baseline V1 sob o mesmo schedule
+
+- Executar o baseline V1 congelado (`native/sn76489/src/psg.rs`, blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`) contra o mesmo schedule/eventos usados na comparação Ares, com perfil SMS e hashes registrados.
+- A comparação deve permanecer pesquisa/evidência, sem alterar o baseline V1, sem adicionar dependência de path V1 em SUN-V2 e sem promover comportamento por maioria entre emuladores.
+- Separar diferenças de reset inicial, contador/fase, LFSR, latch lógico e amplitude/PCM. Não comparar PCM bruto como igualdade quando filtros/resamplers divergem.
+- Após a comparação, decidir qual questão ainda precisa de vetor primário/discriminante antes de qualquer alteração de produção. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default.
+
+**Limites preservados:** nenhum código de produção PSG V1/V2 alterado; nenhum código Ares versionado; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
