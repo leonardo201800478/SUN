@@ -1,0 +1,80 @@
+# PSG SMS1 — reconciliação da fase do bit de saída 001
+
+**Data:** 2026-12-04  
+**Perfil investigado:** SMS1 NTSC-U  
+**Referência de software:** Ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`  
+**Status:** reconciliação documental concluída; sem validação física  
+**Classificação:** FACT documental limitado / FACT de implementação Ares / OBSERVATION de trace / UNKNOWN físico
+
+## 1. Pergunta delimitada
+
+A documentação SMS Power contém duas formulações que, se executadas literalmente na mesma convenção de deslocamento à direita, selecionam bits diferentes:
+
+1. A prosa diz que o bit deslocado para fora do LFSR é enviado ao mixer.
+2. O pseudocódigo executa o shift à direita e depois atribui `Output = ShiftRegister & 1`.
+
+Para um registrador de bits numerados de 0 (LSB) a 15 (MSB), um shift à direita produz:
+
+- bit que sai: bit 0 **antes** do shift;
+- bit 0 **depois** do shift: bit 1 **antes** do shift.
+
+Portanto, a ordem literal do pseudocódigo seleciona o bit seguinte ao bit deslocado para fora. Isso é uma ambiguidade de fase/ordem na apresentação documental; não é suficiente para declarar a documentação errada nem para inferir a implementação física.
+
+Fonte: [SMS Power — SN76489](https://www.smspower.org/Development/SN76489), seções “The Linear Feedback Shift Register” e “An implementation of the noise shift register”.
+
+## 2. Ares v148 — fonte exata
+
+Arquivo: `ares/component/audio/sn76489/sn76489.cpp`  
+Commit: `0aafd85789215e84e1e43415c07d4c88461b7899`  
+Blob SHA-1: `f023c0979d4932ab77b3a4518207cb9cde98e153`
+
+Trecho relevante da implementação fixada:
+
+```cpp
+if(flip ^= 1) {  //0->1 transition
+  output = lfsr.bit(0);
+  lfsr = (lfsr.bit(0) ^ lfsr.bit(3) & enable) << 15 | lfsr >> 1;
+}
+```
+
+**FACT — implementação Ares:** no evento de transição 0→1, Ares copia o bit 0 do LFSR atual para o campo independente `noise.output` e, em seguida, desloca o LFSR à direita. O campo de saída não é recalculado a partir do estado pós-shift nesse trecho.
+
+**FACT — implementação Ares:** a escrita do controle de ruído redefine `rate`, `enable` e `lfsr = 0x8000`; esse caminho não atribui `noise.output`, `counter` ou `flip`. `SN76489::power()`, por outro lado, zera a estrutura `noise`.
+
+Esses fatos descrevem somente o código Ares fixado. Não são FACTs do chip físico.
+
+## 3. Vetores matemáticos discriminantes derivados do trace
+
+Os dois eventos abaixo foram capturados com eventos before/after no experimento de output latch. Em ambos, os bits candidatos são diferentes, logo discriminam as duas convenções sem depender de PCM.
+
+| Fixture / tick | LFSR pré-shift | LFSR pós-shift | bit 0 pré-shift (bit que sai) | bit 0 pós-shift | Ares `noise.output` |
+|---|---:|---:|---:|---:|---:|
+| GEAR-005 white / 479 | `0x4002` | `0x2001` | 0 | 1 | 0 |
+| GEAR-005 white / 511 | `0x2001` | `0x9000` | 1 | 0 | 1 |
+| GEAR-006 periodic / 479 | `0x0002` | `0x0001` | 0 | 1 | 0 |
+| GEAR-006 periodic / 511 | `0x0001` | `0x8000` | 1 | 0 | 1 |
+
+**OBSERVATION:** nos quatro eventos, a saída Ares coincide com o bit 0 pré-shift e diverge do bit 0 pós-shift. O evento tick 479 discrimina 0 contra 1; tick 511 discrimina 1 contra 0.
+
+**OBSERVATION:** a execução mais recente do comparador compilado V2 cobre 8.192 ticks, encontra zero divergências em contador/flip/LFSR e 3.328 divergências no sinal de saída. O primeiro mismatch é tick 481. Isso demonstra a diferença entre o sinal derivado pós-shift atual da V2 e o latch de saída Ares; não determina o hardware.
+
+## 4. Conclusão técnica limitada
+
+- A prosa “bit deslocado para fora” é compatível com a amostragem pré-shift para um LFSR deslocado à direita.
+- A ordem literal “shift; Output = ShiftRegister & 1” é compatível com o bit pós-shift e, portanto, com o antigo bit 1.
+- Ares v148 implementa explicitamente a primeira convenção nos eventos de shift capturados.
+- O comportamento físico do SMS1 permanece **UNKNOWN**. A documentação SMS Power cita medições históricas do padrão SMS, mas a ambiguidade entre a prosa e o pseudocódigo não é resolvida por esse trecho isolado.
+- A convenção não deve ser promovida para produção V2 apenas por compatibilidade com Ares. É necessário fechar os contratos do PSG e validar o efeito sobre a cadeia de áudio; se houver hardware SMS1 disponível, uma captura externa com ROM de diagnóstico é a evidência discriminante para a semântica física.
+
+## 5. Disposição
+
+| Item | Resultado |
+|---|---|
+| Indexação matemática do shift à direita | **FACT matemático** |
+| Prosa SMS Power = bit deslocado para fora | **FACT documental** |
+| Pseudocódigo SMS Power = bit 0 pós-shift, na ordem escrita | **FACT documental literal** |
+| Ares v148 = latch pré-shift | **FACT de implementação + OBSERVATION de trace** |
+| V2 atual = saída derivada pós-shift | **FACT de implementação V2**, sem alteração nesta tarefa |
+| SMS1 físico = pré-shift ou pós-shift | **UNKNOWN** |
+
+**Limites preservados:** nenhuma alteração de produção V1/V2; V1 permanece source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
