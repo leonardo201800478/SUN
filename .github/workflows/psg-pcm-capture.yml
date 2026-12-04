@@ -1,0 +1,182 @@
+name: PSG-PCM-001 reference emulator PCM capture
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-pcm-capture.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_pcm_capture_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_noise_sequence_probe.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_unmute_sequence_probe.py"
+      - "SUN-V2/tools/psg-reference/reference-pins.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sun-psg-pcm-001-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gearsystem-pcm:
+    name: Gearsystem 3.9.27 PCM via headless MCP recorder
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+
+      - name: Install Gearsystem runtime and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip ffmpeg
+
+      - name: Download and verify pinned Gearsystem release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
+          test -n "$binary"
+          chmod +x "$binary"
+          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
+          ldd "$binary"
+
+      - name: Validate Gearsystem PCM probe syntax
+        run: |
+          python3 -m py_compile \
+            SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
+            SUN-V2/tools/psg-reference/gearsystem_noise_sequence_probe.py \
+            SUN-V2/tools/psg-reference/gearsystem_unmute_sequence_probe.py \
+            SUN-V2/tools/psg-reference/gearsystem_pcm_capture_probe.py
+
+      - name: Capture GEAR-005 white and GEAR-006 mute/unmute PCM
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gearsystem-psg-pcm-001"
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_pcm_capture_probe.py \
+            --binary "$GEARSYSTEM_BINARY" \
+            --output-dir "$RUNNER_TEMP/gearsystem-psg-pcm-001" \
+            --frames 2
+
+      - name: Upload Gearsystem PCM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-gearsystem-psg-pcm-001-\${{ github.sha }}
+          path: \${{ runner.temp }}/gearsystem-psg-pcm-001/
+          if-no-files-found: warn
+          retention-days: 30
+
+  ares-pcm:
+    name: ares v148 post-resampler PCM via ALSA null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BUILD_JOBS: "3"
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+
+      - name: Validate ares PCM instrumentation and runner syntax
+        run: |
+          python3 -m py_compile \
+            SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+            SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py \
+            SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py
+
+      - name: Install ares build, ALSA, Xvfb and FFmpeg dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git curl python3 ffmpeg \
+            libgtk-3-dev libcanberra-gtk3-module libgl-dev \
+            libasound2-dev libpulse-dev libudev-dev \
+            libsdl2-dev libsdl2-ttf-dev libfontconfig1-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libegl1-mesa-dev libgbm-dev libwayland-dev libpipewire-0.3-dev \
+            libsamplerate0-dev libsndio-dev libjack-jackd2-dev libdbus-1-dev \
+            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
+            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
+            libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
+            xvfb xauth
+
+      - name: Checkout pinned ares v148 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/ares-emulator/ares.git "$RUNNER_TEMP/ares"
+          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
+          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
+
+      - name: Apply disposable ares PSG state and PCM instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+            --source-root "$RUNNER_TEMP/ares"
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py \
+            --source-root "$RUNNER_TEMP/ares"
+          git -C "$RUNNER_TEMP/ares" diff --check
+          git -C "$RUNNER_TEMP/ares" diff --stat
+          cat "$RUNNER_TEMP/ares/sun_psg_pcm_instrumentation.json"
+
+      - name: Build only ares Master System core
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
+          cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          if [[ ! -x "$ARES_BIN" ]]; then
+            ARES_BIN="$(find "$RUNNER_TEMP/ares/build" -type f -name ares -perm -u+x -print -quit)"
+          fi
+          test -n "$ARES_BIN" && test -x "$ARES_BIN"
+          "$ARES_BIN" --version
+          sha256sum "$ARES_BIN"
+          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
+          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
+
+      - name: Capture GEAR-005 white and GEAR-006 mute/unmute PCM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ares-psg-pcm-001"
+          python3 -u SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-psg-pcm-001" \
+            --max-ticks 8192 \
+            --pcm-frames 4096
+
+      - name: Upload ares PCM and digital trace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-ares-psg-pcm-001-\${{ github.sha }}
+          path: \${{ runner.temp }}/ares-psg-pcm-001/
+          if-no-files-found: warn
+          retention-days: 30
