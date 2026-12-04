@@ -112,7 +112,7 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 3. Advance a deterministic, recorded interval using a ROM loop and debugger breakpoint.
 4. Read the exposed LFSR state before unmuting, without rewriting the noise-control register.
 5. Repeat from the same reset state with channel 3 audible for the same interval.
-6. Compare the periodic-noise fixture in ares and Gearsystem. White-noise sequence behavior is covered separately by GEAR-005; white-noise mute advancement is not covered here. Private divider remainder requires compile-time-only instrumentation; it is not exposed by Gearsystem's public MCP status.
+6. Compare the periodic-noise fixture in pinned ares v148 and SUN. White-noise sequence behavior is covered separately by GEAR-005; white-noise mute advancement is not covered here. Gearsystem's private divider state and runtime observations are historical only and are excluded from acceptance.
 
 **Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation:** Gearsystem GEAR-001/006 observed no LFSR advancement in the measured periodic-noise muted windows. ares GEAR-006 observed five internal LFSR transitions during 161 PSG clock invocations at attenuation 15. This is an implementation-level differential; exact divider remainder, white-noise mute advancement and physical hardware remain untested.
 
