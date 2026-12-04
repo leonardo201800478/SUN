@@ -280,7 +280,9 @@ This is an additional source-level implementation audit. It does not replace are
 
 **OBSERVATION — Gearsystem:** the LFSR starts at `0x8000`; SMS feedback is converted to the internal Galois representation in `reset()`. The noise loop shifts the LFSR at each noise-period interval and emits an amplitude transition when the low two LFSR bits differ. The debugger state exposes `noise_shifter`, `noise_feedback`, noise mode and rate, but `Sms_Apu_State` does not expose the private `delay`/counter phase.
 
-**Limitation:** the public status/trace surface cannot by itself establish every internal shift timestamp or the active divider remainder. Tick-level phase tests require disposable instrumentation of the pinned source or a harness that can observe the private state without changing its behavior.
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-005:** fixed N/512 periodic mode (`0xE0`) and white-noise mode (`0xE4)) were each sampled at reset and after 20 consecutive 512-T-state intervals. Both began at LFSR `0x8000`; periodic mode exposed active feedback mask `0x8000`, `noise_white=false`, while white mode exposed `0x9000`, `noise_white=true`. The 20-step LFSR sequences diverged when feedback was applied, and every exposed state matched the recurrence in the pinned `Sms_Noise::run()`. Workflow 47285445242. The script also derives candidate amplitude-transition events from the source condition (pre-shift low bits 0 and 1 differ); it does **not** directly capture PCM or the internal `last_amp` variable.
+
+**Limitation:** the public status/trace surface cannot by itself establish every internal shift timestamp or the active divider remainder. The GEAR-005 transition-event list is source-derived from sampled LFSR states, not an independent audio-output measurement. Tick-level phase tests require disposable instrumentation of the pinned source or a harness that can observe private state without changing its behavior.
 
 ### 8.4 Attenuation data-byte writes
 
