@@ -1099,3 +1099,24 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - A convenção pre-shift do V1 coincide com a observação de código Ares v148, mas isso não demonstra equivalência de reset, fase, contadores, escrita, filtro ou PCM.
 - Próxima camada de comparação: digital/event-level com mesmas escritas e timestamps; depois amplitude/mix pré-filtro; por fim PCM com metadados de filtro, resampler, ganho, DC e latência. Não usar alinhamento por correlação para ocultar erro de fase. Preservar o V1 sem alterações; não usá-lo para desempatar Ares/hardware.
 - Detalhes e limites: seção 15 de docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md. Nenhuma alteração de produção ou gate.
+
+
+---
+
+## PSG-ARES-OUTPUT-001 — fechamento do comparador compilado e próximo discriminador (2026-12-04)
+
+- **Branch / PR:** `research/psg-pcm-001-capture`, PR #1551 OPEN, base `main`. Sem merge.
+- **SHA efetivamente validado:** `d0c536b2a649fae58581f979f5722c6e52c6c164`.
+- **Workflow Ares + comparador:** #47363669845 SUCCESS. Jobs Ares v148 e comparador compilado Windows x64 concluídos.
+- **Ares:** commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binário instrumentado SHA-256 `ed25c3e7329755d6d6af4e754443805312dcea4e4c74dfee069f798471147b59`; patch completo SHA-256 `e8ca60714c4a10aaa2d1cf145b0b644b19459fdd743f3ab2046cb21543052168`.
+- **Artefato:** ID `15854564168`; ZIP SHA-256 `1a877408308eb2c0dc64c5f2d035ca11ce782b70f2d7118e9ec2f0c78a402103`; download e digest conferidos. Contém ROM fixture `sun_psg_output_latch.sms` (32 KiB; SHA-256 `84a4bcde585d45406b42223b495fab3583144f7073f176a54975cee0979a11d2`), trace, PCM container/raw, manifesto, patch e logs.
+- **Trace:** 17.932 registros; SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`. 256 latch assignments; pré-shift 256/256; pós-shift 152/256; retenção independente sem divergência inexplicada em 17.931 fronteiras.
+- **Ares OBSERVATION:** primeira transição de saída não zero no tick 513. Noise-control rewrite tick 516 preservou latch=1 e reinicializou LFSR para `0x8000`; mute tick 517 preservou latch=1; foram observados 33 clocks durante mute e atualização de latch no tick 545 para 0; unmute tick 550 preservou 0. Uma única chamada startup `power()` foi observada com saída posterior 0.
+- **PCM OBSERVATION:** PSG-only, YM2413 excluído; 48 kHz mono float64 LE, 1.536 frames; primeiro sample não zero 110; container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; raw SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
+- **Comparador Rust:** 8.192 ticks; zero divergências de contador/flip/LFSR; 3.328 divergências de saída (40,625%); primeiro mismatch tick 481 (SUN=1, Ares=0, LFSR pós-shift `0x2001`). Saída integral e interpretação constam na seção 16 do plano. O status PASS significa replay e estado interno comparável sem falha, não equivalência da saída.
+- **Testes do crate:** fmt PASS; Clippy Release dos exemplos PASS; `cargo test -p sun-sms-psg --release` 19/19 PASS.
+- **CI:** SUN V2 CI #47363680522 PASS; PSG microbenchmarks #47363680494 PASS. CHRONOS R2/R3 SKIPPED. Nenhum gate promovido.
+- **Baseline V1:** preservada; comparação de execução V1 contra o mesmo trace ainda NOT RUN. O relato de qualidade sonora V1 continua OBSERVATION do responsável, não prova de equivalência PCM.
+- **UNKNOWN crítico:** nenhum `power()` ou reset com latch previamente não zero foi capturado. Não confundir cold power, reset do dispositivo/sistema e escrita de noise control.
+- **Próxima tarefa única:** executar auditoria do call graph Ares v148 para separar cold power, reset do sistema/dispositivo e `SN76489::power()`; em seguida criar fixtures descartáveis independentes com latch=1 antes de cada operação e registrar LFSR, latch, contador, flip, divisor e primeiro clock pós-operação. Depois executar V1 no mesmo schedule.
+- **Limites:** NO CODE CHANGE em PSG de produção; `Tone2NoiseClockPolicy::BlockUnresolved` inalterado; mixer/CPAL/YM2413/VDP/CHRONOS intocados; PR aberta; nenhum merge.
