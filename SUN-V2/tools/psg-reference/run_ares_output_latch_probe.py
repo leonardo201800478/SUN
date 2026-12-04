@@ -25,7 +25,7 @@ from run_ares_psg_pcm_probe import (
 from run_ares_gear006_probe import terminate_process_group
 
 ARES_COMMIT = "0aafd85789215e84e1e43415c07d4c88461b7899"
-EXPECTED_ROM_SHA256 = "8b725c4fa6e25df674ac72be0f395ac9a396d3bd6b81293c6f1f9eb64cccaa45"
+EXPECTED_ROM_SHA256 = "84a4bcde585d45406b42223b495fab3583144f7073f176a54975cee0979a11d2"
 EVENT_MAGIC = b"SUNPSGE1"
 EVENT_HEADER = struct.Struct("<8sII")
 EVENT_RECORD = struct.Struct("<QQBBBBHHHBBBBB")
@@ -51,7 +51,7 @@ FIELDS = (
 def build_fixture(path: Path) -> str:
     """Generate a fixed 32 KiB SMS ROM with post-latch mute and noise-control rewrite."""
     code = bytearray([0x3E, 0xF0, 0xD3, 0x7F, 0x3E, 0xE4, 0xD3, 0x7F])
-    code.extend([0x00] * 128)  # 512 Z80 T-states after initial noise configuration
+    code.extend([0x00] * 2048)  # 8192 Z80 T-states; reaches the known non-zero output boundary
     code.extend([0x3E, 0xE4, 0xD3, 0x7F])  # rewrite noise control while output latch is non-zero
     code.extend([0x3E, 0xFF, 0xD3, 0x7F])  # mute after the latch-preservation check
     code.extend([0x00] * 128)
