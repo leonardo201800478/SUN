@@ -1,6 +1,6 @@
 # PSG-PCM-001 — captura PCM do PSG SMS1 no ares v148
 
-**Status:** IN PROGRESS — captura anterior rejeitada por mistura de streams; instrumentação corrigida para selecionar exclusivamente o stream `PSG`; nova execução automática pendente.
+**Status:** ARES PCM CAPTURE PASS — stream `PSG` isolado; onset alinhado ao trace; análise Ares-vs-SUN em andamento.
 **Escopo:** GEAR-005 white noise e GEAR-006 channel attenuation 15 / unmute.
 **Perfil:** SMS1 NTSC-U, ares core `ms`.
 **Referência de software primária:** ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`.
@@ -63,6 +63,26 @@ O tap permanece após o resampler e depois dos filtros configurados no stream, m
 
 A workflow agora dispara no push desta branch quando os arquivos do experimento mudam. A captura Gearsystem é opt-in manual, default false, e não é necessária para esta investigação.
 
+### 4.1 Captura corrigida — PASS
+
+Workflow [#47334445958](https://github.com/leonardo201800478/SUN/actions/runs/47334445958), artifact ID `15840794599`, artifact ZIP SHA-256 `380642ece73a37152675722140a866973ecddc04bf58d354ac6edc0a169c2303`.
+
+- ares v148 source commit: `0aafd85789215e84e1e43415c07d4c88461b7899`.
+- Instrumented binary SHA-256: `965a87aa33339b13890a9f3dbbddf56c249b7874a296652c49611af3557c2d47`.
+- Stream filter in the disposable source patch: `name() == "PSG"`; the separate `YM2413` stream is excluded.
+- Both fixtures: 48.000 Hz, mono, float64 LE, 1.536 frames; source frequency `223721.5909090909 Hz`; `stream_muted=false`.
+- The previous alternating PSG/YM2413 pattern is absent. The small near-zero residual is present throughout the mono stream and is consistent with the pinned ares denormal-suppression offset; it is not alternating stream data.
+
+| Fixture | PCM SHA-256 | Trace SHA-256 | Peak | RMS | First nonzero |
+|---|---|---|---:|---:|---:|
+| GEAR-005 white | `47ac81d7fb514b51e1ea639621d578d18eac3644e2e0fb2eb19cae2bfa0fbd84` | `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e` | 0.2057841 | 0.0946467 | 110 |
+| GEAR-006 mute/unmute | `5b0e30c4b6abf8dd6ccba290f33d3c0ccd618e0768bbd5077d7bfedd5f4a7a0e` | `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464` | 0.2057711 | 0.0420093 | 110 |
+
+**Deterministic onset alignment:** both traces first change `noise_output` at PSG tick 511. At the measured stream/source-rate ratio, `round(511 × 48000 / 223721.5909090909) = 110` samples; both PCM captures first become nonzero at sample 110. The observed error is zero samples. This aligns the captured stream to the digital trace for these fixtures; it does not convert ares ticks into Z80 T-states or physical chip clocks.
+
+The 1.536-frame capture is below the safe 1.581-frame budget derived from the 8.192-tick trace horizon. No samples beyond the trace-supported horizon are used.
+
+
 ## 5. Limite temporal da captura
 
 O trace digital anterior contém 8.192 clocks do thread PSG. Com taxa de saída de 48.000 Hz e frequência de origem observada de aproximadamente 223.721,5909 Hz, o horizonte corresponde a cerca de 1.757 frames de saída. A execução anterior gravou 4.096 frames, excedendo o horizonte traceado.
@@ -89,7 +109,8 @@ A nova captura PCM ares pode ser usada como baseline de compatibilidade do SUN c
 |---|---|
 | ares GEAR-005/006 traces digitais anteriores | PASS — observações internas preservadas |
 | ares PCM artifact 15834752973 | REJECTED — PSG/YM2413 streams não isolados e horizonte excedido |
-| ares instrumentação filtrada por nome `PSG` | IMPLEMENTED — aguardando execução |
+| ares PCM artifact 15840794599 | PASS — PSG stream isolado; trace onset alinhado; 1.536 frames |
+| ares instrumentação filtrada por nome `PSG` | PASS — artifact 15840794599; 1.536 mono frames por fixture |
 | Gearsystem AVI/headless | REJECTED — WAV silencioso; sem valor para precisão |
 | Gearsystem tap direto | NOT REQUIRED — não é referência de precisão |
 | Captura física SMS1 | NOT RUN / UNKNOWN |
