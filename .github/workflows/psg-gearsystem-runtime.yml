@@ -38,8 +38,16 @@ jobs:
           echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/gearsystem"
           unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
-          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -name gearsystem -perm -u+x -print -quit)"
-          test -n "$binary"
+          echo "Archive contents:"
+          unzip -l "$archive"
+          echo "Extracted files:"
+          find "$RUNNER_TEMP/gearsystem" -maxdepth 4 -type f -print -exec file {} \;
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
+          if [ -z "$binary" ]; then
+            echo "Could not locate Gearsystem executable in official release archive"
+            exit 1
+          fi
+          chmod +x "$binary"
           echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
           file "$binary"
           ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-ldd.txt"
