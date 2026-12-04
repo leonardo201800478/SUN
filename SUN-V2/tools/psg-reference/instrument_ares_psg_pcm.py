@@ -12,12 +12,7 @@ ARES_COMMIT = "0aafd85789215e84e1e43415c07d4c88461b7899"
 
 PCM_HEADER = r'''#pragma once
 
-#include <cstdio>
-#include <cstdlib>
-#include <cstddef>
-#include <cstdint>
-
-namespace ares::sunpsg_pcm {
+namespace sunpsg_pcm {
 
 #pragma pack(push, 1)
 struct Header {
@@ -77,7 +72,7 @@ inline auto record(
 
   if((frames & 0xff) == 0 || (max_frames && frames == max_frames)) {
     if(max_frames && frames == max_frames) {
-      if(std::fseek(file, static_cast<long>(offsetof(Header, sample_frames)), SEEK_SET) != 0) std::abort();
+      if(std::fseek(file, 40, SEEK_SET) != 0) std::abort();
       if(std::fwrite(&frames, sizeof(frames), 1, file) != 1) std::abort();
       if(std::fseek(file, 0, SEEK_END) != 0) std::abort();
     }
@@ -136,7 +131,7 @@ def main() -> int:
   for(u32 c : range(_channels.size())) {
     samples[c] = _channels[c].resampler.read() * !muted();
   }
-  ::ares::sunpsg_pcm::record(samples, channels(), resamplerFrequency(), frequency(), muted());
+  sunpsg_pcm::record(samples, channels(), resamplerFrequency(), frequency(), muted());
   return _channels.size();
 }""",
     )
