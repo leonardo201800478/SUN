@@ -18,8 +18,8 @@
 ### R1-AUD-002 — status normativo divergente entre documentos
 
 - **Classificação:** GOVERNANCE / DOCUMENTATION.
-- **Observação:** `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md` continham autorizações R5 e estados aprovados que divergiam do estado de governança atual; `R4_ADVERSARIAL_REVIEW.md` já registrava R4 como IN PROGRESS — NOT APPROVED.
-- **Correção:** reset de governança publicado na PR #1555 e refletido em `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, R1–R5 closeouts e ADR-0004/0005.
+- **Observação:** `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md` continham autorizações R5 e estados aprovados que divergiam do estado de governança atual; `R4_ADVERSARIAL_REVIEW.md` já registrava R4 como IN PROGRESS — NOT APPROVED.
+- **Correção:** reset de governança publicado na PR #1555 e refletido no estado atual de `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md`, R1–R5 closeouts e ADR-0004/0005. Addenda anteriores foram identificados explicitamente como históricos.
 - **Estado:** CORRIGIDO NA MAIN pelo merge SHA `13e868ac1ad94c50ae038c0451fe769ae3f1da1e`.
 
 ### R1-AUD-003 — baseline R1 v0.3.18 preservada como histórico
