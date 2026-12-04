@@ -249,3 +249,32 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 **Runtime capture and limitation:** the headless harness reads `Sms_Apu_State` through the pinned Gearsystem MCP server. GEAR-001 and GEAR-002 are runtime observations from Gearsystem 3.9.27 only; they are not an ares differential or silicon verdict. The public `Sms_Apu_State` exposes LFSR and feedback but not private `Sms_Noise::delay`. GEAR-003 therefore uses a disposable, observability-only source instrumentation build. The full controlled offset sweep passed: 2048 exact gaps (18..2065 T-states) × 2 fresh-load repeats, 4096/4096 pairs. The pre-mutation delay, prior period, LFSR and APU timestamp were compared immediately after `run_until(time)` and before the Tone-2 data mutation; effective periods 2048/4096 and post-mutation LFSR/timestamp checks also passed. The pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero remainder, retained as equal-state but non-discriminating observations. This is full offset coverage for this Gearsystem implementation and fixture, not an ares comparison or physical hardware verdict. Do not infer private divider phase from PCM alone.
 
 **No MAME rebuild:** MAME is excluded from runtime execution for this increment. The ares × Gearsystem comparison is the active two-implementation differential. MAME remains a source-level control only.
+
+
+## 9. ares v148 × Gearsystem GEAR-004 runtime differential — preliminary evidence
+
+**Pinned profile:** SMS1 NTSC-U. ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`; Gearsystem 3.9.27 commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`.
+
+**Identical fixture:** the ares runner regenerates the shared 32 KiB GEAR-004 ROM and verifies SHA-256 `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`, matching the Gearsystem GEAR-004 workflow output. The writes are `0x90`, `0x0F`, `0x03`, all to SMS PSG port alias `0x7F`.
+
+**Runtime OBSERVATION — Gearsystem 3.9.27:** channel-0 attenuation after the three writes was `0 → 15 → 3`. Workflow 47306988939, job 144950362602.
+
+**Runtime OBSERVATION — ares v148:** the captured post-write state retained `latch.type=1`, `latch.channel=0`, and `tone0.volume=0` after each write: `0 → 0 → 0`. The trace contains 3 port-write records, 3 post-write state records and exactly 65,536 PSG clock records (65,542 records total; 37-byte records after the 8-byte header). The ares source at the pinned commit confirms that a data byte with bit 7 clear updates registers only when `!latch.type`; with the volume latch selected (`latch.type=1`), these two data bytes do not update tone0.volume. This source explanation is corroboration of the captured runtime behavior, not a physical hardware verdict.
+
+**Trace evidence:** workflow 47306388695, artifact 15826557266. Raw trace SHA-256 `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`. Artifact ZIP SHA-256 `ddf4b1e575443a36d43034f91f6505f12698a7ee18466c781e3c2234b3ebc8c1`. The normal and GDB-captured trace files were byte-identical.
+
+**Harness failure and correction:** the initial instrumentation called `std::exit(0)` at the tick limit from the ares PSG worker thread. The GDB backtrace showed that global process teardown then entered GTK/Hiro window/menu destruction while another thread was processing window geometry. This is consistent with an instrumentation-induced shutdown race, not evidence of a PSG failure. The harness was changed so the instrumentation flushes/closes the trace without terminating the process; the Python parent waits for the exact expected trace size and then terminates the process group externally. The corrected harness is under rerun in workflow 47306987588. Until that rerun completes, the capture is **structurally complete preliminary evidence**, while the corrected workflow is **IN PROGRESS**.
+
+**Differential classification:** this is a repeatable implementation-level disagreement for the identical ROM/write schedule: Gearsystem applies the selected attenuation data bytes; ares v148 ignores them under its current latch-type logic. Neither implementation is selected as the physical SN76489/SMS1 oracle. Hardware behavior remains **UNKNOWN**.
+
+| Activity | Status |
+|---|---|
+| Same GEAR-004 ROM bytes and SHA-256 | PASS |
+| Gearsystem 3.9.27 GEAR-004 runtime | PASS — workflow 47306988939 |
+| ares v148 build and 65,536-clock trace capture | PASS — trace structurally complete |
+| ares process exit using initial worker-thread stop hook | FAIL — instrumentation-induced shutdown path |
+| Corrected external-stop ares harness rerun | IN PROGRESS — workflow 47306987588 |
+| GEAR-004 implementation differential | OBSERVATION — `[0,15,3]` versus `[0,0,0]` |
+| Physical hardware verdict | UNKNOWN |
+| PSG production changes | NOT AUTHORIZED |
+| CHRONOS/V2 production changes | NOT AUTHORIZED |
