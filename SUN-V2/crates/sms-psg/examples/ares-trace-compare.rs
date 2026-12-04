@@ -10,8 +10,8 @@ use std::error::Error;
 use std::fs;
 
 use sun_sms_psg::{
-    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-    Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+    ToneCounterWritePolicy,
 };
 
 const TRACE_MAGIC: &[u8; 8] = b"SUNPSG1\0";
@@ -110,7 +110,12 @@ fn snapshot_from_ares(record: TraceRecord) -> Result<SmsPsgSnapshotV1, Box<dyn E
 
     Ok(SmsPsgSnapshotV1 {
         tone_periods: [record.tone0_pitch, 1, record.tone2_pitch],
-        attenuation: [record.tone0_volume, 15, record.tone2_volume, record.noise_volume],
+        attenuation: [
+            record.tone0_volume,
+            15,
+            record.tone2_volume,
+            record.noise_volume,
+        ],
         noise_control: record.noise_rate | (record.noise_enable << 2),
         latched_register,
         input_divider_phase: 0,
