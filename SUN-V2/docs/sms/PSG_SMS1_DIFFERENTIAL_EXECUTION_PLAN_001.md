@@ -558,3 +558,106 @@ A pipeline V1 não deve ser alterada para “combinar” com Ares. Se o V1 produ
 - Não modificar código de produção V1 ou V2 nesta comparação.
 - Não alterar `Tone2NoiseClockPolicy::BlockUnresolved`.
 - Não promover gates R2/R3 nem declarar gameplay SMS concluído.
+
+
+## 16. Captura diferencial por eventos — Ares v148 × SmsPsg V2 (2026-12-04)
+
+### 16.1 Proveniência e execução
+
+- Branch: `research/psg-pcm-001-capture`.
+- HEAD efetivamente testado pelos dois jobs: `d0c536b2a649fae58581f979f5722c6e52c6c164`.
+- Workflow [#47363669845](https://github.com/leonardo201800478/SUN/actions/runs/47363669845): **SUCCESS**. O job Ares e o job Windows x64 do comparador compilado terminaram com sucesso.
+- Ares v148: commit `0aafd85789215e84e1e43415c07d4c88461b7899`, core Master System (`ms`), perfil SMS1 NTSC-U.
+- Ares instrumentado: binário SHA-256 `ed25c3e7329755d6d6af4e754443805312dcea4e4c74dfee069f798471147b59`.
+- Patch descartável completo Ares: SHA-256 `e8ca60714c4a10aaa2d1cf145b0b644b19459fdd743f3ab2046cb21543052168`; header de eventos SHA-256 `2b005aefa0b4b7ca347f6225c2a035ebe2d91bf9c832487433ea821eaec3d348`.
+- Instrumenters: `instrument_ares_psg_trace.py` SHA-256 `3ed42d08ed980978dfd9dc7ba1f8d7af28af20f1541d9b26a65a865aa86a209d`; `instrument_ares_psg_pcm.py` SHA-256 `652a754401dc6eb27c5c99af7a60e43167479afb9bd23b368846a7bca025024f`; `instrument_ares_output_events.py` SHA-256 `8ef7f23a91986edef3e675fa3423bdf5a841c42698b94f571caa2fa3b1fb4031`.
+- ROM fixture: 32 KiB, SHA-256 `84a4bcde585d45406b42223b495fab3583144f7073f176a54975cee0979a11d2`. O arquivo `sun_psg_output_latch.sms` está presente no ZIP e seu hash foi recalculado.
+- Artefato [15854564168](https://github.com/leonardo201800478/SUN/actions/runs/47363669845/artifacts/15854564168): ZIP SHA-256 `1a877408308eb2c0dc64c5f2d035ca11ce782b70f2d7118e9ec2f0c78a402103`; 135.052 bytes. O digest calculado após download coincide com o digest publicado pelo Actions.
+- Trace `ares_output_latch_events.bin`: 17.932 registros, SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`.
+- PCM pós-resampler, stream `PSG` isolada (YM2413 excluído): 48.000 Hz, mono, IEEE-754 float64 LE, 1.536 frames. Primeiro sample não nulo: 110; RMS 0,08601686862161635; pico absoluto 0,20593747864190456. Container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; payload F64LE SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
+- Os hashes do ZIP, trace, ROM, patch e PCM foram recalculados no artefato baixado e coincidem com o manifesto/log. O processo Ares terminou com código `-15` após a parada externa do trace; isso é o encerramento controlado do processo após atingir o orçamento, não falha de build/captura.
+
+### 16.2 OBSERVATION — comportamento da implementação Ares v148
+
+- Foram analisadas 256 atribuições de latch.
+- Candidato pré-shift: 256/256 correspondências.
+- Candidato pós-shift: 152/256 correspondências; 104 divergências.
+- Retenção independente do latch: zero alterações inexplicadas em 17.931 fronteiras de eventos.
+- Primeira transição do latch para nível não zero: tick 513.
+- Reescrita do controle de ruído no tick 516: saída `1 -> 1`; LFSR reinicializado para `0x8000`. A saída não foi igualada ao bit 0 da nova seed.
+- Escrita de mute no tick 517: saída `1 -> 1`. Foram observadas 33 saídas de clock durante mute; houve atualização do latch no tick 545 para saída 0.
+- Unmute no tick 550: saída permaneceu 0.
+- Uma chamada de `power()` foi registrada no startup, com saída posterior igual a zero. Não houve chamada de power/reset com latch previamente não zero.
+- Conversão temporal da primeira transição: (513 \times 48000 / 223721.590909 \approx 110,065) amostras; o primeiro sample PCM não nulo observado foi o índice 110. É alinhamento compatível com a resolução desta captura, não evidência de fase física do chip.
+
+Essas observações descrevem exclusivamente a implementação instrumentada Ares v148.
+
+### 16.3 OBSERVATION — comparador compilado SmsPsg V2 × trace Ares
+
+Comando executado no Windows x64, Rust 1.99.1:
+
+```text
+cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+cargo clippy --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --examples -- -D warnings
+cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- artifacts/ares_output_latch_events.bin
+cargo test --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg
+```
+
+Saída integral do comparador:
+
+```text
+PASS,artifacts/ares_output_latch_events.bin,ticks=8192,initial_noise_pitch=0,internal_mismatches=0,sun_output_mismatches=3328,first_sun_output_mismatch=Some((481, 1, 0, 8193)),ares_pre_shift_matches=256,ares_post_shift_matches=152
+```
+
+- **OBSERVATION:** 8.192 clocks/ticks foram reproduzidos; contador, flip e LFSR tiveram zero divergências.
+- **OBSERVATION:** a saída lógica comparada divergiu em 3.328/8.192 ticks (40,625%). O primeiro mismatch é tick 481: SUN=1, Ares=0, LFSR pós-shift `0x2001`.
+- **Causalidade local observada:** no tick 481, o bit 0 pré-shift era 0 e o bit 0 pós-shift tornou-se 1; o latch Ares permaneceu 0. No tick 513, o LFSR passou de `0x2001` para `0x9000`, enquanto o latch Ares mudou para 1 usando o bit anterior ao shift.
+- O `PASS` do executável significa que o trace foi decodificado e reproduzido sem divergência nos campos internos comparados. Não significa equivalência da saída: o contador de 3.328 diferenças é um achado diferencial deliberado, não uma falha escondida pelo status.
+- O comparador reconstrói o snapshot inicial a partir do primeiro `power_after`, aplica as escritas registradas e avança 16 clocks de entrada por evento de clock PSG. Ele compara contador, flip e LFSR, e compara `channel_logic_levels()[3]` com o latch Ares; não existe latch independente no estado V2 atual que possa ser comparado como campo interno.
+- Testes do crate `sun-sms-psg`: 19/19 PASS. Formatação e Clippy dos exemplos: PASS.
+
+### 16.4 Diferenças, limites e classificação
+
+| Conclusão | Classificação | Limite |
+|---|---|---|
+| Ares v148 atualiza seu latch com o bit 0 pré-shift nas 256 atribuições capturadas | OBSERVATION | Implementação Ares fixada; não prova física |
+| Ares mantém o latch em escrita de controle de ruído e mute/unmute nos eventos capturados | OBSERVATION | Somente a sequência desta fixture |
+| Ares continua clockando e atualizando o latch durante mute | OBSERVATION | Implementação Ares e janela capturada |
+| SmsPsg V2 reproduz contador, flip e LFSR Ares em 8.192 ticks | OBSERVATION | Estado inicial reconstruído do trace; fixture e perfil específicos |
+| A saída lógica atual do V2 diverge do latch Ares em 3.328 ticks | OBSERVATION | Diferença de saída, não divergência do LFSR |
+| Um latch independente é necessário para equivalência de saída com Ares nesta sequência | HYPOTHESIS/INFERENCE | Compatibilidade Ares não determina o hardware |
+| A semântica física de amostragem, latch, mute e reset do SMS1 | UNKNOWN | Exige evidência independente de hardware/documentação primária |
+| `power()` com latch previamente não zero | UNKNOWN / NOT COVERED | A única chamada capturada foi startup com saída zero |
+| PSG V1 executado contra este mesmo trace/event schedule | NOT RUN | Baseline de código preservada, mas sem comparação diferencial executada |
+
+A divergência de inicialização entre V1 e Ares permanece uma diferença de implementação: V1 inicializa contador/fase conforme o baseline documentado; Ares `power()` começa com contador/flip zero e executa o caminho de primeiro clock observado no trace. Não há base para escolher uma das fases como verdade física.
+
+### 16.5 Experimento descartável seguinte — reset/power com latch não zero
+
+**Estado:** PLANEJADO; ainda não executado.
+
+Objetivo: separar três operações que não podem ser presumidas equivalentes: `SN76489::power()`, reset do sistema/dispositivo acionado externamente e escrita do registrador de controle de ruído.
+
+1. Fazer auditoria do call graph no commit Ares fixado para localizar quem chama `SN76489::power()`, qual caminho representa cold power e qual caminho é usado por reset do sistema. Registrar nome da API, chamador e sequência real; não inventar uma API de reset.
+2. Preparar três execuções independentes, cada uma partindo da mesma fixture e do mesmo estado determinístico:
+   - **Cold power:** controle negativo, latch ainda zero; capturar `power_before/after`.
+   - **Power/reset com latch ativo:** produzir latch=1 (após o evento observado no tick 513), congelar a sequência no limite determinístico e acionar a operação exata identificada no passo 1. Capturar estado antes/depois.
+   - **Noise-control write com latch ativo:** controle separado, reproduzindo a escrita já observada no tick 516, sem chamar power/reset.
+3. Se o caminho externo de reset do sistema não chamar `SN76489::power()`, instrumentar e testar esse caminho separadamente. Não o substituir por chamada direta ao método do dispositivo.
+4. Em cada cenário, registrar separadamente LFSR, latch de saída, contador, flip, divisor/fase, rate, enable, mute e o primeiro evento de clock após a operação. Registrar entrada/saída da operação e identidade do chamador.
+5. Manter traces versionados, sequência de eventos monotônica e timestamps em ticks PSG. Se o esquema atual não comportar os eventos sem ambiguidade, criar nova versão; não reinterpretar silenciosamente IDs existentes.
+6. Capturar PCM PSG-only antes/depois quando a janela de amostras cobrir o evento; PCM é corroborativo e não substitui o trace digital.
+7. Critérios discriminantes: latch preservado, latch zerado, latch atualizado no primeiro clock ou estado inconclusivo. Cada conclusão precisa ser derivada de eventos observados; se a API não puder ser acionada deterministicamente, marcar BLOCKED.
+8. Depois desse experimento, executar a comparação digital V1 × mesmo schedule × Ares, sem alterar o baseline V1. Manter SmsPsg V2 apenas como comparador de pesquisa.
+
+Nenhuma correção de produção é autorizada por esse plano. Não alterar PSG V1/V2, mixer, CPAL, YM2413, VDP, CHRONOS ou `Tone2NoiseClockPolicy::BlockUnresolved`. Não promover gates.
+
+### 16.6 CI e estado de validação
+
+- Workflow #47363669845 no SHA `d0c536b2a649fae58581f979f5722c6e52c6c164`: **PASS** nos jobs Ares e comparador compilado.
+- `cargo fmt` no workspace SUN-V2: **PASS**.
+- Clippy Release dos exemplos do crate `sun-sms-psg`, com `-D warnings`: **PASS**.
+- Testes Release do crate `sun-sms-psg`: **PASS**, 19/19.
+- SUN V2 CI #47363680522 no mesmo SHA: **PASS** nas validações aplicáveis; CHRONOS R2/R3 **SKIPPED**, não PASS.
+- PSG microbenchmarks #47363680494 no mesmo SHA: **PASS**. O resultado não é evidência de fidelidade ou frame pacing.
+- Nenhum código de produção foi alterado; nenhum gate foi promovido; PR #1551 permanece aberto e sem merge.
