@@ -147,6 +147,14 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
     let mut output_mismatches = 0usize;
     let mut first_internal = None;
     let mut first_output = None;
+    // Candidate Ares-compatible output latch: reset low on power_after,
+    // then sample the pre-shift LFSR bit on each noise shift. Writes and
+    // mute state do not directly alter this latch.
+    let mut latch_model_output = 0u8;
+    let mut latch_model_initialized = false;
+    let mut latch_model_mismatches = 0usize;
+    let mut first_latch_model_mismatch = None;
+    let mut power_reset_output_mismatches = 0usize;
 
     for event in events.iter().copied() {
         match event.kind {
@@ -155,12 +163,38 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
             }
             11 => {
                 psg.restore(snapshot_from_event(event)?)?;
+                latch_model_output = 0;
+                latch_model_initialized = true;
+                if event.output != 0 {
+                    power_reset_output_mismatches += 1;
+                }
+            }
+            5 => {
+                if !latch_model_initialized {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "pre-shift event occurred before power_after initialization",
+                    )
+                    .into());
+                }
+                latch_model_output = (event.lfsr & 1) as u8;
             }
             1 => {
                 psg.advance_input_clocks(16)?;
             }
             7 => {
                 ticks += 1;
+                if latch_model_initialized && latch_model_output != event.output {
+                    latch_model_mismatches += 1;
+                    if first_latch_model_mismatch.is_none() {
+                        first_latch_model_mismatch = Some((
+                            event.tick,
+                            latch_model_output,
+                            event.output,
+                            event.lfsr,
+                        ));
+                    }
+                }
                 let state = psg.snapshot();
                 let internal_match = state.noise_counter == event.counter
                     && u8::from(state.noise_counter_output) == event.flip
@@ -245,9 +279,15 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
         )
         .into());
     }
+    if power_reset_output_mismatches != 0 || latch_model_mismatches != 0 {
+        return Err(format!(
+            "Ares pre-shift latch candidate mismatch: power_reset_output_mismatches={power_reset_output_mismatches}, clock_exit_mismatches={latch_model_mismatches}, first={first_latch_model_mismatch:?}"
+        )
+        .into());
+    }
 
     println!(
-        "PASS,{path},ticks={ticks},initial_noise_pitch={initial_noise_pitch},internal_mismatches={internal_mismatches},sun_output_mismatches={output_mismatches},first_sun_output_mismatch={first_output:?},ares_pre_shift_matches={pre_matches},ares_post_shift_matches={post_matches}"
+        "PASS,{path},ticks={ticks},initial_noise_pitch={initial_noise_pitch},internal_mismatches={internal_mismatches},sun_output_mismatches={output_mismatches},first_sun_output_mismatch={first_output:?},ares_pre_shift_matches={pre_matches},ares_post_shift_matches={post_matches},ares_pre_shift_latch_model_mismatches={latch_model_mismatches},power_reset_output_mismatches={power_reset_output_mismatches}"
     );
     Ok(())
 }
