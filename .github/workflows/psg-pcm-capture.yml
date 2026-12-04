@@ -119,6 +119,38 @@ jobs:
   ares-pcm:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_ares }}
     name: ares v148 primary PSG-stream post-resampler PCM via ALSA null
+  sun-ares-differential:
+    needs: ares-pcm
+    if: ${{ needs.ares-pcm.result == 'success' }}
+    name: Compiled SUN SMS PSG versus pinned ares digital traces
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout SUN V2
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Download Ares PSG trace and PCM evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: sun-ares-psg-pcm-001-${{ github.sha }}
+          path: artifacts
+
+      - name: Replay Ares traces through compiled SUN SMS PSG
+        shell: pwsh
+        run: |
+          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-trace-compare -- artifacts/ares_gear005_white_trace.bin 3520
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-trace-compare -- artifacts/ares_gear006_mute_unmute_trace.bin 994
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
