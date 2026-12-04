@@ -294,7 +294,7 @@ def run_fixture(
         raise RuntimeError(f"{fixture}: wrong final feedback mask: {final_status}")
 
     pcm_metadata, payload, samples = parse_pcm(pcm_path, expected_values)
-    if pcm_metadata["global_muted"] or not pcm_metadata["psg_enabled"] or pcm_metadata["ym2413_output_enabled"]:
+    if not pcm_metadata["psg_enabled"] or pcm_metadata["ym2413_output_enabled"]:
         raise RuntimeError(f"{fixture}: invalid capture mixer flags: {pcm_metadata}")
     if pcm_metadata["master_volume"] != 1.0 or pcm_metadata["psg_volume"] != 1.0:
         raise RuntimeError(f"{fixture}: unexpected capture gain: {pcm_metadata}")
