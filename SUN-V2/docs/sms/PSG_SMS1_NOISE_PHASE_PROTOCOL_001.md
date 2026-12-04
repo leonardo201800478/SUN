@@ -84,12 +84,13 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 
 - Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; cross-emulator differential pending**.
 - Independent noise counter versus direct Tone-2 output phase: **NOT DISCRIMINATED**.
-- Tone-2 period write effect on active noise countdown: **UNKNOWN / NOT DISCRIMINATED**. Gearsystem GEAR-002 confirms that rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz), but does not expose or establish the carried divider remainder.
+- Tone-2 period write effect on active noise countdown: **PARTIAL OBSERVATION — Gearsystem only**. GEAR-002 confirms rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz). GEAR-003 instrumented one controlled sequence and observed `noise_delay=2001` retained across the period change (2048 → 4096 internal ticks). Full offset sweep, ares runtime and hardware behavior remain UNKNOWN.
 - Noise-control write effect on divider phase: **UNKNOWN / NOT RUN**.
 - Period 0/1 behavior under Tone-2 noise mode: **UNKNOWN / NOT RUN**.
 - Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
 - Gearsystem 3.9.27 GEAR-001: **PASS, implementation-specific** — periodic N/512 LFSR changed from `0x4000` to `0x8000` during the audible interval and remained `0x8000` through the measured attenuation-15 interval; sampled before the unmute write. White-noise mode and ares runtime remain NOT RUN.
-- Gearsystem 3.9.27 GEAR-002: **PASS, implementation-specific** — rate-3 frequency followed Tone-2 period 64 → 128 with ratio 0.5. Divider remainder/phase remains UNKNOWN.
+- Gearsystem 3.9.27 GEAR-002: **PASS, implementation-specific** — rate-3 frequency followed Tone-2 period 64 → 128 with ratio 0.5.
+- Gearsystem 3.9.27 GEAR-003: **PASS for one controlled offset, implementation-specific** — source-instrumented control and period-doubled rewrite both retained `noise_delay=2001` and LFSR `0x4000`; effective period changed 2048 → 4096 ticks. Full offset sweep, ares comparison and physical hardware remain UNKNOWN.
 - V2 default remains `Tone2NoiseClockPolicy::BlockUnresolved`; `IndependentCounterObservation` remains a non-default comparison model.
 - No production behavior is changed by this protocol.
 
