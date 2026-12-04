@@ -187,12 +187,8 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
                 if latch_model_initialized && latch_model_output != event.output {
                     latch_model_mismatches += 1;
                     if first_latch_model_mismatch.is_none() {
-                        first_latch_model_mismatch = Some((
-                            event.tick,
-                            latch_model_output,
-                            event.output,
-                            event.lfsr,
-                        ));
+                        first_latch_model_mismatch =
+                            Some((event.tick, latch_model_output, event.output, event.lfsr));
                     }
                 }
                 let state = psg.snapshot();
