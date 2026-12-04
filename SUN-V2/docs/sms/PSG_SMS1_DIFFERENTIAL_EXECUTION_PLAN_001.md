@@ -312,3 +312,14 @@ Both runs completed all steps: pinned source checkout, disposable instrumentatio
 | PCM comparison | NOT RUN |
 | Physical hardware verdict | UNKNOWN |
 | Production PSG/CHRONOS modifications | NOT AUTHORIZED |
+
+
+## 11. ares GEAR-005 harness preparado — execução pendente
+
+Foi adicionado `SUN-V2/tools/psg-reference/run_ares_gear005_probe.py` para capturar os estados internos do ares v148 em duas ROMs de 32 KiB que reproduzem os fixtures Gearsystem GEAR-005:
+- Periodic N/512, controle `0xE0`, ROM SHA-256 `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`.
+- White-noise N/512, controle `0xE4`, ROM SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
+
+O runner exige duas escritas por ROM, captura 65.536 clocks PSG por modo e preserva as primeiras 21 transições do LFSR, seus ticks internos e flags de modo/rate/atenuação. Os intervalos são reportados em invocações do clock PSG de ares; não são rotulados como T-states Z80 sem uma conversão temporal validada. As representações internas do LFSR não são comparadas diretamente com as do Gearsystem.
+
+**Status: NOT RUN.** O runner e um segundo job foram adicionados ao workflow existente `.github/workflows/psg-ares-v148-runtime.yml`, que já existe na branch base. Ainda não há workflow run, log ou artefato associado ao novo job. Portanto, nenhuma evidência ares GEAR-005 é aprovada. O próximo passo é executar o workflow e auditar o trace antes de classificar o resultado.
