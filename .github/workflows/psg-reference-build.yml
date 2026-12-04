@@ -52,16 +52,16 @@ jobs:
           set -o pipefail
           bash SUN-V2/tools/psg-reference/build_reference_emulators.sh \
             "$RUNNER_TEMP/sun-sms1-psg-ares-reference" \
-            "$RUNNER_TEMP/sun-sms1-psg-reference-artifacts" \
-            2>&1 | tee "$RUNNER_TEMP/sun-sms1-psg-reference-build.log"
+            "$RUNNER_TEMP/sun-sms1-psg-ares-reference-artifacts" \
+            2>&1 | tee "$RUNNER_TEMP/sun-sms1-psg-ares-reference-build.log"
 
       - name: Upload pinned reference binaries and metadata
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sun-sms1-psg-reference-build-${{ github.sha }}
+          name: sun-sms1-psg-ares-reference-build-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/sun-sms1-psg-reference-artifacts/
-            ${{ runner.temp }}/sun-sms1-psg-reference-build.log
+            ${{ runner.temp }}/sun-sms1-psg-ares-reference-artifacts/
+            ${{ runner.temp }}/sun-sms1-psg-ares-reference-build.log
           if-no-files-found: warn
           retention-days: 14
