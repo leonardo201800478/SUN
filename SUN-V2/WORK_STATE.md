@@ -1062,3 +1062,17 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R1-AUD-004 foi resolvido documentalmente: §18 referencia o orçamento de 8,00 ms/frame como critério da máquina SMS integrada; R3 sintético e PSG device-local não contam como validação. Medição integrada permanece BLOCKED / NOT RUN.
 - Issue #1270 reaberta para revisão R1; R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
 - Não iniciar R2/R3 nem código de produção antes dos gates vigentes.
+
+
+---
+
+## R1 v0.3.19 — auditoria de snapshot, replay e admissão (2026-12-04)
+
+- Documento de auditoria: `docs/temporal-core/R1_GAP_AUDIT_002.md`.
+- Rascunho R1 v0.3.19 atualizado em `R1_TEMPORAL_CONTRACTS.md`, ainda EM ELABORAÇÃO — NÃO APROVADO.
+- Portada para o draft a emenda de publicação de deadline da issue #1409/PR #1408: conjunto `deadline_publish` separado de `deadline_cancel`, exceção D=P_owner estrita e sem reabrir W. Código/testes R2 da PR #1408 não foram transplantados.
+- Snapshot/replay agora exige identidade/log/cursor compostos, payloads tipados/versionados por componente, WAIT/TW completo e consistência de INT acknowledge.
+- Restore retry/fork agora tem proposta de `restore_operation_id` e `causal_line_id`, com tokens escopados à linha.
+- **Decisão pendente do responsável:** issue #1451 — `accept_batch()` deve ser lote atômico ou prefixo durável? Recomendação técnica registrada: lote atômico. Nenhuma implementação alterada.
+- R2 continua NÃO APROVADO; issues #1435/#1439/#1451/#1456/#1460/#1463 ficam como backlog de revalidação do modelo independente após R1.
+- Nenhum código de produção foi alterado.
