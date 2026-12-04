@@ -314,3 +314,12 @@ Acceptance is a reproducible Ares PCM artifact with source/patch identity, ROM S
 | Corrected Ares PCM capture | PASS — workflow #47334445958, artifact 15840794599; 1,536 mono frames per fixture; onset alignment 0 samples |
 | Physical SMS1 behavior | UNKNOWN |
 | Production changes | NONE |
+
+
+## 10. SMS sampled-noise sequence evidence
+
+- [SMS Power 2002 forum reconstruction](https://www.smspower.org/forums/1764-SN76489NoiseThread): Maxim reports a sampled SMS noise model with seed 0x4000, taps 0/3 and period 57,337. Heliophobe's follow-up code emits current bit 0 before shifting and reports a match against the supplied sample bit data.
+- [SUPER PSG User Manual 1.0 (2013–2014)](https://alyjameslab.com/wa_files/SPSG_SN76489_USER_MANUAL.pdf): secondary documentation reports the Sega integrated 16-bit configuration, taps B0/B3, period 57,337 and reset seed 0x8000.
+- Mathematical recurrence: 0x8000 → 0x4000 after one shift; both seeds traverse the 57,337-state white recurrence. This makes the forum's 0x4000 starting state consistent with, but does not prove, a capture that began after the first shift.
+- The 2004 forum estimate of 53,537 is tentative and conflicts with the exact recurrence and 2013 manual; retain it as unresolved historical data.
+- The published algorithm samples bit 0 pre-shift. This is independent historical support for the Ares pre-shift sequence model, not proof of a physical latch component or write/reset behaviour.
