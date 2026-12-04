@@ -1,9 +1,9 @@
 # PSG-PCM-DIFF-001 — prontidão para comparação PCM SUN × ares
 
-**Data:** 2026-12-04  
-**Status:** BLOCKED — o núcleo SUN SMS PSG atual não produz PCM.  
-**Escopo:** determinar o próximo experimento válido após a captura PSG-only do ares v148.  
-**Produção:** nenhuma alteração.  
+**Data:** 2026-12-04
+**Status:** BLOCKED — o núcleo SUN SMS PSG atual não produz PCM.
+**Escopo:** determinar o próximo experimento válido após a captura PSG-only do ares v148.
+**Produção:** nenhuma alteração.
 **Hardware SMS1:** UNKNOWN.
 
 ## 1. Resultado executivo
@@ -120,4 +120,3 @@ O relatório deve terminar com estados independentes:
 ## 8. Próxima ação autorizada
 
 **Continuar a integração vertical SMS e o contrato de áudio em sua etapa própria; não criar renderer temporário dentro de `sun-sms-psg`.** Quando o caminho de áudio estiver integrado, abrir uma campanha PCM separada, preservando os artefatos Ares já validados e reusando os fixtures GEAR-005/006.
-
