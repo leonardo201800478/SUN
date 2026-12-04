@@ -1120,3 +1120,18 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **UNKNOWN crítico:** nenhum `power()` ou reset com latch previamente não zero foi capturado. Não confundir cold power, reset do dispositivo/sistema e escrita de noise control.
 - **Próxima tarefa única:** executar auditoria do call graph Ares v148 para separar cold power, reset do sistema/dispositivo e `SN76489::power()`; em seguida criar fixtures descartáveis independentes com latch=1 antes de cada operação e registrar LFSR, latch, contador, flip, divisor e primeiro clock pós-operação. Depois executar V1 no mesmo schedule.
 - **Limites:** NO CODE CHANGE em PSG de produção; `Tone2NoiseClockPolicy::BlockUnresolved` inalterado; mixer/CPAL/YM2413/VDP/CHRONOS intocados; PR aberta; nenhum merge.
+
+
+### PSG-ARES-RESET-LATCH-001 — auditoria do call graph
+
+- Auditoria feita no Ares v148 fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`; nenhum arquivo do repositório Ares foi alterado.
+- **FACT — host reset:** hotkey `Reset System` e menu `System → Reset` chamam `emulator->root->power(true)`. O carregamento inicial chama `root->power()`.
+- **FACT — encaminhamento:** `Node::System::power(bool)` encaminha ao callback Master System registrado por `std::bind_front(&System::power, this)`. `MasterSystem::System::power(bool reset)` chama `psg.power()` independentemente do argumento `reset`.
+- **FACT — dispositivo:** `PSG::power()` chama `SN76489::power()`; o último zera `noise = {}` e `latch = {}`, logo zera também `noise.output` na implementação Ares.
+- **FACT — escrita de ruído:** noise-control write reconfigura rate/enable e seed LFSR `0x8000`, mas não atribui `noise.output`. Não é equivalente a power/reset.
+- **FACT — controle físico NTSC-U no core Ares:** o input Reset é apenas encaminhado por `platform->input(reset)`; não chama `System::power(true)`. O Pause gera NMI.
+- **FACT — save state:** `unserialize()` pode chamar `power()` antes de restaurar o estado serializado; não confundir o estado transitório com reset final.
+- Proveniência de arquivos e análise completa: `docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`, seção 17; commit documental `1dfe1cc6bda539491fe6a8535bd4aac5b7196245`.
+- **Status:** call graph audit **PASS** (source-level). Reset com latch não-zero e primeiro clock pós-reset ainda **NOT RUN**. Próximo passo: RESET-LATCH-002, acionando a API pública `Node::System::power(true)` por adaptador de teste host; não chamar `SN76489::power()` diretamente como substituto.
+- O trace `SUNPSGE1` não registra System::power(reset), chamador, mute externo nem limites de PSG::power. Próxima versão proposta: `SUNPSGE2`, com eventos explícitos e sem reinterpretar o schema antigo.
+- Nenhum código de produção SUN alterado; V1 preservado; V2 continua comparador de pesquisa; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3; PR #1551 permanece OPEN e sem merge.
