@@ -8,8 +8,8 @@
 use std::{collections::BTreeMap, env, error::Error, fs, io};
 
 use sun_sms_psg::{
-    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1,
-    Tone2NoiseClockPolicy, ToneCounterWritePolicy,
+    NoiseClockModel, NoiseDividerWritePolicy, SmsPsg, SmsPsgSnapshotV1, Tone2NoiseClockPolicy,
+    ToneCounterWritePolicy,
 };
 
 const MAGIC: &[u8; 8] = b"SUNPSGE1";
@@ -133,7 +133,10 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
         .copied()
         .find(|event| event.kind == 11)
         .ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidData, "event trace has no power_after state")
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "event trace has no power_after state",
+            )
         })?;
     let initial_noise_pitch = initial.pitch;
     let mut psg = SmsPsg::new(snapshot_from_event(initial)?)?;
@@ -229,9 +232,11 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
     }
 
     if ticks == 0 {
-        return Err(
-            io::Error::new(io::ErrorKind::InvalidData, "no PSG clock exits were captured").into(),
-        );
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "no PSG clock exits were captured",
+        )
+        .into());
     }
     if internal_mismatches != 0 {
         return Err(format!(
