@@ -6,6 +6,7 @@ on:
       - ".github/workflows/psg-gearsystem-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
       - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
   workflow_dispatch:
 
 permissions:
