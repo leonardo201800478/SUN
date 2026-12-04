@@ -1082,7 +1082,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ## Auditoria de rotina — continuidade após R1 v0.3.19 (2026-12-04)
 
-**Main HEAD:** `b50350b731859af4aa5ebd25cc493c88d5e34447` (merge PR #1562).  
+**Main HEAD:** `b50350b731859af4aa5ebd25cc493c88d5e34447` (merge PR #1562).
 **CI pós-merge:** NOT OBSERVED para esse SHA; CI de PR #1562 `47422812082` foi SUCCESS no HEAD exato `84cff84f5d0ac8bd2432d1aa6d23d5b1fcd1c90a4`. Jobs aplicáveis: change impact, V1 isolation, PowerShell, docs hygiene, Rust fmt/Clippy/tests/Release e quality/unit regression PASS. R2/R3/ROM-generator/workflow-validation SKIPPED; não contam como PASS.
 
 ### Publicações recentes
