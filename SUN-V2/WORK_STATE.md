@@ -1076,3 +1076,55 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Decisão pendente do responsável:** issue #1451 — `accept_batch()` deve ser lote atômico ou prefixo durável? Recomendação técnica registrada: lote atômico. Nenhuma implementação alterada.
 - R2 continua NÃO APROVADO; issues #1435/#1439/#1451/#1456/#1460/#1463 ficam como backlog de revalidação do modelo independente após R1.
 - Nenhum código de produção foi alterado.
+
+
+---
+
+## Auditoria de rotina — continuidade após R1 v0.3.19 (2026-12-04)
+
+**Main HEAD:** `b50350b731859af4aa5ebd25cc493c88d5e34447` (merge PR #1562).  
+**CI pós-merge:** NOT OBSERVED para esse SHA; CI de PR #1562 `47422812082` foi SUCCESS no HEAD exato `84cff84f5d0ac8bd2432d1aa6d23d5b1fcd1c90a4`. Jobs aplicáveis: change impact, V1 isolation, PowerShell, docs hygiene, Rust fmt/Clippy/tests/Release e quality/unit regression PASS. R2/R3/ROM-generator/workflow-validation SKIPPED; não contam como PASS.
+
+### Publicações recentes
+
+- #1552 MERGED: orçamento SMS base sem FM, teto de 8,00 ms/frame. Requisito registrado, não medição alcançada.
+- #1555 MERGED: reset de governança R0–R5; main SHA `13e868ac1ad94c50ae038c0451fe769ae3f1da1e`.
+- #1559 MERGED: README/PROJECT_INSTRUCTIONS/ROADMAP e auditoria inicial R1 reconciliados.
+- #1560 MERGED: contrato documental do mixer SMS1 PSG/FM; sem implementação de mixer/DSP/CPAL/YM2413.
+- #1562 MERGED: rascunho R1 v0.3.19 com emenda de deadline publication, snapshot/replay, WAIT/TW, IRQ acknowledge e restore lineage. R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
+- #1541 MERGED: correção do gerador de ROM diagnóstica; PR antiga #1540 encerrada como supersedida.
+
+### PRs e issues relevantes
+
+- **#1551 OPEN — QUARANTINE / NOT MERGEABLE:** branch 142 commits ahead e 5 behind/diverged em relação à main. CI/microbenchmark históricos PASS no HEAD antigo, mas capturas PCM/output-latch são de SHA anterior; PCM SUN × Ares continua BLOCKED sem renderer/mixer/resampler. Exigir reconciliação de branch, rerun de capturas no HEAD atual, revisão independente e preservação de hashes antes de qualquer merge. Não tratar Ares como prova física.
+- **#1554 OPEN — STALE:** atualização operacional anterior de WORK_STATE baseada em main antiga; será substituída por este closeout de rotina. Não mesclar branch antiga.
+- **#1524/#1553 CLOSED:** contrato de mixer republicado e integrado por #1560.
+- **#1540 CLOSED:** supersedida pela #1541 merged.
+- **#1546 CLOSED:** proposta antiga de build MAME obsoleta; estratégia atual mantém MAME source-only e Ares build.
+- **#1557/#1558/#1561 CLOSED:** branches documentais supersedidas pelas PRs finais #1559/#1562.
+- **#1270 OPEN:** issue de trabalho R1 reaberta.
+- **#1409 OPEN:** emenda de deadline publication portada para R1 v0.3.19; ainda exige revisão/aprovação R1.
+- **#1451 OPEN:** decisão do responsável pendente sobre semântica de `accept_batch()`.
+- **#1435/#1439/#1456/#1460/#1463 OPEN:** lacunas de modelo R2 snapshot/replay/WAIT/IRQ a revalidar após R1.
+
+### Estado dos subsistemas — sem promoção de escopo
+
+| Subsistema | Estado delimitado |
+|---|---|
+| CHRONOS | Núcleo temporal e fundação do coordenador existentes; integração completa de participantes, agenda/dispatcher operacional e snapshot composto da máquina ainda incompletos. |
+| Z80 | Fatias mínimas M1/NOP e Z80-IO-001; não é CPU completa, faltam instruções/prefixos amplos e integração completa de IRQ/NMI. |
+| Bus/memória | SMS-MEM-001 e Sega Mapper validados no escopo publicado; decoder completo, SRAM/BIOS/I/O e snapshot composto pendentes. |
+| VDP | SMS1 device-state core PASS delimitado; renderer, integração temporal e decoder Z80 I/O não concluídos. |
+| PSG | Núcleo digital SMS1 PASS com limitações; ainda não integrado à máquina/CHRONOS/I/O/PCM. `Tone2NoiseClockPolicy::BlockUnresolved` preservado. |
+| Áudio/YM2413 | Contrato de mixer documental publicado; sem mixer V2, PCM/DSP/resampler, CPAL ou YM2413 integrado. |
+| Máquina SMS | F2-SMS-001 BLOCKED; não existe frame completo determinístico integrado. |
+| Performance | PSG microbenchmark device-local existe; benchmark integrado `step_frame()` e frame pacing NOT RUN/BLOCKED. Teto de 8,00 ms não foi demonstrado. |
+
+### Próximas ações
+
+1. **Decisão do responsável:** `accept_batch()` deve ser lote atômico (recomendação) ou prefixo durável? R1-EXIT-02 permanece não satisfeito até decisão explícita.
+2. Continuar revisão adversarial R1 v0.3.19, incluindo semântica exata de `input_cursor`, escopo de `restore_operation_id`/`causal_line_id`, participantes de deadlines e rastreabilidade C01–C16.
+3. Após aprovação atual de R1, reconstruir/revalidar o modelo independente R2 contra o contrato atual; não portar automaticamente testes/código de branches antigas.
+4. Somente após R5 vigente, retomar fatia vertical SMS. Não iniciar SG-1000, YM2413 ou novas otimizações de produção antes da máquina SMS integrada.
+
+**Limites:** CI PASS não equivale a compatibilidade de jogos; microbenchmark PSG local não equivale a frame benchmark; SKIPPED não é PASS; capturas de emuladores de referência não são prova de hardware; nenhum código de produção CHRONOS/V2 foi alterado nesta sequência documental.
