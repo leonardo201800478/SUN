@@ -887,3 +887,15 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - Ares v148 e MAME fixados divergem na representação da saída; o comparador candidato de latch pré-shift está em validação research-only.
 - **UNKNOWN físico mantido:** fase exata de amostragem do output SMS1, latch independente versus saída combinacional, retenção após noise-control write e estado após reset de host.
 - Nenhuma promoção de política ou alteração de produção baseada nessas fontes isoladamente.
+
+
+### PSG — histórico de sequência SMS e comparador de output-state (2026-12-04)
+
+- Novo documento: `docs/sms/PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md`. SMS Power forum (22–25/03/2002) relata modelo derivado de ruído SMS amostrado: seed de sequência 0x4000, taps 0/3, período 57.337; o código posterior lê bit 0 antes do shift e afirma correspondência com os dados amostrados.
+- SUPER PSG User Manual 1.0 (2013–2014), fonte secundária VST, registra Sega integrated 16-bit, taps B0/B3, período 57.337 e seed/reset 0x8000. A recorrência dá 0x8000→0x4000 em um shift; é uma explicação plausível para o seed de sequência 0x4000 do fórum, sem sincronização de reset publicada.
+- SMS Power forum (2004) contém estimativa tentativamente descrita de 53.537 estados. A enumeração da recorrência exata do modelo 2002 e o manual 2013 dão 57.337; preservar 53.537 como estimativa histórica conflitante, não adotada.
+- Output-latch comparator Rust research-only validado: workflow #47402061795 **SUCCESS**. OUTPUT-LATCH trace: 8.192 clock exits, 256/256 assignments pré-shift, 152/256 pós-shift, 0 mismatch no modelo de saída pré-shift (reset low, amostra bit0 pré-shift, retenção entre shifts). SUN output ainda diverge em 3.328 ticks, primeiro tick481. RESET-LATCH trace: 8.192 exits, 257/257 pré-shift, 172/257 pós-shift, 0 mismatch no modelo; SUN output diverge em 2.720 ticks, primeiro tick481.
+- PCM workflow #47402061766 **SUCCESS**: GEAR-005/006 first nonzero sample=110, 48 kHz PSG-only, erro=0; comparador SUN Release 8.191 ticks por fixture, zero mismatch counter/flip/LFSR, output mismatch 3.520/994. Gearsystem opcional **SKIPPED**.
+- SUN V2 CI #47402070882 **SUCCESS**: Windows Rust fmt/Clippy/tests/Release, PowerShell, V1 isolation, ROM generator, docs hygiene, workflow validation e quality/unit regression **PASS**. CHRONOS R2/R3 **SKIPPED**.
+- PSG microbenchmark #47402070946 **SUCCESS**: artifact 15877346221. Três processos ×40 amostras. Fixed periodic div16 (medianas das métricas por processo p50/p95/p99): bulk 50,3/72,5/80,5 µs; chunk256 56,9/111,3/131,7 µs; chunk16 159,8/293,7/319,0 µs. Fixed white div16: bulk 50,2/73,1/100,9 µs; chunk256 56,4/69,7/73,8 µs; chunk16 160,2/261,7/337,0 µs. Device-local only, não custo de frame.
+- Conclusão: evidência histórica fortalece a sequência pre-shift, e o modelo de output-state reproduz Ares em ambos os traces. Arquitetura física do latch e comportamento físico em write/reset continuam UNKNOWN. Nenhuma mudança de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` default; sem promoção R2/R3.
