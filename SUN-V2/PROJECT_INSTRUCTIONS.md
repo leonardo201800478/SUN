@@ -203,6 +203,8 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 **Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
+> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o reset de governança no início deste arquivo: R0 aprovado; R1 em elaboração; R2–R5 não aprovados; sem nova produção antes de R5 vigente.
+
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 
 O responsável aceitou formalmente, respondendo “prossiga”, as disposições R4-010/C, R4-011 e R4-012 **com limites** descritos no parecer Gemini de 30/11/2026 e em `SUN-V2/docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`.
