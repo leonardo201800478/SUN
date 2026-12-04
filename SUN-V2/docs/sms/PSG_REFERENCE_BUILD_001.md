@@ -69,7 +69,7 @@ The workflow does not execute diagnostic ROMs, reset APIs, PSG trace instrumenta
 | MAME source commit pinned | PASS (manifest only) |
 | ares build script shell syntax | PASS after this correction's CI |
 | Workflow YAML/action lint | PASS after this correction's CI |
-| ares source build | NOT RUN in this closeout; workflow dispatch/push will provide evidence |
+| ares source build | PASS — workflow 47314790123; artifact 15831545207 |
 | MAME build | **NOT RUN — SOURCE-ONLY** |
 | ares executable smoke (`--help`) | PASS — workflow 47314790123 |
 | Disposable instrumentation | NOT RUN by this build workflow |
