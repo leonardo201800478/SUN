@@ -55,6 +55,37 @@
 - **Recomendação técnica:** lote atômico. `accept_batch()` representa uma operação lógica; rejeição parcial oculta cria estado de retry mais difícil de auditar. Pré-validar identidades intra-lote e participantes/conversões antes de publicar qualquer estado.
 - **Estado:** DECISÃO DO RESPONSÁVEL PENDENTE. Nenhuma alteração de implementação autorizada. R1-EXIT-02 não pode ser satisfeito enquanto a semântica permanecer indefinida.
 
+
+### R1-AUD-012 — semântica de `input_cursor` não definida e não ligada ao replay no R2
+
+- **Origem:** issue #1439; inspeção direta de `verification/r2_reference/snapshot_reference.py`, `replay_reference.py` e testes correspondentes.
+- **FACT — R1 v0.3.19 §16.10.11:** exige que `input_cursor`, identidade do replay, digest e estado apontem para a mesma sequência e corte causal, mas não define se o cursor é quantidade de entradas aplicadas, índice zero-based da próxima entrada, sequência one-based da próxima entrada ou posição de leitura do log.
+- **FACT — R2 snapshot:** `MachineState.input_cursor` é validado somente como inteiro não negativo. `test_replay_cursor_and_domain_residual_are_preserved` round-tripa o valor arbitrário 123 sem um log de replay associado nem verificação de correspondência.
+- **FACT — R2 replay:** `ReplayState` mantém `accepted` com sequência one-based contígua e `applied_ids` como prefixo do log aceito; `advance_to` atualiza `applied_ids`, mas não mantém nem atualiza `input_cursor`.
+- **OBSERVATION:** o teste de snapshot valida a persistência isolada do inteiro; os testes de replay validam separadamente aceitação/aplicação. Nenhum teste vincula cursor, accepted log, applied ledger, snapshot e restore.
+- **Lacuna normativa:** o contrato precisa definir a unidade, base e significado do cursor, inclusive como ele se relaciona com entradas aceitas mas ainda não aplicadas e com entradas já aplicadas.
+- **Recomendação para decisão:** definir `input_cursor` como a quantidade de entradas do log aceito cujos efeitos já foram aplicados no corte; portanto, `0 <= cursor <= accepted_count`, as entradas aplicadas são exatamente o prefixo de tamanho `cursor`, e a próxima entrada elegível no log one-based tem sequência `cursor + 1`. Isso é recomendação, não regra aprovada.
+- **Estado:** BLOQUEADOR DE R2-T11/T12; R1 §16.10.11 requer complemento normativo. Não alterar o modelo R2 antes de R1 aprovado.
+
+### R1-AUD-013 — identidade de replay e linhagem de restore ausentes no artefato R2
+
+- **Origem:** issue #1435 e issue #1439; inspeção direta de `SnapshotArtifact`, `capture()` e `restore()` no oracle R2.
+- **FACT — R1 v0.3.19 §§16.10.11 e 16.11.9–10:** exige identidade de replay, `causal_line_id`, `restore_operation_id`, retry idempotente para mesma operação/snapshot/linha pai e fork distinto para nova operação.
+- **FACT — R2 snapshot:** `SnapshotArtifact` contém somente perfil, versão do modelo e `MachineState`; não contém identidade/digest do replay, ROM/hash, estado inicial, `causal_line_id` nem `restore_operation_id`. A função `restore()` valida compatibilidade de perfil/versão e restaura o estado, mas não recebe identidade de operação nem linha causal pai.
+- **FACT — R2 replay:** `ReplayState` não possui identidade de replay ou linha causal. O vínculo entre `accepted` e o snapshot inexiste.
+- **OBSERVATION:** o oracle não consegue distinguir retry da mesma restauração de um fork independente, nem provar fencing de tokens entre linhas irmãs.
+- **Lacuna:** R2-T11/T12 precisa modelar o envelope composto e as transições de identidade sem importar a implementação de produção.
+- **Estado:** BLOQUEADOR DE R2-T11/T12; a regra normativa proposta em R1 ainda requer revisão e aprovação. Não escolher UUID, contador global, codec ou algoritmo de geração nesta auditoria.
+
+### R1-AUD-014 — WORK_STATE contém status executivos contraditórios com o reset vigente
+
+- **Origem:** comparação entre o início de `SUN-V2/WORK_STATE.md`, suas atualizações finais de 04/12/2026, `README.md` e `PROJECT_INSTRUCTIONS.md`.
+- **FACT:** o resumo executivo inicial ainda declara R1 v0.3.18/R2 aprovados, R3/R4/R5 fechados e fatia vertical SMS autorizada sob R5.
+- **FACT:** as seções mais recentes do próprio WORK_STATE, o README e PROJECT_INSTRUCTIONS declaram o reset vigente de 04/12/2026: somente R0 aprovado; R1 v0.3.19 em elaboração/não aprovado; R2–R5 não aprovados; produção bloqueada até novo R5.
+- **OBSERVATION:** o documento operacional pode induzir continuidade sob uma autorização revogada, apesar de conter a informação correta em seções posteriores.
+- **Correção documental proposta:** marcar explicitamente o cabeçalho/resumo inicial como snapshot histórico supersedido e apontar o estado vigente para README/PROJECT_INSTRUCTIONS/ROADMAP e a atualização final deste WORK_STATE; preservar o histórico sem apagá-lo.
+- **Estado:** CORRIGIDO NESTA PR DOCUMENTAL; nenhuma decisão normativa ou código de produção alterado.
+
 ## 3. Estado do modelo de referência R2
 
 As issues #1435, #1439, #1451, #1456, #1460 e #1463 identificam lacunas reais no pacote R2 histórico:
@@ -69,10 +100,10 @@ Essas lacunas não promovem R2. O pacote R2 existente permanece evidência hist�
 
 ## 4. Próximas ações
 
-1. Obter decisão do responsável sobre `accept_batch()` (recomendação: lote atômico).
-2. Revisar adversarialmente a exceção de deadline publication e a separação `deadline_publish`/`deadline_cancel`.
-3. Revisar semântica de `restore_operation_id`, `causal_line_id` e escopo dos tokens.
-4. Revisar o payload composto snapshot/replay e os invariantes WAIT/TW/IRQ.
+1. Obter decisão explícita do responsável sobre `accept_batch()` (recomendação: lote atômico); a palavra “prossiga” não seleciona uma das duas semânticas normativas.
+2. Definir formalmente unidade/base/invariante de `input_cursor` e compor cursor com accepted/applied log.
+3. Definir e testar identidade do replay, retry/fork de restore e fencing de tokens entre linhas.
+4. Revisar adversarialmente a exceção de deadline publication e a separação `deadline_publish`/`deadline_cancel`, além dos payloads WAIT/TW/IRQ.
 5. Atualizar rastreabilidade C06/C08/C09/C10/C11/C13 e R2-T06/T08/T09/T10/T11/T12/T15.
 6. Após fechamento dos achados, publicar versão candidata R1 para revisão independente no SHA exato. R1 só fecha com aprovação explícita.
 
