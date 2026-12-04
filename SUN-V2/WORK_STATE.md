@@ -1137,11 +1137,21 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Nenhum código de produção SUN alterado; V1 preservado; V2 continua comparador de pesquisa; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3; PR #1551 permanece OPEN e sem merge.
 
 
-### PSG-ARES-RESET-LATCH-002 — harness preparado
+### PSG-ARES-RESET-LATCH-002 — execução runtime concluída (2026-12-04)
 
-- Criados `instrument_ares_reset_events.py` e `run_ares_reset_latch_probe.py` para testar o caminho público `emulator->root->power(true)` com latch previamente ativo.
-- O adaptador roda no host UI thread sob `Program::Guard`, igualando a expressão e a proteção usadas pelo hotkey/menu; não chama diretamente o método do dispositivo.
-- O trace `SUNPSGR1` registra host request/return, System power entry/exit e PSG power entry/exit; o trace `SUNPSGE1` existente fornece os snapshots de SN76489 power e clock.
-- Workflow atualizado para build desktop-ui/Xvfb e execução do probe. Fixture ROM SHA-256: `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
-- **Status:** PREPARED / NOT RUN. Nenhuma execução foi retornada para o commit atual pela consulta de Actions; não declarar build, captura ou equivalência como PASS.
-- Sem alteração de produção SUN/Ares. PR #1551 OPEN; sem merge. Próximo passo: executar o workflow e inspecionar logs + artefatos; só então concluir o reset latch runtime.
+- Workflow [#47391370980](https://github.com/leonardo201800478/SUN/actions/runs/47391370980): **SUCCESS** nos jobs de captura Ares e comparador compilado. Artefato [15872075200](https://github.com/leonardo201800478/SUN/actions/runs/47391370980/artifacts/15872075200), ZIP SHA-256 `fa8d2e0c41e317fd25fb17fb5c548482fe20d32755b44f4d1021cc703ad0383d`.
+- Ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`; binário SHA-256 `c6912cdcfd888158f20fc6368a24419201fcc416db1c813a69ab53195b41c9c7`; perfil SMS1 NTSC-U; ROM reset fixture SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- Adaptador de teste sob `Program::Guard` chamou a API pública `emulator->root->power(true)`, a mesma expressão do hotkey/menu host Reset System. Ordem: host request → System power entry → PSG power entry → PSG power exit → System power exit → host return.
+- Estado imediatamente antes de PSG power: output=1, LFSR `0x6D34`, counter=15, flip=0. Depois: output=0, LFSR `0x8000`, counter=0, flip=0. Primeiro clock pós-reset no tick 7155: counter 0→16, flip 0→1, LFSR `0x8000`→`0x4000`, output permaneceu 0. Reset solicitado no tick 7154.
+- Trace de reset (10 eventos) SHA-256 `cdf721dd9c23abef8a30ab6c070c41a241c43e43fea4cd1436b9382b903b7ddd`; trace combinado SHA-256 `e9fc1bf3abf7eeab9630a58a71d3054f7ca6c6895600b94e7faf7937591a67f2`.
+- **OBSERVATION:** o Ares v148 limpou o latch ativo no reset de host e retomou o primeiro clock de ruído conforme o trace. **UNKNOWN:** comportamento elétrico do SMS1; o teste acionou API de host via adaptador, não botão físico nem hardware.
+- PCM de reset é PSG-only, 48 kHz mono float64 LE, 1.536 frames, primeiro sample não zero 110; container SHA-256 `6cf31638f1ec70a262a32680b3b64cd28f46a664a31a693f143f8008a5392bd1`; raw SHA-256 `39721a913e421e694e081b8636e5840dd52ced5dd8c7f75c34a1a2c966b2cc1c`.
+
+### PSG-PCM-001 — captura PCM e comparadores atualizados (2026-12-04)
+
+- Workflow PCM [#47391371023](https://github.com/leonardo201800478/SUN/actions/runs/47391371023): **SUCCESS**, artefato [15870851333](https://github.com/leonardo201800478/SUN/actions/runs/47391371023/artifacts/15870851333). GEAR-005 white e GEAR-006 mute/unmute foram capturados na stream PSG Ares apenas, pós-resampler/high-pass, YM2413 excluído; 48 kHz mono float64 LE, 1.536 frames, primeiro sample não zero 110 em ambos.
+- Comparador V2: 8.191 ticks por fixture, zero mismatch de contador/flip/LFSR; saída divergente em 3.520/8.191 ticks (GEAR-005 white) e 994/8.191 (GEAR-006), primeiro mismatch tick 479. Comparador de eventos: 8.192 ticks, zero mismatch interno, 3.328 mismatch de saída SUN, primeiro tick 481; não é equivalência.
+- SUN V2 CI [#47391378818](https://github.com/leonardo201800478/SUN/actions/runs/47391378818): PASS nos jobs aplicáveis; R2/R3 SKIPPED. Testes Release `sun-sms-psg` 19/19 PASS; fmt e Clippy dos exemplos PASS.
+- Microbenchmark PSG [#47391378790](https://github.com/leonardo201800478/SUN/actions/runs/47391378790): SUCCESS; runner Windows Server 2025 / Intel Xeon Platinum 8573C / Rust 1.99.1; 3 processos × 40 amostras por cenário. Medianas agregadas por granularidade (36 observações): bulk p50/p95/p99 55,3/69,4/82,95 µs; chunk 256 68,2/85,85/98,25 µs; chunk 16 179,3/276,2/314,95 µs. Device-local apenas; não é custo de frame e não representa o PC do responsável.
+- **Próximo:** comparar baseline V1 congelado sob o mesmo schedule Ares, sem alterar V1 e sem criar dependência de path V1 em SUN-V2. Separar reset/counter/fase/LFSR/latch/amplitude e manter diferenças de PCM pipeline explicitadas.
+- Nenhum código de produção V1/V2 alterado; nenhum gate R2/R3 promovido; PR #1551 continua OPEN, sem merge; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default.
