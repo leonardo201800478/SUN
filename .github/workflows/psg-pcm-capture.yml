@@ -2,6 +2,17 @@ name: PSG-PCM-001 reference emulator PCM capture
 
 on:
   workflow_dispatch:
+    inputs:
+      run_gearsystem:
+        description: "Capture Gearsystem PCM"
+        required: false
+        type: boolean
+        default: true
+      run_ares:
+        description: "Build ares and capture PCM"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -12,6 +23,7 @@ concurrency:
 
 jobs:
   gearsystem-pcm:
+    if: ${{ inputs.run_gearsystem }}
     name: Gearsystem 3.9.27 PCM via headless MCP recorder
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -70,6 +82,7 @@ jobs:
           retention-days: 90
 
   ares-pcm:
+    if: ${{ inputs.run_ares }}
     name: ares v148 post-resampler PCM via ALSA null
     runs-on: ubuntu-24.04
     timeout-minutes: 120
