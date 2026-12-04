@@ -30,7 +30,7 @@ diff --git a/src/audio/Sms_Apu.cpp b/src/audio/Sms_Apu.cpp
 diff --git a/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp b/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
 --- a/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
 +++ b/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
-@@ -959,6 +959,9 @@
+@@ -961,4 +961,7 @@
              channel["noise_rate_name"] = noise_rate_names[psg_state.noise_rate];
              channel["noise_shifter"] = psg_state.noise_shifter;
 +            channel["noise_delay"] = psg_state.noise_delay;
