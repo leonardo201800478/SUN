@@ -321,3 +321,10 @@ Both traces contain 65,542 records: 3 PSG port writes, 3 post-write state record
 The external process stop returns `-15` (SIGTERM) after the complete trace has been flushed. This is expected harness control flow and the workflow validates the trace before reporting PASS.
 
 **Differential OBSERVATION:** Gearsystem 3.9.27 reports channel-0 attenuation `0 → 15 → 3`; ares v148 reports tone0 attenuation `0 → 0 → 0` for the same ROM and write schedule. This is an implementation-level disagreement between pinned revisions, not a physical hardware verdict. The source-level `!latch.type` condition is consistent with the ares trace. Physical SMS1/SN76489 behavior remains **UNKNOWN**. PCM corroboration remains **NOT RUN**; no production PSG or CHRONOS change is authorized.
+
+
+### 8.8 ares GEAR-005 harness — pending validation
+
+A disposable runner `SUN-V2/tools/psg-reference/run_ares_gear005_probe.py` and a second job in the existing ares runtime workflow prepare two shared GEAR-005 fixtures: periodic N/512 (`0xE0`, ROM SHA-256 `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`) and white-noise N/512 (`0xE4`, ROM SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`). Each run captures 65,536 ares PSG clock invocations and records the initial LFSR state, first 21 states, transition ticks and mode/rate/attenuation fields.
+
+**Status: NOT RUN.** No associated workflow run or trace artifact is available. The harness reports ares clock ticks, not Z80 T-states, and intentionally avoids comparing raw ares and Gearsystem LFSR encodings as if they were identical representations. Do not treat the source or the prepared harness as runtime evidence until the job completes and its trace is independently decoded.
