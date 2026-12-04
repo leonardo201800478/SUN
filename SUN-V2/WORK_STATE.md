@@ -1214,3 +1214,12 @@ undefined
 - A nota histórica SMS Power de 2003 citada anteriormente só afirma igualdade do padrão de bits SMS1/SMS2/GG/Genesis; ela, isoladamente, não fixa fase. A fase pré-shift vem do algoritmo publicado em 2002.
 - O manual SUPER PSG (2013–2014) corrobora secundariamente 16-bit Sega, taps 0/3, período 57.337 e reset seed 0x8000. A recorrência mapeia 0x8000→0x4000 em um shift; alinhamento da amostra do fórum é inferência.
 - Corrigida a classificação: a sequência pré-shift é a interpretação mais bem sustentada por evidência histórica; arquitetura física de latch, fase absoluta após reset e resposta imediata a noise-control write/reset continuam UNKNOWN. Nenhuma alteração de produção.
+
+
+### PSG-PCM-DIFF-001 — limite de prontidão para comparação PCM SUN × Ares (2026-12-04)
+
+- Novo documento `docs/sms/PSG_PCM_DIFFERENTIAL_READINESS_001.md` (commit `4cdf043bbd5ba56f996ef4ccc1639ed2efaa0578`) registra o bloqueio técnico: `sun-sms-psg` é núcleo digital, sem renderer PCM, mixer, filtros ou resampler; sua API retorna níveis lógicos e estado digital.
+- A captura PCM Ares v148 permanece baseline de software validada: stream PSG isolada, 48 kHz mono float64 LE, 1.536 frames; primeiro sample não-zero 110 e onset digital tick 511, erro zero samples nos fixtures GEAR-005/006.
+- Comparação PCM Ares × SUN está **BLOCKED**, não FAIL: não existe atualmente saída PCM SUN comparável. Sintetizar PCM no exemplo exigiria inventar amplitude, mixer, filtro, ganho e resampling, contaminando a evidência.
+- Próxima etapa: preservar replay digital e aguardar o caminho de áudio da máquina SMS; então capturar tap pré-filtro/mixer e PCM pós-resampler, com marcadores de tempo virtual e metadados completos. YM2413 deve permanecer excluído da primeira comparação PSG-only.
+- Nenhuma alteração em produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado; nenhum gate promovido. Benchmark device-local PSG não comprova o orçamento integrado de 8,00 ms/frame; frame benchmark permanece NOT RUN/BLOCKED.
