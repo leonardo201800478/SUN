@@ -1,7 +1,7 @@
 # SMS1 PSG — differential execution plan 001
 
-**Date:** 2026-12-03
-**Status:** GENERATOR IMPLEMENTED / STATIC VALIDATION PASS; REFERENCE EXECUTION NOT RUN
+**Date:** 2026-12-04
+**Status:** GENERATOR IMPLEMENTED / STATIC VALIDATION PASS; GEAR-001–003 RUNTIME PASS ON GEARSYSTEM; ARES DIFFERENTIAL PENDING
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -216,13 +216,13 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | Reference source audit | PASS — see PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md |
 | ares source build | NOT RUN — manual pinned build workflow prepared |
 | MAME source build | NOT RUN — driver-scoped build workflow prepared |
-| Disposable Gearsystem noise-delay instrumentation | PASS — GEAR-003 one controlled Tone-2 rewrite sequence; no production source changes |
+| Disposable Gearsystem noise-delay instrumentation | PASS — GEAR-003 full offset sweep, 2048 offsets × 2 fresh-load repeats; no production source changes |
 | Diagnostic ROM source/generator | PASS locally — 17/17 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
 | Sample generated ROM SHA-256 | PASS locally; manifests recorded in diagnostic report |
 | Gearsystem 3.9.27 headless MCP startup/tool discovery | PASS — workflow 47245159194 |
 | Gearsystem GEAR-001 periodic-noise attenuation probe | PASS — workflow 47246039851; same LFSR at mute entry and before unmute |
 | Gearsystem GEAR-002 Tone-2 period/rate-3 coupling probe | PASS — workflow 47246341148; doubling Tone-2 period halves reported noise frequency |
-| Gearsystem GEAR-003 instrumented Tone-2 delay-carry probe | PASS — workflow 47247366350; delay 2001 retained while effective period changed 2048 → 4096 ticks in one controlled sequence |
+| Gearsystem GEAR-003 instrumented Tone-2 delay-carry probe | PASS — workflow 47262210737; 2048 offsets × 2 repeats = 4096/4096 pairs PASS; 4094 nonzero discriminating and 2 zero non-discriminating remainders; delay range 0..2047 |
 | ares × Gearsystem identical runtime differential | NOT RUN — ares runtime capture still pending |
 | Internal tick-level trace comparison | NOT RUN |
 | PCM corroboration | NOT RUN |
@@ -238,11 +238,11 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 |---|---|---|
 | GEAR-001 | Fixed periodic N/512 noise, channel 3 attenuation 0 versus 15 | **PASS on Gearsystem** — LFSR advances while audible and remains unchanged through the measured attenuation-15 interval |
 | GEAR-002 | Tone-2-derived noise (rate 3), rewrite Tone 2 period from 64 to 128 | **PASS on Gearsystem** — reported noise frequency halves; confirms live period coupling only |
-| GEAR-003 | Tone-2-derived noise with controlled Tone-2 rewrite offsets | **PASS for one Gearsystem sequence only** — instrumented `noise.delay` remained 2001 while effective period changed 2048 → 4096 ticks; full offset sweep and ares comparison remain NOT RUN |
+| GEAR-003 | Tone-2-derived noise with controlled Tone-2 rewrite offsets | **PASS on Gearsystem 3.9.27** — full sweep offsets 18..2065 (2048 offsets) × 2 fresh-load repeats (4096 pairs); all equality/period checks passed; 4094 nonzero remainders and 2 zero remainders separately classified. ares differential and hardware remain NOT RUN |
 | GEAR-004 | Attenuation latch followed by data bytes without a new latch | Does Gearsystem's selected-volume data-byte behavior match the ares and documented reference observations? |
 | GEAR-005 | Fixed periodic and white-noise sequence | Compare LFSR state, feedback mode and output transitions independently of PCM filtering |
 | GEAR-006 | Mute, advance, unmute and inspect the first post-unmute sequence | Does the first audible sequence preserve phase or restart? |
 
-**Runtime capture and limitation:** the headless harness reads `Sms_Apu_State` through the pinned Gearsystem MCP server. GEAR-001 and GEAR-002 are runtime observations from Gearsystem 3.9.27 only; they are not an ares differential or silicon verdict. The public `Sms_Apu_State` exposes LFSR and feedback but not private `Sms_Noise::delay`. GEAR-003 therefore uses a disposable, observability-only source instrumentation build. One controlled sequence passed: same-period control and period-doubled rewrite both reported `noise_delay=2001` and `noise_shifter=0x4000`, while `noise_period_ticks` changed from 2048 to 4096. This confirms delay carry for that exact sequence in Gearsystem; it does not establish the complete offset model. Do not infer private divider phase from PCM alone.
+**Runtime capture and limitation:** the headless harness reads `Sms_Apu_State` through the pinned Gearsystem MCP server. GEAR-001 and GEAR-002 are runtime observations from Gearsystem 3.9.27 only; they are not an ares differential or silicon verdict. The public `Sms_Apu_State` exposes LFSR and feedback but not private `Sms_Noise::delay`. GEAR-003 therefore uses a disposable, observability-only source instrumentation build. The full controlled offset sweep passed: 2048 exact gaps (18..2065 T-states) × 2 fresh-load repeats, 4096/4096 pairs. The pre-mutation delay, prior period, LFSR and APU timestamp were compared immediately after `run_until(time)` and before the Tone-2 data mutation; effective periods 2048/4096 and post-mutation LFSR/timestamp checks also passed. The pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero remainder, retained as equal-state but non-discriminating observations. This is full offset coverage for this Gearsystem implementation and fixture, not an ares comparison or physical hardware verdict. Do not infer private divider phase from PCM alone.
 
 **No MAME rebuild:** MAME is excluded from runtime execution for this increment. The ares × Gearsystem comparison is the active two-implementation differential. MAME remains a source-level control only.
