@@ -1155,3 +1155,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Microbenchmark PSG [#47391378790](https://github.com/leonardo201800478/SUN/actions/runs/47391378790): SUCCESS; runner Windows Server 2025 / Intel Xeon Platinum 8573C / Rust 1.99.1; 3 processos × 40 amostras por cenário. Medianas agregadas por granularidade (36 observações): bulk p50/p95/p99 55,3/69,4/82,95 µs; chunk 256 68,2/85,85/98,25 µs; chunk 16 179,3/276,2/314,95 µs. Device-local apenas; não é custo de frame e não representa o PC do responsável.
 - **Próximo:** comparar baseline V1 congelado sob o mesmo schedule Ares, sem alterar V1 e sem criar dependência de path V1 em SUN-V2. Separar reset/counter/fase/LFSR/latch/amplitude e manter diferenças de PCM pipeline explicitadas.
 - Nenhum código de produção V1/V2 alterado; nenhum gate R2/R3 promovido; PR #1551 continua OPEN, sem merge; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default.
+
+
+### PSG — próximo gate após RESET-LATCH-002 (2026-12-04)
+
+- A comparação V1 fica limitada à inspeção estática do baseline congelado `native/sn76489/src/psg.rs` (blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`). Não compilar, executar, testar, adicionar ao CI ou criar dependência V1→V2; V1 é apenas consulta/evidência.
+- O `reset_inner()` V1 limpa `noise_output`, zera fase do divisor, restaura o LFSR do perfil e deixa `noise_counter=0x10`. Ares v148 `SN76489::power()` deixa `counter=0`, LFSR `0x8000`, output=0; o primeiro clock observado recarrega counter=16 e alterna flip. Diferença de implementação, sem arbitragem física.
+- Fontes SMS Power consultadas: SN76489 (reloads 0x10/0x20/0x40/Tone2; shift na borda de subida; descrição textual de bit deslocado para fora versus pseudocódigo pós-shift), SMS Official Docs (porta $7F e taxas Clock/2,/4,/8/Tone2) e GG Official Docs (dados imediatamente latched; saída OFF em power-on reset). Nenhuma fecha a semântica de warm reset do SMS1.
+- **Próximo gate:** matriz de vetores discriminantes para latch pré/pós-shift, noise-control rewrite, mute/unmute e reset, confrontando documentação SMS Power e traces Ares. Sem prova física, output latch e fase de reset permanecem UNKNOWN; não alterar produção.
+- Sem build/test/CI V1. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default. PR #1551 OPEN, sem merge.
