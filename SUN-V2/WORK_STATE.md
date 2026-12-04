@@ -1164,3 +1164,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Fontes SMS Power consultadas: SN76489 (reloads 0x10/0x20/0x40/Tone2; shift na borda de subida; descrição textual de bit deslocado para fora versus pseudocódigo pós-shift), SMS Official Docs (porta $7F e taxas Clock/2,/4,/8/Tone2) e GG Official Docs (dados imediatamente latched; saída OFF em power-on reset). Nenhuma fecha a semântica de warm reset do SMS1.
 - **Próximo gate:** matriz de vetores discriminantes para latch pré/pós-shift, noise-control rewrite, mute/unmute e reset, confrontando documentação SMS Power e traces Ares. Sem prova física, output latch e fase de reset permanecem UNKNOWN; não alterar produção.
 - Sem build/test/CI V1. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default. PR #1551 OPEN, sem merge.
+
+
+### PSG — matriz de vetores discriminantes publicada (2026-12-04)
+
+- Novo documento `docs/sms/PSG_SMS1_DISCRIMINATING_VECTORS_001.md` consolida OUT-001, WRITE-001, MUTE-001, RESET-001, POWER-001, PCM-001 e TONE2-001, com proveniência, hashes, estado de execução e limites.
+- Matriz separa output latch, LFSR, contador/divisor, mute, reset host, power-on e PCM pós-resampler. Ares é evidência de compatibilidade de software; SMS1 físico continua UNKNOWN.
+- Próximo trabalho: revisão da convenção de bit/índice SMS Power e vetores determinísticos para pré/pós-shift, rewrite, mute e reset. Sem alteração de produção até evidência suficiente.
+- V1 segue source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; PR #1551 OPEN e sem merge.
