@@ -184,6 +184,7 @@ def capture_fixture(
     frames: int,
     expected_white_noise: bool,
     expected_attenuation: int,
+    binary_sha256: str,
 ) -> dict[str, Any]:
     """Record a fixed number of emulator frames and preserve AVI plus extracted PCM."""
     avi_path = output_dir / f"{name}.avi"
@@ -257,6 +258,7 @@ def capture_fixture(
         "version": GEARSYSTEM_VERSION,
         "source_commit": GEARSYSTEM_COMMIT,
         "release_asset_sha256": GEARSYSTEM_RELEASE_ASSET_SHA256,
+        "binary_sha256": binary_sha256,
         "rom_path": rom_path.name,
         "rom_sha256": rom_sha256,
         "capture_method": "headless MCP start_video_recording -> AVI PCM track",
@@ -301,6 +303,7 @@ def main() -> int:
     if args.frames < 1 or args.frames > 10:
         raise SystemExit("--frames must be between 1 and 10")
     output_dir.mkdir(parents=True, exist_ok=True)
+    binary_sha256 = sha256_file(binary)
 
     with tempfile.TemporaryDirectory(prefix="sun-gearsystem-pcm-") as temp:
         temp_dir = Path(temp)
@@ -322,6 +325,7 @@ def main() -> int:
                     args.frames,
                     expected_white_noise=True,
                     expected_attenuation=0,
+                    binary_sha256=binary_sha256,
                 ),
                 capture_fixture(
                     client,
@@ -332,6 +336,7 @@ def main() -> int:
                     args.frames,
                     expected_white_noise=False,
                     expected_attenuation=0,
+                    binary_sha256=binary_sha256,
                 ),
             ]
         finally:
