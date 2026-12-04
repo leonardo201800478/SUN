@@ -103,7 +103,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run GEAR-001 through GEAR-003 with instrumented MCP
+      - name: Run GEAR-001 through GEAR-004 with instrumented MCP
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
@@ -113,5 +113,4 @@ jobs:
             --instrumented
           python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py \\
-            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
