@@ -19,7 +19,7 @@ permissions:
 jobs:
   gearsystem-mcp-smoke:
     name: Gearsystem 3.9.27 headless MCP runtime
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout SUN test harness
