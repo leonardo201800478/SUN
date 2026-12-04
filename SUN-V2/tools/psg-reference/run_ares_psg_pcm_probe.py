@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import platform
 import shutil
 import struct
 import subprocess
@@ -358,6 +359,9 @@ def run_fixture(
             "emulator": "ares",
             "version": "v148",
             "source_commit": ARES_COMMIT,
+            "binary_sha256": sha256_file(binary),
+            "host_platform": platform.platform(),
+            "python_version": platform.python_version(),
             "core": "ms",
             "rom_sha256": rom_sha256,
             "capture_method": "Core::Audio::Stream::read after core resampler/high-pass; ALSA null PCM consumer",
