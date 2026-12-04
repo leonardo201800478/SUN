@@ -1198,3 +1198,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - PCM-001 workflow #47398921853 **SUCCESS**, artefato 15877077378, ZIP SHA-256 `d3017bf7d77bd44fe2416f3a3ccbf6b8110e809d14399f60af2ec616351157c1`. GEAR-005/006 first nonzero PCM sample=110, 48 kHz, PSG-only; comparator 8.191 ticks each, zero internal counter/flip/LFSR mismatch; output mismatches 3.520/994, first tick479. Gearsystem optional SKIPPED.
 - Ares OUTPUT-LATCH event trace SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`; PCM container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; raw F64LE SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
 - Conclusão: evidência digital de rewrite/mute/reset host Ares reproduzida; output V2/Ares continua divergente. SMS1 físico permanece UNKNOWN. Nenhuma alteração de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` default; PR #1551 OPEN sem merge.
+
+
+### PSG — auditoria de fontes primárias/empíricas adicionais (2026-12-04)
+
+- TI SN76489AN datasheet: discrete IC declara shift register XOR, proteção contra zero e clear do shift register quando noise control register muda. Não define bit de saída/phase, latch separado ou reset de host; não é prova direta do Sega PSG integrado SMS1.
+- SMS Power history registra que Charles MacDonald amostrou ruído SMS1 (21/04/2003) e encontrou o mesmo padrão de bits de SMS2/GG/Genesis. Isso sustenta sequência, não alinhamento temporal, latch ou reset.
+- John Kortink mediu SN76489 discreto no Acorn BBC: sequência 15-bit/32767 e saída descrita como inverso do bit 0 pós-shift. Variante BBC, não transferível automaticamente ao SMS1 de 16 bits.
+- Conclusão: evidência empírica de padrão SMS1 existe, mas não fecha fase de saída nem semântica de latch/reset. SMS1 físico continua UNKNOWN nessas dimensões.
