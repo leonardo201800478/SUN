@@ -44,7 +44,7 @@ jobs:
             libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
             liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
             libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
-            xvfb xauth
+            xvfb xauth gdb
 
       - name: Checkout pinned ares v148 source
         shell: bash
@@ -98,6 +98,6 @@ jobs:
         with:
           name: sun-ares-v148-gear004-trace-${{ github.sha }}
           path: |
-            ${{ runner.temp }}/ares-gear004-trace.bin
+            ${{ runner.temp }}/ares-gear004-*
           if-no-files-found: warn
           retention-days: 14
