@@ -310,7 +310,14 @@ def main() -> int:
             "initialize",
         )
         server = initialized.get("serverInfo", {})
-        if server.get("name") != "gearsystem-mcp-server" or server.get("version") != "3.9.27":
+        expected_version = (
+            server.get("version") == "3.9.27"
+            or (
+                args.instrumented
+                and str(server.get("version", "")).startswith("7babc53")
+            )
+        )
+        if server.get("name") != "gearsystem-mcp-server" or not expected_version:
             raise RuntimeError(f"Unexpected MCP server identity/version: {server}")
         if initialized.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError(f"Unexpected MCP protocol version: {initialized}")
