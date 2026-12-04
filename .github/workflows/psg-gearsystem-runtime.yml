@@ -85,8 +85,8 @@ jobs:
         run: |
           set -euo pipefail
           patch="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/patches/gearsystem-3.9.27-expose-noise-delay.patch"
-          git -C gearsystem apply --check "$patch"
-          git -C gearsystem apply "$patch"
+          git -C gearsystem apply --unidiff-zero --check "$patch"
+          git -C gearsystem apply --unidiff-zero "$patch"
           git -C gearsystem diff --check
           git -C gearsystem diff --stat
           sha256sum "$patch"
