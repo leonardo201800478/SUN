@@ -94,7 +94,7 @@ Do not silently replace the 2002 value with 53,537. Keep the 2004 statement as a
 
 Source: [Aly James Lab — SUPER PSG SN76489 User Manual 1.0](https://alyjameslab.com/wa_files/SPSG_SN76489_USER_MANUAL.pdf), ©2013–2014; “The SN76489 PSG” and “Noise LFSR Channel”.
 
-The manual describes the Sega VDP-integrated configuration as 16-bit, with taps B0 and B3 fed back into B15. It reports:
+The manual describes the Sega VDP-integrated configuration as 16-bit, with taps B0 and B3 fed back into B15. It also reports:
 
 - white-noise period: 57,337;
 - periodic-noise period: 16;
@@ -103,7 +103,7 @@ The manual describes the Sega VDP-integrated configuration as 16-bit, with taps 
 
 It explicitly distinguishes the Sega custom 16-bit configuration from the discrete 15-bit SN76489.
 
-**Classification:** secondary technical corroboration. The manual is a VST product manual, not a Sega or TI hardware specification and not an independent physical measurement report.
+**Classification:** secondary technical corroboration only. The manual is a VST product manual, not a Sega or TI hardware specification. Its credits include SMS.org, Maxim and TmEE, so it should not be counted as an independent measurement from the SMS Power research.
 
 ## 6. Relation to the ambiguous SMS Power development-page pseudocode
 
