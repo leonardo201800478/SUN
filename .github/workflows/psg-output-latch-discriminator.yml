@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sun-psg-output-latch-\${{ github.ref }}
+  group: sun-psg-output-latch-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -143,14 +143,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sun-ares-output-latch-001-\${{ github.sha }}
-          path: \${{ runner.temp }}/ares-output-latch/*
+          name: sun-ares-output-latch-001-${{ github.sha }}
+          path: ${{ runner.temp }}/ares-output-latch/*
           if-no-files-found: error
           retention-days: 90
 
   compiled-sun-differential:
     needs: ares-output-events
-    if: \${{ needs.ares-output-events.result == 'success' }}
+    if: ${{ needs.ares-output-events.result == 'success' }}
     name: Compiled SUN PSG versus event-level Ares trace
     runs-on: windows-latest
     timeout-minutes: 30
@@ -169,7 +169,7 @@ jobs:
       - name: Download exact Ares event artifact
         uses: actions/download-artifact@v4
         with:
-          name: sun-ares-output-latch-001-\${{ github.sha }}
+          name: sun-ares-output-latch-001-${{ github.sha }}
           path: artifacts
 
       - name: Rust formatting and lint checks
