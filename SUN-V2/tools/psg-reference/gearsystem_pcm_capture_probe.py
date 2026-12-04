@@ -69,6 +69,8 @@ def initialize(client: McpProcess) -> None:
     server = initialized.get("serverInfo", {})
     if server.get("name") != "gearsystem-mcp-server" or server.get("version") != GEARSYSTEM_VERSION:
         raise RuntimeError(f"Unexpected Gearsystem identity/version: {server}")
+    if initialized.get("protocolVersion") != PROTOCOL_VERSION:
+        raise RuntimeError(f"Unexpected MCP protocol version: {initialized}")
     client.notify("notifications/initialized")
     require_tools(
         client,
@@ -212,8 +214,8 @@ def capture_fixture(
             },
         )
         started = True
-        if start.get("success") is False:
-            raise RuntimeError(f"{name}: start_video_recording failed: {start}")
+        if start.get("success") is not True:
+            raise RuntimeError(f"{name}: start_video_recording did not confirm success: {start}")
 
         stepped = tool_payload(
             client,
