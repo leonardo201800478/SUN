@@ -98,11 +98,11 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 
 1. Select fixed periodic noise and record the LFSR state after a synchronization marker.
 2. Keep the debugger channel-mute flag disabled. Set PSG channel 3 attenuation to 15 (silent output).
-3. Advance an exact, recorded number of PSG input-clock ticks.
-4. Read the LFSR and divider state, then restore audible attenuation without rewriting the noise-control register.
-5. Repeat from the same reset state with channel 3 audible for the same number of ticks.
-6. Compare both runs in ares and Gearsystem. Repeat with white noise.
+3. Advance a deterministic, recorded interval using a ROM loop and debugger breakpoint.
+4. Read the exposed LFSR state before unmuting, without rewriting the noise-control register.
+5. Repeat from the same reset state with channel 3 audible for the same interval.
+6. Compare both runs in ares and Gearsystem. Repeat with white noise. Private divider remainder requires compile-time-only instrumentation; it is not exposed by Gearsystem's public MCP status.
 
-**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation (Gearsystem only):** the pinned 3.9.27 headless probe observed LFSR `0x4000` before the audible interval, `0x8000` after the audible interval and mute write, and `0x8000` after the muted interval sampled before the unmute write. This confirms the source observation for this periodic-noise fixture in Gearsystem 3.9.27; ares runtime, white-noise mode, exact divider remainder and physical hardware remain untested.
+**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation (Gearsystem only):** workflow 47246039851 observed LFSR `0x4000` before the audible interval, `0x8000` after the audible interval and mute write, and `0x8000` after the muted interval sampled before the unmute write. This confirms the source observation for this periodic-noise fixture in Gearsystem 3.9.27; ares runtime, white-noise mode, exact divider remainder and physical hardware remain untested.
 
 Do not treat ares/Gearsystem agreement or disagreement as physical silicon proof. The hardware behavior remains UNKNOWN until supported by primary documentation or external measurement.
