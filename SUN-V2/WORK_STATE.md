@@ -1089,3 +1089,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Classification:** OBSERVATION of pinned source and deterministic trace replay; HYPOTHESIS/INFERENCE that an explicit latched output bit is required for Ares-compatible SUN output; physical SMS1 output phase remains UNKNOWN.
 - **Production boundary:** no code change to `sun-sms-psg`; `Tone2NoiseClockPolicy::BlockUnresolved` unchanged; no gate promoted.
 - **Next:** run a compiled Rust-side differential test seeded from the ares post-write snapshots, then compare the SUN output-bit sequence and (when SUN PCM exists) PCM onset against ares. Do not modify production semantics until the required architectural authorization and review are satisfied.
+
+
+### PSG V1 baseline preservation — audit note (2026-12-04)
+
+- O responsável relata que o PSG V1 era funcional e tinha sonoridade próxima a outros emuladores, mas sem medição de acurácia precisa. Classificar como OBSERVATION auditiva/funcional histórica, não como equivalência PCM nem prova de hardware.
+- Baseline V1 fixada na base main da PR #1551: commit `cfbfdd24bb02826d0454e61328966c9885abb644`; `native/sn76489/src/psg.rs` blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`; `native/sn76489/examples/psg_trace.rs` blob `177e89657bd9ac94d4f7248cd890ec0f4c84ebae`.
+- FACT de implementação V1: perfil SMS usa seed `0x8000`, LFSR 16-bit/taps 0/3; `shift_noise_register()` captura bit 0 antes do shift; teste `noise_mixer_outputs_the_bit_shifted_out_of_the_lfsr` cobre essa convenção. Mix soma quatro canais com tabela de atenuação e escala 0,25; FIR e resampler de saída são V1 próprios. O exemplo usa clock 3.579545 MHz e sample rate 48 kHz.
+- A convenção pre-shift do V1 coincide com a observação de código Ares v148, mas isso não demonstra equivalência de reset, fase, contadores, escrita, filtro ou PCM.
+- Próxima camada de comparação: digital/event-level com mesmas escritas e timestamps; depois amplitude/mix pré-filtro; por fim PCM com metadados de filtro, resampler, ganho, DC e latência. Não usar alinhamento por correlação para ocultar erro de fase. Preservar o V1 sem alterações; não usá-lo para desempatar Ares/hardware.
+- Detalhes e limites: seção 15 de docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md. Nenhuma alteração de produção ou gate.
