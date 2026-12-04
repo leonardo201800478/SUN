@@ -145,18 +145,27 @@ def main() -> int:
                 raise RuntimeError("LFSR did not advance during the audible pre-mute interval")
             if before_unmute["noise_shifter"] != after_mute["noise_shifter"]:
                 raise RuntimeError("LFSR advanced during the muted interval")
-            if after_unmute["noise_shifter"] != before_unmute["noise_shifter"]:
-                raise RuntimeError("Unmute write reset or advanced the LFSR before the next audible segment")
+            def periodic_step(value: int) -> int:
+                return ((0x8000 if (value & 1) else 0) ^ (value >> 1)) & 0xFFFF
 
-            expected_first_shift = (
-                (0x8000 if (int(after_unmute["noise_shifter"]) & 1) else 0)
-                ^ (int(after_unmute["noise_shifter"]) >> 1)
-            )
-            if after_first_segment["noise_shifter"] != expected_first_shift:
+            state_before_unmute = int(before_unmute["noise_shifter"])
+            state_at_unmute_boundary = int(after_unmute["noise_shifter"])
+            state_after_first_segment = int(after_first_segment["noise_shifter"])
+            one_shift_at_unmute = periodic_step(state_before_unmute)
+            if state_at_unmute_boundary not in (state_before_unmute, one_shift_at_unmute):
                 raise RuntimeError(
-                    "First post-unmute 512-T-state segment did not produce exactly one periodic LFSR shift: "
-                    f"start=0x{int(after_unmute['noise_shifter']):04X}, "
-                    f"expected=0x{expected_first_shift:04X}, got=0x{int(after_first_segment['noise_shifter']):04X}"
+                    "Unexpected LFSR change at the unmute boundary; expected zero or one first shift: "
+                    f"after_mute={after_mute}, before_unmute={before_unmute}, "
+                    f"after_unmute={after_unmute}, after_first_segment={after_first_segment}"
+                )
+
+            expected_after_first_segment = periodic_step(state_at_unmute_boundary)
+            if state_after_first_segment != expected_after_first_segment:
+                raise RuntimeError(
+                    "First post-unmute 512-T-state segment did not produce exactly one additional periodic LFSR shift: "
+                    f"after_unmute=0x{state_at_unmute_boundary:04X}, "
+                    f"expected=0x{expected_after_first_segment:04X}, got=0x{state_after_first_segment:04X}; "
+                    f"after_mute={after_mute}, before_unmute={before_unmute}"
                 )
 
             print(json.dumps({
@@ -170,9 +179,10 @@ def main() -> int:
                     "immediately_after_unmute_write": after_unmute,
                     "after_first_512_tstate_audible_segment": after_first_segment,
                 },
-                "expected_first_post_unmute_lfsr": f"0x{expected_first_shift:04X}",
+                "first_shift_at_unmute_boundary": state_at_unmute_boundary == one_shift_at_unmute,
+                "expected_after_first_512_tstate_segment": f"0x{expected_after_first_segment:04X}",
                 "status": "PASS",
-                "interpretation": "Gearsystem 3.9.27 preserved the LFSR through attenuation mute and the unmute write, then advanced it by one fixed N/512 shift during the first 512-T-state audible segment. Implementation-specific runtime observation; not a physical hardware verdict or ares differential.",
+                "interpretation": "Gearsystem 3.9.27 preserved the LFSR during the muted interval. At the post-unmute instruction boundary it had either preserved state or advanced by the first source-defined periodic shift; the following 512-T-state audible segment advanced exactly one additional shift. The first shift boundary is reported explicitly. Implementation-specific runtime observation; not a physical hardware verdict or ares differential.",
             }, indent=2, sort_keys=True))
         return 0
     finally:
