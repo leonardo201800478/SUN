@@ -286,7 +286,9 @@ This is an additional source-level implementation audit. It does not replace are
 
 **OBSERVATION — Gearsystem:** `write_data()` updates the selected attenuation register whenever the latched register has its volume bit set, including subsequent data bytes without a new latch byte.
 
-This is a source observation to compare with the already documented ares/MAME discrepancy in section 6.2. It is not a physical hardware verdict.
+**Runtime OBSERVATION — Gearsystem 3.9.27:** GEAR-004 selected channel-0 attenuation with latch `0x90`, then sent data bytes `0x0F` and `0x03` without another latch. The exposed channel-0 `volume_reg` was observed as 0 after the latch, 15 after the first data byte, and 3 after the second. Workflow 47285089190; diagnostic ROM SHA-256 `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`.
+
+This confirms the source behavior for this Gearsystem runtime fixture. It remains an implementation-specific observation to compare with ares runtime and the documented reference observations; it is not a physical hardware verdict.
 
 ### 8.5 Audio-path interpretation
 
