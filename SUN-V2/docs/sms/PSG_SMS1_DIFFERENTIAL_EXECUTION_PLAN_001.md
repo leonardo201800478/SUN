@@ -857,3 +857,33 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - O benchmark não autoriza otimização sem perfil integrado, nem prova cumprimento do orçamento de 8 ms/frame.
 
 **Disposição atual:** evidência digital Ares para rewrite, mute/unmute e reset host está reproduzida; divergência do output SUN/Ares persiste. SMS1 físico permanece UNKNOWN. Nenhuma mudança de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; CHRONOS R2/R3 SKIPPED; PR #1551 aberta e sem merge.
+
+
+## 17.14 Fontes primárias e empíricas adicionais — limite de transferência para SMS1
+
+### TI SN76489AN datasheet (discrete IC)
+
+- Fonte: [Texas Instruments — SN76489AN datasheet, Engineering Staff of TI](https://ftp.whtech.com/datasheets%20and%20manuals/Datasheets%20-%20TI/SN76489.pdf), especialmente a seção “Noise Generator”.
+- **FACT documental para SN76489AN:** a fonte de ruído é um shift register com feedback XOR e proteção contra lock-up em zero; quando o noise control register muda, o shift register é cleared; a saída da fonte de ruído segue para um atenuador.
+- **Não especificado no datasheet:** qual bit do registrador alimenta o mixer em relação ao instante do shift, se existe latch de saída separado, qual valor de saída após clear e o comportamento em reset de host.
+- **Limite de aplicabilidade:** é o SN76489AN discreto TI. Não é documentação do PSG integrado ao VDP Sega 315-5124/315-5246; não transferir automaticamente seu estado de reset, largura ou fase para SMS1.
+
+### SMS Power — evidência empírica de sequência SMS1
+
+- A página [SMS Power — SN76489](https://www.smspower.org/Development/SN76489) registra no histórico de 21/04/2003 que Charles MacDonald amostrou o ruído do SMS1 e encontrou o mesmo padrão de bits que SMS2, Game Gear e Genesis.
+- **OBSERVATION documental de medição histórica:** existe uma alegação explícita de amostragem do padrão de ruído do SMS1. Ela sustenta comparação da sequência de bits, mas não publica, nesse registro, trace digital com bordas, latch-before/after, reset ou alinhamento de fase do mixer.
+- Portanto, não usar essa nota como prova de que o SMS1 amostra pré-shift ou pós-shift, nem como prova de retenção de latch em noise-control write ou reset.
+
+### John Kortink — SN76489 discreto/BBC, não SMS1
+
+- Fonte: [John Kortink — SN76489 sound chip details](https://www.zeridajh.org/articles/me_sn76489_sound_chip_details/index.html), pesquisa com SN76489 em Acorn BBC.
+- O autor relata uma sequência empírica de comprimento 32767 (2^15−1), compatível com registrador de 15 bits, e apresenta uma fórmula em que a saída é o inverso de new_value[0] depois do shift.
+- **Limite:** o alvo da medição é o SN76489 discreto usado no BBC; a própria análise descreve uma construção de 15 bits. Não é evidência direta do PSG Sega de 16 bits do SMS1. Serve para demonstrar que variantes da família não devem compartilhar convenções sem evidência.
+
+### Disposição consolidada
+
+- TI AN confirma o clear do shift register após alteração do noise control no discrete IC, mas não especifica o latch de saída.
+- SMS Power registra amostragem empírica do padrão SMS1, mas não o alinhamento temporal nem o reset/latch.
+- Ares v148 e MAME fixados divergem na representação da saída; o comparador candidato de latch pré-shift está em validação research-only.
+- **UNKNOWN físico mantido:** fase exata de amostragem do output SMS1, latch independente versus saída combinacional, retenção após noise-control write e estado após reset de host.
+- Nenhuma promoção de política ou alteração de produção baseada nessas fontes isoladamente.
