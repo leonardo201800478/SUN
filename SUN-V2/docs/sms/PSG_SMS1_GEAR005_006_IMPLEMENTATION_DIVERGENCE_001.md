@@ -32,6 +32,43 @@ Source anchors:
 - [Gearsystem desktop audio/video recording bridge](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/emu.cpp)
 - [Gearsystem AVI PCM recorder](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/video_recorder.cpp)
 - [Gearsystem MCP video-recording tool](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/platforms/shared/desktop/mcp/mcp_server.cpp)
+- [SUN reference pins](../../tools/psg-reference/reference-pins.json)
+
+## 2.1 Runtime inputs, artifacts and environments
+
+The profile pin is `SMS1 NTSC-U`; ares core pin is `ms`.
+
+| Fixture | ROM SHA-256 | ares trace SHA-256 |
+|---|---|---|
+| GEAR-004, attenuation latch | `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda` | `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025` |
+| GEAR-005 periodic N/512 (`0xE0`) | `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be` | `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d0242788d` |
+| GEAR-005 white (`0xE4`) | `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3` | `38c0640a6b8bcdb6f7f95c531257104ff2b7a3ab91c988076a053d281d7ea26d` |
+| GEAR-006 mute/unmute | `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a` | `004c4dff83d791e888eba2850a9f64817ede28620968efaf77886b5fb659aa23` |
+
+Recovered artifact ZIPs and cross-checks:
+
+| Fixture/artifact | Artifact ID | ZIP SHA-256 | Result |
+|---|---:|---|---|
+| GEAR-004 earlier trace | 15827438173 | `21980de5a0669b868739108306ca3f659d687454763abaf0a858f8f1e287c3fd` | Contains trace `4de4fae4...` |
+| GEAR-004 later trace | 15829510426 | `d0eeb8030300e2664c68b7339e1d2c60c702a97be893d6c981cdd5982cd22737` | Contains the same byte-identical trace `4de4fae4...` |
+| GEAR-005 periodic + white | 15828845625 | `35ee3f891df2431a05e4fe05be4252ca0e8db2af4937af61450a477d3542e009` | Both trace hashes match the later combined artifact |
+| GEAR-005 periodic + white + GEAR-006 | 15829261719 | `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d` | All three embedded trace hashes match workflow metadata |
+
+The two GEAR-004 ZIPs package the same trace bytes. The GEAR-005-only artifact and the later combined artifact contain byte-identical periodic and white trace files. Gearsystem GEAR-004/005/006 runs retained their observations in workflow logs and uploaded no separate trace artifacts.
+
+Runtime workflow/environment records:
+
+- Gearsystem GEAR-004: workflow [#47285089190](https://github.com/leonardo201800478/SUN/actions/runs/47285089190), `ubuntu-latest`, `SDL_AUDIODRIVER=dummy`; logs only.
+- Gearsystem GEAR-005: workflow [#47308913129](https://github.com/leonardo201800478/SUN/actions/runs/47308913129), `ubuntu-latest`, `SDL_AUDIODRIVER=dummy`; logs only.
+- ares GEAR-005: workflow [#47308913203](https://github.com/leonardo201800478/SUN/actions/runs/47308913203), `ubuntu-24.04`, artifact 15828845625.
+- ares GEAR-006: workflow [#47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634), `ubuntu-24.04`, artifact 15829261719.
+- Gearsystem GEAR-006: workflow [#47311314451](https://github.com/leonardo201800478/SUN/actions/runs/47311314451), `ubuntu-latest`, `SDL_AUDIODRIVER=dummy`; logs only.
+
+The Gearsystem release asset pinned in `reference-pins.json` is `Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip`, SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`. Its source commit is listed in Section 2.
+
+The separate uninstrumented ares v148 reference build produced by workflow [#47314790123](https://github.com/leonardo201800478/SUN/actions/runs/47314790123), artifact 15831545207, has binary SHA-256 `3840e684dd3b983544000a1c8a281cbf0d8b85ce5bb87edc2ae01b2d2e947c21`. This is build identity metadata, not the SHA of the disposable instrumented runtime used for the traces.
+
+The current internal-state probes did not capture PCM: the Gearsystem workflows use the SDL dummy driver, and the ares probe uses `Audio/Driver=None`.
 
 These are source observations about the pinned implementations, not physical SMS1 hardware facts.
 
