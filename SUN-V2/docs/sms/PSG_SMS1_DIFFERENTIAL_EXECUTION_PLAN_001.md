@@ -44,7 +44,7 @@ Upstream build/CLI references:
 - [MAME build documentation](https://docs.mamedev.org/initialsetup/compilingmame.html)
 - [MAME command-line options](https://docs.mamedev.org/commandline/commandline-all.html)
 
-ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. MAME supports WAV output with -wavwrite. Therefore the primary comparison must use instrumented digital-state traces; PCM is supplemental and must not be the only source for phase conclusions.
+ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. Gearsystem provides per-channel debug audio buffers and a PSG state inspection surface; its public state omits private noise delay/counter phase. Therefore the primary comparison remains digital-state traces. PCM and listening are supplemental and must not be the only source for phase conclusions.
 
 ## 3. Disposable source instrumentation
 
@@ -224,3 +224,20 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | PCM corroboration | NOT RUN |
 
 **Production boundary:** this plan does not authorize changes to sms-psg, SMS I/O, CHRONOS, the mixer, CPAL, or YM2413. Keep Tone2NoiseClockPolicy::BlockUnresolved as the default until the required evidence is obtained.
+
+
+## 8. Gearsystem-specific differential cases
+
+The Gearsystem source audit adds these discriminating cases to the first runtime campaign:
+
+| ID | Scenario | Primary question |
+|---|---|---|
+| GEAR-001 | Fixed noise, channel 3 attenuation 0 versus 15, same elapsed PSG ticks | Does LFSR/divider state continue while output is silent? |
+| GEAR-002 | Mute, advance, unmute | Does the first post-unmute noise sequence preserve phase or restart? |
+| GEAR-003 | Tone-2-derived noise with Tone-2 rewrite | Does Gearsystem's carried `delay` match the ares counter/flip phase after every tested offset? |
+| GEAR-004 | Attenuation latch followed by data bytes without a new latch | Does Gearsystem's selected-volume data-byte behavior match the ares and documented reference observations? |
+| GEAR-005 | Fixed periodic and white-noise sequence | Compare LFSR state, feedback mode and output transitions independently of PCM filtering |
+
+**Capture limitation:** `Sms_Apu_State` exposes the LFSR and feedback but not private `Sms_Noise::delay`. The runtime harness must either (a) prove that the public state and write/tick sequence sufficiently discriminate a case, or (b) add compile-time-only instrumentation to the pinned Gearsystem source. Do not infer private divider phase from PCM alone.
+
+**No MAME rebuild:** MAME is excluded from runtime execution for this increment. The ares × Gearsystem comparison is the active two-implementation differential. MAME remains a source-level control only.
