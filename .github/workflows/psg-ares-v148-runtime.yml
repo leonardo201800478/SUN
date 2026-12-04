@@ -7,6 +7,7 @@ on:
       - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear004_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
       - "SUN-V2/tools/psg-reference/reference-pins.json"
   workflow_dispatch:
 
@@ -114,6 +115,14 @@ jobs:
       - name: Checkout SUN test harness
         uses: actions/checkout@v4
 
+      - name: Validate ares PSG runner syntax
+        shell: bash
+        run: |
+          python3 -m py_compile \
+            SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py
+
       - name: Validate GEAR-005 Python runner syntax
         shell: bash
         run: python3 -m py_compile SUN-V2/tools/psg-reference/run_ares_gear005_probe.py
@@ -179,11 +188,22 @@ jobs:
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear005-traces"
 
+      - name: Run shared GEAR-006 mute/unmute fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-gear006-traces"
+
       - name: Upload ares GEAR-005 trace artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sun-ares-v148-gear005-traces-${{ github.sha }}
-          path: ${{ runner.temp }}/ares-gear005-traces/*
+          path: |
+            ${{ runner.temp }}/ares-gear005-traces/*
+            ${{ runner.temp }}/ares-gear006-traces/*
           if-no-files-found: warn
           retention-days: 14
