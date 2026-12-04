@@ -113,5 +113,3 @@ A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION
 - Classificação: TI = FACT documental limitado ao discrete SN76489AN; SMS Power 2002 = OBSERVATION de modelo pré-shift derivado de amostras SMS; SMS Power history 2003 = OBSERVATION de sequência sem fase; Kortink = OBSERVATION para variante BBC; arquitetura de latch e semântica de write/reset SMS1 = UNKNOWN.
 
 **Correção de escopo:** a nota de histórico 2003 citada acima não especifica fase; a discussão SMS Power de 2002 publica algoritmo de saída pré-shift baseado em amostras SMS. Ver [PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md](PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md). A evidência favorece a sequência pré-shift, mas não prova latch físico nem comportamento de write/reset.
-
-undefined
