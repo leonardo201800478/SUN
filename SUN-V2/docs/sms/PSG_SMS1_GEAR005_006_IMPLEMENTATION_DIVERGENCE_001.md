@@ -235,7 +235,7 @@ Acceptance is a reproducible pair of PCM artifacts with source/patch identity, R
 - No `Tone2NoiseClockPolicy` alternative is promoted.
 - No physical mute/LFSR policy is selected.
 - No R0–R5 gate is promoted by this report.
-- The current repository copies of `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` assert R1/R2 approved, R3 closed as `NO CANDIDATE SELECTED`, and R4/R5 closed with accepted limitations. The active project governance supplied for this continuation states R1 is still in elaboration and R2–R5 are not approved. This is an unresolved authority/status conflict; this report does not adjudicate or promote any gate. Keep gate-sensitive production/CHRONOS implementation blocked until the owner reconciles the authoritative documents.
+- The current repository copies of `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` assert R1/R2 approved, R3 closed as `NO CANDIDATE SELECTED`, and R4/R5 closed with accepted limitations. The owner-provided continuation context dated 2026-12-04 states R1 is still in elaboration and R2–R5 are not approved. This is an unresolved status discrepancy. This PSG report is informational and non-normative regarding gate authority: it does not amend either source, adjudicate the discrepancy, promote a gate or revoke an approval. The owner should reconcile the versioned authority documents before future work whose scope or authorization depends on the disputed gate status.
 - MAME remains source-only; no MAME build or runtime is requested.
 
 ## 9. Validation record
