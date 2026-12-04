@@ -1,12 +1,14 @@
 # CHRONOS — contratos temporais R1
 
+**Estado vigente após reset de governança de 04/12/2026:** **EM ELABORAÇÃO — NÃO APROVADO.** O texto v0.3.18 identificado abaixo e a aprovação publicada pela PR #1281 são preservados como registro histórico da versão então aprovada. Essa aprovação foi supersedida para a sequência atual por decisão posterior do responsável. Este arquivo volta a ser baseline de trabalho; alterações, revisão independente atual, rastreabilidade e aprovação explícita são necessárias antes de considerar R1 concluído.
+
 **Projeto:** SUN V2
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Gate:** R1 — especificação verificável
 
-**Status:** **APROVADO** — conteúdo normativo v0.3.18; aprovado explicitamente em 2026-11-24 e publicado em `main` pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`). O conteúdo aprovado corresponde ao SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`.
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do gate R1: EM ELABORAÇÃO — NÃO APROVADO.**
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
