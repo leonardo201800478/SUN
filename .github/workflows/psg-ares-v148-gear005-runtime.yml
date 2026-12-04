@@ -28,6 +28,10 @@ jobs:
       - name: Checkout SUN test harness
         uses: actions/checkout@v4
 
+      - name: Validate GEAR-005 Python runner syntax
+        shell: bash
+        run: python3 -m py_compile SUN-V2/tools/psg-reference/run_ares_gear005_probe.py
+
       - name: Install ares build and Xvfb dependencies
         shell: bash
         run: |
