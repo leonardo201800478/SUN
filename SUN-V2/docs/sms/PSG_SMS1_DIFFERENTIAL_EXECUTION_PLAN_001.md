@@ -314,12 +314,30 @@ Both runs completed all steps: pinned source checkout, disposable instrumentatio
 | Production PSG/CHRONOS modifications | NOT AUTHORIZED |
 
 
-## 11. ares GEAR-005 harness preparado — execução pendente
+## 11. ares GEAR-005 — raw trace captured; parser correction pending
 
-Foi adicionado `SUN-V2/tools/psg-reference/run_ares_gear005_probe.py` para capturar os estados internos do ares v148 em duas ROMs de 32 KiB que reproduzem os fixtures Gearsystem GEAR-005:
-- Periodic N/512, controle `0xE0`, ROM SHA-256 `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`.
-- White-noise N/512, controle `0xE4`, ROM SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
+Gearsystem 3.9.27 GEAR-005 rerun **PASS** in [workflow 47308913129](https://github.com/leonardo201800478/SUN/actions/runs/47308913129), with the same 32 KiB fixture hashes:
+- Periodic N/512, `0xE0`: `9346ca0f702ecec56ce5d5834063d083e6d5708582f25f0bbcac482e6561d9be`.
+- White N/512, `0xE4`: `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
 
-O runner exige duas escritas por ROM, captura 65.536 clocks PSG por modo e preserva as primeiras 21 transições do LFSR, seus ticks internos e flags de modo/rate/atenuação. Os intervalos são reportados em invocações do clock PSG de ares; não são rotulados como T-states Z80 sem uma conversão temporal validada. As representações internas do LFSR não são comparadas diretamente com as do Gearsystem.
+ares v148 workflow [47308348455](https://github.com/leonardo201800478/SUN/actions/runs/47308348455) built and ran both fixtures and uploaded artifact [15827467296](https://github.com/leonardo201800478/SUN/actions/runs/47308348455). Each trace has 65,540 records: 2 writes, 2 post-write states and 65,536 PSG clock records. Raw trace SHA-256:
+- Periodic: `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d0242788d`.
+- White: `38c0640a6b8bcdb6f7f95c531257104ff2b7a3ab91c988076a053d281d7ea26d`.
+- ZIP SHA-256: `59003715094080ba173210004e544e3936c12b6381a278e16e7ed61e6f6509dc`.
 
-**Status: NOT RUN.** O runner e um segundo job foram adicionados ao workflow existente `.github/workflows/psg-ares-v148-runtime.yml`, que já existe na branch base. Ainda não há workflow run, log ou artefato associado ao novo job. Portanto, nenhuma evidência ares GEAR-005 é aprovada. O próximo passo é executar o workflow e auditar o trace antes de classificar o resultado.
+**Harness defect found during trace review:** the first parser included one clock record between the initial volume write and the noise-control write. That contaminated the reported first-21 sequence, although the raw trace itself is complete. Independent decoding, starting strictly after the noise-control post-write state at tick 1, confirms 20 transitions in each mode and distinct sequences. The ares reset seed is `0x8000`; periodic mode has `noise_enable=0`, white mode `noise_enable=1`, both rate 0 and attenuation 0. The first transition occurs 30 ares PSG clock ticks after configuration; subsequent transitions are spaced 32 ares PSG ticks apart. These are ares clock invocations, not assumed Z80 T-states.
+
+The corrected runner now excludes all clock records with `tick <= configured.tick`. It was published in commits `afc4afd9a016bbff4ee20dbb258fe9fbb6b38c40` and `153effd2afb7cf27122a3f92fa965781605f078c`. Corrected rerun: [workflow 47308913203](https://github.com/leonardo201800478/SUN/actions/runs/47308913203), currently **PENDING** at this documentation update.
+
+| Activity | Status |
+|---|---|
+| Gearsystem GEAR-005 | PASS |
+| ares source build and raw trace capture | PASS |
+| First ares parser result | FAIL — pre-configuration clock contamination |
+| Independent raw-trace decode after configuration | OBSERVATION — 20 shifts/mode; periodic and white sequences differ |
+| Corrected ares parser rerun | PENDING |
+| Cross-emulator LFSR state equivalence | NOT RUN |
+| PCM comparison | NOT RUN |
+| Physical hardware verdict | UNKNOWN |
+
+Do not count the first ares runner's JSON `status: PASS` as accepted GEAR-005 parser validation. Raw internal LFSR representations are not assumed equivalent across ares and Gearsystem. No production PSG or CHRONOS modification is authorized.
