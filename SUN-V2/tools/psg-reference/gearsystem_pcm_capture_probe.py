@@ -198,16 +198,6 @@ def capture_fixture(
         raise RuntimeError(f"Failed to load {name} ROM: {loaded}")
     tool_payload(client, "debug_pause")
 
-    initial_status = psg_status(client)
-    channels = initial_status.get("channels")
-    if not isinstance(channels, list) or len(channels) != 4:
-        raise RuntimeError(f"Unexpected PSG channel status: {initial_status}")
-    noise = channels[3]
-    if bool(noise.get("noise_white")) != expected_white_noise:
-        raise RuntimeError(f"{name}: wrong noise mode before capture: {noise}")
-    if int(noise.get("volume_reg", -1)) != expected_attenuation:
-        raise RuntimeError(f"{name}: wrong initial attenuation: {noise}")
-
     started = False
     try:
         start = tool_payload(
@@ -237,6 +227,16 @@ def capture_fixture(
             if stopped.get("success") is False:
                 raise RuntimeError(f"{name}: stop_video_recording failed: {stopped}")
 
+    final_status = psg_status(client)
+    channels = final_status.get("channels")
+    if not isinstance(channels, list) or len(channels) != 4:
+        raise RuntimeError(f"Unexpected PSG channel status after capture: {final_status}")
+    noise = channels[3]
+    if bool(noise.get("noise_white")) != expected_white_noise:
+        raise RuntimeError(f"{name}: wrong final noise mode: {noise}")
+    if int(noise.get("volume_reg", -1)) != expected_attenuation:
+        raise RuntimeError(f"{name}: wrong final attenuation: {noise}")
+
     if not avi_path.is_file() or avi_path.stat().st_size <= 1024:
         raise RuntimeError(f"{name}: AVI was not created or is unexpectedly small")
     audio_stream = inspect_audio_stream(avi_path)
@@ -263,7 +263,7 @@ def capture_fixture(
             "sdl_audio_driver": "dummy",
             "sdl_video_driver": "dummy",
         },
-        "psg_initial_status": initial_status,
+        "psg_final_status": final_status,
         "artifacts": {
             "avi": {"file": avi_path.name, "size_bytes": avi_path.stat().st_size, "sha256": sha256_file(avi_path)},
             "wav": {"file": wav_path.name, "size_bytes": wav_path.stat().st_size, "sha256": sha256_file(wav_path)},
