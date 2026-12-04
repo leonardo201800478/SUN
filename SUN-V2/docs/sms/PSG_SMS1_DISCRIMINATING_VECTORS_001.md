@@ -110,5 +110,8 @@ A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION
 - [TI SN76489AN datasheet](https://ftp.whtech.com/datasheets%20and%20manuals/Datasheets%20-%20TI/SN76489.pdf): para o IC discreto, declara que mudança no noise control register limpa o shift register e que a fonte de ruído alimenta um atenuador. Não define a fase do bit de saída nem o latch/reset de host; não é automaticamente o PSG integrado Sega do SMS1.
 - [SMS Power — SN76489](https://www.smspower.org/Development/SN76489): histórico registra amostragem de ruído do SMS1 por Charles MacDonald em 21/04/2003, com padrão de bits igual ao SMS2/GG/Genesis. Isso não inclui alinhamento temporal, evento de latch ou reset.
 - [John Kortink — SN76489](https://www.zeridajh.org/articles/me_sn76489_sound_chip_details/index.html): medição do SN76489 discreto no Acorn BBC, sequência de 15 bits; não transferir a fórmula output pós-shift/invertida para o SMS1 de 16 bits.
-- Classificação: TI = FACT documental limitado ao discrete SN76489AN; SMS Power history = OBSERVATION documental de medição SMS1 sem fase; Kortink = OBSERVATION para variante BBC; fase/latch/reset SMS1 = UNKNOWN.
+- Classificação: TI = FACT documental limitado ao discrete SN76489AN; SMS Power 2002 = OBSERVATION de modelo pré-shift derivado de amostras SMS; SMS Power history 2003 = OBSERVATION de sequência sem fase; Kortink = OBSERVATION para variante BBC; arquitetura de latch e semântica de write/reset SMS1 = UNKNOWN.
+
+**Correção de escopo:** a nota de histórico 2003 citada acima não especifica fase; a discussão SMS Power de 2002 publica algoritmo de saída pré-shift baseado em amostras SMS. Ver [PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md](PSG_SMS1_HISTORICAL_NOISE_SEQUENCE_001.md). A evidência favorece a sequência pré-shift, mas não prova latch físico nem comportamento de write/reset.
+
 undefined
