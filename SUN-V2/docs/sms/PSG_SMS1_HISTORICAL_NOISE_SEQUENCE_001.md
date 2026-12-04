@@ -1,8 +1,8 @@
 # SMS1 PSG — historical noise sequence evidence 001
 
-**Date:** 2026-12-04  
-**Target:** Sega Master System 1, integrated 16-bit Sega PSG  
-**Status:** historical reverse-engineering evidence reconciled; physical latch/reset semantics remain open  
+**Date:** 2026-12-04
+**Target:** Sega Master System 1, integrated 16-bit Sega PSG
+**Status:** historical reverse-engineering evidence reconciled; physical latch/reset semantics remain open
 **Classification:** FACT documentary / OBSERVATION historical measurement-derived model / FACT mathematical recurrence / HYPOTHESIS-INFERENCE / UNKNOWN
 
 ## 1. Executive finding
