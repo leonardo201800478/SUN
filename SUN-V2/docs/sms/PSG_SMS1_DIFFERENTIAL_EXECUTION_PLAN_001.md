@@ -216,12 +216,13 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | Reference source audit | PASS — see PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md |
 | ares source build | NOT RUN — manual pinned build workflow prepared |
 | MAME source build | NOT RUN — driver-scoped build workflow prepared |
-| Disposable instrumentation patches | NOT RUN |
+| Disposable Gearsystem noise-delay instrumentation | PASS — GEAR-003 one controlled Tone-2 rewrite sequence; no production source changes |
 | Diagnostic ROM source/generator | PASS locally — 17/17 static tests; see PSG_SMS1_DIAGNOSTIC_ROM_001.md |
 | Sample generated ROM SHA-256 | PASS locally; manifests recorded in diagnostic report |
 | Gearsystem 3.9.27 headless MCP startup/tool discovery | PASS — workflow 47245159194 |
 | Gearsystem GEAR-001 periodic-noise attenuation probe | PASS — workflow 47246039851; same LFSR at mute entry and before unmute |
 | Gearsystem GEAR-002 Tone-2 period/rate-3 coupling probe | PASS — workflow 47246341148; doubling Tone-2 period halves reported noise frequency |
+| Gearsystem GEAR-003 instrumented Tone-2 delay-carry probe | PASS — workflow 47247366350; delay 2001 retained while effective period changed 2048 → 4096 ticks in one controlled sequence |
 | ares × Gearsystem identical runtime differential | NOT RUN — ares runtime capture still pending |
 | Internal tick-level trace comparison | NOT RUN |
 | PCM corroboration | NOT RUN |
@@ -237,11 +238,11 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 |---|---|---|
 | GEAR-001 | Fixed periodic N/512 noise, channel 3 attenuation 0 versus 15 | **PASS on Gearsystem** — LFSR advances while audible and remains unchanged through the measured attenuation-15 interval |
 | GEAR-002 | Tone-2-derived noise (rate 3), rewrite Tone 2 period from 64 to 128 | **PASS on Gearsystem** — reported noise frequency halves; confirms live period coupling only |
-| GEAR-003 | Tone-2-derived noise with controlled Tone-2 rewrite offsets | Does Gearsystem's carried `delay` match the ares counter/flip phase after every tested offset? |
+| GEAR-003 | Tone-2-derived noise with controlled Tone-2 rewrite offsets | **PASS for one Gearsystem sequence only** — instrumented `noise.delay` remained 2001 while effective period changed 2048 → 4096 ticks; full offset sweep and ares comparison remain NOT RUN |
 | GEAR-004 | Attenuation latch followed by data bytes without a new latch | Does Gearsystem's selected-volume data-byte behavior match the ares and documented reference observations? |
 | GEAR-005 | Fixed periodic and white-noise sequence | Compare LFSR state, feedback mode and output transitions independently of PCM filtering |
 | GEAR-006 | Mute, advance, unmute and inspect the first post-unmute sequence | Does the first audible sequence preserve phase or restart? |
 
-**Runtime capture and limitation:** the headless harness reads `Sms_Apu_State` through the pinned Gearsystem MCP server. GEAR-001 and GEAR-002 are runtime observations from Gearsystem 3.9.27 only; they are not an ares differential or silicon verdict. `Sms_Apu_State` exposes the LFSR and feedback but not private `Sms_Noise::delay`. GEAR-003 therefore requires compile-time-only instrumentation of the pinned Gearsystem source or another harness that observes private phase without changing its behavior. Do not infer private divider phase from PCM alone.
+**Runtime capture and limitation:** the headless harness reads `Sms_Apu_State` through the pinned Gearsystem MCP server. GEAR-001 and GEAR-002 are runtime observations from Gearsystem 3.9.27 only; they are not an ares differential or silicon verdict. The public `Sms_Apu_State` exposes LFSR and feedback but not private `Sms_Noise::delay`. GEAR-003 therefore uses a disposable, observability-only source instrumentation build. One controlled sequence passed: same-period control and period-doubled rewrite both reported `noise_delay=2001` and `noise_shifter=0x4000`, while `noise_period_ticks` changed from 2048 to 4096. This confirms delay carry for that exact sequence in Gearsystem; it does not establish the complete offset model. Do not infer private divider phase from PCM alone.
 
 **No MAME rebuild:** MAME is excluded from runtime execution for this increment. The ares × Gearsystem comparison is the active two-implementation differential. MAME remains a source-level control only.
