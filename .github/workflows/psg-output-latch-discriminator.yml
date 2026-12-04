@@ -14,6 +14,8 @@ on:
       - "SUN-V2/tools/psg-reference/run_ares_output_latch_probe.py"
       - "SUN-V2/crates/sms-psg/examples/ares-output-events-compare.rs"
       - "SUN-V2/crates/sms-psg/src/lib.rs"
+      - "SUN-V2/docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md"
+      - "SUN-V2/WORK_STATE.md"
   workflow_dispatch:
 
 permissions:
