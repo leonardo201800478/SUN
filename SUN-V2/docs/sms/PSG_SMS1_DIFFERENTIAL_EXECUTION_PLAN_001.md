@@ -730,3 +730,32 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - PCM PSG-only continua suplementar; não usar PCM para inferir o latch quando o trace digital estiver disponível.
 
 **Estado deste closeout:** auditoria do call graph concluída; RESET-LATCH-002 ainda NOT RUN. Nenhum código de produção SUN foi alterado. Ares permanece referência de compatibilidade de software, não autoridade física. Nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
+
+
+### 17.6 Harness runtime RESET-LATCH-002 — preparado, ainda NOT RUN
+
+Implementação de pesquisa adicionada à branch, sem alteração no código de produção SUN ou no repositório Ares:
+
+- `SUN-V2/tools/psg-reference/instrument_ares_reset_events.py`: aplica instrumentação descartável no checkout Ares v148 para eventos de host API, `System::power` e `PSG::power`. Registra `SUNPSGR1`, separado do trace legado `SUNPSGE1`.
+- `SUN-V2/tools/psg-reference/run_ares_reset_latch_probe.py`: fixture SMS1 NTSC-U com latch ativo e sem novas escritas após o período inicial; solicita reset pelo host e compara os limites de chamada e o primeiro clock posterior.
+- Fixture ROM: 32 KiB, SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- Adaptador automatizado no `Program::main()` do checkout Ares instrumentado: após o tick configurado, sob `Program::Guard`, chama exatamente `emulator->root->power(true)`, a mesma expressão usada no menu/atalho. Não chama `SN76489::power()` diretamente.
+- Eventos do trace de reset: 1 host request; 2 host return; 3/4 entrada/saída de `System::power(reset)`; 5/6 entrada/saída de `PSG::power()`. O trace de saída existente continua capturando eventos 10/11 de `SN76489::power()`, estados de clock e writes.
+- O workflow `.github/workflows/psg-output-latch-discriminator.yml` foi estendido para compilar os dois scripts, aplicar a instrumentação, construir `desktop-ui` sob Xvfb e executar os dois probes em processos separados.
+
+Commits de implementação relevantes:
+- instrumenter: `de20c2e13b4ea8acef2b38f1703c517a62675db1`
+- runner: `a820da72f36c155381926f66f9a4f79d93b34359`
+- workflow e correções: `ae700b0d4a2cabee363a60bd4b52325d04b525f0`, `d8f9c861492de480f41b151ae984c39c87789e9d`, `3e373e402b0867b93e95bdd243cf8488b0f5c3f5`, `1ee1a5fcb21fb47c08655b47504a712acb8324f5`, `164e9e4f21e892ac85b0faba342248d2091924d4`.
+
+**Validação:** os arquivos e o workflow estão na branch, mas a consulta de execuções para o commit mais recente não retornou um run associado. Portanto, compilação C++, `py_compile`, captura runtime e comparação permanecem **NOT RUN**. Não classificar o harness como PASS até existir um run e artefato íntegro.
+
+Critérios do resultado esperado (ainda não observados):
+- latch Ares=1 no snapshot de entrada do reset;
+- evento de host com `reset=true`;
+- ordem host → System → PSG → SN76489;
+- latch Ares=0 após `SN76489::power()`;
+- primeiro evento de clock após o retorno da API preservando a ordem temporal global;
+- fase/divisor do scheduler só será afirmada se capturada diretamente; caso contrário, UNKNOWN.
+
+O adaptador automatizado chama a API pública correta, mas não simula uma tecla/menu físico. Essa distinção deve permanecer explícita no relatório. PR #1551 permanece OPEN, sem merge.
