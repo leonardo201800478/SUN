@@ -36,7 +36,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 O **CHRONOS / Temporal Core** é o componente previsto para governar o tempo virtual e a coordenação causal no V2. A arquitetura híbrida mínima registrada em ADR-0004 (avanço limitado, sincronização sob demanda e agenda seletiva de deadlines) permanece uma proposta histórica em revisão, não uma decisão arquitetural vigente. A representação exata registrada em ADR-0005 também permanece sujeita à revalidação no R1/R5 atual. Até aprovação vigente de R5, não há autorização para iniciar ou ampliar código de produção CHRONOS/V2. O caminho causal, ownership, agenda, codificação numérica e integração serão reavaliados pelos gates atuais; não presumir aprovação a partir dos ADRs históricos.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
-- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos aprovados.
+- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos temporais vigentes; enquanto R1 estiver em elaboração, as regras existentes são baseline de trabalho, não contrato aprovado.
 - Preservar resto/fase nas conversões de domínio; não usar ponto flutuante como fonte de verdade temporal.
 - Não inventar fases físicas, precedência elétrica, WAIT interno ou microtiming sem evidência.
 - Distinguir TW automático do Z80, WAIT externo e WAIT injetado por fixture.
@@ -202,6 +202,8 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 
 **Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
+
+> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o reset de governança no início deste arquivo: R0 aprovado; R1 em elaboração; R2–R5 não aprovados; sem nova produção antes de R5 vigente.
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 

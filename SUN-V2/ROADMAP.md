@@ -24,7 +24,7 @@ A proposta do usuário — CPU, VDP e áudio mínimos com base sólida, refinado
 
 > Os componentes serão mínimos em escopo funcional, mas nascerão integrados aos contratos temporais, de barramento, snapshot e observabilidade. Não serão protótipos atômicos que precisem ser reescritos quando a sincronização real começar.
 
-Com o closeout formal R5 concluído, a primeira fatia executável de produção deve conter CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos sob CHRONOS. A composição será validada nessa fatia; P-F descartável prévio não é exigido. A codificação temporal concreta exige prova/testes diferenciais e a estrutura de agenda exige benchmark antes de serem congeladas. A primeira publicação CHRONOS/Z80 (#1368) é uma fatia técnica parcial e não equivale à máquina SMS integrada nem ao Gate F2.
+A primeira fatia executável de produção (ainda BLOQUEADA até aprovação vigente de R5) deverá conter CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos sob a autoridade temporal que vier a ser aprovada em R5. O closeout R5 de 30/11/2026 e a autorização histórica daquela data foram supersedidos pelo reset de governança de 04/12/2026; portanto, P-F, composição, codificação temporal e estrutura de agenda precisam ser reavaliados nos gates atuais. A publicação CHRONOS/Z80 (#1368) permanece uma fatia técnica histórica parcial e não equivale à máquina SMS integrada nem ao Gate F2.
 
 O YM2413 entra depois que o caminho PSG, os contratos de áudio multi-fonte e as evidências específicas do perfil Japanese SMS estiverem definidos. Não será usado para atrasar a primeira fatia, mas sua integração futura será prevista desde o desenho do contrato de áudio.
 
@@ -287,6 +287,8 @@ Nenhuma etapa é concluída somente por compilação.
 Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descartados. Código de produção só é autorizado após R1, R2, R3, R4 e R5 concluídos na ordem obrigatória; a aprovação R5 é a autorização explícita para começar a implementação de produção.
 
 ## 9. Estado inicial e próxima ação
+
+> **Registros históricos:** os addenda de execução e closeouts a seguir registram decisões da sequência anterior. Qualquer referência neles a R4/R5 aprovados ou produção autorizada descreve somente o estado histórico na data indicada e não substitui o reset de governança no cabeçalho deste roadmap.
 
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.

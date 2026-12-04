@@ -1,11 +1,13 @@
 # CHRONOS — modelo de referência independente R2
 
+> **Estado vigente após reset de governança de 04/12/2026:** este modelo é um artefato histórico de R2. O gate R2 está **NÃO APROVADO** na sequência atual e este modelo não pode ser considerado aprovado contra o R1 em elaboração. Revalidar independência, cobertura e rastreabilidade após R1 vigente ser aprovado.
+
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status:** implementação executável R2-T01–T15 concluída; revisão do responsável no HEAD `ad8cbbe50a82334b8ee873351dda65b26459e239` sem blocker funcional; dois P2 documentais corrigidos; CI #10798 SUCCESS no HEAD documental final `a858f8f21caece3567385d64745823c655dbd135`; gate formal R2 aprovado e merged pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas nos SHAs registrados; a aprovação/merge da PR #1283 ocorreu na sequência anterior. **Status vigente do gate R2: NÃO APROVADO**, sujeito à revalidação após R1 atual.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
-**Contrato normativo:** [R1 v0.3.18](R1_TEMPORAL_CONTRACTS.md), conteúdo aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado em `main` pelo merge `88e105d6495f7f5105502e53666a7b0d29f77572`
+**Baseline normativa histórica:** [R1 v0.3.18](R1_TEMPORAL_CONTRACTS.md), SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, PR #1281 / merge `88e105d6495f7f5105502e53666a7b0d29f77572`; não é R1 vigente aprovado após 04/12/2026.
 
 > Este documento define o oráculo de verificação do R2. Não escolhe nem implementa o algoritmo de produção CHRONOS, não cria crate de runtime e não autoriza código de produção antes de R5.
 

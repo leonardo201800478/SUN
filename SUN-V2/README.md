@@ -1,33 +1,35 @@
 # SUN V2
 
+> **RESET DE GOVERNANÇA — 04/12/2026:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente. Aprovações, closeouts, ADRs e merges anteriores permanecem como histórico, não como autorização atual. Nenhum novo código de produção CHRONOS/V2 antes de aprovação vigente de R5. Componentes já existentes são preservados; não há rollback automático.
+
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
 ## Estado atual
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual: R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão do responsável em 30/11/2026.** R0–R3 permanecem conforme seus closeouts. **R4: CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**; R4-001 = WAIVED BY OWNER, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e P-D/P-E candidate-local. O híbrido mínimo CHRONOS e a política semântica de tempo exato foram aceitos (ADR-0004/0005). P-F não foi prototipado/medido; sua ausência foi aceita como risco residual, com validação da composição na primeira fatia vertical integrada. Codificação numérica concreta e estrutura da agenda continuam sujeitas a prova/benchmark. Consulte [R5_ARCHITECTURE_DECISION_DOSSIER.md](docs/temporal-core/R5_ARCHITECTURE_DECISION_DOSSIER.md). **A primeira fatia vertical integrada SMS está autorizada; os gates de prova temporal, benchmark e validação continuam obrigatórios.**
+**Fase atual:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS. A primeira fatia vertical integrada SMS está bloqueada até aprovação vigente de R5. Os closeouts e ADRs anteriores são preservados como histórico, mas não autorizam a sequência atual. Consulte [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md), [ROADMAP.md](ROADMAP.md) e [WORK_STATE.md](WORK_STATE.md).
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
-- **R1:** **APROVADO** em 24/11/2026. Conteúdo normativo v0.3.18 aprovado no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela [PR #1281](https://github.com/leonardo201800478/SUN/pull/1281), merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`; issue [#1270](https://github.com/leonardo201800478/SUN/issues/1270) encerrada. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md).
-- **R2:** gate **APROVADO E MERGED** pela PR #1283; merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`. CI #10798 validou 256/256 Linux e Windows, mutation checks PASS, Actionlint, higiene documental e worktree CLEAN. Os 11 findings P2 conhecidos foram respondidos e resolvidos. Consulte [issue #1282](https://github.com/leonardo201800478/SUN/issues/1282), [PR #1283](https://github.com/leonardo201800478/SUN/pull/1283), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md).
-- **R3:** **CLOSED — NO CANDIDATE SELECTED.** A revisão R4 foi concluída; limitações W05/W06/W07/W09 permanecem explícitas e foram tratadas no closeout R4. Evidência e limites atuais em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md); benchmarks são Python sintético, sem prova de hardware, runtime Rust ou frame pacing. W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W05/W08/W09 têm cobertura parcial/não comparável explicitada.
-- **R4:** **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md). R4-001 = `WAIVED BY OWNER`, não PASS; W05 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED e snapshots P-D/P-E candidate-local permanecem explícitos.
-- **R5:** **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS.** ADR-0004 (híbrido mínimo) e ADR-0005 (política semântica de tempo exato) aceitos em 30/11/2026. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na primeira fatia integrada. Codificação concreta e estrutura da agenda continuam abertas a prova/benchmark.
-- **Produção:** autorizada após R5. A PR #1368 publicou a primeira fatia técnica CHRONOS/Z80 (fundação de tempo exato, ledger transacional, M1/NOP, LD A,n e LD (HL),A). Ela ainda não é a máquina SMS integrada nem conclui F2; permanecem pendentes fundação parcial do coordenador e lifecycle owner-managed de deadlines; ainda faltam agenda/dispatcher operacional, admission/watermark global e orquestração integrada, além de mapa/decode SMS, snapshot composto, VDP e PSG.
+- **R1:** **EM ELABORAÇÃO — NÃO APROVADO** na sequência atual. v0.3.18/PR #1281 e a aprovação de 24/11/2026 permanecem como histórico; issue [#1270](https://github.com/leonardo201800478/SUN/issues/1270) foi reaberta para revisão e nova aprovação explícita. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md).
+- **R2:** **NÃO APROVADO** na sequência atual. PR #1283, CI #10798, modelo e matriz T01–T15 permanecem como evidência histórica contra R1 v0.3.18; revalidar após aprovação vigente de R1. Consulte [issue #1282](https://github.com/leonardo201800478/SUN/issues/1282), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md).
+- **R3:** **NÃO APROVADO** na sequência atual. O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; limitações W05/W06/W07/W09 permanecem registradas e devem ser reavaliadas após R1/R2 vigentes. Evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
+- **R4:** **NÃO APROVADO** na sequência atual. O relatório anterior, waivers e limitações aceitas permanecem históricos; nova revisão depende da sequência R1–R3 vigente. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
+- **R5:** **NÃO APROVADO** na sequência atual. ADR-0004/0005 e o dossiê R5 anterior permanecem decisões/propostas históricas a revalidar; não autorizam produção. P-F, codificação concreta e estrutura da agenda precisam ser reavaliados nos gates atuais.
+- **Produção:** nenhum novo código CHRONOS/V2 está autorizado antes de R5 vigente. A PR #1368 e demais componentes já publicados permanecem preservados como baseline histórica; não são removidos automaticamente. A máquina SMS integrada continua incompleta: faltam integração coordenada, agenda/dispatcher operacional, admission/watermark global, mapa/decode SMS, snapshot composto, VDP e PSG.
 - **PRs legadas:** PRs abertas anteriores ao V2 foram encerradas sem merge, preservando histórico e branches. O trabalho legado não será incorporado automaticamente à V2.
 
 A política de revisão externa e validação sem hardware físico está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md): Gemini é o revisor externo padrão quando solicitado, e emuladores de referência são acionados seletivamente em impasses semânticos/técnicos, bugs e incompatibilidades de jogos; consoles físicos e equipamentos de captura não são pré-requisitos.
 
 A baseline V1 foi congelada no commit `207ccc4cebbc4f8c0aed45c68262eae963491689` (23/11/2026). O inventário foi reconfirmado contra código e documentação desse SHA; drift documental, limites e incertezas estão registrados na matriz de evidências.
 
-A arquitetura CHRONOS **híbrida mínima foi aceita pelo responsável e publicada em R5**. P-F não foi construído/medido e não é apresentado como candidato validado; a composição permanece sujeita à validação na máquina SMS integrada.
+A arquitetura CHRONOS **híbrida mínima permanece uma proposta histórica em revalidação**, não uma decisão arquitetural vigente após o reset de 04/12/2026. P-F não foi construído/medido; a composição e a arquitetura temporal devem ser reavaliadas nos gates atuais.
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
 ## Instruções permanentes
 
-As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, agentes, desempenho e validação estão em [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md). Em caso de conflito com instruções legadas da V1, prevalece a governança V2 aprovada mais recente.
+As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, agentes, desempenho e validação estão em [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md). Em caso de conflito, prevalece o reset de governança de 04/12/2026 e o estado atual do responsável; aprovações em closeouts/ADRs históricos não autorizam gates atuais.
 
 ## Princípios
 
@@ -47,7 +49,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: arquitetura híbrida mínima aprovada em R5, com avanço limitado, sincronização sob demanda e agenda seletiva de deadlines autônomos; codificação temporal concreta e estrutura da agenda ainda exigem prova/testes/benchmark.
+- CHRONOS: arquitetura híbrida mínima permanece proposta histórica em revisão; avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração dependem de aprovação vigente de R1–R5.
 
 ## Roadmap e decisões
 
@@ -86,12 +88,12 @@ A estrutura poderá evoluir por ADR. Não criar abstrações ou crates antecipad
 O workspace V2 não deve adicionar dependências de path para crates do legado. Se uma ideia for reutilizada, sua origem deve ser registrada, criticada e reimplementada com testes próprios.
 
 
-> **Registro histórico supersedido:** o estado R5 BLOCKED registrado nos addenda anteriores foi substituído pelo closeout formal R5 de 30/11/2026 e pelo merge da PR #1364.
+> **Registro histórico:** o closeout formal R5 de 30/11/2026 substituiu, à época, o estado R5 BLOCKED registrado em addenda anteriores. O reset de governança de 04/12/2026 supersede esse status para a sequência atual; o closeout e a PR #1364 permanecem apenas como histórico e não autorizam produção.
 
 
-## R5 — deliberação arquitetural (closeout aprovado)
+## R5 — deliberação arquitetural histórica (30/11/2026)
 
-R5 foi encerrado como **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026 e publicado pela PR #1364 (merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`). ADR-0004 e ADR-0005 foram aceitos. P-F não foi prototipado/medido; essa ausência permanece risco residual aceito e deve ser tratada na validação da primeira máquina SMS integrada.
+Na sequência anterior, R5 foi registrado como **CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS** em 30/11/2026 e publicado pela PR #1364 (merge SHA `5e709d472044e2555cc4c15644f725314437e3d3`). ADR-0004 e ADR-0005 foram aceitos naquela data. P-F não foi prototipado/medido; essa ausência foi registrada como risco residual para validação da primeira máquina SMS integrada. **Este registro não é aprovação vigente após 04/12/2026.**
 
 ## Implementação V2 publicada — 01/12/2026
 
