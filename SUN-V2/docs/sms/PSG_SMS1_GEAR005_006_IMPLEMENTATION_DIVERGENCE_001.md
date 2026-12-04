@@ -157,7 +157,18 @@ The first state divergence remains index 13 (`0x8004` vs `0x0004`); the states c
 
 **OBSERVATION — source-derived exhaustive model:** bit-0 sequence equality holds for one full recurrence period. The model is a deterministic evaluation of the pinned source expressions, not a 57,337-shift runtime capture and not physical hardware evidence.
 
-**Output mapping remains complementary:** ares maps bit 0 = 1 to nonzero channel amplitude; Gearsystem maps bit 0 = 0 to nonzero amplitude. Therefore the source-derived channel-level binary amplitude sequences are polarity complements, with matching transition indices under these recurrences. Different filters, gains and resamplers still prevent a PCM-equivalence claim.
+### 4.2 Source-level output-state relation
+
+The update ordering matters; comparing the static output mapping against the same LFSR state would be incorrect.
+
+Let `s_n` be the LFSR state immediately before shift `n`, and `b_n = s_n.bit(0)`.
+
+- ares assigns `noise.output = b_n` before shifting the LFSR. Its channel output state after shift `n` is therefore `A_n = b_n`.
+- Gearsystem initializes its amplitude from `!s_0.bit(0)`. During each shift it updates amplitude only when the old bits 0 and 1 differ; after shifting, the new bit 0 is the old bit 1. The amplitude invariant after shift `n` is `G_n = !s_{n+1}.bit(0)`.
+- Consequently, for the source-derived model, `G_n = !A_{n+1}`: Gearsystem's channel-level binary output is the inverse of the **next** ares output state. This is a one-LFSR-shift phase lead plus polarity inversion, not a same-time polarity-only mapping.
+- In the N/512 fixture, one LFSR shift corresponds to 512 T-states. The model therefore predicts a one-shift (512-T-state) output phase offset between these source paths, subject to the runtime divider/commit alignment.
+
+Across the 57,337-shift source-model period, both output sequences have 28,668 transitions; the Gearsystem transition indices lead the corresponding ares transitions by one LFSR shift. This is an **OBSERVATION of the source-derived output model**, not a PCM capture or physical hardware result. The existing runtime traces validate the exposed LFSR bit-0 sequence at their sample points, but do not directly validate the audio-output timing relation.
 
 The Gearsystem GEAR-005 workflow explicitly describes its transition events as source-derived, not as a direct PCM/output-buffer capture. The ares GEAR-005 trace is an internal digital-state trace. Neither artifact contains captured PCM.
 
