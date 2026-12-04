@@ -785,3 +785,12 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 5. Depois de fechar a matriz digital, reavaliar a necessidade de um modelo de saída separado do LFSR na V2, sempre em branch isolada, com testes diferenciais e sem alterar o comportamento padrão até haver evidência suficiente.
 
 **Limites preservados:** V1 apenas leitura estática; nenhum build/test/CI V1; nenhum código de produção V1/V2 alterado; nenhum código Ares versionado; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
+
+
+## 17.11 Reconciliação documental da fase do bit de saída (2026-12-04)
+
+- Novo documento: [PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md](PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md).
+- A documentação SMS Power diz que o bit deslocado para fora vai ao mixer, mas o pseudocódigo apresentado executa shift à direita antes de `Output = ShiftRegister & 1`. Com índices 0=LSB..15=MSB, o primeiro é o bit 0 pré-shift; o segundo é o antigo bit 1. Registrar como ambiguidade documental de fase/ordem, sem declarar erro da fonte nem verdade física.
+- Fonte Ares v148 fixada: `ares/component/audio/sn76489/sn76489.cpp`, blob `f023c0979d4932ab77b3a4518207cb9cde98e153`. No evento flip 0→1, atribui `output = lfsr.bit(0)` antes de deslocar o LFSR à direita. Noise-control write redefine rate/enable/LFSR, sem atribuir output/counter/flip; `power()` zera a estrutura noise.
+- Vetores discriminantes do trace: GEAR-005 tick 479 `0x4002 → 0x2001`, bits pré/pós 0/1, output Ares 0; tick 511 `0x2001 → 0x9000`, bits 1/0, output 1. GEAR-006 tick 479 `0x0002 → 0x0001`, bits 0/1, output 0; tick 511 `0x0001 → 0x8000`, bits 1/0, output 1. Nos quatro eventos, Ares coincide com bit pré-shift.
+- **Disposição:** reconciliação de software/documentação concluída; fase física SMS1 continua UNKNOWN. Nenhuma mudança de PSG de produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado.
