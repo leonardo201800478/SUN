@@ -142,6 +142,8 @@ jobs:
             --pcm-frames 1536
           cp "$RUNNER_TEMP/ares/sun_psg_output_events_instrumentation.json" \
             "$RUNNER_TEMP/ares-output-latch/"
+          cp "$RUNNER_TEMP/ares/sun_psg_reset_events_instrumentation.json" \
+            "$RUNNER_TEMP/ares-output-latch/"
           cp "$RUNNER_TEMP/ares-instrumentation.patch" \
             "$RUNNER_TEMP/ares-output-latch/"
 
