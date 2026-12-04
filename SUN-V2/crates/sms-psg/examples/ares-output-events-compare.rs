@@ -75,10 +75,11 @@ fn load(path: &str) -> Result<Vec<Event>, Box<dyn Error>> {
         .into());
     }
     let payload = &bytes[HEADER_SIZE..];
-    if payload.len() % RECORD_SIZE != 0 {
+    let (chunks, remainder) = payload.as_chunks::<RECORD_SIZE>();
+    if !remainder.is_empty() {
         return Err(format!("{path}: truncated event payload").into());
     }
-    let events: Vec<_> = payload.chunks_exact(RECORD_SIZE).map(decode).collect();
+    let events: Vec<_> = chunks.iter().map(|chunk| decode(chunk)).collect();
     for (index, event) in events.iter().enumerate() {
         if event.sequence != index as u64 + 1 {
             return Err(format!(
