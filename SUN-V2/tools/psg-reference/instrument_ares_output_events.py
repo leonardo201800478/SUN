@@ -234,6 +234,18 @@ auto SN76489::power() -> void {
 }""",
     )
 
+    # Include newly created instrumentation headers in the reproducibility patch.
+    new_files = [
+        "ares/component/audio/sn76489/sun_psg_trace.hpp",
+        "ares/ares/node/audio/sun_psg_pcm.hpp",
+        "ares/component/audio/sn76489/sun_psg_output_events.hpp",
+    ]
+    subprocess.run(
+        ["git", "-C", str(root), "add", "-N", "--", *new_files],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
     patch = subprocess.check_output(
         ["git", "-C", str(root), "diff", "--binary"], stderr=subprocess.STDOUT
     )
@@ -265,9 +277,13 @@ auto SN76489::power() -> void {
         "instrumenters": instrumenters,
         "patch_sha256": sha256(patch),
         "patched_files": [
+            "ares/ares/node/audio/stream.cpp",
+            "ares/ares/node/audio/sun_psg_pcm.hpp",
             "ares/component/audio/sn76489/sn76489.hpp",
             "ares/component/audio/sn76489/sn76489.cpp",
+            "ares/component/audio/sn76489/sun_psg_trace.hpp",
             "ares/component/audio/sn76489/sun_psg_output_events.hpp",
+            "ares/ms/cpu/memory.cpp",
         ],
         "production_code_changed": False,
     }
