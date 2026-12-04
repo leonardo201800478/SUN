@@ -1,9 +1,9 @@
 # PSG SMS1 — reconciliação da fase do bit de saída 001
 
-**Data:** 2026-12-04  
-**Perfil investigado:** SMS1 NTSC-U  
-**Referência de software:** Ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`  
-**Status:** reconciliação documental concluída; sem validação física  
+**Data:** 2026-12-04
+**Perfil investigado:** SMS1 NTSC-U
+**Referência de software:** Ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`
+**Status:** reconciliação documental concluída; sem validação física
 **Classificação:** FACT documental limitado / FACT de implementação Ares / OBSERVATION de trace / UNKNOWN físico
 
 ## 1. Pergunta delimitada
@@ -24,8 +24,8 @@ Fonte: [SMS Power — SN76489](https://www.smspower.org/Development/SN76489), se
 
 ## 2. Ares v148 — fonte exata
 
-Arquivo: `ares/component/audio/sn76489/sn76489.cpp`  
-Commit: `0aafd85789215e84e1e43415c07d4c88461b7899`  
+Arquivo: `ares/component/audio/sn76489/sn76489.cpp`
+Commit: `0aafd85789215e84e1e43415c07d4c88461b7899`
 Blob SHA-1: `f023c0979d4932ab77b3a4518207cb9cde98e153`
 
 Trecho relevante da implementação fixada:
