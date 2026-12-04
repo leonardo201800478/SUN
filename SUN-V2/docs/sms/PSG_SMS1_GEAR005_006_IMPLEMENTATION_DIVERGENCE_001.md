@@ -1,7 +1,7 @@
 # SMS1 PSG — GEAR-005/006 implementation divergence analysis 001
 
 **Date:** 2026-12-04
-**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; PCM NOT RUN; FOLLOW-UP EXPERIMENT DEFINED
+**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; ARES PRIMARY SOFTWARE REFERENCE; PCM FOLLOW-UP IN PROGRESS
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`
 **Related:** PR [#1547](https://github.com/leonardo201800478/SUN/pull/1547), [PSG differential plan](PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md), [noise phase protocol](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
@@ -12,14 +12,16 @@ This increment re-opened the merged GEAR-005/006 reports, recovered the original
 
 It does **not** repeat GEAR-001–006, change production PSG code, select a physical hardware model, or promote a CHRONOS gate.
 
+**Reference hierarchy (owner decision, 2026-12-04):** ares v148 is the sole primary software reference for the current PSG compatibility work. Gearsystem source/runtime observations are retained only as historical diagnostics; they must not select behavior, break ties, or be treated as an accuracy benchmark. This does not make ares physical-hardware proof.
+
 The source audit identifies the direct implementation-level cause of the GEAR-006 muted-window divergence. The GEAR-005 white-noise state mismatch is narrower than a difference in the sampled LFSR output bit: the two implementations expose different internal state words at three consecutive sample points, while the sampled bit-0 sequence is equal over the 21-state fixture. Output polarity and resampler behavior differ, so this is not PCM equivalence.
 
 ## 2. Exact source identities
 
 | Implementation | Revision | Commit | Role |
 |---|---|---|---|
-| ares | v148 | `0aafd85789215e84e1e43415c07d4c88461b7899` | Primary runtime reference |
-| Gearsystem | 3.9.27 | `7babc530c30b5bfd06f300a899e44074f8cadcbc` | Secondary runtime reference |
+| ares | v148 | `0aafd85789215e84e1e43415c07d4c88461b7899` | Primary software behavior reference for SUN compatibility |
+| Gearsystem | 3.9.27 | `7babc530c30b5bfd06f300a899e44074f8cadcbc` | Non-authoritative historical diagnostic only; not a precision reference |
 
 Source anchors:
 
