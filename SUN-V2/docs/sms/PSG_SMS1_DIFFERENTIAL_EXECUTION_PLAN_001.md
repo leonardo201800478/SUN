@@ -1,16 +1,16 @@
 # SMS1 PSG — differential execution plan 001
 
 **Date:** 2026-12-04
-**Status:** GENERATOR IMPLEMENTED / STATIC VALIDATION PASS; GEAR-001–003 RUNTIME PASS ON GEARSYSTEM; ARES DIFFERENTIAL PENDING
+**Status:** GENERATOR IMPLEMENTED / STATIC VALIDATION PASS; ARES PRIMARY REFERENCE EXECUTION ACTIVE; SUN DIFFERENTIAL PENDING; GEARSYSTEM NON-AUTHORITATIVE
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
 ## 1. Objective
 
-Turn the source-level ares/MAME observations into reproducible runtime differential evidence without requiring physical hardware.
+Establish a reproducible ares v148 runtime baseline and compare the SUN SMS1 PSG against it without requiring physical hardware.
 
-The first execution must answer only the bounded questions for which the two pinned implementations can provide observable evidence. It must not claim the physical internal latch edge, reset phase or silicon behavior merely because an emulator exposes an internal state.
+The first execution must answer only bounded questions that can be observed in the pinned ares implementation and compared deterministically with SUN. It must not claim the physical internal latch edge, reset phase or silicon behavior merely because ares exposes an internal state.
 
 No production PSG, I/O or CHRONOS code is authorized by this plan.
 
@@ -23,7 +23,7 @@ No production PSG, I/O or CHRONOS code is authorized by this plan.
 | ares | v148, commit 0aafd85789215e84e1e43415c07d4c88461b7899 | Primary reference A |
 | MAME | master, commit 20d278a27f121c8ef0ca561622267775fa9cab9d | Primary reference B |
 
-Keep MAME 0.289, commit f34f02505e32c1993c6a782b6814232cbfc74e36, as an optional separately identified control. It predates MAME commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which changes the output bit after a Sega-style noise-register reset.
+MAME 0.289, commit f34f02505e32c1993c6a782b6814232cbfc74e36, remains historical source context only. It predates MAME commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which changes the output bit after a Sega-style noise-register reset.
 
 ### 2.2 Build and run environment
 
