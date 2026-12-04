@@ -112,10 +112,60 @@ def main() -> int:
             check=False,
         )
         if result.returncode != 0:
-            raise RuntimeError(
-                f"ares runtime exited with {result.returncode}; output tail:\n"
-                + "\n".join(result.stdout.splitlines()[-80:])
-            )
+            diagnostic = [
+                f"Initial ares runtime exit code: {result.returncode}",
+                "Initial runtime output:",
+                "\n".join(result.stdout.splitlines()[-120:]),
+            ]
+            if args.trace_output and trace_path.is_file():
+                args.trace_output.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(trace_path, args.trace_output)
+
+            gdb_trace_path = temp_dir / "ares_psg_trace_gdb.bin"
+            gdb_env = env.copy()
+            gdb_env["SUN_PSG_TRACE_FILE"] = str(gdb_trace_path)
+            gdb_command = [
+                "xvfb-run", "-a", "gdb", "--batch", "--quiet",
+                "-ex", "set pagination off",
+                "-ex", "run",
+                "-ex", "thread apply all bt full",
+                "--args", str(binary), *command[3:],
+            ]
+            if shutil.which("gdb"):
+                try:
+                    gdb_result = subprocess.run(
+                        gdb_command,
+                        cwd=working_dir,
+                        env=gdb_env,
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        timeout=90,
+                        check=False,
+                    )
+                    diagnostic.extend([
+                        f"gdb diagnostic exit code: {gdb_result.returncode}",
+                        "gdb output:",
+                        "\n".join(gdb_result.stdout.splitlines()[-240:]),
+                    ])
+                    if args.trace_output and gdb_trace_path.is_file():
+                        gdb_output = args.trace_output.with_name(
+                            args.trace_output.stem + ".gdb.bin"
+                        )
+                        shutil.copy2(gdb_trace_path, gdb_output)
+                except subprocess.TimeoutExpired as exc:
+                    diagnostic.append(f"gdb diagnostic timed out: {exc}")
+            else:
+                diagnostic.append("gdb unavailable; no native backtrace collected")
+
+            report = "\n".join(diagnostic) + "\n"
+            if args.trace_output:
+                failure_log = args.trace_output.with_name(
+                    args.trace_output.stem + ".failure.txt"
+                )
+                failure_log.parent.mkdir(parents=True, exist_ok=True)
+                failure_log.write_text(report, encoding="utf-8")
+            raise RuntimeError(report)
         if not trace_path.is_file():
             raise RuntimeError(
                 "ares did not create the trace file; output tail:\n"
