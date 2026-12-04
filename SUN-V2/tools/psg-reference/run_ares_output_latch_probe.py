@@ -25,7 +25,7 @@ from run_ares_psg_pcm_probe import (
 from run_ares_gear006_probe import terminate_process_group
 
 ARES_COMMIT = "0aafd85789215e84e1e43415c07d4c88461b7899"
-EXPECTED_ROM_SHA256 = "220bd04405d275b71007429e5a03db5a6578998108ec51f3ac77f538074a6c4f"
+EXPECTED_ROM_SHA256 = "8b725c4fa6e25df674ac72be0f395ac9a396d3bd6b81293c6f1f9eb64cccaa45"
 EVENT_MAGIC = b"SUNPSGE1"
 EVENT_HEADER = struct.Struct("<8sII")
 EVENT_RECORD = struct.Struct("<QQBBBBHHHBBBBB")
@@ -52,11 +52,10 @@ def build_fixture(path: Path) -> str:
     """Generate a fixed 32 KiB SMS ROM with post-latch mute and noise-control rewrite."""
     code = bytearray([0x3E, 0xF0, 0xD3, 0x7F, 0x3E, 0xE4, 0xD3, 0x7F])
     code.extend([0x00] * 128)  # 512 Z80 T-states after initial noise configuration
-    code.extend([0x3E, 0xFF, 0xD3, 0x7F])  # mute noise after first output transition
+    code.extend([0x3E, 0xE4, 0xD3, 0x7F])  # rewrite noise control while output latch is non-zero
+    code.extend([0x3E, 0xFF, 0xD3, 0x7F])  # mute after the latch-preservation check
     code.extend([0x00] * 128)
     code.extend([0x3E, 0xF0, 0xD3, 0x7F])  # unmute
-    code.extend([0x00] * 128)
-    code.extend([0x3E, 0xE4, 0xD3, 0x7F])  # rewrite noise control after output is non-zero
     code.extend([0x00] * 128)
     code.extend([0x18, 0xFE])  # stable loop while capture reaches its exact tick budget
     image = bytearray(0x8000)
@@ -335,7 +334,7 @@ def capture(binary: Path, working_dir: Path, output_dir: Path, max_ticks: int, p
             "ares_binary_sha256": sha256_file(binary),
             "rom_sha256": rom_sha,
             "rom_size_bytes": rom.stat().st_size,
-            "write_sequence": ["0xF0", "0xE4", "0xFF", "0xF0", "0xE4"],
+            "write_sequence": ["0xF0", "0xE4", "0xE4", "0xFF", "0xF0"],
             "fixture": "white-noise setup; wait for non-zero output; mute; unmute; rewrite noise control",
             "max_psg_ticks": max_ticks,
             "event_records": len(events),
