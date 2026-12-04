@@ -1,7 +1,7 @@
 # SMS1 PSG — differential execution plan 001
 
 **Date:** 2026-12-04
-**Status:** GENERATOR IMPLEMENTED / STATIC VALIDATION PASS; ARES PRIMARY REFERENCE EXECUTION ACTIVE; SUN DIFFERENTIAL PENDING; GEARSYSTEM NON-AUTHORITATIVE
+**Status:** ARES PCM + DIGITAL TRACE CAPTURE PASS; COMPILED SUN DIFFERENTIAL PASS WITH OUTPUT-PHASE DIVERGENCE; GEARSYSTEM NON-AUTHORITATIVE
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -378,3 +378,52 @@ The ROM is 32 KiB and performs periodic N/512 setup, an audible interval, attenu
 | Physical hardware verdict | UNKNOWN |
 
 No production PSG or CHRONOS changes.
+
+
+## 13. GEAR-005/006 — ares PCM capture and compiled SUN differential (2026-12-04)
+
+**Pinned primary reference:** ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`. Gearsystem 3.9.27 is explicitly excluded as a precision reference; its optional workflow job is skipped by default and its historical observations do not arbitrate this result. MAME remains source-only.
+
+### 13.1 Corrected ares PSG-only PCM capture
+
+Workflow [47336421238](https://github.com/leonardo201800478/SUN/actions/runs/47336421238) **PASS**. The instrumented capture selects only the audio stream whose node name is exactly `PSG`; YM2413 is excluded. This corrects the earlier rejected artifact whose stream read mixed PSG and YM2413 samples.
+
+- Artifact ID: `15842362120`; SHA-256: `8be11509d990f66fca7ea548e7dbae6090da7dd032d2104eb887f48537490b7e`.
+- Instrumented ares binary SHA-256: `965a87aa33339b13890a9f3dbbddf56c249b7874a296652c49611af3557c2d47`.
+- Output: 48 kHz, mono, float64 little-endian; 1,536 frames per fixture; source frequency 223721.5909090909 Hz; stream not muted.
+- GEAR-005 white: PCM SHA-256 `47ac81d7fb514b51e1ea639621d578d18eac3644e2e0fb2eb19cae2bfa0fbd84`; trace SHA-256 `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e`; peak 0.2057841; RMS 0.0946467; first nonzero sample 110.
+- GEAR-006 mute/unmute: PCM SHA-256 `5b0e30c4b6abf8dd6ccba290f33d3c0ccd618e0768bbd5077d7bfedd5f4a7a0e`; trace SHA-256 `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464`; peak 0.2057711; RMS 0.0420093; first nonzero sample 110.
+- Both traces first transition of ares `noise_output` at tick 511. Expected PCM sample is round(511 × 48000 / 223721.5909090909) = 110; measured sample 110; alignment error 0 samples.
+
+The PCM onset is corroboration of ares output timing for these exact fixtures. It is not a physical chip measurement.
+
+### 13.2 Compiled Rust comparison against ares digital traces
+
+The research-only example `sun-sms-psg/examples/ares-trace-compare.rs` was executed in Release on Windows x64 using Rust 1.99.1, against the exact artifact above. Workflow job [145054522770](https://github.com/leonardo201800478/SUN/actions/runs/47336421238/job/145054522770) **PASS** at SUN branch HEAD `49b19a9afc89912a7e070526c44831d643691901`.
+
+| Fixture | Ticks | Internal counter/flip/LFSR mismatches | Output-bit mismatches | First output mismatch |
+|---|---:|---:|---:|---:|
+| GEAR-005 white | 8,191 | 0 | 3,520 | 479 |
+| GEAR-006 mute/unmute | 8,191 | 0 | 994 | 479 |
+
+The comparator seeds the compiled SUN PSG from the captured ares post-write state and advances it by 16 input clocks per ares PSG tick. For both fixtures, every compared internal noise counter, flip and LFSR state matches ares for all 8,191 replayed ticks. The current SUN channel output is derived from the post-shift LFSR bit 0; ares records a separately latched `noise_output`. The first disagreement is tick 479, while the first ares output transition is tick 511. This establishes an implementation-level output-sampling/latched-state discrepancy for the pinned software reference and exact replay fixtures.
+
+**Classification:**
+- **OBSERVATION:** compiled SUN internal counter/flip/LFSR replay matches ares exactly for both fixtures; current output-bit comparison differs as quantified above.
+- **HYPOTHESIS/INFERENCE:** Ares-compatible output behavior may require representing a separately latched noise output rather than deriving output directly from the current post-shift LFSR bit.
+- **UNKNOWN:** physical SMS1/SN76489 output sampling phase. Ares is the primary software compatibility reference, not proof of silicon behavior.
+- **NOT AUTHORIZED:** no production PSG semantic change, no alteration of `Tone2NoiseClockPolicy::BlockUnresolved`, no CHRONOS/mixer/CPAL/YM2413 changes, and no gate promotion.
+
+The comparator is a research example only; it does not change the production crate API or hot path. Gearsystem is not used as a third vote or tie-breaker.
+
+### 13.3 Current disposition and next discriminating work
+
+- Ares source build, PSG-only PCM capture, digital trace capture and compiled SUN replay: **PASS**.
+- PCM onset alignment to ares digital output transition: **PASS** for GEAR-005/006 (0-sample error).
+- SUN internal state replay: **PASS** for the compared counter/flip/LFSR fields.
+- SUN versus ares output-bit equivalence: **FAIL / OBSERVATION OF DIVERGENCE**, not a CI failure; the comparator correctly reports the expected mismatch counts.
+- Gearsystem precision-reference role: **REJECTED / NON-AUTHORITATIVE**.
+- Hardware verdict: **UNKNOWN**.
+- R2/R3 and gameplay validation: **NOT PROMOTED / NOT RUN**.
+
+Next, preserve the present production behavior and build a separate research-only discriminating test around the output latch: capture old/new LFSR bit, ares latched output, and SUN output at every shift boundary, including before/after mute and noise-control writes. Test whether the discrepancy is solely sampling convention or whether output latch reset/hold semantics also differ. Do not modify production until the evidence review explicitly resolves the compatibility contract.
