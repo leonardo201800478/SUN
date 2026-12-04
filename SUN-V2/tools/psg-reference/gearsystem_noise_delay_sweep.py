@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Run a controlled Gearsystem Tone-2 noise-delay offset sweep.
+
+This is a disposable runtime probe. It compares same-period and doubled-period
+Tone-2 rewrites at identical elapsed CPU T-state offsets.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from gearsystem_mcp_smoke import (
+    McpProcess,
+    PROTOCOL_VERSION,
+    require_success,
+    set_breakpoint,
+    tool_payload,
+    wait_for_breakpoint,
+)
+
+PREFIX = bytes([
+    0x3E, 0xC0, 0xD3, 0x7F,  # Tone 2 latch + low nibble 0
+    0x3E, 0x04, 0xD3, 0x7F,  # Tone 2 period = 64
+    0x3E, 0xE3, 0xD3, 0x7F,  # periodic noise, rate 3 (Tone 2)
+])
+SUFFIX_PREFIX = bytes([0x3E, 0xC0, 0xD3, 0x7F])  # rewrite Tone 2 latch
+SUFFIX_TAIL = bytes([0xD3, 0x7F, 0x18, 0xFE])  # data OUT then stable JR
+
+
+def exact_gap(cycles: int) -> bytes:
+    """Encode an exact 4T/7T gap using NOP and LD A,0 instructions."""
+    if cycles < 18:
+        raise ValueError("gap must be at least 18 T-states")
+    reachable = [False] * (cycles + 1)
+    reachable[0] = True
+    for total in range(1, cycles + 1):
+        reachable[total] = (
+            (total >= 4 and reachable[total - 4])
+            or (total >= 7 and reachable[total - 7])
+        )
+    if not reachable[cycles]:
+        raise ValueError(f"gap {cycles} is not representable")
+    result = bytearray()
+    remaining = cycles
+    while remaining:
+        if remaining >= 4 and reachable[remaining - 4]:
+            result.append(0x00)  # NOP, 4T
+            remaining -= 4
+        else:
+            result.extend((0x3E, 0x00))  # LD A,0, 7T
+            remaining -= 7
+    return bytes(result)
+
+
+def make_rom(gap: int, high_period_byte: int, destination: Path) -> tuple[int, int]:
+    """Write a minimal ROM and return rewrite and post-write breakpoint PCs."""
+    if high_period_byte not in (0x04, 0x08):
+        raise ValueError("high period byte must be 0x04 (control) or 0x08 (doubled)")
+    padding = exact_gap(gap)
+    rewrite_pc = len(PREFIX) + len(padding)
+    code = PREFIX + padding + SUFFIX_PREFIX + bytes([high_period_byte]) + SUFFIX_TAIL
+    if len(code) >= 0x4000:
+        raise ValueError("test program exceeds first 16 KiB ROM bank")
+    image = bytearray(0x8000)
+    image[:len(code)] = code
+    destination.write_bytes(image)
+    return rewrite_pc, rewrite_pc + 8
+
+
+def get_noise_state(client: McpProcess) -> dict[str, int]:
+    result = tool_payload(client, "get_psg_status")
+    channels = result.get("channels")
+    if not isinstance(channels, list) or len(channels) != 4:
+        raise RuntimeError(f"unexpected PSG status: {result}")
+    noise = channels[3]
+    fields = ("noise_delay", "noise_period_ticks", "noise_shifter", "apu_last_time")
+    missing = [field for field in fields if field not in noise]
+    if missing:
+        raise RuntimeError(f"instrumentation fields missing {missing}: {noise}")
+    return {field: int(noise[field]) for field in fields}
+
+
+def run_variant(
+    client: McpProcess,
+    temp_dir: str,
+    gap: int,
+    variant: str,
+    high_period_byte: int,
+) -> dict[str, int]:
+    rom_path = Path(temp_dir) / f"tone2_gap_{gap}_{variant}.sms"
+    rewrite_pc, post_write_pc = make_rom(gap, high_period_byte, rom_path)
+    loaded = tool_payload(
+        client, "load_media",
+        {"file_path": str(rom_path), "stop_at_start": True},
+    )
+    if loaded.get("success") is not True:
+        raise RuntimeError(f"ROM load failed for {rom_path.name}: {loaded}")
+
+    tool_payload(client, "debug_pause")
+    before = f"{rewrite_pc:04X}"
+    after = f"{post_write_pc:04X}"
+    set_breakpoint(client, before)
+    tool_payload(client, "debug_continue")
+    wait_for_breakpoint(client, before)
+    tool_payload(client, "remove_breakpoint", {"address": before, "memory_area": "rom_ram"})
+    set_breakpoint(client, after)
+    tool_payload(client, "debug_continue")
+    wait_for_breakpoint(client, after)
+    state = get_noise_state(client)
+    tool_payload(client, "remove_breakpoint", {"address": after, "memory_area": "rom_ram"})
+    return state
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument(
+        "--offsets",
+        default="18,19,20,31,32,33,64,127,128,255,256,511,512,1024,2048,2065",
+        help="comma-separated exact T-state gaps (default: boundary/representative sample)",
+    )
+    args = parser.parse_args()
+    binary = args.binary.resolve()
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise SystemExit(f"Gearsystem binary is missing or not executable: {binary}")
+    offsets = [int(value.strip()) for value in args.offsets.split(",") if value.strip()]
+    if not offsets or len(offsets) != len(set(offsets)):
+        raise SystemExit("offset list must be non-empty and contain no duplicates")
+    for offset in offsets:
+        exact_gap(offset)
+
+    client = McpProcess(binary)
+    try:
+        initialized = require_success(
+            client.request(
+                "initialize",
+                {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": {"name": "sun-gearsystem-gear003-sweep", "version": "1.0.0"},
+                },
+            ),
+            "initialize",
+        )
+        server = initialized.get("serverInfo", {})
+        if server.get("name") != "gearsystem-mcp-server" or not str(
+            server.get("version", "")
+        ).startswith("7babc53"):
+            raise RuntimeError(f"unexpected instrumented Gearsystem identity: {server}")
+        client.notify("notifications/initialized")
+        tools = require_success(client.request("tools/list"), "tools/list").get("tools", [])
+        names = {item.get("name") for item in tools if isinstance(item, dict)}
+        required = {
+            "load_media", "debug_pause", "debug_continue", "debug_get_status",
+            "get_psg_status", "set_breakpoint", "remove_breakpoint",
+        }
+        missing = required - names
+        if missing:
+            raise RuntimeError(f"required MCP tools missing: {sorted(missing)}")
+
+        results: list[dict[str, Any]] = []
+        with tempfile.TemporaryDirectory(prefix="sun-gear003-sweep-") as temp_dir:
+            for gap in offsets:
+                control = run_variant(client, temp_dir, gap, "control", 0x04)
+                doubled = run_variant(client, temp_dir, gap, "doubled", 0x08)
+                checks = {
+                    "control_period_ticks_2048": control["noise_period_ticks"] == 2048,
+                    "doubled_period_ticks_4096": doubled["noise_period_ticks"] == 4096,
+                    "same_nonzero_delay": (
+                        control["noise_delay"] == doubled["noise_delay"]
+                        and 0 < control["noise_delay"] < 2048
+                    ),
+                    "same_lfsr": control["noise_shifter"] == doubled["noise_shifter"],
+                    "same_apu_timestamp": control["apu_last_time"] == doubled["apu_last_time"],
+                }
+                status = "PASS" if all(checks.values()) else "FAIL"
+                results.append({
+                    "offset_tstates": gap,
+                    "status": status,
+                    "checks": checks,
+                    "control": control,
+                    "period_doubled": doubled,
+                })
+                print(json.dumps(results[-1], sort_keys=True))
+                if status != "PASS":
+                    raise RuntimeError(f"GEAR-003 offset {gap} failed: {results[-1]}")
+
+        print(json.dumps({
+            "status": "PASS",
+            "case": "GEAR-003 representative offset sweep",
+            "gear_system_commit": "7babc530c30b5bfd06f300a899e44074f8cadcbc",
+            "offset_count": len(results),
+            "offsets": offsets,
+            "interpretation": (
+                "For each listed exact gap, the instrumented Gearsystem runtime preserved "
+                "the observed nonzero noise delay, LFSR state, and APU timestamp across "
+                "same-period versus period-doubled Tone-2 rewrites. This is implementation-"
+                "specific evidence for the sampled offsets, not a full 2048-offset sweep "
+                "or a physical hardware verdict."
+            ),
+        }, indent=2, sort_keys=True))
+        return 0
+    finally:
+        client.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
