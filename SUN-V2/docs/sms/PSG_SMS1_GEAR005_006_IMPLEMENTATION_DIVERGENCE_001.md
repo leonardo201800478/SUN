@@ -129,7 +129,35 @@ The output mapping also differs in polarity:
 - ares assigns `noise.output = lfsr.bit(0)`; the channel emits its programmed volume when that output flag is set.
 - Gearsystem derives noise amplitude from `(shifter & 1) ? 0 : volume`, i.e. nonzero amplitude corresponds to a clear low bit.
 
-**HYPOTHESIS/INFERENCE:** the sampled state-word mismatch may not produce a different digital output-bit transition sequence for this 21-state fixture; the output polarity conventions are complementary. This inference is limited to the sampled states and source mappings. It is not PCM equivalence and does not establish the complete white-noise period.
+### 4.1 Exhaustive source-derived recurrence comparison
+
+To distinguish a register-encoding difference from a true output-bit sequence difference, the two exact source recurrences were evaluated independently from the shared reset seed `0x8000` until the seed repeated.
+
+For white noise, the pinned source expressions reduce to:
+
+```python
+def ares_step(s):
+    return ((s >> 1) | (((s & 1) ^ ((s >> 3) & 1)) << 15)) & 0xFFFF
+
+def gearsystem_step(s):
+    return ((s >> 1) ^ (0x9000 if (s & 1) else 0)) & 0xFFFF
+```
+
+Results over one complete source-model cycle:
+
+| Metric | Result |
+|---|---:|
+| Period of ares recurrence | 57,337 shifts |
+| Period of Gearsystem recurrence | 57,337 shifts |
+| LSB/bit-0 mismatches | **0 / 57,337** |
+| Equal full 16-bit state words | 7,168 / 57,337 |
+| Different full 16-bit state words | 50,169 / 57,337 |
+
+The first state divergence remains index 13 (`0x8004` vs `0x0004`); the states converge at index 16 (`0x9000`). They diverge again later. Thus the initial 21-state result was not an isolated coincidence: the two source-defined recurrences produce the same bit-0 sequence for the entire 57,337-shift cycle while using different internal state words for most of that cycle.
+
+**OBSERVATION — source-derived exhaustive model:** bit-0 sequence equality holds for one full recurrence period. The model is a deterministic evaluation of the pinned source expressions, not a 57,337-shift runtime capture and not physical hardware evidence.
+
+**Output mapping remains complementary:** ares maps bit 0 = 1 to nonzero channel amplitude; Gearsystem maps bit 0 = 0 to nonzero amplitude. Therefore the source-derived channel-level binary amplitude sequences are polarity complements, with matching transition indices under these recurrences. Different filters, gains and resamplers still prevent a PCM-equivalence claim.
 
 The Gearsystem GEAR-005 workflow explicitly describes its transition events as source-derived, not as a direct PCM/output-buffer capture. The ares GEAR-005 trace is an internal digital-state trace. Neither artifact contains captured PCM.
 
