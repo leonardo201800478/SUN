@@ -1031,10 +1031,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ### PSG-PCM-001 — captura PCM de referência (04/12/2026)
 
-- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`.
-- Criado protocolo `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md` para capturar GEAR-005 white e GEAR-006 mute/unmute em Gearsystem 3.9.27 e ares v148.
-- Harness Gearsystem usa MCP headless `start_video_recording`/AVI PCM S16LE 44,1 kHz; ares usa tap descartável em `Core::Audio::Stream::read` pós-resampler com consumidor ALSA null, preservando float64 bruto e trace digital.
-- Workflow `.github/workflows/psg-pcm-capture.yml` compila somente ares core `ms`; MAME permanece source-only.
-- **Ainda NOT RUN:** captura Gearsystem PCM; captura ares PCM; comparação de waveform/lag. Nenhum artefato PCM foi produzido ou aceito nesta etapa.
+- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`; relatório `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md`.
+- **Gearsystem AVI/headless — OBSERVATION, método rejeitado:** workflow [#47323818857](https://github.com/leonardo201800478/SUN/actions/runs/47323818857), artifact ID `15836201476`. Ambos os WAVs S16LE 44,1 kHz estéreo tinham 1.274 frames, pico/RMS zero e hashes idênticos, apesar dos estados finais PSG white/periodic corretos. Não é evidência de silêncio do chip.
+- **ares v148 PCM — captura PASS:** workflow [#47324226607](https://github.com/leonardo201800478/SUN/actions/runs/47324226607), artifact ID `15834752973`. Tap em `Stream::read`, 48 kHz mono float64; source frequency observada ≈223.721,59 Hz; trace 8.192 clocks. O orçamento de origem é ≈1.757 frames; análise limitada ao prefixo de 1.536 frames. SHA-256 dos PCM/traces e limites estão no relatório.
+- **GEAR-006 ares — OBSERVATION:** cinco transições de LFSR nos ticks 127, 159, 191, 223 e 255 dentro do mute (ticks 98–259); primeira transição de noise_output no tick 511. O nível digital de saída permaneceu estável durante a janela muted; PCM sozinho não demonstra estado interno.
+- **Gearsystem source tap — implementado, NOT RUN:** novo instrumenter em `Audio::EndFrame` após `Stereo_Buffer::read_samples`, independente do callback SDL/AVI; runner e workflow preparados. A captura direta ainda precisa ser executada.
+- Workflow `.github/workflows/psg-pcm-capture.yml` mantém build ares restrito ao core `ms`; MAME permanece source-only. A workflow está temporariamente manual enquanto o método Gearsystem é refinado.
 - Nenhuma alteração em PSG de produção, CHRONOS, `Tone2NoiseClockPolicy::BlockUnresolved` ou gates.
-- Próxima ação: validar os scripts/workflow, executar ambos os jobs e inspecionar os artefatos e hashes antes de interpretar a saída.
+- Próxima ação: executar o build Gearsystem instrumentado, preservar o artifact e comparar o prefixo PCM válido ares com os dois fixtures.
