@@ -307,6 +307,17 @@ The same generated 32 KiB ROM was executed against Gearsystem 3.9.27 and instrum
 - **Runtime OBSERVATION — ares v148:** the internal trace recorded `tone0.volume=0` after all three writes, with `latch.type=1` and `latch.channel=0`; workflow 47306388695.
 - The ares trace contains 65,536 PSG clock records plus three port-write and three post-write records. Raw trace SHA-256: `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`.
 - The pinned ares source explains this result: data bytes with bit 7 clear update a register only when `!latch.type`; the volume latch leaves `latch.type=1`, so the following bytes are ignored by this implementation.
-- The first harness attempted to call `std::exit(0)` from the PSG worker thread at the capture limit. GDB showed process teardown entering GTK/Hiro window destruction concurrently with GUI geometry processing. The harness was corrected to close the trace and let the parent process terminate the process group after the expected byte count. Corrected rerun: workflow 47306987588, pending at the time of this audit update.
+- The first harness attempted to call `std::exit(0)` from the PSG worker thread at the capture limit. GDB showed process teardown entering GTK/Hiro window destruction concurrently with GUI geometry processing. This was an instrumentation-induced shutdown path. The corrected harness closes the trace on the PSG worker and lets the parent process terminate the GUI process group only after the exact expected byte count. Corrected executions completed successfully in workflows 47306987588 and 47307242706; the latter ran against PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`.
 
 **Assessment:** implementation-level differential OBSERVATION for this exact fixture. Neither implementation is treated as a physical hardware oracle. Hardware behavior remains UNKNOWN; no production PSG changes are authorized.
+
+
+### 8.7 Corrected ares GEAR-004 capture — verification closeout
+
+**PASS — corrected external-stop harness executed twice.** Workflows [47306987588](https://github.com/leonardo201800478/SUN/actions/runs/47306987588) and [47307242706](https://github.com/leonardo201800478/SUN/actions/runs/47307242706) completed the pinned ares v148 build, shared-ROM runtime, trace validation and artifact upload. Workflow 47307242706 ran on PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`.
+
+Both traces contain 65,542 records: 3 PSG port writes, 3 post-write state records and 65,536 clock records. The ROM SHA-256 is `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`. The port sequence is `0x90`, `0x0F`, `0x03` at aliases `0x7F`; the post-write states retain latch type 1/channel 0 and tone0 attenuation `0 → 0 → 0`. Raw trace SHA-256 is `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`. The two corrected raw trace files are byte-identical.
+
+The external process stop returns `-15` (SIGTERM) after the complete trace has been flushed. This is expected harness control flow and the workflow validates the trace before reporting PASS.
+
+**Differential OBSERVATION:** Gearsystem 3.9.27 reports channel-0 attenuation `0 → 15 → 3`; ares v148 reports tone0 attenuation `0 → 0 → 0` for the same ROM and write schedule. This is an implementation-level disagreement between pinned revisions, not a physical hardware verdict. The source-level `!latch.type` condition is consistent with the ares trace. Physical SMS1/SN76489 behavior remains **UNKNOWN**. PCM corroboration remains **NOT RUN**; no production PSG or CHRONOS change is authorized.
