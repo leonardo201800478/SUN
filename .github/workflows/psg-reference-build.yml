@@ -1,4 +1,4 @@
-name: SMS1 PSG pinned reference builds
+name: SMS1 PSG pinned ares reference build
 
 on:
   workflow_dispatch:
@@ -8,18 +8,17 @@ on:
     paths:
       - .github/workflows/psg-reference-build.yml
       - SUN-V2/tools/psg-reference/build_reference_emulators.sh
-      - SUN-V2/tools/psg-reference/reference-pins.json
 
 permissions:
   contents: read
 
 concurrency:
   group: sms1-psg-reference-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  build-pinned-references:
-    name: Build ares v148 and MAME SMS driver (Ubuntu x64)
+  build-pinned-ares:
+    name: Build pinned ares v148 SMS core (Ubuntu x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -47,12 +46,12 @@ jobs:
             liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
             libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser
 
-      - name: Build pinned ares and driver-scoped MAME
+      - name: Build pinned ares Master System core (MAME remains source-only)
         shell: bash
         run: |
           set -o pipefail
           bash SUN-V2/tools/psg-reference/build_reference_emulators.sh \
-            "$RUNNER_TEMP/sun-sms1-psg-reference" \
+            "$RUNNER_TEMP/sun-sms1-psg-ares-reference" \
             "$RUNNER_TEMP/sun-sms1-psg-reference-artifacts" \
             2>&1 | tee "$RUNNER_TEMP/sun-sms1-psg-reference-build.log"
 
