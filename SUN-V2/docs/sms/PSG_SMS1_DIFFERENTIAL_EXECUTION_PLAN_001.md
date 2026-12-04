@@ -223,7 +223,7 @@ Do not compare raw PCM checksums across different mixer/resampler paths as if th
 | Gearsystem GEAR-001 periodic-noise attenuation probe | PASS — workflow 47246039851; same LFSR at mute entry and before unmute |
 | Gearsystem GEAR-002 Tone-2 period/rate-3 coupling probe | PASS — workflow 47246341148; doubling Tone-2 period halves reported noise frequency |
 | Gearsystem GEAR-003 instrumented Tone-2 delay-carry probe | PASS — workflow 47262210737; 2048 offsets × 2 repeats = 4096/4096 pairs PASS; 4094 nonzero discriminating and 2 zero non-discriminating remainders; delay range 0..2047 |
-| Gearsystem GEAR-004 attenuation data-byte probe | IN PROGRESS — isolated workflow 47285089190; expected channel-0 attenuation sequence 0 → 15 → 3 without a new latch |
+| Gearsystem GEAR-004 attenuation data-byte probe | PASS — workflow 47285089190; observed channel-0 attenuation 0 → 15 → 3 without a new latch |
 | ares × Gearsystem identical runtime differential | NOT RUN — ares runtime capture still pending |
 | Internal tick-level trace comparison | NOT RUN |
 | PCM corroboration | NOT RUN |
@@ -240,7 +240,7 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 | GEAR-001 | Fixed periodic N/512 noise, channel 3 attenuation 0 versus 15 | **PASS on Gearsystem** — LFSR advances while audible and remains unchanged through the measured attenuation-15 interval |
 | GEAR-002 | Tone-2-derived noise (rate 3), rewrite Tone 2 period from 64 to 128 | **PASS on Gearsystem** — reported noise frequency halves; confirms live period coupling only |
 | GEAR-003 | Tone-2-derived noise with controlled Tone-2 rewrite offsets | **PASS on Gearsystem 3.9.27** — full sweep offsets 18..2065 (2048 offsets) × 2 fresh-load repeats (4096 pairs); all equality/period checks passed; 4094 nonzero remainders and 2 zero remainders separately classified. ares differential and hardware remain NOT RUN |
-| GEAR-004 | Attenuation latch followed by data bytes without a new latch | **IN PROGRESS** — Gearsystem probe checks channel-0 volume 0 → 15 → 3 across two consecutive data bytes without a new latch; ares differential pending |
+| GEAR-004 | Attenuation latch followed by data bytes without a new latch | **PASS on Gearsystem 3.9.27** — workflow 47285089190; channel-0 volume observed 0 → 15 → 3 after latch 0x90 and data bytes 0x0F/0x03 without a new latch; ROM SHA-256 8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda |
 | GEAR-005 | Fixed periodic and white-noise sequence | Compare LFSR state, feedback mode and output transitions independently of PCM filtering |
 | GEAR-006 | Mute, advance, unmute and inspect the first post-unmute sequence | Does the first audible sequence preserve phase or restart? |
 
