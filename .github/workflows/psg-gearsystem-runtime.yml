@@ -1,0 +1,50 @@
+name: Gearsystem 3.9.27 runtime MCP smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-gearsystem-runtime.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gearsystem-mcp-smoke:
+    name: Gearsystem 3.9.27 headless MCP runtime
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Install SDL3 runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-0
+
+      - name: Download pinned official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -name gearsystem -perm -u+x -print -quit)"
+          test -n "$binary"
+          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
+          file "$binary"
+          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-ldd.txt"
+          if grep -q "not found" "$RUNNER_TEMP/gearsystem-ldd.txt"; then
+            echo "Unresolved shared library dependency"
+            exit 1
+          fi
+
+      - name: Run headless MCP handshake and tool discovery
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
