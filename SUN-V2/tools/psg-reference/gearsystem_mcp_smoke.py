@@ -237,9 +237,60 @@ def noise_state(client: McpProcess) -> dict[str, int]:
     }
 
 
+def run_tone2_delay_variant(
+    client: McpProcess,
+    temp_dir: str,
+    variant_name: str,
+    high_period_byte: int,
+) -> dict[str, int]:
+    rom = bytearray(ROM_TONE2_PROGRAM)
+    # Offset 21 is the final Tone 2 high-period data byte: 0x04 is the
+    # same-period control, while 0x08 doubles the period.
+    rom[21] = high_period_byte
+    rom_path = Path(temp_dir) / f"sun_tone2_delay_{variant_name}.sms"
+    image = bytearray(0x8000)
+    image[: len(rom)] = rom
+    rom_path.write_bytes(image)
+
+    load_result = tool_payload(
+        client,
+        "load_media",
+        {"file_path": str(rom_path), "stop_at_start": True},
+    )
+    if load_result.get("success") is not True:
+        raise RuntimeError(f"Tone 2 delay ROM load failed ({variant_name}): {load_result}")
+
+    tool_payload(client, "debug_pause")
+    set_breakpoint(client, "0010")
+    tool_payload(client, "debug_continue")
+    wait_for_breakpoint(client, "0010")
+    remove_breakpoint(client, "0010")
+    set_breakpoint(client, "0018")
+    tool_payload(client, "debug_continue")
+    wait_for_breakpoint(client, "0018")
+
+    payload = psg_status(client)
+    channels = payload.get("channels", [])
+    if len(channels) != 4:
+        raise RuntimeError(f"Unexpected instrumented PSG status ({variant_name}): {payload}")
+    noise = channels[3]
+    required = ("noise_delay", "noise_period_ticks", "apu_last_time", "noise_shifter")
+    missing = [key for key in required if key not in noise]
+    if missing:
+        raise RuntimeError(
+            f"Instrumented fields missing for {variant_name}: {missing}; noise={noise}"
+        )
+    return {key: int(noise[key]) for key in required}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument(
+        "--instrumented",
+        action="store_true",
+        help="run GEAR-003 against the disposable source-instrumented Gearsystem build",
+    )
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
@@ -385,6 +436,48 @@ def main() -> int:
                     f"before={before_noise_frequency}, after={after_noise_frequency}, ratio={ratio}"
                 )
 
+            gear003_result: dict[str, Any] | None = None
+            if args.instrumented:
+                control = run_tone2_delay_variant(client, temp_dir, "control", 0x04)
+                rewritten = run_tone2_delay_variant(client, temp_dir, "period_doubled", 0x08)
+                if control["noise_period_ticks"] != 128:
+                    raise RuntimeError(f"Unexpected control noise period: {control}")
+                if rewritten["noise_period_ticks"] != 256:
+                    raise RuntimeError(f"Unexpected rewritten noise period: {rewritten}")
+                if control["noise_delay"] <= 0 or control["noise_delay"] >= 128:
+                    raise RuntimeError(
+                        "Control did not produce a discriminating nonzero old-period remainder: "
+                        f"{control}"
+                    )
+                if rewritten["noise_delay"] != control["noise_delay"]:
+                    raise RuntimeError(
+                        "Tone 2 period rewrite changed/reset the carried noise delay: "
+                        f"control={control}, rewritten={rewritten}"
+                    )
+                if rewritten["apu_last_time"] != control["apu_last_time"]:
+                    raise RuntimeError(
+                        "Control and rewrite ROMs did not reach the same APU timestamp: "
+                        f"control={control}, rewritten={rewritten}"
+                    )
+                if rewritten["noise_shifter"] != control["noise_shifter"]:
+                    raise RuntimeError(
+                        "Control and rewrite ROMs produced different LFSR state at the write boundary: "
+                        f"control={control}, rewritten={rewritten}"
+                    )
+                gear003_result = {
+                    "status": "PASS",
+                    "description": "Tone 2 period rewrite preserves pre-existing Sms_Noise::delay",
+                    "control_same_period_rewrite": control,
+                    "period_doubled_rewrite": rewritten,
+                    "interpretation": (
+                        "In the pinned Gearsystem source-instrumented build, the nonzero noise "
+                        "delay and LFSR state at the final write boundary were identical for "
+                        "same-period and doubled-period rewrites, while noise_period_ticks changed "
+                        "from 128 to 256. This confirms delay carry for this exact sequence in this "
+                        "implementation; it is not a hardware verdict or an ares comparison."
+                    ),
+                }
+
             print(
                 json.dumps(
                     {
@@ -428,6 +521,7 @@ def main() -> int:
                                     "remainder preservation."
                                 ),
                             },
+                            **({"GEAR-003": gear003_result} if gear003_result is not None else {}),
                         },
                     },
                     indent=2,
