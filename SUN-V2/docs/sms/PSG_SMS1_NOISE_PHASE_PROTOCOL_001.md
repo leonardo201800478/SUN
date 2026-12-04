@@ -84,10 +84,12 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 
 - Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; cross-emulator differential pending**.
 - Independent noise counter versus direct Tone-2 output phase: **NOT DISCRIMINATED**.
-- Tone-2 period write effect on active noise countdown: **UNKNOWN / NOT RUN**.
+- Tone-2 period write effect on active noise countdown: **UNKNOWN / NOT DISCRIMINATED**. Gearsystem GEAR-002 confirms that rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz), but does not expose or establish the carried divider remainder.
 - Noise-control write effect on divider phase: **UNKNOWN / NOT RUN**.
 - Period 0/1 behavior under Tone-2 noise mode: **UNKNOWN / NOT RUN**.
 - Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
+- Gearsystem 3.9.27 GEAR-001: **PASS, implementation-specific** — periodic N/512 LFSR changed from `0x4000` to `0x8000` during the audible interval and remained `0x8000` through the measured attenuation-15 interval; sampled before the unmute write. White-noise mode and ares runtime remain NOT RUN.
+- Gearsystem 3.9.27 GEAR-002: **PASS, implementation-specific** — rate-3 frequency followed Tone-2 period 64 → 128 with ratio 0.5. Divider remainder/phase remains UNKNOWN.
 - V2 default remains `Tone2NoiseClockPolicy::BlockUnresolved`; `IndependentCounterObservation` remains a non-default comparison model.
 - No production behavior is changed by this protocol.
 
@@ -101,6 +103,6 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 5. Repeat from the same reset state with channel 3 audible for the same number of ticks.
 6. Compare both runs in ares and Gearsystem. Repeat with white noise.
 
-**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source currently skips its LFSR stepping loop when `volume == 0`; this is a source-level implementation observation and must be confirmed by runtime execution.
+**Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation (Gearsystem only):** the pinned 3.9.27 headless probe observed LFSR `0x4000` before the audible interval, `0x8000` after the audible interval and mute write, and `0x8000` after the muted interval sampled before the unmute write. This confirms the source observation for this periodic-noise fixture in Gearsystem 3.9.27; ares runtime, white-noise mode, exact divider remainder and physical hardware remain untested.
 
 Do not treat ares/Gearsystem agreement or disagreement as physical silicon proof. The hardware behavior remains UNKNOWN until supported by primary documentation or external measurement.
