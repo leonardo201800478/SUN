@@ -1135,3 +1135,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Status:** call graph audit **PASS** (source-level). Reset com latch não-zero e primeiro clock pós-reset ainda **NOT RUN**. Próximo passo: RESET-LATCH-002, acionando a API pública `Node::System::power(true)` por adaptador de teste host; não chamar `SN76489::power()` diretamente como substituto.
 - O trace `SUNPSGE1` não registra System::power(reset), chamador, mute externo nem limites de PSG::power. Próxima versão proposta: `SUNPSGE2`, com eventos explícitos e sem reinterpretar o schema antigo.
 - Nenhum código de produção SUN alterado; V1 preservado; V2 continua comparador de pesquisa; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3; PR #1551 permanece OPEN e sem merge.
+
+
+### PSG-ARES-RESET-LATCH-002 — harness preparado
+
+- Criados `instrument_ares_reset_events.py` e `run_ares_reset_latch_probe.py` para testar o caminho público `emulator->root->power(true)` com latch previamente ativo.
+- O adaptador roda no host UI thread sob `Program::Guard`, igualando a expressão e a proteção usadas pelo hotkey/menu; não chama diretamente o método do dispositivo.
+- O trace `SUNPSGR1` registra host request/return, System power entry/exit e PSG power entry/exit; o trace `SUNPSGE1` existente fornece os snapshots de SN76489 power e clock.
+- Workflow atualizado para build desktop-ui/Xvfb e execução do probe. Fixture ROM SHA-256: `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- **Status:** PREPARED / NOT RUN. Nenhuma execução foi retornada para o commit atual pela consulta de Actions; não declarar build, captura ou equivalência como PASS.
+- Sem alteração de produção SUN/Ares. PR #1551 OPEN; sem merge. Próximo passo: executar o workflow e inspecionar logs + artefatos; só então concluir o reset latch runtime.
