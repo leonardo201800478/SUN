@@ -260,7 +260,9 @@ This is an additional source-level implementation audit. It does not replace are
 
 **OBSERVATION — ares v148:** `SN76489::clock()` invokes `noise.clock()` unconditionally before constructing the output sample. Output volume gates the emitted channel value, not the noise generator's state advancement.
 
-**HYPOTHESIS/INFERENCE:** Gearsystem's LFSR and noise-divider progression may pause while the noise channel is attenuated to silence, whereas ares continues advancing the digital generator. This is a concrete discriminating test target, not yet a claim about physical SMS1 behavior.
+**Runtime OBSERVATION — Gearsystem 3.9.27:** the pinned headless MCP probe configured periodic N/512 noise. It captured LFSR `0x4000` before an audible interval, `0x8000` after the interval and attenuation-15 write, and `0x8000` after the muted interval, sampled before the unmute write. The result confirms that the exposed LFSR did not advance during this measured muted interval in Gearsystem 3.9.27. Workflow: 47246039851.
+
+**ares status:** source audit only; equivalent runtime fixture NOT RUN. **Hardware status:** UNKNOWN. This result is implementation-specific and does not establish physical SMS1 behavior or the full divider phase.
 
 **Required runtime fixture:** program fixed periodic noise, capture the LFSR, mute only channel 3 using attenuation 15, advance a controlled number of PSG ticks, then unmute and compare LFSR/counter progression against the continuously clocked run. Run periodic and white-noise modes separately. Keep the channel's debugger mute flag disabled; the test concerns the PSG attenuation register.
 
@@ -268,7 +270,9 @@ This is an additional source-level implementation audit. It does not replace are
 
 **OBSERVATION — Gearsystem:** `Sms_Noise::run()` carries time overshoot in `delay`. Its next transition interval is `*period * 2`, with the Tone-2 mode pointing `noise.period` at `squares[2].period`. A Tone-2 period write changes the referenced period but does not explicitly reset `noise.delay` in `write_data()`.
 
-**HYPOTHESIS/INFERENCE:** this represents a phase-carrying countdown whose reload interval is sourced from Tone 2. It is not sufficient to infer equivalence to either ares's `counter/flip` representation or MAME's `m_count[3]` representation without a tick-level differential trace.
+**Runtime OBSERVATION — Gearsystem 3.9.27:** GEAR-002 configured rate-3 noise with Tone 2 period 64, then rewrote Tone 2 period to 128 without rewriting the noise-control register. MCP status reported the noise frequency changing from 1747.8247 Hz to 873.9124 Hz (ratio 0.5), while noise rate remained 3. Workflow: 47246341148.
+
+**HYPOTHESIS/INFERENCE:** the runtime result confirms that rate-3 frequency follows the live Tone 2 period in this implementation. The source carries overshoot in `noise.delay` and does not explicitly reset it on the Tone-2 period write, but neither the public MCP state nor GEAR-002 exposes the private remainder. It is not sufficient to infer equivalence to ares's `counter/flip` representation or MAME's `m_count[3]` representation without a tick-level differential trace.
 
 ### 8.3 LFSR and output observations
 
