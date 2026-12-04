@@ -31,6 +31,20 @@
 
 ## Atualização operacional — 2026-12-04
 
+### PSG-ARES-OUTPUT-001 — closeout da captura e comparação compilada
+
+- PR #1551, branch `research/psg-pcm-001-capture`, HEAD validado na execução: `49b19a9afc89912a7e070526c44831d643691901`. PR permanece aberta; nenhuma autorização de merge foi dada.
+- Ares v148 pinned (`0aafd85789215e84e1e43415c07d4c88461b7899`) build + captura PSG-only PCM/digital trace: workflow [47336421238](https://github.com/leonardo201800478/SUN/actions/runs/47336421238) **PASS**; artifact `15842362120`, SHA-256 `8be11509d990f66fca7ea548e7dbae6090da7dd032d2104eb887f48537490b7e`. O filtro captura apenas stream `PSG`, excluindo `YM2413`; a captura anterior com streams misturados foi rejeitada.
+- PCM GEAR-005/006: primeiro sample não-zero 110; transição digital `noise_output` ares tick 511; alinhamento esperado/medido 110, erro 0 samples em ambos.
+- Job de replay compilado [145054522770](https://github.com/leonardo201800478/SUN/actions/runs/47336421238/job/145054522770) **PASS**: SUN Release Rust 1.99.1 comparado por 8.191 ticks em cada fixture. Counter/flip/LFSR mismatches = 0 nos dois; output-bit mismatches = 3.520 (GEAR-005 white) e 994 (GEAR-006), primeiro mismatch tick 479.
+- Classificação: OBSERVATION de equivalência do estado interno comparado e divergência do bit de saída; HYPOTHESIS/INFERENCE de que ares mantém output latch separado do LFSR pós-shift; fase física de saída permanece UNKNOWN. Ares é a referência primária de compatibilidade de software, não prova de silício.
+- Gearsystem 3.9.27 permanece **NON-AUTHORITATIVE** e seu job opcional foi SKIPPED. Não usar Gearsystem para arbitrar diferenças, escolher política ou servir como terceiro voto.
+- Nenhuma mudança em código de produção PSG, CHRONOS, mixer, CPAL ou YM2413. `Tone2NoiseClockPolicy::BlockUnresolved` permanece. R2/R3 não foram promovidos; gameplay/F2 continuam NOT RUN.
+- Próxima investigação: trace discriminante research-only para old/new LFSR bit, ares latched `noise_output`, saída SUN e semântica de reset/hold do latch nos limites de shift, mute e noise-control write. Só reavaliar produção após revisão explícita de evidência.
+- Closeout detalhado: `docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`, seção 13.
+
+---
+
 - PR #1547 foi integrada à `main` por squash merge: `00203221ba4cf223528644f3386beee5f8076bcd`. GEAR-001–006 Gearsystem 3.9.27: PASS; GEAR-003: 2048 offsets × 2 repetições, 4096/4096 pares.
 - ares v148: GEAR-004/005/006 runtime captures PASS. Diferenças de implementação observadas em GEAR-004 e GEAR-006; GEAR-005 periodic 21/21 estados iguais, white-noise diverge nos índices 13–15 e volta a coincidir no índice 16. GEAR-006 ares avançou o LFSR cinco vezes no intervalo muted (161 clocks PSG); Gearsystem manteve o estado. PCM/output NOT RUN; hardware UNKNOWN.
 - Nenhuma alteração no PSG de produção, CHRONOS, mixer, CPAL ou YM2413. R1–R5 não foram promovidos.
