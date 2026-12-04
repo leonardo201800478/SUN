@@ -29,6 +29,10 @@ def main() -> None:
         "\tint noise_delay;\n"
         "\tint noise_period_ticks;\n"
         "\tint apu_last_time;\n"
+        "\tint pre_mutation_noise_delay;\n"
+        "\tint pre_mutation_noise_period_ticks;\n"
+        "\tunsigned pre_mutation_noise_shifter;\n"
+        "\tint pre_mutation_apu_last_time;\n"
         "\tunsigned noise_feedback;",
     )
     replace_once(
@@ -38,6 +42,10 @@ def main() -> None:
         "\tstate.noise_delay = noise.delay;\n"
         "\tstate.noise_period_ticks = noise.period ? (*noise.period * 2) : 0;\n"
         "\tstate.apu_last_time = last_time;\n"
+        "\tstate.pre_mutation_noise_delay = debug_pre_mutation_noise_delay;\n"
+        "\tstate.pre_mutation_noise_period_ticks = debug_pre_mutation_noise_period_ticks;\n"
+        "\tstate.pre_mutation_noise_shifter = debug_pre_mutation_noise_shifter;\n"
+        "\tstate.pre_mutation_apu_last_time = debug_pre_mutation_apu_last_time;\n"
         "\tstate.noise_feedback = noise.feedback;",
     )
     replace_once(
