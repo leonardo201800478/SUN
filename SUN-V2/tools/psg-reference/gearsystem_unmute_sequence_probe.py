@@ -26,15 +26,15 @@ def build_rom(destination: Path) -> tuple[dict[str, str], str]:
         0x3E, 0xF0, 0xD3, 0x7F,  # noise attenuation 0 (audible)
     ])
     code.extend([0x00] * 384)  # 1536T audible interval
-    code.extend([0x3E, 0xFF, 0xD3, 0x7F])  # mute via data byte, no new latch
+    code.extend([0x3E, 0xFF, 0xD3, 0x7F])  # latch noise attenuation 15 (mute)
     after_mute = len(code)
-    code.extend([0x3E, 0xF0])  # load unmute data byte
+    code.extend([0x3E, 0xF0])  # load volume latch byte for unmute
     code.extend([0x00] * 640)  # 2560T muted interval; A remains 0xF0
     before_unmute = len(code)
-    code.extend([0xD3, 0x7F])  # unmute via data byte, no new latch
+    code.extend([0xD3, 0x7F])  # latch noise attenuation 0 (unmute)
     after_unmute = len(code)
     code.extend([0x00] * 128)  # exactly 512T after unmute write
-    code.extend([0xD3, 0x7F])  # same-value volume data byte: commits elapsed PSG time
+    code.extend([0xD3, 0x7F])  # same-value volume latch: commits elapsed PSG time
     after_first_segment = len(code)
     code.extend([0x18, 0xFE])
     if len(code) >= 0x4000:
