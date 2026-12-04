@@ -89,13 +89,11 @@ fn load_trace(path: &str) -> Result<Vec<TraceRecord>, Box<dyn Error>> {
         return Err(format!("{path}: invalid SUNPSG1 trace header").into());
     }
     let payload = &raw[TRACE_MAGIC.len()..];
-    if payload.len() % RECORD_SIZE != 0 {
+    let (chunks, remainder) = payload.as_chunks::<RECORD_SIZE>();
+    if !remainder.is_empty() {
         return Err(format!("{path}: truncated trace payload").into());
     }
-    Ok(payload
-        .chunks_exact(RECORD_SIZE)
-        .map(decode_record)
-        .collect())
+    Ok(chunks.iter().map(|chunk| decode_record(chunk)).collect())
 }
 
 fn snapshot_from_ares(record: TraceRecord) -> Result<SmsPsgSnapshotV1, Box<dyn Error>> {
