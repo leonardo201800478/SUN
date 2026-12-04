@@ -103,3 +103,11 @@ A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION
 - GEAR-005 trace SHA-256 `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e`; GEAR-006 trace SHA-256 `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464`.
 
 **Limite:** os vetores estabelecem comportamento das implementações Ares/SUN fixadas. Não promovem uma política física SMS1 nem alteram a default Tone2.
+
+
+## 9. Proveniência e limites das fontes de hardware
+
+- [TI SN76489AN datasheet](https://ftp.whtech.com/datasheets%20and%20manuals/Datasheets%20-%20TI/SN76489.pdf): para o IC discreto, declara que mudança no noise control register limpa o shift register e que a fonte de ruído alimenta um atenuador. Não define a fase do bit de saída nem o latch/reset de host; não é automaticamente o PSG integrado Sega do SMS1.
+- [SMS Power — SN76489](https://www.smspower.org/Development/SN76489): histórico registra amostragem de ruído do SMS1 por Charles MacDonald em 21/04/2003, com padrão de bits igual ao SMS2/GG/Genesis. Isso não inclui alinhamento temporal, evento de latch ou reset.
+- [John Kortink — SN76489](https://www.zeridajh.org/articles/me_sn76489_sound_chip_details/index.html): medição do SN76489 discreto no Acorn BBC, sequência de 15 bits; não transferir a fórmula output pós-shift/invertida para o SMS1 de 16 bits.
+- Classificação: TI = FACT documental limitado ao discrete SN76489AN; SMS Power history = OBSERVATION documental de medição SMS1 sem fase; Kortink = OBSERVATION para variante BBC; fase/latch/reset SMS1 = UNKNOWN.
