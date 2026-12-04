@@ -121,13 +121,30 @@ def main() -> int:
     parser.add_argument(
         "--offsets",
         default="18,19,20,31,32,33,64,127,128,255,256,511,512,1024,2048,2065",
-        help="comma-separated exact T-state gaps (default: boundary/representative sample)",
+        help="comma-separated exact T-state gaps (default: representative sample)",
+    )
+    parser.add_argument(
+        "--full-sweep",
+        action="store_true",
+        help="test every exact gap from 18 through 2065 T-states",
+    )
+    parser.add_argument(
+        "--repeats",
+        type=int,
+        default=1,
+        help="repeat every control/period-doubled pair from a fresh ROM load",
     )
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise SystemExit(f"Gearsystem binary is missing or not executable: {binary}")
-    offsets = [int(value.strip()) for value in args.offsets.split(",") if value.strip()]
+    if args.repeats < 1:
+        raise SystemExit("--repeats must be at least 1")
+    offsets = (
+        list(range(18, 2066))
+        if args.full_sweep
+        else [int(value.strip()) for value in args.offsets.split(",") if value.strip()]
+    )
     if not offsets or len(offsets) != len(set(offsets)):
         raise SystemExit("offset list must be non-empty and contain no duplicates")
     for offset in offsets:
@@ -163,44 +180,68 @@ def main() -> int:
             raise RuntimeError(f"required MCP tools missing: {sorted(missing)}")
 
         results: list[dict[str, Any]] = []
+        min_delay: int | None = None
+        max_delay: int | None = None
+        lfsr_states: set[int] = set()
         with tempfile.TemporaryDirectory(prefix="sun-gear003-sweep-") as temp_dir:
-            for gap in offsets:
-                control = run_variant(client, temp_dir, gap, "control", 0x04)
-                doubled = run_variant(client, temp_dir, gap, "doubled", 0x08)
-                checks = {
-                    "control_period_ticks_2048": control["noise_period_ticks"] == 2048,
-                    "doubled_period_ticks_4096": doubled["noise_period_ticks"] == 4096,
-                    "same_nonzero_delay": (
-                        control["noise_delay"] == doubled["noise_delay"]
-                        and 0 < control["noise_delay"] < 2048
-                    ),
-                    "same_lfsr": control["noise_shifter"] == doubled["noise_shifter"],
-                    "same_apu_timestamp": control["apu_last_time"] == doubled["apu_last_time"],
-                }
-                status = "PASS" if all(checks.values()) else "FAIL"
-                results.append({
-                    "offset_tstates": gap,
-                    "status": status,
-                    "checks": checks,
-                    "control": control,
-                    "period_doubled": doubled,
-                })
-                print(json.dumps(results[-1], sort_keys=True))
-                if status != "PASS":
-                    raise RuntimeError(f"GEAR-003 offset {gap} failed: {results[-1]}")
+            for repeat_index in range(args.repeats):
+                for gap in offsets:
+                    control = run_variant(client, temp_dir, gap, f"control_r{repeat_index}", 0x04)
+                    doubled = run_variant(client, temp_dir, gap, f"doubled_r{repeat_index}", 0x08)
+                    checks = {
+                        "control_period_ticks_2048": control["noise_period_ticks"] == 2048,
+                        "doubled_period_ticks_4096": doubled["noise_period_ticks"] == 4096,
+                        "same_nonzero_delay": (
+                            control["noise_delay"] == doubled["noise_delay"]
+                            and 0 < control["noise_delay"] < 2048
+                        ),
+                        "same_lfsr": control["noise_shifter"] == doubled["noise_shifter"],
+                        "same_apu_timestamp": control["apu_last_time"] == doubled["apu_last_time"],
+                    }
+                    status = "PASS" if all(checks.values()) else "FAIL"
+                    result = {
+                        "repeat": repeat_index + 1,
+                        "offset_tstates": gap,
+                        "status": status,
+                        "checks": checks,
+                        "control": control,
+                        "period_doubled": doubled,
+                    }
+                    results.append(result)
+                    if status != "PASS":
+                        print(json.dumps(result, sort_keys=True))
+                        raise RuntimeError(f"GEAR-003 offset {gap}, repeat {repeat_index + 1} failed")
+                    delay = control["noise_delay"]
+                    min_delay = delay if min_delay is None else min(min_delay, delay)
+                    max_delay = delay if max_delay is None else max(max_delay, delay)
+                    lfsr_states.add(control["noise_shifter"])
+                print(json.dumps({
+                    "repeat": repeat_index + 1,
+                    "status": "PASS",
+                    "offsets_completed": len(offsets),
+                }, sort_keys=True))
+
+        expected_pairs = len(offsets) * args.repeats
+        if len(results) != expected_pairs:
+            raise RuntimeError(f"coverage mismatch: {len(results)} != {expected_pairs}")
+        if args.full_sweep and len(offsets) != 2048:
+            raise RuntimeError(f"full-sweep coverage mismatch: expected 2048 offsets, got {len(offsets)}")
 
         print(json.dumps({
             "status": "PASS",
-            "case": "GEAR-003 representative offset sweep",
+            "case": "GEAR-003 full offset sweep" if args.full_sweep else "GEAR-003 representative offset sweep",
             "gear_system_commit": "7babc530c30b5bfd06f300a899e44074f8cadcbc",
-            "offset_count": len(results),
-            "offsets": offsets,
+            "offset_count": len(offsets),
+            "repeat_count": args.repeats,
+            "pair_count": len(results),
+            "offset_range": [offsets[0], offsets[-1]],
+            "delay_range": {"min": min_delay, "max": max_delay},
+            "observed_lfsr_states": sorted(lfsr_states),
             "interpretation": (
-                "For each listed exact gap, the instrumented Gearsystem runtime preserved "
-                "the observed nonzero noise delay, LFSR state, and APU timestamp across "
-                "same-period versus period-doubled Tone-2 rewrites. This is implementation-"
-                "specific evidence for the sampled offsets, not a full 2048-offset sweep "
-                "or a physical hardware verdict."
+                "For every tested exact gap and fresh-load repeat, the instrumented Gearsystem "
+                "runtime preserved the observed nonzero noise delay, LFSR state, and APU timestamp "
+                "across same-period versus period-doubled Tone-2 rewrites. This is implementation-"
+                "specific evidence for the tested offsets, not a physical hardware verdict."
             ),
         }, indent=2, sort_keys=True))
         return 0
