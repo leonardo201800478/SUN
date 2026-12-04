@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 ARES_COMMIT = "0aafd85789215e84e1e43415c07d4c88461b7899"
-MAGIC = b"SUNPSG1\\0"
+MAGIC = b"SUNPSG1\0"
 RECORD = struct.Struct("<BQHBBBHHBBHHBBHHHBBBBB")
 FIELDS = (
     "kind", "tick", "address", "data", "latch_type", "latch_channel",
