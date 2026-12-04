@@ -37,6 +37,14 @@
 - **Correção aplicada:** §18 agora distingue benchmark sintético R3, medição integrada de `step_frame()` e frame pacing; referencia `SMS_PERF_BUDGET_001.md` e mantém o teto de 8,00 ms como critério de máquina, sem promovê-lo a propriedade temporal isolada ou PASS medido.
 - **Estado:** RESOLVIDO DOCUMENTALMENTE; a medição integrada continua BLOCKED / NOT RUN até a máquina SMS vertical completa.
 
+### R1-AUD-005 — R1-EXIT-03 não contempla HYPOTHESIS/INFERENCE usado na matriz de fronteiras
+
+- **Classificação:** NORMATIVE CONSISTENCY / EVIDENCE TAXONOMY.
+- **Observação:** o critério R1-EXIT-03 exigia FACT/OBSERVATION ou UNKNOWN, mas a §7.5 classifica explicitamente a amostragem de leitura de memória não-M1 e a leitura de I/O como INFERENCE delimitada.
+- **Impacto:** a matriz poderia satisfazer a classificação de evidência e ainda assim falhar literalmente no critério de saída; alternativamente, um revisor poderia tratar indevidamente a inferência como FACT.
+- **Correção aplicada:** R1-EXIT-03 agora admite HYPOTHESIS/INFERENCE somente com justificativa, escopo e limitação explícitos, proibindo sua promoção a FACT e exigindo que a limitação afete a alegação de compatibilidade.
+- **Estado:** CORRIGIDO DOCUMENTALMENTE; confirmar consistência na revisão integral de §7.5 e §16.15.
+
 ## 2. Pontos já cobertos na baseline, sujeitos à revalidação
 
 A leitura inicial confirma que o contrato contém regras explícitas para:
