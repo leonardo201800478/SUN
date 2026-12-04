@@ -1207,3 +1207,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - John Kortink mediu SN76489 discreto no Acorn BBC: sequência 15-bit/32767 e saída descrita como inverso do bit 0 pós-shift. Variante BBC, não transferível automaticamente ao SMS1 de 16 bits.
 - Conclusão: evidência empírica de padrão SMS1 existe, mas não fecha fase de saída nem semântica de latch/reset. SMS1 físico continua UNKNOWN nessas dimensões.
 undefined
+
+### PSG — ajuste de classificação da fase histórica (2026-12-04)
+
+- A discussão SMS Power de 2002 (Maxim/Heliophobe) publica modelo derivado de ruído SMS amostrado com output bit 0 lido antes do shift; período 57.337. Isso fornece OBSERVATION documental forte para pré-shift na sequência de saída observável.
+- A nota histórica SMS Power de 2003 citada anteriormente só afirma igualdade do padrão de bits SMS1/SMS2/GG/Genesis; ela, isoladamente, não fixa fase. A fase pré-shift vem do algoritmo publicado em 2002.
+- O manual SUPER PSG (2013–2014) corrobora secundariamente 16-bit Sega, taps 0/3, período 57.337 e reset seed 0x8000. A recorrência mapeia 0x8000→0x4000 em um shift; alinhamento da amostra do fórum é inferência.
+- Corrigida a classificação: a sequência pré-shift é a interpretação mais bem sustentada por evidência histórica; arquitetura física de latch, fase absoluta após reset e resposta imediata a noise-control write/reset continuam UNKNOWN. Nenhuma alteração de produção.
