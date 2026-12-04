@@ -263,7 +263,7 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 
 **Trace evidence:** workflow 47306388695, artifact 15826557266. Raw trace SHA-256 `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`. Artifact ZIP SHA-256 `ddf4b1e575443a36d43034f91f6505f12698a7ee18466c781e3c2234b3ebc8c1`. The normal and GDB-captured trace files were byte-identical.
 
-**Harness failure and correction:** the initial instrumentation called `std::exit(0)` at the tick limit from the ares PSG worker thread. The GDB backtrace showed that global process teardown then entered GTK/Hiro window/menu destruction while another thread was processing window geometry. This is consistent with an instrumentation-induced shutdown race, not evidence of a PSG failure. The harness was changed so the instrumentation flushes/closes the trace without terminating the process; the Python parent waits for the exact expected trace size and then terminates the process group externally. The corrected harness is under rerun in workflow 47306987588. Until that rerun completes, the capture is **structurally complete preliminary evidence**, while the corrected workflow is **IN PROGRESS**.
+**Harness failure and correction:** the initial instrumentation called `std::exit(0)` at the tick limit from the ares PSG worker thread. The GDB backtrace showed that global process teardown then entered GTK/Hiro window/menu destruction while another thread was processing window geometry. This is consistent with an instrumentation-induced shutdown race, not evidence of a PSG failure. The harness was changed so the instrumentation flushes/closes the trace without terminating the process; the Python parent waits for the exact expected trace size and then terminates the process group externally. The corrected external-stop harness completed successfully in workflows [47306987588](https://github.com/leonardo201800478/SUN/actions/runs/47306987588) and [47307242706](https://github.com/leonardo201800478/SUN/actions/runs/47307242706). Both runs built the pinned ares v148 Master System core, executed the shared ROM, captured the complete trace and uploaded the artifact. The second run was executed against PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`; its trace is byte-identical to the first corrected run and to the structurally complete initial trace. The corrected harness result is **PASS**.
 
 **Differential classification:** this is a repeatable implementation-level disagreement for the identical ROM/write schedule: Gearsystem applies the selected attenuation data bytes; ares v148 ignores them under its current latch-type logic. Neither implementation is selected as the physical SN76489/SMS1 oracle. Hardware behavior remains **UNKNOWN**.
 
@@ -273,8 +273,42 @@ The Gearsystem source audit adds these discriminating cases to the first runtime
 | Gearsystem 3.9.27 GEAR-004 runtime | PASS — workflow 47306988939 |
 | ares v148 build and 65,536-clock trace capture | PASS — trace structurally complete |
 | ares process exit using initial worker-thread stop hook | FAIL — instrumentation-induced shutdown path |
-| Corrected external-stop ares harness rerun | IN PROGRESS — workflow 47306987588 |
+| Corrected external-stop ares harness rerun | PASS — workflows 47306987588 and 47307242706; second run on PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5` |
 | GEAR-004 implementation differential | OBSERVATION — `[0,15,3]` versus `[0,0,0]` |
 | Physical hardware verdict | UNKNOWN |
 | PSG production changes | NOT AUTHORIZED |
 | CHRONOS/V2 production changes | NOT AUTHORIZED |
+
+
+## 10. Corrected ares capture — final GEAR-004 runtime evidence
+
+**Corrected harness: PASS.** The external-stop implementation completed on two independent workflow runs:
+- [47306987588](https://github.com/leonardo201800478/SUN/actions/runs/47306987588), artifact [15825914278](https://github.com/leonardo201800478/SUN/actions/runs/47306987588).
+- [47307242706](https://github.com/leonardo201800478/SUN/actions/runs/47307242706), artifact [15827028663](https://github.com/leonardo201800478/SUN/actions/runs/47307242706), executed against PR head `3f89fd4ce36133ae176ab8e0b97d87a71117cd5`.
+
+Both runs completed all steps: pinned source checkout, disposable instrumentation, ares Master System core build, shared-ROM execution, trace validation and artifact upload. The runner intentionally terminated the GUI process externally after the trace reached the exact byte count; runtime exit code `-15` is the expected SIGTERM after successful capture, not a failed PSG test.
+
+**Independent artifact validation:**
+- ROM SHA-256: `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`.
+- Trace format: 8-byte `SUNPSG1\0` header followed by 65,542 packed records of 37 bytes.
+- Record counts: 3 port writes, 3 post-write states, 65,536 PSG clock states.
+- Port writes: `0x907F ← 0x90`, `0x0F7F ← 0x0F`, `0x037F ← 0x03`; each address passes the PSG port decode mask used by the probe.
+- Post-write states: latch type 1, channel 0, tone0 attenuation `0 → 0 → 0`.
+- Raw trace SHA-256: `4de4fae49d6a41dc811349f2d07af22e44ceb063657337131af66c8424398025`.
+- First corrected artifact ZIP SHA-256: `f2f1fe443332fdb62d1a0d81bcd44b3d22341d3f027b7729ef56ea8e6d09a235`.
+- Second artifact ZIP SHA-256: `3c255e62b554d99a32324635bc26c1800432a8c7608ba172e0c4593536f23102`.
+- The two corrected raw trace files are byte-identical.
+
+**Differential classification:** the same ROM and write schedule yield Gearsystem channel-0 attenuation `0 → 15 → 3` and ares v148 tone0 attenuation `0 → 0 → 0`. This is a repeatable **OBSERVATION** of an implementation-level disagreement between the pinned versions. The ares source's `!latch.type` condition explains its result. It does not establish which implementation matches physical SMS1/SN76489 hardware; hardware behavior remains **UNKNOWN**.
+
+| Activity | Final status |
+|---|---|
+| Shared ROM identity and write schedule | PASS |
+| Gearsystem 3.9.27 GEAR-004 | PASS |
+| ares v148 source build and runtime capture | PASS |
+| Corrected external-stop harness, two runs | PASS |
+| Raw trace equality across corrected runs | PASS |
+| GEAR-004 implementation differential | OBSERVATION |
+| PCM comparison | NOT RUN |
+| Physical hardware verdict | UNKNOWN |
+| Production PSG/CHRONOS modifications | NOT AUTHORIZED |
