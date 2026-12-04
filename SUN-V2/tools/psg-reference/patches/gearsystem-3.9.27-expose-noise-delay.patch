@@ -1,40 +1,21 @@
 diff --git a/src/audio/Sms_Apu.h b/src/audio/Sms_Apu.h
 --- a/src/audio/Sms_Apu.h
 +++ b/src/audio/Sms_Apu.h
-@@ -21,9 +21,12 @@
- 	Channel channels [4];
- 	int latch;
- 	unsigned ggstereo;
- 	unsigned noise_shifter;
+@@ -24,0 +25,3 @@
 +	int noise_delay;
 +	int noise_period_ticks;
 +	int apu_last_time;
- 	unsigned noise_feedback;
- 	bool noise_white;
- 	int noise_rate;
- 	bool ti_chip;
- };
 diff --git a/src/audio/Sms_Apu.cpp b/src/audio/Sms_Apu.cpp
 --- a/src/audio/Sms_Apu.cpp
 +++ b/src/audio/Sms_Apu.cpp
-@@ -521,6 +521,9 @@
- 	state.latch = latch;
- 	state.ggstereo = ggstereo_save;
- 	state.noise_shifter = noise.shifter;
+@@ -524,0 +525,3 @@
 +	state.noise_delay = noise.delay;
 +	state.noise_period_ticks = noise.period ? (*noise.period * 2) : 0;
 +	state.apu_last_time = last_time;
- 	state.noise_feedback = noise.feedback;
- 	state.noise_white = (noise.feedback == noise_feedback);
- 	state.ti_chip = ti_chip_mode;
 diff --git a/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp b/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
 --- a/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
 +++ b/platforms/shared/desktop/mcp/mcp_debug_adapter.cpp
-@@ -961,4 +961,7 @@
-             channel["noise_rate_name"] = noise_rate_names[psg_state.noise_rate];
-             channel["noise_shifter"] = psg_state.noise_shifter;
+@@ -962,0 +963,3 @@
 +            channel["noise_delay"] = psg_state.noise_delay;
 +            channel["noise_period_ticks"] = psg_state.noise_period_ticks;
 +            channel["apu_last_time"] = psg_state.apu_last_time;
- 
-             if (psg_state.noise_rate < 3)
