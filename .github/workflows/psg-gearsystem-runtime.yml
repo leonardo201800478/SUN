@@ -5,7 +5,7 @@ on:
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
-      - "SUN-V2/tools/psg-reference/patches/gearsystem-3.9.27-expose-noise-delay.patch"
+      - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
   workflow_dispatch:
 
 permissions:
@@ -81,15 +81,14 @@ jobs:
           sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
           dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev
 
-      - name: Apply disposable observability-only patch
+      - name: Apply exact-anchor disposable instrumentation
         run: |
           set -euo pipefail
-          patch="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/patches/gearsystem-3.9.27-expose-noise-delay.patch"
-          git -C gearsystem apply --unidiff-zero --check "$patch"
-          git -C gearsystem apply --unidiff-zero "$patch"
+          script="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+          python3 "$script" --source-root gearsystem
           git -C gearsystem diff --check
           git -C gearsystem diff --stat
-          sha256sum "$patch"
+          sha256sum "$script"
 
       - name: Build instrumented Gearsystem (not MAME)
         run: |
