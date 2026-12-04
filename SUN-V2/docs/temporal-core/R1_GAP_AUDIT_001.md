@@ -1,8 +1,8 @@
 # R1 — auditoria inicial de lacunas documentais
 
-**Data:** 2026-12-04  
-**Estado:** AUDITORIA PARCIAL — NÃO APROVA R1  
-**Baseline:** R1 v0.3.18, SHA histórico `ac912f342ff303b3fdc554b90d00e85b23d86c76`  
+**Data:** 2026-12-04
+**Estado:** AUDITORIA PARCIAL — NÃO APROVA R1
+**Baseline:** R1 v0.3.18, SHA histórico `ac912f342ff303b3fdc554b90d00e85b23d86c76`
 **Governança:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
 
 ## 1. Achados confirmados
