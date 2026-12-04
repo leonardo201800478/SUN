@@ -1,7 +1,7 @@
 # SMS1 PSG — differential execution plan 001
 
 **Date:** 2026-12-04
-**Status:** ARES PCM + DIGITAL TRACE CAPTURE PASS; COMPILED SUN DIFFERENTIAL PASS WITH OUTPUT-PHASE DIVERGENCE; GEARSYSTEM NON-AUTHORITATIVE
+**Status:** ARES PCM + COMPILED SUN DIFFERENTIAL PASS; OUTPUT-LATCH DISCRIMINATOR PARTIAL — EXISTING TRACE LIMITS IDENTIFIED; GEARSYSTEM NON-AUTHORITATIVE
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Prerequisite:** source audit [PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md](PSG_SMS1_REFERENCE_IMPLEMENTATION_AUDIT_001.md) merged in PR #1533
 **Issue:** [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
@@ -427,3 +427,87 @@ The comparator is a research example only; it does not change the production cra
 - R2/R3 and gameplay validation: **NOT PROMOTED / NOT RUN**.
 
 Next, preserve the present production behavior and build a separate research-only discriminating test around the output latch: capture old/new LFSR bit, ares latched output, and SUN output at every shift boundary, including before/after mute and noise-control writes. Test whether the discrepancy is solely sampling convention or whether output latch reset/hold semantics also differ. Do not modify production until the evidence review explicitly resolves the compatibility contract.
+
+
+## 14. PSG-ARES-OUTPUT-001 — auditoria do discriminador de output latch (2026-12-04)
+
+### 14.1 Estado real da execução e proveniência
+
+A PR #1551 permanece OPEN, base `main`, branch `research/psg-pcm-001-capture`, sem merge. O HEAD efetivamente testado pela execução #47341748807 é `76a9249dab6303a9b460d1c026980c408fa1de50`; não usar o SHA anterior `49b19a9afc89912a7e070526c44831d643691901` como HEAD atual.
+
+- Workflow [#47341748807](https://github.com/leonardo201800478/SUN/actions/runs/47341748807): job Ares PASS; comparação Rust compilada PASS; Gearsystem SKIPPED.
+- Artefato Ares ID `15847040577`; ZIP SHA-256 `ccbf59af1276b5b0a58d74f1d6cf1da228191bbf1c5c99b74425193482661b37`; 128.278 bytes; não expirado.
+- Ares v148 source commit `0aafd85789215e84e1e43415c07d4c88461b7899`; core `ms`; perfil SMS1 NTSC-U.
+- Binário instrumentado SHA-256 `965a87aa33339b13890a9f3dbbddf56c249b7874a296652c49611af3557c2d47`.
+- Ambiente observado: Ubuntu 24.04 runner, Linux x86_64/glibc 2.39, GCC/G++ 13.3.0, Python 3.12.3, CMake/Ninja, ALSA null. Versões exatas de CMake/Ninja não foram preservadas no artefato.
+- ROM GEAR-005 white SHA-256 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`.
+- ROM GEAR-006 mute/unmute SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`.
+- PCM: 48 kHz, mono, float64 little-endian, 1.536 frames por fixture, stream `PSG` isolada; stream `YM2413` excluída.
+- O log registra o hash do header de instrumentação PCM (`1b50d4f44ed7223559802528bbe71c20852e1d0a046fb79f81ec89130a852a96`), mas **não registra o SHA-256 do patch completo aplicado ao source Ares nem do header de trace**. Não inventar nem reconstruir esse hash a partir do ZIP. O próximo runner deverá preservar o diff completo e seu SHA-256.
+
+Hashes dos dados no artefato:
+| Fixture | Trace SHA-256 | PCM container SHA-256 | Raw F64LE SHA-256 |
+|---|---|---|---|
+| GEAR-005 white | `8b6f3f3a61665161d24c5b12d18f8171c5e2a43dfebbe3da7d7d2fe9ebc7088e` | `47ac81d7fb514b51e1ea639621d578d18eac3644e2e0fb2eb19cae2bfa0fbd84` | `1664fec0f9e0acc5f542988b7670b47c9fd940e9840e2bef8c7e4f1977578c53` |
+| GEAR-006 mute/unmute | `cf664f34576e136fe50d8f2f7c92605c0816617f34560cd1e1c4c4a9fd6bd464` | `5b0e30c4b6abf8dd6ccba290f33d3c0ccd618e0768bbd5077d7bfedd5f4a7a0e` | `f75ead0a0917c2ac888c2b5eb316d0bafae088659a712c69ecbb78b76a75717a` |
+
+### 14.2 Source facts — Ares v148 (implementation only)
+
+Inspected pinned source `ares/component/audio/sn76489/sn76489.cpp`, blob SHA `f023c0979d4932ab77b3a4518207cb9cde98e153`.
+
+- **FACT — Ares implementation:** `Noise::clock()` decrements the noise counter; on terminal count it reloads the divider. Only when `flip ^= 1` evaluates true does it assign `noise.output = noise.lfsr.bit(0)`, then shift the LFSR.
+- **FACT — Ares implementation:** the assignment samples bit 0 before the shift. The output field is separate from the LFSR field and is not recomputed from the post-shift LFSR after that assignment.
+- **FACT — Ares implementation:** noise-control writes set `rate`, `enable` and `lfsr = 0x8000`; that case does not explicitly assign `noise.output`, `noise.counter` or `noise.flip`.
+- **FACT — Ares implementation:** `SN76489::power()` assigns `noise = {}`, which resets the output field along with the other noise state.
+- These are facts about the pinned source implementation only. They are not FACT claims about physical SMS1/SN76489 behavior.
+
+### 14.3 Trace-derived observations from #47341748807
+
+The existing `SUNPSG1` trace records state after `SN76489::clock()`; it does not directly emit pre-clock, pre-shift and post-shift event records. The immediately preceding clock record nevertheless allows the old LFSR state to be reconstructed for the captured sequence.
+
+| Fixture / tick | LFSR before shift (previous record) | LFSR after shift | Ares `noise_output` after clock | Meaning |
+|---|---:|---:|---:|---|
+| GEAR-005 / 479 | `0x4002` | `0x2001` | 0 | old bit 0 = 0; new bit 0 = 1 |
+| GEAR-005 / 511 | `0x2001` | `0x9000` | 1 | old bit 0 = 1; new bit 0 = 0 |
+| GEAR-006 / 479 | `0x0002` | `0x0001` | 0 | old bit 0 = 0; new bit 0 = 1 |
+| GEAR-006 / 511 | `0x0001` | `0x8000` | 1 | old bit 0 = 1; new bit 0 = 0 |
+
+- **OBSERVATION:** at these terminal-count events, Ares output matches the old LFSR bit 0 and not the post-shift bit 0.
+- **OBSERVATION:** the first LFSR shift after the initial noise setup occurs at tick 31 in the captured traces. The output remains 0; because the sampled old bit is also 0, this does not by itself expose a value-changing latch update.
+- **OBSERVATION:** GEAR-006 mute write is at tick 98 and unmute at tick 259. The LFSR continues changing during the muted interval (five transitions at ticks 127, 159, 191, 223 and 255); the captured output latch remains 0.
+- **OBSERVATION:** both PCM streams first become non-zero at sample 110; the first Ares `noise_output` transition is tick 511 and the captured source-rate conversion predicts sample 110 (zero-sample onset error).
+- **HYPOTHESIS/INFERENCE:** the observed output sequence is consistent with an independently retained latch updated from pre-shift LFSR bit 0 on the active noise-divider edge.
+- The current GEAR-006 mute window occurs before `noise_output` becomes 1. It therefore does **not** discriminate whether a non-zero latch is retained through mute/unmute.
+- Existing fixtures do not perform a noise-control rewrite after the latch becomes non-zero. They do not discriminate whether that write preserves or reinitializes the output latch.
+- The trace does not include a `power()` event record or a second reset sequence. Cold-power and reset reinitialization are not runtime-verified by this artifact.
+
+### 14.4 Discriminator coverage and disposition
+
+| Required discriminator | Evidence in #47341748807 | Status |
+|---|---|---|
+| LFSR bit 0 before/after shift | Reconstructed from adjacent post-clock records at selected boundaries | PARTIAL |
+| Ares output before/after shift | Post-clock output only; before value inferred from prior record | PARTIAL |
+| First shift after noise configuration | Tick 31 observed; output value unchanged | PARTIAL |
+| Non-zero latch retained through mute/unmute | Existing mute window precedes first output=1 | NOT COVERED |
+| Noise-control rewrite after output=1 | No such write in either fixture | NOT COVERED |
+| Cold power / reset latch initialization | Source inspected; runtime power event absent | NOT COVERED |
+| PCM relation | Tick 511 ↔ sample 110 for both fixtures | PASS, limited to these captures |
+| Patch hash / full source diff provenance | Not emitted by current runner | BLOCKED |
+
+**Disposition: PARTIAL / BLOCKED.** The existing trace establishes the Ares pre-shift sampling relation for the cited events, but it does not close the requested latch-retention, post-latch mute, noise-control rewrite or reset discriminators. No policy change is justified.
+
+### 14.5 Required next research-only increment
+
+1. Add a separate versioned event trace in the disposable Ares source build. Preserve explicit event stages: `noise_clock_entry`, `divider_terminal`, `latch_before_assignment`, `latch_after_assignment`, `lfsr_before_shift`, `lfsr_after_shift`, `noise_clock_exit`, `noise_write_before/after`, and `power_before/after`. Do not alter the existing `SUNPSG1` binary format in place.
+2. Record counter, flip, LFSR, old/new bit 0, output latch, rate, enable and attenuation in each relevant event. Include a monotonically increasing event sequence and the fixture-relative PSG tick; do not use host wall-clock time.
+3. Add deterministic fixtures with identical ROM bytes and write schedules across reruns:
+   - first divider/shift after noise-control setup, with a seed/phase that makes the sampled bit observable;
+   - mute only after the output latch has become 1, keep muted across at least one later latch update, then unmute;
+   - rewrite noise control after output latch has become 1 and inspect whether the latch holds or resets independently of the LFSR seed reset;
+   - capture cold-power `power()` entry/exit. Treat an externally induced power/reset as a separate fixture and record the exact invocation path.
+4. Capture PSG-only PCM for the extended fixtures only where the valid sample budget covers the event window. Preserve sample rate, stream filter, tap point, channel count, filters and source-rate metadata. PCM is corroboration, not a replacement for the digital event trace.
+5. Emit the exact Ares source commit, ROM SHA-256, instrumenter script SHA-256, generated Ares patch SHA-256, patched-file list, Ares binary SHA-256, compiler/CMake/Ninja versions, OS image, raw event trace SHA-256 and PCM SHA-256 in the artifact manifest.
+6. Extend the compiled SUN comparator as a research-only tool to evaluate explicit candidate relations (pre-shift sample, post-shift sample, independent hold latch, reset-on-write/reset-on-power). It must report exact event-level mismatch counts and first mismatch; no tolerance or majority vote.
+7. Keep Ares as the sole primary software reference, Gearsystem non-authoritative/optional, and MAME source-only. Keep all SUN production code and `Tone2NoiseClockPolicy::BlockUnresolved` unchanged.
+
+No code in the production PSG, CHRONOS, mixer, CPAL, YM2413 or VDP is authorized by this addendum. No R2/R3 gate or gameplay claim is promoted.
