@@ -1030,3 +1030,37 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
 - **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+
+
+
+---
+
+## Auditoria de continuidade — 2026-12-04 (após PR #1552)
+
+**Main auditada:** `cc4b986038fec50fdeba589fa46409f92d45dc60` (squash merge da PR #1552).
+**CI da main:** workflow #47418616964 observado como `IN_PROGRESS` no momento deste registro; não classificar como PASS até conclusão.
+**PR #1552:** MERGED; CI #47418170182 SUCCESS no HEAD `2fff6da75bb9c5614201df07eb21f5637d7a325b`. Documento `docs/performance/SMS_PERF_BUDGET_001.md` publicado. Teto de 8,00 ms/frame é requisito, não medição alcançada.
+
+### Estado das PRs remanescentes
+
+- **#1553 — contrato de mixer PSG/FM:** nova PR documental baseada diretamente na main auditada; substitui a antiga #1524, cuja branch estava 43 commits atrás e divergida. HEAD `5785c56c57324ecbabb5935c707f5920bf8fc72b`. CI ainda não associado/observado no momento deste registro. Sem código de produção; ganhos permanecem não selecionados.
+- **#1551 — pesquisa diferencial PSG/PCM:** permanece OPEN e não mergeável; HEAD informado pelo GitHub `c54d9698cf6a686f70b58709c4db75fc530a0368`, 142 commits à frente e 1 atrás da main após #1552. CI #47408187340 e microbenchmark #47408187408 SUCCESS nesse HEAD. Isso valida os jobs executados, não resolve divergências de output, não demonstra equivalência PCM SUN × Ares e não prova hardware. Sem review independente registrado. Não mesclar enquanto a branch não for reconciliada com a main, o escopo for revisado e a evidência permanecer claramente delimitada.
+- **#1524:** manter como branch histórica/stale; conteúdo reapresentado em #1553. Não mesclar a branch original.
+- **#1546 — build MAME:** branch antiga, divergida e atrás da main. A estratégia vigente no script da main é Ares build + MAME source-only; portanto, a proposta antiga de compilar MAME não deve ser transplantada. Reavaliar/encerrar a PR obsoleta após confirmar que não há alteração útil ainda ausente.
+- **#1540 — gerador de ROM diagnóstica:** permanece com finding P2 aberto no byte de tamanho de ROM 32 KiB (esperado `0x4C`, não `0x42`) e outros requisitos de cenário já identificados. Não mesclar. A correção histórica foi publicada separadamente em #1541; confirmar se a PR aberta #1540 ainda é apenas duplicata obsoleta antes de qualquer ação.
+- **#1552:** MERGED; não reabrir nem duplicar.
+
+### Governança — bloqueio explícito
+
+O contexto de instruções vigente fornecido pelo responsável nesta continuidade declara R1 em elaboração e R2–R5 não aprovados. Os documentos versionados em main ainda declaram R1/R2 aprovados, R3 fechado sem candidato selecionado e R4/R5 aprovados com limitações aceitas. Este registro operacional não revoga nem reescreve closeouts normativos. Até reconciliação explícita pelo responsável, **não iniciar novo código de produção CHRONOS/V2 que dependa da autorização R5**. Não promover ou rebaixar gate por inferência.
+
+### Próximas ações de rotina
+
+1. Verificar a conclusão da CI da main #47418616964 e a CI da PR #1553 no HEAD exato.
+2. Revisar #1553 e mesclar somente após CI atual-main PASS e revisão documental.
+3. Reconciliar formalmente o estado R1–R5 nos documentos normativos antes de retomar implementação de produção.
+4. Manter #1551 em quarentena até revisão independente, reconciliação de branch e análise dos artefatos/capturas vinculados ao HEAD exato.
+5. Resolver o estado administrativo de #1540/#1546 sem transplantar branches antigas nem reabrir trabalho já substituído.
+6. Retomar a fatia vertical SMS apenas após o bloqueio de governança: CPU Z80, bus/memória, VDP e PSG sob uma única autoridade temporal; medir custo integrado por frame antes de declarar atendimento ao teto de 8,00 ms.
+
+**Limites de validação:** CI PASS não equivale a compatibilidade de jogos; microbenchmark PSG local não equivale a frame benchmark; capturas Ares não são prova física; SKIPPED não é PASS; compilar não fecha F2-SMS-001.
