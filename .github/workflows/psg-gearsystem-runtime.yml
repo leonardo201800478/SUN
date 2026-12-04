@@ -110,3 +110,5 @@ jobs:
           python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
             --instrumented
+          python3 SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \\
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
