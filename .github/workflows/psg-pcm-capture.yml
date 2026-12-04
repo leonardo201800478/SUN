@@ -117,7 +117,7 @@ jobs:
           retention-days: 90
 
   ares-pcm:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_ares }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_ares }}
     name: ares v148 primary PSG-stream post-resampler PCM via ALSA null
     runs-on: ubuntu-24.04
     timeout-minutes: 120
