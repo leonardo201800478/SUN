@@ -31,11 +31,12 @@ REQUIRED_TOOLS = {
 #   0008: initialize BC and loop until the mute write
 #   0010: set noise attenuation to 15 (mute)
 #   0014: initialize BC and loop while muted
-#   001C: restore max volume
-#   0020: stable infinite loop
+#   001C: next instruction would restore max volume
+#   0020: stable infinite loop after unmute
 #
 # The PSG is synchronized by each OUT (0x7F),A write. Breakpoints at 000B,
-# 0014 and 0020 let the test sample the LFSR after each timed interval.
+# 0014 and 001C sample before the audible loop, after the audible interval,
+# and after the muted interval but BEFORE the unmute write.
 ROM_PROGRAM = bytes(
     [
         0x3E, 0xE0,       # LD A,0xE0: periodic noise, N/512
@@ -284,16 +285,19 @@ def main() -> int:
                 )
 
             remove_breakpoint(client, "0014")
-            set_breakpoint(client, "0020")
+            set_breakpoint(client, "001C")
             tool_payload(client, "debug_continue")
-            wait_for_breakpoint(client, "0020")
-            unmuted = noise_state(client)
-            if unmuted["volume_reg"] != 0:
-                raise RuntimeError(f"Noise channel did not return to max volume: {unmuted}")
-            if unmuted["noise_shifter"] != muted["noise_shifter"]:
+            wait_for_breakpoint(client, "001C")
+            after_muted_interval = noise_state(client)
+            if after_muted_interval["volume_reg"] != 15:
                 raise RuntimeError(
-                    "Gearsystem LFSR advanced while attenuation was 15; "
-                    f"muted={muted}, after_muted_interval={unmuted}"
+                    "Noise channel was not still muted before the unmute write: "
+                    f"{after_muted_interval}"
+                )
+            if after_muted_interval["noise_shifter"] != muted["noise_shifter"]:
+                raise RuntimeError(
+                    "Gearsystem LFSR advanced during attenuation-15 interval; "
+                    f"muted_start={muted}, muted_end={after_muted_interval}"
                 )
 
             print(
@@ -309,11 +313,12 @@ def main() -> int:
                         "samples": {
                             "audible_start": audible_start,
                             "after_audible_interval_and_mute_write": muted,
-                            "after_muted_interval_and_unmute_write": unmuted,
+                            "after_muted_interval_before_unmute_write": after_muted_interval,
                         },
                         "interpretation": (
                             "Gearsystem 3.9.27 runtime advances its exposed noise LFSR during "
-                            "the audible interval and preserves it across the attenuation-15 interval. "
+                            "the audible interval and preserves it across the attenuation-15 interval, "
+                            "sampled before the unmute write to avoid frame-tail advancement after unmute. "
                             "This is an observation about this implementation, not a hardware verdict."
                         ),
                     },
