@@ -253,7 +253,7 @@ For GEAR-006, attenuation 15 maps the channel contribution to zero in both imple
 
 ## 6. PCM capture feasibility and tap points
 
-An independent software PCM capture is technically feasible without a physical console or audio device, but it has **not** been executed.
+Ares-only software PCM capture has now been executed with a disposable tap on the SMS node named `PSG`; the corrected artifact and hashes are recorded in Section 4.3 and `PSG_SMS1_PCM_CAPTURE_001.md`.
 
 ### ares v148
 
@@ -262,39 +262,32 @@ An independent software PCM capture is technically feasible without a physical c
 - The existing ares probe sets `Audio/Driver=None`, so it does not currently exercise a consuming audio backend or produce PCM.
 - A disposable capture can tap the post-resampler samples in `Stream::read()`, with a dummy/consuming audio backend enabled. Record actual resampler frequency, channel count, filter configuration and whether the stream-level mute flag was active.
 
-### Gearsystem 3.9.27
+### Gearsystem 3.9.27 — non-authoritative historical note
 
-- `Audio::EndFrame()` calls `m_pBuffer->read_samples(m_pSampleBuffer, GS_AUDIO_BUFFER_SIZE)`; this is the Blip-resampled PSG output before the later global mute/mixer path.
-- The APU exposes per-channel debug buffers through `init_debug_buffers()` and `read_debug_samples()`.
-- A less invasive capture path already exists: the MCP `start_video_recording` tool records an AVI with a PCM audio stream. The MCP README states that the same tools work in headless mode.
-- The desktop bridge passes `audio_buffer` to `video_recorder_add_audio(audio_buffer, sampleCount)` while recording. The recorder is started with `GS_AUDIO_SAMPLE_RATE`, which is **44,100 Hz** in this pinned revision.
-- The AVI audio stream is signed 16-bit PCM, stereo (2 channels), 44,100 Hz, block-align 4. For the SMS1 fixtures with YM2413 absent/disabled, PSG enabled, master and PSG volume at 1.0, and global mute off, the recorded audio is the PSG output after the normal emulator output path.
-- Prefer this existing AVI/PCM path for the first capture; extract its audio stream to WAV without modifying the original AVI. Use the per-channel debug buffers only if the mixed PCM leaves an ambiguity.
+The source contains a Blip-resampled PSG path and per-channel debug buffers, but Gearsystem is not considered a precision emulator for this campaign. Its source/runtime observations do not select behavior, arbitrate differences, or satisfy PCM acceptance. No further Gearsystem capture is required; the workflow job is optional manual diagnostic only (default false).
 
 ### Comparison constraints
 
-- Capture the same pinned ROM and register schedule, retaining the existing ROM SHA-256 values.
-- Record each emulator's native sample rate, channel layout, gain, filters, resampler, host driver and capture point.
-- Preserve original PCM unchanged and hash every original artifact.
-- Align using a deterministic ROM/PSG write marker, not host wall-clock start.
-- Compare silence during attenuation 15, first audible output after unmute, transition timing and normalized waveform/polarity as separate analyses.
-- Resampling, polarity inversion, gain normalization or filtering must be applied only to derived copies and documented.
-- Do not require raw PCM hashes to match across different resampler/filter implementations.
-- PCM can corroborate externally observable output. It cannot prove the internal silicon LFSR state or the physical divider phase.
+- Compare the pinned ares v148 PCM stream named `PSG` with the same ROM/register schedule in SUN when a SUN output path is available.
+- Record the ares sample rate, channel layout, gain, filters, resampler, host driver and exact capture point.
+- Preserve original PCM unchanged and hash every artifact.
+- Align PCM to the ares digital `noise_output` transition tick; do not use host wall-clock start.
+- Compare silence during attenuation 15, first audible output after unmute, transition timing and waveform/polarity as separate analyses.
+- Resampling, polarity inversion, gain normalization or filtering may be applied only to derived copies and must be documented.
+- PCM corroborates externally observable output. It cannot prove internal silicon LFSR state or physical divider phase.
 
 ## 7. Smallest next experiment
 
-**Proposed task: PSG-PCM-001 — output capture for the already-approved GEAR-005/006 fixtures.**
+**Task: PSG-PCM-001 — Ares v148 primary-reference output capture for GEAR-005/006.**
 
-1. Add disposable capture-only instrumentation to the exact pinned ares v148 and Gearsystem 3.9.27 source trees. No upstream commit or SUN production hot path is modified.
+1. Add disposable capture-only instrumentation to the exact pinned ares v148 source tree. No upstream commit or SUN production hot path is modified.
 2. Reuse the existing GEAR-005 white-noise ROM and GEAR-006 mute/unmute ROM; do not rerun the internal-state probes merely to reproduce their PASS results.
-3. On Gearsystem, use the existing headless MCP `start_video_recording`/`stop_video_recording` path to create an AVI with PCM audio; extract the audio stream to WAV and retain the original AVI.
-4. On ares, add disposable capture-only instrumentation at the post-resampler `Node::Audio::Stream::read()` path and enable a consuming audio backend with a null sink (PulseAudio or an equivalent backend); do not use `Audio/Driver=None` for the capture run.
-5. Keep channel attenuation, global mute and host stream mute distinct. Capture enough pre-mute, muted and post-unmute samples to identify the first audible transition relative to the same ROM marker.
-6. Compare output edge timing and polarity after documenting sample-rate conversion and filter differences.
-7. If the two output paths disagree, reduce the result to the earliest differing output transition and design one new discriminating fixture around that boundary.
+3. Capture only the post-resampler `Node::Audio::Stream::read()` samples for the node named `PSG`; explicitly exclude the separate `YM2413` stream. Use a consuming ALSA null sink, not `Audio/Driver=None`.
+4. Keep channel attenuation, global mute and host stream mute distinct. Capture a bounded window supported by the matching digital trace.
+5. Align the first nonzero PCM sample to the first ares `noise_output` transition using the pinned source frequency and sample rate.
+6. Compare Ares output state with the SUN digital output separately from LFSR internal state. Do not infer hardware behavior from emulator agreement.
 
-Acceptance is a reproducible pair of PCM artifacts with source/patch identity, ROM SHA, sample format/rate, capture method and limitations. Preserve the Gearsystem AVI as well as its extracted WAV. A successful capture is not a hardware verdict.
+Acceptance is a reproducible Ares PCM artifact with source/patch identity, ROM SHA, sample format/rate, stream identity, capture method, deterministic trace alignment and limitations. Gearsystem capture is not required and is not an acceptance reference. A successful capture is not a hardware verdict.
 
 ## 8. Architecture and production disposition
 
@@ -317,7 +310,7 @@ Acceptance is a reproducible pair of PCM artifacts with source/patch identity, R
 | Three embedded trace SHA-256 recomputations | PASS — match workflow metadata |
 | Binary trace decoding | PASS — header, 37-byte records and record counts validated |
 | ares/Gearsystem pinned source inspection | PASS — exact commits listed in Section 2 |
-| New runtime tests | NOT RUN — existing GEAR-001–006 were not repeated |
-| PCM capture | NOT RUN |
+| New runtime tests | Ares PCM capture PASS; compiled Rust-versus-ares trace execution still NOT RUN |
+| Corrected Ares PCM capture | PASS — workflow #47334445958, artifact 15840794599; 1,536 mono frames per fixture; onset alignment 0 samples |
 | Physical SMS1 behavior | UNKNOWN |
 | Production changes | NONE |
