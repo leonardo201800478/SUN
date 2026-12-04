@@ -1,9 +1,9 @@
 # PSG-PCM-001 — Captura PCM independente dos emuladores de referência
 
-**Status:** IN PROGRESS — harnesses e workflow em implementação; nenhuma captura PCM foi aprovada ainda.  
-**Escopo:** GEAR-005 white noise e GEAR-006 mute/unmute.  
-**Perfil de referência:** SMS1 NTSC-U.  
-**Produção SUN:** nenhuma alteração.  
+**Status:** IN PROGRESS — harnesses e workflow em implementação; nenhuma captura PCM foi aprovada ainda.
+**Escopo:** GEAR-005 white noise e GEAR-006 mute/unmute.
+**Perfil de referência:** SMS1 NTSC-U.
+**Produção SUN:** nenhuma alteração.
 **Hardware físico:** UNKNOWN.
 
 ## 1. Objetivo
