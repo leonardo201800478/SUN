@@ -1,6 +1,8 @@
 # R5 — Dossiê de decisão arquitetural CHRONOS
 
-**Estado:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS
+> **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de dossiê de decisão arquitetural e aceite anterior de ADR-0004/0005. Após reset de governança determinado pelo responsável, o estado vigente de R5 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
+
+**Estado histórico do dossiê:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS em 30/11/2026. **Estado vigente do gate R5: NÃO APROVADO** após reset de governança de 04/12/2026.
 **Data:** 2026-11-30
 **Base:** `main` após PR #1361, merge SHA `285488ee8a234c4df69ce54b5a0a2d5151c31a7d`
 **Gate anterior:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS
