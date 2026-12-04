@@ -155,7 +155,13 @@ def run_mode(binary: Path, working_dir: Path, control: int, max_ticks: int, outp
         sequence = [configured["noise_lfsr"]]
         transition_ticks = []
         previous = sequence[0]
-        for record in clocks:
+        # The trace starts at the first port write, so it also contains clocks
+        # between the volume write (0xF0) and the noise-control write (0xE0/0xE4).
+        # Exclude those pre-configuration clocks from the LFSR sequence.
+        clocks_after_config = [
+            record for record in clocks if record["tick"] > configured["tick"]
+        ]
+        for record in clocks_after_config:
             current = record["noise_lfsr"]
             if current != previous:
                 sequence.append(current)
@@ -178,13 +184,13 @@ def run_mode(binary: Path, working_dir: Path, control: int, max_ticks: int, outp
             "trace_sha256": hashlib.sha256(trace.read_bytes()).hexdigest(),
             "trace_file": trace_output.name,
             "trace_records": len(records),
-            "psg_clock_ticks": len(clocks),
+            "psg_clock_ticks": len(clocks),\n            "post_configuration_clock_records": len(clocks_after_config),
             "write_sequence": [f"0x{value:02X}" for value in expected_writes],
             "noise_seed": f"0x{sequence[0]:04X}",
             "first_21_lfsr_states": [f"0x{value:04X}" for value in sequence[:21]],
             "first_20_transition_ticks": transition_ticks[:20],
             "first_20_clock_intervals": [
-                b - a for a, b in zip([0] + transition_ticks[:19], transition_ticks[:20])
+                b - a for a, b in zip([configured["tick"]] + transition_ticks[:19], transition_ticks[:20])
             ],
             "noise_rate": configured["noise_rate"],
             "noise_enable": configured["noise_enable"],
