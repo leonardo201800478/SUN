@@ -161,8 +161,8 @@ def run_mode(binary: Path, working_dir: Path, control: int, max_ticks: int, outp
                 sequence.append(current)
                 transition_ticks.append(record["tick"])
                 previous = current
-        if sequence[0] != 0x4000:
-            raise RuntimeError(f"{label}: unexpected ares reset seed 0x{sequence[0]:04X}")
+        if sequence[0] != 0x8000:
+            raise RuntimeError(f"{label}: unexpected ares noise-register reset seed 0x{sequence[0]:04X}")
         if len(sequence) < 21:
             raise RuntimeError(
                 f"{label}: only {len(sequence)-1} LFSR transitions in {max_ticks} ares PSG clocks"
