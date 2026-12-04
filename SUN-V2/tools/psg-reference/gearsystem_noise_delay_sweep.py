@@ -240,11 +240,22 @@ def main() -> int:
                     min_delay = delay if min_delay is None else min(min_delay, delay)
                     max_delay = delay if max_delay is None else max(max_delay, delay)
                     lfsr_states.add(control_final["noise_shifter"])
+                    completed_in_repeat = len(results) - repeat_index * len(offsets)
+                    if completed_in_repeat % 64 == 0:
+                        print(json.dumps({
+                            "repeat": repeat_index + 1,
+                            "status": "IN_PROGRESS",
+                            "offsets_completed": completed_in_repeat,
+                            "offsets_total": len(offsets),
+                            "pairs_completed_total": len(results),
+                            "pairs_expected_total": len(offsets) * args.repeats,
+                            "last_offset_tstates": gap,
+                        }, sort_keys=True), flush=True)
                 print(json.dumps({
                     "repeat": repeat_index + 1,
                     "status": "PASS",
                     "offsets_completed": len(offsets),
-                }, sort_keys=True))
+                }, sort_keys=True), flush=True)
 
         expected_pairs = len(offsets) * args.repeats
         if len(results) != expected_pairs:
