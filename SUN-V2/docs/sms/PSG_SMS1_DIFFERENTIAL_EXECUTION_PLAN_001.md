@@ -761,11 +761,27 @@ O experimento precisa acionar a API pública `Node::System::power(true)`, não c
 - SUN V2 CI [#47391378818](https://github.com/leonardo201800478/SUN/actions/runs/47391378818): **PASS** nos jobs aplicáveis. CHRONOS R2/R3 **SKIPPED**, não PASS. Crate `sun-sms-psg`: fmt/Clippy dos exemplos PASS e testes Release 19/19 PASS.
 - Microbenchmark PSG device-local [#47391378790](https://github.com/leonardo201800478/SUN/actions/runs/47391378790): **SUCCESS**, artefato [15870203447](https://github.com/leonardo201800478/SUN/actions/runs/47391378790/artifacts/15870203447). Runner Windows Server 2025, Intel Xeon Platinum 8573C, Rust 1.99.1; 3 processos × 40 amostras por cenário. Medianas agregadas das 36 observações por granularidade: bulk p50 55,3 µs / p95 69,4 µs / p99 82,95 µs (1.721,6× realtime); chunks 256 p50 68,2 µs / p95 85,85 µs / p99 98,25 µs (1.400,5×); chunks 16 p50 179,3 µs / p95 276,2 µs / p99 314,95 µs (524,3×). São custos do núcleo digital isolado, não custo por frame SMS, nem medição no PC do responsável.
 
-### 17.8 Próxima tarefa — comparação do baseline V1 sob o mesmo schedule
+### 17.8 Baseline V1 — limite de consulta e comparação
 
-- Executar o baseline V1 congelado (`native/sn76489/src/psg.rs`, blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`) contra o mesmo schedule/eventos usados na comparação Ares, com perfil SMS e hashes registrados.
-- A comparação deve permanecer pesquisa/evidência, sem alterar o baseline V1, sem adicionar dependência de path V1 em SUN-V2 e sem promover comportamento por maioria entre emuladores.
-- Separar diferenças de reset inicial, contador/fase, LFSR, latch lógico e amplitude/PCM. Não comparar PCM bruto como igualdade quando filtros/resamplers divergem.
-- Após a comparação, decidir qual questão ainda precisa de vetor primário/discriminante antes de qualquer alteração de produção. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default.
+- O baseline V1 permanece congelado e é **somente consulta/evidência**. Conforme `SUN-V2/PROJECT_INSTRUCTIONS.md`, não deve ser compilado, executado, testado, incluído em CI nem referenciado por dependência de path no V2.
+- A inspeção estática de `native/sn76489/src/psg.rs` (blob congelado `6e55d83eccf811805a3a7f413fa6c798086e0c68`) mostra que `reset_inner()` limpa `noise_output`, zera a fase do divisor, inicializa o LFSR pelo perfil e define o contador de ruído para `0x10` após atualizar `noise_period`.
+- Isso difere da observação de Ares v148: `SN76489::power()` zera o estado de ruído (`counter=0`, LFSR=`0x8000`, output=0), e o primeiro clock capturado recarrega o contador para 16 e alterna o flip. É uma diferença entre implementações de software; **não** decide qual é o comportamento físico do SMS1.
+- Não criar um harness executável V1 nem copiar fontes V1 para SUN-V2. A comparação V1 fica restrita a revisão de código já preservado e documentação de diferenças.
 
-**Limites preservados:** nenhum código de produção PSG V1/V2 alterado; nenhum código Ares versionado; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
+### 17.9 Evidência documental e questão física ainda aberta
+
+- [SMS Power — SN76489](https://www.smspower.org/Development/SN76489): descreve reloads de contador `0x10`, `0x20`, `0x40` ou Tone 2; shift do LFSR na borda de subida do contador de ruído; e a saída associada ao bit deslocado para fora. A mesma página apresenta pseudocódigo que faz o shift e depois atribui `Output = ShiftRegister & 1`. A relação entre o bit deslocado para fora e o bit pós-shift precisa ser tratada com cuidado; o pseudocódigo e a descrição textual não devem ser simplificados em uma única afirmação sem rastrear a convenção de índice.
+- [SMS Power — SMS Official Docs](https://www.smspower.org/Development/SMSOfficialDocs): descreve o controle do PSG pela porta `$7F`, o clock de ruído e as seleções documentadas Clock/2, Clock/4, Clock/8 e Tone Generator #3. Não especifica a fase do divisor após reset de host nem a retenção/limpeza de um output latch interno durante warm reset.
+- [SMS Power — GG Official Docs, PSG Manual](https://www.smspower.org/Development/GGOfficialDocs): afirma que os dados são imediatamente latched e que a saída fica OFF no power-on reset; recomenda ao software desligar a saída no início. Isso é evidência documental para power-on, não uma especificação completa do reset de host do SMS1.
+- **OBSERVATION Ares:** latch de saída combina 256/256 com o candidato pré-shift e 152/256 com o candidato pós-shift na amostra capturada; a V2 atual compara o bit pós-shift do LFSR e diverge do latch Ares nos cenários testados. Ares continua referência de compatibilidade de software, não prova de silício.
+- **UNKNOWN físico:** instante exato de amostragem do bit de ruído pelo mixer SN76489 SMS1; semântica de latch em reset de host; fase do divisor e do primeiro clock após reset; possível diferença entre power-on, reset externo e reset do host/emulador.
+
+### 17.10 Próxima etapa autorizada — fechar a evidência digital sem alterar produção
+
+1. Manter `Tone2NoiseClockPolicy::BlockUnresolved` como default e não alterar a semântica de output da V2 com base apenas no Ares.
+2. Preparar uma matriz de vetores discriminantes para saída pré-shift/pós-shift, write de noise-control com latch ativo, mute/unmute e reset de host, com estados iniciais, eventos e checksums explícitos.
+3. Revisar a convenção de bit/índice na fonte SMS Power e confrontá-la com os traces Ares já capturados; registrar o que é FACT documental, OBSERVATION de software, INFERENCE ou UNKNOWN físico.
+4. Se houver acesso a hardware SMS1 real, definir ROM de diagnóstico e método de captura externo antes de promover qualquer hipótese. Sem medição física, manter as lacunas UNKNOWN.
+5. Depois de fechar a matriz digital, reavaliar a necessidade de um modelo de saída separado do LFSR na V2, sempre em branch isolada, com testes diferenciais e sem alterar o comportamento padrão até haver evidência suficiente.
+
+**Limites preservados:** V1 apenas leitura estática; nenhum build/test/CI V1; nenhum código de produção V1/V2 alterado; nenhum código Ares versionado; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
