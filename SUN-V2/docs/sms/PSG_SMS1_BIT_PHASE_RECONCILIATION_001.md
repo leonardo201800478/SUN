@@ -78,3 +78,20 @@ Os dois eventos abaixo foram capturados com eventos before/after no experimento 
 | SMS1 físico = pré-shift ou pós-shift | **UNKNOWN** |
 
 **Limites preservados:** nenhuma alteração de produção V1/V2; V1 permanece source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
+
+
+## 6. MAME — auditoria secundária source-only (não arbitra o hardware)
+
+Pin secundário definido em `reference-pins.json`: MAME commit `20d278a27f121c8ef0ca561622267775fa9cab9d`. Nenhum build ou runtime foi executado nesta etapa.
+
+Arquivos e blobs inspecionados:
+
+- `src/devices/sound/sn76496.cpp`, blob `85bae2ff3d26af11460232af3b2472ebe30ec4cd`: `segapsg_device` é construído com feedback mask `0x8000`, taps `0x01` e `0x08`, shift à direita e configuração Sega-style.
+- No `sound_stream_update()`, o caminho de ruído atualiza `m_RNG >>= 1` (e insere feedback quando aplicável) e depois atribui `m_output[3] = m_RNG & 1`. Literalmente, o output é derivado do estado pós-shift.
+- No mesmo arquivo, `device_start()` inicializa `m_RNG = m_feedback_mask` e `m_output[3] = m_RNG & 1`. O caminho Sega-style de noise-register write também reinicializa o RNG e atualiza `m_output[3]` a partir do RNG.
+- `src/devices/video/315_5124.cpp`, blob `e343586abfd580461975e66253ecd194e86d02f4`, instancia `SEGAPSG` na configuração do VDP 315-5124.
+- `src/mame/sega/sms.cpp`, blob `b494978702c4368f2f18798d883ec21b12bda74b`, encaminha as escritas SMS pelos ports `0x40–0x7f` ao callback PSG do VDP.
+
+**OBSERVATION — implementação MAME fixada:** a amostra lógica exposta em `m_output[3]` é derivada do bit 0 pós-shift, e o caminho de escrita do registrador de ruído atualiza a saída a partir do RNG reinicializado. Isso difere do Ares v148, que mantém `noise.output` separado e não o atribui no caminho normal de noise-control write.
+
+**Limite:** MAME é a auditoria secundária source-only prevista pelo plano. A divergência Ares/MAME prova somente que as implementações selecionam/atualizam o sinal de saída de forma diferente. Não usar maioria, MAME ou Ares isoladamente para escolher a semântica física SMS1. Não executar MAME nesta etapa.
