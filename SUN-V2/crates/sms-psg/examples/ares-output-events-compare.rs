@@ -103,6 +103,9 @@ fn snapshot_from_event(event: Event) -> Result<SmsPsgSnapshotV1, Box<dyn Error>>
     if latched_register > 7 {
         return Err(format!("invalid Ares latch index {latched_register}").into());
     }
+    if event.lfsr == 0 {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "Ares LFSR state is zero").into());
+    }
     Ok(SmsPsgSnapshotV1 {
         // Tone channels are held at inert defaults by this fixture. The event
         // trace intentionally records only the noise state and its latch.
@@ -115,7 +118,7 @@ fn snapshot_from_event(event: Event) -> Result<SmsPsgSnapshotV1, Box<dyn Error>>
         tone_outputs: [true; 3],
         noise_counter: event.counter,
         noise_counter_output: event.flip != 0,
-        lfsr: event.lfsr.max(1),
+        lfsr: event.lfsr,
         noise_clock_model: NoiseClockModel::SmsPowerCounterObservation,
         tone_counter_write_policy: ToneCounterWritePolicy::PreserveCurrentCounter,
         noise_divider_write_policy: NoiseDividerWritePolicy::PreserveCurrentPhase,
@@ -129,7 +132,10 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
         .iter()
         .copied()
         .find(|event| event.kind == 11)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "event trace has no power_after state"))?;
+        .ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "event trace has no power_after state")
+        })?;
+    let initial_noise_pitch = initial.pitch;
     let mut psg = SmsPsg::new(snapshot_from_event(initial)?)?;
 
     let mut ticks = 0usize;
@@ -186,26 +192,46 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
     let mut lfsr_after = BTreeMap::new();
     for event in events.iter().copied() {
         match event.kind {
-            4 => { latch_after.insert(event.tick, event); }
-            5 => { lfsr_before.insert(event.tick, event); }
-            6 => { lfsr_after.insert(event.tick, event); }
+            4 => {
+                latch_after.insert(event.tick, event);
+            }
+            5 => {
+                lfsr_before.insert(event.tick, event);
+            }
+            6 => {
+                lfsr_after.insert(event.tick, event);
+            }
             _ => {}
         }
     }
     if latch_after.len() != lfsr_before.len() || latch_after.len() != lfsr_after.len() {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "latch and LFSR sub-event counts differ").into());
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "latch and LFSR sub-event counts differ",
+        )
+        .into());
     }
     let mut pre_matches = 0usize;
     let mut post_matches = 0usize;
     for (tick, latch) in &latch_after {
-        let before = lfsr_before.get(tick).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing pre-shift LFSR event"))?;
-        let after = lfsr_after.get(tick).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing post-shift LFSR event"))?;
-        if latch.output == (before.lfsr & 1) as u8 { pre_matches += 1; }
-        if latch.output == (after.lfsr & 1) as u8 { post_matches += 1; }
+        let before = lfsr_before.get(tick).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "missing pre-shift LFSR event")
+        })?;
+        let after = lfsr_after.get(tick).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "missing post-shift LFSR event")
+        })?;
+        if latch.output == (before.lfsr & 1) as u8 {
+            pre_matches += 1;
+        }
+        if latch.output == (after.lfsr & 1) as u8 {
+            post_matches += 1;
+        }
     }
 
     if ticks == 0 {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "no PSG clock exits were captured").into());
+        return Err(
+            io::Error::new(io::ErrorKind::InvalidData, "no PSG clock exits were captured").into(),
+        );
     }
     if internal_mismatches != 0 {
         return Err(format!(
@@ -215,16 +241,25 @@ fn run(path: &str) -> Result<(), Box<dyn Error>> {
     }
 
     println!(
-        "PASS,{path},ticks={ticks},internal_mismatches={internal_mismatches},sun_output_mismatches={output_mismatches},first_sun_output_mismatch={first_output:?},ares_pre_shift_matches={pre_matches},ares_post_shift_matches={post_matches}"
+        "PASS,{path},ticks={ticks},initial_noise_pitch={initial_noise_pitch},internal_mismatches={internal_mismatches},sun_output_mismatches={output_mismatches},first_sun_output_mismatch={first_output:?},ares_pre_shift_matches={pre_matches},ares_post_shift_matches={post_matches}"
     );
     Ok(())
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
-    let path = args.next().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "usage: ares-output-events-compare <events.bin>"))?;
+    let path = args.next().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "usage: ares-output-events-compare <events.bin>",
+        )
+    })?;
     if args.next().is_some() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "usage: ares-output-events-compare <events.bin>").into());
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "usage: ares-output-events-compare <events.bin>",
+        )
+        .into());
     }
     run(&path)
 }
