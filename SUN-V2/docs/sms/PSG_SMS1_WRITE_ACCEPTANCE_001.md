@@ -133,10 +133,10 @@ The Z80-IO-001 adapter and CHRONOS temporal owner remain responsible for the tra
 
 ## 9. Discriminating validation still required (reference-based)
 
-1. Run the same deterministic test ROM against at least two independently developed SMS1-capable emulators with pinned release/commit and exact SMS1 profile.
+1. Run the deterministic test ROM against SUN and pinned ares v148 (SMS1 NTSC-U); ares is the primary software compatibility reference for this campaign. MAME may be consulted as source-only secondary audit material. Gearsystem is not a precision reference and is excluded from acceptance.
 2. Compare writes to `$7E`, `$7F` and representative mirrors across the 16-bit Z80 I/O address space; vary high byte and data class.
 3. Collect emulator bus/I/O traces and source-level write dispatch/commit points where available. Record each emulator's native clock domain and transaction boundary.
-4. Compare externally visible register/audio effects for latch bytes, tone data, volume and noise-control writes, including consecutive writes.
+4. Compare SUN's externally visible register/audio effects against the pinned ares behavior for latch bytes, tone data, volume and noise-control writes, including consecutive writes. Keep physical hardware claims UNKNOWN unless primary documentation or measurement supports them.
 5. Preserve test ROM SHA-256, emulator build/configuration, reset/BIOS path, write sequence, virtual-cycle spacing, raw traces and PCM/audio artifacts.
 6. Optionally compare pre-existing real-hardware recordings with provenance. Such recordings are not required and audio-only material cannot reveal hidden bus/latch edges.
 7. If independent implementations agree on the observable write behavior, define a compatibility event with an explicit evidence classification and tests. Keep the exact physical silicon edge UNKNOWN unless direct primary evidence exists.

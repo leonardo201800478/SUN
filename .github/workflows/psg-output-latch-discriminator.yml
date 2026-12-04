@@ -1,0 +1,218 @@
+name: PSG-ARES-OUTPUT-001 output-latch discriminator
+
+on:
+  push:
+    branches:
+      - research/psg-pcm-001-capture
+    paths:
+      - ".github/workflows/psg-output-latch-discriminator.yml"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_output_events.py"
+      - "SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_output_latch_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_reset_events.py"
+      - "SUN-V2/tools/psg-reference/run_ares_reset_latch_probe.py"
+      - "SUN-V2/crates/sms-psg/examples/ares-output-events-compare.rs"
+      - "SUN-V2/crates/sms-psg/src/lib.rs"
+      - "SUN-V2/docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md"
+      - "SUN-V2/WORK_STATE.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sun-psg-output-latch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ares-output-events:
+    name: Pinned ares v148 event trace and PSG-only PCM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BUILD_JOBS: "3"
+    steps:
+      - name: Checkout SUN research harness
+        uses: actions/checkout@v4
+
+      - name: Validate Python research tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+            SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py \
+            SUN-V2/tools/psg-reference/instrument_ares_output_events.py \
+            SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_output_latch_probe.py \
+            SUN-V2/tools/psg-reference/instrument_ares_reset_events.py \
+            SUN-V2/tools/psg-reference/run_ares_reset_latch_probe.py
+
+      - name: Install pinned ares build and capture dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git curl python3 ffmpeg \
+            libgtk-3-dev libcanberra-gtk3-module libgl-dev \
+            libasound2-dev libpulse-dev libudev-dev \
+            libsdl2-dev libsdl2-ttf-dev libfontconfig1-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libegl1-mesa-dev libgbm-dev libwayland-dev libpipewire-0.3-dev \
+            libsamplerate0-dev libsndio-dev libjack-jackd2-dev libdbus-1-dev \
+            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
+            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
+            libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
+            xvfb xauth
+
+      - name: Checkout exact ares v148 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/ares-emulator/ares.git "$RUNNER_TEMP/ares"
+          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
+          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
+
+      - name: Apply disposable digital trace, PCM and output-event instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py --source-root "$RUNNER_TEMP/ares"
+          python3 SUN-V2/tools/psg-reference/instrument_ares_output_events.py \
+            --source-root "$RUNNER_TEMP/ares" \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_output_events.py
+          python3 SUN-V2/tools/psg-reference/instrument_ares_reset_events.py \
+            --source-root "$RUNNER_TEMP/ares" \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_psg_pcm.py \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_output_events.py \
+            --instrumenter SUN-V2/tools/psg-reference/instrument_ares_reset_events.py
+          git -C "$RUNNER_TEMP/ares" diff --check
+          git -C "$RUNNER_TEMP/ares" diff --binary > "$RUNNER_TEMP/ares-instrumentation.patch"
+          sha256sum "$RUNNER_TEMP/ares-instrumentation.patch"
+          cat "$RUNNER_TEMP/ares/sun_psg_output_events_instrumentation.json"
+          cat "$RUNNER_TEMP/ares/sun_psg_reset_events_instrumentation.json"
+
+      - name: Build only ares Master System core
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
+          cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          if [[ ! -x "$ARES_BIN" ]]; then
+            ARES_BIN="$(find "$RUNNER_TEMP/ares/build" -type f -name ares -perm -u+x -print -quit)"
+          fi
+          test -n "$ARES_BIN" && test -x "$ARES_BIN"
+          "$ARES_BIN" --version
+          sha256sum "$ARES_BIN"
+          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
+          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
+
+      - name: Capture post-latch mute, unmute, noise rewrite, power-on state and PCM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ares-output-latch"
+          python3 -u SUN-V2/tools/psg-reference/run_ares_output_latch_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-output-latch" \
+            --max-ticks 8192 \
+            --pcm-frames 1536
+          python3 -u SUN-V2/tools/psg-reference/run_ares_reset_latch_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-output-latch" \
+            --max-ticks 8192 \
+            --pcm-frames 1536
+          cp "$RUNNER_TEMP/ares/sun_psg_output_events_instrumentation.json" \
+            "$RUNNER_TEMP/ares-output-latch/"
+          cp "$RUNNER_TEMP/ares/sun_psg_reset_events_instrumentation.json" \
+            "$RUNNER_TEMP/ares-output-latch/"
+          cp "$RUNNER_TEMP/ares-instrumentation.patch" \
+            "$RUNNER_TEMP/ares-output-latch/"
+
+      - name: Verify research artifact inventory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/ares-output-latch" -maxdepth 1 -type f -printf '%f %s bytes\n'
+          test -s "$RUNNER_TEMP/ares-output-latch/ares_output_latch_events.bin"
+          test -s "$RUNNER_TEMP/ares-output-latch/ares_output_latch_manifest.json"
+          test -s "$RUNNER_TEMP/ares-output-latch/ares_reset_latch_manifest.json"
+          test -s "$RUNNER_TEMP/ares-output-latch/ares_reset_latch_api_events.bin"
+          test -s "$RUNNER_TEMP/ares-output-latch/ares_reset_latch_events.bin"
+          test -s "$RUNNER_TEMP/ares-output-latch/sun_psg_output_events_instrumentation.json"
+          test -s "$RUNNER_TEMP/ares-output-latch/sun_psg_reset_events_instrumentation.json"
+          test -s "$RUNNER_TEMP/ares-output-latch/ares-instrumentation.patch"
+
+      - name: Upload raw event, PCM, ROM and instrumentation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-ares-output-latch-001-${{ github.sha }}
+          path: ${{ runner.temp }}/ares-output-latch/*
+          if-no-files-found: error
+          retention-days: 90
+
+  compiled-sun-differential:
+    needs: ares-output-events
+    if: ${{ needs.ares-output-events.result == 'success' }}
+    name: Compiled SUN PSG versus event-level Ares trace
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout SUN V2
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default 1.99.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Download exact Ares event artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sun-ares-output-latch-001-${{ github.sha }}
+          path: artifacts
+
+      - name: Rust formatting and lint checks
+        shell: pwsh
+        run: |
+          cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo clippy --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --examples -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run compiled event-level differential comparator
+        shell: pwsh
+        run: |
+          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- artifacts/ares_output_latch_events.bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg --example ares-output-events-compare -- artifacts/ares_reset_latch_events.bin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run SMS PSG crate regression tests
+        shell: pwsh
+        run: |
+          cargo test --manifest-path SUN-V2/Cargo.toml --release --locked -p sun-sms-psg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

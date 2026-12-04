@@ -1,6 +1,6 @@
 # SMS1 PSG — Tone-2 noise phase differential protocol 001
 
-**Status:** GEARSYSTEM GEAR-001–006 RUNTIME PASS; ares GEAR-004/005/006 RUNTIME PASS; real-hardware recording optional
+**Status:** ares v148 PRIMARY SOFTWARE REFERENCE; ares GEAR-004/005/006 RUNTIME PASS; Gearsystem historical diagnostics only; real-hardware recording optional
 **Target:** SMS1 integrated PSG inside VDP 315-5124
 **Related:** `PSG_SMS1_001.md`, `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -12,7 +12,7 @@ Discriminate the phase semantics of noise rate selection `NF1:NF0 = 11` (Tone Ge
 2. A dedicated noise countdown reloaded when the Tone-2 period register is written.
 3. A noise LFSR clocked directly from the Tone-2 output transition.
 
-These are candidate models, not established hardware facts. Do not select one from MAME or V1 alone.
+These are candidate models, not established hardware facts. Use pinned ares v148 as the primary software compatibility reference for SUN. MAME source may provide secondary source-level corroboration; do not use Gearsystem or V1 to select a policy. No emulator alone establishes physical hardware behavior.
 
 ## 2. Evidence basis
 
@@ -25,7 +25,7 @@ Sources: [SMS Official Docs — PSG noise control](https://www.smspower.org/Deve
 
 ## 3. Reference execution setup (no physical hardware required)
 
-Run the same deterministic test ROM in at least two independently developed SMS1-capable emulators. Pin each emulator's release/commit and configuration. For this campaign use ares v148 as the primary digital reference and Gearsystem 3.9.27 as the secondary implementation. MAME remains source-only; do not rebuild it.
+Run the deterministic test ROM against pinned ares v148 and the SUN implementation. ares is the primary software compatibility reference. MAME remains source-only secondary corroboration; do not rebuild it for this campaign. Gearsystem 3.9.27 is not considered a precision implementation and is excluded from acceptance, arbitration and policy selection.
 
 - Select the same SMS1 region/video profile in every emulator; do not mix Mark III, Game Gear, PAL and NTSC results.
 - Record BIOS presence, reset path, emulator options, test ROM SHA-256 and exact virtual-cycle spacing between writes.
@@ -52,7 +52,7 @@ First establish a baseline by programming Tone 2, muting its tone output, writin
 
 ### Case A — steady-state baseline
 
-Hold Tone 2 at `N1` and capture the digital PCM/output sequence for multiple complete LFSR sequences in periodic mode, then repeat in white-noise mode. Compare transition cadence, sequence periodicity and repeatability across independent emulators. This establishes cross-emulator observations, not silicon truth.
+Hold Tone 2 at `N1` and capture the digital PCM/output sequence for multiple complete LFSR sequences in periodic mode, then repeat in white-noise mode. Compare transition cadence, sequence periodicity and repeatability between ares and SUN. This establishes software compatibility observations, not silicon truth.
 
 ### Case B — Tone-2 period rewrite while noise is active
 
@@ -66,25 +66,35 @@ The critical observation is whether the active countdown continues to its previo
 
 ### Case C — noise-control rewrite while Tone-2 mode is active
 
-Repeat the same noise-control value during an active sequence at several controlled virtual-cycle offsets. Compare separately whether the LFSR restarts, whether the divider countdown restarts or preserves phase, and whether the first post-write sequence is repeatable across independent implementations.
+Repeat the same noise-control value during an active sequence at several controlled virtual-cycle offsets. Compare separately whether the LFSR restarts, whether the divider countdown restarts or preserves phase, and whether the first post-write sequence is repeatable in ares and SUN.
 
 ### Case D — boundary periods
 
 After the primary `N > 1` experiment, test Tone-2 periods `0`, `1` and `2` separately. Record each emulator's output; do not extrapolate the ordinary-period model to these boundary values.
+### Case F — latched noise output versus current LFSR bit
+
+1. Run the same fixed-noise ROM against pinned ares v148 and SUN from deterministic, matched post-write states.
+2. Record, per ares PSG tick, `noise_lfsr`, `noise_flip` and the separate `noise_output` flag. In SUN, record `lfsr`, `noise_counter_output` and `channel_logic_levels()[3]`.
+3. Compare internal counter/flip/LFSR state separately from the digital channel-output bit.
+4. Preserve the update order: ares samples bit 0 before the LFSR shift; do not replace the latched output with a post-shift bit comparison.
+5. Compare PCM only after aligning it to the same trace marker; PCM is corroboration of the output sequence, not proof of internal state.
+
+The current source-derived replay identifies a possible one-LFSR-shift output-phase difference between ares and SUN. Treat it as an Ares-compatibility finding to validate with the compiled Rust crate; do not infer physical silicon behavior or change production code from this protocol alone.
+
 ## 6. Analysis and acceptance
 
 Preserve each emulator's raw PCM and exact register-write/bus trace. Align outputs to the first controlled PSG write or another explicit synchronization marker. Compare predicted LFSR-shift/output-bit sequences against each independent implementation; do not align by host wall-clock start.
 
-A candidate model may be selected for the **compatibility profile** only when it explains all discriminating offsets, repeated runs, Tone-2 rewrites and noise-control rewrites across independent references without per-case phase patches. Record the emulator revisions and any implementation lineage/dependencies so correlated implementations are not mistaken for independent evidence.
+A candidate model may be selected as the **ares-compatibility target** when it explains all discriminating offsets, repeated runs, Tone-2 rewrites and noise-control rewrites in the pinned ares reference without per-case phase patches. This selects software compatibility with ares, not physical hardware truth. Any disagreement with primary hardware documentation remains explicitly classified and unresolved; Gearsystem is not used as a deciding reference.
 
-Agreement across emulators is cross-emulator OBSERVATION, not direct proof of silicon behavior. A pre-existing real-hardware recording can strengthen external-output corroboration only within its temporal/audio resolution. If references disagree or cannot discriminate two models, keep the models separate and retain `BlockUnresolved` as the default.
+Agreement between ares and SUN is a software-compatibility OBSERVATION, not direct proof of silicon behavior. A pre-existing real-hardware recording can strengthen external-output corroboration only within its temporal/audio resolution. If references disagree or cannot discriminate two models, keep the models separate and retain `BlockUnresolved` as the default.
 
 Audio output is downstream of the LFSR and analog path. It does not expose internal LFSR state directly; a compressed recording cannot establish exact internal divider or bus phase.
 ## 7. Current status
 
-- Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; cross-emulator differential pending**.
+- Steady-state Tone-2-derived noise period: **OBSERVATION — documented by SMS Power; ares-versus-SUN differential pending**.
 - Independent noise counter versus direct Tone-2 output phase: **NOT DISCRIMINATED**.
-- Tone-2 period write effect on active noise countdown: **OBSERVATION — Gearsystem full offset sweep only**. GEAR-002 confirms rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz). GEAR-003 completed a full 2048-offset sweep (18..2065 T-states) with two fresh-load repeats: 4096/4096 pairs PASS. Pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero remainder. This is a full Gearsystem implementation observation for the tested fixture; ares runtime and hardware behavior remain UNKNOWN.
+- Tone-2 period write effect on active noise countdown: **Historical OBSERVATION — Gearsystem full offset sweep only; non-authoritative and excluded from policy selection**. GEAR-002 confirms rate-3 frequency follows a live Tone-2 period rewrite (64 → 128; 1747.8247 Hz → 873.9124 Hz). GEAR-003 completed a full 2048-offset sweep (18..2065 T-states) with two fresh-load repeats: 4096/4096 pairs PASS. Pre-mutation delay ranged 0..2047; 4094 pairs had nonzero discriminating remainder and 2 had zero remainder. This is a full Gearsystem implementation observation for the tested fixture; ares runtime and hardware behavior remain UNKNOWN.
 - Noise-control write effect on divider phase: **UNKNOWN / NOT RUN**.
 - Period 0/1 behavior under Tone-2 noise mode: **UNKNOWN / NOT RUN**.
 - Real-hardware recordings: **OPTIONAL external corroboration; none currently registered as a golden capture**.
@@ -102,7 +112,7 @@ Audio output is downstream of the LFSR and analog path. It does not expose inter
 3. Advance a deterministic, recorded interval using a ROM loop and debugger breakpoint.
 4. Read the exposed LFSR state before unmuting, without rewriting the noise-control register.
 5. Repeat from the same reset state with channel 3 audible for the same interval.
-6. Compare the periodic-noise fixture in ares and Gearsystem. White-noise sequence behavior is covered separately by GEAR-005; white-noise mute advancement is not covered here. Private divider remainder requires compile-time-only instrumentation; it is not exposed by Gearsystem's public MCP status.
+6. Compare the periodic-noise fixture in pinned ares v148 and SUN. White-noise sequence behavior is covered separately by GEAR-005; white-noise mute advancement is not covered here. Gearsystem's private divider state and runtime observations are historical only and are excluded from acceptance.
 
 **Discriminating observation:** whether attenuation affects only output amplitude or also pauses the digital noise generator. The ares source calls the noise clock independently of channel volume. Gearsystem 3.9.27 source skips its LFSR stepping loop when `volume == 0`. **Runtime confirmation:** Gearsystem GEAR-001/006 observed no LFSR advancement in the measured periodic-noise muted windows. ares GEAR-006 observed five internal LFSR transitions during 161 PSG clock invocations at attenuation 15. This is an implementation-level differential; exact divider remainder, white-noise mute advancement and physical hardware remain untested.
 

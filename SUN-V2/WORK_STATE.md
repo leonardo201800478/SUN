@@ -31,6 +31,32 @@
 
 ## Atualização operacional — 2026-12-04
 
+### PSG-ARES-OUTPUT-001 — closeout da captura e comparação compilada
+
+- PR #1551, branch `research/psg-pcm-001-capture`, HEAD efetivamente validado pela execução #47341748807: `76a9249dab6303a9b460d1c026980c408fa1de50`. PR permanece OPEN e não integrada. O closeout anterior em `49b19a9afc89912a7e070526c44831d643691901` é histórico, não o HEAD desta execução.
+- Ares v148 pinned (`0aafd85789215e84e1e43415c07d4c88461b7899`) build + captura PSG-only PCM/digital trace: workflow [47336421238](https://github.com/leonardo201800478/SUN/actions/runs/47336421238) **PASS**; artifact `15842362120`, SHA-256 `8be11509d990f66fca7ea548e7dbae6090da7dd032d2104eb887f48537490b7e`. O filtro captura apenas stream `PSG`, excluindo `YM2413`; a captura anterior com streams misturados foi rejeitada.
+- PCM GEAR-005/006: primeiro sample não-zero 110; transição digital `noise_output` ares tick 511; alinhamento esperado/medido 110, erro 0 samples em ambos.
+- Job de replay compilado [145054522770](https://github.com/leonardo201800478/SUN/actions/runs/47336421238/job/145054522770) **PASS**: SUN Release Rust 1.99.1 comparado por 8.191 ticks em cada fixture. Counter/flip/LFSR mismatches = 0 nos dois; output-bit mismatches = 3.520 (GEAR-005 white) e 994 (GEAR-006), primeiro mismatch tick 479.
+- Classificação: OBSERVATION de equivalência do estado interno comparado e divergência do bit de saída; HYPOTHESIS/INFERENCE de que ares mantém output latch separado do LFSR pós-shift; fase física de saída permanece UNKNOWN. Ares é a referência primária de compatibilidade de software, não prova de silício.
+- Gearsystem 3.9.27 permanece **NON-AUTHORITATIVE** e seu job opcional foi SKIPPED. Não usar Gearsystem para arbitrar diferenças, escolher política ou servir como terceiro voto.
+- Nenhuma mudança em código de produção PSG, CHRONOS, mixer, CPAL ou YM2413. `Tone2NoiseClockPolicy::BlockUnresolved` permanece. R2/R3 não foram promovidos; gameplay/F2 continuam NOT RUN.
+- Próxima investigação: trace discriminante research-only para old/new LFSR bit, ares latched `noise_output`, saída SUN e semântica de reset/hold do latch nos limites de shift, mute e noise-control write. Só reavaliar produção após revisão explícita de evidência.
+- Closeout detalhado: `docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`, seção 13.
+
+### PSG-ARES-OUTPUT-001 — output-latch discriminator audit
+
+- Workflow #47341748807 confirmado no HEAD `76a9249dab6303a9b460d1c026980c408fa1de50`: Ares build/capture PASS; SUN compiled differential PASS; Gearsystem SKIPPED. Artifact `15847040577`, ZIP SHA-256 `ccbf59af1276b5b0a58d74f1d6cf1da228191bbf1c5c99b74425193482661b37`.
+- Artifact baixado e inspecionado. ROMs: GEAR-005 `9e1a4b805b212ec0c89545fc102260ca8ce9c10f1d9ba01293a3e10f1cc616a3`; GEAR-006 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. Ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binary SHA-256 `965a87aa33339b13890a9f3dbbddf56c249b7874a296652c49611af3557c2d47`.
+- Trace observado: Ares noise_output acompanha o bit 0 do LFSR anterior ao shift nos eventos de tick 479/511. No tick 479, bit anterior 0, bit pós-shift 1 e saída 0; no tick 511, bit anterior 1, bit pós-shift 0 e saída 1. É OBSERVATION da implementação Ares, corroborada pela inspeção de SN76489::Noise::clock(); não é FACT físico.
+- GEAR-006 mute/unmute ocorre nos ticks 98/259, antes de noise_output se tornar 1. O LFSR avança cinco vezes durante mute, mas o fixture não testa retenção de latch não-zero. Nenhum fixture reescreve o controle de ruído após latch=1. O trace atual não instrumenta power().
+- Status do discriminador: PARTIAL / BLOCKED. Faltam mute pós-latch=1, noise-control rewrite pós-latch=1, runtime cold-power/reset event, eventos explícitos old/new antes/depois e SHA-256 do patch completo de instrumentação. Não selecionar política nem alterar produção.
+- Atualização documental: commit `34f22575224072e7375ab229078dd7285b44afe8` adiciona seção 14 ao plano diferencial com fonte, hashes, observações, lacunas e requisitos do próximo experimento.
+- Nenhuma alteração de código de produção. Tone2NoiseClockPolicy::BlockUnresolved preservado; Gearsystem não é autoridade; MAME source-only; nenhum gate promovido.
+- Próxima etapa: novo trace versionado e fixtures discriminantes em Ares pinned, com manifest de patch hash e comparação compilada exata. Consultar seção 14 do plano antes de implementar.
+
+
+---
+
 - PR #1547 foi integrada à `main` por squash merge: `00203221ba4cf223528644f3386beee5f8076bcd`. GEAR-001–006 Gearsystem 3.9.27: PASS; GEAR-003: 2048 offsets × 2 repetições, 4096/4096 pares.
 - ares v148: GEAR-004/005/006 runtime captures PASS. Diferenças de implementação observadas em GEAR-004 e GEAR-006; GEAR-005 periodic 21/21 estados iguais, white-noise diverge nos índices 13–15 e volta a coincidir no índice 16. GEAR-006 ares avançou o LFSR cinco vezes no intervalo muted (161 clocks PSG); Gearsystem manteve o estado. PCM/output NOT RUN; hardware UNKNOWN.
 - Nenhuma alteração no PSG de produção, CHRONOS, mixer, CPAL ou YM2413. R1–R5 não foram promovidos.
@@ -743,7 +769,7 @@ A interpretação e as tabelas finais estão em `docs/temporal-core/TIME_REP_002
 - **New discrepancy:** Mark III software manual labels fixed noise sources Clock/2, Clock/4, Clock/8, while SMS Power counter model derives input-clock/512, /1024, /2048 from /16 internal clock, reload 0x10/0x20/0x40 and rising-edge LFSR shifts. The clock node naming is unresolved; no V2 rate selection is made.
 - **Still UNKNOWN:** Tone 2 noise phase and write interactions, divider reset on noise write, absolute first-shift time, physical clock node/rates, SMS1 reset phase and PSG I/O write acceptance edge.
 - **Runtime:** documentation-only; no Rust code, production PSG core, I/O decoder, CPAL or analog DSP changes. No hardware capture, ROM or gameplay validation claimed.
-- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials against pinned, independently developed SMS1 emulators. Existing real-hardware recordings are optional corroboration only; no new physical capture is required.
+- **Next (supersedes the original capture plan):** run deterministic noise-sequence/rate and Tone-2 phase differentials between SUN and pinned ares v148, the primary software compatibility reference. MAME is source-only secondary audit; Gearsystem is non-authoritative historical diagnostics only. Existing real-hardware recordings remain optional corroboration; no new physical capture is required.
 
 
 
@@ -900,7 +926,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 **Project constraint reaffirmed:** SUN has no physical SMS/SG-1000 console, oscilloscope, logic analyzer or other hardware test equipment available. New physical measurements/captures are NOT prerequisites and must not block progress.
 
 ### Validation authority and evidence classes
-- Primary executable comparison path: deterministic, pinned runs against at least two independently developed SMS1-capable emulators, with exact emulator release/commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded.
+- Primary executable comparison path: deterministic, pinned runs against ares v148 and SUN, with exact ares commit, build options, machine profile, region, clock, BIOS state, test ROM SHA-256, write/input sequence and virtual-cycle spacing recorded. Gearsystem is not accepted as a precision reference or policy arbiter.
 - Prefer ares and MAME as independent references where the relevant SMS1 behavior is implemented; Gearsystem and jgenesis may be additional comparators after their exact revisions/profile support are verified.
 - Compare software-visible I/O behavior, bus traces where exposed, register effects, deterministic state/output, and lossless PCM/audio captures. Keep native timestamp domains and document conversion before comparing.
 - Existing recordings of real hardware may be used as optional external golden references. Preserve provenance, original artifact/hash, console/profile details if known, capture format, edits/compression and temporal limits. Do not require new hardware recordings.
@@ -1028,3 +1054,172 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
 - **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+
+### PSG-PCM-001 — captura PCM de referência (04/12/2026)
+
+- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`; relatório `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md`.
+- **Gearsystem AVI/headless — OBSERVATION, método rejeitado:** workflow [#47323818857](https://github.com/leonardo201800478/SUN/actions/runs/47323818857), artifact ID `15836201476`. Ambos os WAVs S16LE 44,1 kHz estéreo tinham 1.274 frames, pico/RMS zero e hashes idênticos, apesar dos estados finais PSG white/periodic corretos. Não é evidência de silêncio do chip.
+- **ares v148 PCM — captura PASS:** workflow [#47324226607](https://github.com/leonardo201800478/SUN/actions/runs/47324226607), artifact ID `15834752973`. Tap em `Stream::read`, 48 kHz mono float64; source frequency observada ≈223.721,59 Hz; trace 8.192 clocks. O orçamento de origem é ≈1.757 frames; análise limitada ao prefixo de 1.536 frames. SHA-256 dos PCM/traces e limites estão no relatório.
+- **GEAR-006 ares — OBSERVATION:** cinco transições de LFSR nos ticks 127, 159, 191, 223 e 255 dentro do mute (ticks 98–259); primeira transição de noise_output no tick 511. O nível digital de saída permaneceu estável durante a janela muted; PCM sozinho não demonstra estado interno.
+- **Gearsystem source tap — implementado, NOT RUN:** novo instrumenter em `Audio::EndFrame` após `Stereo_Buffer::read_samples`, independente do callback SDL/AVI; runner e workflow preparados. A captura direta ainda precisa ser executada.
+- Workflow `.github/workflows/psg-pcm-capture.yml` mantém build ares restrito ao core `ms`; MAME permanece source-only. A workflow está temporariamente manual enquanto o método Gearsystem é refinado.
+- Nenhuma alteração em PSG de produção, CHRONOS, `Tone2NoiseClockPolicy::BlockUnresolved` ou gates.
+- Próxima ação: executar o build Gearsystem instrumentado, preservar o artifact e comparar o prefixo PCM válido ares com os dois fixtures.
+
+
+## PSG-PCM-001 — hierarquia de referência e correção do tap ares (04/12/2026)
+
+- **Decisão do responsável:** ares v148 (commit `0aafd85789215e84e1e43415c07d4c88461b7899`) é a referência primária de comportamento emulado para compatibilidade do PSG SMS1. Gearsystem 3.9.27 não é considerado preciso; não arbitra divergências, não escolhe política e não é critério de aceitação. Seu material permanece apenas como diagnóstico histórico não autoritativo. Ares continua sendo referência de software, não FACT isolado sobre o chip físico.
+- **CI anterior:** SUN V2 CI #47333496639 PASS integral, incluindo fmt, Clippy, workspace tests, Release build, ROM generator tests, workflow validation, documentation hygiene e quality/unit regression. R2/R3 permaneceram SKIPPED.
+- **Achado crítico no PCM ares:** artifact 15834752973 foi baixado e inspecionado. O instrumentador anterior gravava todas as instâncias de `Core::Audio::Stream::read()`. A fonte ares v148 confirma que SMS PSG cria stream mono nomeado `PSG` e OPLL cria stream mono `YM2413`; ambos usam o mesmo método de leitura. O arquivo mostra padrão alternado de valores reais e resíduos próximos a 7.07e-26, consistente com mistura do stream YM2413 silencioso. O artifact PCM é **REJECTED** e não pode fundamentar RMS, waveform, silêncio ou alinhamento do PSG. Os traces digitais ares não são invalidados.
+- **Correção:** `instrument_ares_psg_pcm.py` agora captura somente `name() == "PSG"`, excluindo explicitamente YM2413. Fonte verificada nos arquivos `ares/ms/psg/psg.cpp`, `ares/ms/opll/opll.cpp`, `ares/ares/node/object.hpp` e `ares/ares/node/audio/stream.cpp`, todos no commit fixado v148.
+- **Workflow:** `.github/workflows/psg-pcm-capture.yml` agora dispara em push nesta branch para o experimento Ares. Gearsystem passou a opt-in manual (default false), identificado como diagnóstico não autoritativo. Captura Ares permanece 1.536 frames, abaixo do horizonte seguro de 8.192 clocks PSG.
+- **Relatório atualizado:** `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md`. Relatório de divergência atualizado para não tratar Gearsystem como referência de precisão.
+- **Produção:** nenhuma alteração em PSG, CHRONOS, áudio, VDP ou YM2413; `Tone2NoiseClockPolicy::BlockUnresolved` preservado; nenhum gate promovido.
+- **Próxima ação:** validar CI da nova revisão, executar a workflow Ares-only disparada no push, baixar o artefato e confirmar isolamento do stream PSG antes de qualquer análise PCM. Em seguida, preparar comparação Ares × SUN; não usar Gearsystem para decidir semântica.
+
+
+## PSG-ARES-OUTPUT-001 — Ares versus SUN noise-output phase (04/12/2026)
+
+- **Reference policy:** ares v148 remains the primary software compatibility reference. Gearsystem is non-authoritative and excluded from this comparison.
+- **Corrected Ares PCM:** workflow #47334445958 PASS; artifact 15840794599; ZIP SHA-256 `380642ece73a37152675722140a866973ecddc04bf58d354ac6edc0a169c2303`. Disposable tap filters `Core::Audio::Stream::read()` by `name() == "PSG"`, excluding `YM2413`. Both fixtures produced 1.536 frames, mono float64 LE at 48 kHz, source rate 223.721,5909 Hz. The old artifact 15834752973 remains REJECTED.
+- **Alignment:** GEAR-005/006 first ares `noise_output` transition is tick 511. The rate conversion predicts sample 110; both corrected PCM files first become nonzero at sample 110 (0-sample onset error). This is a deterministic trace/PCM alignment observation, not a physical timing claim.
+- **Ares-vs-SUN source-derived replay:** seeded from each fixture's exact ares post-write state at tick 1, current SUN `tick_internal`/LFSR rules reproduce ares `noise_counter`, `noise_flip` and `noise_lfsr` for all 8,191 subsequent ticks (0 internal-state mismatches). This replay is source-derived; the compiled Rust crate has not yet been executed against the imported trace.
+- **Output mismatch:** ares latches `noise.output = lfsr.bit(0)` before shifting; SUN currently exposes post-shift `lfsr & 1` in `channel_logic_levels()[3]`. First difference is tick 479 (SUN bit=1, ares output=0); ares output becomes 1 at tick 511, one 32-tick N/512 LFSR interval later. Source-derived output-bit mismatches: 3,520/8,191 white-noise records; 994/8,191 periodic GEAR-006 records.
+- **Classification:** OBSERVATION of pinned source and deterministic trace replay; HYPOTHESIS/INFERENCE that an explicit latched output bit is required for Ares-compatible SUN output; physical SMS1 output phase remains UNKNOWN.
+- **Production boundary:** no code change to `sun-sms-psg`; `Tone2NoiseClockPolicy::BlockUnresolved` unchanged; no gate promoted.
+- **Next:** run a compiled Rust-side differential test seeded from the ares post-write snapshots, then compare the SUN output-bit sequence and (when SUN PCM exists) PCM onset against ares. Do not modify production semantics until the required architectural authorization and review are satisfied.
+
+
+### PSG V1 baseline preservation — audit note (2026-12-04)
+
+- O responsável relata que o PSG V1 era funcional e tinha sonoridade próxima a outros emuladores, mas sem medição de acurácia precisa. Classificar como OBSERVATION auditiva/funcional histórica, não como equivalência PCM nem prova de hardware.
+- Baseline V1 fixada na base main da PR #1551: commit `cfbfdd24bb02826d0454e61328966c9885abb644`; `native/sn76489/src/psg.rs` blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`; `native/sn76489/examples/psg_trace.rs` blob `177e89657bd9ac94d4f7248cd890ec0f4c84ebae`.
+- FACT de implementação V1: perfil SMS usa seed `0x8000`, LFSR 16-bit/taps 0/3; `shift_noise_register()` captura bit 0 antes do shift; teste `noise_mixer_outputs_the_bit_shifted_out_of_the_lfsr` cobre essa convenção. Mix soma quatro canais com tabela de atenuação e escala 0,25; FIR e resampler de saída são V1 próprios. O exemplo usa clock 3.579545 MHz e sample rate 48 kHz.
+- A convenção pre-shift do V1 coincide com a observação de código Ares v148, mas isso não demonstra equivalência de reset, fase, contadores, escrita, filtro ou PCM.
+- Próxima camada de comparação: digital/event-level com mesmas escritas e timestamps; depois amplitude/mix pré-filtro; por fim PCM com metadados de filtro, resampler, ganho, DC e latência. Não usar alinhamento por correlação para ocultar erro de fase. Preservar o V1 sem alterações; não usá-lo para desempatar Ares/hardware.
+- Detalhes e limites: seção 15 de docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md. Nenhuma alteração de produção ou gate.
+
+
+---
+
+## PSG-ARES-OUTPUT-001 — fechamento do comparador compilado e próximo discriminador (2026-12-04)
+
+- **Branch / PR:** `research/psg-pcm-001-capture`, PR #1551 OPEN, base `main`. Sem merge.
+- **SHA efetivamente validado:** `d0c536b2a649fae58581f979f5722c6e52c6c164`.
+- **Workflow Ares + comparador:** #47363669845 SUCCESS. Jobs Ares v148 e comparador compilado Windows x64 concluídos.
+- **Ares:** commit `0aafd85789215e84e1e43415c07d4c88461b7899`; binário instrumentado SHA-256 `ed25c3e7329755d6d6af4e754443805312dcea4e4c74dfee069f798471147b59`; patch completo SHA-256 `e8ca60714c4a10aaa2d1cf145b0b644b19459fdd743f3ab2046cb21543052168`.
+- **Artefato:** ID `15854564168`; ZIP SHA-256 `1a877408308eb2c0dc64c5f2d035ca11ce782b70f2d7118e9ec2f0c78a402103`; download e digest conferidos. Contém ROM fixture `sun_psg_output_latch.sms` (32 KiB; SHA-256 `84a4bcde585d45406b42223b495fab3583144f7073f176a54975cee0979a11d2`), trace, PCM container/raw, manifesto, patch e logs.
+- **Trace:** 17.932 registros; SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`. 256 latch assignments; pré-shift 256/256; pós-shift 152/256; retenção independente sem divergência inexplicada em 17.931 fronteiras.
+- **Ares OBSERVATION:** primeira transição de saída não zero no tick 513. Noise-control rewrite tick 516 preservou latch=1 e reinicializou LFSR para `0x8000`; mute tick 517 preservou latch=1; foram observados 33 clocks durante mute e atualização de latch no tick 545 para 0; unmute tick 550 preservou 0. Uma única chamada startup `power()` foi observada com saída posterior 0.
+- **PCM OBSERVATION:** PSG-only, YM2413 excluído; 48 kHz mono float64 LE, 1.536 frames; primeiro sample não zero 110; container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; raw SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
+- **Comparador Rust:** 8.192 ticks; zero divergências de contador/flip/LFSR; 3.328 divergências de saída (40,625%); primeiro mismatch tick 481 (SUN=1, Ares=0, LFSR pós-shift `0x2001`). Saída integral e interpretação constam na seção 16 do plano. O status PASS significa replay e estado interno comparável sem falha, não equivalência da saída.
+- **Testes do crate:** fmt PASS; Clippy Release dos exemplos PASS; `cargo test -p sun-sms-psg --release` 19/19 PASS.
+- **CI:** SUN V2 CI #47363680522 PASS; PSG microbenchmarks #47363680494 PASS. CHRONOS R2/R3 SKIPPED. Nenhum gate promovido.
+- **Baseline V1:** preservada; comparação de execução V1 contra o mesmo trace ainda NOT RUN. O relato de qualidade sonora V1 continua OBSERVATION do responsável, não prova de equivalência PCM.
+- **UNKNOWN crítico:** nenhum `power()` ou reset com latch previamente não zero foi capturado. Não confundir cold power, reset do dispositivo/sistema e escrita de noise control.
+- **Próxima tarefa única:** executar auditoria do call graph Ares v148 para separar cold power, reset do sistema/dispositivo e `SN76489::power()`; em seguida criar fixtures descartáveis independentes com latch=1 antes de cada operação e registrar LFSR, latch, contador, flip, divisor e primeiro clock pós-operação. Depois executar V1 no mesmo schedule.
+- **Limites:** NO CODE CHANGE em PSG de produção; `Tone2NoiseClockPolicy::BlockUnresolved` inalterado; mixer/CPAL/YM2413/VDP/CHRONOS intocados; PR aberta; nenhum merge.
+
+
+### PSG-ARES-RESET-LATCH-001 — auditoria do call graph
+
+- Auditoria feita no Ares v148 fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`; nenhum arquivo do repositório Ares foi alterado.
+- **FACT — host reset:** hotkey `Reset System` e menu `System → Reset` chamam `emulator->root->power(true)`. O carregamento inicial chama `root->power()`.
+- **FACT — encaminhamento:** `Node::System::power(bool)` encaminha ao callback Master System registrado por `std::bind_front(&System::power, this)`. `MasterSystem::System::power(bool reset)` chama `psg.power()` independentemente do argumento `reset`.
+- **FACT — dispositivo:** `PSG::power()` chama `SN76489::power()`; o último zera `noise = {}` e `latch = {}`, logo zera também `noise.output` na implementação Ares.
+- **FACT — escrita de ruído:** noise-control write reconfigura rate/enable e seed LFSR `0x8000`, mas não atribui `noise.output`. Não é equivalente a power/reset.
+- **FACT — controle físico NTSC-U no core Ares:** o input Reset é apenas encaminhado por `platform->input(reset)`; não chama `System::power(true)`. O Pause gera NMI.
+- **FACT — save state:** `unserialize()` pode chamar `power()` antes de restaurar o estado serializado; não confundir o estado transitório com reset final.
+- Proveniência de arquivos e análise completa: `docs/sms/PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md`, seção 17; commit documental `1dfe1cc6bda539491fe6a8535bd4aac5b7196245`.
+- **Status:** call graph audit **PASS** (source-level). Reset com latch não-zero e primeiro clock pós-reset ainda **NOT RUN**. Próximo passo: RESET-LATCH-002, acionando a API pública `Node::System::power(true)` por adaptador de teste host; não chamar `SN76489::power()` diretamente como substituto.
+- O trace `SUNPSGE1` não registra System::power(reset), chamador, mute externo nem limites de PSG::power. Próxima versão proposta: `SUNPSGE2`, com eventos explícitos e sem reinterpretar o schema antigo.
+- Nenhum código de produção SUN alterado; V1 preservado; V2 continua comparador de pesquisa; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3; PR #1551 permanece OPEN e sem merge.
+
+
+### PSG-ARES-RESET-LATCH-002 — execução runtime concluída (2026-12-04)
+
+- Workflow [#47391370980](https://github.com/leonardo201800478/SUN/actions/runs/47391370980): **SUCCESS** nos jobs de captura Ares e comparador compilado. Artefato [15872075200](https://github.com/leonardo201800478/SUN/actions/runs/47391370980/artifacts/15872075200), ZIP SHA-256 `fa8d2e0c41e317fd25fb17fb5c548482fe20d32755b44f4d1021cc703ad0383d`.
+- Ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`; binário SHA-256 `c6912cdcfd888158f20fc6368a24419201fcc416db1c813a69ab53195b41c9c7`; perfil SMS1 NTSC-U; ROM reset fixture SHA-256 `f0c227adbb1f7bbf02c2d3c0a6b7fc19f9e3a5bdb763698947161bd2f29a4830`.
+- Adaptador de teste sob `Program::Guard` chamou a API pública `emulator->root->power(true)`, a mesma expressão do hotkey/menu host Reset System. Ordem: host request → System power entry → PSG power entry → PSG power exit → System power exit → host return.
+- Estado imediatamente antes de PSG power: output=1, LFSR `0x6D34`, counter=15, flip=0. Depois: output=0, LFSR `0x8000`, counter=0, flip=0. Primeiro clock pós-reset no tick 7155: counter 0→16, flip 0→1, LFSR `0x8000`→`0x4000`, output permaneceu 0. Reset solicitado no tick 7154.
+- Trace de reset (10 eventos) SHA-256 `cdf721dd9c23abef8a30ab6c070c41a241c43e43fea4cd1436b9382b903b7ddd`; trace combinado SHA-256 `e9fc1bf3abf7eeab9630a58a71d3054f7ca6c6895600b94e7faf7937591a67f2`.
+- **OBSERVATION:** o Ares v148 limpou o latch ativo no reset de host e retomou o primeiro clock de ruído conforme o trace. **UNKNOWN:** comportamento elétrico do SMS1; o teste acionou API de host via adaptador, não botão físico nem hardware.
+- PCM de reset é PSG-only, 48 kHz mono float64 LE, 1.536 frames, primeiro sample não zero 110; container SHA-256 `6cf31638f1ec70a262a32680b3b64cd28f46a664a31a693f143f8008a5392bd1`; raw SHA-256 `39721a913e421e694e081b8636e5840dd52ced5dd8c7f75c34a1a2c966b2cc1c`.
+
+### PSG-PCM-001 — captura PCM e comparadores atualizados (2026-12-04)
+
+- Workflow PCM [#47391371023](https://github.com/leonardo201800478/SUN/actions/runs/47391371023): **SUCCESS**, artefato [15870851333](https://github.com/leonardo201800478/SUN/actions/runs/47391371023/artifacts/15870851333). GEAR-005 white e GEAR-006 mute/unmute foram capturados na stream PSG Ares apenas, pós-resampler/high-pass, YM2413 excluído; 48 kHz mono float64 LE, 1.536 frames, primeiro sample não zero 110 em ambos.
+- Comparador V2: 8.191 ticks por fixture, zero mismatch de contador/flip/LFSR; saída divergente em 3.520/8.191 ticks (GEAR-005 white) e 994/8.191 (GEAR-006), primeiro mismatch tick 479. Comparador de eventos: 8.192 ticks, zero mismatch interno, 3.328 mismatch de saída SUN, primeiro tick 481; não é equivalência.
+- SUN V2 CI [#47391378818](https://github.com/leonardo201800478/SUN/actions/runs/47391378818): PASS nos jobs aplicáveis; R2/R3 SKIPPED. Testes Release `sun-sms-psg` 19/19 PASS; fmt e Clippy dos exemplos PASS.
+- Microbenchmark PSG [#47391378790](https://github.com/leonardo201800478/SUN/actions/runs/47391378790): SUCCESS; runner Windows Server 2025 / Intel Xeon Platinum 8573C / Rust 1.99.1; 3 processos × 40 amostras por cenário. Medianas agregadas por granularidade (36 observações): bulk p50/p95/p99 55,3/69,4/82,95 µs; chunk 256 68,2/85,85/98,25 µs; chunk 16 179,3/276,2/314,95 µs. Device-local apenas; não é custo de frame e não representa o PC do responsável.
+- **Próximo:** comparar baseline V1 congelado sob o mesmo schedule Ares, sem alterar V1 e sem criar dependência de path V1 em SUN-V2. Separar reset/counter/fase/LFSR/latch/amplitude e manter diferenças de PCM pipeline explicitadas.
+- Nenhum código de produção V1/V2 alterado; nenhum gate R2/R3 promovido; PR #1551 continua OPEN, sem merge; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default.
+
+
+### PSG — próximo gate após RESET-LATCH-002 (2026-12-04)
+
+- A comparação V1 fica limitada à inspeção estática do baseline congelado `native/sn76489/src/psg.rs` (blob `6e55d83eccf811805a3a7f413fa6c798086e0c68`). Não compilar, executar, testar, adicionar ao CI ou criar dependência V1→V2; V1 é apenas consulta/evidência.
+- O `reset_inner()` V1 limpa `noise_output`, zera fase do divisor, restaura o LFSR do perfil e deixa `noise_counter=0x10`. Ares v148 `SN76489::power()` deixa `counter=0`, LFSR `0x8000`, output=0; o primeiro clock observado recarrega counter=16 e alterna flip. Diferença de implementação, sem arbitragem física.
+- Fontes SMS Power consultadas: SN76489 (reloads 0x10/0x20/0x40/Tone2; shift na borda de subida; descrição textual de bit deslocado para fora versus pseudocódigo pós-shift), SMS Official Docs (porta $7F e taxas Clock/2,/4,/8/Tone2) e GG Official Docs (dados imediatamente latched; saída OFF em power-on reset). Nenhuma fecha a semântica de warm reset do SMS1.
+- **Próximo gate:** matriz de vetores discriminantes para latch pré/pós-shift, noise-control rewrite, mute/unmute e reset, confrontando documentação SMS Power e traces Ares. Sem prova física, output latch e fase de reset permanecem UNKNOWN; não alterar produção.
+- Sem build/test/CI V1. `Tone2NoiseClockPolicy::BlockUnresolved` permanece default. PR #1551 OPEN, sem merge.
+
+
+### PSG — matriz de vetores discriminantes publicada (2026-12-04)
+
+- Novo documento `docs/sms/PSG_SMS1_DISCRIMINATING_VECTORS_001.md` consolida OUT-001, WRITE-001, MUTE-001, RESET-001, POWER-001, PCM-001 e TONE2-001, com proveniência, hashes, estado de execução e limites.
+- Matriz separa output latch, LFSR, contador/divisor, mute, reset host, power-on e PCM pós-resampler. Ares é evidência de compatibilidade de software; SMS1 físico continua UNKNOWN.
+- Próximo trabalho: revisão da convenção de bit/índice SMS Power e vetores determinísticos para pré/pós-shift, rewrite, mute e reset. Sem alteração de produção até evidência suficiente.
+- V1 segue source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; PR #1551 OPEN e sem merge.
+
+
+### PSG — reconciliação BIT-PHASE-001 (2026-12-04)
+
+- Criado `docs/sms/PSG_SMS1_BIT_PHASE_RECONCILIATION_001.md`: formaliza a diferença entre “bit deslocado para fora” e pseudocódigo SMS Power que lê bit 0 após o shift à direita.
+- Ares v148 fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`, fonte `sn76489.cpp` blob `f023c0979d4932ab77b3a4518207cb9cde98e153`: saída é copiada do bit 0 pré-shift no evento flip 0→1; noise-control write preserva output/counter/flip no caminho de escrita; power zera a estrutura noise.
+- Quatro eventos discriminantes dos traces GEAR-005/006 (ticks 479 e 511) mostram Ares output igual ao bit pré-shift e diferente do pós-shift.
+- Resultado: ambiguidade documental de fase explicitada; Ares é compatibilidade de software; fase física SMS1 permanece UNKNOWN. Nenhuma alteração de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` mantido; sem promoção R2/R3.
+
+
+### PSG — auditoria secundária MAME source-only (2026-12-04)
+
+- Inspecionado MAME fixado `20d278a27f121c8ef0ca561622267775fa9cab9d`, sem build/runtime: `sn76496.cpp` blob `85bae2ff3d26af11460232af3b2472ebe30ec4cd`; VDP 315-5124 blob `e343586abfd580461975e66253ecd194e86d02f4`; driver SMS blob `b494978702c4368f2f18798d883ec21b12bda74b`.
+- A implementação Sega-style MAME deriva `m_output[3]` do bit 0 pós-shift e atualiza a saída no noise-register write. Ares v148 captura bit 0 pré-shift em latch separado e o caminho normal de noise-control write não atribui esse latch.
+- Resultado: divergência de implementação Ares/MAME documentada; sem votação/maioria e sem conclusão física. SMS1 continua UNKNOWN; nenhuma alteração de produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado.
+
+
+### PSG — reexecução completa e CI validada (2026-12-04)
+
+- HEAD documental corrigido `fd8e204ac90f2224657782693e1caf43213716d0`: SUN V2 CI #47399029754 **SUCCESS**; Rust Windows, PowerShell, isolamento V1, ROM generator, docs hygiene, workflow validation e quality/unit regression **PASS**. CHRONOS R2/R3 **SKIPPED**.
+- Microbenchmark #47399029774 **SUCCESS**, artefato 15874053126, ZIP SHA-256 `8f6e5cd54a003442128539753cabf30e5c9f417bf6014d2334a8b8a494e5d9e7`. Três processos × 40 amostras; escopo digital PSG isolado. Para fixed periodic div16, mediana das métricas p50/p95/p99 por processo: bulk 50,3/52,8/81,3 µs; chunk256 56,9/58,7/77,1 µs; chunk16 159,8/314,5/324,0 µs. Não é frame benchmark nem PC do usuário.
+- OUTPUT-LATCH-001 workflow #47398921951 **SUCCESS**, artefato 15873369026, ZIP SHA-256 `76497d47158e150b6338991f1bbca756fcaa90da87cc027798cd2b767f37a05b`. 256 latch writes: pré-shift 256/256, pós-shift 152/256; noise rewrite tick516 preserva output=1 com LFSR→0x8000; mute tick517 mantém output=1; 33 clocks durante mute; latch muda para0 tick545; unmute tick550 preserva0.
+- RESET-LATCH-002 no mesmo workflow: host reset API `emulator->root->power(true)` em tick3420; antes counter5/flip0/LFSR0xB269/output1; depois counter0/flip0/LFSR0x8000/output0; primeiro clock tick3421 counter0→16/flip0→1/LFSR0x8000→0x4000/output0. Reset trace SHA-256 `856a54f2d940c93cdd6bf0bb357feaaf1f56904f918823136a2fce22403e2d27`. Ares software path only, not hardware reset proof.
+- PCM-001 workflow #47398921853 **SUCCESS**, artefato 15877077378, ZIP SHA-256 `d3017bf7d77bd44fe2416f3a3ccbf6b8110e809d14399f60af2ec616351157c1`. GEAR-005/006 first nonzero PCM sample=110, 48 kHz, PSG-only; comparator 8.191 ticks each, zero internal counter/flip/LFSR mismatch; output mismatches 3.520/994, first tick479. Gearsystem optional SKIPPED.
+- Ares OUTPUT-LATCH event trace SHA-256 `c17107420753c7c444f8ae40b8f667656459d7e48258f21c6eb8fbb3ca674314`; PCM container SHA-256 `83e4e3fd570c5bf981c209829f8fb9634f5db85ba64a39b20b9b17fb166cd521`; raw F64LE SHA-256 `a7ca4068eb5445451b9fd19ed5f734b700025150bd7da06be76efeeff275da99`.
+- Conclusão: evidência digital de rewrite/mute/reset host Ares reproduzida; output V2/Ares continua divergente. SMS1 físico permanece UNKNOWN. Nenhuma alteração de produção; V1 source-only; `Tone2NoiseClockPolicy::BlockUnresolved` default; PR #1551 OPEN sem merge.
+
+
+### PSG — auditoria de fontes primárias/empíricas adicionais (2026-12-04)
+
+- TI SN76489AN datasheet: discrete IC declara shift register XOR, proteção contra zero e clear do shift register quando noise control register muda. Não define bit de saída/phase, latch separado ou reset de host; não é prova direta do Sega PSG integrado SMS1.
+- SMS Power history registra que Charles MacDonald amostrou ruído SMS1 (21/04/2003) e encontrou o mesmo padrão de bits de SMS2/GG/Genesis. Isso sustenta sequência, não alinhamento temporal, latch ou reset.
+- John Kortink mediu SN76489 discreto no Acorn BBC: sequência 15-bit/32767 e saída descrita como inverso do bit 0 pós-shift. Variante BBC, não transferível automaticamente ao SMS1 de 16 bits.
+- Conclusão: evidência empírica de padrão SMS1 existe, mas não fecha fase de saída nem semântica de latch/reset. SMS1 físico continua UNKNOWN nessas dimensões.
+undefined
+
+### PSG — ajuste de classificação da fase histórica (2026-12-04)
+
+- A discussão SMS Power de 2002 (Maxim/Heliophobe) publica modelo derivado de ruído SMS amostrado com output bit 0 lido antes do shift; período 57.337. Isso fornece OBSERVATION documental forte para pré-shift na sequência de saída observável.
+- A nota histórica SMS Power de 2003 citada anteriormente só afirma igualdade do padrão de bits SMS1/SMS2/GG/Genesis; ela, isoladamente, não fixa fase. A fase pré-shift vem do algoritmo publicado em 2002.
+- O manual SUPER PSG (2013–2014) corrobora secundariamente 16-bit Sega, taps 0/3, período 57.337 e reset seed 0x8000. A recorrência mapeia 0x8000→0x4000 em um shift; alinhamento da amostra do fórum é inferência.
+- Corrigida a classificação: a sequência pré-shift é a interpretação mais bem sustentada por evidência histórica; arquitetura física de latch, fase absoluta após reset e resposta imediata a noise-control write/reset continuam UNKNOWN. Nenhuma alteração de produção.
+
+
+### PSG-PCM-DIFF-001 — limite de prontidão para comparação PCM SUN × Ares (2026-12-04)
+
+- Novo documento `docs/sms/PSG_PCM_DIFFERENTIAL_READINESS_001.md` (commit `4cdf043bbd5ba56f996ef4ccc1639ed2efaa0578`) registra o bloqueio técnico: `sun-sms-psg` é núcleo digital, sem renderer PCM, mixer, filtros ou resampler; sua API retorna níveis lógicos e estado digital.
+- A captura PCM Ares v148 permanece baseline de software validada: stream PSG isolada, 48 kHz mono float64 LE, 1.536 frames; primeiro sample não-zero 110 e onset digital tick 511, erro zero samples nos fixtures GEAR-005/006.
+- Comparação PCM Ares × SUN está **BLOCKED**, não FAIL: não existe atualmente saída PCM SUN comparável. Sintetizar PCM no exemplo exigiria inventar amplitude, mixer, filtro, ganho e resampling, contaminando a evidência.
+- Próxima etapa: preservar replay digital e aguardar o caminho de áudio da máquina SMS; então capturar tap pré-filtro/mixer e PCM pós-resampler, com marcadores de tempo virtual e metadados completos. YM2413 deve permanecer excluído da primeira comparação PSG-only.
+- Nenhuma alteração em produção; `Tone2NoiseClockPolicy::BlockUnresolved` preservado; nenhum gate promovido. Benchmark device-local PSG não comprova o orçamento integrado de 8,00 ms/frame; frame benchmark permanece NOT RUN/BLOCKED.

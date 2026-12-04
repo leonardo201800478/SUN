@@ -19,6 +19,10 @@ No physical console, capture device, measurement or new hardware recording is re
 
 This is a source audit only. No emulator binary was built or executed, no test ROM was run, and no PCM or bus trace was collected in this increment.
 
+
+
+**Reference hierarchy correction (owner decision, 2026-12-04):** ares v148 (`0aafd85789215e84e1e43415c07d4c88461b7899`) is the primary software compatibility reference for SUN SMS1 PSG behavior. MAME remains source-only secondary audit material in the current campaign. Gearsystem 3.9.27 findings are historical implementation observations only; Gearsystem is not considered a precision emulator and must not select behavior, arbitrate differences, or satisfy acceptance criteria. This hierarchy does not turn ares into physical-hardware FACT; source and hardware evidence retain their own classifications.
+
 ## 2. Pinned references and provenance
 
 ### 2.1 ares
@@ -349,3 +353,20 @@ ares raw trace SHA-256: `004c4dff83d791e888eba2850a9f64817ede28620968efaf77886b5
 Gearsystem's exposed LFSR was `0x0800` at mute and remained unchanged through the muted interval; it was `0x0400` immediately after the unmute OUT boundary and `0x0200` after the next 512 T-states.
 
 **Cross-implementation OBSERVATION:** Gearsystem held its exposed LFSR during attenuation 15, while ares advanced it five times in the corresponding muted fixture window. This is a difference in implementation-level internal state progression. Absolute LFSR phase at write boundaries is not normalized between implementations; no audible PCM/output divergence is claimed. PCM comparison **NOT RUN**; physical hardware behavior **UNKNOWN**. No production PSG or CHRONOS changes.
+
+
+## 6.8 Historical SMS output-sequence evidence
+
+The SMS Power forum thread [SN76489 noise thread](https://www.smspower.org/forums/1764-SN76489NoiseThread) (22–25 March 2002) records Maxim's SMS sampled-output reconstruction: seed 0x4000, taps 0/3 and a 57,337-shift white-noise period. Heliophobe's follow-up algorithm emits current bit 0 before shifting the register and reports matching the supplied sample bit data.
+
+The white recurrence is:
+
+`next = (state >> 1) | (((bit0 XOR bit3) & 1) << 15)`
+
+and the output sample in that algorithm is `bit0(state)` before the update. This is mathematically equivalent to the white-noise recurrence and output sampling order in the pinned ares v148 source.
+
+The 2013–2014 SUPER PSG manual (secondary VST documentation) reports the Sega integrated 16-bit configuration, taps B0/B3, 57,337 period and reset state 0x8000. The 2002 forum's 0x4000 start is exactly one recurrence step after 0x8000; a capture beginning after the first shift is a plausible explanation, but the original forum capture lacks an exact reset marker.
+
+A 2004 SMS Power forum post gives a tentative 53,537-state estimate. Direct enumeration of the exact published recurrence yields 57,337; the later estimate remains a conflicting, uncertain historical statement.
+
+**Assessment:** there is now independent historical reverse-engineering support for pre-shift bit-0 output on SMS. This supports the Ares software model over a literal post-shift interpretation, but does not prove a separate physical latch or the output response to a noise-control write/reset. Keep the physical internal latch and reset semantics **UNKNOWN**.
