@@ -37,6 +37,25 @@ REQUIRED_TOOLS = {
 # The PSG is synchronized by each OUT (0x7F),A write. Breakpoints at 000B,
 # 0014 and 001C sample before the audible loop, after the audible interval,
 # and after the muted interval but BEFORE the unmute write.
+ROM_TONE2_PROGRAM = bytes(
+    [
+        0x3E, 0xC0,       # LD A,0xC0: latch Tone 2, low period nibble 0
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0x04,       # LD A,0x04: Tone 2 period = 0x040 = 64
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0xE3,       # LD A,0xE3: periodic noise, rate 3 (Tone 2)
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0xF0,       # LD A,0xF0: noise channel volume = 0 (maximum)
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0xC0,       # LD A,0xC0: relatch Tone 2
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0x08,       # LD A,0x08: Tone 2 period = 0x080 = 128
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x18, 0xFE,       # JR 0018
+    ]
+)
+
+
 ROM_PROGRAM = bytes(
     [
         0x3E, 0xE0,       # LD A,0xE0: periodic noise, N/512
@@ -199,8 +218,12 @@ def remove_breakpoint(client: McpProcess, address: str) -> None:
     )
 
 
+def psg_status(client: McpProcess) -> dict[str, Any]:
+    return tool_payload(client, "get_psg_status")
+
+
 def noise_state(client: McpProcess) -> dict[str, int]:
-    payload = tool_payload(client, "get_psg_status")
+    payload = psg_status(client)
     channels = payload.get("channels")
     if not isinstance(channels, list) or len(channels) != 4:
         raise RuntimeError(f"Unexpected PSG channel state: {payload}")
@@ -300,6 +323,66 @@ def main() -> int:
                     f"muted_start={muted}, muted_end={after_muted_interval}"
                 )
 
+            gear001_samples = {
+                "audible_start": audible_start,
+                "after_audible_interval_and_mute_write": muted,
+                "after_muted_interval_before_unmute_write": after_muted_interval,
+            }
+            remove_breakpoint(client, "001C")
+
+            # GEAR-002: verify that rate 3 follows the live Tone 2 period register.
+            tone2_rom_path = Path(temp_dir) / "sun_noise_tone2_period_probe.sms"
+            tone2_rom = bytearray(0x8000)
+            tone2_rom[: len(ROM_TONE2_PROGRAM)] = ROM_TONE2_PROGRAM
+            tone2_rom_path.write_bytes(tone2_rom)
+            load_result = tool_payload(
+                client,
+                "load_media",
+                {"file_path": str(tone2_rom_path), "stop_at_start": True},
+            )
+            if load_result.get("success") is not True:
+                raise RuntimeError(f"Tone 2 probe ROM load failed: {load_result}")
+
+            tool_payload(client, "debug_pause")
+            set_breakpoint(client, "0010")
+            tool_payload(client, "debug_continue")
+            wait_for_breakpoint(client, "0010")
+            before_tone2_rewrite = psg_status(client)
+            before_channels = before_tone2_rewrite.get("channels", [])
+            if len(before_channels) != 4:
+                raise RuntimeError(f"Unexpected PSG state before Tone 2 rewrite: {before_tone2_rewrite}")
+            before_tone2_period = int(before_channels[2]["period"])
+            before_noise = before_channels[3]
+            before_noise_frequency = float(before_noise["frequency_hz"])
+            if before_tone2_period != 0x40 or int(before_noise["noise_rate"]) != 3:
+                raise RuntimeError(
+                    "Tone 2-derived noise was not configured as expected: "
+                    f"Tone2={before_tone2_period:#x}, noise={before_noise}"
+                )
+
+            remove_breakpoint(client, "0010")
+            set_breakpoint(client, "0018")
+            tool_payload(client, "debug_continue")
+            wait_for_breakpoint(client, "0018")
+            after_tone2_rewrite = psg_status(client)
+            after_channels = after_tone2_rewrite.get("channels", [])
+            if len(after_channels) != 4:
+                raise RuntimeError(f"Unexpected PSG state after Tone 2 rewrite: {after_tone2_rewrite}")
+            after_tone2_period = int(after_channels[2]["period"])
+            after_noise = after_channels[3]
+            after_noise_frequency = float(after_noise["frequency_hz"])
+            if after_tone2_period != 0x80 or int(after_noise["noise_rate"]) != 3:
+                raise RuntimeError(
+                    "Tone 2 period rewrite or noise rate was not retained: "
+                    f"Tone2={after_tone2_period:#x}, noise={after_noise}"
+                )
+            ratio = after_noise_frequency / before_noise_frequency
+            if abs(ratio - 0.5) > 0.001:
+                raise RuntimeError(
+                    "Tone 2-derived noise frequency did not halve when Tone 2 period doubled: "
+                    f"before={before_noise_frequency}, after={after_noise_frequency}, ratio={ratio}"
+                )
+
             print(
                 json.dumps(
                     {
@@ -309,18 +392,41 @@ def main() -> int:
                         "protocol_version": initialized["protocolVersion"],
                         "discovered_tool_count": len(names),
                         "rom": rom_path.name,
-                        "test": "GEAR-001 fixed periodic noise; audible progression vs attenuation-15 interval",
-                        "samples": {
-                            "audible_start": audible_start,
-                            "after_audible_interval_and_mute_write": muted,
-                            "after_muted_interval_before_unmute_write": after_muted_interval,
+                        "tests": {
+                            "GEAR-001": {
+                                "status": "PASS",
+                                "description": "fixed periodic noise; audible progression vs attenuation-15 interval",
+                                "samples": gear001_samples,
+                                "interpretation": (
+                                    "The exposed noise LFSR advanced during the audible interval and "
+                                    "remained unchanged during the attenuation-15 interval, sampled before "
+                                    "the unmute write. Implementation observation, not a hardware verdict."
+                                ),
+                            },
+                            "GEAR-002": {
+                                "status": "PASS",
+                                "description": "rate-3 noise follows live Tone 2 period rewrite",
+                                "samples": {
+                                    "before_tone2_rewrite": {
+                                        "tone2_period": before_tone2_period,
+                                        "noise_rate": int(before_noise["noise_rate"]),
+                                        "noise_frequency_hz": before_noise_frequency,
+                                    },
+                                    "after_tone2_rewrite": {
+                                        "tone2_period": after_tone2_period,
+                                        "noise_rate": int(after_noise["noise_rate"]),
+                                        "noise_frequency_hz": after_noise_frequency,
+                                    },
+                                    "frequency_ratio": ratio,
+                                },
+                                "interpretation": (
+                                    "The runtime-reported rate-3 noise frequency tracked the live Tone 2 "
+                                    "period register: doubling Tone 2 period halved the derived frequency. "
+                                    "This confirms register coupling in this implementation, not divider "
+                                    "remainder preservation."
+                                ),
+                            },
                         },
-                        "interpretation": (
-                            "Gearsystem 3.9.27 runtime advances its exposed noise LFSR during "
-                            "the audible interval and preserves it across the attenuation-15 interval, "
-                            "sampled before the unmute write to avoid frame-tail advancement after unmute. "
-                            "This is an observation about this implementation, not a hardware verdict."
-                        ),
                     },
                     indent=2,
                     sort_keys=True,
