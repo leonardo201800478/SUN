@@ -74,14 +74,10 @@ These tests validate ROM size/header/checksum/SHA, reset metadata, scenario isol
 
 ## Pinned reference builds
 
-The exact source revisions are recorded in reference-pins.json. Build artifacts are produced by the manual workflow .github/workflows/psg-reference-build.yml.
+The pinned reference workflow builds **ares v148 only**, with `ARES_CORES=ms`. It does not build MAME.
 
-To run the build script on Ubuntu 24.04 after installing the documented ares/MAME build dependencies:
+The exact source revisions are recorded in `reference-pins.json`. The MAME commit and SMS1 source locations remain pinned for source inspection only; **MAME is source-only and must not be built** in SUN V2.
 
-    bash SUN-V2/tools/psg-reference/build_reference_emulators.sh /tmp/sun-psg-work /tmp/sun-psg-artifacts
+To run the ares-only build workflow, use Actions → SMS1 PSG pinned ares reference build → Run workflow, or update the workflow/build script on `main`. The script verifies the pinned ares commit, builds the Master System core, records compiler/CMake/Ninja versions and the binary SHA-256, and packages ares runtime staging files and metadata.
 
-The script builds the ares Master System core (ARES_CORES=ms) and a driver-scoped MAME target from src/mame/sega/sms.cpp. It verifies the pinned commits, records compiler/CMake/Ninja versions and binary SHA-256 values, and performs only executable/system-registration smoke checks.
-
-MAME machine shortname is sms1; sms1_ntsc is the machine configuration. The optional MAME 0.289 control revision is pinned but not built by the initial workflow.
-
-The build workflow supports manual dispatch. A main-branch push trigger is configured for changes to the workflow, pin manifest or build script, but its execution has not yet been confirmed; use manual dispatch for the first reference build. The workflow does not run for ordinary pull requests and does not execute ROMs or claim PSG compatibility. ROM execution, reset-path validation and internal state tracing are separate follow-up activities.
+The build workflow performs no diagnostic ROM execution, reset-path validation, PSG trace capture or PCM comparison. These remain separate test activities. A successful ares build is not a compatibility verdict.
