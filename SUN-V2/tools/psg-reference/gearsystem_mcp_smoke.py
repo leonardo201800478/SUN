@@ -26,17 +26,8 @@ REQUIRED_TOOLS = {
     "debug_continue",
 }
 
-# SMS cartridge program:
-#   0000: configure periodic N/512 noise and max volume
-#   0008: initialize BC and loop until the mute write
-#   0010: set noise attenuation to 15 (mute)
-#   0014: initialize BC and loop while muted
-#   001C: next instruction would restore max volume
-#   0020: stable infinite loop after unmute
-#
-# The PSG is synchronized by each OUT (0x7F),A write. Breakpoints at 000B,
-# 0014 and 001C sample before the audible loop, after the audible interval,
-# and after the muted interval but BEFORE the unmute write.
+# GEAR-002 ROM: Tone 2 period changes from 0x040 to 0x080 while
+# noise is configured to rate 3 (Tone 2-derived).
 ROM_TONE2_PROGRAM = bytes(
     [
         0x3E, 0xC0,       # LD A,0xC0: latch Tone 2, low period nibble 0
@@ -56,6 +47,17 @@ ROM_TONE2_PROGRAM = bytes(
 )
 
 
+# GEAR-001 ROM:
+#   0000: configure periodic N/512 noise and max volume
+#   0008: initialize BC and loop until the mute write
+#   0010: set noise attenuation to 15 (mute)
+#   0014: initialize BC and loop while muted
+#   001C: next instruction would restore max volume
+#   0020: stable infinite loop after unmute
+#
+# The PSG is synchronized by each OUT (0x7F),A write. Breakpoints at 000B,
+# 0014 and 001C sample before the audible loop, after the audible interval,
+# and after the muted interval but BEFORE the unmute write.
 ROM_PROGRAM = bytes(
     [
         0x3E, 0xE0,       # LD A,0xE0: periodic noise, N/512
