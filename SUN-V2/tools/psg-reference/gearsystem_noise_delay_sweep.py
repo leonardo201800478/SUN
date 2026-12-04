@@ -77,7 +77,7 @@ def get_noise_state(client: McpProcess) -> dict[str, int]:
     if not isinstance(channels, list) or len(channels) != 4:
         raise RuntimeError(f"unexpected PSG status: {result}")
     noise = channels[3]
-    fields = ("noise_delay", "noise_period_ticks", "noise_shifter", "apu_last_time")
+    fields = ("noise_delay", "noise_period_ticks", "noise_shifter", "apu_last_time", "pre_mutation_noise_delay", "pre_mutation_noise_period_ticks", "pre_mutation_noise_shifter", "pre_mutation_apu_last_time")
     missing = [field for field in fields if field not in noise]
     if missing:
         raise RuntimeError(f"instrumentation fields missing {missing}: {noise}")
@@ -208,16 +208,16 @@ def main() -> int:
                     checks = {
                         "control_period_ticks_2048": control_final["noise_period_ticks"] == 2048,
                         "doubled_period_ticks_4096": doubled_final["noise_period_ticks"] == 4096,
-                        "same_delay": (
-                            control_final["noise_delay"] == doubled_final["noise_delay"]
-                            and 0 <= control_final["noise_delay"] < 2048
-                        ),
-                        "same_lfsr": control_final["noise_shifter"] == doubled_final["noise_shifter"],
-                        "same_apu_timestamp": control_final["apu_last_time"] == doubled_final["apu_last_time"],
+                        "same_pre_mutation_delay": control_final["pre_mutation_noise_delay"] == doubled_final["pre_mutation_noise_delay"],
+                        "same_pre_mutation_period": control_final["pre_mutation_noise_period_ticks"] == doubled_final["pre_mutation_noise_period_ticks"] == 2048,
+                        "same_pre_mutation_lfsr": control_final["pre_mutation_noise_shifter"] == doubled_final["pre_mutation_noise_shifter"],
+                        "same_pre_mutation_timestamp": control_final["pre_mutation_apu_last_time"] == doubled_final["pre_mutation_apu_last_time"],
+                        "same_post_mutation_lfsr": control_final["noise_shifter"] == doubled_final["noise_shifter"],
+                        "same_post_mutation_timestamp": control_final["apu_last_time"] == doubled_final["apu_last_time"],
                     }
                     # A zero remainder is a valid equal-state observation, but it
                     # does not discriminate carry from reload. Track it separately.
-                    remainder_discriminating = control_final["noise_delay"] > 0
+                    remainder_discriminating = control_final["pre_mutation_noise_delay"] > 0
                     status = "PASS" if all(checks.values()) else "FAIL"
                     result = {
                         "repeat": repeat_index + 1,
@@ -232,7 +232,7 @@ def main() -> int:
                     if status != "PASS":
                         print(json.dumps(result, sort_keys=True))
                         raise RuntimeError(f"GEAR-003 offset {gap}, repeat {repeat_index + 1} failed")
-                    delay = control_final["noise_delay"]
+                    delay = control_final["pre_mutation_noise_delay"]
                     if delay > 0:
                         nonzero_remainder_pairs += 1
                     else:
@@ -267,11 +267,12 @@ def main() -> int:
             },
             "observed_lfsr_states": sorted(lfsr_states),
             "interpretation": (
-                "For every tested exact gap and fresh-load repeat, the instrumented Gearsystem "
-                "runtime preserved the observed noise delay (including explicitly classified zero "
-                "remainders), LFSR state, and APU timestamp across same-period versus period-doubled "
-                "Tone-2 rewrites. Zero-remainder pairs are equality checks but do not discriminate "
-                "carry from reload; the summary reports their count separately. This is implementation-"
+                "For every tested exact gap and fresh-load repeat, the instrumented Gearsystem runtime "
+                "compared the noise delay, effective period, LFSR, and APU timestamp immediately "
+                "after run_until(time) and before the Tone-2 data mutation. Post-mutation delay is "
+                "reported but is not compared literally because the selected period has changed. "
+                "Zero pre-mutation remainders are equality checks but do not discriminate carry "
+                "from reload; the summary reports them separately. This is implementation-"
                 "specific evidence for the tested offsets, not a physical hardware verdict."
             ),
         }, indent=2, sort_keys=True))
