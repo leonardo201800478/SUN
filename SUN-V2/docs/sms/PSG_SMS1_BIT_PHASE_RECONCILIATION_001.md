@@ -63,7 +63,8 @@ Os dois eventos abaixo foram capturados com eventos before/after no experimento 
 - A prosa “bit deslocado para fora” é compatível com a amostragem pré-shift para um LFSR deslocado à direita.
 - A ordem literal “shift; Output = ShiftRegister & 1” é compatível com o bit pós-shift e, portanto, com o antigo bit 1.
 - Ares v148 implementa explicitamente a primeira convenção nos eventos de shift capturados.
-- O comportamento físico do SMS1 permanece **UNKNOWN**. A documentação SMS Power cita medições históricas do padrão SMS, mas a ambiguidade entre a prosa e o pseudocódigo não é resolvida por esse trecho isolado.
+- A reconstrução histórica SMS Power de 2002, derivada de dados amostrados, lê bit 0 pré-shift e relata correspondência com a sequência de ruído SMS. Isso fornece **OBSERVATION** documental em favor da convenção pré-shift para a sequência de saída observável, mas não é uma captura de nós internos nem define a sincronização exata com reset/write.
+- Portanto, pré-shift é agora a interpretação mais bem sustentada para a sequência de saída publicada. A fase absoluta do primeiro bit relativa a reset, a arquitetura física do latch e a resposta imediata a noise-control write/reset permanecem **UNKNOWN**.
 - A convenção não deve ser promovida para produção V2 apenas por compatibilidade com Ares. É necessário fechar os contratos do PSG e validar o efeito sobre a cadeia de áudio; se houver hardware SMS1 disponível, uma captura externa com ROM de diagnóstico é a evidência discriminante para a semântica física.
 
 ## 5. Disposição
@@ -75,7 +76,9 @@ Os dois eventos abaixo foram capturados com eventos before/after no experimento 
 | Pseudocódigo SMS Power = bit 0 pós-shift, na ordem escrita | **FACT documental literal** |
 | Ares v148 = latch pré-shift | **FACT de implementação + OBSERVATION de trace** |
 | V2 atual = saída derivada pós-shift | **FACT de implementação V2**, sem alteração nesta tarefa |
-| SMS1 físico = pré-shift ou pós-shift | **UNKNOWN** |
+| Sequência de saída SMS1 = pré-shift | **OBSERVATION-supported** pela reconstrução histórica baseada em amostras; sem captura de borda física direta |
+| Arquitetura física de latch independente | **UNKNOWN** |
+| Resposta física imediata a noise-control write/reset | **UNKNOWN** |
 
 **Limites preservados:** nenhuma alteração de produção V1/V2; V1 permanece source-only; `Tone2NoiseClockPolicy::BlockUnresolved` permanece default; nenhum gate R2/R3 promovido; PR #1551 permanece aberta e sem merge.
 
