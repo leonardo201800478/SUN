@@ -131,17 +131,22 @@ def main() -> int:
   for(u32 c : range(_channels.size())) {
     samples[c] = _channels[c].resampler.read() * !muted();
   }
-  sunpsg_pcm::record(samples, channels(), resamplerFrequency(), frequency(), muted());
+  // The SMS1 core exposes both "PSG" and "YM2413" as mono audio streams.
+  // Capture only the PSG node; otherwise Stream::read interleaves both streams.
+  if(name() == "PSG") {
+    sunpsg_pcm::record(samples, channels(), resamplerFrequency(), frequency(), muted());
+  }
   return _channels.size();
 }""",
     )
 
     metadata = {
         "source_commit": head,
-        "instrumentation": "post-resampler Core::Audio::Stream::read",
+        "instrumentation": "post-resampler Core::Audio::Stream::read, filtered by Node::Object::name() == PSG",
         "header": str(header.relative_to(root)),
         "header_sha256": hashlib.sha256(header.read_bytes()).hexdigest(),
         "sample_format": "IEEE-754 float64 little-endian",
+        "stream_filter": "name() == PSG; excludes YM2413",
         "header_size": 48,
         "environment": ["SUN_PSG_PCM_FILE", "SUN_PSG_PCM_MAX_FRAMES"],
         "production_code_changed": False,
