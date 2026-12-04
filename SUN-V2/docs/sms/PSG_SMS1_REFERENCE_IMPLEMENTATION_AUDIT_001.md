@@ -272,7 +272,9 @@ This is an additional source-level implementation audit. It does not replace are
 
 **Runtime OBSERVATION — Gearsystem 3.9.27:** GEAR-002 configured rate-3 noise with Tone 2 period 64, then rewrote Tone 2 period to 128 without rewriting the noise-control register. MCP status reported the noise frequency changing from 1747.8247 Hz to 873.9124 Hz (ratio 0.5), while noise rate remained 3. Workflow: 47246341148.
 
-**HYPOTHESIS/INFERENCE:** the runtime result confirms that rate-3 frequency follows the live Tone 2 period in this implementation. The source carries overshoot in `noise.delay` and does not explicitly reset it on the Tone-2 period write, but neither the public MCP state nor GEAR-002 exposes the private remainder. It is not sufficient to infer equivalence to ares's `counter/flip` representation or MAME's `m_count[3]` representation without a tick-level differential trace.
+**Runtime OBSERVATION — Gearsystem 3.9.27, GEAR-003:** a disposable observability-only build exposed private `Sms_Noise::delay`, effective period ticks and APU time through the MCP status. A same-period control rewrite and a period-doubled rewrite produced identical state at the final write boundary: `noise_delay=2001`, `noise_shifter=0x4000`, `apu_last_time=0`; effective period changed from 2048 to 4096 ticks. This confirms delay carry for this exact sequence in the pinned Gearsystem implementation. Workflow: 47247366350.
+
+**HYPOTHESIS/INFERENCE:** the source and this one runtime offset support a phase-carrying countdown whose reload interval is sourced from Tone 2. The result is not a full offset sweep and does not establish equivalence to ares's `counter/flip` representation or MAME's `m_count[3]` representation. Keep those models separate until a tick-level differential trace is obtained.
 
 ### 8.3 LFSR and output observations
 
