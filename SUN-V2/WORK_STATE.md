@@ -1057,6 +1057,6 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 - Documento: `docs/temporal-core/R1_GAP_AUDIT_001.md`.
 - R1-EXIT-02 foi identificado como critério existente sem ID e recebeu identificação explícita na seção 14; correção documental, ainda não aprovação do critério.
-- R1-AUD-004 permanece OPEN: alinhar C16/§18 ao orçamento de 8,00 ms/frame sem confundir PSG device-local com benchmark integrado.
+- R1-AUD-004 foi resolvido documentalmente: §18 referencia o orçamento de 8,00 ms/frame como critério da máquina SMS integrada; R3 sintético e PSG device-local não contam como validação. Medição integrada permanece BLOCKED / NOT RUN.
 - Issue #1270 reaberta para revisão R1; R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
 - Não iniciar R2/R3 nem código de produção antes dos gates vigentes.
