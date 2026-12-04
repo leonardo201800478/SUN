@@ -1,6 +1,9 @@
 name: PSG-PCM-001 reference emulator PCM capture
 
 on:
+  push:
+    branches:
+      - research/psg-pcm-001-capture
   workflow_dispatch:
     inputs:
       run_gearsystem:
@@ -23,7 +26,7 @@ concurrency:
 
 jobs:
   gearsystem-pcm:
-    if: ${{ inputs.run_gearsystem }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_gearsystem }}
     name: Gearsystem 3.9.27 PCM via headless MCP recorder
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -77,7 +80,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find "$RUNNER_TEMP/gearsystem-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          find "$RUNNER_TEMP/gearsystem-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\n'
           test -n "$(find "$RUNNER_TEMP/gearsystem-psg-pcm-001" -maxdepth 1 -type f -print -quit)"
 
       - name: Upload Gearsystem PCM evidence
@@ -90,7 +93,7 @@ jobs:
           retention-days: 90
 
   ares-pcm:
-    if: ${{ inputs.run_ares }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_ares }}
     name: ares v148 post-resampler PCM via ALSA null
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -185,7 +188,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find "$RUNNER_TEMP/ares-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\\n'
+          find "$RUNNER_TEMP/ares-psg-pcm-001" -maxdepth 1 -type f -printf '%f %s bytes\n'
           test -n "$(find "$RUNNER_TEMP/ares-psg-pcm-001" -maxdepth 1 -type f -print -quit)"
 
       - name: Upload ares PCM and digital trace evidence
