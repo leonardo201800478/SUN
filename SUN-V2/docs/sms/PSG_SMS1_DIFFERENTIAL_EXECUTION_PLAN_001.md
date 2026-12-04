@@ -43,7 +43,7 @@ Upstream build/CLI references:
 - [MAME build documentation](https://docs.mamedev.org/initialsetup/compilingmame.html)
 - [MAME command-line options](https://docs.mamedev.org/commandline/commandline-all.html)
 
-ares is the primary software compatibility reference. Gearsystem is excluded from the precision-reference set and its historical runs do not satisfy any acceptance criterion. ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. Gearsystem provides per-channel debug audio buffers and a PSG state inspection surface; its public state omits private noise delay/counter phase. Therefore the primary comparison remains digital-state traces. PCM and listening are supplemental and must not be the only source for phase conclusions.
+ares is the primary software compatibility reference. Gearsystem is excluded from the precision-reference set and its historical runs do not satisfy any acceptance criterion. ares supports command-line system selection and settings, but its documented CLI does not provide a WAV recording option. Gearsystem's debug/state interfaces are retained only as historical implementation notes and are not used in this campaign. The primary comparison is ares digital-state traces versus SUN; PCM is supplemental and must not be the only source for phase conclusions.
 
 ## 3. Disposable source instrumentation
 
