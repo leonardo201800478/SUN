@@ -79,7 +79,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
-          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-dev
+          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev
 
       - name: Apply disposable observability-only patch
         run: |
