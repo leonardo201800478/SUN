@@ -246,3 +246,42 @@ No item marked NOT RUN is a PASS.
 8. Update the evidence ledger from runtime results, not from this source audit alone.
 
 **Production boundary:** this audit authorizes no PSG semantic change, no I/O decoder, no CHRONOS integration and no YM2413 implementation. The existing digital core and benchmark evidence remain unchanged.
+
+
+## 8. Gearsystem 3.9.27 source audit
+
+**Pin:** Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`. Relevant source blobs are recorded in `tools/psg-reference/reference-pins.json`.
+
+This is an additional source-level implementation audit. It does not replace ares v148 as the primary reference and does not elevate Gearsystem behavior to physical hardware FACT.
+
+### 8.1 Clocking while the noise channel is attenuated
+
+**OBSERVATION — Gearsystem:** `Sms_Apu::run_until()` invokes each oscillator's `run()` when its output is connected and it is not debugger-muted. Inside `Sms_Noise::run()`, however, `if (!volume) time = end_time;` bypasses the LFSR stepping loop when the channel's amplitude is zero. The volume table maps attenuation register 15 to amplitude zero.
+
+**OBSERVATION — ares v148:** `SN76489::clock()` invokes `noise.clock()` unconditionally before constructing the output sample. Output volume gates the emitted channel value, not the noise generator's state advancement.
+
+**HYPOTHESIS/INFERENCE:** Gearsystem's LFSR and noise-divider progression may pause while the noise channel is attenuated to silence, whereas ares continues advancing the digital generator. This is a concrete discriminating test target, not yet a claim about physical SMS1 behavior.
+
+**Required runtime fixture:** program fixed periodic noise, capture the LFSR, mute only channel 3 using attenuation 15, advance a controlled number of PSG ticks, then unmute and compare LFSR/counter progression against the continuously clocked run. Run periodic and white-noise modes separately. Keep the channel's debugger mute flag disabled; the test concerns the PSG attenuation register.
+
+### 8.2 Noise timing state and Tone-2 source
+
+**OBSERVATION — Gearsystem:** `Sms_Noise::run()` carries time overshoot in `delay`. Its next transition interval is `*period * 2`, with the Tone-2 mode pointing `noise.period` at `squares[2].period`. A Tone-2 period write changes the referenced period but does not explicitly reset `noise.delay` in `write_data()`.
+
+**HYPOTHESIS/INFERENCE:** this represents a phase-carrying countdown whose reload interval is sourced from Tone 2. It is not sufficient to infer equivalence to either ares's `counter/flip` representation or MAME's `m_count[3]` representation without a tick-level differential trace.
+
+### 8.3 LFSR and output observations
+
+**OBSERVATION — Gearsystem:** the LFSR starts at `0x8000`; SMS feedback is converted to the internal Galois representation in `reset()`. The noise loop shifts the LFSR at each noise-period interval and emits an amplitude transition when the low two LFSR bits differ. The debugger state exposes `noise_shifter`, `noise_feedback`, noise mode and rate, but `Sms_Apu_State` does not expose the private `delay`/counter phase.
+
+**Limitation:** the public status/trace surface cannot by itself establish every internal shift timestamp or the active divider remainder. Tick-level phase tests require disposable instrumentation of the pinned source or a harness that can observe the private state without changing its behavior.
+
+### 8.4 Attenuation data-byte writes
+
+**OBSERVATION — Gearsystem:** `write_data()` updates the selected attenuation register whenever the latched register has its volume bit set, including subsequent data bytes without a new latch byte.
+
+This is a source observation to compare with the already documented ares/MAME discrepancy in section 6.2. It is not a physical hardware verdict.
+
+### 8.5 Audio-path interpretation
+
+Gearsystem's PSG uses the `Sms_Snd_Emu` oscillator implementation and Blip_Buffer synthesis, with separate square/noise synthesis paths and treble EQ controls. Its pleasant perceived timbre is a valid listening observation, but gain, EQ, resampling and analog-output modeling must be separated from digital state fidelity. Do not use subjective preference as a substitute for state or PCM measurements.
