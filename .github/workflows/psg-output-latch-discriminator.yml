@@ -112,7 +112,7 @@ jobs:
           echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
           echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
 
-      - name: Capture post-latch mute, unmute, noise rewrite, reset and PCM
+      - name: Capture post-latch mute, unmute, noise rewrite, power-on state and PCM
         shell: bash
         run: |
           set -euo pipefail
@@ -121,7 +121,7 @@ jobs:
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-output-latch" \
-            --max-ticks 4096 \
+            --max-ticks 8192 \
             --pcm-frames 1536
           cp "$RUNNER_TEMP/ares/sun_psg_output_events_instrumentation.json" \
             "$RUNNER_TEMP/ares-output-latch/"
