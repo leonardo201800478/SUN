@@ -1,0 +1,209 @@
+# SMS1 PSG — GEAR-005/006 implementation divergence analysis 001
+
+**Date:** 2026-12-04  
+**Status:** SOURCE AND TRACE RE-AUDIT COMPLETE; PCM NOT RUN; FOLLOW-UP EXPERIMENT DEFINED  
+**Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124  
+**Baseline main:** `7309dc2b170e0cb14da710d04a92eeec92dbb991`  
+**Related:** PR [#1547](https://github.com/leonardo201800478/SUN/pull/1547), [PSG differential plan](PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md), [noise phase protocol](PSG_SMS1_NOISE_PHASE_PROTOCOL_001.md)
+
+## 1. Scope and result
+
+This increment re-opened the merged GEAR-005/006 reports, recovered the original ares trace artifact, independently decoded its binary records, and inspected the exact pinned ares and Gearsystem source implementations.
+
+It does **not** repeat GEAR-001–006, change production PSG code, select a physical hardware model, or promote a CHRONOS gate.
+
+The source audit identifies the direct implementation-level cause of the GEAR-006 muted-window divergence. The GEAR-005 white-noise state mismatch is narrower than a difference in the sampled LFSR output bit: the two implementations expose different internal state words at three consecutive sample points, while the sampled bit-0 sequence is equal over the 21-state fixture. Output polarity and resampler behavior differ, so this is not PCM equivalence.
+
+## 2. Exact source identities
+
+| Implementation | Revision | Commit | Role |
+|---|---|---|---|
+| ares | v148 | `0aafd85789215e84e1e43415c07d4c88461b7899` | Primary runtime reference |
+| Gearsystem | 3.9.27 | `7babc530c30b5bfd06f300a899e44074f8cadcbc` | Secondary runtime reference |
+
+Source anchors:
+
+- [ares SN76489 implementation](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/audio/sn76489/sn76489.cpp)
+- [ares PSG scheduler/output](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/psg/psg.cpp)
+- [ares audio stream resampler/read path](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ares/node/audio/stream.cpp)
+- [Gearsystem SMS APU](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp)
+- [Gearsystem SMS oscillator declarations](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Oscs.h)
+- [Gearsystem audio output path](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Audio.cpp)
+
+These are source observations about the pinned implementations, not physical SMS1 hardware facts.
+
+## 3. GEAR-006 — advancement during channel attenuation 15
+
+### 3.1 Terminology boundary
+
+The GEAR-006 ROM writes the PSG channel-3 attenuation register to 15. This is **channel attenuation mute**, not the emulator's global audio mute and not Gearsystem's per-oscillator debugger `Sms_Osc::mute` flag.
+
+The relevant write sequence is:
+
+`0xE0, 0xF0, 0xFF, 0xF0, 0xF0`
+
+The shared ROM SHA-256 is:
+
+`10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`
+
+### 3.2 ares v148 source observation
+
+In `SN76489::clock()`, ares calls `noise.clock()` unconditionally alongside the three tone clocks. The channel output is assembled afterward. In the SMS PSG mixer, attenuation level 15 maps to zero amplitude, but it does not gate the digital noise clock.
+
+**OBSERVATION:** channel attenuation does not stop the ares internal noise generator.
+
+### 3.3 Gearsystem 3.9.27 source observation
+
+`Sms_Apu::write_data()` maps attenuation register 15 to `volumes[15] == 0`.
+
+`Sms_Apu::run_until()` still calls `noise.run()` when the oscillator output is connected and its separate `osc.mute` flag is false. Inside `Sms_Noise::run()`, however, `if (!volume) time = end_time;` prevents entry into the LFSR stepping loop for that interval.
+
+**OBSERVATION:** channel attenuation 15 stops Gearsystem's noise-shifter stepping loop. This is not caused by the debugger mute flag or the global output mute.
+
+### 3.4 Independently decoded ares trace
+
+Artifact: [ares GEAR-005/006 traces](https://github.com/leonardo201800478/SUN/actions/runs/47310979634/artifacts/15829261719)  
+Workflow: [#47310979634](https://github.com/leonardo201800478/SUN/actions/runs/47310979634)  
+Artifact ID: `15829261719`  
+Artifact ZIP SHA-256: `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d`
+
+The ZIP was downloaded and its SHA-256 recomputed. The three embedded trace hashes match the values emitted by the workflow.
+
+The trace format is the 8-byte `SUNPSG1\0` header followed by packed 37-byte records (`<BQHBBBHHBBHHBBHHHBBBBB`).
+
+| Trace | Records | Breakdown | Trace SHA-256 |
+|---|---:|---|---|
+| GEAR-005 periodic | 65,540 | 2 writes + 2 post-write states + 65,536 PSG clocks | `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d0242788d` |
+| GEAR-005 white | 65,540 | 2 writes + 2 post-write states + 65,536 PSG clocks | `38c0640a6b8bcdb6f7f95c531257104ff2b7a3ab91c988076a053d281d7ea26d` |
+| GEAR-006 | 65,546 | 5 writes + 5 post-write states + 65,536 PSG clocks | `004c4dff83d791e888eba2850a9f64817ede28620968efaf77886b5fb659aa23` |
+
+GEAR-006 window counts decoded from the original ares trace:
+
+| Window | ares PSG clock records | LFSR transitions | State sequence |
+|---|---:|---:|---|
+| Audible before attenuation 15 | 97 | 3 | `0x8000 → 0x4000 → 0x2000 → 0x1000` |
+| Attenuation 15 | 161 | 5 | `0x1000 → 0x0800 → 0x0400 → 0x0200 → 0x0100 → 0x0080` |
+| Audible after unmute, 512 T-states | 33 | 1 | `0x0080 → 0x0040` |
+
+The Gearsystem GEAR-006 run reports `0x0800` at the mute write and unchanged throughout its muted interval; `0x0400` immediately after the unmute OUT boundary; and `0x0200` after the following 512-T-state audible segment. See [workflow #47311314451](https://github.com/leonardo201800478/SUN/actions/runs/47311314451), job `144967095696`.
+
+**OBSERVATION:** ares performs five internal LFSR transitions during its 161-clock attenuation-15 window; Gearsystem's exposed LFSR does not advance during its corresponding muted window.
+
+**Important phase limitation:** the implementations already expose different LFSR values at the mute-entry boundary (`0x1000` in the ares trace versus `0x0800` in the Gearsystem probe). Their absolute phase was not normalized before this comparison. The within-ares transition count and within-Gearsystem unchanged state are valid implementation observations; subtracting the two raw state words as though they shared a common phase is invalid.
+
+### 3.5 GEAR-006 disposition
+
+- **FACT:** the pinned source revisions contain the control-flow differences described above.
+- **OBSERVATION:** the ares trace records five LFSR transitions at attenuation 15; Gearsystem's exposed state remains unchanged in its muted interval.
+- **UNKNOWN:** which policy matches the physical SMS1 integrated PSG.
+- **NOT RUN:** PCM/output capture. No audible divergence is claimed from the internal-state trace alone.
+
+## 4. GEAR-005 — white-noise state divergence versus output-bit sequence
+
+The existing GEAR-005 Gearsystem probe records 21 states per mode (reset plus 20 shifts), spaced by 512 T-states. The ares trace provides the corresponding internal state sequence at its PSG clock boundary.
+
+For periodic noise, the 21 sampled LFSR state words match.
+
+For white noise, the sampled state words differ at indices 13–15 and converge at index 16:
+
+| Sample index | Gearsystem 3.9.27 | ares v148 | LSB Gearsystem / ares |
+|---:|---:|---:|---|
+| 12 | `0x0008` | `0x0008` | 0 / 0 |
+| 13 | `0x0004` | `0x8004` | 0 / 0 |
+| 14 | `0x0002` | `0x4002` | 0 / 0 |
+| 15 | `0x0001` | `0x2001` | 1 / 1 |
+| 16 | `0x9000` | `0x9000` | 0 / 0 |
+
+**OBSERVATION:** the internal state words are different for three sampled states. The sampled bit-0 sequence is equal across all 21 states in this fixture, and the state words converge at sample 16.
+
+The source implements different recurrence representations:
+
+- ares uses a right-shifting Fibonacci-style expression with bit 0 and bit 3 feedback, gated by the white-noise enable bit.
+- Gearsystem converts the feedback polynomial to a Galois mask (`0x9000` for white noise; `0x8000` for periodic noise) and conditionally XORs that mask when the old low bit is set.
+
+The output mapping also differs in polarity:
+
+- ares assigns `noise.output = lfsr.bit(0)`; the channel emits its programmed volume when that output flag is set.
+- Gearsystem derives noise amplitude from `(shifter & 1) ? 0 : volume`, i.e. nonzero amplitude corresponds to a clear low bit.
+
+**HYPOTHESIS/INFERENCE:** the sampled state-word mismatch may not produce a different digital output-bit transition sequence for this 21-state fixture; the output polarity conventions are complementary. This inference is limited to the sampled states and source mappings. It is not PCM equivalence and does not establish the complete white-noise period.
+
+The Gearsystem GEAR-005 workflow explicitly describes its transition events as source-derived, not as a direct PCM/output-buffer capture. The ares GEAR-005 trace is an internal digital-state trace. Neither artifact contains captured PCM.
+
+## 5. Internal state, channel output and PCM are separate observables
+
+The following must not be conflated:
+
+1. **Internal LFSR state:** implementation register value and its transitions.
+2. **Digital channel output:** the noise output bit/amplitude after channel attenuation.
+3. **Resampled PCM:** the sample sequence after each emulator's filtering/resampling path.
+4. **Host output:** samples consumed by an audio backend/device.
+
+For GEAR-006, attenuation 15 maps the channel contribution to zero in both implementations. ares can therefore advance internal LFSR state while the channel output remains silent. This is an implementation-level explanation, not evidence of physical chip behavior.
+
+## 6. PCM capture feasibility and tap points
+
+An independent software PCM capture is technically feasible without a physical console or audio device, but it has **not** been executed.
+
+### ares v148
+
+- The SMS PSG stream is configured at `system.colorburst() / 16` and has a 20 Hz high-pass filter.
+- `Node::Audio::Stream::read(f64 samples[])` reads from the cubic resampler and applies the stream-level mute flag.
+- The existing ares probe sets `Audio/Driver=None`, so it does not currently exercise a consuming audio backend or produce PCM.
+- A disposable capture can tap the post-resampler samples in `Stream::read()`, with a dummy/consuming audio backend enabled. Record actual resampler frequency, channel count, filter configuration and whether the stream-level mute flag was active.
+
+### Gearsystem 3.9.27
+
+- `Audio::EndFrame()` calls `m_pBuffer->read_samples(m_pSampleBuffer, GS_AUDIO_BUFFER_SIZE)`; this is the Blip-resampled PSG output before the later global mute/mixer path.
+- The APU also exposes per-channel debug buffers through `init_debug_buffers()` and `read_debug_samples()`.
+- A disposable compile-time tap can write the PSG-only output samples and their frame/sample counts without requiring an audio device.
+
+### Comparison constraints
+
+- Capture the same pinned ROM and register schedule, retaining the existing ROM SHA-256 values.
+- Record each emulator's native sample rate, channel layout, gain, filters, resampler, host driver and capture point.
+- Preserve original PCM unchanged and hash every original artifact.
+- Align using a deterministic ROM/PSG write marker, not host wall-clock start.
+- Compare silence during attenuation 15, first audible output after unmute, transition timing and normalized waveform/polarity as separate analyses.
+- Resampling, polarity inversion, gain normalization or filtering must be applied only to derived copies and documented.
+- Do not require raw PCM hashes to match across different resampler/filter implementations.
+- PCM can corroborate externally observable output. It cannot prove the internal silicon LFSR state or the physical divider phase.
+
+## 7. Smallest next experiment
+
+**Proposed task: PSG-PCM-001 — output capture for the already-approved GEAR-005/006 fixtures.**
+
+1. Add disposable capture-only instrumentation to the exact pinned ares v148 and Gearsystem 3.9.27 source trees. No upstream commit or SUN production hot path is modified.
+2. Reuse the existing GEAR-005 white-noise ROM and GEAR-006 mute/unmute ROM; do not rerun the internal-state probes merely to reproduce their PASS results.
+3. Capture PSG-only post-resampler PCM at the tap points in Section 6, with channel attenuation and global mute explicitly kept separate.
+4. Capture enough pre-mute, muted and post-unmute samples to identify the first audible transition and its relation to the same ROM marker.
+5. Compare output edge timing and polarity after documenting sample-rate conversion and filter differences.
+6. If the two output paths disagree, reduce the result to the earliest differing output transition and design one new discriminating fixture around that boundary.
+
+Acceptance is a reproducible pair of PCM artifacts with source/patch identity, ROM SHA, sample format/rate, capture method and limitations. A successful capture is not a hardware verdict.
+
+## 8. Architecture and production disposition
+
+- No SUN production PSG, CHRONOS, mixer, CPAL, VDP or YM2413 source changed.
+- `Tone2NoiseClockPolicy::BlockUnresolved` remains unchanged.
+- No `Tone2NoiseClockPolicy` alternative is promoted.
+- No physical mute/LFSR policy is selected.
+- No R0–R5 gate is promoted by this report.
+- MAME remains source-only; no MAME build or runtime is requested.
+
+## 9. Validation record
+
+| Item | Result |
+|---|---|
+| Remote main HEAD audit | PASS — `7309dc2b170e0cb14da710d04a92eeec92dbb991` |
+| PR #1547/#1548/#1549 merge audit | PASS — all merged at their recorded SHAs |
+| ares GEAR-005/006 artifact download | PASS — artifact 15829261719 |
+| ZIP SHA-256 recomputation | PASS — `05d6c25cb28f6ce8fb57001772e4cdd831cb80e3d8ef278b8755605b7ffe409d` |
+| Three embedded trace SHA-256 recomputations | PASS — match workflow metadata |
+| Binary trace decoding | PASS — header, 37-byte records and record counts validated |
+| ares/Gearsystem pinned source inspection | PASS — exact commits listed in Section 2 |
+| New runtime tests | NOT RUN — existing GEAR-001–006 were not repeated |
+| PCM capture | NOT RUN |
+| Physical SMS1 behavior | UNKNOWN |
+| Production changes | NONE |
+
