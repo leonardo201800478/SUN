@@ -111,3 +111,4 @@ A análise formal e a proveniência estão em [PSG_SMS1_BIT_PHASE_RECONCILIATION
 - [SMS Power — SN76489](https://www.smspower.org/Development/SN76489): histórico registra amostragem de ruído do SMS1 por Charles MacDonald em 21/04/2003, com padrão de bits igual ao SMS2/GG/Genesis. Isso não inclui alinhamento temporal, evento de latch ou reset.
 - [John Kortink — SN76489](https://www.zeridajh.org/articles/me_sn76489_sound_chip_details/index.html): medição do SN76489 discreto no Acorn BBC, sequência de 15 bits; não transferir a fórmula output pós-shift/invertida para o SMS1 de 16 bits.
 - Classificação: TI = FACT documental limitado ao discrete SN76489AN; SMS Power history = OBSERVATION documental de medição SMS1 sem fase; Kortink = OBSERVATION para variante BBC; fase/latch/reset SMS1 = UNKNOWN.
+undefined
