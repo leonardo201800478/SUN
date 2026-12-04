@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -62,6 +63,7 @@ def main() -> int:
     parser.add_argument("--working-dir", required=True, type=Path)
     parser.add_argument("--expected-commit", default=ARES_COMMIT)
     parser.add_argument("--max-ticks", type=int, default=65536)
+    parser.add_argument("--trace-output", type=Path)
     args = parser.parse_args()
 
     binary = args.binary.resolve()
@@ -149,6 +151,10 @@ def main() -> int:
             raise RuntimeError(
                 f"PSG tick coverage mismatch: {len(clock_records)} != {args.max_ticks}"
             )
+
+        if args.trace_output:
+            args.trace_output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(trace_path, args.trace_output)
 
         print(json.dumps({
             "case": "GEAR-004 shared ROM on ares v148",
