@@ -336,3 +336,14 @@ Trace hashes: periodic `15e2db03bca09e4593aac709c7c40102916b175f4ee982c004910b3d
 The initial ares parser attempt (workflow 47308348455) included a pre-configuration clock and is not accepted. The raw trace was retained; the parser was corrected to exclude clocks at or before the noise-control post-write tick. Corrected workflow 47308913203 passed and the corrected artifact was independently decoded.
 
 **Status:** Gearsystem and ares runtime capture PASS; periodic state comparison OBSERVATION (exact match); white state comparison OBSERVATION (three intermediate differences); output/PCM equivalence NOT RUN; hardware verdict UNKNOWN. No production PSG or CHRONOS changes.
+
+
+### 8.9 GEAR-006 ares v148 mute/unmute probe — pending
+
+The GEAR-006 ROM uses periodic N/512 noise, an audible interval, attenuation 15, a muted interval, attenuation 0 and a final 512-T-state audible segment. The bytes `0xFF` and `0xF0` are volume latch bytes (bit 7 set), not data bytes; the fixture and its SHA remain unchanged.
+
+Gearsystem 3.9.27 rerun **PASS**: [workflow 47310979805](https://github.com/leonardo201800478/SUN/actions/runs/47310979805). ROM SHA-256 `10da162458046642512100501a4a8769ed210d7d8d42469e27f1b60d8b2fb41a`. Observed LFSR `0x0800` at mute and unchanged through the muted interval; `0x0400` immediately after the unmute latch; `0x0200` after the following 512-T-state audible segment.
+
+A disposable ares v148 runner has been added as `SUN-V2/tools/psg-reference/run_ares_gear006_probe.py` and integrated into the existing ares v148 runtime workflow to reuse its pinned build and trace instrumentation. It validates five PSG writes and post-write states, exact volume windows and 65,536 clock records, then reports internal LFSR transitions within each volume window.
+
+**ares workflow 47310979634: PENDING.** No ares GEAR-006 runtime result is accepted at this point. Cross-implementation comparison and PCM/output comparison remain **NOT RUN**; physical hardware behavior remains **UNKNOWN**. No production PSG or CHRONOS changes.
