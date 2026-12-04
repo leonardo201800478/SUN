@@ -156,45 +156,35 @@ def compare_candidates(events: list[dict[str, int]]) -> dict[str, Any]:
             f"noise_control={len(noise_control_pairs)}"
         )
 
-    if mute_pairs[0][0]["output"] != mute_pairs[0][1]["output"]:
-        raise RuntimeError("noise output changed across mute write boundary")
+    mute_write_preserved = mute_pairs[0][0]["output"] == mute_pairs[0][1]["output"]
     unmute_pair = unmute_pairs[-1]  # the first 0xF0 is initial setup; the last is unmute
-    if unmute_pair[0]["output"] != unmute_pair[1]["output"]:
-        raise RuntimeError("noise output changed across unmute write boundary")
+    unmute_write_preserved = unmute_pair[0]["output"] == unmute_pair[1]["output"]
 
     rewrite_before, rewrite_after = noise_control_pairs[-1]
-    if rewrite_before["output"] != 1:
-        raise RuntimeError(
-            "noise-control rewrite did not occur with output latch=1; "
-            f"observed {rewrite_before['output']}"
-        )
-    if rewrite_after["output"] != rewrite_before["output"]:
-        raise RuntimeError("Ares reset output latch during noise-control rewrite")
-    if rewrite_after["lfsr"] != 0x8000:
-        raise RuntimeError(
-            f"noise-control rewrite did not reset LFSR seed: 0x{rewrite_after['lfsr']:04X}"
-        )
+    noise_write_preserved = rewrite_after["output"] == rewrite_before["output"]
+    noise_write_reset_to_seed = rewrite_after["output"] == (rewrite_after["lfsr"] & 1)
+    noise_write_reset_lfsr = rewrite_after["lfsr"] == 0x8000
 
     power_pairs = pair_events(events, 10, 11)
     if not power_pairs:
-        raise RuntimeError("no runtime power() entry/exit events were captured")
-    if any(after["output"] != 0 for _before, after in power_pairs):
-        raise RuntimeError("power() did not clear the noise output latch")
+        raise RuntimeError("no power() entry/exit events were captured")
+    power_output_reset = all(after["output"] == 0 for _before, after in power_pairs)
 
-    # Require at least one post-latch mute window with subsequent clock activity.
     first_nonzero = next(
         (item for item in events if item["event"] == 4 and item["output"] == 1), None
     )
+    first_nonzero_tick = first_nonzero["tick"] if first_nonzero else None
     mute_tick = mute_pairs[0][0]["tick"]
     unmute_tick = unmute_pair[0]["tick"]
-    if first_nonzero is None or first_nonzero["tick"] >= mute_tick:
-        raise RuntimeError("mute boundary was not scheduled after output latch became 1")
+    mute_after_nonzero = first_nonzero_tick is not None and first_nonzero_tick < mute_tick
     muted_clocks = [
         item for item in events
         if item["event"] == 7 and mute_tick < item["tick"] <= unmute_tick
     ]
-    if len(muted_clocks) < 32:
-        raise RuntimeError(f"insufficient PSG clock events while muted: {len(muted_clocks)}")
+    muted_latch_updates = [
+        item for item in events
+        if item["event"] == 4 and mute_tick < item["tick"] < unmute_tick
+    ]
 
     return {
         "shift_events": len(shift_pairs),
@@ -215,26 +205,46 @@ def compare_candidates(events: list[dict[str, int]]) -> dict[str, Any]:
             "tick": mute_tick,
             "output_before": mute_pairs[0][0]["output"],
             "output_after": mute_pairs[0][1]["output"],
+            "write_preserved_output": mute_write_preserved,
             "muted_clock_exit_events": len(muted_clocks),
+            "latch_updates_while_muted": [
+                {"tick": item["tick"], "output": item["output"], "lfsr": f"0x{item['lfsr']:04X}"}
+                for item in muted_latch_updates
+            ],
         },
         "unmute": {
             "tick": unmute_tick,
             "output_before": unmute_pair[0]["output"],
             "output_after": unmute_pair[1]["output"],
+            "write_preserved_output": unmute_write_preserved,
         },
         "noise_control_rewrite": {
             "tick": rewrite_before["tick"],
             "output_before": rewrite_before["output"],
             "output_after": rewrite_after["output"],
             "lfsr_after": f"0x{rewrite_after['lfsr']:04X}",
+            "preserve_latch_candidate_matches": noise_write_preserved,
+            "reset_to_seed_bit_candidate_matches": noise_write_reset_to_seed,
+            "lfsr_seed_reset_matches": noise_write_reset_lfsr,
         },
         "power_calls": len(power_pairs),
         "power_output_after_values": [after["output"] for _before, after in power_pairs],
-        "first_nonzero_latch_tick": first_nonzero["tick"],
+        "power_output_reset_matches": power_output_reset,
+        "first_nonzero_latch_tick": first_nonzero_tick,
+        "mute_after_nonzero_latch": mute_after_nonzero,
         "status": "PASS" if (
             pre_matches == len(shift_pairs)
             and len(shift_pairs) > 0
+            and post_matches < len(shift_pairs)
             and len(retention_mismatches) == 0
+            and mute_after_nonzero
+            and mute_write_preserved
+            and unmute_write_preserved
+            and len(muted_clocks) >= 32
+            and noise_write_preserved
+            and not noise_write_reset_to_seed
+            and noise_write_reset_lfsr
+            and power_output_reset
         ) else "FAIL",
     }
 
@@ -317,8 +327,6 @@ def capture(binary: Path, working_dir: Path, output_dir: Path, max_ticks: int, p
         if not events or events[-1]["event"] != 7 or events[-1]["tick"] < max_ticks:
             raise RuntimeError("event trace did not close at the configured PSG tick budget")
         comparison = compare_candidates(events)
-        if comparison["status"] != "PASS":
-            raise RuntimeError(f"exact event discriminator failed: {comparison}")
 
         pcm_metadata, samples = parse_pcm(pcm_path)
         if pcm_metadata["sample_frames"] != pcm_frames:
@@ -365,6 +373,8 @@ def capture(binary: Path, working_dir: Path, output_dir: Path, max_ticks: int, p
             json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         print(json.dumps(metadata, indent=2, sort_keys=True))
+        if comparison["status"] != "PASS":
+            raise RuntimeError(f"exact event discriminator failed; raw evidence was preserved: {comparison}")
         return metadata
 
 
