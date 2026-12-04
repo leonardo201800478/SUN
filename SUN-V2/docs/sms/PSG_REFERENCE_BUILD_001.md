@@ -1,7 +1,7 @@
 # SMS1 PSG — pinned reference build 001
 
 **Date:** 2026-12-04
-**Status:** ARES-ONLY BUILD WORKFLOW PREPARED; MAME SOURCE-ONLY
+**Status:** ARES-ONLY BUILD PASS; MAME SOURCE-ONLY
 **Purpose:** Produce a reproducible ares v148 SMS reference binary for disposable SMS1 PSG instrumentation.
 **Production impact:** None.
 
@@ -69,9 +69,9 @@ The workflow does not execute diagnostic ROMs, reset APIs, PSG trace instrumenta
 | MAME source commit pinned | PASS (manifest only) |
 | ares build script shell syntax | PASS after this correction's CI |
 | Workflow YAML/action lint | PASS after this correction's CI |
-| ares source build | NOT RUN in this closeout; workflow dispatch/push will provide evidence |
+| ares source build | PASS — workflow 47314790123; artifact 15831545207 |
 | MAME build | **NOT RUN — SOURCE-ONLY** |
-| ares executable smoke | NOT RUN in this closeout |
+| ares executable smoke (`--help`) | PASS — workflow 47314790123 |
 | Disposable instrumentation | NOT RUN by this build workflow |
 | Diagnostic ROM execution | NOT RUN by this build workflow |
 | Reset/software-init execution | NOT RUN |
@@ -83,3 +83,21 @@ A successful compile or `ares --help` result is not PSG compatibility evidence. 
 ## 6. Production boundary
 
 This is reference-build infrastructure only. It does not change SUN production PSG behavior, SMS I/O decoding, CHRONOS, VDP, mixer, CPAL or YM2413. `Tone2NoiseClockPolicy::BlockUnresolved` remains the default. No R0–R5 gate is promoted by this build workflow.
+
+
+## 7. Build closeout — 2026-12-04
+
+**ares-only build: PASS** — [workflow 47314790123](https://github.com/leonardo201800478/SUN/actions/runs/47314790123), artifact [15831545207](https://github.com/leonardo201800478/SUN/actions/runs/47314790123).
+
+The artifact's `metadata.json` was independently inspected:
+- ares commit: `0aafd85789215e84e1e43415c07d4c88461b7899`.
+- Configured core: `ms`.
+- Binary SHA-256: `3840e684dd3b983544000a1c8a281cbf0d8b85ce5bb87edc2ae01b2d2e947c21`.
+- Host: Ubuntu 24.04 x86-64; GCC 13.3.0; CMake 3.31.6; Ninja 1.13.2; Python 3.12.3.
+- `ares --help`: PASS.
+- Metadata: `ARES_BUILD_PASS; MAME_SOURCE_ONLY_NOT_BUILT; EMULATOR_RUNTIME_NOT_RUN`.
+- ZIP SHA-256: `b7ab8b7eb5a61b73841a78aff34b31017c919399494ac4dc646d701b8c8cd604`.
+
+**MAME boundary:** PR [#1548](https://github.com/leonardo201800478/SUN/pull/1548) merged as `af426831dfaa15c43228fb1da4d6c31b233c0452`. The legacy workflow run [47313155767](https://github.com/leonardo201800478/SUN/actions/runs/47313155767) was cancelled while its MAME compile step was in progress. Its log shows compilation had started but the operation was cancelled before completion; no MAME executable was produced or accepted as evidence. The corrected workflow run 47314790123 builds ares only, and its metadata explicitly marks MAME `SOURCE_ONLY_NOT_BUILT`.
+
+This build validates ares source checkout, compilation and executable startup only. It does not validate PSG compatibility, execute diagnostic ROMs, run instrumentation or capture PCM. Runtime evidence remains in the separate GEAR-001–006 workflows.

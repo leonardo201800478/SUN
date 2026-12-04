@@ -2,7 +2,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-04
-**Branch desta atualização:** `fix/psg-reference-build-ares-only`
+**Branch desta atualização:** `docs/psg-reference-build-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -26,6 +26,7 @@
 **HEAD da main após PR #1527:** `3e2019ed50e81c20a65cd95d14cc7006a0d70944` (closeout do benchmark PSG e atualização do estado operacional).
 **HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **HEAD da main após PR #1547:** `00203221ba4cf223528644f3386beee5f8076bcd` (auditoria diferencial PSG SMS1 GEAR-001–006 e probes ares v148).
+**HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ## Atualização operacional — 2026-12-04
@@ -33,7 +34,7 @@
 - PR #1547 foi integrada à `main` por squash merge: `00203221ba4cf223528644f3386beee5f8076bcd`. GEAR-001–006 Gearsystem 3.9.27: PASS; GEAR-003: 2048 offsets × 2 repetições, 4096/4096 pares.
 - ares v148: GEAR-004/005/006 runtime captures PASS. Diferenças de implementação observadas em GEAR-004 e GEAR-006; GEAR-005 periodic 21/21 estados iguais, white-noise diverge nos índices 13–15 e volta a coincidir no índice 16. GEAR-006 ares avançou o LFSR cinco vezes no intervalo muted (161 clocks PSG); Gearsystem manteve o estado. PCM/output NOT RUN; hardware UNKNOWN.
 - Nenhuma alteração no PSG de produção, CHRONOS, mixer, CPAL ou YM2413. R1–R5 não foram promovidos.
-- **MAME permanece SOURCE-ONLY.** A workflow legada `.github/workflows/psg-reference-build.yml` ainda continha uma etapa de build MAME e foi acionada pelo push da PR #1547. A execução legada #47313155767 foi iniciada; a correção em andamento transforma o workflow em ares-only e usa `cancel-in-progress: true` para interromper a execução legada quando a correção for integrada. Não usar qualquer eventual artefato MAME dessa execução como evidência ou referência.
+- **MAME permanece SOURCE-ONLY.** PR #1548 foi integrada: `.github/workflows/psg-reference-build.yml` e `build_reference_emulators.sh` agora compilam somente ares v148 (`ARES_CORES=ms`), com `cancel-in-progress: true` e path filter que inclui `reference-pins.json`. A execução legada #47313155767 foi cancelada enquanto a etapa de compilação MAME estava em andamento; o log mostra que a compilação começou, mas foi interrompida antes da conclusão e nenhum executável MAME foi produzido/aceito. O artefato legado contém apenas os arquivos ares e não é evidência de MAME. A nova execução ares-only #47314790123 **PASS**, artefato 15831545207; metadata registra `MAME_SOURCE_ONLY_NOT_BUILT` e `EMULATOR_RUNTIME_NOT_RUN`.
 
 ---
 
