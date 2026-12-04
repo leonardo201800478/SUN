@@ -264,7 +264,7 @@ This is an additional source-level implementation audit. It does not replace are
 
 **ares status:** source audit only; equivalent runtime fixture NOT RUN. **Hardware status:** UNKNOWN. This result is implementation-specific and does not establish physical SMS1 behavior or the full divider phase.
 
-**Required runtime fixture:** program fixed periodic noise, capture the LFSR, mute only channel 3 using attenuation 15, advance a controlled number of PSG ticks, then unmute and compare LFSR/counter progression against the continuously clocked run. Run periodic and white-noise modes separately. Keep the channel's debugger mute flag disabled; the test concerns the PSG attenuation register.
+**Fixture coverage and remaining work:** GEAR-001 exercises periodic N/512 noise with channel 3 attenuation 0 and 15, using a deterministic Z80 loop and breakpoints. It does not yet cover white-noise mode, exact tick-count calibration, post-unmute sequence, or an equivalent ares runtime capture. The channel's debugger mute flag remains disabled; the test concerns the PSG attenuation register.
 
 ### 8.2 Noise timing state and Tone-2 source
 
