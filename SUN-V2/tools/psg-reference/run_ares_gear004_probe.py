@@ -101,71 +101,63 @@ def main() -> int:
             "--setting", "Input/Driver=None",
             str(rom_path),
         ]
-        result = subprocess.run(
-            command,
-            cwd=working_dir,
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            timeout=90,
-            check=False,
-        )
-        if result.returncode != 0:
-            diagnostic = [
-                f"Initial ares runtime exit code: {result.returncode}",
-                "Initial runtime output:",
-                "\n".join(result.stdout.splitlines()[-120:]),
-            ]
-            if args.trace_output and trace_path.is_file():
-                args.trace_output.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(trace_path, args.trace_output)
-
-            gdb_trace_path = temp_dir / "ares_psg_trace_gdb.bin"
-            gdb_env = env.copy()
-            gdb_env["SUN_PSG_TRACE_FILE"] = str(gdb_trace_path)
-            gdb_command = [
-                "xvfb-run", "-a", "gdb", "--batch", "--quiet",
-                "-ex", "set pagination off",
-                "-ex", "run",
-                "-ex", "thread apply all bt full",
-                "--args", str(binary), *command[3:],
-            ]
-            if shutil.which("gdb"):
-                try:
-                    gdb_result = subprocess.run(
-                        gdb_command,
-                        cwd=working_dir,
-                        env=gdb_env,
-                        text=True,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        timeout=90,
-                        check=False,
+        # The disposable hook closes the trace at the exact tick budget. The
+        # parent process then terminates the GUI process group; never call
+        # std::exit from the PSG worker thread (that triggers GTK teardown there).
+        expected_records = 6 + args.max_ticks  # 3 port writes + 3 write states + clocks
+        expected_trace_size = len(MAGIC) + expected_records * RECORD.size
+        runtime_log = temp_dir / "ares-runtime.log"
+        with runtime_log.open("w", encoding="utf-8") as output:
+            process = subprocess.Popen(
+                command,
+                cwd=working_dir,
+                env=env,
+                text=True,
+                stdout=output,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            deadline = __import__("time").monotonic() + 90
+            while True:
+                if trace_path.is_file() and trace_path.stat().st_size >= expected_trace_size:
+                    break
+                if process.poll() is not None:
+                    break
+                if __import__("time").monotonic() >= deadline:
+                    os.killpg(process.pid, __import__("signal").SIGTERM)
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(process.pid, __import__("signal").SIGKILL)
+                        process.wait(timeout=5)
+                    raise RuntimeError(
+                        f"ares did not produce the complete PSG trace within 90 seconds; "
+                        f"exit={process.returncode}; log={runtime_log.read_text(encoding='utf-8', errors='replace')[-8000:]}"
                     )
-                    diagnostic.extend([
-                        f"gdb diagnostic exit code: {gdb_result.returncode}",
-                        "gdb output:",
-                        "\n".join(gdb_result.stdout.splitlines()[-240:]),
-                    ])
-                    if args.trace_output and gdb_trace_path.is_file():
-                        gdb_output = args.trace_output.with_name(
-                            args.trace_output.stem + ".gdb.bin"
-                        )
-                        shutil.copy2(gdb_trace_path, gdb_output)
-                except subprocess.TimeoutExpired as exc:
-                    diagnostic.append(f"gdb diagnostic timed out: {exc}")
-            else:
-                diagnostic.append("gdb unavailable; no native backtrace collected")
+                __import__("time").sleep(0.05)
 
-            report = "\n".join(diagnostic) + "\n"
-            if args.trace_output:
-                failure_log = args.trace_output.with_name(
-                    args.trace_output.stem + ".failure.txt"
-                )
-                failure_log.parent.mkdir(parents=True, exist_ok=True)
-                failure_log.write_text(report, encoding="utf-8")
-            raise RuntimeError(report)
+            trace_complete = (
+                trace_path.is_file()
+                and trace_path.stat().st_size == expected_trace_size
+            )
+            if process.poll() is None:
+                os.killpg(process.pid, __import__("signal").SIGTERM)
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, __import__("signal").SIGKILL)
+                    process.wait(timeout=5)
+            runtime_exit_code = process.returncode
+
+        runtime_output = runtime_log.read_text(encoding="utf-8", errors="replace")
+        if not trace_complete:
+            raise RuntimeError(
+                f"ares exited before producing a complete trace; exit={runtime_exit_code}; "
+                f"trace_exists={trace_path.is_file()}; "
+                f"trace_size={trace_path.stat().st_size if trace_path.exists() else 0}; "
+                f"expected_size={expected_trace_size}; "
+                f"output_tail:\\n{runtime_output[-8000:]}"
+            )
         if not trace_path.is_file():
             raise RuntimeError(
                 "ares did not create the trace file; output tail:\n"
@@ -219,6 +211,8 @@ def main() -> int:
             "tone0_volume_after_writes": observed_volumes,
             "gear_system_3_9_27_volume_after_same_writes": [0, 15, 3],
             "runtime_difference": "ares v148 ignored the two volume data bytes without a new latch; Gearsystem 3.9.27 applied them.",
+            "runtime_exit_code_after_external_trace_stop": runtime_exit_code,
+            "runtime_output_tail": runtime_output.splitlines()[-20:],
             "status": "PASS",
             "interpretation": "This is a runtime implementation difference on the identical ROM bytes and pinned revisions. It does not establish which behavior matches physical SMS1 hardware.",
         }, indent=2, sort_keys=True))
