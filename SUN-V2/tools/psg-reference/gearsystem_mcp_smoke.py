@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke-test the pinned Gearsystem desktop binary through its stdio MCP server."""
+"""Run a deterministic SMS PSG mute/unmute probe against pinned Gearsystem."""
 
 from __future__ import annotations
 
@@ -21,7 +21,44 @@ REQUIRED_TOOLS = {
     "debug_get_status",
     "debug_step_frame",
     "get_psg_status",
+    "set_breakpoint",
+    "remove_breakpoint",
+    "debug_continue",
 }
+
+# SMS cartridge program:
+#   0000: configure periodic N/512 noise and max volume
+#   0008: initialize BC and loop until the mute write
+#   0010: set noise attenuation to 15 (mute)
+#   0014: initialize BC and loop while muted
+#   001C: restore max volume
+#   0020: stable infinite loop
+#
+# The PSG is synchronized by each OUT (0x7F),A write. Breakpoints at 000B,
+# 0014 and 0020 let the test sample the LFSR after each timed interval.
+ROM_PROGRAM = bytes(
+    [
+        0x3E, 0xE0,       # LD A,0xE0: periodic noise, N/512
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x3E, 0xF0,       # LD A,0xF0: noise channel volume = 0 (maximum)
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x01, 0xFF, 0xFF, # LD BC,0xFFFF
+        0x0B,             # DEC BC
+        0x78,             # LD A,B
+        0xB1,             # OR C
+        0x20, 0xFB,       # JR NZ,000B
+        0x3E, 0xFF,       # LD A,0xFF: noise channel attenuation = 15
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x01, 0xFF, 0xFF, # LD BC,0xFFFF
+        0x0B,             # DEC BC
+        0x78,             # LD A,B
+        0xB1,             # OR C
+        0x20, 0xFB,       # JR NZ,0017
+        0x3E, 0xF0,       # LD A,0xF0: unmute noise channel
+        0xD3, 0x7F,       # OUT (0x7F),A
+        0x18, 0xFE,       # JR 0020
+    ]
+)
 
 
 class McpProcess:
@@ -79,7 +116,7 @@ class McpProcess:
         self.process.stdin.write(json.dumps(message, separators=(",", ":")) + "\n")
         self.process.stdin.flush()
 
-    def read_response(self, expected_id: int, timeout: float = 15.0) -> dict[str, Any]:
+    def read_response(self, expected_id: int, timeout: float = 30.0) -> dict[str, Any]:
         assert self.process.stdout is not None
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -119,6 +156,61 @@ def require_success(response: dict[str, Any], operation: str) -> dict[str, Any]:
     return result
 
 
+def tool_payload(client: McpProcess, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+    result = require_success(client.call_tool(name, arguments), name)
+    content = result.get("content", [])
+    if not content or not isinstance(content[0], dict) or not isinstance(content[0].get("text"), str):
+        raise RuntimeError(f"{name} returned no JSON text payload: {result}")
+    payload = json.loads(content[0]["text"])
+    if not isinstance(payload, dict) or "error" in payload:
+        raise RuntimeError(f"{name} failed: {payload}")
+    return payload
+
+
+def wait_for_breakpoint(client: McpProcess, expected_pc: str, timeout: float = 30.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    last_status: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        last_status = tool_payload(client, "debug_get_status")
+        if (
+            last_status.get("paused") is True
+            and last_status.get("at_breakpoint") is True
+            and last_status.get("pc") == expected_pc
+        ):
+            return last_status
+        time.sleep(0.01)
+    raise TimeoutError(f"Did not reach breakpoint {expected_pc}; last status: {last_status}")
+
+
+def set_breakpoint(client: McpProcess, address: str) -> None:
+    tool_payload(
+        client,
+        "set_breakpoint",
+        {"address": address, "memory_area": "rom_ram", "execute": True},
+    )
+
+
+def remove_breakpoint(client: McpProcess, address: str) -> None:
+    tool_payload(
+        client,
+        "remove_breakpoint",
+        {"address": address, "memory_area": "rom_ram"},
+    )
+
+
+def noise_state(client: McpProcess) -> dict[str, int]:
+    payload = tool_payload(client, "get_psg_status")
+    channels = payload.get("channels")
+    if not isinstance(channels, list) or len(channels) != 4:
+        raise RuntimeError(f"Unexpected PSG channel state: {payload}")
+    noise = channels[3]
+    return {
+        "volume_reg": int(noise["volume_reg"]),
+        "noise_shifter": int(noise["noise_shifter"]),
+        "noise_rate": int(noise["noise_rate"]),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
@@ -135,14 +227,14 @@ def main() -> int:
                 {
                     "protocolVersion": PROTOCOL_VERSION,
                     "capabilities": {},
-                    "clientInfo": {"name": "sun-gearsystem-smoke", "version": "1.0.0"},
+                    "clientInfo": {"name": "sun-gearsystem-psg-probe", "version": "1.0.0"},
                 },
             ),
             "initialize",
         )
         server = initialized.get("serverInfo", {})
-        if server.get("name") != "gearsystem-mcp-server":
-            raise RuntimeError(f"Unexpected MCP server identity: {server}")
+        if server.get("name") != "gearsystem-mcp-server" or server.get("version") != "3.9.27":
+            raise RuntimeError(f"Unexpected MCP server identity/version: {server}")
         if initialized.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError(f"Unexpected MCP protocol version: {initialized}")
 
@@ -154,26 +246,81 @@ def main() -> int:
         if missing:
             raise RuntimeError(f"Gearsystem MCP tools missing: {sorted(missing)}")
 
-        psg = require_success(client.call_tool("get_psg_status"), "get_psg_status")
-        if not isinstance(psg.get("content"), list):
-            raise RuntimeError(f"PSG status did not return MCP content: {psg}")
+        with tempfile.TemporaryDirectory(prefix="sun-gearsystem-psg-") as temp_dir:
+            rom_path = Path(temp_dir) / "sun_noise_mute_probe.sms"
+            rom = bytearray(0x8000)
+            rom[: len(ROM_PROGRAM)] = ROM_PROGRAM
+            rom_path.write_bytes(rom)
 
-        print(
-            json.dumps(
-                {
-                    "status": "PASS",
-                    "binary": str(binary),
-                    "server": server,
-                    "protocol_version": initialized["protocolVersion"],
-                    "required_tools": sorted(REQUIRED_TOOLS),
-                    "discovered_tool_count": len(names),
-                    "psg_status_tool": "PASS",
-                    "scope": "headless startup, MCP handshake, tool discovery, PSG status request; no ROM execution",
-                },
-                indent=2,
-                sort_keys=True,
+            load_result = tool_payload(
+                client,
+                "load_media",
+                {"file_path": str(rom_path), "stop_at_start": True},
             )
-        )
+            if load_result.get("success") is not True:
+                raise RuntimeError(f"ROM load did not report success: {load_result}")
+
+            # Freeze before installing the first breakpoint. The ROM loops at 000B
+            # until the mute write, so this remains safe if startup has progressed.
+            tool_payload(client, "debug_pause")
+            set_breakpoint(client, "000B")
+            tool_payload(client, "debug_continue")
+            wait_for_breakpoint(client, "000B")
+            audible_start = noise_state(client)
+            if audible_start["volume_reg"] != 0:
+                raise RuntimeError(f"Noise channel did not start at max volume: {audible_start}")
+
+            remove_breakpoint(client, "000B")
+            set_breakpoint(client, "0014")
+            tool_payload(client, "debug_continue")
+            wait_for_breakpoint(client, "0014")
+            muted = noise_state(client)
+            if muted["volume_reg"] != 15:
+                raise RuntimeError(f"Noise channel did not enter attenuation 15: {muted}")
+            if muted["noise_shifter"] == audible_start["noise_shifter"]:
+                raise RuntimeError(
+                    "LFSR did not advance during the audible interval; "
+                    f"start={audible_start}, muted={muted}"
+                )
+
+            remove_breakpoint(client, "0014")
+            set_breakpoint(client, "0020")
+            tool_payload(client, "debug_continue")
+            wait_for_breakpoint(client, "0020")
+            unmuted = noise_state(client)
+            if unmuted["volume_reg"] != 0:
+                raise RuntimeError(f"Noise channel did not return to max volume: {unmuted}")
+            if unmuted["noise_shifter"] != muted["noise_shifter"]:
+                raise RuntimeError(
+                    "Gearsystem LFSR advanced while attenuation was 15; "
+                    f"muted={muted}, after_muted_interval={unmuted}"
+                )
+
+            print(
+                json.dumps(
+                    {
+                        "status": "PASS",
+                        "binary": str(binary),
+                        "server": server,
+                        "protocol_version": initialized["protocolVersion"],
+                        "discovered_tool_count": len(names),
+                        "rom": rom_path.name,
+                        "test": "GEAR-001 fixed periodic noise; audible progression vs attenuation-15 interval",
+                        "samples": {
+                            "audible_start": audible_start,
+                            "after_audible_interval_and_mute_write": muted,
+                            "after_muted_interval_and_unmute_write": unmuted,
+                        },
+                        "interpretation": (
+                            "Gearsystem 3.9.27 runtime advances its exposed noise LFSR during "
+                            "the audible interval and preserves it across the attenuation-15 interval. "
+                            "This is an observation about this implementation, not a hardware verdict."
+                        ),
+                    },
+                    indent=2,
+                    sort_keys=True,
+                )
+            )
         return 0
     finally:
         client.close()
@@ -182,6 +329,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except Exception as exc:  # print a concise failure suitable for CI logs
+    except Exception as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         raise
