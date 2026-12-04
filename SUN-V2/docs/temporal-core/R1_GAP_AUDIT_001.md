@@ -34,7 +34,8 @@
 - **Classificação:** TRACEABILITY / PERFORMANCE.
 - **Observação:** C16/§18 de R1 remete a benchmarks R3 e à medição integrada futura; desde então foi registrado o teto de 8,00 ms/frame para SMS base sem FM em `docs/performance/SMS_PERF_BUDGET_001.md`.
 - **Impacto:** a revisão R1 deve verificar se C16/§18 e o critério de aceitação do Temporal Core referenciam corretamente o orçamento de 8 ms sem confundir benchmark local, custo de frame e frame pacing.
-- **Estado:** OPEN — NÃO ALTERAR SEM REVISÃO DO ESCOPO NORMATIVO.
+- **Correção aplicada:** §18 agora distingue benchmark sintético R3, medição integrada de `step_frame()` e frame pacing; referencia `SMS_PERF_BUDGET_001.md` e mantém o teto de 8,00 ms como critério de máquina, sem promovê-lo a propriedade temporal isolada ou PASS medido.
+- **Estado:** RESOLVIDO DOCUMENTALMENTE; a medição integrada continua BLOCKED / NOT RUN até a máquina SMS vertical completa.
 
 ## 2. Pontos já cobertos na baseline, sujeitos à revalidação
 
