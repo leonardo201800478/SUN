@@ -511,3 +511,50 @@ The existing `SUNPSG1` trace records state after `SN76489::clock()`; it does not
 7. Keep Ares as the sole primary software reference, Gearsystem non-authoritative/optional, and MAME source-only. Keep all SUN production code and `Tone2NoiseClockPolicy::BlockUnresolved` unchanged.
 
 No code in the production PSG, CHRONOS, mixer, CPAL, YM2413 or VDP is authorized by this addendum. No R2/R3 gate or gameplay claim is promoted.
+
+
+## 15. Preservação do baseline PSG V1 e comparação auditiva (2026-12-04)
+
+### 15.1 Contexto e classificação
+
+O responsável pelo projeto relata que o PSG V1 era funcional em gameplay e que sua sonoridade era próxima à de outros emuladores, mas que não foi realizada uma medição de acurácia com precisão suficiente. Registrar esse relato como **OBSERVATION — avaliação auditiva/funcional histórica do usuário**, não como resultado de benchmark, equivalência PCM ou validação de hardware.
+
+A implementação V1 não deve ser descartada, reescrita ou tratada como autoridade física. Deve ser preservada como baseline comportamental e auditiva para comparação de regressões. A investigação V2 precisa explicar diferenças antes de substituir comportamentos que já produziam áudio funcional.
+
+### 15.2 Baseline V1 fixada
+
+Baseline: PR base `main`, commit `cfbfdd24bb02826d0454e61328966c9885abb644`.
+
+| Arquivo | Blob SHA-1 |
+|---|---|
+| `native/sn76489/src/psg.rs` | `6e55d83eccf811805a3a7f413fa6c798086e0c68` |
+| `native/sn76489/examples/psg_trace.rs` | `177e89657bd9ac94d4f7248cd890ec0f4c84ebae` |
+
+**FACT — código V1 fixado:** o perfil SMS usa seed `0x8000`, máscara de 16 bits e taps 0/3 para white noise. `shift_noise_register()` copia `lfsr & 1` para `noise_output` antes de deslocar o LFSR. O teste `noise_mixer_outputs_the_bit_shifted_out_of_the_lfsr` verifica essa convenção no mixer.
+
+**FACT — caminho de áudio V1:** `mix()` soma os quatro canais com a tabela de atenuação e normaliza por 0,25; o resultado passa por FIR próprio e por acumulação de fase para 48 kHz. O exemplo `psg_trace` usa `CLOCK_HZ = 3_579_545`, `SAMPLE_RATE = 48_000` e perfil SMS selecionável.
+
+**OBSERVATION:** a convenção de saída de ruído V1 (bit antigo antes do shift) coincide com a convenção observada no código Ares v148. Isso não demonstra que todo o comportamento V1 coincide com Ares: reset, contador inicial, fase, escrita, filtro e mapeamento de amplitude precisam de comparação independente.
+
+**UNKNOWN:** erro absoluto de frequência/fase, latência, resposta transitória, espectro, nível relativo, ruído de quantização e diferença PCM do V1 contra o hardware SMS1. A proximidade auditiva relatada não quantifica esses erros.
+
+### 15.3 Plano de comparação sem apagar o baseline
+
+A comparação deve ter três camadas separadas:
+
+1. **Digital/event-level:** mesmas escritas e timestamps de entrada; comparar estado de registradores, contador, flip, LFSR e output latch. Aqui o V1 pode ser executado como terceira implementação histórica, sem autoridade para desempatar Ares e hardware.
+2. **Amplitude/mix:** comparar transições de nível lógico e amplitude antes dos filtros. Registrar a tabela de atenuação, polaridade, escala e soma dos canais; não confundir amplitude normalizada com tensão analógica do SMS.
+3. **PCM/renderização:** comparar saída V1 e Ares somente após registrar sample rate, formato, filtros, resampler, latência de grupo, ganho e DC offset. Primeiro usar timestamps absolutos derivados da sequência de escritas; não alinhar por correlação para ocultar erro de fase. Métricas mínimas: contagem de amostras, atraso de onset, cross-correlation apenas como diagnóstico secundário, erro RMS, erro máximo, correlação, espectro por banda e diferenças por janela.
+
+A primeira fixture deve ser uma sequência curta e determinística de white noise com volume conhecido e escrita de mute/unmute após output não-zero, idêntica no V1 e no Ares. Depois repetir para periodic noise, tons isolados (incluindo períodos 0/1) e mistura multicanal. Preservar o WAV bruto de cada lado e o manifesto de proveniência.
+
+A pipeline V1 não deve ser alterada para “combinar” com Ares. Se o V1 produzir som subjetivamente melhor, isso será registrado separadamente de precisão temporal/digital. Se o V2 divergir do V1, a divergência será quantificada e explicada; não será automaticamente corrigida em favor do V1.
+
+### 15.4 Limites
+
+- V1 é baseline histórica, não referência primária de precisão da investigação atual.
+- Ares v148 continua a referência primária de compatibilidade de software; não prova isolada de silício.
+- Gearsystem continua não-autoritativo; MAME source-only.
+- Não modificar código de produção V1 ou V2 nesta comparação.
+- Não alterar `Tone2NoiseClockPolicy::BlockUnresolved`.
+- Não promover gates R2/R3 nem declarar gameplay SMS concluído.
