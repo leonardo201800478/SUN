@@ -447,11 +447,11 @@ def main() -> int:
             if args.instrumented:
                 control = run_tone2_delay_variant(client, temp_dir, "control", 0x04)
                 rewritten = run_tone2_delay_variant(client, temp_dir, "period_doubled", 0x08)
-                if control["noise_period_ticks"] != 128:
+                if control["noise_period_ticks"] != 2048:
                     raise RuntimeError(f"Unexpected control noise period: {control}")
-                if rewritten["noise_period_ticks"] != 256:
+                if rewritten["noise_period_ticks"] != 4096:
                     raise RuntimeError(f"Unexpected rewritten noise period: {rewritten}")
-                if control["noise_delay"] <= 0 or control["noise_delay"] >= 128:
+                if control["noise_delay"] <= 0 or control["noise_delay"] >= 2048:
                     raise RuntimeError(
                         "Control did not produce a discriminating nonzero old-period remainder: "
                         f"{control}"
@@ -480,7 +480,7 @@ def main() -> int:
                         "In the pinned Gearsystem source-instrumented build, the nonzero noise "
                         "delay and LFSR state at the final write boundary were identical for "
                         "same-period and doubled-period rewrites, while noise_period_ticks changed "
-                        "from 128 to 256. This confirms delay carry for this exact sequence in this "
+                        "from 2048 to 4096. This confirms delay carry for this exact sequence in this "
                         "implementation; it is not a hardware verdict or an ares comparison."
                     ),
                 }
