@@ -1031,7 +1031,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ### PSG-PCM-001 — captura PCM de referência (04/12/2026)
 
-- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`; PR ainda não aberto nesta atualização.
+- **Status:** IN PROGRESS. Branch `research/psg-pcm-001-capture`.
 - Criado protocolo `SUN-V2/docs/sms/PSG_SMS1_PCM_CAPTURE_001.md` para capturar GEAR-005 white e GEAR-006 mute/unmute em Gearsystem 3.9.27 e ares v148.
 - Harness Gearsystem usa MCP headless `start_video_recording`/AVI PCM S16LE 44,1 kHz; ares usa tap descartável em `Core::Audio::Stream::read` pós-resampler com consumidor ALSA null, preservando float64 bruto e trace digital.
 - Workflow `.github/workflows/psg-pcm-capture.yml` compila somente ares core `ms`; MAME permanece source-only.
