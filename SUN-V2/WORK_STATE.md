@@ -1049,3 +1049,14 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - CI/merge da PR documental não promove gate técnico. Para arquivos Markdown, executar higiene documental e classificação de impacto; testes Rust não são pertinentes.
 
 **Próxima etapa autorizada:** revisão e atualização do R1. Somente após aprovação explícita de R1 poderá ser iniciado o ciclo atual de R2, seguido estritamente por R3, R4 e R5.
+
+
+---
+
+## R1 — auditoria inicial de lacunas (2026-12-04)
+
+- Documento: `docs/temporal-core/R1_GAP_AUDIT_001.md`.
+- R1-EXIT-02 foi identificado como critério existente sem ID e recebeu identificação explícita na seção 14; correção documental, ainda não aprovação do critério.
+- R1-AUD-004 permanece OPEN: alinhar C16/§18 ao orçamento de 8,00 ms/frame sem confundir PSG device-local com benchmark integrado.
+- Issue #1270 reaberta para revisão R1; R1 permanece EM ELABORAÇÃO — NÃO APROVADO.
+- Não iniciar R2/R3 nem código de produção antes dos gates vigentes.
