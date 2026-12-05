@@ -1258,3 +1258,14 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Mutation runner ganhou três mutantes: bypass do digest, bypass do cursor/prefixo e aceitação de entrada consumida sem registro de efeito. Total de mutantes do inventário: 16 snapshot, 10 replay e 3 deadline.
 - Inventário declarado: 315 testes; `test_snapshot.py` 38. A contagem não é resultado de execução.
 - **R2-S1-003:** FIXED IN CANDIDATE (aguarda CI do SHA com a composição completa). R2 continua BLOCKED.
+
+
+### Addendum — identidade de restore, fork causal e fencing (2026-12-05)
+
+- `restore()` no oráculo T11 agora exige `restore_operation_id` e `parent_causal_line_id`. Cada operação é registrada em `RestoreRegistry` com fingerprint do snapshot e linha pai.
+- Retry do mesmo ID + mesmo snapshot + mesma linha pai retorna a mesma `causal_line_id` e não cria novo registro. Reutilização com snapshot/pai divergente retorna `InvalidInput` sem alterar estado ativo ou registry.
+- ID de operação distinto no mesmo snapshot/pai cria linha filha distinta e determinística. O snapshot original permanece imutável e reutilizável.
+- `LineToken` carrega identidade da linha; `validate_line_token()` rejeita tokens do pai e de linhas irmãs na linha restaurada.
+- Testes T11 adicionados para IDs obrigatórios, retry idempotente, divergência, forks irmãos e token fencing. Mutation runner ganhou dois mutantes de divergência de restore ID e aceitação de token cross-line.
+- Inventário declarado: 320 testes; `test_snapshot.py` 43. Mutation inventory: 18 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-004:** FIXED IN CANDIDATE; CI do SHA final pendente. R2 permanece BLOCKED; R2-S1-005..009 ainda não fechados.
