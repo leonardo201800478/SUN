@@ -331,6 +331,7 @@ def validate_line_token(state: MachineState, token: LineToken) -> bool:
         and isinstance(token, LineToken)
         and type(token.identity) is str and bool(token.identity.strip())
         and type(token.generation) is int and token.generation >= 0
+        and type(token.causal_line_id) is str and bool(token.causal_line_id.strip())
         and token.causal_line_id == state.causal_line_id
     )
 
@@ -362,6 +363,7 @@ def _validate_restore_registry(registry: object) -> str | None:
                 record.restore_operation_id, record.parent_causal_line_id,
                 record.restored_causal_line_id,
             ))
+            or type(record.snapshot_fingerprint) is not str
             or re.fullmatch(r"[0-9a-f]{64}", record.snapshot_fingerprint) is None
             or not record.restored_causal_line_id.startswith("line-")
             or record.restore_operation_id in seen
