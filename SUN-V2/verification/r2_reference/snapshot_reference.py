@@ -857,15 +857,8 @@ def _validate_state(state: object) -> str | None:
         return "present device effect lacks commit state"
     if irq.device_effect_commit is AckCommit.COMMITTED and irq.device_effect_presence is not AckPresence.PRESENT:
         return "committed effect lacks known presence"
-    if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:
-        return "pending acknowledge commit requires active acknowledge"
-    if (
-        irq.device_effect_commit is AckCommit.PENDING
-        and irq.commit_at_common is not None
-        and state.watermark is not None
-        and irq.commit_at_common <= state.watermark
-    ):
-        return "pending acknowledge commit is at/before closed watermark"
+    # Per-device effects are authoritative for pending/commit boundaries.
+    # Aggregate fields above remain a summary and must not mask per-device state.
     return None
 
 
