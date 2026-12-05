@@ -1248,3 +1248,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Inventário declarado atualizado de 310 para 314 testes, com `test_snapshot.py` 37 casos. Isso é inventário, não PASS.
 - CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` confirmou o runner R2 e checks aplicáveis PASS antes desta composição. A composição replay-log/cursor foi adicionada depois e exige nova CI no SHA final.
 - Findings: R2-S1-003 agora FIXED IN CANDIDATE; R2-S1-004..007 continuam abertos. R2 permanece BLOCKED; nenhum gate posterior promovido.
+
+
+### Addendum — vínculo do cursor a efeitos consumidos (2026-12-05)
+
+- `MachineState` recebeu `consumed_input_effects`, um registro por entrada no prefixo consumido. Cada registro identifica o input e o efeito; classifica-o como `committed` ou `pending_transaction`.
+- Efeito comprometido associado a transação deve existir no ledger `committed_effects` dessa transação. Efeito pendente exige transação presente no mesmo snapshot e identidade de efeito em `pending_effects`. Cursor não pode avançar sem registro correspondente; isso modela a regra R1 de entrega causal e efeito incorporado ao corte.
+- Teste T11 comprova restore de uma entrada cujo efeito iniciou transação ainda pendente, preservando tanto o registro de consumo quanto a transação. Casos de efeito ausente e prefixo divergente rejeitam sem artefato.
+- Mutation runner ganhou três mutantes: bypass do digest, bypass do cursor/prefixo e aceitação de entrada consumida sem registro de efeito. Total de mutantes do inventário: 16 snapshot, 10 replay e 3 deadline.
+- Inventário declarado: 315 testes; `test_snapshot.py` 38. A contagem não é resultado de execução.
+- **R2-S1-003:** FIXED IN CANDIDATE (aguarda CI do SHA com a composição completa). R2 continua BLOCKED.
