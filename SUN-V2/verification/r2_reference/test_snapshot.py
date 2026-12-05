@@ -5,11 +5,13 @@ from fractions import Fraction
 
 from snapshot_reference import (
     AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
-    DeadlineRecord, DeadlineState,
-    DeviceAckEffect, DomainState,
-    InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
-    ReplayLogEntry, TransactionRecord, TransactionState, build_replay_log,
-    capture, restore,
+    DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
+    InterruptLine, InterruptRecord, InterruptTransition,
+    InterruptTransitionState, LineToken, MachineState, ReplayInputEffect,
+    ReplayLogEntry, RestoreRegistry, SnapshotArtifact, SnapshotCode,
+    TransactionRecord, TransactionState, WaitCycleRecord, WaitCycleState,
+    WaitSampleRecord, WaitSource, build_component_payload, build_replay_log,
+    capture, restore as restore_operation, validate_line_token,
 )
 
 
