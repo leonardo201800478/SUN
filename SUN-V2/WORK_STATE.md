@@ -1187,3 +1187,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R1-AUD-018: o modelo de deadlines R2 permite preservar geração terminal antiga e nova geração ativa para a mesma identidade; o modelo de snapshot rejeita qualquer repetição de identidade, mesmo com geração distinta.
 - O teste de lifecycle cobre estados individualmente, mas não substituição/cancelamento + nova geração + snapshot/restore. É necessário decidir se tombstones/histórico devem ser preservados ou provar que a geração vigente basta para fencing de tokens antigos.
 - Lacuna documental registrada em `R1_GAP_AUDIT_002.md`. Nenhum código Rust/Python ou oracle foi alterado. R1 permanece draft/não aprovado; R2–R5 permanecem não aprovados.
+
+
+## Continuidade — metadados causais de deadline no snapshot (2026-12-05)
+
+- R1-AUD-019: `Deadline` no modelo T06 contém proprietário, efeito, comutatividade, fase/evidência e microstep; `DeadlineRecord` no snapshot T11 não preserva esses metadados. O round-trip atual não prova que propriedade e arbitragem causal sobrevivem ao restore.
+- Após R1 aprovado, T11 precisa compor o registro T06 completo e testar restore/dispatch sem alterar proprietário, fase, microstep ou ledger; nenhuma alteração de oracle/produção foi feita.
+- R1 segue draft/não aprovado; R2–R5 seguem não aprovados.
