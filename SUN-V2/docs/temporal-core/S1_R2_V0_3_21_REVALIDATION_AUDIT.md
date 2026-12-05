@@ -122,7 +122,9 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Correções dos mutantes pending_microsteps | commits `7c3d043d87edb12fd992704e113eeb21a053201f` e `f948bf38a0acd78563df2b35236547db09a8fcb5`: âncora de restore atualizada; executor aceita múltiplos testes-alvo e teste verifica preservação antes de indexar |
 | CI #47522591325 no SHA `6356da92a753b38b47b02bbdda37a5d070334984` | 342/342 PASS; mutation suite 41 KILLED, 0 SURVIVED, 5 BLOCKED (targets principais falharam por AssertionError, mas havia falhas adicionais da mesma invariável) |
 | Correção de múltiplos alvos | commit `99caa27f4171dda5d3c4928627059294c674c1c7`: cinco mutantes agora declaram todos os testes discriminantes relacionados; exige AssertionError em todos e zero falhas alheias |
-| Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
+| CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` | 342/342 PASS; 46/46 mutantes KILLED; P_d/H_d PASS; R2-B first_divergence=None e 23/23 mutantes KILLED |
+| Runner + unittest + mutation suite no HEAD validado | PASS — inclui pending_microsteps, renovação de linha no restore e matriz T15 |
+| Linux executable suites | NOT RUN — política do workflow reserva Linux para path classification/docs/workflow lint/status; testes executáveis são Windows x64 |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
