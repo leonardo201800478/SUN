@@ -55,10 +55,15 @@ def snapshot_state(*, watermark=0, interrupts=None):
     return MachineState(
         "SMS-NTSC", model_version, (), Fraction(watermark), (), (),
         interrupts if interrupts is not None else InterruptRecord(), 0,
-        replay_id, "line-root", (), (), replay_log, (),
-        "SMS-NTSC-ABSTRACT-R2-1",
-        ("cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi"),
-        tuple(
+        replay_id, "line-root", (), (), replay_log,
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
             build_component_payload(
                 component_identity=name, component_kind=name,
                 profile="SMS-NTSC",
