@@ -305,6 +305,7 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
         return "invalid replay log entries"
     identities = set()
     previous_time = None
+    entries_by_time = {}
     for sequence, item in enumerate(log.entries, start=1):
         if (
             not isinstance(item, ReplayLogEntry)
@@ -328,12 +329,34 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
         if previous_time is not None and item.at_common < previous_time:
             return "replay log timestamps decrease"
         previous_time = item.at_common
+        entries_by_time.setdefault(item.at_common, []).append(item)
+    for group in entries_by_time.values():
+        if len(group) < 2:
+            continue
+        if all(item.commutative for item in group):
+            keys = tuple(
+                (item.logical_order if item.logical_order is not None else -1, item.identity)
+                for item in group
+            )
+            if keys != tuple(sorted(keys)):
+                return "commutative same-time replay entries are not in canonical order"
+        else:
+            orders = tuple(item.logical_order for item in group)
+            if (
+                any(order is None for order in orders)
+                or len(set(orders)) != len(orders)
+                or orders != tuple(sorted(orders))
+            ):
+                return "noncommutative same-time replay entries lack a unique logical order"
     if replay_log_digest(log) != log.digest:
         return "replay log digest mismatch"
     if (
         log.profile != state.profile
         or log.model_version != state.model_version
         or log.replay_id != state.replay_id
+        or log.rom_sha256 != state.rom_sha256
+        or log.initial_state_sha256 != state.initial_state_sha256
+        or log.contract_version != state.contract_version
     ):
         return "replay log identity/profile/model mismatch"
     if type(state.causal_line_id) is not str or not state.causal_line_id.strip():
@@ -419,6 +442,9 @@ class MachineState:
     consumed_input_ids: tuple[str, ...] = ()
     consumed_input_effects: tuple[ReplayInputEffect, ...] = ()
     replay_log: ReplayLog | None = None
+    rom_sha256: str = "1111111111111111111111111111111111111111111111111111111111111111"
+    initial_state_sha256: str = "2222222222222222222222222222222222222222222222222222222222222222"
+    contract_version: str = "R1-v0.3.21"
     pending_cancellations: tuple[CancellationRecord, ...] = ()
     profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
     required_components: tuple[str, ...] = (
@@ -549,6 +575,11 @@ def _validate_state(state: object) -> str | None:
         return "invalid replay cursor"
     if type(state.replay_id) is not str or not state.replay_id.strip():
         return "invalid replay identity"
+    if any(
+        type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None
+        for value in (state.rom_sha256, state.initial_state_sha256)
+    ) or type(state.contract_version) is not str or not state.contract_version.strip():
+        return "invalid replay ROM/initial-state/contract identity"
     if type(state.causal_line_id) is not str or not state.causal_line_id.strip():
         return "invalid causal line identity"
     if not _unique_strings(state.consumed_input_ids):
@@ -1004,6 +1035,18 @@ def restore(
         return SnapshotEvaluation(
             SnapshotCode.INCOMPATIBLE, active_state,
             detail="snapshot profile/model version mismatch",
+            restore_registry=current_registry,
+        )
+    if (
+        active_state.profile != artifact.profile
+        or active_state.model_version != artifact.model_version
+        or active_state.rom_sha256 != artifact.state.rom_sha256
+        or active_state.initial_state_sha256 != artifact.state.initial_state_sha256
+        or active_state.contract_version != artifact.state.contract_version
+    ):
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="snapshot replay identity differs from active machine",
             restore_registry=current_registry,
         )
     if artifact.replay_log != artifact.state.replay_log:
