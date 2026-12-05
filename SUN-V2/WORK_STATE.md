@@ -1171,3 +1171,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Refinamento de R1-AUD-006: o oracle R2 histórico valida presença do conjunto de participantes, mas compara D somente com P_owner e W; não verifica P_d dos não proprietários.
 - O helper `machine()` em `test_deadlines.py` atribui progresso igual a todos os participantes, portanto os testes não discriminam D=P_owner com P_d não proprietário >=D.
 - Após R1 vigente aprovado, R2-T06 deve testar essa fronteira e rejeitar sem mutação. Nenhuma implementação/oracle foi alterada.
+
+
+## Continuidade — composição de WAIT/TW e IRQ/NMI no snapshot (2026-12-05)
+
+- R1-AUD-016: R2-T09 modela WAIT/TW isoladamente, mas `TransactionRecord` do snapshot guarda apenas `wait_source` textual, amostras genéricas, progresso e marcador; não preserva orçamento/consumo TW, estado WAIT, próximo ponto T2/TW e token do ciclo.
+- R1-AUD-017: R2-T10 modela parte do estado IRQ (IFF1/EI delay/transições/ledger), mas `InterruptRecord` do snapshot não contém IFF1/IFF2, EI delay, transições/identidades/ledger nem última fronteira de amostragem; o modelo auxiliar T10 não é composto no T11.
+- T10 também não possui IFF2 no seu `IrqState`; revisar cobertura/escopo após R1 vigente aprovado, sem inferir efeitos físicos não evidenciados.
+- R2-T11/T15 precisa provar snapshot/restore dos estados WAIT/TW e IRQ completos, sem repetir amostragem, TW ou commit.
+- Nenhum código Rust/Python do oracle foi alterado. R1 continua não aprovado; R2–R5 não aprovados.
