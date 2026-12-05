@@ -114,6 +114,8 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id`; corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891` |
 | CI #47521279530 no SHA `da1dd0edfc78b1d9f910c6b8b6aec6fec331190a` | 339/339 testes PASS; mutation suite FAIL: 38 KILLED, 2 SURVIVED, 3 BLOCKED |
 | Correção dos 5 mutantes não KILLED | commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7`: alvos realinhados ao restore tipado, ledger por dispositivo, acknowledge_started e budget TW composto |
+| CI #47521561108 no SHA `0624384f912c434b9f8cd3210b86a0cc16ebfaa0` | 339/339 testes PASS; mutation suite 41 KILLED, 2 SURVIVED, 0 BLOCKED |
+| Correção dos dois mutantes sobreviventes | commit `566231468242bef93cdae7d97abdbd08d713c9e7`: ledger por dispositivo é autoridade; campos agregados não duplicam checagem temporal |
 | Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
