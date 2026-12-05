@@ -387,6 +387,36 @@ def main() -> int:
                 "test_batch_retry_must_match_original_batch_boundary"
             ),
         },
+        {
+            "name": "B_snapshot_ignores_replay_log_digest_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "if replay_log_digest(log) != log.digest:",
+            "new": "if False and replay_log_digest(log) != log.digest:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_digest_and_identity_are_validated_before_capture"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_cursor_prefix_divergence",
+            "source_relative": "snapshot_reference.py",
+            "old": "if state.consumed_input_ids != expected_prefix:",
+            "new": "if False and state.consumed_input_ids != expected_prefix:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_cursor_must_match_exact_consumed_log_prefix"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_consumed_input_without_effect_record",
+            "source_relative": "snapshot_reference.py",
+            "old": "or len(state.consumed_input_effects) != state.input_cursor",
+            "new": "or False and len(state.consumed_input_effects) != state.input_cursor",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_consumed_input_requires_effect_or_pending_transaction_in_same_cut"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
