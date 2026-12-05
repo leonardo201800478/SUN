@@ -1157,3 +1157,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R1-AUD-013: `SnapshotArtifact` e `ReplayState` não compõem identidade do replay, digest, ROM/estado inicial, `causal_line_id` ou `restore_operation_id`; R2 não prova retry/fork nem fencing entre linhas.
 - R1-AUD-014: cabeçalho e resumo executivo inicial deste WORK_STATE foram marcados como históricos/supersedidos para eliminar contradição com o reset de 04/12/2026.
 - Nenhum código de produção ou implementação R2 foi alterado. R1 continua draft/não aprovado; R2–R5 continuam não aprovados.
+
+
+## Continuidade — falha parcial de accept_batch (2026-12-05)
+
+- R1-AUD-015: `accept_batch()` executa `accept_input()` em sequência e pode devolver estado com prefixo se item posterior falhar; `test_replay.py` não contém teste discriminante de falha após admissão parcial.
+- A semântica de lote atômico versus prefixo durável continua pendente na issue #1451. “Prossiga” não foi interpretado como escolha normativa.
+- Não houve alteração de código Rust/Python, oracle R2 ou comportamento de produção. R1 segue draft/não aprovado; R2–R5 seguem não aprovados.
