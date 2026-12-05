@@ -107,7 +107,7 @@ class RecordingTestResult(unittest.TextTestResult):
 
 
 def run_mutation_checks() -> dict[str, object]:
-    """Run the two required deliberate deadline-boundary mutants in temp copies."""
+    """Run all required targeted mutation checks in isolated temporary copies."""
     completed = subprocess.run(
         [sys.executable, str(HERE / "run_mutation_tests.py")],
         cwd=HERE,
