@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente após reset de governança de 04/12/2026:** **EM ELABORAÇÃO — NÃO APROVADO.** A baseline v0.3.18 e sua aprovação histórica pela PR #1281 são preservadas. Este documento evolui como rascunho candidato v0.3.19, incorporando emendas propostas e achados da auditoria; nenhuma dessas alterações está aprovada até revisão independente atual e aprovação explícita do responsável.
+**Estado vigente após reset de governança de 04/12/2026:** **EM ELABORAÇÃO — NÃO APROVADO.** A baseline v0.3.18 e sua aprovação histórica pela PR #1281 são preservadas. Este documento evolui como rascunho candidato v0.3.20, incorporando emendas propostas e achados da auditoria; nenhuma dessas alterações está aprovada até revisão independente atual e aprovação explícita do responsável.
 
 **Projeto:** SUN V2
 
@@ -8,7 +8,7 @@
 
 **Gate:** R1 — especificação verificável
 
-**Versão de trabalho:** v0.3.19 — RASCUNHO EM ELABORAÇÃO / NÃO APROVADO. Incorpora a emenda proposta de deadline publication (PR #1408/issue #1409) e clarificações de snapshot/replay levantadas nas issues #1435, #1439, #1456, #1460 e #1463; nenhuma delas é aprovação R1/R2.
+**Versão de trabalho:** v0.3.20 — RASCUNHO CANDIDATO / NÃO APROVADO. Incorpora a emenda proposta de deadline publication (PR #1408/issue #1409) e clarificações de snapshot/replay levantadas nas issues #1435, #1439, #1456, #1460 e #1463; nenhuma delas é aprovação R1/R2.
 
 **Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do gate R1: EM ELABORAÇÃO — NÃO APROVADO.**
 
@@ -810,6 +810,8 @@ Limites da revisão:
 - A regra LateInput é uma decisão normativa do contrato de replay/watermark, não uma afirmação física de hardware.
 
 ## 20. Próximos passos
+
+**Atualização v0.3.20 — 05/12/2026:** decisão normativa registrada em §16.11.10: `accept_batch()` adota lote atômico, com pré-validação integral, publicação única e rejeição sem mutação; prefixo durável foi descartado. C13 e os cenários R2-T12/T15 foram alinhados. A decisão fecha a pendência normativa da issue #1451, mas a validação executável continua atribuída a R2 e a revisão independente do SHA candidato continua obrigatória. Nenhuma aprovação de R1/R2 ou autorização de produção decorre desta atualização.
 
 A v0.3.10 incorporou a fronteira de commit de INT acknowledge por perfil; a v0.3.11 alinhou R2-T10 à classe `UnsupportedSnapshot`. A v0.3.12 separou retry idêntico de aplicação duplicada de marco; a v0.3.13 fixou a resposta idempotente na regra geral, mas deixou §16.7(2)/(8) com alternativa de erro de duplicidade/definição local. A v0.3.14 alinhou os retries de transação e marco. A v0.3.15 esclarece a terminalidade de Falha: só recuperação explícita do proprietário reabre a transação; Cancelada permanece terminal e retry não recupera Falha. A v0.3.16 incorpora os quatro achados da auditoria: escopo de snapshot suportado, H_d inclusivo com obrigação explícita, cálculo integral de A(E) e arbitragem de cancelamento anterior ao fechamento de W. A v0.3.17 define `StoppedAt(T)` no endpoint com obrigação pendente. A v0.3.18 esclarece que esse resultado confirma a chegada à coordenada T, mas não a conclusão semântica do avanço nem a resolução da obrigação; `Reached(T)` é a única classe que confirma ambos. Esta atualização documental não constitui aprovação formal de R1.
 
