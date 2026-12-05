@@ -467,6 +467,36 @@ def main() -> int:
                 "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
             ),
         },
+        {
+            "name": "B_snapshot_accepts_vector_without_started_int_acknowledge",
+            "source_relative": "snapshot_reference.py",
+            "old": 'if (irq.acknowledge_started or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "new": 'if False and (irq.acknowledge_started or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_future_irq_transition_at_closed_sample_boundary",
+            "source_relative": "snapshot_reference.py",
+            "old": "if transition.state is InterruptTransitionState.FUTURE and (",
+            "new": "if False and transition.state is InterruptTransitionState.FUTURE and (",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_interrupt_transition_identity_and_sample_boundary_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_aggregate_ack_without_per_device_ledger",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_presence is AckPresence.PRESENT and not irq.device_effects:",
+            "new": "if False and irq.device_effect_presence is AckPresence.PRESENT and not irq.device_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_present_aggregate_ack_effect_requires_per_device_ledger"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
