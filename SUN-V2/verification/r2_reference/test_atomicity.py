@@ -10,7 +10,7 @@ from replay_reference import (
 )
 from snapshot_reference import (
     AckCommit, AckPresence, DeviceAckEffect, InterruptRecord, MachineState, SnapshotCode,
-    RestoreRegistry, build_replay_log, capture, restore,
+    RestoreRegistry, build_component_payload, build_replay_log, capture, restore,
 )
 from transaction_reference import (
     Marker, MarkerKind, TransactionBook, TransactionSpec, TxCode, cancel,
@@ -53,7 +53,19 @@ def snapshot_state(*, watermark=0, interrupts=None):
     return MachineState(
         "SMS-NTSC", model_version, (), Fraction(watermark), (), (),
         interrupts if interrupts is not None else InterruptRecord(), 0,
-        replay_id, "line-root", (), (), replay_log,
+        replay_id, "line-root", (), (), replay_log, (),
+        "SMS-NTSC-ABSTRACT-R2-1",
+        ("cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi"),
+        tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC",
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"atomicity-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in ("cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi")
+        ),
     )
 
 
