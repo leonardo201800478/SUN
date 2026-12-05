@@ -1,6 +1,6 @@
 # SUN V2
 
-> **RESET DE GOVERNANÇA — 04/12/2026:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente. Aprovações, closeouts, ADRs e merges anteriores permanecem como histórico, não como autorização atual. Nenhum novo código de produção CHRONOS/V2 antes de aprovação vigente de R5. Componentes já existentes são preservados; não há rollback automático.
+> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2, R3, R4 e R5 NÃO APROVADOS. A aprovação R1 foi registrada sob delegação de autoridade técnica do responsável. Nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Componentes existentes preservados.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -8,10 +8,10 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS. A primeira fatia vertical integrada SMS está bloqueada até aprovação vigente de R5. Os closeouts e ADRs anteriores são preservados como histórico, mas não autorizam a sequência atual. Consulte [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md), [ROADMAP.md](ROADMAP.md) e [WORK_STATE.md](WORK_STATE.md).
+**Fase atual:** R0 e R1 v0.3.21 APROVADOS; R2–R5 NÃO APROVADOS. R2 é o próximo gate permitido e ainda não foi iniciado nesta etapa. A primeira fatia vertical integrada SMS permanece bloqueada até aprovação vigente de R5. Consulte [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md), [ROADMAP.md](ROADMAP.md) e [WORK_STATE.md](WORK_STATE.md).
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
-- **R1:** **EM ELABORAÇÃO — NÃO APROVADO** na sequência atual. A candidata v0.3.20 foi publicada na `main` pela PR #1567, incluindo `accept_batch()` atômico e `input_cursor` como prefixo consumido. A revisão independente e a aprovação explícita dos EXIT-01/02/03 continuam pendentes; a publicação documental não aprova o gate. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md), [R1_GAP_AUDIT_001.md](docs/temporal-core/R1_GAP_AUDIT_001.md), [R1_GAP_AUDIT_002.md](docs/temporal-core/R1_GAP_AUDIT_002.md) e [issue #1270](https://github.com/leonardo201800478/SUN/issues/1270).
+- **R1:** **APROVADO — v0.3.21 (05/12/2026)**. EXIT-01/02/03 = PASS; findings C06/W ausente e NMI resolvidos; contrato publicado pela PR #1572 e CI #47516641020 SUCCESS. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md), [relatório de fechamento](docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md) e [issue #1270 encerrada](https://github.com/leonardo201800478/SUN/issues/1270).
 - **R2:** **NÃO APROVADO** na sequência atual. PR #1283, CI #10798, modelo e matriz T01–T15 permanecem como evidência histórica contra R1 v0.3.18; revalidar após aprovação vigente de R1. Consulte [issue #1282](https://github.com/leonardo201800478/SUN/issues/1282), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md).
 - **R3:** **NÃO APROVADO** na sequência atual. O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; limitações W05/W06/W07/W09 permanecem registradas e devem ser reavaliadas após R1/R2 vigentes. Evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 - **R4:** **NÃO APROVADO** na sequência atual. O relatório anterior, waivers e limitações aceitas permanecem históricos; nova revisão depende da sequência R1–R3 vigente. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
@@ -29,7 +29,7 @@ O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gate
 
 ## Instruções permanentes
 
-As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, agentes, desempenho e validação estão em [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md). Em caso de conflito, prevalece o reset de governança de 04/12/2026 e o estado atual do responsável; aprovações em closeouts/ADRs históricos não autorizam gates atuais.
+As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, agentes, desempenho e validação estão em [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md). Em caso de conflito, prevalecem o estado vigente registrado em `ROADMAP.md` e as aprovações atuais dos gates; registros históricos não substituem decisões vigentes.
 
 ## Princípios
 
@@ -49,7 +49,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: arquitetura híbrida mínima permanece proposta histórica em revisão; avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração dependem de aprovação vigente de R1–R5.
+- CHRONOS: arquitetura híbrida mínima permanece proposta para R5; R1 está aprovado, mas avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração de produção dependem da aprovação dos gates R2–R5 e, para produção, de R5.
 
 ## Roadmap e decisões
 
@@ -70,7 +70,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Fechamento R0](docs/temporal-core/R0_CLOSEOUT.md) — evidências, incertezas e limites da aprovação documental.
 - [Fechamento da implementação R2](docs/temporal-core/R2_CLOSEOUT.md) — matriz de critérios de saída, limitações e estado do gate.
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
-- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — conteúdo normativo v0.3.18 aprovado em 24/11/2026 no SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, publicado pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); issue #1270 encerrada. A aprovação é documental; a autorização arquitetural de produção foi concedida posteriormente em R5.
+- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 APROVADA em 05/12/2026; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; issue #1270 encerrada. A aprovação é documental e não autoriza produção antes de R5.
 
 ## Estrutura
 
