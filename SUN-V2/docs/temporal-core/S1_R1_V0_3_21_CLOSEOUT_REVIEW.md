@@ -20,13 +20,13 @@
 
 **Resultado: PASS — finding resolvido.**
 
-A seção 16.1, item 15, já definia que `D=P_owner` sem microstep explícito resulta em `IndeterminateCausalOrder` quando `W) está ausente ou `W<D`. A matriz §17.1, C06, não reproduzia a alternativa de `W) ausente.
+A seção 16.1, item 15, já definia que `D=P_owner` sem microstep explícito resulta em `IndeterminateCausalOrder` quando `W` está ausente ou `W<D`. A matriz §17.1, C06, não reproduzia a alternativa de `W) ausente.
 
 A v0.3.21 atualiza a condição de erro da C06 para:
 
-`D=P_owner` sem microstep e (`W) ausente ou `W<D`) → `IndeterminateCausalOrder`.
+`D=P_owner` sem microstep e (`W` ausente ou `W<D`) → `IndeterminateCausalOrder`.
 
-A regra de precedência permanece preservada: se `W) existe e `D<=W`, o resultado é `LateInput`, sem exceção por microstep. A matriz agora corresponde à regra normativa detalhada, sem alterar a semântica do contrato.
+A regra de precedência permanece preservada: se `W` existe e `D<=W`, o resultado é `LateInput`, sem exceção por microstep. A matriz agora corresponde à regra normativa detalhada, sem alterar a semântica do contrato.
 
 ## 3. Correção R1-S1-002 — observação e aceitação de NMI
 
