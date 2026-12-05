@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.20 CANDIDATA publicada na `main` — **NÃO APROVADA**; R2, R3, R4 e R5 **NÃO APROVADOS**. Aprovações e autorizações anteriores nos addenda/closeouts permanecem como histórico, não como aprovação vigente. Nenhum novo código de produção CHRONOS/V2 antes da aprovação atual de R5. Código existente permanece preservado; não há rollback automático.
+> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.21 **APROVADO** (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2, R3, R4 e R5 **NÃO APROVADOS**. A aprovação R1 foi registrada sob delegação de autoridade técnica concedida pelo responsável do projeto. Nenhum código de produção CHRONOS/V2 antes da aprovação atual de R5. Código existente permanece preservado; não há rollback automático.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
-**Status vigente:** R0 APROVADO; R1 v0.3.20 CANDIDATA na `main` — NÃO APROVADA até revisão independente e aprovação explícita de EXIT-01/02/03; R2, R3, R4 e R5 NÃO APROVADOS. As decisões de `accept_batch()` atômico e `input_cursor` estão publicadas. AUD-015–019 permanecem como validações/composições a tratar em R2, não como novas decisões normativas de R1. A baseline CHRONOS publicada pela PR #1569 é proposta técnica; não aprova R5 nem autoriza produção. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
+**Status vigente:** R0 APROVADO; R1 v0.3.21 APROVADO após EXIT-01/02/03 = PASS e findings R1-S1-001/R1-S1-002 resolvidos; R2, R3, R4 e R5 NÃO APROVADOS. `accept_batch()` atômico e `input_cursor` permanecem decisões publicadas. AUD-015–019 são validações/composições para R2. A baseline CHRONOS da PR #1569 continua proposta técnica para R5, não decisão aprovada. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
 **Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -24,8 +24,8 @@
 
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
-| Dias 1–2 | **R1 — fechamento** | Revisão independente da candidata v0.3.20 na `main`; reconciliar a baseline CHRONOS publicada pela #1569 com os contratos; revisar EXIT-01/02/03 e resolver somente findings materiais. | Parecer vinculado ao SHA; EXIT-01/02/03 aprovados explicitamente ou lista objetiva de bloqueios. R1 só é aprovado após decisão do responsável. |
-| Dias 3–4 | **R2 — revalidação direcionada** | Reutilizar o modelo de referência e os testes históricos; verificar rastreabilidade contra R1 v0.3.20, `accept_batch()`, `input_cursor`, causalidade, deadlines, transações e restore. Executar apenas testes discriminantes para contratos alterados ou lacunas comprovadas. | Modelo independente aderente ao R1 vigente; resultados PASS/FAIL/BLOCKED/NOT RUN registrados por SHA. Aprovação explícita de R2. |
+| Dias 1–2 | **R1 — fechamento** | **CONCLUÍDO:** revisão da candidata v0.3.20; correções C06/W ausente e NMI publicadas na v0.3.21; rechecagem EXIT-01/02/03; findings R1-S1-001/R1-S1-002 resolvidos. | R1 APROVADO na v0.3.21; PR #1572 merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI #47516641020 SUCCESS; relatório `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. |
+| Dias 3–4 | **R2 — revalidação direcionada** | Reutilizar o modelo de referência e os testes históricos; verificar rastreabilidade contra R1 v0.3.21 aprovada, `accept_batch()`, `input_cursor`, causalidade, deadlines, transações e restore. Executar apenas testes discriminantes para contratos alterados ou lacunas comprovadas. | Modelo independente aderente ao R1 vigente; resultados PASS/FAIL/BLOCKED/NOT RUN registrados por SHA. Aprovação explícita de R2. |
 | Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
 | Dia 8 | **R5 — decisão arquitetural** | Consolidar ADRs: tempo, coordenação, agenda, causalidade, barramento, fronteiras de I/O, snapshot/replay, limites UNKNOWN e plano da primeira fatia SMS. | Decisão R5 assinada/registrada, interfaces congeladas e autorização explícita para produção. Sem R5 aprovado, não há código. |
@@ -106,9 +106,9 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Status vigente: CANDIDATA v0.3.20 PUBLICADA NA MAIN — NÃO APROVADA.**
+**Status vigente: R1 v0.3.21 APROVADO — 05/12/2026 (PR #1572).**
 
-A candidata v0.3.20 e as decisões de `accept_batch()` atômico e `input_cursor` foram publicadas pela PR #1567. A baseline de implementação CHRONOS foi publicada pela PR #1569 e deve ser reconciliada com o contrato, sem substituir sua autoridade normativa. A etapa atual é revisão independente do SHA vigente, confirmação de EXIT-01/02/03 e correção apenas de findings materiais. A aprovação histórica de v0.3.18/PR #1281 não substitui esta decisão.
+A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
 
 Entregas:
 - contratos verificáveis de monotonicidade, conversões, progresso local, H_d, watermark e avanço limitado;
@@ -119,11 +119,11 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1 vigente:** NÃO APROVADO. Aprovar somente após revisão independente da candidata v0.3.20 e decisão explícita sobre EXIT-01/02/03, vinculadas ao SHA exato.
+**Gate R1 vigente:** APROVADO em 05/12/2026 sobre v0.3.21; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI aplicável SUCCESS. Próximo gate permitido: R2, ainda não iniciado nesta etapa.
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: NÃO APROVADO.** Reutilizar o modelo R2 e as evidências históricas existentes; revalidar sua aderência ao R1 v0.3.20 e à baseline CHRONOS publicada. Não reconstruir o oráculo nem repetir a suíte completa sem mudança material de contrato. Consulte [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
+**Status vigente: NÃO APROVADO / NÃO INICIADO NESTA ETAPA.** Reutilizar o modelo R2 e as evidências históricas existentes; revalidar sua aderência ao R1 v0.3.21 aprovado e à baseline CHRONOS publicada. Não reconstruir o oráculo nem repetir a suíte completa sem mudança material de contrato. Consulte [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;

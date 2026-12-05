@@ -2,7 +2,7 @@
 
 **Data:** 2026-12-05
 **Resultado técnico desta revisão:** PASS — sem blockers identificados nos critérios EXIT-01/02/03
-**Status do gate:** CANDIDATA PARA APROVAÇÃO EXPLÍCITA DO RESPONSÁVEL
+**Status do gate:** R1 APROVADO em 05/12/2026 por autoridade técnica delegada pelo responsável do projeto.
 **Escopo:** revisão documental direcionada das correções R1-S1-001 e R1-S1-002, mais rechecagem dos critérios de saída e contratos críticos herdados da auditoria v0.3.20.
 
 ## 1. Identificação imutável
@@ -73,7 +73,7 @@ As lacunas AUD-015–019 continuam atribuídas à validação/composição execu
 
 - CI da candidata v0.3.20 (#47505811865): SUCCESS nos checks aplicáveis; R2/R3/PSG SKIPPED não foram tratados como PASS.
 - CI do relatório anterior PR #1571 (#47516341963): FAILURE exclusivamente em `git diff --check`, por trailing whitespace no relatório; Rust, Clippy, testes e build passaram. PR #1571 foi fechada sem merge.
-- A CI da candidata v0.3.21 deve ser vinculada ao HEAD final da PR desta atualização. Até a conclusão, checks são PENDING/NOT RUN; não declarar PASS antecipadamente.
+- CI da candidata v0.3.21: workflow #47516641020 — SUCCESS no HEAD `c0b35a1846385767becf0b53a0bd3c2cd6c0fb12`; fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression: SUCCESS. R2/R3/PSG/workflow validation: SKIPPED, não tratados como PASS.
 - Nenhum teste semântico R2 foi executado nesta etapa; isso é deliberado, pois R2 só inicia após aprovação explícita de R1.
 - Nenhum código de produção CHRONOS/V2 foi alterado.
 
@@ -81,8 +81,8 @@ As lacunas AUD-015–019 continuam atribuídas à validação/composição execu
 
 **Resultado da revisão técnica:** R1-EXIT-01/02/03 = PASS na candidata v0.3.21; R1-S1-001 e R1-S1-002 = RESOLVED.
 
-**Estado formal:** R1 continua NÃO APROVADO até que o responsável pelo projeto registre sua decisão explícita sobre esta versão exata e a CI aplicável conclua com PASS.
+**Estado formal:** R1 APROVADO em 05/12/2026 sobre a versão exata v0.3.21, após EXIT-01/02/03 = PASS, findings R1-S1-001/R1-S1-002 resolvidos e CI aplicável SUCCESS. O responsável delegou nesta conversa autoridade técnica para executar e registrar as decisões necessárias; a aprovação foi registrada sob essa delegação.
 
-**Próximo gate permitido:** R2, somente após aprovação formal de R1. R3 continua dependente de R1 e R2 aprovados. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Próximo gate permitido:** R2. R2 não foi iniciado nesta etapa. R3 continua dependente de R1 e R2 aprovados. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 Esta revisão não aprova R2, R3, R4 ou R5 e não autoriza produção antecipada.
