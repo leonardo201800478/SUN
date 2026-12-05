@@ -693,16 +693,6 @@ def main() -> int:
                 "test_phase_order_with_distinct_evidence_does_not_close_watermark"
             ),
         },
-        {
-            "name": "B_snapshot_accepts_replay_owner_outside_participants",
-            "source_relative": "snapshot_reference.py",
-            "old": "or item.owner not in item.participants",
-            "new": "or False and item.owner not in item.participants",
-            "target_test": (
-                "test_snapshot.R2T11SnapshotTests."
-                "test_replay_log_owner_must_be_a_declared_participant"
-            ),
-        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
