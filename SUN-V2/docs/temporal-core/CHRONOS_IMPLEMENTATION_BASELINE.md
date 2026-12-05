@@ -1,8 +1,8 @@
 # CHRONOS — baseline de implementação proposta
 
-**Data:** 2026-12-05  
-**Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção  
-**Alvo inicial:** Sega Master System (SMS)  
+**Data:** 2026-12-05
+**Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção
+**Alvo inicial:** Sega Master System (SMS)
 **Base de evidência:** crates `chronos-time` e `chronos-coordinator` existentes; R1 v0.3.20 candidata; oráculos R2 históricos; protótipos R3/P-A/P-D/P-E; auditorias e benchmarks do SUN.
 
 ## 1. Decisão executiva
