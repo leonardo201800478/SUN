@@ -1238,3 +1238,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - `ReplayState.accepted_batches` preserva a partição do log por chamadas atômicas; validação exige que o flatten dos grupos corresponda exatamente ao log aceito. Isso impede retry de subconjunto de uma chamada multi-item.
 - Testes novos: +2 em `test_deadlines.py` e +6 em `test_replay.py`. O inventário passa a 310 casos declarados; mutation runner ampliado com quatro mutantes específicos de T06/T12.
 - Estado: alterações apenas no oráculo Python de verificação e seus testes, sem produção Rust/V2. CI do SHA final ainda precisa confirmar os resultados.
+
+
+### Addendum — composição causal replay-log/cursor no snapshot (2026-12-05)
+
+- `snapshot_reference.py` agora define `ReplayLogEntry` e `ReplayLog` imutáveis; o digest SHA-256 é calculado sobre representação canônica contendo replay_id, ROM SHA-256, perfil, hash do estado inicial, versão do contrato/modelo e sequência ordenada de entradas aceitas.
+- `MachineState` registra `replay_id`, `causal_line_id`, `input_cursor`, `consumed_input_ids` e referência ao log; `SnapshotArtifact` inclui a mesma referência de log. Captura/restore validam identidade, digest, sequência one-based, monotonicidade temporal, faixa do cursor e igualdade exata do ledger com o prefixo consumido. Log ausente produz `UnsupportedSnapshot`; divergência no artefato produz `IncompatibleSnapshot`.
+- Testes T11 ampliados: round-trip com cursor 123 e log de 123 entradas; cursor acima de accepted_count; prefixo divergente; digest/identidade divergentes; log ausente; referência do artifact divergente.
+- Inventário declarado atualizado de 310 para 314 testes, com `test_snapshot.py` 37 casos. Isso é inventário, não PASS.
+- CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` confirmou o runner R2 e checks aplicáveis PASS antes desta composição. A composição replay-log/cursor foi adicionada depois e exige nova CI no SHA final.
+- Findings: R2-S1-003 agora FIXED IN CANDIDATE; R2-S1-004..007 continuam abertos. R2 permanece BLOCKED; nenhum gate posterior promovido.
