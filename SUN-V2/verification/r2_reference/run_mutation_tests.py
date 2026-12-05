@@ -437,6 +437,36 @@ def main() -> int:
                 "test_parent_and_sibling_tokens_are_fenced_from_restored_line"
             ),
         },
+        {
+            "name": "B_snapshot_accepts_wait_source_without_typed_payload",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.wait_source is not None and tx.wait_cycle is None:",
+            "new": "if False and tx.wait_source is not None and tx.wait_cycle is None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_wait_source_string_alone_is_not_a_complete_snapshot_payload"
+            ),
+        },
+        {
+            "name": "B_snapshot_converts_unknown_wait_level_to_known",
+            "source_relative": "snapshot_reference.py",
+            "old": "if wait.source is WaitSource.UNKNOWN and any(",
+            "new": "if False and wait.source is WaitSource.UNKNOWN and any(",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_consumed_tw_budget_to_exceed_required",
+            "source_relative": "snapshot_reference.py",
+            "old": "if wait.automatic_tw_consumed > wait.automatic_tw_required:",
+            "new": "if False and wait.automatic_tw_consumed > wait.automatic_tw_required:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
