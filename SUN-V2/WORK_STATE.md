@@ -1308,3 +1308,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Testes T11 adicionados para round-trip dos payloads, componente ausente, digest/versão/revisão inválidos e incompatibilidade de revisão no restore. Mutation runner ganhou três mutantes de presença, digest e revisão.
 - Inventário declarado: 338 testes; `test_snapshot.py` 61. Mutation inventory: 33 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
 - **R2-S1-008:** FIXED IN CANDIDATE; CI pendente. R2 permanece BLOCKED somente com R2-S1-009/T15 ainda aberto, além de revisão adversarial e validação completa no SHA final.
+
+
+### Addendum — T15 cross-subsystem rejection matrix (2026-12-05)
+
+- `test_atomicity.py` recebeu matriz de captura/restore para log/digest inválido, payload obrigatório ausente, acknowledge UNKNOWN e cancelamento supressor com watermark já fechado.
+- Para cada caso, a captura retorna INVALID_INPUT/UNSUPPORTED sem artefato; restore retorna INCOMPATIBLE sem substituir estado ativo e sem alterar o `RestoreRegistry` previamente estabelecido.
+- Total atual declarado: 339 testes em 17 módulos (61 T11, 36 T12, 80 T06/deadline, 11 T15/atomicidade); mutation inventory 33 snapshot/restore, 10 replay e 3 deadline. Inventário não é PASS.
+- **R2-S1-009:** FIXED IN CANDIDATE. Todos os nove findings estão com correção candidata; gate R2 segue BLOCKED até CI completa no SHA final, mutation suite integral, duas execuções determinísticas, evidência Linux/Windows e revisão adversarial.
