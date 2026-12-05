@@ -4,7 +4,8 @@ from dataclasses import replace
 from fractions import Fraction
 
 from snapshot_reference import (
-    AckCommit, AckPresence, DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
+    AckCommit, AckPresence, CancellationRecord, DeadlineRecord, DeadlineState,
+    DeviceAckEffect, DomainState,
     InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
     ReplayLogEntry, TransactionRecord, TransactionState, build_replay_log,
     capture, restore,
@@ -480,8 +481,14 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_cancelled_old_generation_and_new_generation_are_both_preserved(self):
         records = (
-            DeadlineRecord("old", 1, Fraction(5), DeadlineState.SUPERSEDED),
-            DeadlineRecord("new", 2, Fraction(8), DeadlineState.SCHEDULED),
+            DeadlineRecord(
+                "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
+                owner="vdp", effect_identity="effect-old",
+            ),
+            DeadlineRecord(
+                "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
+                owner="vdp", effect_identity="effect-new",
+            ),
         )
         state = machine(deadlines=records)
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
@@ -1033,6 +1040,96 @@ class R2T11SnapshotTests(unittest.TestCase):
         result = capture(machine(interrupts=irq))
         self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
         self.assertIsNone(result.artifact)
+
+
+    def test_deadline_causal_descriptor_and_pending_cancellation_round_trip(self):
+        deadline = DeadlineRecord(
+            "deadline", 3, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="vdp-status-effect",
+            commutative=False, phase_order=2,
+            phase_evidence="SMS-profile-causal-order", microstep=1,
+        )
+        cancellation = CancellationRecord(
+            "vdp", "deadline", 3, Fraction(4),
+            microstep_level=0, phase_order=1,
+            phase_evidence="SMS-profile-causal-order",
+        )
+        state = machine(
+            watermark=Fraction(3), deadlines=(deadline,),
+            pending_cancellations=(cancellation,),
+        )
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.deadlines, (deadline,))
+        self.assertEqual(restored.restored_state.pending_cancellations, (cancellation,))
+
+    def test_same_deadline_identity_preserves_terminal_and_new_generations(self):
+        records = (
+            DeadlineRecord(
+                "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
+                owner="vdp", effect_identity="effect-old",
+                phase_order=1, phase_evidence="SMS-profile-causal-order",
+            ),
+            DeadlineRecord(
+                "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
+                owner="vdp", effect_identity="effect-new",
+                phase_order=2, phase_evidence="SMS-profile-causal-order",
+            ),
+        )
+        state = machine(deadlines=records)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.deadlines, records)
+
+        invalid = machine(deadlines=(
+            replace(records[0], state=DeadlineState.SCHEDULED),
+            records[1],
+        ))
+        self.assertEqual(capture(invalid).code, SnapshotCode.INVALID_INPUT)
+
+    def test_unresolved_suppressing_cancellation_prevents_watermark_closure(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="effect-1",
+        )
+        for cancellation_time in (Fraction(4), Fraction(5)):
+            state = machine(
+                watermark=Fraction(5), deadlines=(deadline,),
+                pending_cancellations=(CancellationRecord(
+                    "vdp", "deadline", 1, cancellation_time,
+                ),),
+            )
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_deadline_phase_microstep_and_owner_effect_metadata_are_validated(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="effect-1",
+            phase_order=1, phase_evidence="profile-evidence", microstep=1,
+        )
+        invalid_records = (
+            replace(deadline, owner=""),
+            replace(deadline, effect_identity=""),
+            replace(deadline, microstep=-1),
+            replace(deadline, phase_order=None),
+            replace(deadline, phase_evidence=None),
+        )
+        for invalid in invalid_records:
+            result = capture(machine(deadlines=(invalid,)))
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
 
 
 if __name__ == "__main__":
