@@ -1,10 +1,10 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2–R5 NÃO APROVADOS. R1 foi aprovado após EXIT-01/02/03 = PASS, findings C06/W ausente e NMI resolvidos, PR #1572 integrada e CI #47516641020 SUCCESS. R2 é o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
+> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2 em REVALIDAÇÃO, ainda BLOCKED/NÃO APROVADO; R3–R5 NÃO APROVADOS. A PR #1575 (`audit/r2-r1-v0-3-21-revalidation`) é a candidata atual. HEAD candidato após R2-S1-010/011: `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67`; CI #47523151843 SUCCESS valida somente o HEAD anterior `2ca0ab92742b7669522f17f7b3be64c74153af07`, não o candidato atual. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-05
-**Branch desta atualização:** `docs/s1-r1-authority-sync`
+**Branch de revalidação R2 ativa:** `audit/r2-r1-v0-3-21-revalidation`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -41,7 +41,7 @@
 - CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
 - Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
 - PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
-- R2 é o próximo gate permitido, mas **não iniciado** nesta execução. R2–R5 continuam não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; a implementação continua bloqueada até R5.
+- R2 está em revalidação direcionada na PR #1575. Findings R2-S1-001..009 receberam correções candidatas; revisão complementar identificou R2-S1-010 (ordem causal de entradas simultâneas no replay log) e R2-S1-011 (vínculo de ROM/estado inicial/contrato à máquina ativa), também corrigidos na candidata. Inventário atual: 345 testes / 49 mutantes declarados. CI #47523151843 validou o HEAD anterior `2ca0ab9` com 342/342 testes e 46/46 mutantes; novo HEAD `1c2eb6d` está NOT RUN. R2 continua BLOCKED até CI no SHA final, revisão adversarial e closeout formal. R3–R5 não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; produção continua bloqueada até R5.
 
 ## Atualização operacional — 2026-12-04
 
