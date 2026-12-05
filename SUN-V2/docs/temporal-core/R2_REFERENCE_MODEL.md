@@ -1,11 +1,11 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; R2 permanece **BLOCKED / NÃO APROVADO**. O modelo abaixo mantém seções históricas contra R1 v0.3.18; a seção final `Revalidação R1 v0.3.21` registra o delta executável candidato e não promove o gate.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; a validação automatizada da candidata R2 na PR #1575 passou integralmente no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` (CI #47527021757). R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita. Seções históricas contra R1 v0.3.18 continuam identificadas como históricas.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** R2 NÃO APROVADO; revalidação contra R1 v0.3.21 em andamento na PR #1575.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** PR #1575 passou na validação automatizada integral no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`; R2 continua NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
 **Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline normativa vigente:** [R1 v0.3.21](R1_TEMPORAL_CONTRACTS.md), blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 
@@ -857,13 +857,14 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 - Implementação de referência: `verification/r2_reference/deadline_reference.py`, `replay_reference.py`, `snapshot_reference.py`.
 - Regressões: `test_deadlines.py`, `test_replay.py`, `test_snapshot.py`, `test_atomicity.py`.
 - Mutation runner: `run_mutation_tests.py`.
-- Inventário declarado nesta candidata: **342 testes** em 17 módulos; mutation inventory: **33 snapshot/restore, 10 replay e 3 deadline**. Inventário de arquivos não é resultado de execução.
-- CI #47521802638 no SHA `47fd6cc6668f589867c1c008d2ca676af4f8ebc8` validou 339/339 testes, 43/43 mutantes, P_d/H_d e R2-B antes da adição de `pending_microsteps`; não valida o HEAD candidato atual.
-- Nova CI integral no HEAD com `pending_microsteps`, runner, unittest, mutation suite e hashes deve ocorrer no mesmo SHA final e ser registrada no relatório de closeout. A política do workflow executa suítes executáveis em Windows x64; Linux é reservado a classificação de paths, higiene documental, lint de workflow e agregação de status.
+- Inventário declarado nesta candidata: **345 testes** em 17 módulos; mutation inventory: **36 snapshot/restore, 10 replay e 3 deadline = 49 mutantes**. Inventário de arquivos não é resultado de execução.
+- CI #47527021757 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner determinístico 345/345 em duas execuções; `python -m unittest -v` 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN. Ambiente Windows Server 2025 x64 / Python 3.14.4 / `PYTHONHASHSEED=0`.
+- Na mesma CI: P_d/H_d 62/62 PASS; R2-B 384/384 PASS e 23/23 mutantes KILLED, `first_divergence=null`, worktree CLEAN. Windows Rust fmt/Clippy/test/build Release, PowerShell, V1 isolation e docs hygiene PASS. R3 prototypes, PSG diagnostic generator e workflow validation SKIPPED; Linux executable suites NOT RUN.
+- A política do workflow executa suítes executáveis em Windows x64; Linux é reservado a classificação de paths, higiene documental, lint de workflow e agregação de status.
 
 ### 9.3. Disposição do gate
 
-**R2: BLOCKED / NÃO APROVADO.** CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` validou 342/342 testes e 46/46 mutantes KILLED, incluindo `pending_microsteps`; P_d/H_d PASS e R2-B first_divergence=None com 23/23 mutantes KILLED. R2 aguarda revisão adversarial final, closeout e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+**R2: BLOCKED / NÃO APROVADO.** A validação automatizada da candidata passou integralmente no SHA acima, mas ainda requer revisão adversarial independente, closeout e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
 
 
 ### 9.4. Revisão adversarial complementar — replay identity e causal ordering (2026-12-05)
@@ -873,3 +874,8 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 - Três testes T11 e três mutantes foram adicionados. Inventário candidato: **345 testes / 49 mutantes declarados**, sem equivalência automática a PASS.
 - CI #47523151843 validou o HEAD anterior `2ca0ab92742b7669522f17f7b3be64c74153af07` (342/342 e 46/46). O novo HEAD de código `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67` e a atualização documental posterior `9b4bc740f08e4e951bab64371ea09b33c71d2ee4` exigem validação no SHA final.
 - R2 permanece **BLOCKED / NÃO APROVADO** até CI final, revisão adversarial e closeout formal. Nenhum gate R3–R5 é promovido.
+
+
+### 9.5. Resultado final de automação da candidata (05/12/2026)
+
+A CI #47527021757 / run 13107 validou o HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`. O runner determinístico passou duas vezes (345/345 cada); a execução plain unittest passou 345/345; 49/49 mutantes foram KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e o R2-B isolado passou 384/384 com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Rust Windows x64, PowerShell, isolamento V1 e higiene documental passaram. R3/PSG/workflow validation ficaram SKIPPED; testes executáveis Linux ficaram NOT RUN. Este resultado valida a candidata, mas não aprova R2: revisão adversarial independente, closeout e aprovação explícita continuam obrigatórios.
