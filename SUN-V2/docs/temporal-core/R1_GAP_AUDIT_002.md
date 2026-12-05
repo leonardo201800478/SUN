@@ -1,11 +1,11 @@
 # R1 — auditoria de lacunas de snapshot, replay e admissão
 
 **Data:** 2026-12-04
-**Estado:** AUDITORIA PARCIAL — R1 v0.3.19 DRAFT / NÃO APROVADO
+**Estado:** AUDITORIA DE LACUNAS ATUALIZADA — candidata R1 v0.3.20 em revisão / NÃO APROVADA
 **Baseline histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`
 **Governança:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
 
-## 1. Emendas incorporadas ao rascunho v0.3.19
+## 1. Emendas incorporadas à candidata v0.3.20
 
 ### R1-AUD-006 — publicação de deadline no progresso do proprietário
 
@@ -53,10 +53,10 @@
 ### R1-AUD-011 — atomicidade de `accept_batch()`
 
 - **Origem:** issue #1451.
-- **Observação:** o modelo atual pode admitir prefixo do lote e retornar estado parcial se item posterior falhar; R1 §§16.11–16.12 não definem explicitamente a semântica da chamada em lote.
-- **Alternativas:** (a) lote atômico, pré-validando todo o lote e mantendo ReplayState pré-lote em qualquer rejeição; (b) prefixo durável, expondo prefixo aceito, índice/identidade rejeitada e cursor/token de continuação.
-- **Recomendação técnica:** lote atômico. `accept_batch()` representa uma operação lógica; rejeição parcial oculta cria estado de retry mais difícil de auditar. Pré-validar identidades intra-lote e participantes/conversões antes de publicar qualquer estado.
-- **Estado:** DECISÃO DO RESPONSÁVEL PENDENTE. Nenhuma alteração de implementação autorizada. R1-EXIT-02 não pode ser satisfeito enquanto a semântica permanecer indefinida.
+- **Observação:** o modelo R2 histórico admite prefixo do lote e pode retornar estado parcial se item posterior falhar.
+- **Decisão do responsável (05/12/2026):** **LOTE ATÔMICO**. `accept_batch()` é uma única transação lógica; pré-valida o lote completo e publica tudo em uma transição. Qualquer falha rejeita o lote integral e preserva exatamente o `ReplayState` pré-lote. Prefixo durável foi descartado. Duplicidade intra-lote, sobreposição parcial de retry e descritor divergente são `InvalidInput` pré-mutação; retry idêntico integral é idempotente.
+- **Registro normativo:** R1 v0.3.20 candidata, §16.11.10; R2-T12/T15 e C13 atualizados na PR #1567.
+- **Estado:** DECISÃO NORMATIVA FECHADA; PR #1567 aberta para CI/revisão. A validação executável do oracle continua pendente em R2; não alterar o oracle antes da aprovação vigente de R1.
 
 
 ### R1-AUD-012 — semântica de `input_cursor` não definida e não ligada ao replay no R2
@@ -66,9 +66,8 @@
 - **FACT — R2 snapshot:** `MachineState.input_cursor` é validado somente como inteiro não negativo. `test_replay_cursor_and_domain_residual_are_preserved` round-tripa o valor arbitrário 123 sem um log de replay associado nem verificação de correspondência.
 - **FACT — R2 replay:** `ReplayState` mantém `accepted` com sequência one-based contígua e `applied_ids` como prefixo do log aceito; `advance_to` atualiza `applied_ids`, mas não mantém nem atualiza `input_cursor`.
 - **OBSERVATION:** o teste de snapshot valida a persistência isolada do inteiro; os testes de replay validam separadamente aceitação/aplicação. Nenhum teste vincula cursor, accepted log, applied ledger, snapshot e restore.
-- **Lacuna normativa:** o contrato precisa definir a unidade, base e significado do cursor, inclusive como ele se relaciona com entradas aceitas mas ainda não aplicadas e com entradas já aplicadas.
-- **Recomendação para decisão:** definir `input_cursor` como a quantidade de entradas do log aceito cujos efeitos já foram aplicados no corte; portanto, `0 <= cursor <= accepted_count`, as entradas aplicadas são exatamente o prefixo de tamanho `cursor`, e a próxima entrada elegível no log one-based tem sequência `cursor + 1`. Isso é recomendação, não regra aprovada.
-- **Estado:** BLOQUEADOR DE R2-T11/T12; R1 §16.10.11 requer complemento normativo. Não alterar o modelo R2 antes de R1 aprovado.
+- **Decisão normativa (R1 v0.3.20, §16.10.13):** `input_cursor` é a quantidade zero-based de entradas do log aceito já consumidas pelo replay e incorporadas ao estado no corte; as sequências do log são one-based e contíguas; `0 <= cursor <= accepted_count`; as entradas consumidas são exatamente o prefixo `1..cursor`; a próxima não consumida é `cursor+1`. A entrega causal é considerada consumida quando seu efeito está representado no estado composto, inclusive eventual transação pendente iniciada; aceitação/agendamento isolados não avançam o cursor. Cursor, ledger, identidade e digest devem corresponder ao mesmo corte.
+- **Estado:** LACUNA NORMATIVA FECHADA NA CANDIDATA v0.3.20; R2-T11/T12/T15 ainda precisam validar intervalo, prefixo, log/digest, entradas pendentes e restore sem mutação.
 
 ### R1-AUD-013 — identidade de replay e linhagem de restore ausentes no artefato R2
 
@@ -78,7 +77,7 @@
 - **FACT — R2 replay:** `ReplayState` não possui identidade de replay ou linha causal. O vínculo entre `accepted` e o snapshot inexiste.
 - **OBSERVATION:** o oracle não consegue distinguir retry da mesma restauração de um fork independente, nem provar fencing de tokens entre linhas irmãs.
 - **Lacuna:** R2-T11/T12 precisa modelar o envelope composto e as transições de identidade sem importar a implementação de produção.
-- **Estado:** BLOQUEADOR DE R2-T11/T12; a regra normativa proposta em R1 ainda requer revisão e aprovação. Não escolher UUID, contador global, codec ou algoritmo de geração nesta auditoria.
+- **Estado:** GAP DE VALIDAÇÃO R2-T11/T12. O contrato normativo de identidade do replay, `restore_operation_id` e `causal_line_id` está descrito em R1 §§16.10.11 e 16.11.9; o oracle R2 ainda precisa representar e testar esse envelope abstrato. Não escolher UUID, contador global, codec ou algoritmo de geração nesta auditoria.
 
 ### R1-AUD-014 — WORK_STATE contém status executivos contraditórios com o reset vigente
 
@@ -96,7 +95,7 @@
 - **FACT — testes R2:** `test_replay.py` cobre retry idêntico/divergente em chamadas individuais a `accept_input()` e cobre rejeições de lote por empate ambíguo antes do loop. Não contém teste que admita um primeiro item e force uma falha posterior dentro de `accept_batch()`, verificando o estado retornado, a sequência e a possibilidade de continuação.
 - **OBSERVATION:** a cobertura atual confirma os casos de rejeição prévia e retry individual, mas não discrimina o comportamento observável do lote quando a falha acontece depois de uma admissão válida.
 - **Lacuna de verificação:** após decisão normativa, R2-T12/T15 precisa de casos que provoquem falha após prefixo potencialmente admitido: identidade divergente intra-lote, entrada posterior LateInput e participante/conversão indisponível. Os asserts devem verificar estado exato, sequência, ledger e metadados de continuação quando aplicáveis. O teste deve também fixar o tratamento de descritor idêntico repetido no mesmo lote, distinguindo-o de retry em chamada posterior.
-- **Estado:** BLOQUEADOR DE R1-EXIT-02/R2-T12 enquanto a política do lote estiver indefinida. Nenhuma semântica foi escolhida e nenhuma implementação foi alterada.
+- **Estado:** GAP DE VALIDAÇÃO R2-T12/T15. A política normativa foi definida como lote atômico em R1 v0.3.20 §16.11.10; o oracle ainda precisa demonstrar os casos discriminantes. Não é mais uma decisão pendente de R1-EXIT-02.
 
 ### R1-AUD-016 — snapshot R2 perde a decomposição causal de WAIT/TW
 
@@ -127,18 +126,18 @@ As issues #1435, #1439, #1451, #1456, #1460 e #1463 identificam lacunas reais no
 - falta snapshot completo de WAIT/TW;
 - falta cobertura de payloads CPU/microsequência, VDP e PSG;
 - falta consistência entre INT aceita, acknowledge ativo e vetor amostrado;
-- falta decisão explícita para atomicidade de `accept_batch()`.
+- a decisão normativa de `accept_batch()` foi fechada como lote atômico; falta revalidar o oracle R2 contra essa regra.
 
 Essas lacunas não promovem R2. O pacote R2 existente permanece evidência histórica contra v0.3.18; deve ser revalidado contra R1 v0.3.19 somente após aprovação atual de R1. Não portar o código/testes de PRs históricas sem revisão do SHA e dos contratos.
 
 ## 4. Próximas ações
 
-1. Obter decisão explícita do responsável sobre `accept_batch()` (recomendação: lote atômico); a palavra “prossiga” não seleciona uma das duas semânticas normativas.
-2. Definir formalmente unidade/base/invariante de `input_cursor` e compor cursor com accepted/applied log.
-3. Definir e testar identidade do replay, retry/fork de restore e fencing de tokens entre linhas.
-4. Revisar adversarialmente a exceção de deadline publication e a separação `deadline_publish`/`deadline_cancel`, além dos payloads WAIT/TW/IRQ.
-5. Atualizar rastreabilidade C06/C08/C09/C10/C11/C13 e R2-T06/T08/T09/T10/T11/T12/T15.
-6. Após fechamento dos achados, publicar versão candidata R1 para revisão independente no SHA exato. R1 só fecha com aprovação explícita.
+1. Executar revisão adversarial independente da candidata R1 v0.3.20 no SHA exato, cobrindo R1-EXIT-01/02/03, §§3–18 e matrizes C01–C16/R2.
+2. Confirmar que a decisão atômica de `accept_batch()` (§16.11.10) e a semântica de `input_cursor` (§16.10.13) não deixam ambiguidades ou contradições com replay, restore e atomicidade de falha.
+3. Revalidar no R2, somente após aprovação vigente de R1, a identidade do replay, retry/fork de restore e fencing de tokens entre linhas.
+4. Revalidar adversarialmente a exceção de deadline publication e a separação `deadline_publish`/`deadline_cancel`, além dos payloads WAIT/TW/IRQ e gerações/metadados de deadlines em snapshot.
+5. Confirmar rastreabilidade C06/C08/C09/C10/C11/C13 e R2-T06/T08/T09/T10/T11/T12/T15.
+6. Aprovar R1 somente após revisão independente sem blockers e aprovação explícita do responsável; manter R2–R5 bloqueados até suas próprias passagens.
 
 ## 5. Limites
 
