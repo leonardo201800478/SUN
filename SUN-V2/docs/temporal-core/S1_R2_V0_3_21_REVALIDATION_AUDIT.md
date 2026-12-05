@@ -54,7 +54,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-004 — restore não modela identidade de operação e bifurcação causal
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.11.9.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `restore()` agora exige `restore_operation_id` e `parent_causal_line_id`, registra fingerprint imutável do snapshot, torna retry idempotente para a mesma identidade/snapshot/pai e cria `causal_line_id` filho distinto para cada ID de operação novo. Tokens são validados contra a linha que os emitiu; tokens do pai/irmã são rejeitados. Testes cobrem retry, ID divergente, forks irmãos, imutabilidade do snapshot e fencing.
 **Evidência:** o snapshot/replay histórico não compõe `restore_operation_id` e `causal_line_id`; não demonstra retry idempotente versus fork nem fencing de tokens entre linhas.
 
 **Correção/teste exigido:** mesmo ID + mesmo snapshot imutável + mesma linha pai = retry idempotente; mesmo ID com conteúdo/linha pai divergente = `InvalidInput` sem mutação; ID distinto = nova linha causal distinta. Tokens, deadlines, transações e entradas devem ser escopados à linha. O snapshot de origem permanece reutilizável e imutável.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id e ledger de efeitos consumidos (comprometidos ou ligados a transação pendente); permanece pendente restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
-4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos como unidade; ainda precisa incluir restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados.
+3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos e restore lineage/fork/token fencing; permanece pendente WAIT/TW, IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
+4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal; ainda precisa incluir WAIT/TW, IRQ/NMI, deadlines e payloads versionados.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
