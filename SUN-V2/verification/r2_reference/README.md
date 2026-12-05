@@ -35,12 +35,12 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The historical R2 reference baseline was extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **302 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The historical R2 reference baseline was extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **310 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
 | `test_temporal_core.py` | 38 | T01–T04: monotonicity, complete participant sets, exact conversion, safe horizons, obligations, chunk invariance and structural validation |
-| `test_deadlines.py` | 78 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, explicit phase evidence, microsteps, permutation and delayed dispatch |
+| `test_deadlines.py` | 80 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, explicit phase evidence, microsteps, permutation and delayed dispatch |
 | `test_microsteps.py` | 5 | T14: finite same-instant obligation cycles, no-progress idempotence, child emission, exhaustion atomicity and UNKNOWN ordering |
 | `test_causal.py` | 13 | T05 and T07: declared participants, observation/commit cutoffs, dependency closure/cycles, no speculative progress, same-instant dependency ordering and commutativity |
 | `test_partial_order.py` | 6 | T07: phase evidence mismatch; exhaustive 120-permutation families for five commutative events, five non-commutative UNKNOWN events, five-event dependency chain and partial order with commutative siblings |
@@ -48,7 +48,7 @@ The historical R2 reference baseline was extended with **15 R2-T11 snapshot-inte
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
 | `test_snapshot.py` | 33 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
-| `test_replay.py` | 30 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
+| `test_replay.py` | 36 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
 | `test_z80_bridge_boundary_model.py` | 16 | Z80-INT-002B auxiliary model: safe horizon and pre-edge/endpoint obligations, tie sets, explicit resolution, same-edge release, stale grants, LateInput and fractional-edge rejection |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
@@ -56,7 +56,7 @@ The historical R2 reference baseline was extended with **15 R2-T11 snapshot-inte
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 7 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
