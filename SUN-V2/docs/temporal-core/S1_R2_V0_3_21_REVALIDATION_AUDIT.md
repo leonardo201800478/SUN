@@ -40,7 +40,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-002 — `accept_batch()` não prova lote atômico
 
-**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata pré-valida duplicidade intra-lote, exige retry integral idêntico ou nenhuma identidade preexistente, simula a admissão antes de publicar e retorna o estado pré-lote em qualquer rejeição. Foram adicionados testes para falha posterior, duplicidade, retry parcial e retry integral.
+**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata pré-valida duplicidade intra-lote, exige retry integral idêntico ou nenhuma identidade preexistente, simula a admissão antes de publicar e retorna o estado pré-lote em qualquer rejeição. Foram adicionados testes para falha posterior, duplicidade, retry parcial, retry integral e correspondência exata da fronteira de lote. O estado R2 registra os grupos aceitos para impedir que um retry de subconjunto seja confundido com retry integral.
 **Evidência:** o modelo histórico processa itens por chamadas sequenciais de `accept_input()`; a auditoria R1-AUD-015 registra possibilidade de prefixo durável quando um item posterior falha. R1 v0.3.21 exige pré-validação integral e publicação única.
 
 **Correção/teste exigido:** pré-validar o lote inteiro sem publicar; testar falha no primeiro, intermediário e último item, duplicidade intra-lote, descritor divergente, sobreposição parcial de retry e retry integral idêntico. Qualquer rejeição deve retornar `InvalidInput` (ou a classe temporal normativa aplicável) com igualdade exata do estado pré/pós-lote. Retry integral idêntico deve ser idempotente.
@@ -118,7 +118,7 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 ## 6. Plano de fechamento R2
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
-2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico e cobrir falha posterior, duplicidade e retries; permanece pendente vincular cursor ao log/digest/ledger.
+2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
 3. Definir o payload composto mínimo e independente para replay identity, restore lineage, WAIT/TW, IRQ/NMI, deadlines e componentes obrigatórios.
 4. Corrigir T11 para validar/capturar/restaurar o estado composto como unidade atômica.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
