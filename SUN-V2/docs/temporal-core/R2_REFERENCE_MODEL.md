@@ -864,3 +864,12 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 ### 9.3. Disposição do gate
 
 **R2: BLOCKED / NÃO APROVADO.** CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` validou 342/342 testes e 46/46 mutantes KILLED, incluindo `pending_microsteps`; P_d/H_d PASS e R2-B first_divergence=None com 23/23 mutantes KILLED. R2 aguarda revisão adversarial final, closeout e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+
+
+### 9.4. Revisão adversarial complementar — replay identity e causal ordering (2026-12-05)
+
+- **R2-S1-010 / T07-T11-T12:** `_validate_replay_log()` agora valida grupos de entradas no mesmo instante. Eventos não comutativos exigem `logical_order` presente, único e crescente; grupos integralmente comutativos precisam estar na ordem canônica `(logical_order, identity)`. Isso impede que um digest válido mas causalmente ambíguo seja aceito como snapshot/replay determinístico. Teste: `test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order`.
+- **R2-S1-011 / T11-T12-T15:** `MachineState` mantém `rom_sha256`, `initial_state_sha256` e `contract_version`; o log precisa corresponder exatamente à identidade da máquina. Restore rejeita snapshot cujo replay identity diverge da máquina ativa, preservando estado e registry. Testes: `test_replay_log_identity_must_match_machine_rom_initial_state_and_contract` e `test_restore_rejects_active_machine_with_different_replay_identity`.
+- Três testes T11 e três mutantes foram adicionados. Inventário candidato: **345 testes / 49 mutantes declarados**, sem equivalência automática a PASS.
+- CI #47523151843 validou o HEAD anterior `2ca0ab92742b7669522f17f7b3be64c74153af07` (342/342 e 46/46). O novo HEAD de código `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67` e a atualização documental posterior `9b4bc740f08e4e951bab64371ea09b33c71d2ee4` exigem validação no SHA final.
+- R2 permanece **BLOCKED / NÃO APROVADO** até CI final, revisão adversarial e closeout formal. Nenhum gate R3–R5 é promovido.
