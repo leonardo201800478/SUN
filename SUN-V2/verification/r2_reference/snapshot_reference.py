@@ -658,7 +658,6 @@ def _validate_state(state: object) -> str | None:
         return "invalid acknowledge effect state"
     if type(irq.device_effects) is not tuple:
         return "invalid per-device acknowledge effect ledger"
-    device_ids = set()
     effect_ids = set()
     for effect in irq.device_effects:
         if (
@@ -671,7 +670,6 @@ def _validate_state(state: object) -> str | None:
             or (effect.commit_at_common is not None and not _exact(effect.commit_at_common))
         ):
             return "invalid per-device acknowledge effect"
-        device_ids.add(effect.device_identity)
         effect_ids.add(effect.effect_identity)
         if effect.presence is AckPresence.NONE and (
             effect.commit is not AckCommit.NOT_APPLICABLE or effect.commit_at_common is not None
@@ -681,10 +679,8 @@ def _validate_state(state: object) -> str | None:
             return "present device effect lacks commit state"
         if effect.commit is AckCommit.COMMITTED and effect.presence is not AckPresence.PRESENT:
             return "committed device effect lacks known presence"
-        if effect.commit is AckCommit.PENDING and (
-            not irq.acknowledge_active or effect.commit_at_common is None
-        ):
-            return "pending device effect lacks active acknowledge/commit boundary"
+        if effect.commit is AckCommit.PENDING and not irq.acknowledge_active:
+            return "pending device effect lacks active acknowledge"
         if (
             effect.commit is AckCommit.PENDING
             and effect.commit_at_common is not None
