@@ -69,7 +69,7 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 ### 4.1. Inventário e evidência pendente
 
 - Inventário declarado no checkout candidato: **339 testes / 17 módulos**.
-- Mutation inventory declarada: **33 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
+- Mutation inventory declarada: **30 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
 - CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` validou T06/T12 antes das alterações de composição T11; não valida o HEAD candidato atual.
 - CI integral, runner determinístico duas vezes, `python -m unittest -v`, mutation suite, execução Linux/Windows, hashes e revisão adversarial no SHA final: **PENDING**.
 - Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
