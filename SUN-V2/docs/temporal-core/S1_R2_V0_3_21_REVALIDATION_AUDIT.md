@@ -82,7 +82,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-008 — payloads tipados/versionados de componentes obrigatórios ausentes
 
-**Classificação:** BLOCKED — requisito de composição R1 §16.10.9 não demonstrado.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` declara a lista explícita de componentes obrigatórios por perfil e inclui payloads opacos em bytes, cada um com identidade, tipo, profile/revision, versão de schema e SHA-256. O snapshot exige todos os componentes requeridos, valida digest, versão e compatibilidade de profile revision; payload ausente resulta em `UnsupportedSnapshot`, payload malformado/incompatível impede captura e restore incompatível não substitui o estado ativo. O modelo não inventa campos físicos.
 **Evidência:** o estado de máquina de referência não demonstra payloads abstratos tipados/versionados e validação atômica de CPU/microsequência, barramento, VDP, PSG e demais componentes obrigatórios do perfil.
 
 **Correção/teste exigido:** usar payloads abstratos/versionados independentes de runtime, com identidade do componente, perfil/revisão e validação no mesmo corte. Não copiar estruturas V1/V2 nem inventar campos físicos. Componente ausente/incompatível deve impedir a publicação do snapshot.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado, IRQ/NMI completo e descritores/gerações/cancelamentos de deadline; permanecem pendentes payloads versionados dos componentes obrigatórios.
-4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI + deadlines/cancelamentos; ainda precisa incluir payloads versionados dos componentes obrigatórios.
+3. **Concluído na candidata:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado, IRQ/NMI completo, descritores/gerações/cancelamentos de deadline e payloads opacos/versionados dos componentes obrigatórios.
+4. **Concluído na candidata, aguardando CI:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI + deadlines/cancelamentos + payloads opacos/versionados dos componentes obrigatórios.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
