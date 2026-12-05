@@ -5,7 +5,7 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. PR #1283 / CI #10798 and the 342-test inventory are historical evidence; the oracle is being revalidated against R1 v0.3.21. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. The current PR #1575 candidate contains 345 declared tests and 49 declared mutation targets after R2-S1-010/011; these are inventory counts, not execution results. CI #47523151843 passed the prior HEAD `2ca0ab92742b7669522f17f7b3be64c74153af07` (342/342 tests and 46/46 mutants); the newer candidate HEAD `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67` has no CI execution yet. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
@@ -35,7 +35,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The historical 302-test R2 reference baseline is extended in this candidate with **28 additional T11 snapshot-composition tests**, **6 T12 replay-log/batch tests**, **2 T06 deadline-frontier tests** and **1 T15 cross-subsystem atomicity test**, bringing this checkout to **342 deterministic tests** across 17 modules. The 16 Z80-INT-002B boundary-handshake auxiliary tests are already included in the historical 302-test baseline. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The historical 302-test R2 reference baseline is extended in this candidate with **31 additional T11 snapshot-composition tests**, **6 T12 replay-log/batch tests**, **2 T06 deadline-frontier tests** and **1 T15 cross-subsystem atomicity test**, bringing this checkout to **345 deterministic tests** across 17 modules. Three new T11 regressions cover same-instant replay-log ordering, binding ROM/initial-state/contract identity, and rejecting restore into a machine with a different replay identity. The 49 mutation targets are inventoried separately; neither inventory count is a PASS claim. The 16 Z80-INT-002B boundary-handshake auxiliary tests are already included in the historical 302-test baseline. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
