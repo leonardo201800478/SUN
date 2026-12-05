@@ -1,6 +1,6 @@
 # R1 — auditoria de lacunas de snapshot, replay e admissão
 
-**Data:** 2026-12-04
+**Data:** 2026-12-05
 **Estado:** AUDITORIA DE LACUNAS ATUALIZADA — candidata R1 v0.3.20 em revisão / NÃO APROVADA
 **Baseline histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`
 **Governança:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
@@ -48,7 +48,7 @@
 - **Limite:** payloads R2 devem ser abstratos/versionados, sem importar código V1/V2 ou inventar estado físico.
 - **Estado:** REQUISITO R1 PROPOSTO; R2-T11 permanece NÃO APROVADO até cobrir a composição e os estados negativos/positivos.
 
-## 2. Decisão ainda pendente do responsável
+## 2. Decisões normativas fechadas na candidata v0.3.20 e gaps de validação R2
 
 ### R1-AUD-011 — atomicidade de `accept_batch()`
 
@@ -59,7 +59,7 @@
 - **Estado:** DECISÃO NORMATIVA FECHADA; PR #1567 aberta para CI/revisão. A validação executável do oracle continua pendente em R2; não alterar o oracle antes da aprovação vigente de R1.
 
 
-### R1-AUD-012 — semântica de `input_cursor` não definida e não ligada ao replay no R2
+### R1-AUD-012 — semântica de `input_cursor` definida; composição ainda não validada no R2
 
 - **Origem:** issue #1439; inspeção direta de `verification/r2_reference/snapshot_reference.py`, `replay_reference.py` e testes correspondentes.
 - **FACT — R1 v0.3.19 §16.10.11:** exige que `input_cursor`, identidade do replay, digest e estado apontem para a mesma sequência e corte causal, mas não define se o cursor é quantidade de entradas aplicadas, índice zero-based da próxima entrada, sequência one-based da próxima entrada ou posição de leitura do log.
