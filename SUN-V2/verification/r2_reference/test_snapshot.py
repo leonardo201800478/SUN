@@ -1235,6 +1235,8 @@ class R2T11SnapshotTests(unittest.TestCase):
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
+        self.assertEqual(len(first.restored_state.pending_microsteps), 1)
+        self.assertEqual(len(second.restored_state.pending_microsteps), 1)
         self.assertEqual(
             first.restored_state.pending_microsteps[0].causal_line_id,
             first.restored_state.causal_line_id,
