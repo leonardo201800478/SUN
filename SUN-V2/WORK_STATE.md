@@ -1306,5 +1306,5 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - O conjunto obrigatório é explícito por perfil; o fixture SMS de referência declara CPU/microsequência, transações de barramento, VDP, PSG e IRQ/NMI. O modelo não cria campos físicos nem importa estruturas de produção.
 - Captura rejeita componente obrigatório ausente como `UnsupportedSnapshot`; validação rejeita payload malformado, versão desconhecida, digest divergente ou revisão incompatível. Restore compara a revisão do artifact com o estado ativo e falha sem substituir o estado.
 - Testes T11 adicionados para round-trip dos payloads, componente ausente, digest/versão/revisão inválidos e incompatibilidade de revisão no restore. Mutation runner ganhou três mutantes de presença, digest e revisão.
-- Inventário declarado: 338 testes; `test_snapshot.py` 61. Mutation inventory: 30 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- Inventário declarado: 338 testes; `test_snapshot.py` 61. Mutation inventory: 33 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
 - **R2-S1-008:** FIXED IN CANDIDATE; CI pendente. R2 permanece BLOCKED somente com R2-S1-009/T15 ainda aberto, além de revisão adversarial e validação completa no SHA final.
