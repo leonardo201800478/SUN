@@ -366,6 +366,34 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
 
 
 @dataclass(frozen=True)
+class ComponentStatePayload:
+    component_identity: str
+    component_kind: str
+    profile: str
+    profile_revision: str
+    payload_version: str
+    payload_bytes: bytes
+    payload_sha256: str
+
+
+def build_component_payload(
+    *,
+    component_identity: str,
+    component_kind: str,
+    profile: str,
+    profile_revision: str,
+    payload_version: str,
+    payload_bytes: bytes,
+) -> ComponentStatePayload:
+    """Build an opaque, versioned component payload with an exact content digest."""
+    digest = hashlib.sha256(payload_bytes).hexdigest()
+    return ComponentStatePayload(
+        component_identity, component_kind, profile, profile_revision,
+        payload_version, payload_bytes, digest,
+    )
+
+
+@dataclass(frozen=True)
 class MachineState:
     profile: str
     model_version: str
@@ -381,6 +409,11 @@ class MachineState:
     consumed_input_effects: tuple[ReplayInputEffect, ...] = ()
     replay_log: ReplayLog | None = None
     pending_cancellations: tuple[CancellationRecord, ...] = ()
+    profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
+    required_components: tuple[str, ...] = (
+        "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+    )
+    component_payloads: tuple[ComponentStatePayload, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -389,6 +422,7 @@ class SnapshotArtifact:
     model_version: str
     state: MachineState
     replay_log: ReplayLog | None = None
+    profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -516,6 +550,36 @@ def _validate_state(state: object) -> str | None:
             return "invalid domain coordinate"
     if type(state.pending_cancellations) is not tuple:
         return "invalid pending cancellation collection"
+    if (
+        type(state.profile_revision) is not str or not state.profile_revision.strip()
+        or type(state.required_components) is not tuple
+        or not state.required_components
+        or any(type(name) is not str or not name.strip() for name in state.required_components)
+        or len(set(state.required_components)) != len(state.required_components)
+        or type(state.component_payloads) is not tuple
+    ):
+        return "invalid profile revision or component payload collection"
+    component_ids = set()
+    for payload in state.component_payloads:
+        if (
+            not isinstance(payload, ComponentStatePayload)
+            or any(type(value) is not str or not value.strip() for value in (
+                payload.component_identity, payload.component_kind,
+                payload.profile, payload.profile_revision, payload.payload_version,
+            ))
+            or payload.component_identity in component_ids
+            or payload.profile != state.profile
+            or payload.profile_revision != state.profile_revision
+            or type(payload.payload_bytes) is not bytes
+            or not payload.payload_bytes
+            or type(payload.payload_sha256) is not str
+            or re.fullmatch(r"[0-9a-f]{64}", payload.payload_sha256) is None
+            or hashlib.sha256(payload.payload_bytes).hexdigest() != payload.payload_sha256
+        ):
+            return "invalid or incompatible versioned component payload"
+        component_ids.add(payload.component_identity)
+    if not set(state.required_components).issubset(component_ids):
+        return "required component payload is missing"
     deadline_keys = set()
     deadlines_by_identity = {}
     effect_identities = set()
@@ -837,7 +901,7 @@ def capture(state: MachineState) -> SnapshotEvaluation:
             state,
             detail="INT acknowledge effect presence/commit boundary is UNKNOWN",
         )
-    artifact = SnapshotArtifact(state.profile, state.model_version, state, state.replay_log)
+    artifact = SnapshotArtifact(state.profile, state.model_version, state, state.replay_log, state.profile_revision)
     return SnapshotEvaluation(SnapshotCode.OK, state, artifact=artifact)
 
 
