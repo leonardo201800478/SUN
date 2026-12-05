@@ -56,7 +56,7 @@
 - **Observação:** o modelo R2 histórico admite prefixo do lote e pode retornar estado parcial se item posterior falhar.
 - **Decisão do responsável (05/12/2026):** **LOTE ATÔMICO**. `accept_batch()` é uma única transação lógica; pré-valida o lote completo e publica tudo em uma transição. Qualquer falha rejeita o lote integral e preserva exatamente o `ReplayState` pré-lote. Prefixo durável foi descartado. Duplicidade intra-lote, sobreposição parcial de retry e descritor divergente são `InvalidInput` pré-mutação; retry idêntico integral é idempotente.
 - **Registro normativo:** R1 v0.3.20 candidata, §16.11.10; R2-T12/T15 e C13 atualizados na PR #1567.
-- **Estado:** DECISÃO NORMATIVA FECHADA; PR #1567 aberta para CI/revisão. A validação executável do oracle continua pendente em R2; não alterar o oracle antes da aprovação vigente de R1.
+- **Estado:** DECISÃO NORMATIVA FECHADA; CI #47505680649 SUCCESS no SHA `518c3e7be8b91d63785c9fd2cd3bea1772a9c4b9`; revisão independente ainda pendente. A validação executável do oracle continua pendente em R2; não alterar o oracle antes da aprovação vigente de R1.
 
 
 ### R1-AUD-012 — semântica de `input_cursor` definida; composição ainda não validada no R2
