@@ -1,18 +1,41 @@
 # SUN V2 — roadmap de execução
 
-> **RESET DE GOVERNANÇA — 04/12/2026 (estado vigente):** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS. Os status de aprovação e autorizações registrados nos addenda/closeouts abaixo são históricos e ficam preservados como trilha de auditoria; não são aprovação vigente. Nenhuma nova implementação de produção CHRONOS/V2 está autorizada até aprovação atual de R5. Código já existente permanece preservado; este reset não ordena rollback automático.
+> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.20 CANDIDATA publicada na `main` — **NÃO APROVADA**; R2, R3, R4 e R5 **NÃO APROVADOS**. Aprovações e autorizações anteriores nos addenda/closeouts permanecem como histórico, não como aprovação vigente. Nenhum novo código de produção CHRONOS/V2 antes da aprovação atual de R5. Código existente permanece preservado; não há rollback automático.
 
 **Sistema inicial:** Sega Master System (SMS)
 
-**Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada para deliberação R5 (PR #1569).
-**Status vigente:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO (candidata v0.3.20 publicada na `main` pela PR #1567); R2 NÃO APROVADO; R3 NÃO APROVADO; R4 NÃO APROVADO; R5 NÃO APROVADO. As decisões normativas de `accept_batch()` e `input_cursor` estão publicadas; revisão independente e aprovação explícita de EXIT-01/02/03 continuam pendentes. AUD-015–019 permanecem como validações/composições R2. A baseline CHRONOS é proposta técnica, não aprovação arquitetural nem autorização de produção. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
-**Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após aprovação vigente de R5, com validação incremental por subsistema
+**Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
+**Status vigente:** R0 APROVADO; R1 v0.3.20 CANDIDATA na `main` — NÃO APROVADA até revisão independente e aprovação explícita de EXIT-01/02/03; R2, R3, R4 e R5 NÃO APROVADOS. As decisões de `accept_batch()` atômico e `input_cursor` estão publicadas. AUD-015–019 permanecem como validações/composições a tratar em R2, não como novas decisões normativas de R1. A baseline CHRONOS publicada pela PR #1569 é proposta técnica; não aprova R5 nem autoriza produção. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
+**Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 
 **Branch de trabalho:** `architecture/sun-v2-foundation`
 
 **R0:** [parecer de fechamento](docs/temporal-core/R0_CLOSEOUT.md) · [Issue #1267](https://github.com/leonardo201800478/SUN/issues/1267)
+
+---
+
+## Sprint S1 — fechamento R1–R5 e início controlado da implementação
+
+**Objetivo:** em uma Sprint de referência de 10 dias úteis, concluir a sequência de gates R1 → R2 → R3 → R4 → R5 com revisão e decisões explícitas, reaproveitando os artefatos já existentes; se R5 for aprovado antes do encerramento, iniciar a primeira entrega de produção CHRONOS ainda nesta Sprint.
+
+**Regra inegociável:** a Sprint não funde nem dispensa gates. Cada gate só muda para APROVADO após seu próprio critério de saída, revisão e registro no SHA exato. Nenhum código de produção CHRONOS/V2 pode ser escrito antes da aprovação vigente de R5. Preparação documental, inventário de interfaces, plano de testes e revisão de código existente são permitidos antes de R5; alteração funcional de produção não é.
+
+| Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
+|---|---|---|---|
+| Dias 1–2 | **R1 — fechamento** | Revisão independente da candidata v0.3.20 na `main`; reconciliar a baseline CHRONOS publicada pela #1569 com os contratos; revisar EXIT-01/02/03 e resolver somente findings materiais. | Parecer vinculado ao SHA; EXIT-01/02/03 aprovados explicitamente ou lista objetiva de bloqueios. R1 só é aprovado após decisão do responsável. |
+| Dias 3–4 | **R2 — revalidação direcionada** | Reutilizar o modelo de referência e os testes históricos; verificar rastreabilidade contra R1 v0.3.20, `accept_batch()`, `input_cursor`, causalidade, deadlines, transações e restore. Executar apenas testes discriminantes para contratos alterados ou lacunas comprovadas. | Modelo independente aderente ao R1 vigente; resultados PASS/FAIL/BLOCKED/NOT RUN registrados por SHA. Aprovação explícita de R2. |
+| Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
+| Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
+| Dia 8 | **R5 — decisão arquitetural** | Consolidar ADRs: tempo, coordenação, agenda, causalidade, barramento, fronteiras de I/O, snapshot/replay, limites UNKNOWN e plano da primeira fatia SMS. | Decisão R5 assinada/registrada, interfaces congeladas e autorização explícita para produção. Sem R5 aprovado, não há código. |
+| Dias 9–10, condicionais | **Início de produção** | Se R5 estiver aprovado: abrir a primeira PR funcional para o CHRONOS runtime mínimo (agenda seletiva, lifecycle/dispatch e integração com avanço limitado), seguida da conexão incremental Z80 + bridge + barramento. Criar a `sms-machine` somente quando as interfaces e as fronteiras dos dispositivos estiverem aprovadas. | PR pequena, testes discriminantes e CI aplicável PASS; nenhuma fase física ou commit edge UNKNOWN inventado. Se R5 não estiver aprovado, encerrar a Sprint como BLOCKED com blockers explícitos, sem produção antecipada. |
+
+**Preparação paralela permitida antes de R5:** mapear APIs públicas existentes, dependências entre crates, matriz de ports conhecidos/UNKNOWN, cenários headless e critérios de aceitação; escrever plano de PRs e interfaces candidatas sem alterar comportamento de produção. A preparação não pode ser usada para introduzir código executável antecipadamente.
+
+**Política de esforço:** não repetir 302/302, 384/384, campanhas de mutação ou benchmarks históricos sem alteração relevante de contrato, contraexemplo ou regressão. Reexecutar somente o subconjunto que cobre a mudança e as propriedades afetadas; SKIPPED nunca equivale a PASS.
+
+**Definição de pronto da Sprint:** (1) R1–R5 aprovados individualmente em sequência, cada um ligado a SHA e evidência; (2) baseline CHRONOS e roadmap coerentes; (3) primeira PR de produção aberta após R5, se o gate for concluído dentro da Sprint. Se os gates não fecharem, o resultado é BLOCKED — não se reclassifica gate para cumprir prazo.
 
 ---
 
@@ -83,9 +106,9 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Status vigente: EM ELABORAÇÃO — NÃO APROVADO.**
+**Status vigente: CANDIDATA v0.3.20 PUBLICADA NA MAIN — NÃO APROVADA.**
 
-O conteúdo v0.3.18/PR #1281 é uma baseline histórica preservada, não o contrato vigente aprovado. A issue #1270 e a aprovação registrada à época permanecem no histórico. Revisar e atualizar o contrato, sua matriz de rastreabilidade, critérios de saída e evidências antes de solicitar nova aprovação R1.
+A candidata v0.3.20 e as decisões de `accept_batch()` atômico e `input_cursor` foram publicadas pela PR #1567. A baseline de implementação CHRONOS foi publicada pela PR #1569 e deve ser reconciliada com o contrato, sem substituir sua autoridade normativa. A etapa atual é revisão independente do SHA vigente, confirmação de EXIT-01/02/03 e correção apenas de findings materiais. A aprovação histórica de v0.3.18/PR #1281 não substitui esta decisão.
 
 Entregas:
 - contratos verificáveis de monotonicidade, conversões, progresso local, H_d, watermark e avanço limitado;
@@ -96,11 +119,11 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1 vigente:** NÃO APROVADO. Os critérios e a revisão histórica do v0.3.18 devem ser reavaliados no contexto atual; a aprovação de 2026-11-24 permanece somente como fato histórico.
+**Gate R1 vigente:** NÃO APROVADO. Aprovar somente após revisão independente da candidata v0.3.20 e decisão explícita sobre EXIT-01/02/03, vinculadas ao SHA exato.
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: NÃO APROVADO.** O artefato R2/PR #1283 e CI #10798 são evidência histórica; devem ser reavaliados quanto à aderência ao R1 atual antes de nova decisão de gate. Consulte [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
+**Status vigente: NÃO APROVADO.** Reutilizar o modelo R2 e as evidências históricas existentes; revalidar sua aderência ao R1 v0.3.20 e à baseline CHRONOS publicada. Não reconstruir o oráculo nem repetir a suíte completa sem mudança material de contrato. Consulte [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -108,11 +131,11 @@ Entregas:
 - cenários adversariais com seeds, perfil, entradas, primeira divergência e estado mínimo reproduzível;
 - UNKNOWN físico preservado como indeterminação/restrição, nunca promovido a FACT.
 
-**Gate R2 vigente:** NÃO APROVADO. A execução histórica de 256/256 testes não substitui revalidação do modelo contra R1 atual nem aprovação explícita. R3 não pode avançar como gate aprovado antes disso.
+**Gate R2 vigente:** NÃO APROVADO. Os resultados históricos (incluindo 302/302 e demais execuções registradas nos respectivos SHAs) são evidência reutilizável, não aprovação automática. Executar somente os testes discriminantes exigidos pelas diferenças do R1 atual; R3 só começa após aprovação explícita de R2.
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
-**Status vigente: NÃO APROVADO.** O pacote R3 anterior e seu resultado READY FOR R4 / NO CANDIDATE SELECTED permanecem como evidência histórica, não como conclusão vigente da sequência reiniciada. Replanejar R3 somente após R1 e R2 atuais aprovados. W05/W06/W07/W08/W09 conservam as limitações e classificações registradas no closeout histórico.
+**Status vigente: NÃO APROVADO.** Reutilizar P-A/P-D/P-E, R2-B, P_d/H_d e os relatórios de desempenho existentes como evidência candidate-local. R3 deve decidir somente o que ainda é necessário para R5; não repetir comparação integral nem criar novo protótipo sem lacuna demonstrada. W05/W06/W07/W08/W09 mantêm suas limitações e UNKNOWNs.
 
 Entregas:
 - comparar P-A, P-D e P-E sob semântica, cenários e cargas equivalentes;
@@ -123,14 +146,14 @@ Entregas:
 
 Protótipos R3 são descartáveis: não são a primeira fatia integrada, não viram código de produção e não autorizam integração permanente de CPU/VDP/PSG.
 
-**Gate R3 vigente:** NÃO APROVADO. O pacote histórico não selecionou candidato e não satisfaz automaticamente a sequência atual; revalidar escopo e evidências após R2.
+**Gate R3 vigente:** NÃO APROVADO. Aprovar com base em comparação focada, decisão explícita de engenharia e limites documentados, após R2 vigente. Não declarar vencedor universal de agenda nem inferir performance do runtime a partir de microbenchmarks isolados.
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — NÃO APROVADO (estado vigente):** o closeout anterior, waivers e limitações aceitas permanecem históricos. A revisão atual deverá avaliar novamente o conjunto R1–R3 reconciliado.
-- **R5 — NÃO APROVADO (estado vigente):** ADR-0004/0005, PR #1364 e o dossiê R5 permanecem registros históricos a revalidar; não constituem autorização atual para produção.
+- **R4 — NÃO APROVADO (estado vigente):** fazer uma revisão adversarial concentrada do conjunto R1–R3 atual; preservar findings antigos como histórico e reabrir somente os que ainda afetem a arquitetura escolhida.
+- **R5 — NÃO APROVADO (estado vigente):** reconciliar a baseline `CHRONOS_IMPLEMENTATION_BASELINE.md` e ADRs aplicáveis, registrar decisão final e interfaces de integração. A PR #1569 publicou uma proposta, não uma aprovação.
 
-**Gate R5 vigente:** NÃO APROVADO. A implementação da primeira fatia vertical SMS permanece bloqueada até decisão explícita atual baseada nos gates vigentes.
+**Gate R5 vigente:** NÃO APROVADO. Somente sua aprovação explícita libera código de produção. A Sprint S1 concentra o fechamento sequencial R1–R5 e reserva o início de codificação para depois desse marco.
 
 ### Fase 5 — primeira fatia vertical mínima de produção (após R5 vigente)
 
@@ -221,19 +244,19 @@ Somente após SMS estável:
 
 A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
 
-Antes de R5, o trabalho fica limitado aos gates R1 (contratos), R2 (modelo independente), R3 (protótipos descartáveis), R4 (revisão) e R5 (aprovação arquitetural). Não criar crates, componentes integrados ou fatia de produção durante esses gates.
+Antes de R5, o trabalho fica limitado aos gates R1 → R2 → R3 → R4 → R5 e à preparação documental descrita na Sprint S1. Não criar crates, componentes integrados ou fatia de produção durante esses gates.
 
-Após R5, a ordem da primeira fatia vertical será:
+Após R5, seguir a ordem operacional da baseline CHRONOS aprovada e dos ADRs:
 
-1. implementar o CHRONOS mínimo conforme arquitetura/ADRs aprovados;
-2. construir barramento/memória mínimos com transações retomáveis;
-3. conectar CPU Z80 mínima ao barramento;
-4. conectar VDP SMS mínimo e somente os deadlines/boundaries exigidos;
-5. conectar PSG SN76489 ao mesmo tempo virtual;
-6. integrar a máquina SMS vertical e executar testes cruzados;
-7. expandir compatibilidade e refinar temporalmente em ciclos curtos, conforme fases F3/F4.
+1. implementar a agenda seletiva, dispatcher/lifecycle e coordenação CHRONOS mínimos, sem eventos por T-state;
+2. completar a integração Z80 + bridge + bus com avanço limitado e transações retomáveis;
+3. integrar mapa de memória, cartucho e roteador de I/O SMS, preservando explicitamente os endereços/fronteiras ainda UNKNOWN;
+4. conectar VDP SMS e PSG SN76489 ao mesmo tempo virtual, com amostragem/commit apenas em fronteiras aprovadas;
+5. compor `sms-machine` e expor somente a API coarse-grained (`load_rom`, `reset`, `start`, `pause`, `stop`, `step_frame`);
+6. implementar snapshot/replay composto quando os estados reais da máquina e das transações estiverem integrados;
+7. validar ROMs diagnósticas/jogos e medir headless, frame pacing e áudio separadamente.
 
-As etapas 2–5 podem ter desenvolvimento em paralelo somente quando interfaces e contratos estiverem congelados pela arquitetura R5, mas cada incremento deve integrar e validar a fatia completa. Não haverá implementações isoladas permanentes nem antecipação de produção antes de R5.
+As tarefas podem ser paralelizadas apenas depois de R5 congelar interfaces e contratos. Cada PR deve ser pequena, integrada e validada. Não inferir comportamento para portas ou commit edges UNKNOWN; deixar a capacidade correspondente explicitamente bloqueada até evidência suficiente.
 
 ## 6. Política de uso da V1
 
@@ -304,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente:** concluir a revisão de R1, aprovar explicitamente R1 e só então reabrir a sequência R2–R5. Os addenda pós-R5 abaixo são registros históricos, não autorização atual.
+**Próxima ação vigente:** executar a Sprint S1: revisão independente de R1 v0.3.20, revalidação direcionada R2, decisão R3 com evidências existentes, revisão R4 e decisão R5. Se R5 for aprovado, iniciar imediatamente a primeira PR de produção CHRONOS; se não, registrar BLOCKED sem antecipar código. Os addenda pós-R5 abaixo são registros históricos, não autorização atual.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
@@ -516,3 +539,10 @@ The literal active-low interpretation of `#(psg write) = #IOREQ + !A7 + A6 + A0 
 
 
 O closeout de SMS-PSG-006 foi publicado por [PR #1520](https://github.com/leonardo201800478/SUN/pull/1520), merge SHA `e13b3b040171aacc115b7fb811a4a0068835e6bf`, CI #47203701127 SUCCESS. A correção da interpretação literal da equação foi publicada por [PR #1521](https://github.com/leonardo201800478/SUN/pull/1521), merge SHA `d4ea09fa6a7b790f55eb82196997d474239a0975`, CI #47204318797 SUCCESS. O resultado permanece UNKNOWN para o latch edge interno; nenhuma integração de I/O foi feita.
+
+
+## Atualização de autoridade — PR #1569 integrada e Sprint S1 (05/12/2026)
+
+A PR [#1569](https://github.com/leonardo201800478/SUN/pull/1569) foi squash-merged na `main` com autorização explícita do responsável. Merge SHA: `038604d2925cc832d04cff47fe0af1077e2a1114`; HEAD validado da PR: `92b78506d4cd2656d4839f07c3a7e68c446edd01`; workflow SUN V2 CI #47514196899: SUCCESS, incluindo o status obrigatório `Rust quality and unit regression`. A integração publica `CHRONOS_IMPLEMENTATION_BASELINE.md` como proposta técnica para R5; não altera o status dos gates.
+
+A Sprint S1 foi definida como uma Sprint de referência de 10 dias úteis para fechar R1–R5 sequencialmente, reaproveitando evidências e executando somente validações discriminantes. A primeira entrega de produção fica condicionada à aprovação explícita de R5. A baseline CHRONOS não aprova por si só `MachineTime(u128)`, BinaryHeap, dispatcher, snapshot composto ou qualquer comportamento físico; essas escolhas devem constar da decisão R5. Não iniciar código de produção antes dessa decisão.
