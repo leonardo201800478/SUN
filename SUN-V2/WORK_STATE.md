@@ -1375,3 +1375,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - P_d/H_d isolated candidate tests = PASS. R2-B dispatch/restore candidate suite = PASS; first_divergence=None; mutation checks R2-B **23/23 KILLED**.
 - Outros checks do run: Windows Rust workspace PASS, quality/unit regression PASS, PowerShell PASS, V1 isolation PASS, documentation hygiene PASS. R3 prototype tests e workflow validation = SKIPPED, não PASS.
 - A CI ocorreu antes da adição de pending_microsteps. O HEAD atual contém 342 testes/46 mutantes e precisa de nova execução. Linux não executa suítes de teste executáveis pela política do workflow ci.yml; Linux é limitado a classificação de paths, higiene documental, lint de workflow e agregação de status.
+
+
+### CI FAIL — pending microstep mutation anchors/target multiplicity (2026-12-05)
+
+- CI #47522344517, SHA c9ff8d0b66ccf0cdeb93b4f9d92042734f821dc6: **342/342 testes PASS**, 0 errors, 0 failures; mutation suite **44 KILLED, 0 SURVIVED, 2 BLOCKED**.
+- Um mutante ainda apontava ao antigo formato de restore de deadlines FAILED (restored = replace(artifact.state, causal_line_id=child_line)); atualizado para a linha causal no novo replace composto.
+- O mutante de perda de pending_microsteps atingia corretamente dois testes (fork/round-trip e retry idempotente), mas o executor aceitava apenas um alvo e classificava o segundo como unrelated; o alvo agora aceita tupla de testes e exige AssertionError em todos, sem falhas alheias. O teste de fork também agora usa dois restore_operation_id distintos e verifica comprimento antes de indexar.
+- Correções nos commits 7c3d043d87edb12fd992704e113eeb21a053201f e f948bf38a0acd78563df2b35236547db09a8fcb5. Nova CI integral pendente; R2 segue BLOCKED.
