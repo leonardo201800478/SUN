@@ -1347,3 +1347,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Os cinco alvos não KILLED eram desatualizados após a composição T11: um usava o antigo marcador de restore; dois mutavam o agregado de acknowledge enquanto a validação por dispositivo continuava protegendo a mesma propriedade; um usava a antiga condição acknowledge_active/vector em vez de acknowledge_active=>acknowledge_started; e um mutava a checagem TW fora do novo predicado composto.
 - Atualizado `run_mutation_tests.py` no commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7` para apontar cada mutante à invariável tipada atual: restore de deadline FAILED, commit por dispositivo/W, acknowledge_started, e budget TW. A alteração não enfraquece a validação; alinha o mutation testing à autoridade dos campos tipados.
 - Próximo gate de execução: repetir 339 testes + 43 mutantes no SHA que contém esses alvos corrigidos. Não declarar mutation PASS antes disso.
+
+
+### Mutation-suite FAIL 3 — autoridade do ledger por dispositivo (2026-12-05)
+
+- CI #47521561108, SHA `0624384f912c434b9f8cd3210b86a0cc16ebfaa0`: 339/339 testes PASS; mutation suite **41 KILLED, 2 SURVIVED, 0 BLOCKED**.
+- Os dois sobreviventes mutavam as checagens agregadas de acknowledge (commit pendente exige acknowledge ativo; commit pendente não pode cruzar W), mas o ledger tipado por dispositivo já aplicava ambas as regras, tornando os mutantes redundantes.
+- Correção em `566231468242bef93cdae7d97abdbd08d713c9e7`: os registros por dispositivo passam a ser autoridade para presença/commit/limite causal; os campos agregados são apenas resumo e não duplicam validação temporal. Isso torna os mutantes discriminantes sobre o ledger efetivamente normativo.
+- Nova CI deve confirmar 43/43 mutantes KILLED no mesmo SHA; R2 permanece BLOCKED até então.
