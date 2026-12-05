@@ -1215,3 +1215,17 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - PR #1567 aberta: https://github.com/leonardo201800478/SUN/pull/1567. Branch `docs/r1-accept-batch-atomic-closeout`, baseada em `main` `d6cee0ceeb64b52a2cbb47c0eabbd4598f970379`; consultar a PR para o HEAD vigente, pois a revisão documental continua recebendo commits.
 - A PR é documental; nenhum código Rust/Python, oracle R2 ou produção foi alterado. CI documental e revisão independente ainda pendentes. R1 permanece EM ELABORAÇÃO — NÃO APROVADO; R2–R5 não aprovados; produção CHRONOS/V2 continua bloqueada até R5 vigente.
 - Próxima ação: concluir CI e revisão independente do SHA exato da PR #1567; confirmar R1-EXIT-01/02/03. Após merge e aprovação formal de R1, reconstruir/revalidar o oracle R2 contra v0.3.20; não transplantar implementação/testes históricos automaticamente.
+
+
+---
+
+## Sprint S1 — auditoria R2 contra R1 v0.3.21 (2026-12-05)
+
+- **Baseline main inspecionada:** `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`; R1 v0.3.21 blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`.
+- **Relatório:** `docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md`.
+- **Resultado:** R2 **BLOCKED / NÃO APROVADO**. A inspeção estática encontrou incompatibilidades no R2 histórico: publicação de deadline não valida progresso de não proprietários; `accept_batch()` não prova atomicidade; `input_cursor` não está composto com log/digest/ledger; restore não modela `restore_operation_id`/`causal_line_id`; snapshot não preserva WAIT/TW completo, IRQ/NMI completo (incluindo IFF2/EI delay/transições), nem metadados causais completos de deadline; payloads tipados/versionados dos componentes obrigatórios não estão demonstrados.
+- **Findings:** R2-S1-001..007 = FAIL por inspeção estática contra R1 v0.3.21; R2-S1-008..009 = BLOCKED por composição/atomicidade não demonstradas.
+- **Testes:** 302 é a contagem inventariada no README, não resultado atual. Runner, unittest, mutation suite e execução Linux/Windows no candidato revalidado = NOT RUN. CI #10798 permanece evidência histórica contra R1 v0.3.18.
+- **R2-B:** preservado como candidato não normativo; não transplantar automaticamente.
+- **Produção:** NO CODE CHANGE; nenhuma alteração funcional Rust/Python foi feita nesta auditoria. Nenhum gate R3–R5 promovido.
+- **Próximo:** corrigir T06/T11/T12/T15 e executar regressão discriminante no SHA exato; somente após revisão adversarial e CI aplicável PASS preparar closeout/aprovação R2.
