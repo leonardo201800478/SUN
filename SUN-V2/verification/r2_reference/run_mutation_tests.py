@@ -128,8 +128,8 @@ def main() -> int:
         {
             "name": "B_snapshot_restore_discards_failed_deadline_state",
             "source_relative": "snapshot_reference.py",
-            "old": "restored_state=artifact.state",
-            "new": "restored_state=__import__('dataclasses').replace(artifact.state, deadlines=tuple(__import__('dataclasses').replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines))",
+            "old": "restored = replace(artifact.state, causal_line_id=child_line)",
+            "new": "restored = replace(artifact.state, deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines), causal_line_id=child_line)",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger"
@@ -158,8 +158,8 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pending_ack_commit_at_closed_watermark",
             "source_relative": "snapshot_reference.py",
-            "old": "and irq.commit_at_common <= state.watermark",
-            "new": "and False and irq.commit_at_common <= state.watermark",
+            "old": "and effect.commit_at_common <= state.watermark",
+            "new": "and False and effect.commit_at_common <= state.watermark",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_cannot_cross_closed_watermark"
@@ -168,8 +168,8 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pending_ack_commit_without_active_acknowledge",
             "source_relative": "snapshot_reference.py",
-            "old": "if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
-            "new": "if False and irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "old": "if effect.commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "new": "if False and effect.commit is AckCommit.PENDING and not irq.acknowledge_active:",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_requires_active_acknowledge_atomically"
@@ -188,8 +188,8 @@ def main() -> int:
         {
             "name": "B_snapshot_accepts_acknowledge_without_accepted_int",
             "source_relative": "snapshot_reference.py",
-            "old": 'if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
-            "new": 'if False and (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "old": "if (irq.acknowledge_active and not irq.acknowledge_started):",
+            "new": "if False and (irq.acknowledge_active and not irq.acknowledge_started):",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
@@ -460,8 +460,8 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_consumed_tw_budget_to_exceed_required",
             "source_relative": "snapshot_reference.py",
-            "old": "if wait.automatic_tw_consumed > wait.automatic_tw_required:",
-            "new": "if False and wait.automatic_tw_consumed > wait.automatic_tw_required:",
+            "old": "or wait.automatic_tw_consumed > wait.automatic_tw_required",
+            "new": "or False and wait.automatic_tw_consumed > wait.automatic_tw_required",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
