@@ -10,7 +10,7 @@ from replay_reference import (
 )
 from snapshot_reference import (
     AckCommit, AckPresence, InterruptRecord, MachineState, SnapshotCode,
-    build_replay_log, capture, restore,
+    RestoreRegistry, build_replay_log, capture, restore,
 )
 from transaction_reference import (
     Marker, MarkerKind, TransactionBook, TransactionSpec, TxCode, cancel,
@@ -157,7 +157,10 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         artifact = capture(source).artifact
         active = snapshot_state(watermark=5)
         result = restore(
-            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21"
+            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21",
+            restore_operation_id="atomicity-restore",
+            parent_causal_line_id="line-root",
+            registry=RestoreRegistry(),
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
