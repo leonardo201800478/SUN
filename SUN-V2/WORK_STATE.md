@@ -1288,3 +1288,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Testes T11 adicionados para IFF/EI, transições futuras/aplicadas, limites de amostragem, acknowledge iniciado/ativo, vetor, efeitos parciais por dispositivo e UNKNOWN. Mutation runner recebeu três mutantes para aceitação de vetor sem INT/ack, transição futura no corte e ausência de ledger por dispositivo.
 - Inventário declarado: 330 testes; `test_snapshot.py` 53. Mutation inventory: 24 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
 - **R2-S1-006:** FIXED IN CANDIDATE; CI pendente no SHA com composição IRQ/NMI. R2 permanece BLOCKED; R2-S1-007..009 ainda abertos.
+
+
+### Addendum — descritores causais de deadline e cancelamentos no snapshot (2026-12-05)
+
+- `DeadlineRecord` agora preserva owner, `effect_identity`, comutatividade, `phase_order` + `phase_evidence` e microstep, além de identidade/geração/instante/estado/ledger/erro.
+- `MachineState.pending_cancellations` preserva cancelamentos ainda não arbitrados com owner, identidade/geração, instante, microstep e fase/evidência. A validação exige correspondência com deadline e owner; se C<=D ainda está pendente, W não pode ter fechado através de D.
+- Histórico de deadline com a mesma identidade e gerações distintas é permitido quando gerações anteriores estão terminais (CANCELLED/SUPERSEDED/COMPLETED/FAILED); uma geração antiga ainda viva impede snapshot. Identidades de efeito permanecem únicas.
+- Testes T11 cobrem round-trip dos metadados e cancelamentos, geração antiga superseded + geração nova scheduled, bloqueio de W com cancelamento supressor pendente e validação de owner/effect/phase/microstep. Mutation runner ganhou três mutantes de geração, cancelamento/W e consistência de fase.
+- Inventário declarado: 334 testes; `test_snapshot.py` 57. Mutation inventory: 27 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-007:** FIXED IN CANDIDATE; CI pendente. R2 permanece BLOCKED; R2-S1-008..009 continuam abertos.
