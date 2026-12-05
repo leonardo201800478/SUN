@@ -146,7 +146,7 @@ def main() -> int:
             "name": "B_snapshot_restore_discards_failed_deadline_state",
             "source_relative": "snapshot_reference.py",
             "old": "causal_line_id=child_line,",
-            "new": "deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines),\\n        causal_line_id=child_line,",
+            "new": "deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines),\n        causal_line_id=child_line,",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger"
