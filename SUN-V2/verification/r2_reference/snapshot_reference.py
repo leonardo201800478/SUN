@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from fractions import Fraction
+import hashlib
+import json
+import re
 
 
 class SnapshotCode(str, Enum):
@@ -92,6 +95,155 @@ class InterruptRecord:
 
 
 @dataclass(frozen=True)
+class ReplayLogEntry:
+    sequence: int
+    identity: str
+    input_class: str
+    owner: str
+    at_common: Fraction
+    payload: str
+    participants: tuple[str, ...]
+    logical_order: int | None = None
+    commutative: bool = False
+
+
+@dataclass(frozen=True)
+class ReplayLog:
+    replay_id: str
+    rom_sha256: str
+    profile: str
+    initial_state_sha256: str
+    contract_version: str
+    model_version: str
+    entries: tuple[ReplayLogEntry, ...]
+    digest: str
+
+
+def _time_token(value: Fraction | int) -> tuple[int, int]:
+    """Return a canonical numerator/denominator pair for exact replay time."""
+    exact = value if isinstance(value, Fraction) else Fraction(value, 1)
+    return exact.numerator, exact.denominator
+
+
+def _replay_log_payload(log: ReplayLog) -> dict[str, object]:
+    """Build the canonical, JSON-safe payload covered by the replay-log digest."""
+    return {
+        "schema_version": 1,
+        "replay_id": log.replay_id,
+        "rom_sha256": log.rom_sha256,
+        "profile": log.profile,
+        "initial_state_sha256": log.initial_state_sha256,
+        "contract_version": log.contract_version,
+        "model_version": log.model_version,
+        "entries": [
+            {
+                "sequence": item.sequence,
+                "identity": item.identity,
+                "input_class": item.input_class,
+                "owner": item.owner,
+                "at_common": _time_token(item.at_common),
+                "payload": item.payload,
+                "participants": item.participants,
+                "logical_order": item.logical_order,
+                "commutative": item.commutative,
+            }
+            for item in log.entries
+        ],
+    }
+
+
+def replay_log_digest(log: ReplayLog) -> str:
+    """Calculate the SHA-256 digest of a replay log's canonical immutable content."""
+    encoded = json.dumps(
+        _replay_log_payload(log), sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def build_replay_log(
+    *,
+    replay_id: str,
+    rom_sha256: str,
+    profile: str,
+    initial_state_sha256: str,
+    contract_version: str,
+    model_version: str,
+    entries: tuple[ReplayLogEntry, ...],
+) -> ReplayLog:
+    """Construct a replay log with a digest derived from all identity and entry fields."""
+    provisional = ReplayLog(
+        replay_id, rom_sha256, profile, initial_state_sha256,
+        contract_version, model_version, entries, "",
+    )
+    return ReplayLog(
+        provisional.replay_id, provisional.rom_sha256, provisional.profile,
+        provisional.initial_state_sha256, provisional.contract_version,
+        provisional.model_version, provisional.entries,
+        replay_log_digest(provisional),
+    )
+
+
+def _validate_replay_log(log: object, state: "MachineState") -> str | None:
+    """Validate log identity, immutable content, digest, and cursor-prefix agreement."""
+    if not isinstance(log, ReplayLog):
+        return "snapshot has no immutable replay log"
+    if any(type(value) is not str or not value.strip() for value in (
+        log.replay_id, log.profile, log.contract_version, log.model_version,
+    )):
+        return "invalid replay log identity/version"
+    if any(
+        type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None
+        for value in (log.rom_sha256, log.initial_state_sha256, log.digest)
+    ):
+        return "invalid replay log hash"
+    if type(log.entries) is not tuple:
+        return "invalid replay log entries"
+    identities = set()
+    previous_time = None
+    for sequence, item in enumerate(log.entries, start=1):
+        if (
+            not isinstance(item, ReplayLogEntry)
+            or type(item.sequence) is not int or item.sequence != sequence
+            or any(type(value) is not str or not value.strip() for value in (
+                item.identity, item.input_class, item.owner, item.payload,
+            ))
+            or not _exact(item.at_common)
+            or type(item.participants) is not tuple or not item.participants
+            or any(type(name) is not str or not name.strip() for name in item.participants)
+            or len(set(item.participants)) != len(item.participants)
+            or (item.logical_order is not None and (
+                type(item.logical_order) is not int or item.logical_order < 0
+            ))
+            or type(item.commutative) is not bool
+        ):
+            return "invalid replay log entry"
+        if item.identity in identities:
+            return "duplicate replay input identity"
+        identities.add(item.identity)
+        if previous_time is not None and item.at_common < previous_time:
+            return "replay log timestamps decrease"
+        previous_time = item.at_common
+    if replay_log_digest(log) != log.digest:
+        return "replay log digest mismatch"
+    if (
+        log.profile != state.profile
+        or log.model_version != state.model_version
+        or log.replay_id != state.replay_id
+    ):
+        return "replay log identity/profile/model mismatch"
+    if type(state.causal_line_id) is not str or not state.causal_line_id.strip():
+        return "invalid causal line identity"
+    if type(state.input_cursor) is not int or not 0 <= state.input_cursor <= len(log.entries):
+        return "replay cursor outside accepted log"
+    expected_prefix = tuple(
+        item.identity for item in log.entries[:state.input_cursor]
+    )
+    if state.consumed_input_ids != expected_prefix:
+        return "consumed-input ledger does not match replay cursor prefix"
+    return None
+
+
+@dataclass(frozen=True)
 class MachineState:
     profile: str
     model_version: str
@@ -101,6 +253,10 @@ class MachineState:
     transactions: tuple[TransactionRecord, ...]
     interrupts: InterruptRecord
     input_cursor: int
+    replay_id: str = "replay-default"
+    causal_line_id: str = "line-root"
+    consumed_input_ids: tuple[str, ...] = ()
+    replay_log: ReplayLog | None = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +264,7 @@ class SnapshotArtifact:
     profile: str
     model_version: str
     state: MachineState
+    replay_log: ReplayLog | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +307,12 @@ def _validate_state(state: object) -> str | None:
         return "invalid watermark"
     if type(state.input_cursor) is not int or state.input_cursor < 0:
         return "invalid replay cursor"
+    if type(state.replay_id) is not str or not state.replay_id.strip():
+        return "invalid replay identity"
+    if type(state.causal_line_id) is not str or not state.causal_line_id.strip():
+        return "invalid causal line identity"
+    if not _unique_strings(state.consumed_input_ids):
+        return "invalid consumed-input ledger"
     domain_names = set()
     for domain in state.domains:
         if not isinstance(domain, DomainState) or type(domain.name) is not str or not domain.name.strip() or domain.name in domain_names:
@@ -217,6 +380,9 @@ def _validate_state(state: object) -> str | None:
             return "completed transaction has pending effects"
         if tx.state is TransactionState.FAILED and (type(tx.error) is not str or not tx.error.strip()):
             return "failed transaction lacks error"
+    replay_error = _validate_replay_log(state.replay_log, state)
+    if replay_error is not None:
+        return replay_error
     irq = state.interrupts
     if not isinstance(irq, InterruptRecord):
         return "invalid interrupt state"
@@ -275,7 +441,7 @@ def capture(state: MachineState) -> SnapshotEvaluation:
             state,
             detail="INT acknowledge effect presence/commit boundary is UNKNOWN",
         )
-    artifact = SnapshotArtifact(state.profile, state.model_version, state)
+    artifact = SnapshotArtifact(state.profile, state.model_version, state, state.replay_log)
     return SnapshotEvaluation(SnapshotCode.OK, state, artifact=artifact)
 
 
@@ -299,6 +465,8 @@ def restore(
         return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, active_state, detail="invalid expected profile/version")
     if artifact.profile != expected_profile or artifact.model_version != expected_version:
         return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="snapshot profile/model version mismatch")
+    if artifact.replay_log != artifact.state.replay_log:
+        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="artifact replay log diverges from state reference")
     if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:
         return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="artifact metadata disagrees with state")
     if capture(artifact.state).code is not SnapshotCode.OK:
