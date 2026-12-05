@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 **Data:** 2026-12-05
-**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; duas correções foram implementadas na branch candidata (T06 e atomicidade de `accept_batch()`), mas CI e as lacunas de snapshot/replay permanecem pendentes.
+**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; T06, atomicidade de `accept_batch()` e a composição replay-log/cursor foram implementados na branch candidata. A CI do SHA anterior confirmou a suíte R2 e os checks aplicáveis como PASS; o SHA que contém a composição snapshot/log está aguardando nova CI.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
@@ -47,7 +47,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-003 — `input_cursor` não está ligado ao log consumido
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.11/§16.10.13.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` agora referencia log imutável/versionado e digest SHA-256 canônico; o snapshot preserva replay_id, causal_line_id, cursor e ledger consumido. A validação exige cursor dentro de `[0, accepted_count]` e ledger igual ao prefixo one-based consumido. Testes cobrem cursor 123, cursor fora do intervalo, prefixo divergente, digest/identidade divergentes, log ausente e artifact/log divergentes.
 **Evidência:** o snapshot guarda um inteiro `input_cursor`, mas não o valida contra log, digest e ledger; o replay mantém sequência aceita e `applied_ids`, sem cursor composto. O teste histórico que round-tripa cursor isolado não prova a correspondência causal.
 
 **Correção/teste exigido:** compor log imutável/versionado, digest, identidade do replay, estado inicial, perfil/ROM/contrato, cursor e ledger. Provar `0 <= cursor <= accepted_count`, prefixo consumido exatamente `1..cursor`, próxima sequência `cursor+1`, preservação das entradas aceitas ainda não consumidas e cursor avançando somente quando a entrega/efeito (inclusive transação pendente iniciada) está representado no estado composto. Cursor fora do intervalo, prefixo divergente e digest/identidade incompatíveis devem rejeitar antes de mutação.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. Definir o payload composto mínimo e independente para replay identity, restore lineage, WAIT/TW, IRQ/NMI, deadlines e componentes obrigatórios.
-4. Corrigir T11 para validar/capturar/restaurar o estado composto como unidade atômica.
+3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id; permanece pendente restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
+4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger como unidade; ainda precisa incluir restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
