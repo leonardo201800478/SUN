@@ -363,6 +363,7 @@ class MachineState:
     consumed_input_ids: tuple[str, ...] = ()
     consumed_input_effects: tuple[ReplayInputEffect, ...] = ()
     replay_log: ReplayLog | None = None
+    pending_cancellations: tuple[CancellationRecord, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -496,13 +497,42 @@ def _validate_state(state: object) -> str | None:
         domain_names.add(domain.name)
         if not _exact(domain.progress_common) or not _exact(domain.residual):
             return "invalid domain coordinate"
-    deadline_ids = set()
+    if type(state.pending_cancellations) is not tuple:
+        return "invalid pending cancellation collection"
+    deadline_keys = set()
+    deadlines_by_identity = {}
+    effect_identities = set()
     for deadline in state.deadlines:
-        if not isinstance(deadline, DeadlineRecord) or type(deadline.identity) is not str or not deadline.identity.strip() or deadline.identity in deadline_ids:
-            return "invalid deadline identity"
-        deadline_ids.add(deadline.identity)
-        if type(deadline.generation) is not int or deadline.generation < 0 or not _exact(deadline.at_common) or not isinstance(deadline.state, DeadlineState):
-            return "invalid deadline descriptor"
+        if (
+            not isinstance(deadline, DeadlineRecord)
+            or type(deadline.identity) is not str or not deadline.identity.strip()
+            or type(deadline.owner) is not str or not deadline.owner.strip()
+            or type(deadline.effect_identity) is not str or not deadline.effect_identity.strip()
+        ):
+            return "invalid deadline identity/owner/effect"
+        key = (deadline.identity, deadline.generation)
+        if key in deadline_keys:
+            return "duplicate deadline identity/generation"
+        deadline_keys.add(key)
+        deadlines_by_identity.setdefault(deadline.identity, []).append(deadline)
+        if deadline.effect_identity in effect_identities:
+            return "duplicate deadline effect identity"
+        effect_identities.add(deadline.effect_identity)
+        if (
+            type(deadline.generation) is not int or deadline.generation < 0
+            or not _exact(deadline.at_common)
+            or not isinstance(deadline.state, DeadlineState)
+            or type(deadline.commutative) is not bool
+            or type(deadline.microstep) is not int or deadline.microstep < 0
+            or (deadline.phase_order is not None and (
+                type(deadline.phase_order) is not int or deadline.phase_order < 0
+            ))
+            or (deadline.phase_evidence is not None and (
+                type(deadline.phase_evidence) is not str or not deadline.phase_evidence.strip()
+            ))
+            or ((deadline.phase_order is None) != (deadline.phase_evidence is None))
+        ):
+            return "invalid deadline descriptor/causal metadata"
         if not _unique_strings(deadline.committed_effects) or not _unique_strings(deadline.pending_effects):
             return "invalid deadline effect ledger"
         if set(deadline.committed_effects).intersection(deadline.pending_effects):
@@ -515,6 +545,51 @@ def _validate_state(state: object) -> str | None:
             return "invalid deadline error metadata"
         if deadline.state is DeadlineState.FAILED and (type(deadline.error) is not str or not deadline.error.strip()):
             return "failed deadline lacks error"
+    for identity, records in deadlines_by_identity.items():
+        ordered = sorted(records, key=lambda item: item.generation)
+        if len({item.generation for item in ordered}) != len(ordered):
+            return "duplicate deadline generation"
+        if any(
+            item.state not in (
+                DeadlineState.CANCELLED, DeadlineState.SUPERSEDED,
+                DeadlineState.COMPLETED, DeadlineState.FAILED,
+            )
+            for item in ordered[:-1]
+        ):
+            return "older deadline generation is not terminal"
+    for cancellation in state.pending_cancellations:
+        if (
+            not isinstance(cancellation, CancellationRecord)
+            or any(type(value) is not str or not value.strip() for value in (
+                cancellation.owner, cancellation.identity,
+            ))
+            or type(cancellation.generation) is not int or cancellation.generation < 0
+            or not _exact(cancellation.at_common)
+            or (cancellation.microstep_level is not None and (
+                type(cancellation.microstep_level) is not int or cancellation.microstep_level < 0
+            ))
+            or (cancellation.phase_order is not None and (
+                type(cancellation.phase_order) is not int or cancellation.phase_order < 0
+            ))
+            or (cancellation.phase_evidence is not None and (
+                type(cancellation.phase_evidence) is not str or not cancellation.phase_evidence.strip()
+            ))
+            or ((cancellation.phase_order is None) != (cancellation.phase_evidence is None))
+        ):
+            return "invalid pending cancellation descriptor"
+        deadline = next(
+            (item for item in state.deadlines
+             if (item.identity, item.generation) == (cancellation.identity, cancellation.generation)),
+            None,
+        )
+        if deadline is None or deadline.owner != cancellation.owner:
+            return "pending cancellation does not reference its deadline owner/generation"
+        if (
+            cancellation.at_common <= deadline.at_common
+            and state.watermark is not None
+            and state.watermark >= deadline.at_common
+        ):
+            return "watermark closed through an unresolved suppressing cancellation"
     transaction_ids = set()
     for tx in state.transactions:
         if not isinstance(tx, TransactionRecord) or type(tx.identity) is not str or not tx.identity.strip() or tx.identity in transaction_ids:
