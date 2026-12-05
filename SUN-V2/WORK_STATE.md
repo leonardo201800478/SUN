@@ -1316,3 +1316,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Para cada caso, a captura retorna INVALID_INPUT/UNSUPPORTED sem artefato; restore retorna INCOMPATIBLE sem substituir estado ativo e sem alterar o `RestoreRegistry` previamente estabelecido.
 - Total atual declarado: 339 testes em 17 módulos (61 T11, 36 T12, 80 T06/deadline, 11 T15/atomicidade); mutation inventory 33 snapshot/restore, 10 replay e 3 deadline. Inventário não é PASS.
 - **R2-S1-009:** FIXED IN CANDIDATE. Todos os nove findings estão com correção candidata; gate R2 segue BLOCKED até CI completa no SHA final, mutation suite integral, duas execuções determinísticas, evidência Linux/Windows e revisão adversarial.
+
+
+### CI FAIL e correções imediatas — R2 candidato (2026-12-05)
+
+- CI run **#47520290951**, SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: `CHRONOS R2 Python reference tests (Windows)` = FAIL. Resultado do runner: 339 testes, 61 errors, 1 failure; mutation_status FAIL. Os 61 errors foram causados pelo import ausente de `build_component_payload` e demais símbolos novos no `test_snapshot.py`; não são falhas semânticas independentes.
+- A falha T15 foi real: caminhos de rejeição antecipada em `restore()` retornavam um `RestoreRegistry` vazio em vez de preservar o registry fornecido. Corrigido movendo a validação/normalização do registry para o início e retornando o mesmo registry em todas as rejeições.
+- Correções registradas nos commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` (imports completos) e `990faca7f7c9c844807cb944030d1c6122763df4` (preservação do registry).
+- Resultado atual: CI do novo HEAD ainda precisa executar. Não promover os 339 casos a PASS; R2 permanece BLOCKED.
