@@ -1324,3 +1324,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - A falha T15 foi real: caminhos de rejeição antecipada em `restore()` retornavam um `RestoreRegistry` vazio em vez de preservar o registry fornecido. Corrigido movendo a validação/normalização do registry para o início e retornando o mesmo registry em todas as rejeições.
 - Correções registradas nos commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` (imports completos) e `990faca7f7c9c844807cb944030d1c6122763df4` (preservação do registry).
 - Resultado atual: CI do novo HEAD ainda precisa executar. Não promover os 339 casos a PASS; R2 permanece BLOCKED.
+
+
+### CI FAIL 2 e ajuste de expectativa de linha causal (2026-12-05)
+
+- CI run **#47520554599**, SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc`: runner executou 339 testes, **0 errors / 1 failure**. O único caso era `test_every_bus_transaction_control_state_round_trips`, que ainda comparava o estado restaurado diretamente ao estado fonte e ignorava a nova `causal_line_id` filha exigida pelo restore.
+- A implementação passou os demais 338 testes; mutation_status ficou FAIL porque a suíte-base tinha essa falha.
+- Expectativa corrigida no commit `549ed3bdd616c0a6f1d6210333932b4ff2b10891`: o round-trip agora compara todos os campos e aceita apenas a alteração causal esperada da linha restaurada.
+- Nova CI no HEAD posterior pendente; não declarar PASS antes do runner + mutation suite completos.
