@@ -1,13 +1,13 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente após reset de governança de 04/12/2026:** este modelo é um artefato histórico de R2. O gate R2 está **NÃO APROVADO** na sequência atual e este modelo não pode ser considerado aprovado contra o R1 em elaboração. Revalidar independência, cobertura e rastreabilidade após R1 vigente ser aprovado.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; R2 permanece **BLOCKED / NÃO APROVADO**. O modelo abaixo mantém seções históricas contra R1 v0.3.18; a seção final `Revalidação R1 v0.3.21` registra o delta executável candidato e não promove o gate.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas nos SHAs registrados; a aprovação/merge da PR #1283 ocorreu na sequência anterior. **Status vigente do gate R2: NÃO APROVADO**, sujeito à revalidação após R1 atual.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** R2 NÃO APROVADO; revalidação contra R1 v0.3.21 em andamento na PR #1575.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
-**Baseline normativa histórica:** [R1 v0.3.18](R1_TEMPORAL_CONTRACTS.md), SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, PR #1281 / merge `88e105d6495f7f5105502e53666a7b0d29f77572`; não é R1 vigente aprovado após 04/12/2026.
+**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline normativa vigente:** [R1 v0.3.21](R1_TEMPORAL_CONTRACTS.md), blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 
 > Este documento define o oráculo de verificação do R2. Não escolhe nem implementa o algoritmo de produção CHRONOS, não cria crate de runtime e não autoriza código de produção antes de R5.
 
@@ -830,3 +830,37 @@ Regressão: `test_causal.py::R2T05CausalSynchronizationTests.test_preapplied_cau
 **Revisão Codex:** solicitada explicitamente para o SHA `56d2a85c26fc3f0d7685bb8566af64a445e9b54b`; o conector respondeu `You have reached your Codex usage limits for code reviews`. Portanto R2-EXIT-07 continua PENDENTE. A revisão adversarial interna encontrou e corrigiu a ordenação de irmãos comutativos, ledgers causais pré-aplicados inconsistentes e o vínculo do mutation kill ao AssertionError do teste-alvo; isso não substitui revisão humana externa.
 
 **Decisão final — 25/11/2026:** implementação executável R2-T01–T15 COMPLETA E VALIDADA; gate formal R2 **APROVADO E MERGED** pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`, após CI #10798 SUCCESS e aprovação explícita do responsável. R3 está autorizado exclusivamente para protótipos descartáveis e benchmarks comparáveis. P-A W00–W09 foi validado em CI #10902 (116/116 testes e 351 pontos por OS); equivalência canônica e revisão adversarial permanecem pendentes. R4/R5 permanecem pendentes; nenhum código de produção CHRONOS/V2 antes de R5.
+
+
+---
+
+## 9. Revalidação contra R1 v0.3.21 — candidata da Sprint S1 (2026-12-05)
+
+Esta seção é um **overlay de revalidação** sobre as seções históricas anteriores; não reescreve retroativamente a evidência R1 v0.3.18 e não equivale à aprovação R2.
+
+**Baseline:** R1 v0.3.21 aprovada (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`).
+
+### 9.1. Correções do oráculo candidato
+
+- **T06 / C06 — fronteira dos participantes:** `publish_deadline()` rejeita D<=P_d para qualquer participante não proprietário, inclusive quando D=P_owner é permitido pelo microstep do proprietário. O helper/teste diferencia P_d=D de P_d<D.
+- **T12 / §16.11.10 — lote atômico:** `accept_batch()` pré-valida e simula admissão antes da publicação; rejeição retorna estado pré-lote. `ReplayState.accepted_batches` preserva fronteiras de chamadas para distinguir retry integral de retry parcial/subconjunto. Duplicidade intra-lote e descritor divergente são rejeitados.
+- **T11 / §16.10.11–13 — replay composition:** `ReplayLog` imutável/versionado inclui replay_id, ROM SHA-256, perfil, hash do estado inicial, versão de contrato/modelo, entradas one-based e digest canônico SHA-256. O snapshot contém cursor zero-based, linha causal, IDs consumidos e um registro de efeito por entrada consumida. Efeito pode estar committed ou ligado a transação pendente no mesmo corte. Cursor deve corresponder exatamente ao prefixo consumido.
+- **T11 / §16.11.9 — restore lineage:** restore exige `restore_operation_id` e `parent_causal_line_id`. Retry idêntico é idempotente; reutilização divergente é rejeitada sem mutação; ID novo cria linha filha determinística distinta. `LineToken` é validado contra a linha emissora, impedindo uso cruzado de pai/irmãos.
+- **T11 / §16.10.10 — WAIT/TW:** `WaitCycleRecord` preserva fonte automática/externa/fixture/UNKNOWN, orçamento e consumo de TW automático, TWs externos, amostras identificadas, estado, próximo ponto, token e progresso. UNKNOWN não é convertido em nível inativo; string de fonte isolada não é payload suficiente.
+- **T11 / §16.10.12 — IRQ/NMI:** `InterruptRecord` preserva IFF1/IFF2, EI delay, transições futuras/aplicadas identificadas, última fronteira de amostragem, NMI edge pending, accepted INT/NMI, acknowledge iniciado/ativo, vetor e ledger de efeitos por dispositivo. UNKNOWN durante acknowledge ativo gera UnsupportedSnapshot.
+- **T11 / §16.10.2/16.10.6 — deadlines:** `DeadlineRecord` preserva owner, efeito, comutatividade, fase/evidência, microstep, geração e ledger. Cancelamentos pendentes preservam owner/geração/instante/microstep/fase. Histórico de gerações da mesma identidade é permitido quando gerações anteriores estão terminais; W não fecha através de D com cancelamento supressor ainda pendente.
+- **T11 / §16.10.9 — componentes:** `MachineState` declara componentes obrigatórios por perfil. Cada componente fornece payload opaco/versionado com identidade, tipo, profile/revision, versão de schema, bytes e SHA-256. O modelo não define campos físicos nem importa estruturas V1/V2.
+- **T15 — atomicidade transversal:** matriz cross-subsystem cobre falha de digest, payload ausente, corte IRQ UNKNOWN e cancelamento supressor incompatível com W; captura não publica artefato, restore não substitui estado ativo e o registry permanece imutável.
+
+### 9.2. Artefatos executáveis e cobertura declarada
+
+- Implementação de referência: `verification/r2_reference/deadline_reference.py`, `replay_reference.py`, `snapshot_reference.py`.
+- Regressões: `test_deadlines.py`, `test_replay.py`, `test_snapshot.py`, `test_atomicity.py`.
+- Mutation runner: `run_mutation_tests.py`.
+- Inventário declarado nesta candidata: **339 testes** em 17 módulos; mutation inventory: **33 snapshot/restore, 10 replay e 3 deadline**. Inventário de arquivos não é resultado de execução.
+- CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` validou T06/T12 antes das mudanças de composição T11. Não é evidência para o SHA candidato atual.
+- A validação final de runner, unittest, mutation suite, Linux/Windows e hashes deve ocorrer no mesmo SHA final e ser registrada no relatório de closeout.
+
+### 9.3. Disposição do gate
+
+**R2: BLOCKED / NÃO APROVADO.** R2-S1-001..009 têm correção candidata registrada, mas CI integral no SHA final, execução determinística repetida, mutation suite, revisão adversarial e aprovação formal continuam pendentes. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
