@@ -1332,3 +1332,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - A implementação passou os demais 338 testes; mutation_status ficou FAIL porque a suíte-base tinha essa falha.
 - Expectativa corrigida no commit `549ed3bdd616c0a6f1d6210333932b4ff2b10891`: o round-trip agora compara todos os campos e aceita apenas a alteração causal esperada da linha restaurada.
 - Nova CI no HEAD posterior pendente; não declarar PASS antes do runner + mutation suite completos.
+
+
+### Mutation-suite finding — alvo compartilhado T11/T15 (2026-12-05)
+
+- No SHA `bfe980eb80eadafd8a2601c4a5d42a067f11541d`, os 339 testes-base passaram (0 errors, 0 failures), mas a mutation suite ficou FAIL: o mutante `B_snapshot_closes_watermark_through_pending_cancellation` matou o teste T11 esperado e também o caso duplicado de cancelamento em T15, que o runner classificou como unrelated.
+- Ajuste em `7199f2728bcd4036e57574343fb24315ba158384`: removido o cenário duplicado de cancelamento da matriz T15; T11 mantém o teste dedicado e o mutation target exclusivo. T15 continua cobrindo três subsistemas independentes: log/digest, componente ausente e IRQ UNKNOWN.
+- A suíte-base e mutation suite precisam ser repetidas no novo SHA; não declarar PASS antes do resultado.
