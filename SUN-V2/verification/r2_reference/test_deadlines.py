@@ -267,6 +267,37 @@ class R2BPublicationTests(unittest.TestCase):
                 self.assertEqual(rejected.book, book)
 
 
+    def test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+                ClockDomain("vdp", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        book = DeadlineBook()
+        result = publish(book, state, at=5, owner="cpu", microstep=True)
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, book)
+
+    def test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+                ClockDomain("vdp", Fraction(1), progress_local=Fraction(4),
+                            horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        result = publish(DeadlineBook(), state, at=5, owner="cpu", microstep=True)
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+
+
 class R2BCancellationRaceTests(unittest.TestCase):
     def setUp(self):
         self.initial = publish(DeadlineBook(), machine(), at=10).book
