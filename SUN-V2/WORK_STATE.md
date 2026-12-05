@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2 em REVALIDAÇÃO, ainda BLOCKED/NÃO APROVADO; R3–R5 NÃO APROVADOS. A PR #1575 (`audit/r2-r1-v0-3-21-revalidation`) é a candidata atual. HEAD candidato após R2-S1-010/011: `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67`; CI #47523151843 SUCCESS valida somente o HEAD anterior `2ca0ab92742b7669522f17f7b3be64c74153af07`, não o candidato atual. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
+> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2 teve validação automatizada integral PASS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, mas permanece **BLOCKED / NÃO APROVADO** até revisão adversarial final, closeout e aprovação explícita. PR #1575 (`audit/r2-r1-v0-3-21-revalidation`) aberta e não mesclada. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-05
@@ -41,7 +41,7 @@
 - CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
 - Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
 - PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
-- R2 está em revalidação direcionada na PR #1575. Findings R2-S1-001..009 receberam correções candidatas; revisão complementar identificou R2-S1-010 (ordem causal de entradas simultâneas no replay log) e R2-S1-011 (vínculo de ROM/estado inicial/contrato à máquina ativa), também corrigidos na candidata. Inventário atual: 345 testes / 49 mutantes declarados. CI #47523151843 validou o HEAD anterior `2ca0ab9` com 342/342 testes e 46/46 mutantes; novo HEAD `1c2eb6d` está NOT RUN. R2 continua BLOCKED até CI no SHA final, revisão adversarial e closeout formal. R3–R5 não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; produção continua bloqueada até R5.
+- R2 em revalidação direcionada na PR #1575. Findings R2-S1-001..011 FIXED IN CANDIDATE. CI #47527021757 SUCCESS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner R2 executado duas vezes, 345/345 em ambas, unittest 345/345, 49/49 mutantes KILLED; P_d/H_d 62/62; R2-B 384/384, 23/23 mutantes KILLED e `first_divergence=null`. Windows Rust fmt/Clippy/test/build Release, PowerShell, isolamento V1, docs hygiene e agregador PASS. R3, PSG diagnostic generator e workflow validation SKIPPED; Linux executável NOT RUN. R2 ainda BLOCKED até revisão adversarial final, closeout e aprovação explícita. Nenhum código de produção CHRONOS/V2 foi alterado; produção continua bloqueada até R5.
 
 ## Atualização operacional — 2026-12-04
 
@@ -1402,3 +1402,15 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - O HEAD validado contém explicitamente pending_microsteps, sua validação de watermark/linha causal e renovação de causal_line_id no restore. Evidência vinculada ao SHA acima.
 - Linux executable suites = NOT RUN conforme política de .github/workflows/ci.yml: runners Linux ficam limitados a path classification, documentação, workflow lint e status aggregation. Os testes executáveis são executados em Windows x64.
 - **R2 permanece aguardando revisão adversarial final e closeout formal.** Nenhum código de produção CHRONOS/V2 foi alterado.
+
+
+## Atualização operacional — 2026-12-05 — CI integral da revalidação R2
+
+- PR #1575 permanece aberta, não mesclada; branch `audit/r2-r1-v0-3-21-revalidation`.
+- SHA validado: `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`; CI #47527021757 / run 13107: SUCCESS — https://github.com/leonardo201800478/SUN/actions/runs/47527021757.
+- R2 runner determinístico: duas execuções completas PASS (345/345 cada); `python -m unittest -v`: 345/345 PASS; mutation suite: 49/49 KILLED, zero SURVIVED/BLOCKED; `first_divergence=null`; worktree CLEAN. Ambiente: Windows Server 2025 x64, Python 3.14.4, `PYTHONHASHSEED=0`.
+- P_d/H_d isolado: 62/62 PASS. R2-B isolado: 384/384 PASS, mutation suite 23/23 KILLED, `first_divergence=null`, worktree CLEAN.
+- Rust workspace Windows x64: fmt, Clippy, testes e build Release PASS. PowerShell, isolamento V1 e higiene documental PASS.
+- R3 disposable prototypes, SMS1 PSG diagnostic generator e workflow validation: SKIPPED. Linux executable suites: NOT RUN; workflow reserva Linux para classificação de paths, higiene documental, lint de workflow e agregação de status.
+- Revisão dirigida dos caminhos alterados em T06/T11/T12/T15 e comparação com R1 v0.3.21 não identificou finding adicional confirmado nesta passagem. Revisão adversarial independente/closeout e aprovação explícita de R2 continuam pendentes.
+- Nenhum código de produção CHRONOS/V2 foi alterado. Não iniciar R3 nem produção antes do gate R2 formalmente aprovado e da sequência R3–R5 concluída.
