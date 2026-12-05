@@ -118,7 +118,9 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Correção dos dois mutantes sobreviventes | commit `566231468242bef93cdae7d97abdbd08d713c9e7`: ledger por dispositivo é autoridade; campos agregados não duplicam checagem temporal |
 | CI #47521802638 no SHA `47fd6cc6668f589867c1c008d2ca676af4f8ebc8` | 339/339 PASS; 43/43 mutantes KILLED; P_d/H_d PASS; R2-B first_divergence=None e 23/23 mutantes KILLED |
 | Extensão pós-CI | `pending_microsteps` em `MachineState`, renovação da linha no restore, +3 testes e +3 mutantes; novo inventário 342 testes / 46 mutantes |
-| Runner + unittest + mutation suite no HEAD com `pending_microsteps` | PENDING CI |
+| CI #47522344517 no SHA `c9ff8d0b66ccf0cdeb93b4f9d92042734f821dc6` | 342/342 PASS; mutation suite 44 KILLED, 0 SURVIVED, 2 BLOCKED |
+| Correções dos mutantes pending_microsteps | commits `7c3d043d87edb12fd992704e113eeb21a053201f` e `f948bf38a0acd78563df2b35236547db09a8fcb5`: âncora de restore atualizada; executor aceita múltiplos testes-alvo e teste verifica preservação antes de indexar |
+| Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
