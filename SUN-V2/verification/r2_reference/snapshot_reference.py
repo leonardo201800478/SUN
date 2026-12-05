@@ -570,6 +570,7 @@ def _validate_state(state: object) -> str | None:
             or payload.component_identity in component_ids
             or payload.profile != state.profile
             or payload.profile_revision != state.profile_revision
+            or payload.payload_version != "1"
             or type(payload.payload_bytes) is not bytes
             or not payload.payload_bytes
             or type(payload.payload_sha256) is not str
@@ -875,6 +876,23 @@ def capture(state: MachineState) -> SnapshotEvaluation:
             SnapshotCode.UNSUPPORTED, state,
             detail="replay log is unavailable for the requested causal cut",
         )
+    if (
+        isinstance(state, MachineState)
+        and type(state.required_components) is tuple
+        and type(state.component_payloads) is tuple
+        and state.required_components
+        and all(type(name) is str and name.strip() for name in state.required_components)
+    ):
+        present = {
+            item.component_identity for item in state.component_payloads
+            if isinstance(item, ComponentStatePayload)
+            and type(item.component_identity) is str
+        }
+        if not set(state.required_components).issubset(present):
+            return SnapshotEvaluation(
+                SnapshotCode.UNSUPPORTED, state,
+                detail="one or more required component payloads are unavailable",
+            )
     invalid = _validate_state(state)
     if invalid:
         return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, state, detail=invalid)
