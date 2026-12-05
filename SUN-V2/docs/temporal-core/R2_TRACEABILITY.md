@@ -1,9 +1,9 @@
 # R2 — matriz de rastreabilidade T01–T15
 
-> **Estado vigente após reset de governança de 04/12/2026:** esta matriz é evidência histórica de cobertura do modelo R2 contra a baseline R1 v0.3.18. R2 está **NÃO APROVADO** na sequência atual; revalidar a matriz e os testes contra R1 vigente após sua aprovação. O status de cobertura executável não promove gate.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; esta matriz contém cobertura histórica e um overlay de revalidação candidato. R2 permanece **BLOCKED / NÃO APROVADO** até CI final e aprovação formal. O status de cobertura executável não promove gate.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; não equivale ao contrato R1 vigente após o reset de 04/12/2026.
+**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Base vigente para o overlay:** R1 v0.3.21 aprovada, blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
@@ -46,3 +46,30 @@ Esses testes validam a independência da ordem incidental de apresentação. Nã
 - `PASS` significa que o oráculo abstrato satisfez a propriedade testada. Não demonstra fidelidade física universal nem compatibilidade de ROM/hardware.
 - `UNKNOWN` permanece sem precedência inventada.
 - Esta matriz não substitui revisão independente nem aprovação formal R2.
+
+
+---
+
+## 4. Overlay de rastreabilidade — R1 v0.3.21 / Sprint S1 (2026-12-05)
+
+Este overlay prevalece sobre descrições históricas quando houver diferença. A classificação **FIXED IN CANDIDATE** indica que o oráculo/testes foram alterados na branch da PR #1575; não significa PASS de CI nem aprovação R2.
+
+| Finding | Contrato R1 v0.3.21 | Modelo / arquivos | Regressões discriminantes | Estado candidato |
+|---|---|---|---|---|
+| R2-S1-001 — fronteira de deadline não proprietário | §3.4 / C06 | `deadline_reference.py::publish_deadline` | `test_deadlines.py::R2BPublicationTests.test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline`; caso P_d<D | FIXED IN CANDIDATE |
+| R2-S1-002 — lote atômico | §16.11.10 | `replay_reference.py::accept_batch`; `ReplayState.accepted_batches` | falha posterior sem prefixo; duplicidade intra-lote; retry parcial, subconjunto e retry integral; mutation tests T12 | FIXED IN CANDIDATE |
+| R2-S1-003 — log/cursor/efeitos | §§16.10.11–13 | `ReplayLog`, `ReplayLogEntry`, `ReplayInputEffect`, `SnapshotArtifact` | cursor 123; cursor fora de faixa; prefixo divergente; digest/identidade; log ausente; efeito committed/pending transaction no mesmo corte | FIXED IN CANDIDATE |
+| R2-S1-004 — restore lineage/forks | §16.11.9 | `RestoreRegistry`, `RestoreOperationRecord`, `LineToken` | retry idempotente; ID/snapshot/pai divergente; forks irmãos; token do pai/irmã rejeitado; snapshot fonte imutável | FIXED IN CANDIDATE |
+| R2-S1-005 — WAIT/TW composto | §16.10.10 | `WaitCycleRecord`, `WaitSampleRecord`, `TransactionRecord` | TW automático; WAIT externo/fixture; UNKNOWN sem conversão de nível; budget/progresso/next sample; round-trip | FIXED IN CANDIDATE |
+| R2-S1-006 — IRQ/NMI completo | §16.10.12 | `InterruptRecord`, `InterruptTransition`, `DeviceAckEffect` | IFF1/IFF2/EI delay; transições future/applied e sample boundary; NMI edge; acknowledge_started/active; vetor; efeitos independentes por dispositivo; UNKNOWN | FIXED IN CANDIDATE |
+| R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D | FIXED IN CANDIDATE |
+| R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
+| R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente, IRQ UNKNOWN e cancelamento/W; estado ativo e registry imutáveis | FIXED IN CANDIDATE |
+
+### 4.1. Inventário e evidência pendente
+
+- Inventário declarado no checkout candidato: **339 testes / 17 módulos**.
+- Mutation inventory declarada: **33 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
+- CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` validou T06/T12 antes das alterações de composição T11; não valida o HEAD candidato atual.
+- CI integral, runner determinístico duas vezes, `python -m unittest -v`, mutation suite, execução Linux/Windows, hashes e revisão adversarial no SHA final: **PENDING**.
+- Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
