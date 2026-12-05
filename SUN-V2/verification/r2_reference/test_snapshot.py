@@ -4,7 +4,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from snapshot_reference import (
-    AckCommit, AckPresence, DeadlineRecord, DeadlineState, DomainState,
+    AckCommit, AckPresence, DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
     InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
     ReplayLogEntry, TransactionRecord, TransactionState, build_replay_log,
     capture, restore,
@@ -177,9 +177,14 @@ class R2T11SnapshotTests(unittest.TestCase):
                 interrupts=InterruptRecord(
                     accepted="INT",
                     acknowledge_active=True,
+                    acknowledge_started=True,
                     device_effect_presence=AckPresence.PRESENT,
                     device_effect_commit=AckCommit.PENDING,
                     commit_at_common=commit_at,
+                    device_effects=(DeviceAckEffect(
+                        "VDP", "ack-effect", AckPresence.PRESENT,
+                        AckCommit.PENDING, commit_at,
+                    ),),
                 ),
             )
             with self.subTest(commit_at=commit_at):
@@ -203,9 +208,14 @@ class R2T11SnapshotTests(unittest.TestCase):
             watermark=Fraction(8),
             interrupts=InterruptRecord(
                 acknowledge_active=False,
+                acknowledge_started=True,
                 device_effect_presence=AckPresence.PRESENT,
                 device_effect_commit=AckCommit.PENDING,
                 commit_at_common=Fraction(12),
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),),
             ),
         )
         captured = capture(invalid_state)
@@ -226,9 +236,14 @@ class R2T11SnapshotTests(unittest.TestCase):
             interrupts=InterruptRecord(
                 accepted="INT",
                 acknowledge_active=True,
+                acknowledge_started=True,
                 device_effect_presence=AckPresence.PRESENT,
                 device_effect_commit=AckCommit.PENDING,
                 commit_at_common=Fraction(12),
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),),
             ),
         )
         self.assertEqual(capture(supported_pending).code, SnapshotCode.OK)
@@ -302,11 +317,12 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(restored.restored_state)
 
         supported_active = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
         ))
         self.assertEqual(capture(supported_active).code, SnapshotCode.OK)
         supported_completed = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=False, vector_sampled="0x38",
+            accepted="INT", acknowledge_active=False, acknowledge_started=True,
+            vector_sampled="0x38",
         ))
         self.assertEqual(capture(supported_completed).code, SnapshotCode.OK)
 
@@ -385,9 +401,14 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_ack_vector_and_device_commit_ledger_are_independent_in_snapshot(self):
         irq = InterruptRecord(
-            int_level=True, accepted="INT", acknowledge_active=True, vector_sampled="0x38",
+            int_level=True, accepted="INT", acknowledge_active=True,
+            acknowledge_started=True, vector_sampled="0x38",
             device_effect_presence=AckPresence.PRESENT, device_effect_commit=AckCommit.PENDING,
             commit_at_common=Fraction(12),
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-effect", AckPresence.PRESENT,
+                AckCommit.PENDING, Fraction(12),
+            ),),
         )
         state = machine(interrupts=irq)
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
@@ -396,8 +417,11 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_unknown_ack_effect_presence_returns_unsupported_without_artifact_or_mutation(self):
         irq = InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
             device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+            ),),
         )
         state = machine(interrupts=irq)
         result = capture(state)
@@ -407,8 +431,12 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_unknown_ack_commit_boundary_returns_unsupported_without_artifact(self):
         irq = InterruptRecord(
-            accepted="INT", acknowledge_active=True, device_effect_presence=AckPresence.PRESENT,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
             device_effect_commit=AckCommit.PENDING, commit_at_common=None,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-pending", AckPresence.PRESENT, AckCommit.PENDING, None,
+            ),),
         )
         result = capture(machine(interrupts=irq))
         self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
@@ -420,7 +448,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(capture(state).code, SnapshotCode.OK)
 
     def test_known_profile_with_no_ack_device_effect_is_supported(self):
-        irq = InterruptRecord(accepted="INT", acknowledge_active=True, vector_sampled="0x38")
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            vector_sampled="0x38",
+        )
         self.assertEqual(capture(machine(interrupts=irq)).code, SnapshotCode.OK)
 
     def test_wrong_profile_restore_is_atomic(self):
@@ -677,8 +708,11 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_restore_rejects_forged_unsupported_ack_artifact_atomically(self):
         active = machine(watermark=Fraction(9))
         ambiguous = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
             device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+            ),),
         ))
         artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", ambiguous)
         result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
