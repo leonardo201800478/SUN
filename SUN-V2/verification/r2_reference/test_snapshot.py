@@ -1224,13 +1224,15 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         state = machine(pending_microsteps=(pending,))
         artifact = capture(state).artifact
-        first = restore(
+        first = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-a",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
-        second = restore(
+        second = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-b",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
         self.assertEqual(
