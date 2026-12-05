@@ -207,6 +207,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         invalid_state = machine(
             watermark=Fraction(8),
             interrupts=InterruptRecord(
+                accepted="INT",
                 acknowledge_active=False,
                 acknowledge_started=True,
                 device_effect_presence=AckPresence.PRESENT,
@@ -913,6 +914,125 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
+
+
+    def test_iff_ei_delay_and_future_applied_interrupt_transitions_round_trip(self):
+        irq = InterruptRecord(
+            int_level=True, nmi_level=True, nmi_edge_pending=True,
+            iff1=True, iff2=False, ei_delay=1,
+            transitions=(
+                InterruptTransition(
+                    "int-rise-1", InterruptLine.INT, True, Fraction(5),
+                    InterruptTransitionState.APPLIED,
+                ),
+                InterruptTransition(
+                    "nmi-fall-2", InterruptLine.NMI, False, Fraction(7),
+                    InterruptTransitionState.FUTURE,
+                ),
+            ),
+            last_sample_boundary=Fraction(6),
+        )
+        state = machine(interrupts=irq)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.interrupts, irq)
+
+    def test_interrupt_transition_identity_and_sample_boundary_are_validated(self):
+        valid = InterruptTransition(
+            "int-transition", InterruptLine.INT, True, Fraction(5),
+            InterruptTransitionState.APPLIED,
+        )
+        invalid_irqs = (
+            InterruptRecord(
+                transitions=(valid, valid), last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(replace(valid, at_common=Fraction(7)),),
+                last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(replace(valid, state=InterruptTransitionState.FUTURE),),
+                last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(valid,), last_sample_boundary=None,
+            ),
+        )
+        for irq in invalid_irqs:
+            state = machine(interrupts=irq)
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_iff_flags_and_ei_delay_are_explicit_and_validated(self):
+        for irq in (
+            InterruptRecord(iff1=1),
+            InterruptRecord(iff2="true"),
+            InterruptRecord(ei_delay=-1),
+            InterruptRecord(ei_delay=True),
+        ):
+            result = capture(machine(interrupts=irq))
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+
+    def test_per_device_ack_effect_ledger_round_trips_independent_commits(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            vector_sampled="0x38",
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.PENDING,
+            commit_at_common=Fraction(12),
+            device_effects=(
+                DeviceAckEffect(
+                    "VDP", "vdp-ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),
+                DeviceAckEffect(
+                    "PSG", "psg-ack-effect", AckPresence.PRESENT,
+                    AckCommit.COMMITTED, Fraction(11),
+                ),
+            ),
+        )
+        state = machine(interrupts=irq)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.interrupts.device_effects, irq.device_effects)
+
+    def test_unknown_per_device_ack_commit_boundary_is_unsupported(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(
+                DeviceAckEffect(
+                    "VDP", "vdp-ack-unknown", AckPresence.PRESENT,
+                    AckCommit.UNKNOWN, None,
+                ),
+            ),
+        )
+        result = capture(machine(interrupts=irq))
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+
+    def test_present_aggregate_ack_effect_requires_per_device_ledger(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.PENDING,
+            commit_at_common=Fraction(12),
+        )
+        result = capture(machine(interrupts=irq))
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
 
 
 if __name__ == "__main__":
