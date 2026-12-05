@@ -8,7 +8,8 @@ from snapshot_reference import (
     DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
     InterruptLine, InterruptRecord, InterruptTransition,
     InterruptTransitionState, LineToken, MachineState, ReplayInputEffect,
-    ReplayLogEntry, RestoreRegistry, SnapshotArtifact, SnapshotCode,
+    PendingMicrostepRecord, ReplayLogEntry, RestoreRegistry, SnapshotArtifact,
+    SnapshotCode,
     TransactionRecord, TransactionState, WaitCycleRecord, WaitCycleState,
     WaitSampleRecord, WaitSource, build_component_payload, build_replay_log,
     capture, restore as restore_operation, validate_line_token,
@@ -1214,6 +1215,74 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
+
+
+    def test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks(self):
+        pending = PendingMicrostepRecord(
+            "microstep-1", "cpu", "bus-tx-1", 2,
+            Fraction(10), 3, "line-root",
+        )
+        state = machine(pending_microsteps=(pending,))
+        artifact = capture(state).artifact
+        first = restore(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        second = restore(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
+        self.assertEqual(
+            first.restored_state.pending_microsteps[0].causal_line_id,
+            first.restored_state.causal_line_id,
+        )
+        self.assertEqual(
+            second.restored_state.pending_microsteps[0].causal_line_id,
+            second.restored_state.causal_line_id,
+        )
+        self.assertEqual(state.pending_microsteps, (pending,))
+        self.assertEqual(pending.causal_line_id, "line-root")
+
+    def test_pending_microstep_rejects_stale_invalid_and_cross_line_records(self):
+        valid = PendingMicrostepRecord(
+            "microstep-1", "cpu", "bus-tx-1", 2,
+            Fraction(10), 3, "line-root",
+        )
+        invalid_cases = (
+            machine(pending_microsteps=(valid, valid)),
+            machine(watermark=Fraction(10), pending_microsteps=(valid,)),
+            machine(pending_microsteps=(replace(valid, microstep=-1),)),
+            machine(pending_microsteps=(replace(valid, generation=-1),)),
+            machine(pending_microsteps=(replace(valid, causal_line_id="line-sibling"),)),
+            machine(pending_microsteps=(replace(valid, owner=""),)),
+        )
+        for state in invalid_cases:
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry(self):
+        pending = PendingMicrostepRecord(
+            "microstep-2", "cpu", "tx-2", 1,
+            Fraction(10), 1, "line-root",
+        )
+        state = machine(pending_microsteps=(pending,))
+        artifact = capture(state).artifact
+        registry = RestoreRegistry()
+        first = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            parent_causal_line_id="line-root", registry=registry,
+        )
+        retry = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(retry.restored_state, first.restored_state)
+        self.assertEqual(retry.restored_state.pending_microsteps, first.restored_state.pending_microsteps)
 
 
 if __name__ == "__main__":
