@@ -10,7 +10,7 @@ from replay_reference import (
 )
 from snapshot_reference import (
     AckCommit, AckPresence, InterruptRecord, MachineState, SnapshotCode,
-    capture, restore,
+    build_replay_log, capture, restore,
 )
 from transaction_reference import (
     Marker, MarkerKind, TransactionBook, TransactionSpec, TxCode, cancel,
@@ -34,6 +34,26 @@ def temporal_state(
         domains=clocks,
         expected_participants=expected,
         watermark_common=None if watermark is None else Fraction(watermark),
+    )
+
+
+def snapshot_state(*, watermark=0, interrupts=None):
+    """Build a valid R1 v0.3.21 snapshot fixture with an immutable empty replay log."""
+    replay_id = "atomicity-replay"
+    model_version = "R1-0.3.21"
+    replay_log = build_replay_log(
+        replay_id=replay_id,
+        rom_sha256="1" * 64,
+        profile="SMS-NTSC",
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
+        model_version=model_version,
+        entries=(),
+    )
+    return MachineState(
+        "SMS-NTSC", model_version, (), Fraction(watermark), (), (),
+        interrupts if interrupts is not None else InterruptRecord(), 0,
+        replay_id, "line-root", (), replay_log,
     )
 
 
@@ -120,14 +140,12 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         self.assertEqual(rejected.transaction.committed, ("commit",))
 
     def test_unknown_ack_window_has_no_snapshot_artifact_and_no_mutation(self):
-        source = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(0), (), (),
-            InterruptRecord(
+        source = snapshot_state(
+            interrupts=InterruptRecord(
                 accepted="INT", acknowledge_active=True,
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
-            0,
         )
         result = capture(source)
         self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
@@ -135,15 +153,11 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         self.assertEqual(result.active_state, source)
 
     def test_incompatible_snapshot_restore_does_not_partially_replace_active_state(self):
-        source = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(0), (), (), InterruptRecord(), 0
-        )
+        source = snapshot_state()
         artifact = capture(source).artifact
-        active = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(5), (), (), InterruptRecord(), 9
-        )
+        active = snapshot_state(watermark=5)
         result = restore(
-            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.18"
+            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21"
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
