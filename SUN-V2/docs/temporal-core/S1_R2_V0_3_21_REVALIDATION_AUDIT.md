@@ -75,7 +75,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-007 — snapshot de deadline perde proprietário e semântica causal
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.2/§16.10.6.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `DeadlineRecord` agora preserva owner, identidade do efeito, comutatividade, phase_order/evidence e microstep; o snapshot também preserva cancelamentos pendentes com owner/geração/instante/microstep/fase. A validação permite histórico da mesma identidade em gerações diferentes quando gerações antigas são terminais, rejeita gerações antigas ainda vivas e impede W de fechar através de deadline com cancelamento supressor ainda pendente. Testes cobrem round-trip de metadados/cancelamento, gerações e fechamento de W.
 **Evidência:** T06 `Deadline` contém owner, efeito, comutatividade, fase/evidência e microstep; T11 `DeadlineRecord` preserva apenas identidade, geração, instante, estado e ledger/erro.
 
 **Correção/teste exigido:** compor o descritor T06 completo nos estados Scheduled, Claimed, Dispatched e Failed, incluindo owner, identidade/descritor do efeito, relação de fase/evidência, comutatividade e microstep. Restore/dispatch deve preservar arbitragem, geração e ledger sem repetir efeitos.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado e IRQ/NMI completo; permanece pendente deadlines e payloads versionados dos componentes obrigatórios.
-4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI; ainda precisa incluir deadlines e payloads versionados.
+3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado, IRQ/NMI completo e descritores/gerações/cancelamentos de deadline; permanecem pendentes payloads versionados dos componentes obrigatórios.
+4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI + deadlines/cancelamentos; ainda precisa incluir payloads versionados dos componentes obrigatórios.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
