@@ -1229,3 +1229,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **R2-B:** preservado como candidato não normativo; não transplantar automaticamente.
 - **Produção:** NO CODE CHANGE; nenhuma alteração funcional Rust/Python foi feita nesta auditoria. Nenhum gate R3–R5 promovido.
 - **Próximo:** corrigir T06/T11/T12/T15 e executar regressão discriminante no SHA exato; somente após revisão adversarial e CI aplicável PASS preparar closeout/aprovação R2.
+
+
+### Addendum — correções R2 T06/T12 na branch candidata (2026-12-05)
+
+- `deadline_reference.py`: `publish_deadline()` agora valida D estritamente posterior ao progresso de cada participante não proprietário; testes cobrem P_d=D e P_d<D com D=P_owner/microstep.
+- `replay_reference.py`: `accept_batch()` simula a admissão antes da publicação, rejeita duplicidade intra-lote e retry parcial, aceita somente retry que corresponda a uma fronteira de lote previamente registrada e retorna o estado pré-lote em falha.
+- `ReplayState.accepted_batches` preserva a partição do log por chamadas atômicas; validação exige que o flatten dos grupos corresponda exatamente ao log aceito. Isso impede retry de subconjunto de uma chamada multi-item.
+- Testes novos: +2 em `test_deadlines.py` e +6 em `test_replay.py`. O inventário passa a 310 casos declarados; mutation runner ampliado com quatro mutantes específicos de T06/T12.
+- Estado: alterações apenas no oráculo Python de verificação e seus testes, sem produção Rust/V2. CI do SHA final ainda precisa confirmar os resultados.
