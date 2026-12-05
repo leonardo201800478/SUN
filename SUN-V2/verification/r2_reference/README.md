@@ -5,7 +5,7 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. The current PR #1575 candidate contains 345 declared tests and 49 declared mutation targets after R2-S1-010/011; these are inventory counts, not execution results. CI #47523151843 passed the prior HEAD `2ca0ab92742b7669522f17f7b3be64c74153af07` (342/342 tests and 46/46 mutants); the newer candidate HEAD `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67` has no CI execution yet. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. PR #1575 passed full automated validation on HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` in CI #47527021757: deterministic runner 345/345 twice, plain unittest 345/345, 49/49 mutants KILLED, P_d/H_d 62/62, and R2-B 384/384 with 23/23 mutants KILLED and `first_divergence=null`. Windows Rust fmt/Clippy/tests/release build, PowerShell, V1 isolation and documentation hygiene passed. R2 still requires independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation were SKIPPED; executable Linux suites were NOT RUN. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
@@ -56,7 +56,7 @@ The historical 302-test R2 reference baseline is extended in this candidate with
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **342** | Historical 302-test baseline plus 28 T11 snapshot-composition, 6 T12 replay-log/batch, 2 T06 deadline-frontier and 1 T15 atomicity tests. The 33 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **345** | Historical 302-test baseline plus 34 T11 snapshot-composition, 6 T12 replay-log/batch, 2 T06 deadline-frontier and 1 T15 atomicity tests. The 36 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
@@ -122,3 +122,6 @@ The 96 regular vectors and nine boundary vectors are candidate-comparison eviden
 ## Boundary validation record (2026-12-01)
 
 PR #1387 merged as `9d15b4494e8e73a27612fd6f69e8ee285e353db9`. CI #46579877617 validated the integration commit `29ffb6357c421d54fe163035f482b6ebda4b81c6`; all 261 R2 tests passed on Linux and Windows, deliberate mutation checks passed, and Rust fmt/Clippy/workspace tests/release builds passed on Linux and Windows. R3 and workflow-lint jobs were SKIPPED. The nine boundary vectors are candidate-comparison evidence only; they do not prove every session/profile bound or freeze a representation.
+
+
+**Latest automated candidate evidence (2026-12-05):** CI #47527021757 on SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` — deterministic runner 345/345 twice; plain unittest 345/345; 49/49 mutants KILLED; P_d/H_d 62/62; R2-B 384/384 and 23/23 mutants KILLED; `first_divergence=null`; worktree CLEAN. Environment Windows Server 2025 x64 / Python 3.14.4. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation SKIPPED; executable Linux suites NOT RUN.
