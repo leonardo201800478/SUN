@@ -857,7 +857,7 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 - Implementação de referência: `verification/r2_reference/deadline_reference.py`, `replay_reference.py`, `snapshot_reference.py`.
 - Regressões: `test_deadlines.py`, `test_replay.py`, `test_snapshot.py`, `test_atomicity.py`.
 - Mutation runner: `run_mutation_tests.py`.
-- Inventário declarado nesta candidata: **339 testes** em 17 módulos; mutation inventory: **33 snapshot/restore, 10 replay e 3 deadline**. Inventário de arquivos não é resultado de execução.
+- Inventário declarado nesta candidata: **339 testes** em 17 módulos; mutation inventory: **30 snapshot/restore, 10 replay e 3 deadline**. Inventário de arquivos não é resultado de execução.
 - CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` validou T06/T12 antes das mudanças de composição T11. Não é evidência para o SHA candidato atual.
 - A validação final de runner, unittest, mutation suite, Linux/Windows e hashes deve ocorrer no mesmo SHA final e ser registrada no relatório de closeout.
 
