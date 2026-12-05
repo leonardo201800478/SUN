@@ -142,3 +142,39 @@ A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822
 8. Fazer revisão adversarial do diff e resolver todos os findings; executar mutation suite, runner determinístico duas vezes e checks Linux/Windows no mesmo SHA; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
 
 **Disposição:** este relatório fecha a primeira auditoria direcionada de R2 da Sprint S1, mas **não fecha o gate R2**. O gate só poderá ser aprovado após os findings serem corrigidos, os testes executados e a evidência vinculada ao SHA final.
+
+
+---
+
+## 7. Revisão adversarial complementar — replay log e identidade de máquina (2026-12-05)
+
+### R2-S1-010 — snapshot aceita entradas simultâneas sem ordem causal validada
+
+**Classificação:** FIXED IN CANDIDATE — execução no novo SHA pendente.
+
+A validação de ReplayLog verificava sequência contígua, identidade única, digest e timestamps não decrescentes, mas não validava a relação lógica entre entradas no mesmo instante. Assim, um log com duas entradas não comutativas em mesmo timestamp e sem logical_order, com ordem duplicada ou em sequência lógica invertida podia ser capturado se seu digest fosse recalculado.
+
+**Contrato afetado:** R1 §§6, 16.6, 16.10.11 e 16.11(3); propriedades R2-T07/T11/T12.
+
+**Correção candidata:** _validate_replay_log() agora agrupa entradas por instante. Para grupos não comutativos exige logical_order presente, único e crescente; para grupos integralmente comutativos exige ordem canônica por (logical_order, identity). A validação não atribui fase física nem resolve UNKNOWN.
+
+**Regressão:** test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order, incluindo ausência, duplicidade e inversão de ordem não comutativa, mais ordenação não canônica de grupo comutativo. Mutante correspondente adicionado ao mutation runner.
+
+### R2-S1-011 — identidade ROM/estado inicial/contrato não vinculada à máquina ativa
+
+**Classificação:** FIXED IN CANDIDATE — execução no novo SHA pendente.
+
+O ReplayLog continha rom_sha256, initial_state_sha256 e contract_version, mas MachineState não mantinha esses identificadores como identidade esperada. A validação comparava log com perfil/modelo/replay_id, sem comparar ROM, estado inicial ou versão de contrato. restore() também não comparava esses campos entre a máquina ativa e o snapshot. Isso permitia que um log internamente íntegro, mas pertencente a outra ROM ou contrato, passasse pela validação do snapshot/restore sob o mesmo perfil e model version.
+
+**Contrato afetado:** R1 §§11, 16.10.8–13 e 16.11.9; propriedades R2-T11/T12/T15.
+
+**Correção candidata:** MachineState agora preserva ROM SHA-256, hash do estado inicial e contract version; _validate_replay_log() exige igualdade exata com esses campos. restore() rejeita atomicamente snapshot cuja identidade ROM/estado inicial/contrato diverge da máquina ativa.
+
+**Regressões:** test_replay_log_identity_must_match_machine_rom_initial_state_and_contract e test_restore_rejects_active_machine_with_different_replay_identity. Mutantes de bypass de ROM identity e restore cross-ROM adicionados.
+
+### Evidência e estado
+
+- Baseline anterior: HEAD 2ca0ab92742b7669522f17f7b3be64c74153af07, CI #47523151843 SUCCESS; R2 Python Windows, P_d/H_d, R2-B, Windows Rust workspace, Clippy/quality, PowerShell, isolamento V1 e higiene documental passaram. R3 prototype tests e workflow validation foram SKIPPED.
+- Alterações R2-S1-010/011: snapshot oracle, três testes direcionados e três mutantes. Inventário candidato declarado: 345 testes / 49 mutantes; contagem não é resultado de execução.
+- Novo HEAD após os patches de código: 1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67. CI/runner/mutation suite nesse SHA: NOT RUN / sem execução associada localizada. Não promover os resultados de #47523151843 para este SHA.
+- R2 permanece BLOCKED / NÃO APROVADO. A revisão adversarial complementar identificou e corrigiu estes dois gaps candidatos; ainda é necessária execução integral no SHA final, revisão adversarial do diff completo e closeout formal. R3–R5 continuam não aprovados; produção CHRONOS/V2 permanece bloqueada até R5.
