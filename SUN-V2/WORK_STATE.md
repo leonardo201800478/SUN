@@ -1269,3 +1269,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Testes T11 adicionados para IDs obrigatórios, retry idempotente, divergência, forks irmãos e token fencing. Mutation runner ganhou dois mutantes de divergência de restore ID e aceitação de token cross-line.
 - Inventário declarado: 320 testes; `test_snapshot.py` 43. Mutation inventory: 18 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
 - **R2-S1-004:** FIXED IN CANDIDATE; CI do SHA final pendente. R2 permanece BLOCKED; R2-S1-005..009 ainda não fechados.
+
+
+### Addendum — payload tipado de WAIT/TW no snapshot (2026-12-05)
+
+- `TransactionRecord` agora compõe `WaitCycleRecord` tipado: `automatic_tw`, `external_wait`, `fixture_wait` ou `unknown`; TWs automáticos requeridos/consumidos; TWs externos consumidos; amostras identificadas com ponto/instante/nível; estado WAITING/RUNNING; próximo ponto de amostragem; token e progresso.
+- A validação impede orçamento TW negativo/excedido, TW automático em fonte não automática, divergência do progresso da transação, WAITING sem próximo ponto e conversão de UNKNOWN em nível conhecido. `wait_source` textual sem payload tipado é rejeitado.
+- Testes T11 cobrem round-trip de automatic TW, external WAIT, fixture WAIT, fonte UNKNOWN e rejeições de orçamento/progresso/nível. Mutation runner recebeu três mutantes para payload ausente, UNKNOWN e orçamento TW.
+- Inventário declarado: 324 testes; `test_snapshot.py` 47. Mutation inventory: 21 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-005:** FIXED IN CANDIDATE; CI pendente no SHA que inclui WAIT/TW. R2 permanece BLOCKED; R2-S1-006..009 seguem abertos.
