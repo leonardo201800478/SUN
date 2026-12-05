@@ -96,6 +96,17 @@ class WaitCycleState(str, Enum):
 
 
 @dataclass(frozen=True)
+class PendingMicrostepRecord:
+    identity: str
+    owner: str
+    obligation_identity: str
+    generation: int
+    at_common: Fraction
+    microstep: int
+    causal_line_id: str
+
+
+@dataclass(frozen=True)
 class WaitSampleRecord:
     identity: str
     point: str
@@ -414,6 +425,7 @@ class MachineState:
         "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
     )
     component_payloads: tuple[ComponentStatePayload, ...] = ()
+    pending_microsteps: tuple[PendingMicrostepRecord, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -550,6 +562,25 @@ def _validate_state(state: object) -> str | None:
             return "invalid domain coordinate"
     if type(state.pending_cancellations) is not tuple:
         return "invalid pending cancellation collection"
+    if type(state.pending_microsteps) is not tuple:
+        return "invalid pending microstep collection"
+    microstep_ids = set()
+    for microstep in state.pending_microsteps:
+        if (
+            not isinstance(microstep, PendingMicrostepRecord)
+            or any(type(value) is not str or not value.strip() for value in (
+                microstep.identity, microstep.owner,
+                microstep.obligation_identity, microstep.causal_line_id,
+            ))
+            or microstep.identity in microstep_ids
+            or type(microstep.generation) is not int or microstep.generation < 0
+            or not _exact(microstep.at_common)
+            or type(microstep.microstep) is not int or microstep.microstep < 0
+            or microstep.causal_line_id != state.causal_line_id
+            or (state.watermark is not None and microstep.at_common <= state.watermark)
+        ):
+            return "invalid, stale or cross-line pending microstep"
+        microstep_ids.add(microstep.identity)
     if (
         type(state.profile_revision) is not str or not state.profile_revision.strip()
         or type(state.required_components) is not tuple
@@ -1026,7 +1057,12 @@ def restore(
                 restore_registry=current_registry,
             )
         restored = replace(
-            artifact.state, causal_line_id=previous.restored_causal_line_id,
+            artifact.state,
+            causal_line_id=previous.restored_causal_line_id,
+            pending_microsteps=tuple(
+                replace(item, causal_line_id=previous.restored_causal_line_id)
+                for item in artifact.state.pending_microsteps
+            ),
         )
         return SnapshotEvaluation(
             SnapshotCode.OK, active_state, artifact=artifact,
@@ -1046,7 +1082,14 @@ def restore(
         restore_operation_id, fingerprint, parent_causal_line_id, child_line,
     )
     updated_registry = RestoreRegistry(current_registry.operations + (record,))
-    restored = replace(artifact.state, causal_line_id=child_line)
+    restored = replace(
+        artifact.state,
+        causal_line_id=child_line,
+        pending_microsteps=tuple(
+            replace(item, causal_line_id=child_line)
+            for item in artifact.state.pending_microsteps
+        ),
+    )
     return SnapshotEvaluation(
         SnapshotCode.OK, active_state, artifact=artifact,
         restored_state=restored, restore_registry=updated_registry,
