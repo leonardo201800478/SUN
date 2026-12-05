@@ -588,6 +588,31 @@ class R2T11SnapshotTests(unittest.TestCase):
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
         self.assertEqual(restored.restored_state.deadlines, records)
 
+    def test_replay_log_owner_must_be_a_declared_participant(self):
+        entry = ReplayLogEntry(
+            1, "input-1", "port-write", "ghost", Fraction(3),
+            "payload", ("cpu", "vdp"),
+        )
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(entry,),
+        )
+        invalid_state = machine(replay_log=log)
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        restored = restore(
+            machine(), forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertIsNone(restored.restored_state)
+
     def test_replay_cursor_and_domain_residual_are_preserved(self):
         entries = tuple(
             ReplayLogEntry(
