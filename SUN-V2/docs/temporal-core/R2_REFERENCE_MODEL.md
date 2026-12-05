@@ -863,4 +863,4 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 
 ### 9.3. Disposição do gate
 
-**R2: BLOCKED / NÃO APROVADO.** CI #47521802638 validou 339/339 testes e 43/43 mutantes antes da adição de `pending_microsteps`. O HEAD atual amplia para 342 testes e 46 mutantes e aguarda nova CI, revisão adversarial final e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+**R2: BLOCKED / NÃO APROVADO.** CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` validou 342/342 testes e 46/46 mutantes KILLED, incluindo `pending_microsteps`; P_d/H_d PASS e R2-B first_divergence=None com 23/23 mutantes KILLED. R2 aguarda revisão adversarial final, closeout e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
