@@ -527,6 +527,36 @@ def main() -> int:
                 "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
             ),
         },
+        {
+            "name": "B_snapshot_accepts_missing_required_component_payload",
+            "source_relative": "snapshot_reference.py",
+            "old": "if not set(state.required_components).issubset(present):",
+            "new": "if False and not set(state.required_components).issubset(present):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_missing_required_component_payload_is_unsupported_without_artifact"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_component_payload_digest_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "or hashlib.sha256(payload.payload_bytes).hexdigest() != payload.payload_sha256",
+            "new": "or False and hashlib.sha256(payload.payload_bytes).hexdigest() != payload.payload_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_component_payload_digest_version_and_profile_revision_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_component_profile_revision_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "or payload.profile_revision != state.profile_revision",
+            "new": "or False and payload.profile_revision != state.profile_revision",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_component_payload_digest_version_and_profile_revision_are_validated"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
