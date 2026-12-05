@@ -70,6 +70,6 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 
 - Inventário declarado no checkout candidato: **342 testes / 17 módulos**.
 - Mutation inventory declarada: **33 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
-- CI #47521802638 no SHA `47fd6cc6668f589867c1c008d2ca676af4f8ebc8` validou 339/339 testes, 43/43 mutantes, P_d/H_d e R2-B antes da adição de `pending_microsteps`; não valida o HEAD candidato atual.
-- Nova CI integral no HEAD com `pending_microsteps`, runner determinístico duas vezes, `python -m unittest -v`, mutation suite e hashes: **PENDING**. Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final: PENDING.
+- CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` validou 342/342 testes, 46/46 mutantes, P_d/H_d e R2-B (first_divergence=None; 23/23 mutantes) incluindo pending_microsteps.
+- CI integral do HEAD com pending_microsteps, runner/unittest e mutation suite: **PASS** no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737`. Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final e closeout formal: PENDING.
 - Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
