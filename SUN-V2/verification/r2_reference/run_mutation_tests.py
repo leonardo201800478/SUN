@@ -347,6 +347,46 @@ def main() -> int:
                 "test_virtual_effect_ledger_must_match_applied_input_payloads"
             ),
         },
+        {
+            "name": "B_deadline_accepts_owner_microstep_after_non_owner_frontier",
+            "source_relative": "deadline_reference.py",
+            "old": "if at_common <= participant.progress_common():",
+            "new": "if False and at_common <= participant.progress_common():",
+            "target_test": (
+                "test_deadlines.R2BPublicationTests."
+                "test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline"
+            ),
+        },
+        {
+            "name": "B_replay_publishes_prefix_after_later_batch_failure",
+            "source_relative": "replay_reference.py",
+            "old": "return ReplayEvaluation(result.code, state, result.detail)",
+            "new": "return ReplayEvaluation(result.code, current, result.detail)",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_rejects_later_invalid_contract_without_publishing_prefix"
+            ),
+        },
+        {
+            "name": "B_replay_allows_duplicate_identity_inside_batch",
+            "source_relative": "replay_reference.py",
+            "old": "if len({event.identity for event in events}) != len(events):",
+            "new": "if False and len({event.identity for event in events}) != len(events):",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_rejects_duplicate_identity_before_mutation"
+            ),
+        },
+        {
+            "name": "B_replay_allows_retry_across_original_batch_boundary",
+            "source_relative": "replay_reference.py",
+            "old": "or batch_ids not in state.accepted_batches",
+            "new": "or False and batch_ids not in state.accepted_batches",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_retry_must_match_original_batch_boundary"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
