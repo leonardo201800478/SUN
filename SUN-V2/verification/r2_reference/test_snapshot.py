@@ -39,6 +39,18 @@ def machine(**changes):
     return MachineState(**values)
 
 
+def restore(active_state, artifact, *, expected_profile, expected_version):
+    """Test helper supplies an explicit fresh restore operation and source line."""
+    return restore_operation(
+        active_state, artifact,
+        expected_profile=expected_profile,
+        expected_version=expected_version,
+        restore_operation_id="test-restore-operation",
+        parent_causal_line_id=artifact.state.causal_line_id,
+        registry=RestoreRegistry(),
+    )
+
+
 class R2T11SnapshotTests(unittest.TestCase):
     def test_every_deadline_lifecycle_state_round_trips(self):
         for status in DeadlineState:
@@ -50,7 +62,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
             restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
-            self.assertEqual(restored.restored_state, state)
+            self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
 
     def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
         active = machine(watermark=Fraction(9))
@@ -322,7 +334,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
-        self.assertEqual(restored.restored_state, state)
+        self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
 
     def test_created_transaction_rejects_applied_markers_atomically(self):
         active = machine(watermark=Fraction(9))
@@ -665,6 +677,109 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
+
+
+    def test_restore_requires_stable_operation_and_parent_line_ids(self):
+        artifact = capture(machine()).artifact
+        result = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", registry=RestoreRegistry(),
+        )
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.active_state, machine())
+        self.assertIsNone(result.restored_state)
+
+    def test_restore_operation_retry_is_idempotent_for_same_snapshot_and_parent(self):
+        artifact = capture(machine()).artifact
+        active = machine(watermark=Fraction(9))
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        retry = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(first.code, SnapshotCode.OK)
+        self.assertEqual(retry.code, SnapshotCode.OK)
+        self.assertEqual(retry.restored_state, first.restored_state)
+        self.assertEqual(retry.restore_registry, first.restore_registry)
+        self.assertEqual(len(retry.restore_registry.operations), 1)
+        self.assertEqual(first.restored_state.causal_line_id != "line-root", True)
+
+    def test_restore_operation_id_reuse_with_divergent_snapshot_or_parent_is_invalid(self):
+        artifact = capture(machine()).artifact
+        active = machine()
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        changed_artifact = capture(
+            machine(domains=(DomainState("cpu", Fraction(11), Fraction(1, 3)),))
+        ).artifact
+        divergent_snapshot = restore_operation(
+            active, changed_artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        divergent_parent = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="other-parent", registry=first.restore_registry,
+        )
+        for result in (divergent_snapshot, divergent_parent):
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.active_state, active)
+            self.assertIsNone(result.restored_state)
+            self.assertEqual(result.restore_registry, first.restore_registry)
+
+    def test_distinct_restore_operations_create_independent_sibling_lines(self):
+        artifact = capture(machine()).artifact
+        active = machine()
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        second = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(first.code, SnapshotCode.OK)
+        self.assertEqual(second.code, SnapshotCode.OK)
+        self.assertNotEqual(
+            first.restored_state.causal_line_id,
+            second.restored_state.causal_line_id,
+        )
+        self.assertEqual(artifact.state.causal_line_id, "line-root")
+        self.assertEqual(len(second.restore_registry.operations), 2)
+
+    def test_parent_and_sibling_tokens_are_fenced_from_restored_line(self):
+        artifact = capture(machine()).artifact
+        first = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        second = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        first_state = first.restored_state
+        self.assertFalse(validate_line_token(
+            first_state, LineToken("parent-token", 1, "line-root"),
+        ))
+        self.assertFalse(validate_line_token(
+            first_state, LineToken("sibling-token", 1, second.restored_state.causal_line_id),
+        ))
+        self.assertTrue(validate_line_token(
+            first_state, LineToken("child-token", 1, first_state.causal_line_id),
+        ))
 
 
 if __name__ == "__main__":
