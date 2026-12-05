@@ -417,6 +417,26 @@ def main() -> int:
                 "test_consumed_input_requires_effect_or_pending_transaction_in_same_cut"
             ),
         },
+        {
+            "name": "B_restore_accepts_operation_id_with_divergent_snapshot",
+            "source_relative": "snapshot_reference.py",
+            "old": "previous.snapshot_fingerprint != fingerprint",
+            "new": "False and previous.snapshot_fingerprint != fingerprint",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_operation_id_reuse_with_divergent_snapshot_or_parent_is_invalid"
+            ),
+        },
+        {
+            "name": "B_restore_accepts_parent_or_sibling_line_token",
+            "source_relative": "snapshot_reference.py",
+            "old": "and token.causal_line_id == state.causal_line_id",
+            "new": "and True",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_parent_and_sibling_tokens_are_fenced_from_restored_line"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
