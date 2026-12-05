@@ -504,6 +504,13 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
+    def test_missing_replay_log_is_unsupported_without_artifact_or_mutation(self):
+        state = machine(replay_log=None)
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
     def test_restore_rejects_artifact_with_divergent_replay_log_atomically(self):
         state = machine()
         artifact = capture(state).artifact
