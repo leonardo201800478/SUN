@@ -295,5 +295,45 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.state, state)
 
 
+    def test_batch_rejects_later_invalid_contract_without_publishing_prefix(self):
+        state = initial()
+        valid = event("first", 5, payload="A", order=1)
+        invalid = replace(event("last", 6, payload="B", order=2), input_class="unknown")
+        result = accept_batch(state, (valid, invalid))
+        self.assertEqual(result.code, ReplayCode.BLOCKED)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.state.accepted, ())
+
+    def test_batch_rejects_duplicate_identity_before_mutation(self):
+        state = initial()
+        duplicate = event("same", 5, payload="A", order=1)
+        result = accept_batch(state, (duplicate, duplicate))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, state)
+
+    def test_batch_rejects_partial_retry_without_mutation(self):
+        state = initial()
+        first = event("first", 5, payload="A", order=1)
+        accepted = accept_input(state, first)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        partial = accept_batch(accepted.state, (
+            first, event("second", 6, payload="B", order=2),
+        ))
+        self.assertEqual(partial.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(partial.state, accepted.state)
+
+    def test_complete_batch_retry_is_idempotent(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        retried = accept_batch(accepted.state, batch)
+        self.assertEqual(retried.code, ReplayCode.OK)
+        self.assertEqual(retried.state, accepted.state)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
