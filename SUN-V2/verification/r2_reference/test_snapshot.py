@@ -160,6 +160,73 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertEqual(restored.active_state, active)
                 self.assertIsNone(restored.restored_state)
 
+    def test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically(self):
+        active = machine(watermark=Fraction(9))
+        for status in (DeadlineState.CANCELLED, DeadlineState.SUPERSEDED):
+            invalid_state = machine(deadlines=(DeadlineRecord(
+                "d", 1, Fraction(5), status,
+                committed_effects=("already-applied",),
+            ),))
+            with self.subTest(status=status):
+                captured = capture(invalid_state)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(captured.artifact)
+                self.assertEqual(captured.active_state, invalid_state)
+
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                restored = restore(
+                    active, forged, expected_profile="SMS-NTSC",
+                    expected_version="R1-0.3.21",
+                )
+                self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(restored.active_state, active)
+                self.assertIsNone(restored.restored_state)
+
+        # Pending effects may remain in the immutable ledger after cancellation;
+        # the terminal state, not deletion of history, prevents their dispatch.
+        cancelled_pending = machine(deadlines=(DeadlineRecord(
+            "d-pending", 1, Fraction(5), DeadlineState.CANCELLED,
+            pending_effects=("suppressed-effect",),
+        ),))
+        self.assertEqual(capture(cancelled_pending).code, SnapshotCode.OK)
+
+    def test_cancelled_transaction_rejects_committed_effects_atomically(self):
+        active = machine(watermark=Fraction(9))
+        invalid_state = machine(transactions=(TransactionRecord(
+            "cancelled", 1, TransactionState.CANCELLED, Fraction(5),
+            committed_effects=("already-applied",),
+        ),))
+        captured = capture(invalid_state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(captured.artifact)
+        self.assertEqual(captured.active_state, invalid_state)
+
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        restored = restore(
+            active, forged, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.active_state, active)
+        self.assertIsNone(restored.restored_state)
+
+    def test_cancelled_transaction_preserves_suppressed_pending_effect_ledger(self):
+        state = machine(transactions=(TransactionRecord(
+            "cancelled-pending", 1, TransactionState.CANCELLED, Fraction(5),
+            pending_effects=("suppressed-effect",),
+        ),))
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(
+            restored.restored_state.transactions[0].pending_effects,
+            ("suppressed-effect",),
+        )
+
     def test_every_bus_transaction_control_state_round_trips(self):
         for status in TransactionState:
             error = "fault" if status is TransactionState.FAILED else None
