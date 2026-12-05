@@ -265,10 +265,14 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
             return "invalid consumed-input effect record"
         if effect.disposition == "committed":
             if effect.transaction_identity is not None:
+                if type(effect.transaction_identity) is not str or not effect.transaction_identity.strip():
+                    return "invalid committed-effect transaction identity"
                 transaction = transactions.get(effect.transaction_identity)
                 if transaction is None or effect.effect_identity not in transaction.committed_effects:
                     return "committed input effect is absent from its transaction ledger"
         else:
+            if type(effect.transaction_identity) is not str or not effect.transaction_identity.strip():
+                return "pending input effect lacks transaction identity"
             transaction = transactions.get(effect.transaction_identity)
             if transaction is None or effect.effect_identity not in transaction.pending_effects:
                 return "pending input effect is not represented by an active transaction"
