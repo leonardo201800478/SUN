@@ -62,8 +62,19 @@ def run_mutant(
     output = completed.stdout + completed.stderr
     target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
     target_markers = tuple(
-        f"FAIL: {item.rsplit('.', 1)[-1]} (" for item in target_tests
+        f"FAIL: {parts[-1]} ({parts[0]}.{parts[1]})"
+        for item in target_tests
+        for parts in (item.rsplit(".", 2),)
+        if len(parts) == 3
     )
+    if len(target_markers) != len(target_tests):
+        return {
+            "name": name,
+            "status": "BLOCKED",
+            "reason": "target_test must be a fully qualified module.Class.test_method ID",
+            "target_test": target_test,
+            "source_relative": source_relative,
+        }
     target_failure_blocks = []
     for marker in target_markers:
         position = output.find(marker)
@@ -643,13 +654,53 @@ def main() -> int:
             ),
         },
         {
-            "name": "B_restore_accepts_snapshot_from_different_rom",
+            "name": "B_snapshot_accepts_replay_owner_outside_participants",
             "source_relative": "snapshot_reference.py",
-            "old": "or active_state.rom_sha256 != artifact.state.rom_sha256",
-            "new": "or False and active_state.rom_sha256 != artifact.state.rom_sha256",
+            "old": "or item.owner not in item.participants",
+            "new": "or False and item.owner not in item.participants",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
-                "test_restore_rejects_active_machine_with_different_replay_identity"
+                "test_replay_log_owner_must_be_a_declared_participant"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_committed_effects_in_cancelled_deadline",
+            "source_relative": "snapshot_reference.py",
+            "old": "if deadline.state in (DeadlineState.CANCELLED, DeadlineState.SUPERSEDED) and deadline.committed_effects:",
+            "new": "if False and deadline.state in (DeadlineState.CANCELLED, DeadlineState.SUPERSEDED) and deadline.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_committed_effects_in_cancelled_transaction",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.state is TransactionState.CANCELLED and tx.committed_effects:",
+            "new": "if False and tx.state is TransactionState.CANCELLED and tx.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_cancelled_transaction_rejects_committed_effects_atomically"
+            ),
+        },
+        {
+            "name": "B_deadline_orders_distinct_phase_evidence",
+            "source_relative": "deadline_reference.py",
+            "old": "if len({item.phase_evidence for item in same_level}) != 1:",
+            "new": "if False and len({item.phase_evidence for item in same_level}) != 1:",
+            "target_test": (
+                "test_partial_order.R2T07PartialOrderTests."
+                "test_phase_order_with_distinct_evidence_does_not_close_watermark"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_replay_owner_outside_participants",
+            "source_relative": "snapshot_reference.py",
+            "old": "or item.owner not in item.participants",
+            "new": "or False and item.owner not in item.participants",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_owner_must_be_a_declared_participant"
             ),
         },
     )
