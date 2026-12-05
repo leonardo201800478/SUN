@@ -1164,3 +1164,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R1-AUD-015: `accept_batch()` executa `accept_input()` em sequência e pode devolver estado com prefixo se item posterior falhar; `test_replay.py` não contém teste discriminante de falha após admissão parcial.
 - A semântica de lote atômico versus prefixo durável continua pendente na issue #1451. “Prossiga” não foi interpretado como escolha normativa.
 - Não houve alteração de código Rust/Python, oracle R2 ou comportamento de produção. R1 segue draft/não aprovado; R2–R5 seguem não aprovados.
+
+
+## Continuidade — deadline publication e participantes (2026-12-05)
+
+- Refinamento de R1-AUD-006: o oracle R2 histórico valida presença do conjunto de participantes, mas compara D somente com P_owner e W; não verifica P_d dos não proprietários.
+- O helper `machine()` em `test_deadlines.py` atribui progresso igual a todos os participantes, portanto os testes não discriminam D=P_owner com P_d não proprietário >=D.
+- Após R1 vigente aprovado, R2-T06 deve testar essa fronteira e rejeitar sem mutação. Nenhuma implementação/oracle foi alterada.
