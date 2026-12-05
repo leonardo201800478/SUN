@@ -167,6 +167,7 @@ class R2T12ReplayTests(unittest.TestCase):
                 forged = replace(
                     initial(),
                     accepted=(AcceptedInput(1, invalid_event),),
+                    accepted_batches=(("accepted",),),
                 )
                 result = advance_to(forged, Fraction(7))
                 self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
@@ -189,6 +190,7 @@ class R2T12ReplayTests(unittest.TestCase):
                         AcceptedInput(index, item)
                         for index, item in enumerate(group, start=1)
                     ),
+                    accepted_batches=(tuple(item.identity for item in group),),
                 )
                 result = advance_to(forged, Fraction(7))
                 self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
@@ -239,6 +241,7 @@ class R2T12ReplayTests(unittest.TestCase):
                 AcceptedInput(1, event("later", 6, payload="L", order=1)),
                 AcceptedInput(2, event("earlier", 5, payload="E", order=2)),
             ),
+            accepted_batches=(("later",), ("earlier",)),
         )
         result = advance_to(forged, Fraction(7))
         self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
