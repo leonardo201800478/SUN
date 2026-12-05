@@ -111,8 +111,9 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Inventário atual do candidato | 339 testes declarados em 17 módulos; inventário não é PASS |
 | CI #47520290951 no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0` | FAIL — 339 testes, 61 errors (imports de fixture), 1 falha T15 (registry não preservado); mutation_status FAIL |
 | Correções pós-FAIL | commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` e `990faca7f7c9c844807cb944030d1c6122763df4`; import e registry corrigidos |
-| CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id` no round-trip de transação; mutation suite bloqueada pela falha-base |
-| Correção pós-FAIL | commit `549ed3bdd616c0a6f1d6210333932b4ff2b10891`: expectativa agora preserva todos os campos e aceita somente a linha causal filha |
+| CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id`; corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891` |
+| CI #47521279530 no SHA `da1dd0edfc78b1d9f910c6b8b6aec6fec331190a` | 339/339 testes PASS; mutation suite FAIL: 38 KILLED, 2 SURVIVED, 3 BLOCKED |
+| Correção dos 5 mutantes não KILLED | commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7`: alvos realinhados ao restore tipado, ledger por dispositivo, acknowledge_started e budget TW composto |
 | Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
