@@ -109,11 +109,13 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Findings R2-S1-001 a 009 | FIXED IN CANDIDATE — todas as correções estão na branch; CI final pendente |
 | Baseline histórica de 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria; não é o candidato atual |
 | Inventário atual do candidato | 339 testes declarados em 17 módulos; inventário não é PASS |
-| Runner + unittest + mutation suite no HEAD candidato | PENDING CI |
+| CI #47520290951 no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0` | FAIL — 339 testes, 61 errors (imports de fixture), 1 falha T15 (registry não preservado); mutation_status FAIL |
+| Correções pós-FAIL | commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` e `990faca7f7c9c844807cb944030d1c6122763df4`; import e registry corrigidos |
+| Runner + unittest + mutation suite no HEAD candidato posterior | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
-A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI do SHA final deve executar runner, unittest, mutation suite e checks Windows; execução Linux independente também precisa ser registrada. Não promover evidência histórica para o SHA atual.
+A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI #47520290951 falhou no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: 61 errors decorreram de imports ausentes no fixture; a falha T15 revelou que `restore()` não preservava o registry em rejeições antecipadas. Ambos os problemas foram corrigidos nos commits `0c958bcb...` e `990faca7...`; nova execução no HEAD posterior está pendente. Não promover evidência histórica para o SHA atual.
 
 ## 6. Plano de fechamento R2
 
