@@ -89,7 +89,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-009 — T15 não fecha atomicidade transversal dos novos contratos
 
-**Classificação:** BLOCKED — matriz de erros/atomicidade incompleta para R1 atual.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `test_atomicity.py` agora contém uma matriz cross-subsystem de rejeição de snapshot/restore cobrindo log/digest inválido, componente obrigatório ausente, corte IRQ UNKNOWN e cancelamento supressor com W fechado. Cada caso comprova ausência de artefato, preservação do estado ativo e imutabilidade do RestoreRegistry. Os testes T06/T12/T11 também verificam rejeição sem mutação em suas fronteiras próprias.
 **Evidência:** os testes históricos de atomicidade não podem cobrir invariantes que não estão representados no estado T11/T12. A matriz T15 precisa incorporar os casos dos findings 001–008, incluindo falha antes/depois de cada marco, captura/restore rejeitados e igualdade de estado pré/pós-operação.
 
 **Correção/teste exigido:** teste discriminante por fronteira de validação e falha parcial; confirmar precedência estrutural antes da temporal, ausência de mutação em rejeições e ledger exatamente correspondente aos efeitos já comprometidos.
@@ -124,6 +124,6 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
-8. Fazer revisão adversarial do diff e resolver todos os findings; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
+8. Fazer revisão adversarial do diff e resolver todos os findings; executar mutation suite, runner determinístico duas vezes e checks Linux/Windows no mesmo SHA; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
 
 **Disposição:** este relatório fecha a primeira auditoria direcionada de R2 da Sprint S1, mas **não fecha o gate R2**. O gate só poderá ser aprovado após os findings serem corrigidos, os testes executados e a evidência vinculada ao SHA final.
