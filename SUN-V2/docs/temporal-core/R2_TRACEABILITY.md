@@ -1,6 +1,6 @@
 # R2 — matriz de rastreabilidade T01–T15
 
-> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; esta matriz contém cobertura histórica e um overlay de revalidação candidato. R2 permanece **BLOCKED / NÃO APROVADO** até CI final e aprovação formal. O status de cobertura executável não promove gate.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; a candidata da PR #1575 passou na CI integral #47527021757 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`. R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação formal. O status de cobertura executável não promove gate.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
 **Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Base vigente para o overlay:** R1 v0.3.21 aprovada, blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
@@ -65,14 +65,20 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 | R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord`, `PendingMicrostepRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D; microsteps pendentes identificados e escopados à linha causal, renovados no restore | FIXED IN CANDIDATE |
 | R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
 | R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente e IRQ UNKNOWN; estado ativo e registry imutáveis. Cancelamento/W é alvo T11 separado | FIXED IN CANDIDATE |
-| R2-S1-010 — causal ordering no replay log | §§6, 16.6, 16.10.11, 16.11(3) | `snapshot_reference.py::_validate_replay_log` | grupos não comutativos exigem logical_order único/crescente; grupos comutativos exigem ordem canônica; casos ausente/duplicado/invertido e mutante dedicado | FIXED IN CANDIDATE — CI pending |
-| R2-S1-011 — replay identity vinculada à máquina | §§11, 16.10.8–13, 16.11.9 | `MachineState`, `_validate_replay_log`, `restore` | ROM SHA-256, initial-state SHA-256 e contract version comparados com o log e a máquina ativa; restore cross-identity rejeitado atomicamente | FIXED IN CANDIDATE — CI pending |
+| R2-S1-010 — causal ordering no replay log | §§6, 16.6, 16.10.11, 16.11(3) | `snapshot_reference.py::_validate_replay_log` | grupos não comutativos exigem logical_order único/crescente; grupos comutativos exigem ordem canônica; casos ausente/duplicado/invertido e mutante dedicado | FIXED IN CANDIDATE — CI #47527021757 PASS |
+| R2-S1-011 — replay identity vinculada à máquina | §§11, 16.10.8–13, 16.11.9 | `MachineState`, `_validate_replay_log`, `restore` | ROM SHA-256, initial-state SHA-256 e contract version comparados com o log e a máquina ativa; restore cross-identity rejeitado atomicamente | FIXED IN CANDIDATE — CI #47527021757 PASS |
 
 ### 4.1. Inventário e evidência pendente
 
 - Inventário declarado no checkout candidato: **345 testes / 17 módulos**.
 - Mutation inventory declarada: **36 snapshot/restore + 10 replay + 3 deadline = 49 mutantes**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
-- CI #47523151843 no SHA `2ca0ab92742b7669522f17f7b3be64c74153af07` validou o candidato anterior: 342/342 testes, 46/46 mutantes, P_d/H_d e R2-B (first_divergence=None; 23/23 mutantes), além de Windows Rust workspace, PowerShell, isolamento V1 e higiene documental.
-- As correções R2-S1-010/011 acrescentaram três testes e três mutantes depois desse CI. CI #47525731903 está em execução no momento desta atualização para o HEAD da PR #1575; nenhum resultado desse run é antecipado.
-- Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final e closeout formal: PENDING.
+- CI #47527021757 / run 13107 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner determinístico 345/345 em duas execuções; plain unittest 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN.
+- P_d/H_d isolado: 62/62 PASS. R2-B isolado: 384/384 PASS, 23/23 mutantes KILLED, `first_divergence=null`, worktree CLEAN.
+- Windows Rust workspace fmt/Clippy/test/build Release, PowerShell, V1 isolation e docs hygiene: PASS. R3 prototypes, PSG diagnostic generator e workflow validation: SKIPPED. Linux executable suites: NOT RUN.
+- Findings R2-S1-001..011: FIXED IN CANDIDATE; CI executável final PASS no SHA acima. Revisão adversarial independente/closeout/aprovação formal continuam PENDING.
 - Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
+
+
+### 4.2. Evidência de execução final — CI #47527021757
+
+No SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, o runner R2 passou duas vezes com 345/345 testes em cada execução; `python -m unittest -v` passou 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e R2-B 384/384, com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Windows Rust, PowerShell, V1 isolation e docs hygiene passaram. R3/PSG/workflow validation ficaram SKIPPED e Linux executable suites NOT RUN. A evidência automatizada não substitui revisão adversarial independente, closeout e aprovação explícita do gate R2.
