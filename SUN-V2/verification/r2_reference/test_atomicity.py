@@ -1,5 +1,6 @@
 """Cross-subsystem error precedence and no-partial-mutation checks for R2-T15."""
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from chronos_reference import ClockDomain, advance, make_state
@@ -9,7 +10,8 @@ from replay_reference import (
     accept_input, advance_to,
 )
 from snapshot_reference import (
-    AckCommit, AckPresence, DeviceAckEffect, InterruptRecord, MachineState, SnapshotCode,
+    AckCommit, AckPresence, CancellationRecord, DeadlineRecord, DeadlineState,
+    DeviceAckEffect, InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
     RestoreRegistry, build_component_payload, build_replay_log, capture, restore,
 )
 from transaction_reference import (
@@ -193,6 +195,78 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         rejected = accept_input(replay_state, event)
         self.assertEqual(rejected.code, ReplayCode.LATE_INPUT)
         self.assertEqual(rejected.state, replay_state)
+
+
+    def test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic(self):
+        base = snapshot_state()
+        active = snapshot_state(watermark=Fraction(1))
+        valid_artifact = capture(base).artifact
+        seeded = restore(
+            active, valid_artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            restore_operation_id="seed-restore",
+            parent_causal_line_id="line-root",
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(seeded.code, SnapshotCode.OK)
+        registry_before = seeded.restore_registry
+
+        malformed_log = replace(
+            base,
+            replay_log=replace(base.replay_log, digest="0" * 64),
+        )
+        missing_component = replace(
+            base, component_payloads=base.component_payloads[:-1],
+        )
+        unsupported_ack = replace(
+            base,
+            interrupts=InterruptRecord(
+                accepted="INT", acknowledge_active=True, acknowledge_started=True,
+                device_effect_presence=AckPresence.UNKNOWN,
+                device_effect_commit=AckCommit.UNKNOWN,
+                device_effects=(DeviceAckEffect(
+                    "VDP", "unknown-ack", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+                ),),
+            ),
+        )
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="effect-deadline",
+        )
+        unresolved_cancel = replace(
+            base, watermark=Fraction(5), deadlines=(deadline,),
+            pending_cancellations=(CancellationRecord(
+                "vdp", "deadline", 1, Fraction(4),
+            ),),
+        )
+        invalid_states = (
+            malformed_log, missing_component, unsupported_ack, unresolved_cancel,
+        )
+        for index, invalid_state in enumerate(invalid_states):
+            artifact = SnapshotArtifact(
+                invalid_state.profile, invalid_state.model_version,
+                invalid_state, invalid_state.replay_log,
+                invalid_state.profile_revision,
+            )
+            capture_result = capture(invalid_state)
+            self.assertIn(
+                capture_result.code,
+                (SnapshotCode.INVALID_INPUT, SnapshotCode.UNSUPPORTED),
+            )
+            self.assertIsNone(capture_result.artifact)
+            self.assertEqual(capture_result.active_state, invalid_state)
+
+            restored = restore(
+                active, artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+                restore_operation_id=f"reject-{index}",
+                parent_causal_line_id="line-root",
+                registry=registry_before,
+            )
+            self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+            self.assertEqual(restored.active_state, active)
+            self.assertIsNone(restored.restored_state)
+            self.assertEqual(restored.restore_registry, registry_before)
 
 
 if __name__ == "__main__":
