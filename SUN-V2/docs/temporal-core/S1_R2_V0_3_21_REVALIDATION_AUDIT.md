@@ -111,11 +111,13 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Inventário atual do candidato | 339 testes declarados em 17 módulos; inventário não é PASS |
 | CI #47520290951 no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0` | FAIL — 339 testes, 61 errors (imports de fixture), 1 falha T15 (registry não preservado); mutation_status FAIL |
 | Correções pós-FAIL | commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` e `990faca7f7c9c844807cb944030d1c6122763df4`; import e registry corrigidos |
-| Runner + unittest + mutation suite no HEAD candidato posterior | PENDING CI |
+| CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id` no round-trip de transação; mutation suite bloqueada pela falha-base |
+| Correção pós-FAIL | commit `549ed3bdd616c0a6f1d6210333932b4ff2b10891`: expectativa agora preserva todos os campos e aceita somente a linha causal filha |
+| Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
-A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI #47520290951 falhou no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: 61 errors decorreram de imports ausentes no fixture; a falha T15 revelou que `restore()` não preservava o registry em rejeições antecipadas. Ambos os problemas foram corrigidos nos commits `0c958bcb...` e `990faca7...`; nova execução no HEAD posterior está pendente. Não promover evidência histórica para o SHA atual.
+A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI #47520290951 falhou no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: 61 errors decorreram de imports ausentes no fixture; a falha T15 revelou que `restore()` não preservava o registry em rejeições antecipadas. Corrigido em `0c958bcb...` e `990faca7...`. A CI #47520554599 no SHA `3e8973f3...` executou 339 testes, com 0 errors e 1 falha: a expectativa do round-trip de transações não considerava a linha causal filha gerada por restore. Corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891`; nova CI pendente. Não promover evidência histórica para o SHA atual.
 
 ## 6. Plano de fechamento R2
 
