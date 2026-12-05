@@ -1,6 +1,6 @@
 """Immutable causal-cut snapshot/restore oracle for R2-T11."""
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from fractions import Fraction
 import hashlib
@@ -305,12 +305,80 @@ class SnapshotArtifact:
 
 
 @dataclass(frozen=True)
+class RestoreOperationRecord:
+    restore_operation_id: str
+    snapshot_fingerprint: str
+    parent_causal_line_id: str
+    restored_causal_line_id: str
+
+
+@dataclass(frozen=True)
+class RestoreRegistry:
+    operations: tuple[RestoreOperationRecord, ...] = ()
+
+
+@dataclass(frozen=True)
+class LineToken:
+    identity: str
+    generation: int
+    causal_line_id: str
+
+
+def validate_line_token(state: MachineState, token: LineToken) -> bool:
+    """Accept a progress/deadline token only on the causal line that issued it."""
+    return (
+        isinstance(state, MachineState)
+        and isinstance(token, LineToken)
+        and type(token.identity) is str and bool(token.identity.strip())
+        and type(token.generation) is int and token.generation >= 0
+        and token.causal_line_id == state.causal_line_id
+    )
+
+
+def _snapshot_fingerprint(artifact: SnapshotArtifact) -> str:
+    """Fingerprint the immutable reference artifact for restore retry identity."""
+    return hashlib.sha256(repr(artifact).encode("utf-8")).hexdigest()
+
+
+def _restored_line_id(
+    restore_operation_id: str, parent_causal_line_id: str, snapshot_fingerprint: str,
+) -> str:
+    """Derive a deterministic child line identity from operation, parent, and snapshot."""
+    material = "\\0".join((
+        restore_operation_id, parent_causal_line_id, snapshot_fingerprint,
+    )).encode("utf-8")
+    return "line-" + hashlib.sha256(material).hexdigest()
+
+
+def _validate_restore_registry(registry: object) -> str | None:
+    """Validate unique restore-operation IDs and their immutable lineage records."""
+    if not isinstance(registry, RestoreRegistry) or type(registry.operations) is not tuple:
+        return "invalid restore registry"
+    seen = set()
+    for record in registry.operations:
+        if (
+            not isinstance(record, RestoreOperationRecord)
+            or any(type(value) is not str or not value.strip() for value in (
+                record.restore_operation_id, record.parent_causal_line_id,
+                record.restored_causal_line_id,
+            ))
+            or re.fullmatch(r"[0-9a-f]{64}", record.snapshot_fingerprint) is None
+            or not record.restored_causal_line_id.startswith("line-")
+            or record.restore_operation_id in seen
+        ):
+            return "invalid restore operation record"
+        seen.add(record.restore_operation_id)
+    return None
+
+
+@dataclass(frozen=True)
 class SnapshotEvaluation:
     code: SnapshotCode
     active_state: MachineState
     artifact: SnapshotArtifact | None = None
     restored_state: MachineState | None = None
     detail: str = ""
+    restore_registry: RestoreRegistry = RestoreRegistry()
 
 
 def _exact(value: object) -> bool:
@@ -493,8 +561,11 @@ def restore(
     *,
     expected_profile: str,
     expected_version: str,
+    restore_operation_id: str | None = None,
+    parent_causal_line_id: str | None = None,
+    registry: RestoreRegistry | None = None,
 ) -> SnapshotEvaluation:
-    """Validate the complete artifact before exposing the restored machine state."""
+    """Atomically restore as an idempotent operation or a distinct causal-line fork."""
     invalid = _validate_state(active_state)
     if invalid:
         return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, active_state, detail=invalid)
@@ -505,12 +576,91 @@ def restore(
         or type(expected_version) is not str or not expected_version.strip()
     ):
         return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, active_state, detail="invalid expected profile/version")
+    if (
+        type(restore_operation_id) is not str or not restore_operation_id.strip()
+        or type(parent_causal_line_id) is not str or not parent_causal_line_id.strip()
+    ):
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="restore_operation_id and parent_causal_line_id are required",
+        )
+    current_registry = registry if registry is not None else RestoreRegistry()
+    registry_error = _validate_restore_registry(current_registry)
+    if registry_error is not None:
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state, detail=registry_error,
+            restore_registry=current_registry if isinstance(current_registry, RestoreRegistry) else RestoreRegistry(),
+        )
     if artifact.profile != expected_profile or artifact.model_version != expected_version:
-        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="snapshot profile/model version mismatch")
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="snapshot profile/model version mismatch",
+            restore_registry=current_registry,
+        )
     if artifact.replay_log != artifact.state.replay_log:
-        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="artifact replay log diverges from state reference")
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="artifact replay log diverges from state reference",
+            restore_registry=current_registry,
+        )
     if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:
-        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="artifact metadata disagrees with state")
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="artifact metadata disagrees with state",
+            restore_registry=current_registry,
+        )
     if capture(artifact.state).code is not SnapshotCode.OK:
-        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="artifact contains an unsupported causal cut")
-    return SnapshotEvaluation(SnapshotCode.OK, active_state, artifact=artifact, restored_state=artifact.state)
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="artifact contains an unsupported causal cut",
+            restore_registry=current_registry,
+        )
+    if parent_causal_line_id != artifact.state.causal_line_id:
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="restore parent line does not match snapshot source line",
+            restore_registry=current_registry,
+        )
+
+    fingerprint = _snapshot_fingerprint(artifact)
+    previous = next(
+        (item for item in current_registry.operations
+         if item.restore_operation_id == restore_operation_id),
+        None,
+    )
+    if previous is not None:
+        if (
+            previous.snapshot_fingerprint != fingerprint
+            or previous.parent_causal_line_id != parent_causal_line_id
+        ):
+            return SnapshotEvaluation(
+                SnapshotCode.INVALID_INPUT, active_state,
+                detail="restore_operation_id reused with divergent snapshot or parent line",
+                restore_registry=current_registry,
+            )
+        restored = replace(
+            artifact.state, causal_line_id=previous.restored_causal_line_id,
+        )
+        return SnapshotEvaluation(
+            SnapshotCode.OK, active_state, artifact=artifact,
+            restored_state=restored, restore_registry=current_registry,
+        )
+
+    child_line = _restored_line_id(
+        restore_operation_id, parent_causal_line_id, fingerprint,
+    )
+    if any(item.restored_causal_line_id == child_line for item in current_registry.operations):
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="derived causal line identity collision",
+            restore_registry=current_registry,
+        )
+    record = RestoreOperationRecord(
+        restore_operation_id, fingerprint, parent_causal_line_id, child_line,
+    )
+    updated_registry = RestoreRegistry(current_registry.operations + (record,))
+    restored = replace(artifact.state, causal_line_id=child_line)
+    return SnapshotEvaluation(
+        SnapshotCode.OK, active_state, artifact=artifact,
+        restored_state=restored, restore_registry=updated_registry,
+    )
