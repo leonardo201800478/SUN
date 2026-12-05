@@ -1278,3 +1278,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Testes T11 cobrem round-trip de automatic TW, external WAIT, fixture WAIT, fonte UNKNOWN e rejeições de orçamento/progresso/nível. Mutation runner recebeu três mutantes para payload ausente, UNKNOWN e orçamento TW.
 - Inventário declarado: 324 testes; `test_snapshot.py` 47. Mutation inventory: 21 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
 - **R2-S1-005:** FIXED IN CANDIDATE; CI pendente no SHA que inclui WAIT/TW. R2 permanece BLOCKED; R2-S1-006..009 seguem abertos.
+
+
+### Addendum — composição integral IRQ/NMI/INT acknowledge no snapshot (2026-12-05)
+
+- `InterruptRecord` agora inclui `IFF1/IFF2`, `ei_delay`, transições identificadas INT/NMI futuras e aplicadas, instante comum de cada transição, última fronteira de amostragem, `nmi_edge_pending`, interrupção aceita, `acknowledge_started` separado de `acknowledge_active`, vetor e ledger de efeitos por dispositivo.
+- `DeviceAckEffect` preserva identidade do dispositivo/efeito, presença, estado de commit e instante de commit por subefeito. Agregado PRESENT sem ledger por dispositivo é inválido. Commit/presença/fronteira UNKNOWN durante acknowledge ativo gera `UnsupportedSnapshot`.
+- Validação exige transições APPLIED não posteriores à última fronteira e FUTURE estritamente posteriores; acknowledge/vector exige INT aceita e acknowledge iniciado. NMI permanece distinta de INT acknowledge.
+- Testes T11 adicionados para IFF/EI, transições futuras/aplicadas, limites de amostragem, acknowledge iniciado/ativo, vetor, efeitos parciais por dispositivo e UNKNOWN. Mutation runner recebeu três mutantes para aceitação de vetor sem INT/ack, transição futura no corte e ausência de ledger por dispositivo.
+- Inventário declarado: 330 testes; `test_snapshot.py` 53. Mutation inventory: 24 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-006:** FIXED IN CANDIDATE; CI pendente no SHA com composição IRQ/NMI. R2 permanece BLOCKED; R2-S1-007..009 ainda abertos.
