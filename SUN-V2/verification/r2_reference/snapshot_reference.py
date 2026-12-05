@@ -108,6 +108,14 @@ class ReplayLogEntry:
 
 
 @dataclass(frozen=True)
+class ReplayInputEffect:
+    input_identity: str
+    effect_identity: str
+    disposition: str
+    transaction_identity: str | None = None
+
+
+@dataclass(frozen=True)
 class ReplayLog:
     replay_id: str
     rom_sha256: str
@@ -240,6 +248,30 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
     )
     if state.consumed_input_ids != expected_prefix:
         return "consumed-input ledger does not match replay cursor prefix"
+    if (
+        type(state.consumed_input_effects) is not tuple
+        or len(state.consumed_input_effects) != state.input_cursor
+    ):
+        return "consumed-input effect ledger does not match replay cursor"
+    transactions = {item.identity: item for item in state.transactions}
+    for input_identity, effect in zip(expected_prefix, state.consumed_input_effects):
+        if (
+            not isinstance(effect, ReplayInputEffect)
+            or effect.input_identity != input_identity
+            or type(effect.effect_identity) is not str
+            or not effect.effect_identity.strip()
+            or effect.disposition not in ("committed", "pending_transaction")
+        ):
+            return "invalid consumed-input effect record"
+        if effect.disposition == "committed":
+            if effect.transaction_identity is not None:
+                transaction = transactions.get(effect.transaction_identity)
+                if transaction is None or effect.effect_identity not in transaction.committed_effects:
+                    return "committed input effect is absent from its transaction ledger"
+        else:
+            transaction = transactions.get(effect.transaction_identity)
+            if transaction is None or effect.effect_identity not in transaction.pending_effects:
+                return "pending input effect is not represented by an active transaction"
     return None
 
 
@@ -256,6 +288,7 @@ class MachineState:
     replay_id: str = "replay-default"
     causal_line_id: str = "line-root"
     consumed_input_ids: tuple[str, ...] = ()
+    consumed_input_effects: tuple[ReplayInputEffect, ...] = ()
     replay_log: ReplayLog | None = None
 
 
