@@ -1383,3 +1383,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Um mutante ainda apontava ao antigo formato de restore de deadlines FAILED (restored = replace(artifact.state, causal_line_id=child_line)); atualizado para a linha causal no novo replace composto.
 - O mutante de perda de pending_microsteps atingia corretamente dois testes (fork/round-trip e retry idempotente), mas o executor aceitava apenas um alvo e classificava o segundo como unrelated; o alvo agora aceita tupla de testes e exige AssertionError em todos, sem falhas alheias. O teste de fork também agora usa dois restore_operation_id distintos e verifica comprimento antes de indexar.
 - Correções nos commits 7c3d043d87edb12fd992704e113eeb21a053201f e f948bf38a0acd78563df2b35236547db09a8fcb5. Nova CI integral pendente; R2 segue BLOCKED.
+
+
+### CI FAIL — mutantes com múltiplos testes discriminantes (2026-12-05)
+
+- CI #47522591325, SHA 6356da92a753b38b47b02bbdda37a5d070334984: **342/342 testes PASS**, 0 errors, 0 failures; mutation suite **41 KILLED, 0 SURVIVED, 5 BLOCKED**.
+- Os cinco BLOCKED tinham AssertionError no alvo principal, mas a mesma mutação também afetava testes de fronteira que exercitam a mesma invariável: C=D causal order; restore de deadline FAILED/lifecycle; append same-time/logical order; prefixo aplicado; digest replay log/T15.
+- O executor já suporta múltiplos alvos. Atualizados os cinco target_test para declarar todos os testes discriminantes afetados, exigindo AssertionError em cada um e zero falhas alheias.
+- Correção no commit 99caa27f4171dda5d3c4928627059294c674c1c7. Nova CI integral pendente; R2 segue BLOCKED.
