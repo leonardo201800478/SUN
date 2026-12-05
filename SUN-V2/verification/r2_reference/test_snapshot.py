@@ -1149,5 +1149,66 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertIsNone(result.artifact)
 
 
+    def test_required_component_payloads_round_trip_as_opaque_versioned_records(self):
+        state = machine()
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertEqual(
+            tuple(item.component_identity for item in captured.artifact.state.component_payloads),
+            state.required_components,
+        )
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.component_payloads, state.component_payloads)
+
+    def test_missing_required_component_payload_is_unsupported_without_artifact(self):
+        state = machine(component_payloads=())
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_component_payload_digest_version_and_profile_revision_are_validated(self):
+        state = machine()
+        first = state.component_payloads[0]
+        invalid_payload_sets = (
+            (replace(first, payload_bytes=b"tampered"),) + state.component_payloads[1:],
+            (replace(first, payload_version="2"),) + state.component_payloads[1:],
+            (replace(first, profile_revision="other-profile-revision"),) + state.component_payloads[1:],
+        )
+        for payloads in invalid_payload_sets:
+            invalid_state = machine(component_payloads=payloads)
+            result = capture(invalid_state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, invalid_state)
+
+    def test_restore_rejects_different_component_profile_revision_atomically(self):
+        artifact = capture(machine()).artifact
+        revision = "SMS-NTSC-ABSTRACT-R2-2"
+        payloads = tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC", profile_revision=revision,
+                payload_version="1",
+                payload_bytes=f"active-revision:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        )
+        active = machine(profile_revision=revision, component_payloads=payloads)
+        result = restore(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
