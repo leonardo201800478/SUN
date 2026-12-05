@@ -622,6 +622,36 @@ def main() -> int:
                 "test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry",
             ),
         },
+        {
+            "name": "B_snapshot_accepts_ambiguous_same_time_replay_entries",
+            "source_relative": "snapshot_reference.py",
+            "old": "if (\n                any(order is None for order in orders)\n                or len(set(orders)) != len(orders)\n                or orders != tuple(sorted(orders))\n            ):",
+            "new": "if False and (\n                any(order is None for order in orders)\n                or len(set(orders)) != len(orders)\n                or orders != tuple(sorted(orders))\n            ):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_replay_log_with_wrong_rom_identity",
+            "source_relative": "snapshot_reference.py",
+            "old": "or log.rom_sha256 != state.rom_sha256",
+            "new": "or False and log.rom_sha256 != state.rom_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_identity_must_match_machine_rom_initial_state_and_contract"
+            ),
+        },
+        {
+            "name": "B_restore_accepts_snapshot_from_different_rom",
+            "source_relative": "snapshot_reference.py",
+            "old": "or active_state.rom_sha256 != artifact.state.rom_sha256",
+            "new": "or False and active_state.rom_sha256 != artifact.state.rom_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_rejects_active_machine_with_different_replay_identity"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
