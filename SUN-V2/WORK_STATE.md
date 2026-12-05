@@ -1,10 +1,10 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.20 CANDIDATA em revisão na PR #1567 — NÃO APROVADA; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
+> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2–R5 NÃO APROVADOS. R1 foi aprovado após EXIT-01/02/03 = PASS, findings C06/W ausente e NMI resolvidos, PR #1572 integrada e CI #47516641020 SUCCESS. R2 é o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-04
-**Branch desta atualização:** `docs/sms-frame-budget-8ms`
+**Última atualização:** 2026-12-05
+**Branch desta atualização:** `docs/s1-r1-authority-sync`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -29,7 +29,19 @@
 **HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **HEAD da main após PR #1547:** `00203221ba4cf223528644f3386beee5f8076bcd` (auditoria diferencial PSG SMS1 GEAR-001–006 e probes ares v148).
 **HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
+**HEAD da main após PR #1572:** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 aprovada; findings C06/NMI resolvidos).
+**HEAD da main após PR #1573:** `876558c061eeec387a75facb153035f265619b98` (sincronização de governança da Sprint S1).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
+
+## Atualização operacional — 2026-12-05
+
+- **Sprint S1, dias 1–2 / R1: CONCLUÍDOS.** Candidata aprovada: R1 v0.3.21.
+- R1-EXIT-01/02/03: PASS. R1-S1-001 (C06 com W ausente) e R1-S1-002 (fronteira de observação NMI) resolvidos.
+- PR #1572 integrada: merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`.
+- CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
+- Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
+- PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
+- R2 é o próximo gate permitido, mas **não iniciado** nesta execução. R2–R5 continuam não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; a implementação continua bloqueada até R5.
 
 ## Atualização operacional — 2026-12-04
 
