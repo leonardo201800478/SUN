@@ -9,7 +9,7 @@ from replay_reference import (
     accept_input, advance_to,
 )
 from snapshot_reference import (
-    AckCommit, AckPresence, InterruptRecord, MachineState, SnapshotCode,
+    AckCommit, AckPresence, DeviceAckEffect, InterruptRecord, MachineState, SnapshotCode,
     RestoreRegistry, build_replay_log, capture, restore,
 )
 from transaction_reference import (
@@ -142,9 +142,12 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
     def test_unknown_ack_window_has_no_snapshot_artifact_and_no_mutation(self):
         source = snapshot_state(
             interrupts=InterruptRecord(
-                accepted="INT", acknowledge_active=True,
+                accepted="INT", acknowledge_active=True, acknowledge_started=True,
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+                ),),
             ),
         )
         result = capture(source)
