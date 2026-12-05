@@ -178,3 +178,20 @@ O ReplayLog continha rom_sha256, initial_state_sha256 e contract_version, mas Ma
 - Alterações R2-S1-010/011: snapshot oracle, três testes direcionados e três mutantes. Inventário candidato declarado: 345 testes / 49 mutantes; contagem não é resultado de execução.
 - Novo HEAD após os patches de código: 1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67. CI/runner/mutation suite nesse SHA: NOT RUN / sem execução associada localizada. Não promover os resultados de #47523151843 para este SHA.
 - R2 permanece BLOCKED / NÃO APROVADO. A revisão adversarial complementar identificou e corrigiu estes dois gaps candidatos; ainda é necessária execução integral no SHA final, revisão adversarial do diff completo e closeout formal. R3–R5 continuam não aprovados; produção CHRONOS/V2 permanece bloqueada até R5.
+
+
+## 8. Resultado da CI integral e correção de fixture T15 — 2026-12-05
+
+### Execução #47525801536 — FAIL no HEAD `14261dcc83bb993b2db7a319a7a6dd3170e28256`
+
+- A suíte executou **345 testes**; 343 passaram e 2 falharam, ambos em `test_atomicity.py`: `test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic` e `test_incompatible_snapshot_restore_does_not_partially_replace_active_state`.
+- A causa foi uma fixture `snapshot_state()` construída posicionalmente em `test_atomicity.py`. A inclusão dos campos `rom_sha256`, `initial_state_sha256` e `contract_version` em `MachineState` deslocou os argumentos posicionais antigos: o campo de hash ROM recebia `()`, o hash inicial recebia a profile revision e a contract version recebia o tuple de componentes. A nova validação corretamente rejeitou a fixture como `InvalidInput` antes de exercitar os cenários T15 pretendidos.
+- Os novos testes R2-S1-010/011 passaram nesta execução. A mutation suite também iniciou, mas foi marcada FAIL/BLOCKED devido às duas falhas não relacionadas de T15, contaminando os alvos discriminantes. Não classificar mutantes como sobreviventes ou KILLED nessa execução.
+- Rust workspace regression, PowerShell, isolamento V1 e higiene documental: PASS. O agregador final falhou corretamente porque R2 Windows x64 falhou.
+
+### Correção candidata
+
+- `test_atomicity.py::snapshot_state()` foi convertida para argumentos nomeados em todos os campos após `replay_log`, explicitando os hashes ROM/estado inicial e `contract_version` idênticos aos do ReplayLog, além de `profile_revision`, `required_components` e `component_payloads`.
+- Isso corrige a fixture sem relaxar a validação de identidade nem modificar o contrato de produção/oráculo.
+- Commit de correção: `30bae6892ad6338bda7e8397e2147eb505578b8b`.
+- CI #47526986748 foi enfileirada para o novo HEAD; no momento do registro ainda não há resultado. R2 continua **BLOCKED / NÃO APROVADO** até a nova execução integral e mutation suite sem falhas alheias.
