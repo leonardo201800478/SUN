@@ -557,6 +557,36 @@ def main() -> int:
                 "test_component_payload_digest_version_and_profile_revision_are_validated"
             ),
         },
+        {
+            "name": "B_snapshot_allows_pending_microstep_at_closed_watermark",
+            "source_relative": "snapshot_reference.py",
+            "old": "or (state.watermark is not None and microstep.at_common <= state.watermark)",
+            "new": "or False and (state.watermark is not None and microstep.at_common <= state.watermark)",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_pending_microstep_from_parent_line",
+            "source_relative": "snapshot_reference.py",
+            "old": "or microstep.causal_line_id != state.causal_line_id",
+            "new": "or False and microstep.causal_line_id != state.causal_line_id",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
+            ),
+        },
+        {
+            "name": "B_snapshot_restore_drops_pending_microsteps",
+            "source_relative": "snapshot_reference.py",
+            "old": "pending_microsteps=tuple(\n            replace(item, causal_line_id=child_line)\n            for item in artifact.state.pending_microsteps\n        ),",
+            "new": "pending_microsteps=(),",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
