@@ -227,11 +227,11 @@ Se a presença de efeito de dispositivo no INT acknowledge ou sua fronteira de c
 
 Restore incompatível com perfil, identidade, geração ou formato é **IncompatibleSnapshot** e não pode alterar a máquina ativa parcialmente.
 
-### 7.5 Mapeamento normativo dos marcos às fronteiras de barramento
+### 7.5 Mapeamento normativo dos marcos às fronteiras de barramento e de observação da CPU
 
 Todo marco exigido por uma operação MUST apontar para uma fronteira nomeada. A fronteira semântica fica definida nesta seção; quando a fonte não determina a borda física exata, essa coordenada permanece **UNKNOWN** e não pode ser substituída por fase presumida. UNKNOWN limita a alegação de fidelidade do perfil/operação, mas não deixa o marco sem contrato.
 
-| Classe/operação | Marco | Fronteira de barramento exigida | Evidência e limite |
+| Classe/operação | Marco | Fronteira exigida | Evidência e limite |
 |---|---|---|---|
 | Todas | Admissão da requisição | Antes do início do primeiro ciclo e antes de qualquer efeito da transação; sujeita à fronteira temporal A(E) quando for entrada/cancelamento causal | Fronteira lógica do contrato; não é uma borda elétrica |
 | Memória — leitura | Início | Início do M-cycle de leitura declarado pela operação Z80/perfil | M-cycles/T-states são FACT conforme Zilog UM008011-0816; duração exata depende da operação |
