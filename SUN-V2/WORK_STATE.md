@@ -1180,3 +1180,10 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - T10 também não possui IFF2 no seu `IrqState`; revisar cobertura/escopo após R1 vigente aprovado, sem inferir efeitos físicos não evidenciados.
 - R2-T11/T15 precisa provar snapshot/restore dos estados WAIT/TW e IRQ completos, sem repetir amostragem, TW ou commit.
 - Nenhum código Rust/Python do oracle foi alterado. R1 continua não aprovado; R2–R5 não aprovados.
+
+
+## Continuidade — gerações de deadline no snapshot (2026-12-05)
+
+- R1-AUD-018: o modelo de deadlines R2 permite preservar geração terminal antiga e nova geração ativa para a mesma identidade; o modelo de snapshot rejeita qualquer repetição de identidade, mesmo com geração distinta.
+- O teste de lifecycle cobre estados individualmente, mas não substituição/cancelamento + nova geração + snapshot/restore. É necessário decidir se tombstones/histórico devem ser preservados ou provar que a geração vigente basta para fencing de tokens antigos.
+- Lacuna documental registrada em `R1_GAP_AUDIT_002.md`. Nenhum código Rust/Python ou oracle foi alterado. R1 permanece draft/não aprovado; R2–R5 permanecem não aprovados.
