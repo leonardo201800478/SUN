@@ -98,6 +98,27 @@
 - **Lacuna de verificação:** após decisão normativa, R2-T12/T15 precisa de casos que provoquem falha após prefixo potencialmente admitido: identidade divergente intra-lote, entrada posterior LateInput e participante/conversão indisponível. Os asserts devem verificar estado exato, sequência, ledger e metadados de continuação quando aplicáveis. O teste deve também fixar o tratamento de descritor idêntico repetido no mesmo lote, distinguindo-o de retry em chamada posterior.
 - **Estado:** BLOQUEADOR DE R1-EXIT-02/R2-T12 enquanto a política do lote estiver indefinida. Nenhuma semântica foi escolhida e nenhuma implementação foi alterada.
 
+### R1-AUD-016 — snapshot R2 perde a decomposição causal de WAIT/TW
+
+- **Origem:** R1 v0.3.19 §§16.8 e 16.10.10; inspeção de `verification/r2_reference/wait_reference.py`, `snapshot_reference.py` e `test_snapshot.py`.
+- **FACT — contrato R1 §16.10.10:** o snapshot MUST preservar separadamente a fonte (`automatic_tw`, `external_wait` ou `fixture_wait`), TWs automáticos requeridos/consumidos, TWs externos consumidos, amostragens observadas, estado WAITING/RUNNING, próximo ponto de amostragem e token/progresso da transação.
+- **FACT — modelo auxiliar R2-T09:** `WaitCycle` contém `source`, orçamento e consumo de TW automático, TW externo consumido, amostras, estado, próximo ponto e `progress_token`. As 11 regressões exercitam as três origens, UNKNOWN, amostragem T2/TW e orçamento automático.
+- **FACT — snapshot R2-T11:** `TransactionRecord` serializa apenas `wait_source: str | None`, `sampled` genérico, `progress_common` e `next_marker`. Não contém os contadores de TW, a fonte tipada, WAITING/RUNNING específico, o próximo ponto T2/TW nem o token do ciclo. `test_snapshot.py` não compõe um `WaitCycle` em `TransactionRecord` nem testa round-trip/restore entre T2, TWs repetidos e liberação.
+- **OBSERVATION:** R2-T09 demonstra o ciclo WAIT isoladamente, mas R2-T11 não prova sua preservação no snapshot composto. Um restore não consegue reconstruir o próximo ponto de amostragem ou distinguir TW automático já consumido de TW externo consumido a partir do payload atual.
+- **Consequência:** R2-T11/T15 precisa de payload tipado de WAIT/TW e casos de snapshot/restore em T2 pendente, WAIT ativo entre TWs, liberação com orçamento automático ainda pendente e UNKNOWN. Verificar que nenhum TW/amostragem seja repetido ou inventado.
+- **Estado:** BLOQUEADOR DE R2-T11; lacuna de composição a resolver após aprovação de R1. Não alterar o oracle histórico antes disso.
+
+### R1-AUD-017 — snapshot IRQ/NMI não preserva o estado normativo completo
+
+- **Origem:** R1 v0.3.19 §§9, 16.9 e 16.10.12; inspeção de `verification/r2_reference/irq_reference.py`, `snapshot_reference.py` e `test_snapshot.py`.
+- **FACT — contrato R1 §16.10.12:** o registro de IRQ/INT/NMI MUST preservar `IFF1/IFF2`, EI delay, transições futuras e já aplicadas com identidade, última fronteira de amostragem, borda NMI pendente, interrupção aceita, estado de acknowledge, vetor amostrado e ledger/commit de efeito por dispositivo.
+- **FACT — modelo auxiliar R2-T10:** `IrqState` inclui `iff1` e `ei_delay`, transições e identidades aplicadas, `last_sample_common`, linha INT/NMI, borda pendente, aceitação, acknowledge, vetor e flag de commit. Não possui `iff2`.
+- **FACT — snapshot R2-T11:** `InterruptRecord` contém níveis INT/NMI, borda NMI pendente, interrupção aceita, acknowledge ativo, vetor e metadados de efeito do dispositivo. Não contém `iff1`, `iff2`, EI delay, transições futuras/aplicadas ou suas identidades, nem última fronteira de amostragem. O payload de snapshot também não referencia/compoõe o `IrqState` de T10.
+- **FACT — testes:** `test_irq.py` valida EI delay e algumas transições no modelo isolado; `test_snapshot.py` valida consistência de acknowledge/vetor/commit, mas não round-tripa os campos ausentes porque eles não existem no registro de snapshot.
+- **OBSERVATION:** T10 e T11 são evidências separadas. O snapshot histórico não pode reconstruir o estado de interrupção completo exigido por R1, mesmo quando o modelo auxiliar T10 o conhece parcialmente.
+- **Consequência:** R2-T11 precisa de um payload IRQ tipado que componha o estado completo, incluindo IFF1/IFF2 e EI delay, transições com identidade/ledger e fronteira observada. R2-T10 precisa definir/cobrir IFF2 e os efeitos de aceitação NMI no escopo do modelo; não inferir transições físicas ou microtiming além da evidência.
+- **Estado:** BLOQUEADOR DE R2-T10/T11; lacuna de composição a resolver após aprovação de R1. Não alterar o oracle histórico antes disso.
+
 ## 3. Estado do modelo de referência R2
 
 As issues #1435, #1439, #1451, #1456, #1460 e #1463 identificam lacunas reais no pacote R2 histórico:
