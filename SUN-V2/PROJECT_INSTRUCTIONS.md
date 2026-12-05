@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **RESET DE GOVERNANÇA — 04/12/2026 (autoridade vigente):** R0 permanece APROVADO. R1 está **EM ELABORAÇÃO — NÃO APROVADO**. R2, R3, R4 e R5 estão **NÃO APROVADOS** para a sequência de gates vigente. Os closeouts, aprovações, ADRs e merges citados nos registros abaixo são preservados como histórico técnico/administrativo das decisões anteriores; não constituem aprovação vigente nem autorização atual para ampliar a implementação de produção CHRONOS/V2. Esta decisão do responsável supersede o status operacional anterior, sem apagar commits ou reescrever o que foi registrado historicamente. Nenhum novo código de produção CHRONOS/V2 antes da aprovação vigente de R5.
+> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO sob delegação de autoridade técnica do responsável (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2, R3, R4 e R5 NÃO APROVADOS. A aprovação R1 cobre somente os contratos temporais e EXIT-01/02/03; não autoriza código de produção. Nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Registros anteriores permanecem preservados como histórico.
 
 ## 1. Papel, missão e escopo
 
@@ -36,7 +36,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 O **CHRONOS / Temporal Core** é o componente previsto para governar o tempo virtual e a coordenação causal no V2. A baseline técnica atual está consolidada em `docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md`: híbrido conservador, tempo exato `MachineTime(u128)` com resto/fase racional, avanço limitado, sincronização causal sob demanda, agenda seletiva de deadlines e coordenação single-thread inicial. Essa baseline foi publicada para deliberação R5; é proposta técnica, não aprovação vigente. ADR-0004/0005 permanecem registros históricos e não substituem os gates atuais. Até aprovação vigente de R5, não há autorização para iniciar ou ampliar código de produção CHRONOS/V2.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
-- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos temporais vigentes; enquanto R1 estiver em elaboração, as regras existentes são baseline de trabalho, não contrato aprovado.
+- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos R1 v0.3.21 aprovados. A aprovação R1 não escolhe representação/algoritmo nem autoriza produção; essas decisões continuam condicionadas aos gates R2–R5.
 - Preservar resto/fase nas conversões de domínio; não usar ponto flutuante como fonte de verdade temporal.
 - Não inventar fases físicas, precedência elétrica, WAIT interno ou microtiming sem evidência.
 - Distinguir TW automático do Z80, WAIT externo e WAIT injetado por fixture.
@@ -62,12 +62,12 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado abaixo é o estado vigente após o reset de governança de 04/12/2026. Aprovações anteriores permanecem como fatos históricos, mas não contam como aprovação vigente desta sequência.
+A ordem R0–R5 continua mandatória. O estado abaixo é o estado vigente em 05/12/2026, após aprovação de R1 v0.3.21. Aprovações anteriores permanecem como fatos históricos e não substituem as decisões vigentes.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
-| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **EM ELABORAÇÃO — NÃO APROVADO.** A candidata v0.3.20 foi publicada na `main` pela PR #1567; `accept_batch()` é atômico e `input_cursor` representa o prefixo consumido. Permanecem pendentes revisão independente do SHA publicado e aprovação explícita do responsável após confirmação dos EXIT-01/02/03. Consulte `docs/temporal-core/R1_GAP_AUDIT_001.md` e `docs/temporal-core/R1_GAP_AUDIT_002.md`. |
+| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.21 em 05/12/2026.** EXIT-01/02/03 = PASS; findings C06/W ausente e NMI resolvidos; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI #47516641020 SUCCESS. R2 é o próximo gate permitido, ainda não iniciado nesta etapa. Consulte `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **NÃO APROVADO.** O artefato e CI históricos de #1283 permanecem preservados; sua cobertura e aderência devem ser reavaliadas contra o R1 atual antes de eventual aprovação. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **NÃO APROVADO.** Os pacotes históricos P-A/P-D/P-E e seus closeouts são evidência de pesquisa, não seleção de candidato nem aprovação vigente. Replanejar após R1 e R2 atuais. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
@@ -116,7 +116,7 @@ Registrar fonte, revisão/versão, SHA quando aplicável, perfil de hardware, am
 
 ## 6. Git, branches, PRs e CI
 
-- Toda mudança de desenvolvimento deve ocorrer em branch própria e PR para `main`; nunca fazer commits diretos na `main`. Cada etapa tecnicamente concluída deve ser isolada em uma fatia pequena, revisável e independente, com sua própria PR diretamente contra `main` (evitar cadeias longas de PRs empilhadas sobre branches não integradas).
+- Preferir branch própria e PR para `main`, com uma fatia pequena, revisável e independente por PR. Commits diretos na `main` são permitidos somente com autorização explícita do responsável e quando as regras de proteção do repositório permitirem; a autorização ampla de 05/12/2026 foi concedida, mas a proteção atual exige PR e checks obrigatórios, portanto usar PR enquanto essa regra existir.
 - PR só deve ser aberta quando o escopo da etapa, diff, revisão técnica e validação proporcional estiverem prontos. Trabalho ainda incompleto permanece na branch de desenvolvimento; não publicar código incompleto apenas para marcar progresso.
 - **Integração incremental obrigatória:** assim que uma etapa/fatia estiver resolvida, revisada, com os checks aplicáveis verdes no HEAD final e sem violar gates ou dependências, fazer merge da PR em `main` imediatamente. Em seguida, atualizar a branch da próxima etapa a partir da nova `main`, abrir/revisar sua PR e repetir o ciclo. Não acumular várias etapas já concluídas aguardando uma PR guarda-chuva. A `main` deve permanecer como baseline executável/documental mais recente do trabalho concluído.
 - A autorização explícita do responsável para esta política permanente está concedida; portanto, não aguardar uma nova confirmação de merge para PRs que satisfaçam os critérios acima. Não aguardar review humano. Ainda assim, fazer auto-revisão adversarial do diff e verificar conflitos, dependências, escopo e evidência no SHA exato antes de integrar. Se um check estiver pendente, falhar, tiver sido SKIPPED quando obrigatório, ou se a PR depender de gate/decisão não aprovada, não fazer merge; corrigir e reexecutar.
