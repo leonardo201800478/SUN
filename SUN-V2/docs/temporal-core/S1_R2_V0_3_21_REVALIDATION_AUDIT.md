@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 **Data:** 2026-12-05
-**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; correções do oráculo e execução de regressão ainda pendentes.
+**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; duas correções foram implementadas na branch candidata (T06 e atomicidade de `accept_batch()`), mas CI e as lacunas de snapshot/replay permanecem pendentes.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
@@ -33,14 +33,14 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-001 — deadline publication ignora progresso de participante não proprietário
 
-**Classificação:** FAIL — incompatibilidade estática com R1 §3.4/C06.
+**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata agora rejeita D<=P_d de qualquer participante não proprietário e adiciona casos discriminantes para P_d=D e P_d<D.
 **Evidência:** `publish_deadline()` valida a presença do conjunto de participantes, mas a auditoria histórica identifica comparação somente com o progresso do proprietário e W. O helper `machine()` de `test_deadlines.py` atribui progresso igual aos participantes, não discriminando a fronteira exigida.
 
 **Correção/teste exigido:** construir casos com D=P_owner, microstep explícito, e P_d não proprietário igual ou maior que D; também D<P_d não proprietário. Exigir `LateInput`, estado idêntico e ausência de claim/efeito. Preservar casos positivos quando todos os não proprietários estão estritamente antes de D e W está ausente ou W<D.
 
 ### R2-S1-002 — `accept_batch()` não prova lote atômico
 
-**Classificação:** FAIL — incompatibilidade estática com R1 §16.11.10.
+**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata pré-valida duplicidade intra-lote, exige retry integral idêntico ou nenhuma identidade preexistente, simula a admissão antes de publicar e retorna o estado pré-lote em qualquer rejeição. Foram adicionados testes para falha posterior, duplicidade, retry parcial e retry integral.
 **Evidência:** o modelo histórico processa itens por chamadas sequenciais de `accept_input()`; a auditoria R1-AUD-015 registra possibilidade de prefixo durável quando um item posterior falha. R1 v0.3.21 exige pré-validação integral e publicação única.
 
 **Correção/teste exigido:** pré-validar o lote inteiro sem publicar; testar falha no primeiro, intermediário e último item, duplicidade intra-lote, descritor divergente, sobreposição parcial de retry e retry integral idêntico. Qualquer rejeição deve retornar `InvalidInput` (ou a classe temporal normativa aplicável) com igualdade exata do estado pré/pós-lote. Retry integral idêntico deve ser idempotente.
@@ -117,8 +117,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 ## 6. Plano de fechamento R2
 
-1. Corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
-2. Corrigir T12 para `accept_batch()` atômico e vincular cursor ao log/digest/ledger.
+1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
+2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico e cobrir falha posterior, duplicidade e retries; permanece pendente vincular cursor ao log/digest/ledger.
 3. Definir o payload composto mínimo e independente para replay identity, restore lineage, WAIT/TW, IRQ/NMI, deadlines e componentes obrigatórios.
 4. Corrigir T11 para validar/capturar/restaurar o estado composto como unidade atômica.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
