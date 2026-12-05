@@ -68,7 +68,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-006 — estado IRQ/NMI serializado incompleto
 
-**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.12.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `InterruptRecord` agora preserva IFF1/IFF2, EI delay, transições futuras/aplicadas com identidade/linha/nível/instante, última fronteira de amostragem, borda NMI pendente, interrupção aceita, acknowledge_started/active, vetor e ledger de efeitos por dispositivo. O modelo valida transições em relação à fronteira, exige INT para acknowledge/vetor e rejeita ledger agregado PRESENT sem efeitos por dispositivo. UNKNOWN em presença/commit/fronteira no intervalo de acknowledge produz `UnsupportedSnapshot`. Testes cobrem round-trip, combinações inválidas, efeitos parciais por dispositivo e UNKNOWN.
 **Evidência:** T10 não inclui IFF2; `InterruptRecord` do T11 não preserva IFF1/IFF2, EI delay, transições futuras/aplicadas e identidades, nem última fronteira de amostragem. O modelo auxiliar IRQ não está composto no snapshot.
 
 **Correção/teste exigido:** compor estado IRQ/NMI integral, incluindo os campos normativos, e testar restore de INT/NMI, borda NMI, EI delay, acknowledge, vetor e ledger de efeito. Combinações inalcançáveis devem resultar em `IncompatibleSnapshot`; presença/commit UNKNOWN deve resultar em `UnsupportedSnapshot`, sem artefato e sem mutação.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing e WAIT/TW tipado; permanece pendente IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
-4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW; ainda precisa incluir IRQ/NMI, deadlines e payloads versionados.
+3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado e IRQ/NMI completo; permanece pendente deadlines e payloads versionados dos componentes obrigatórios.
+4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI; ainda precisa incluir deadlines e payloads versionados.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
