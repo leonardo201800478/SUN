@@ -5,7 +5,7 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. PR #1283 / CI #10798 and the 315-test inventory are historical evidence; the oracle is being revalidated against R1 v0.3.21. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. PR #1283 / CI #10798 and the 320-test inventory are historical evidence; the oracle is being revalidated against R1 v0.3.21. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
@@ -35,7 +35,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The historical R2 reference baseline was extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **315 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The historical R2 reference baseline was extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **320 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -47,7 +47,7 @@ The historical R2 reference baseline was extended with **15 R2-T11 snapshot-inte
 | `test_transaction.py` | 18 | T08: all transaction states, retry identity, sample/commit exactly-once, cancellation, partial failure and explicit recovery |
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
-| `test_snapshot.py` | 38 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
+| `test_snapshot.py` | 43 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
 | `test_replay.py` | 36 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
 | `test_z80_bridge_boundary_model.py` | 16 | Z80-INT-002B auxiliary model: safe horizon and pre-edge/endpoint obligations, tie sets, explicit resolution, same-edge release, stale grants, LateInput and fractional-edge rejection |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
@@ -56,7 +56,7 @@ The historical R2 reference baseline was extended with **15 R2-T11 snapshot-inte
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 16 snapshot mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 18 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
