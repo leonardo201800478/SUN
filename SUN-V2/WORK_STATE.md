@@ -1,10 +1,10 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2–R5 NÃO APROVADOS. R1 foi aprovado após EXIT-01/02/03 = PASS, findings C06/W ausente e NMI resolvidos, PR #1572 integrada e CI #47516641020 SUCCESS. R2 é o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
+> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2 teve validação automatizada integral PASS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, mas permanece **BLOCKED / NÃO APROVADO** até revisão adversarial final, closeout e aprovação explícita. PR #1575 (`audit/r2-r1-v0-3-21-revalidation`) aberta e não mesclada. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-05
-**Branch desta atualização:** `docs/s1-r1-authority-sync`
+**Branch de revalidação R2 ativa:** `audit/r2-r1-v0-3-21-revalidation`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -41,7 +41,7 @@
 - CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
 - Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
 - PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
-- R2 é o próximo gate permitido, mas **não iniciado** nesta execução. R2–R5 continuam não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; a implementação continua bloqueada até R5.
+- R2 em revalidação direcionada na PR #1575. Findings R2-S1-001..011 FIXED IN CANDIDATE. CI #47527021757 SUCCESS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner R2 executado duas vezes, 345/345 em ambas, unittest 345/345, 49/49 mutantes KILLED; P_d/H_d 62/62; R2-B 384/384, 23/23 mutantes KILLED e `first_divergence=null`. Windows Rust fmt/Clippy/test/build Release, PowerShell, isolamento V1, docs hygiene e agregador PASS. R3, PSG diagnostic generator e workflow validation SKIPPED; Linux executável NOT RUN. R2 ainda BLOCKED até revisão adversarial final, closeout e aprovação explícita. Nenhum código de produção CHRONOS/V2 foi alterado; produção continua bloqueada até R5.
 
 ## Atualização operacional — 2026-12-04
 
@@ -1215,3 +1215,202 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - PR #1567 aberta: https://github.com/leonardo201800478/SUN/pull/1567. Branch `docs/r1-accept-batch-atomic-closeout`, baseada em `main` `d6cee0ceeb64b52a2cbb47c0eabbd4598f970379`; consultar a PR para o HEAD vigente, pois a revisão documental continua recebendo commits.
 - A PR é documental; nenhum código Rust/Python, oracle R2 ou produção foi alterado. CI documental e revisão independente ainda pendentes. R1 permanece EM ELABORAÇÃO — NÃO APROVADO; R2–R5 não aprovados; produção CHRONOS/V2 continua bloqueada até R5 vigente.
 - Próxima ação: concluir CI e revisão independente do SHA exato da PR #1567; confirmar R1-EXIT-01/02/03. Após merge e aprovação formal de R1, reconstruir/revalidar o oracle R2 contra v0.3.20; não transplantar implementação/testes históricos automaticamente.
+
+
+---
+
+## Sprint S1 — auditoria R2 contra R1 v0.3.21 (2026-12-05)
+
+- **Baseline main inspecionada:** `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`; R1 v0.3.21 blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`.
+- **Relatório:** `docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md`.
+- **Resultado:** R2 **BLOCKED / NÃO APROVADO**. A inspeção estática encontrou incompatibilidades no R2 histórico: publicação de deadline não valida progresso de não proprietários; `accept_batch()` não prova atomicidade; `input_cursor` não está composto com log/digest/ledger; restore não modela `restore_operation_id`/`causal_line_id`; snapshot não preserva WAIT/TW completo, IRQ/NMI completo (incluindo IFF2/EI delay/transições), nem metadados causais completos de deadline; payloads tipados/versionados dos componentes obrigatórios não estão demonstrados.
+- **Findings:** R2-S1-001..007 = FAIL por inspeção estática contra R1 v0.3.21; R2-S1-008..009 = BLOCKED por composição/atomicidade não demonstradas.
+- **Testes:** 302 é a contagem inventariada no README, não resultado atual. Runner, unittest, mutation suite e execução Linux/Windows no candidato revalidado = NOT RUN. CI #10798 permanece evidência histórica contra R1 v0.3.18.
+- **R2-B:** preservado como candidato não normativo; não transplantar automaticamente.
+- **Produção:** NO CODE CHANGE; nenhuma alteração funcional Rust/Python foi feita nesta auditoria. Nenhum gate R3–R5 promovido.
+- **Próximo:** corrigir T06/T11/T12/T15 e executar regressão discriminante no SHA exato; somente após revisão adversarial e CI aplicável PASS preparar closeout/aprovação R2.
+
+
+### Addendum — correções R2 T06/T12 na branch candidata (2026-12-05)
+
+- `deadline_reference.py`: `publish_deadline()` agora valida D estritamente posterior ao progresso de cada participante não proprietário; testes cobrem P_d=D e P_d<D com D=P_owner/microstep.
+- `replay_reference.py`: `accept_batch()` simula a admissão antes da publicação, rejeita duplicidade intra-lote e retry parcial, aceita somente retry que corresponda a uma fronteira de lote previamente registrada e retorna o estado pré-lote em falha.
+- `ReplayState.accepted_batches` preserva a partição do log por chamadas atômicas; validação exige que o flatten dos grupos corresponda exatamente ao log aceito. Isso impede retry de subconjunto de uma chamada multi-item.
+- Testes novos: +2 em `test_deadlines.py` e +6 em `test_replay.py`. O inventário passa a 310 casos declarados; mutation runner ampliado com quatro mutantes específicos de T06/T12.
+- Estado: alterações apenas no oráculo Python de verificação e seus testes, sem produção Rust/V2. CI do SHA final ainda precisa confirmar os resultados.
+
+
+### Addendum — composição causal replay-log/cursor no snapshot (2026-12-05)
+
+- `snapshot_reference.py` agora define `ReplayLogEntry` e `ReplayLog` imutáveis; o digest SHA-256 é calculado sobre representação canônica contendo replay_id, ROM SHA-256, perfil, hash do estado inicial, versão do contrato/modelo e sequência ordenada de entradas aceitas.
+- `MachineState` registra `replay_id`, `causal_line_id`, `input_cursor`, `consumed_input_ids` e referência ao log; `SnapshotArtifact` inclui a mesma referência de log. Captura/restore validam identidade, digest, sequência one-based, monotonicidade temporal, faixa do cursor e igualdade exata do ledger com o prefixo consumido. Log ausente produz `UnsupportedSnapshot`; divergência no artefato produz `IncompatibleSnapshot`.
+- Testes T11 ampliados: round-trip com cursor 123 e log de 123 entradas; cursor acima de accepted_count; prefixo divergente; digest/identidade divergentes; log ausente; referência do artifact divergente.
+- Inventário declarado atualizado de 310 para 314 testes, com `test_snapshot.py` 37 casos. Isso é inventário, não PASS.
+- CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` confirmou o runner R2 e checks aplicáveis PASS antes desta composição. A composição replay-log/cursor foi adicionada depois e exige nova CI no SHA final.
+- Findings: R2-S1-003 agora FIXED IN CANDIDATE; R2-S1-004..007 continuam abertos. R2 permanece BLOCKED; nenhum gate posterior promovido.
+
+
+### Addendum — vínculo do cursor a efeitos consumidos (2026-12-05)
+
+- `MachineState` recebeu `consumed_input_effects`, um registro por entrada no prefixo consumido. Cada registro identifica o input e o efeito; classifica-o como `committed` ou `pending_transaction`.
+- Efeito comprometido associado a transação deve existir no ledger `committed_effects` dessa transação. Efeito pendente exige transação presente no mesmo snapshot e identidade de efeito em `pending_effects`. Cursor não pode avançar sem registro correspondente; isso modela a regra R1 de entrega causal e efeito incorporado ao corte.
+- Teste T11 comprova restore de uma entrada cujo efeito iniciou transação ainda pendente, preservando tanto o registro de consumo quanto a transação. Casos de efeito ausente e prefixo divergente rejeitam sem artefato.
+- Mutation runner ganhou três mutantes: bypass do digest, bypass do cursor/prefixo e aceitação de entrada consumida sem registro de efeito. Total de mutantes do inventário: 16 snapshot, 10 replay e 3 deadline.
+- Inventário declarado: 315 testes; `test_snapshot.py` 38. A contagem não é resultado de execução.
+- **R2-S1-003:** FIXED IN CANDIDATE (aguarda CI do SHA com a composição completa). R2 continua BLOCKED.
+
+
+### Addendum — identidade de restore, fork causal e fencing (2026-12-05)
+
+- `restore()` no oráculo T11 agora exige `restore_operation_id` e `parent_causal_line_id`. Cada operação é registrada em `RestoreRegistry` com fingerprint do snapshot e linha pai.
+- Retry do mesmo ID + mesmo snapshot + mesma linha pai retorna a mesma `causal_line_id` e não cria novo registro. Reutilização com snapshot/pai divergente retorna `InvalidInput` sem alterar estado ativo ou registry.
+- ID de operação distinto no mesmo snapshot/pai cria linha filha distinta e determinística. O snapshot original permanece imutável e reutilizável.
+- `LineToken` carrega identidade da linha; `validate_line_token()` rejeita tokens do pai e de linhas irmãs na linha restaurada.
+- Testes T11 adicionados para IDs obrigatórios, retry idempotente, divergência, forks irmãos e token fencing. Mutation runner ganhou dois mutantes de divergência de restore ID e aceitação de token cross-line.
+- Inventário declarado: 320 testes; `test_snapshot.py` 43. Mutation inventory: 18 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-004:** FIXED IN CANDIDATE; CI do SHA final pendente. R2 permanece BLOCKED; R2-S1-005..009 ainda não fechados.
+
+
+### Addendum — payload tipado de WAIT/TW no snapshot (2026-12-05)
+
+- `TransactionRecord` agora compõe `WaitCycleRecord` tipado: `automatic_tw`, `external_wait`, `fixture_wait` ou `unknown`; TWs automáticos requeridos/consumidos; TWs externos consumidos; amostras identificadas com ponto/instante/nível; estado WAITING/RUNNING; próximo ponto de amostragem; token e progresso.
+- A validação impede orçamento TW negativo/excedido, TW automático em fonte não automática, divergência do progresso da transação, WAITING sem próximo ponto e conversão de UNKNOWN em nível conhecido. `wait_source` textual sem payload tipado é rejeitado.
+- Testes T11 cobrem round-trip de automatic TW, external WAIT, fixture WAIT, fonte UNKNOWN e rejeições de orçamento/progresso/nível. Mutation runner recebeu três mutantes para payload ausente, UNKNOWN e orçamento TW.
+- Inventário declarado: 324 testes; `test_snapshot.py` 47. Mutation inventory: 21 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-005:** FIXED IN CANDIDATE; CI pendente no SHA que inclui WAIT/TW. R2 permanece BLOCKED; R2-S1-006..009 seguem abertos.
+
+
+### Addendum — composição integral IRQ/NMI/INT acknowledge no snapshot (2026-12-05)
+
+- `InterruptRecord` agora inclui `IFF1/IFF2`, `ei_delay`, transições identificadas INT/NMI futuras e aplicadas, instante comum de cada transição, última fronteira de amostragem, `nmi_edge_pending`, interrupção aceita, `acknowledge_started` separado de `acknowledge_active`, vetor e ledger de efeitos por dispositivo.
+- `DeviceAckEffect` preserva identidade do dispositivo/efeito, presença, estado de commit e instante de commit por subefeito. Agregado PRESENT sem ledger por dispositivo é inválido. Commit/presença/fronteira UNKNOWN durante acknowledge ativo gera `UnsupportedSnapshot`.
+- Validação exige transições APPLIED não posteriores à última fronteira e FUTURE estritamente posteriores; acknowledge/vector exige INT aceita e acknowledge iniciado. NMI permanece distinta de INT acknowledge.
+- Testes T11 adicionados para IFF/EI, transições futuras/aplicadas, limites de amostragem, acknowledge iniciado/ativo, vetor, efeitos parciais por dispositivo e UNKNOWN. Mutation runner recebeu três mutantes para aceitação de vetor sem INT/ack, transição futura no corte e ausência de ledger por dispositivo.
+- Inventário declarado: 330 testes; `test_snapshot.py` 53. Mutation inventory: 24 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-006:** FIXED IN CANDIDATE; CI pendente no SHA com composição IRQ/NMI. R2 permanece BLOCKED; R2-S1-007..009 ainda abertos.
+
+
+### Addendum — descritores causais de deadline e cancelamentos no snapshot (2026-12-05)
+
+- `DeadlineRecord` agora preserva owner, `effect_identity`, comutatividade, `phase_order` + `phase_evidence` e microstep, além de identidade/geração/instante/estado/ledger/erro.
+- `MachineState.pending_cancellations` preserva cancelamentos ainda não arbitrados com owner, identidade/geração, instante, microstep e fase/evidência. A validação exige correspondência com deadline e owner; se C<=D ainda está pendente, W não pode ter fechado através de D.
+- Histórico de deadline com a mesma identidade e gerações distintas é permitido quando gerações anteriores estão terminais (CANCELLED/SUPERSEDED/COMPLETED/FAILED); uma geração antiga ainda viva impede snapshot. Identidades de efeito permanecem únicas.
+- Testes T11 cobrem round-trip dos metadados e cancelamentos, geração antiga superseded + geração nova scheduled, bloqueio de W com cancelamento supressor pendente e validação de owner/effect/phase/microstep. Mutation runner ganhou três mutantes de geração, cancelamento/W e consistência de fase.
+- Inventário declarado: 334 testes; `test_snapshot.py` 57. Mutation inventory: 27 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-007:** FIXED IN CANDIDATE; CI pendente. R2 permanece BLOCKED; R2-S1-008..009 continuam abertos.
+
+
+### Addendum — payloads opacos/versionados dos componentes obrigatórios (2026-12-05)
+
+- `MachineState` agora declara `profile_revision`, `required_components` e `component_payloads`. Cada `ComponentStatePayload` preserva identidade/tipo, perfil/revisão, versão de schema, bytes opacos e SHA-256.
+- O conjunto obrigatório é explícito por perfil; o fixture SMS de referência declara CPU/microsequência, transações de barramento, VDP, PSG e IRQ/NMI. O modelo não cria campos físicos nem importa estruturas de produção.
+- Captura rejeita componente obrigatório ausente como `UnsupportedSnapshot`; validação rejeita payload malformado, versão desconhecida, digest divergente ou revisão incompatível. Restore compara a revisão do artifact com o estado ativo e falha sem substituir o estado.
+- Testes T11 adicionados para round-trip dos payloads, componente ausente, digest/versão/revisão inválidos e incompatibilidade de revisão no restore. Mutation runner ganhou três mutantes de presença, digest e revisão.
+- Inventário declarado: 338 testes; `test_snapshot.py` 61. Mutation inventory: 30 snapshot/restore, 10 replay, 3 deadline. Não é resultado de execução.
+- **R2-S1-008:** FIXED IN CANDIDATE; CI pendente. R2 permanece BLOCKED somente com R2-S1-009/T15 ainda aberto, além de revisão adversarial e validação completa no SHA final.
+
+
+### Addendum — T15 cross-subsystem rejection matrix (2026-12-05)
+
+- `test_atomicity.py` recebeu matriz de captura/restore para log/digest inválido, payload obrigatório ausente, acknowledge UNKNOWN e cancelamento supressor com watermark já fechado.
+- Para cada caso, a captura retorna INVALID_INPUT/UNSUPPORTED sem artefato; restore retorna INCOMPATIBLE sem substituir estado ativo e sem alterar o `RestoreRegistry` previamente estabelecido.
+- Total atual declarado: 339 testes em 17 módulos (61 T11, 36 T12, 80 T06/deadline, 11 T15/atomicidade); mutation inventory 30 snapshot/restore, 10 replay e 3 deadline. Inventário não é PASS.
+- **R2-S1-009:** FIXED IN CANDIDATE. Todos os nove findings estão com correção candidata; gate R2 segue BLOCKED até CI completa no SHA final, mutation suite integral, duas execuções determinísticas, evidência Linux/Windows e revisão adversarial.
+
+
+### CI FAIL e correções imediatas — R2 candidato (2026-12-05)
+
+- CI run **#47520290951**, SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: `CHRONOS R2 Python reference tests (Windows)` = FAIL. Resultado do runner: 339 testes, 61 errors, 1 failure; mutation_status FAIL. Os 61 errors foram causados pelo import ausente de `build_component_payload` e demais símbolos novos no `test_snapshot.py`; não são falhas semânticas independentes.
+- A falha T15 foi real: caminhos de rejeição antecipada em `restore()` retornavam um `RestoreRegistry` vazio em vez de preservar o registry fornecido. Corrigido movendo a validação/normalização do registry para o início e retornando o mesmo registry em todas as rejeições.
+- Correções registradas nos commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` (imports completos) e `990faca7f7c9c844807cb944030d1c6122763df4` (preservação do registry).
+- Resultado atual: CI do novo HEAD ainda precisa executar. Não promover os 339 casos a PASS; R2 permanece BLOCKED.
+
+
+### CI FAIL 2 e ajuste de expectativa de linha causal (2026-12-05)
+
+- CI run **#47520554599**, SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc`: runner executou 339 testes, **0 errors / 1 failure**. O único caso era `test_every_bus_transaction_control_state_round_trips`, que ainda comparava o estado restaurado diretamente ao estado fonte e ignorava a nova `causal_line_id` filha exigida pelo restore.
+- A implementação passou os demais 338 testes; mutation_status ficou FAIL porque a suíte-base tinha essa falha.
+- Expectativa corrigida no commit `549ed3bdd616c0a6f1d6210333932b4ff2b10891`: o round-trip agora compara todos os campos e aceita apenas a alteração causal esperada da linha restaurada.
+- Nova CI no HEAD posterior pendente; não declarar PASS antes do runner + mutation suite completos.
+
+
+### Mutation-suite finding — alvo compartilhado T11/T15 (2026-12-05)
+
+- No SHA `bfe980eb80eadafd8a2601c4a5d42a067f11541d`, os 339 testes-base passaram (0 errors, 0 failures), mas a mutation suite ficou FAIL: o mutante `B_snapshot_closes_watermark_through_pending_cancellation` matou o teste T11 esperado e também o caso duplicado de cancelamento em T15, que o runner classificou como unrelated.
+- Ajuste em `7199f2728bcd4036e57574343fb24315ba158384`: removido o cenário duplicado de cancelamento da matriz T15; T11 mantém o teste dedicado e o mutation target exclusivo. T15 continua cobrindo três subsistemas independentes: log/digest, componente ausente e IRQ UNKNOWN.
+- A suíte-base e mutation suite precisam ser repetidas no novo SHA; não declarar PASS antes do resultado.
+
+
+### Mutation-suite FAIL detalhado e correção de 5 alvos (2026-12-05)
+
+- CI run **#47521279530**, SHA `da1dd0edfc78b1d9f910c6b8b6aec6fec331190a`: **339/339 testes PASS**, 0 errors, 0 failures. Mutation suite: **38 KILLED, 2 SURVIVED, 3 BLOCKED** (43 mutantes).
+- Os cinco alvos não KILLED eram desatualizados após a composição T11: um usava o antigo marcador de restore; dois mutavam o agregado de acknowledge enquanto a validação por dispositivo continuava protegendo a mesma propriedade; um usava a antiga condição acknowledge_active/vector em vez de acknowledge_active=>acknowledge_started; e um mutava a checagem TW fora do novo predicado composto.
+- Atualizado `run_mutation_tests.py` no commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7` para apontar cada mutante à invariável tipada atual: restore de deadline FAILED, commit por dispositivo/W, acknowledge_started, e budget TW. A alteração não enfraquece a validação; alinha o mutation testing à autoridade dos campos tipados.
+- Próximo gate de execução: repetir 339 testes + 43 mutantes no SHA que contém esses alvos corrigidos. Não declarar mutation PASS antes disso.
+
+
+### Mutation-suite FAIL 3 — autoridade do ledger por dispositivo (2026-12-05)
+
+- CI #47521561108, SHA `0624384f912c434b9f8cd3210b86a0cc16ebfaa0`: 339/339 testes PASS; mutation suite **41 KILLED, 2 SURVIVED, 0 BLOCKED**.
+- Os dois sobreviventes mutavam as checagens agregadas de acknowledge (commit pendente exige acknowledge ativo; commit pendente não pode cruzar W), mas o ledger tipado por dispositivo já aplicava ambas as regras, tornando os mutantes redundantes.
+- Correção em `566231468242bef93cdae7d97abdbd08d713c9e7`: os registros por dispositivo passam a ser autoridade para presença/commit/limite causal; os campos agregados são apenas resumo e não duplicam validação temporal. Isso torna os mutantes discriminantes sobre o ledger efetivamente normativo.
+- Nova CI deve confirmar 43/43 mutantes KILLED no mesmo SHA; R2 permanece BLOCKED até então.
+
+
+### Addendum — microsteps pendentes no corte causal (2026-12-05)
+
+- A revisão adversarial da cláusula R1 §16.10.2 identificou que o snapshot preservava o nível de microstep de deadlines/cancelamentos, mas ainda não tinha coleção explícita dos **microsteps pendentes** no corte.
+- `MachineState.pending_microsteps` agora preserva registros tipados com identidade, owner, identidade da obrigação, geração, instante comum, nível de microstep e `causal_line_id`.
+- Validação rejeita identidade duplicada, owner/obrigação ausente, geração/nível inválido, microstep no watermark fechado e registro pertencente a outra linha causal. Restore renova o `causal_line_id` de cada microstep pendente para a linha filha; retries idempotentes preservam o mesmo conjunto e o snapshot fonte permanece imutável.
+- Testes T11 adicionados: round-trip/forks, rejeições de watermark/linha/identidade e retry idempotente. Mutation runner recebeu três mutantes (watermark, linha pai e perda de microsteps no restore).
+- Inventário atual declarado: **342 testes**; `test_snapshot.py` 64. Mutation inventory: **33 snapshot/restore, 10 replay, 3 deadline**. A CI #47521802638 (339/339 + 43/43) é evidência do SHA anterior e não valida esta adição.
+- Próxima ação: repetir runner, mutation suite e jobs aplicáveis no SHA com pending microsteps; R2 permanece BLOCKED até esse resultado e revisão adversarial final.
+
+
+### CI PASS — candidata R2 antes de pending_microsteps (2026-12-05)
+
+- Run **#47521802638**, SHA 47fd6cc6668f589867c1c008d2ca676af4f8ebc8, job CHRONOS R2 Python reference tests (Windows) = SUCCESS.
+- R2: **339/339 PASS**, 0 failures, 0 errors; mutation suite **43/43 KILLED**, 0 SURVIVED, 0 BLOCKED.
+- Metadados: Python 3.14.4; runner Windows-2025Server 10.0.26100-SP0; seed 20261125; oracle SHA-256 3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb; runner SHA-256 b023d9e0a916412c4ece649741f25cb10b1a4c7e81b654cf47b5bf92a968eb45.
+- P_d/H_d isolated candidate tests = PASS. R2-B dispatch/restore candidate suite = PASS; first_divergence=None; mutation checks R2-B **23/23 KILLED**.
+- Outros checks do run: Windows Rust workspace PASS, quality/unit regression PASS, PowerShell PASS, V1 isolation PASS, documentation hygiene PASS. R3 prototype tests e workflow validation = SKIPPED, não PASS.
+- A CI ocorreu antes da adição de pending_microsteps. O HEAD atual contém 342 testes/46 mutantes e precisa de nova execução. Linux não executa suítes de teste executáveis pela política do workflow ci.yml; Linux é limitado a classificação de paths, higiene documental, lint de workflow e agregação de status.
+
+
+### CI FAIL — pending microstep mutation anchors/target multiplicity (2026-12-05)
+
+- CI #47522344517, SHA c9ff8d0b66ccf0cdeb93b4f9d92042734f821dc6: **342/342 testes PASS**, 0 errors, 0 failures; mutation suite **44 KILLED, 0 SURVIVED, 2 BLOCKED**.
+- Um mutante ainda apontava ao antigo formato de restore de deadlines FAILED (restored = replace(artifact.state, causal_line_id=child_line)); atualizado para a linha causal no novo replace composto.
+- O mutante de perda de pending_microsteps atingia corretamente dois testes (fork/round-trip e retry idempotente), mas o executor aceitava apenas um alvo e classificava o segundo como unrelated; o alvo agora aceita tupla de testes e exige AssertionError em todos, sem falhas alheias. O teste de fork também agora usa dois restore_operation_id distintos e verifica comprimento antes de indexar.
+- Correções nos commits 7c3d043d87edb12fd992704e113eeb21a053201f e f948bf38a0acd78563df2b35236547db09a8fcb5. Nova CI integral pendente; R2 segue BLOCKED.
+
+
+### CI FAIL — mutantes com múltiplos testes discriminantes (2026-12-05)
+
+- CI #47522591325, SHA 6356da92a753b38b47b02bbdda37a5d070334984: **342/342 testes PASS**, 0 errors, 0 failures; mutation suite **41 KILLED, 0 SURVIVED, 5 BLOCKED**.
+- Os cinco BLOCKED tinham AssertionError no alvo principal, mas a mesma mutação também afetava testes de fronteira que exercitam a mesma invariável: C=D causal order; restore de deadline FAILED/lifecycle; append same-time/logical order; prefixo aplicado; digest replay log/T15.
+- O executor já suporta múltiplos alvos. Atualizados os cinco target_test para declarar todos os testes discriminantes afetados, exigindo AssertionError em cada um e zero falhas alheias.
+- Correção no commit 99caa27f4171dda5d3c4928627059294c674c1c7. Nova CI integral pendente; R2 segue BLOCKED.
+
+
+### CI PASS — pending_microsteps e mutation suite completa (2026-12-05)
+
+- Run **#47522859339**, SHA a23fd2670e446f07a9e02f6f0518d84f8d2e7737, job CHRONOS R2 Python reference tests (Windows) = SUCCESS.
+- R2: **342/342 PASS**, 0 failures, 0 errors; mutation suite **46/46 KILLED**, 0 SURVIVED, 0 BLOCKED.
+- P_d/H_d isolated candidate tests = PASS. R2-B dispatch/restore = PASS; first_divergence=None; R2-B mutation suite **23/23 KILLED**.
+- Outros checks: Windows Rust workspace PASS; Windows x64 quality/unit regression PASS; PowerShell PASS; V1 isolation PASS; documentation hygiene PASS. R3 prototype tests e workflow validation = SKIPPED, não PASS.
+- O HEAD validado contém explicitamente pending_microsteps, sua validação de watermark/linha causal e renovação de causal_line_id no restore. Evidência vinculada ao SHA acima.
+- Linux executable suites = NOT RUN conforme política de .github/workflows/ci.yml: runners Linux ficam limitados a path classification, documentação, workflow lint e status aggregation. Os testes executáveis são executados em Windows x64.
+- **R2 permanece aguardando revisão adversarial final e closeout formal.** Nenhum código de produção CHRONOS/V2 foi alterado.
+
+
+## Atualização operacional — 2026-12-05 — CI integral da revalidação R2
+
+- PR #1575 permanece aberta, não mesclada; branch `audit/r2-r1-v0-3-21-revalidation`.
+- SHA validado: `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`; CI #47527021757 / run 13107: SUCCESS — https://github.com/leonardo201800478/SUN/actions/runs/47527021757.
+- R2 runner determinístico: duas execuções completas PASS (345/345 cada); `python -m unittest -v`: 345/345 PASS; mutation suite: 49/49 KILLED, zero SURVIVED/BLOCKED; `first_divergence=null`; worktree CLEAN. Ambiente: Windows Server 2025 x64, Python 3.14.4, `PYTHONHASHSEED=0`.
+- P_d/H_d isolado: 62/62 PASS. R2-B isolado: 384/384 PASS, mutation suite 23/23 KILLED, `first_divergence=null`, worktree CLEAN.
+- Rust workspace Windows x64: fmt, Clippy, testes e build Release PASS. PowerShell, isolamento V1 e higiene documental PASS.
+- R3 disposable prototypes, SMS1 PSG diagnostic generator e workflow validation: SKIPPED. Linux executable suites: NOT RUN; workflow reserva Linux para classificação de paths, higiene documental, lint de workflow e agregação de status.
+- Revisão dirigida dos caminhos alterados em T06/T11/T12/T15 e comparação com R1 v0.3.21 não identificou finding adicional confirmado nesta passagem. Revisão adversarial independente/closeout e aprovação explícita de R2 continuam pendentes.
+- Nenhum código de produção CHRONOS/V2 foi alterado. Não iniciar R3 nem produção antes do gate R2 formalmente aprovado e da sequência R3–R5 concluída.

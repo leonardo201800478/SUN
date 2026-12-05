@@ -117,21 +117,30 @@ def run_mutation_checks() -> dict[str, object]:
         check=False,
     )
     lines = [line for line in completed.stdout.splitlines() if line.strip().startswith("{")]
-    if completed.returncode != 0 or not lines:
+    if not lines:
         return {
             "status": "FAIL",
             "exit_code": completed.returncode,
+            "reason": "mutation runner emitted no machine-readable report",
             "stdout": completed.stdout[-4000:],
             "stderr": completed.stderr[-4000:],
         }
     try:
-        return json.loads(lines[-1])
+        report = json.loads(lines[-1])
     except json.JSONDecodeError as error:
         return {
             "status": "FAIL",
+            "exit_code": completed.returncode,
             "reason": f"invalid mutation JSON: {error}",
             "stdout": completed.stdout[-4000:],
+            "stderr": completed.stderr[-4000:],
         }
+    # Preserve per-mutant statuses even when the suite exits nonzero; truncating
+    # stdout here hid the exact surviving/blocked mutant from the CI artifact.
+    report["exit_code"] = completed.returncode
+    if completed.stderr:
+        report["stderr"] = completed.stderr[-4000:]
+    return report
 
 
 def main() -> int:

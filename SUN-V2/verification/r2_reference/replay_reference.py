@@ -57,6 +57,7 @@ class ReplayState:
     pending_obligations: tuple[Fraction, ...] = ()
     recalculate_required: tuple[str, ...] = ()
     virtual_effects: tuple[tuple[str, str], ...] = ()
+    accepted_batches: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,7 @@ def _validate_state(state: object) -> str | None:
         or type(state.pending_obligations) is not tuple
         or type(state.applied_ids) is not tuple
         or type(state.virtual_effects) is not tuple
+        or type(state.accepted_batches) is not tuple
     ):
         return "invalid replay ledgers"
     if state.watermark is not None and not _exact(state.watermark):
@@ -208,6 +210,17 @@ def _validate_state(state: object) -> str | None:
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
+    flattened_batches = []
+    for batch in state.accepted_batches:
+        if (
+            type(batch) is not tuple or not batch
+            or any(type(identity) is not str or not identity.strip() for identity in batch)
+            or len(set(batch)) != len(batch)
+        ):
+            return "invalid accepted batch boundary"
+        flattened_batches.extend(batch)
+    if tuple(flattened_batches) != accepted_ids:
+        return "accepted batch boundaries do not partition the accepted log"
     if state.applied_ids != accepted_ids[: len(state.applied_ids)]:
         return "applied input ledger is not an accepted-log prefix"
     if any(
@@ -273,6 +286,11 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     if existing is not None:
         if existing.event != event:
             return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "input ID reused with divergent descriptor")
+        if (event.identity,) not in state.accepted_batches:
+            return ReplayEvaluation(
+                ReplayCode.INVALID_INPUT, state,
+                "single-input retry does not match an accepted batch boundary",
+            )
         return ReplayEvaluation(ReplayCode.OK, state)
     contract = next((item for item in state.contracts if item.input_class == event.input_class), None)
     if contract is None or event.owner not in contract.participants or set(event.participants) != set(contract.participants):
@@ -292,17 +310,23 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
         state,
         accepted=state.accepted + (accepted,),
         recalculate_required=invalidated,
+        accepted_batches=state.accepted_batches + ((event.identity,),),
     )
     return ReplayEvaluation(ReplayCode.OK, updated)
 
 
 def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> ReplayEvaluation:
-    """Serialize producers by logical order, never by host arrival/completion order."""
+    """Atomically admit a complete batch; never publish a durable prefix."""
     invalid = _validate_state(state)
     if invalid:
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, invalid)
     if type(events) is not tuple or any(_validate_event(event) for event in events):
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "invalid event batch")
+    if len({event.identity for event in events}) != len(events):
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state,
+            "duplicate input identity inside atomic batch",
+        )
     if len(events) > 1:
         by_time = {}
         for event in events:
@@ -325,14 +349,41 @@ def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> Repla
         ))
     else:
         ordered = events
+
+    # An atomic retry is either the whole already-accepted batch or nothing.
+    # Mixing existing identities with new entries is a partial retry and fails.
+    existing_by_id = {
+        item.event.identity: item.event for item in state.accepted
+    }
+    existing_count = sum(event.identity in existing_by_id for event in ordered)
+    if existing_count:
+        batch_ids = tuple(event.identity for event in ordered)
+        if (
+            existing_count != len(ordered)
+            or any(existing_by_id.get(event.identity) != event for event in ordered)
+            or batch_ids not in state.accepted_batches
+        ):
+            return ReplayEvaluation(
+                ReplayCode.INVALID_INPUT, state,
+                "batch retry is partial, crosses batch boundaries, or has a divergent descriptor",
+            )
+        return ReplayEvaluation(ReplayCode.OK, state)
+
     current = state
     for event in ordered:
         result = accept_input(current, event)
         if result.code is not ReplayCode.OK:
-            return result
+            # Discard every tentative transition and return the exact pre-batch state.
+            return ReplayEvaluation(result.code, state, result.detail)
         current = result.state
+    if ordered:
+        current = replace(
+            current,
+            accepted_batches=state.accepted_batches + (
+                tuple(event.identity for event in ordered),
+            ),
+        )
     return ReplayEvaluation(ReplayCode.OK, current)
-
 
 def recalculate_horizon(state: ReplayState, participant_name: str, horizon: Fraction) -> ReplayEvaluation:
     """Republish one participant's safe horizon after an accepted input invalidates it."""

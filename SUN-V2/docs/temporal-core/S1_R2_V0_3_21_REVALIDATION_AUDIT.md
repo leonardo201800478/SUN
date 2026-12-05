@@ -1,0 +1,219 @@
+# SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
+
+**Data:** 2026-12-05
+**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; T06, atomicidade de `accept_batch()` e a composição replay-log/cursor foram implementados na branch candidata. A CI do SHA anterior confirmou a suíte R2 e os checks aplicáveis como PASS; o SHA que contém a composição snapshot/log está aguardando nova CI.
+**Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
+**Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
+**Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
+
+## 1. Conclusão executiva
+
+A revalidação confirma que os artefatos R2 históricos são úteis e preservam uma base ampla de propriedades, mas **não demonstram conformidade integral com R1 v0.3.21**. As lacunas já registradas nas auditorias R1-AUD-006 a R1-AUD-019 continuam presentes no modelo versionado em `verification/r2_reference/`.
+
+O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é inventário de cobertura declarado, não resultado de execução no HEAD atual nem prova de conformidade com R1 v0.3.21. A CI #10798 e os closeouts antigos pertencem à sequência anterior e à baseline R1 v0.3.18. Não foram promovidos a evidência atual.
+
+**Resultado do gate:** R2 permanece **BLOCKED / NÃO APROVADO**. Há incompatibilidades estáticas com requisitos normativos atuais e a suíte direcionada ainda precisa ser ampliada e executada no SHA exato. Não iniciar R3, R4, R5 ou produção por causa deste relatório.
+
+## 2. Evidências inspecionadas
+
+| Artefato | Evidência |
+|---|---|
+| `R1_TEMPORAL_CONTRACTS.md` | R1 v0.3.21 aprovado; §16.10.9–16.10.13 e §16.11.9–16.11.10 definem payloads, WAIT/TW, IRQ/NMI, log/cursor, restore lineage e lote atômico |
+| `R2_REFERENCE_MODEL.md` | Especificação histórica do oráculo; portada originalmente contra R1 v0.3.18 |
+| `R2_TRACEABILITY.md` | Matriz histórica T01–T15; precisa de revisão contra a matriz R1 atual |
+| `R2_CLOSEOUT.md` | Preserva aprovação histórica #1283, mas declara R2 vigente NÃO APROVADO após reset de governança |
+| `verification/r2_reference/replay_reference.py` | Admissão/replay; lote e cursor ainda não compõem a semântica atual |
+| `verification/r2_reference/snapshot_reference.py` | Snapshot composto incompleto em relação ao R1 vigente |
+| `verification/r2_reference/deadline_reference.py` | Publicação valida participantes, mas a fronteira de progresso dos não proprietários não está demonstrada |
+| `verification/r2_reference/wait_reference.py` e `irq_reference.py` | Modelos auxiliares T09/T10 existem, porém não são integralmente serializados no T11 |
+| `verification/r2_reference/README.md` | Status executivo ainda contém afirmações antigas de R2 aprovado e R3/R4/R5 fechados |
+| `WORK_STATE.md` e `R1_GAP_AUDIT_002.md` | Registram as lacunas AUD-006 a AUD-019 e suas consequências esperadas para R2 |
+
+## 3. Findings da revalidação
+
+### R2-S1-001 — deadline publication ignora progresso de participante não proprietário
+
+**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata agora rejeita D<=P_d de qualquer participante não proprietário e adiciona casos discriminantes para P_d=D e P_d<D.
+**Evidência:** `publish_deadline()` valida a presença do conjunto de participantes, mas a auditoria histórica identifica comparação somente com o progresso do proprietário e W. O helper `machine()` de `test_deadlines.py` atribui progresso igual aos participantes, não discriminando a fronteira exigida.
+
+**Correção/teste exigido:** construir casos com D=P_owner, microstep explícito, e P_d não proprietário igual ou maior que D; também D<P_d não proprietário. Exigir `LateInput`, estado idêntico e ausência de claim/efeito. Preservar casos positivos quando todos os não proprietários estão estritamente antes de D e W está ausente ou W<D.
+
+### R2-S1-002 — `accept_batch()` não prova lote atômico
+
+**Classificação:** FIXED IN CANDIDATE — validação CI pendente. A branch candidata pré-valida duplicidade intra-lote, exige retry integral idêntico ou nenhuma identidade preexistente, simula a admissão antes de publicar e retorna o estado pré-lote em qualquer rejeição. Foram adicionados testes para falha posterior, duplicidade, retry parcial, retry integral e correspondência exata da fronteira de lote. O estado R2 registra os grupos aceitos para impedir que um retry de subconjunto seja confundido com retry integral.
+**Evidência:** o modelo histórico processa itens por chamadas sequenciais de `accept_input()`; a auditoria R1-AUD-015 registra possibilidade de prefixo durável quando um item posterior falha. R1 v0.3.21 exige pré-validação integral e publicação única.
+
+**Correção/teste exigido:** pré-validar o lote inteiro sem publicar; testar falha no primeiro, intermediário e último item, duplicidade intra-lote, descritor divergente, sobreposição parcial de retry e retry integral idêntico. Qualquer rejeição deve retornar `InvalidInput` (ou a classe temporal normativa aplicável) com igualdade exata do estado pré/pós-lote. Retry integral idêntico deve ser idempotente.
+
+### R2-S1-003 — `input_cursor` não está ligado ao log consumido
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` agora referencia log imutável/versionado e digest SHA-256 canônico; o snapshot preserva replay_id, causal_line_id, cursor e ledger consumido. A validação exige cursor dentro de `[0, accepted_count]`, ledger igual ao prefixo one-based consumido e um registro de efeito por entrada consumida. Cada registro prova efeito comprometido ou transação pendente presente no mesmo corte. Testes cobrem cursor 123, cursor fora do intervalo, prefixo divergente, digest/identidade divergentes, log ausente, artifact/log divergentes e efeito ausente/pending transaction representada.
+**Evidência:** o snapshot guarda um inteiro `input_cursor`, mas não o valida contra log, digest e ledger; o replay mantém sequência aceita e `applied_ids`, sem cursor composto. O teste histórico que round-tripa cursor isolado não prova a correspondência causal.
+
+**Correção/teste exigido:** compor log imutável/versionado, digest, identidade do replay, estado inicial, perfil/ROM/contrato, cursor e ledger. Provar `0 <= cursor <= accepted_count`, prefixo consumido exatamente `1..cursor`, próxima sequência `cursor+1`, preservação das entradas aceitas ainda não consumidas e cursor avançando somente quando a entrega/efeito (inclusive transação pendente iniciada) está representado no estado composto. Cursor fora do intervalo, prefixo divergente e digest/identidade incompatíveis devem rejeitar antes de mutação.
+
+### R2-S1-004 — restore não modela identidade de operação e bifurcação causal
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `restore()` agora exige `restore_operation_id` e `parent_causal_line_id`, registra fingerprint imutável do snapshot, torna retry idempotente para a mesma identidade/snapshot/pai e cria `causal_line_id` filho distinto para cada ID de operação novo. Tokens são validados contra a linha que os emitiu; tokens do pai/irmã são rejeitados. Testes cobrem retry, ID divergente, forks irmãos, imutabilidade do snapshot e fencing.
+**Evidência:** o snapshot/replay histórico não compõe `restore_operation_id` e `causal_line_id`; não demonstra retry idempotente versus fork nem fencing de tokens entre linhas.
+
+**Correção/teste exigido:** mesmo ID + mesmo snapshot imutável + mesma linha pai = retry idempotente; mesmo ID com conteúdo/linha pai divergente = `InvalidInput` sem mutação; ID distinto = nova linha causal distinta. Tokens, deadlines, transações e entradas devem ser escopados à linha. O snapshot de origem permanece reutilizável e imutável.
+
+### R2-S1-005 — payload de WAIT/TW é perdido no snapshot composto
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `TransactionRecord` agora preserva payload tipado/versionado de WAIT/TW: fonte automática/externa/fixture/UNKNOWN, orçamento e consumo de TW automático, TWs externos consumidos, amostras com identidade/ponto/instante/nível, estado WAITING/RUNNING, próximo ponto, token e progresso. UNKNOWN permanece `None`; fonte textual isolada é rejeitada. Testes cobrem TW automático, WAIT externo, UNKNOWN, orçamento inválido e round-trip.
+**Evidência:** T09 modela `WaitCycle` com fonte, orçamento/consumo de TW, amostras, estado, próximo ponto e token; `TransactionRecord` do T11 guarda apenas `wait_source` textual, amostras genéricas, progresso e marcador.
+
+**Correção/teste exigido:** integrar payload WAIT/TW tipado e versionado ao snapshot da transação; round-trip em T2 pendente, WAIT ativo entre TWs, liberação com TW automático ainda pendente e fonte UNKNOWN. Provar que restore não repete TW/amostragem nem inventa nível inativo.
+
+### R2-S1-006 — estado IRQ/NMI serializado incompleto
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `InterruptRecord` agora preserva IFF1/IFF2, EI delay, transições futuras/aplicadas com identidade/linha/nível/instante, última fronteira de amostragem, borda NMI pendente, interrupção aceita, acknowledge_started/active, vetor e ledger de efeitos por dispositivo. O modelo valida transições em relação à fronteira, exige INT para acknowledge/vetor e rejeita ledger agregado PRESENT sem efeitos por dispositivo. UNKNOWN em presença/commit/fronteira no intervalo de acknowledge produz `UnsupportedSnapshot`. Testes cobrem round-trip, combinações inválidas, efeitos parciais por dispositivo e UNKNOWN.
+**Evidência:** T10 não inclui IFF2; `InterruptRecord` do T11 não preserva IFF1/IFF2, EI delay, transições futuras/aplicadas e identidades, nem última fronteira de amostragem. O modelo auxiliar IRQ não está composto no snapshot.
+
+**Correção/teste exigido:** compor estado IRQ/NMI integral, incluindo os campos normativos, e testar restore de INT/NMI, borda NMI, EI delay, acknowledge, vetor e ledger de efeito. Combinações inalcançáveis devem resultar em `IncompatibleSnapshot`; presença/commit UNKNOWN deve resultar em `UnsupportedSnapshot`, sem artefato e sem mutação.
+
+### R2-S1-007 — snapshot de deadline perde proprietário e semântica causal
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `DeadlineRecord` agora preserva owner, identidade do efeito, comutatividade, phase_order/evidence e microstep; o snapshot também preserva cancelamentos pendentes com owner/geração/instante/microstep/fase. A validação permite histórico da mesma identidade em gerações diferentes quando gerações antigas são terminais, rejeita gerações antigas ainda vivas e impede W de fechar através de deadline com cancelamento supressor ainda pendente. Testes cobrem round-trip de metadados/cancelamento, gerações e fechamento de W.
+**Evidência:** T06 `Deadline` contém owner, efeito, comutatividade, fase/evidência e microstep; T11 `DeadlineRecord` preserva apenas identidade, geração, instante, estado e ledger/erro.
+
+**Correção/teste exigido:** compor o descritor T06 completo nos estados Scheduled, Claimed, Dispatched e Failed, incluindo owner, identidade/descritor do efeito, relação de fase/evidência, comutatividade e microstep. Restore/dispatch deve preservar arbitragem, geração e ledger sem repetir efeitos.
+
+### R2-S1-008 — payloads tipados/versionados de componentes obrigatórios ausentes
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` declara a lista explícita de componentes obrigatórios por perfil e inclui payloads opacos em bytes, cada um com identidade, tipo, profile/revision, versão de schema e SHA-256. O snapshot exige todos os componentes requeridos, valida digest, versão e compatibilidade de profile revision; payload ausente resulta em `UnsupportedSnapshot`, payload malformado/incompatível impede captura e restore incompatível não substitui o estado ativo. O modelo não inventa campos físicos.
+**Evidência:** o estado de máquina de referência não demonstra payloads abstratos tipados/versionados e validação atômica de CPU/microsequência, barramento, VDP, PSG e demais componentes obrigatórios do perfil.
+
+**Correção/teste exigido:** usar payloads abstratos/versionados independentes de runtime, com identidade do componente, perfil/revisão e validação no mesmo corte. Não copiar estruturas V1/V2 nem inventar campos físicos. Componente ausente/incompatível deve impedir a publicação do snapshot.
+
+### R2-S1-009 — T15 não fecha atomicidade transversal dos novos contratos
+
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `test_atomicity.py` agora contém uma matriz cross-subsystem de rejeição de snapshot/restore cobrindo log/digest inválido, componente obrigatório ausente e corte IRQ UNKNOWN. Cada caso comprova ausência de artefato, preservação do estado ativo e imutabilidade do RestoreRegistry. Os testes T06/T12/T11 também verificam rejeição sem mutação em suas fronteiras próprias.
+**Evidência:** os testes históricos de atomicidade não podem cobrir invariantes que não estão representados no estado T11/T12. A matriz T15 precisa incorporar os casos dos findings 001–008, incluindo falha antes/depois de cada marco, captura/restore rejeitados e igualdade de estado pré/pós-operação.
+
+**Correção/teste exigido:** teste discriminante por fronteira de validação e falha parcial; confirmar precedência estrutural antes da temporal, ausência de mutação em rejeições e ledger exatamente correspondente aos efeitos já comprometidos.
+
+## 4. Reuso de candidatos e limites
+
+- `verification/r2b_candidate/` é candidato experimental não normativo, derivado de baseline R2 anterior. Seus módulos podem servir como referência comparativa, mas não serão copiados automaticamente para `r2_reference/`.
+- Os protótipos e closeouts R3, inclusive W06/W07, não substituem o oráculo R2 nem resolvem automaticamente a aderência ao R1 atual.
+- A implementação Python continua sendo artefato de verificação isolado; não é backend, runtime ou dependência de produção.
+- Nenhuma conclusão de fase física, WAIT externo ou commit físico UNKNOWN será inventada para fazer os testes passarem.
+
+## 5. Estado de execução
+
+| Item | Estado |
+|---|---|
+| Inspeção estática de R1 v0.3.21 e artefatos R2 | PASS — escopo documental indicado neste relatório |
+| Findings R2-S1-001 a 009 | FIXED IN CANDIDATE — todas as correções estão na branch; CI final pendente |
+| Baseline histórica de 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria; não é o candidato atual |
+| Inventário atual do candidato | 342 testes declarados em 17 módulos; inventário não é PASS |
+| CI #47520290951 no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0` | FAIL — 339 testes, 61 errors (imports de fixture), 1 falha T15 (registry não preservado); mutation_status FAIL |
+| Correções pós-FAIL | commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` e `990faca7f7c9c844807cb944030d1c6122763df4`; import e registry corrigidos |
+| CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id`; corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891` |
+| CI #47521279530 no SHA `da1dd0edfc78b1d9f910c6b8b6aec6fec331190a` | 339/339 testes PASS; mutation suite FAIL: 38 KILLED, 2 SURVIVED, 3 BLOCKED |
+| Correção dos 5 mutantes não KILLED | commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7`: alvos realinhados ao restore tipado, ledger por dispositivo, acknowledge_started e budget TW composto |
+| CI #47521561108 no SHA `0624384f912c434b9f8cd3210b86a0cc16ebfaa0` | 339/339 testes PASS; mutation suite 41 KILLED, 2 SURVIVED, 0 BLOCKED |
+| Correção dos dois mutantes sobreviventes | commit `566231468242bef93cdae7d97abdbd08d713c9e7`: ledger por dispositivo é autoridade; campos agregados não duplicam checagem temporal |
+| CI #47521802638 no SHA `47fd6cc6668f589867c1c008d2ca676af4f8ebc8` | 339/339 PASS; 43/43 mutantes KILLED; P_d/H_d PASS; R2-B first_divergence=None e 23/23 mutantes KILLED |
+| Extensão pós-CI | `pending_microsteps` em `MachineState`, renovação da linha no restore, +3 testes e +3 mutantes; novo inventário 342 testes / 46 mutantes |
+| CI #47522344517 no SHA `c9ff8d0b66ccf0cdeb93b4f9d92042734f821dc6` | 342/342 PASS; mutation suite 44 KILLED, 0 SURVIVED, 2 BLOCKED |
+| Correções dos mutantes pending_microsteps | commits `7c3d043d87edb12fd992704e113eeb21a053201f` e `f948bf38a0acd78563df2b35236547db09a8fcb5`: âncora de restore atualizada; executor aceita múltiplos testes-alvo e teste verifica preservação antes de indexar |
+| CI #47522591325 no SHA `6356da92a753b38b47b02bbdda37a5d070334984` | 342/342 PASS; mutation suite 41 KILLED, 0 SURVIVED, 5 BLOCKED (targets principais falharam por AssertionError, mas havia falhas adicionais da mesma invariável) |
+| Correção de múltiplos alvos | commit `99caa27f4171dda5d3c4928627059294c674c1c7`: cinco mutantes agora declaram todos os testes discriminantes relacionados; exige AssertionError em todos e zero falhas alheias |
+| CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` | 342/342 PASS; 46/46 mutantes KILLED; P_d/H_d PASS; R2-B first_divergence=None e 23/23 mutantes KILLED |
+| Runner + unittest + mutation suite no HEAD validado | PASS — inclui pending_microsteps, renovação de linha no restore e matriz T15 |
+| Linux executable suites | NOT RUN — política do workflow reserva Linux para path classification/docs/workflow lint/status; testes executáveis são Windows x64 |
+| Execução Linux/Windows vinculada ao SHA final | PENDING CI |
+| Aprovação do gate R2 | BLOCKED — não aprovar |
+
+A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI #47520290951 falhou no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0`: 61 errors decorreram de imports ausentes no fixture; a falha T15 revelou que `restore()` não preservava o registry em rejeições antecipadas. Corrigido em `0c958bcb...` e `990faca7...`. A CI #47520554599 no SHA `3e8973f3...` executou 339 testes, com 0 errors e 1 falha: a expectativa do round-trip de transações não considerava a linha causal filha gerada por restore. Corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891`. Na mesma execução, a mutation suite revelou que o mutante de cancelamento atingia tanto T11 quanto o caso repetido em T15; o cenário de cancelamento foi removido da matriz T15 para manter o teste-alvo discriminante, permanecendo coberto pelo teste T11 dedicado. Não promover evidência histórica para o SHA atual.
+
+## 6. Plano de fechamento R2
+
+1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
+2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
+3. **Concluído na candidata:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado, IRQ/NMI completo, descritores/gerações/cancelamentos de deadline e payloads opacos/versionados dos componentes obrigatórios.
+4. **Concluído na candidata, aguardando CI:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI + deadlines/cancelamentos + payloads opacos/versionados dos componentes obrigatórios.
+5. **Concluído na candidata:** T15 e mutation tests ampliados para rejeições sem mutação e composição cross-subsystem (log/digest, componente obrigatório, IRQ UNKNOWN); cancelamento/W permanece coberto por T11 específico e seu mutante discriminante.
+6. **Concluído documentalmente na candidata:** `R2_REFERENCE_MODEL.md`, `R2_TRACEABILITY.md`, README, ROADMAP, WORK_STATE e este relatório agora distinguem R1 v0.3.21 de evidência histórica R1 v0.3.18.
+7. **Pendente:** executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
+8. Fazer revisão adversarial do diff e resolver todos os findings; executar mutation suite, runner determinístico duas vezes e checks Linux/Windows no mesmo SHA; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
+
+**Disposição:** este relatório fecha a primeira auditoria direcionada de R2 da Sprint S1, mas **não fecha o gate R2**. O gate só poderá ser aprovado após os findings serem corrigidos, os testes executados e a evidência vinculada ao SHA final.
+
+
+---
+
+## 7. Revisão adversarial complementar — replay log e identidade de máquina (2026-12-05)
+
+### R2-S1-010 — snapshot aceita entradas simultâneas sem ordem causal validada
+
+**Classificação:** FIXED IN CANDIDATE — execução no novo SHA pendente.
+
+A validação de ReplayLog verificava sequência contígua, identidade única, digest e timestamps não decrescentes, mas não validava a relação lógica entre entradas no mesmo instante. Assim, um log com duas entradas não comutativas em mesmo timestamp e sem logical_order, com ordem duplicada ou em sequência lógica invertida podia ser capturado se seu digest fosse recalculado.
+
+**Contrato afetado:** R1 §§6, 16.6, 16.10.11 e 16.11(3); propriedades R2-T07/T11/T12.
+
+**Correção candidata:** _validate_replay_log() agora agrupa entradas por instante. Para grupos não comutativos exige logical_order presente, único e crescente; para grupos integralmente comutativos exige ordem canônica por (logical_order, identity). A validação não atribui fase física nem resolve UNKNOWN.
+
+**Regressão:** test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order, incluindo ausência, duplicidade e inversão de ordem não comutativa, mais ordenação não canônica de grupo comutativo. Mutante correspondente adicionado ao mutation runner.
+
+### R2-S1-011 — identidade ROM/estado inicial/contrato não vinculada à máquina ativa
+
+**Classificação:** FIXED IN CANDIDATE — execução no novo SHA pendente.
+
+O ReplayLog continha rom_sha256, initial_state_sha256 e contract_version, mas MachineState não mantinha esses identificadores como identidade esperada. A validação comparava log com perfil/modelo/replay_id, sem comparar ROM, estado inicial ou versão de contrato. restore() também não comparava esses campos entre a máquina ativa e o snapshot. Isso permitia que um log internamente íntegro, mas pertencente a outra ROM ou contrato, passasse pela validação do snapshot/restore sob o mesmo perfil e model version.
+
+**Contrato afetado:** R1 §§11, 16.10.8–13 e 16.11.9; propriedades R2-T11/T12/T15.
+
+**Correção candidata:** MachineState agora preserva ROM SHA-256, hash do estado inicial e contract version; _validate_replay_log() exige igualdade exata com esses campos. restore() rejeita atomicamente snapshot cuja identidade ROM/estado inicial/contrato diverge da máquina ativa.
+
+**Regressões:** test_replay_log_identity_must_match_machine_rom_initial_state_and_contract e test_restore_rejects_active_machine_with_different_replay_identity. Mutantes de bypass de ROM identity e restore cross-ROM adicionados.
+
+### Evidência e estado
+
+- Baseline anterior: HEAD 2ca0ab92742b7669522f17f7b3be64c74153af07, CI #47523151843 SUCCESS; R2 Python Windows, P_d/H_d, R2-B, Windows Rust workspace, Clippy/quality, PowerShell, isolamento V1 e higiene documental passaram. R3 prototype tests e workflow validation foram SKIPPED.
+- Alterações R2-S1-010/011: snapshot oracle, três testes direcionados e três mutantes. Inventário candidato declarado: 345 testes / 49 mutantes; contagem não é resultado de execução.
+- Novo HEAD após os patches de código: 1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67. CI/runner/mutation suite nesse SHA: NOT RUN / sem execução associada localizada. Não promover os resultados de #47523151843 para este SHA.
+- R2 permanece BLOCKED / NÃO APROVADO. A revisão adversarial complementar identificou e corrigiu estes dois gaps candidatos; ainda é necessária execução integral no SHA final, revisão adversarial do diff completo e closeout formal. R3–R5 continuam não aprovados; produção CHRONOS/V2 permanece bloqueada até R5.
+
+
+## 8. Resultado da CI integral e correção de fixture T15 — 2026-12-05
+
+### Execução #47525801536 — FAIL no HEAD `14261dcc83bb993b2db7a319a7a6dd3170e28256`
+
+- A suíte executou **345 testes**; 343 passaram e 2 falharam, ambos em `test_atomicity.py`: `test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic` e `test_incompatible_snapshot_restore_does_not_partially_replace_active_state`.
+- A causa foi uma fixture `snapshot_state()` construída posicionalmente em `test_atomicity.py`. A inclusão dos campos `rom_sha256`, `initial_state_sha256` e `contract_version` em `MachineState` deslocou os argumentos posicionais antigos: o campo de hash ROM recebia `()`, o hash inicial recebia a profile revision e a contract version recebia o tuple de componentes. A nova validação corretamente rejeitou a fixture como `InvalidInput` antes de exercitar os cenários T15 pretendidos.
+- Os novos testes R2-S1-010/011 passaram nesta execução. A mutation suite também iniciou, mas foi marcada FAIL/BLOCKED devido às duas falhas não relacionadas de T15, contaminando os alvos discriminantes. Não classificar mutantes como sobreviventes ou KILLED nessa execução.
+- Rust workspace regression, PowerShell, isolamento V1 e higiene documental: PASS. O agregador final falhou corretamente porque R2 Windows x64 falhou.
+
+### Correção candidata
+
+- `test_atomicity.py::snapshot_state()` foi convertida para argumentos nomeados em todos os campos após `replay_log`, explicitando os hashes ROM/estado inicial e `contract_version` idênticos aos do ReplayLog, além de `profile_revision`, `required_components` e `component_payloads`.
+- Isso corrige a fixture sem relaxar a validação de identidade nem modificar o contrato de produção/oráculo.
+- Commit de correção: `30bae6892ad6338bda7e8397e2147eb505578b8b`.
+- CI #47526986748 foi cancelada durante setup-python antes do runner R2; não constitui PASS nem FAIL funcional. A execução válida posterior está registrada na seção 9 abaixo.
+
+
+---
+
+## 9. CI integral da candidata e disposição automatizada — 2026-12-05
+
+### CI #47527021757 — SUCCESS
+
+- **SHA validado:** `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` (HEAD da PR #1575 no momento da execução).
+- **Run:** 13107 — https://github.com/leonardo201800478/SUN/actions/runs/47527021757.
+- **Ambiente R2:** Windows Server 2025 x64, Python 3.14.4, `PYTHONHASHSEED=0`.
+- **R2 runner:** duas execuções determinísticas PASS, cada uma com 345/345 testes; execução plain `python -m unittest -v`: 345/345 PASS; mutation suite: 49/49 KILLED, zero SURVIVED/BLOCKED; `first_divergence=null`; worktree CLEAN.
+- **P_d/H_d:** 62/62 PASS, worktree CLEAN.
+- **R2-B isolado:** 384/384 PASS; 23/23 mutantes KILLED; `first_divergence=null`; worktree CLEAN.
+- **Demais checks:** Windows Rust workspace `fmt`, Clippy, testes e build Release PASS; PowerShell PASS; V1 legacy isolation PASS; documentation patch hygiene PASS; quality/unit regression agregada PASS.
+- **SKIPPED, não PASS:** R3 disposable prototype tests, SMS1 PSG diagnostic ROM generator tests e GitHub Actions workflow validation. Linux executável NOT RUN; o workflow limita Linux a path classification, documentação, workflow lint e status aggregation.
+
+### Revisão e estado do gate
+
+A revisão dirigida dos caminhos de alteração em T06/T11/T12/T15 e sua correspondência com R1 v0.3.21 não confirmou finding adicional nesta passagem. Isso não substitui uma revisão adversarial independente do diff integral. R2-S1-001..011 permanecem classificados como **FIXED IN CANDIDATE**, agora com validação automatizada no SHA acima.
+
+**Disposição:** R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout formal e aprovação explícita. R3–R5 não são promovidos. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado; a restrição de não implementar produção antes de R5 permanece integral.

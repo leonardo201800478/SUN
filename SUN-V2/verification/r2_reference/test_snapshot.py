@@ -1,27 +1,78 @@
 """R2-T11 snapshot/restore state and atomicity regressions."""
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from snapshot_reference import (
-    AckCommit, AckPresence, DeadlineRecord, DeadlineState, DomainState,
-    InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
-    TransactionRecord, TransactionState, capture, restore,
+    AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
+    DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
+    InterruptLine, InterruptRecord, InterruptTransition,
+    InterruptTransitionState, LineToken, MachineState, ReplayInputEffect,
+    PendingMicrostepRecord, ReplayLogEntry, RestoreRegistry, SnapshotArtifact,
+    SnapshotCode,
+    TransactionRecord, TransactionState, WaitCycleRecord, WaitCycleState,
+    WaitSampleRecord, WaitSource, build_component_payload, build_replay_log,
+    capture, restore as restore_operation, validate_line_token,
 )
 
 
 def machine(**changes):
     values = dict(
         profile="SMS-NTSC",
-        model_version="R1-0.3.18",
+        model_version="R1-0.3.21",
         domains=(DomainState("cpu", Fraction(10), Fraction(1, 3)),),
         watermark=Fraction(8),
         deadlines=(),
         transactions=(),
         interrupts=InterruptRecord(),
-        input_cursor=7,
+        input_cursor=0,
+        replay_id="replay-default",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
+        causal_line_id="line-root",
+        consumed_input_ids=(),
+        consumed_input_effects=(),
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC",
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        ),
+        replay_log=build_replay_log(
+            replay_id="replay-default",
+            rom_sha256="1" * 64,
+            profile="SMS-NTSC",
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21",
+            model_version="R1-0.3.21",
+            entries=(),
+        ),
     )
     values.update(changes)
     return MachineState(**values)
+
+
+def restore(active_state, artifact, *, expected_profile, expected_version):
+    """Test helper supplies an explicit fresh restore operation and source line."""
+    return restore_operation(
+        active_state, artifact,
+        expected_profile=expected_profile,
+        expected_version=expected_version,
+        restore_operation_id="test-restore-operation",
+        parent_causal_line_id=artifact.state.causal_line_id,
+        registry=RestoreRegistry(),
+    )
 
 
 class R2T11SnapshotTests(unittest.TestCase):
@@ -34,8 +85,8 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(deadlines=(deadline,))
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
-            restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
-            self.assertEqual(restored.restored_state, state)
+            restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+            self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
 
     def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
         active = machine(watermark=Fraction(9))
@@ -48,10 +99,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -77,10 +128,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -100,10 +151,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -121,7 +172,15 @@ class R2T11SnapshotTests(unittest.TestCase):
                     None if status in (TransactionState.COMPLETED, TransactionState.CANCELLED)
                     else "commit"
                 ),
-                wait_source="fixture" if status is TransactionState.WAITING else None,
+                wait_source="fixture_wait" if status is TransactionState.WAITING else None,
+                wait_cycle=(
+                    WaitCycleRecord(
+                        WaitSource.FIXTURE_WAIT, 0, 0, 1,
+                        (WaitSampleRecord("sample-1", "T2", Fraction(5), True),),
+                        WaitCycleState.WAITING, "TW-1", "wait-token", Fraction(5),
+                    )
+                    if status is TransactionState.WAITING else None
+                ),
                 sampled=() if not_started or cancelled else (("read", "0x44"),),
                 committed_effects=() if not_started or cancelled else ("w1",),
                 pending_effects=pending, error=error,
@@ -129,9 +188,13 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(transactions=(tx,))
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
+            restored = restore(
+                machine(), artifact.artifact,
+                expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            )
             self.assertEqual(
-                restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18").restored_state,
-                state,
+                restored.restored_state,
+                replace(state, causal_line_id=restored.restored_state.causal_line_id),
             )
 
     def test_pending_ack_commit_cannot_cross_closed_watermark(self):
@@ -142,9 +205,14 @@ class R2T11SnapshotTests(unittest.TestCase):
                 interrupts=InterruptRecord(
                     accepted="INT",
                     acknowledge_active=True,
+                    acknowledge_started=True,
                     device_effect_presence=AckPresence.PRESENT,
                     device_effect_commit=AckCommit.PENDING,
                     commit_at_common=commit_at,
+                    device_effects=(DeviceAckEffect(
+                        "VDP", "ack-effect", AckPresence.PRESENT,
+                        AckCommit.PENDING, commit_at,
+                    ),),
                 ),
             )
             with self.subTest(commit_at=commit_at):
@@ -153,10 +221,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -167,10 +235,16 @@ class R2T11SnapshotTests(unittest.TestCase):
         invalid_state = machine(
             watermark=Fraction(8),
             interrupts=InterruptRecord(
+                accepted="INT",
                 acknowledge_active=False,
+                acknowledge_started=True,
                 device_effect_presence=AckPresence.PRESENT,
                 device_effect_commit=AckCommit.PENDING,
                 commit_at_common=Fraction(12),
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),),
             ),
         )
         captured = capture(invalid_state)
@@ -178,10 +252,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -191,9 +265,14 @@ class R2T11SnapshotTests(unittest.TestCase):
             interrupts=InterruptRecord(
                 accepted="INT",
                 acknowledge_active=True,
+                acknowledge_started=True,
                 device_effect_presence=AckPresence.PRESENT,
                 device_effect_commit=AckCommit.PENDING,
                 commit_at_common=Fraction(12),
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),),
             ),
         )
         self.assertEqual(capture(supported_pending).code, SnapshotCode.OK)
@@ -210,10 +289,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -233,10 +312,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -257,21 +336,22 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
                 self.assertIsNone(restored.restored_state)
 
         supported_active = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
         ))
         self.assertEqual(capture(supported_active).code, SnapshotCode.OK)
         supported_completed = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=False, vector_sampled="0x38",
+            accepted="INT", acknowledge_active=False, acknowledge_started=True,
+            vector_sampled="0x38",
         ))
         self.assertEqual(capture(supported_completed).code, SnapshotCode.OK)
 
@@ -286,10 +366,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -304,10 +384,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact,
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
-        self.assertEqual(restored.restored_state, state)
+        self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
 
     def test_created_transaction_rejects_applied_markers_atomically(self):
         active = machine(watermark=Fraction(9))
@@ -320,10 +400,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -350,9 +430,14 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_ack_vector_and_device_commit_ledger_are_independent_in_snapshot(self):
         irq = InterruptRecord(
-            int_level=True, accepted="INT", acknowledge_active=True, vector_sampled="0x38",
+            int_level=True, accepted="INT", acknowledge_active=True,
+            acknowledge_started=True, vector_sampled="0x38",
             device_effect_presence=AckPresence.PRESENT, device_effect_commit=AckCommit.PENDING,
             commit_at_common=Fraction(12),
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-effect", AckPresence.PRESENT,
+                AckCommit.PENDING, Fraction(12),
+            ),),
         )
         state = machine(interrupts=irq)
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
@@ -361,8 +446,11 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_unknown_ack_effect_presence_returns_unsupported_without_artifact_or_mutation(self):
         irq = InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
             device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+            ),),
         )
         state = machine(interrupts=irq)
         result = capture(state)
@@ -372,8 +460,12 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_unknown_ack_commit_boundary_returns_unsupported_without_artifact(self):
         irq = InterruptRecord(
-            accepted="INT", acknowledge_active=True, device_effect_presence=AckPresence.PRESENT,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
             device_effect_commit=AckCommit.PENDING, commit_at_common=None,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-pending", AckPresence.PRESENT, AckCommit.PENDING, None,
+            ),),
         )
         result = capture(machine(interrupts=irq))
         self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
@@ -385,14 +477,17 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(capture(state).code, SnapshotCode.OK)
 
     def test_known_profile_with_no_ack_device_effect_is_supported(self):
-        irq = InterruptRecord(accepted="INT", acknowledge_active=True, vector_sampled="0x38")
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            vector_sampled="0x38",
+        )
         self.assertEqual(capture(machine(interrupts=irq)).code, SnapshotCode.OK)
 
     def test_wrong_profile_restore_is_atomic(self):
         source = machine()
         artifact = capture(source).artifact
         active = machine(watermark=Fraction(9))
-        result = restore(active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.18")
+        result = restore(active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -413,18 +508,234 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_cancelled_old_generation_and_new_generation_are_both_preserved(self):
         records = (
-            DeadlineRecord("old", 1, Fraction(5), DeadlineState.SUPERSEDED),
-            DeadlineRecord("new", 2, Fraction(8), DeadlineState.SCHEDULED),
+            DeadlineRecord(
+                "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
+                owner="vdp", effect_identity="effect-old",
+            ),
+            DeadlineRecord(
+                "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
+                owner="vdp", effect_identity="effect-new",
+            ),
         )
         state = machine(deadlines=records)
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
         self.assertEqual(restored.restored_state.deadlines, records)
 
     def test_replay_cursor_and_domain_residual_are_preserved(self):
-        state = machine(input_cursor=123, domains=(DomainState("cpu", Fraction(11), Fraction(2, 7)),))
-        restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
+        entries = tuple(
+            ReplayLogEntry(
+                sequence, f"input-{sequence}", "port-write", "cpu",
+                Fraction(sequence), f"payload-{sequence}", ("cpu", "vdp"),
+                logical_order=sequence,
+            )
+            for sequence in range(1, 124)
+        )
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=entries,
+        )
+        state = machine(
+            input_cursor=123,
+            consumed_input_ids=tuple(item.identity for item in entries[:123]),
+            consumed_input_effects=tuple(
+                ReplayInputEffect(item.identity, f"effect-{item.sequence}", "committed")
+                for item in entries[:123]
+            ),
+            replay_log=log,
+            domains=(DomainState("cpu", Fraction(11), Fraction(2, 7)),),
+        )
+        restored = restore(
+            machine(), capture(state).artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+        )
         self.assertEqual(restored.restored_state.input_cursor, 123)
+        self.assertEqual(restored.restored_state.consumed_input_ids, state.consumed_input_ids)
+        self.assertEqual(restored.restored_state.replay_log, log)
         self.assertEqual(restored.restored_state.domains, state.domains)
+
+    def test_replay_cursor_must_match_exact_consumed_log_prefix(self):
+        entries = (
+            ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp")),
+            ReplayLogEntry(2, "input-2", "port-write", "cpu", Fraction(4), "B", ("cpu", "vdp")),
+        )
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=entries,
+        )
+        invalid_states = (
+            machine(input_cursor=3, consumed_input_ids=("input-1", "input-2"), replay_log=log),
+            machine(
+                input_cursor=1, consumed_input_ids=("input-2",), replay_log=log,
+                consumed_input_effects=(ReplayInputEffect("input-1", "effect-1", "committed"),),
+            ),
+            machine(input_cursor=2, consumed_input_ids=("input-1",), replay_log=log),
+        )
+        for state in invalid_states:
+            with self.subTest(cursor=state.input_cursor, consumed=state.consumed_input_ids):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_consumed_input_requires_effect_or_pending_transaction_in_same_cut(self):
+        entry = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"))
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(entry,),
+        )
+        missing_effect = machine(
+            input_cursor=1, consumed_input_ids=("input-1",), replay_log=log,
+        )
+        self.assertEqual(capture(missing_effect).code, SnapshotCode.INVALID_INPUT)
+
+        pending_tx = TransactionRecord(
+            "tx-input-1", 1, TransactionState.IN_PROGRESS, Fraction(3),
+            next_marker="commit", pending_effects=("write-port",),
+        )
+        pending_effect = ReplayInputEffect(
+            "input-1", "write-port", "pending_transaction", "tx-input-1",
+        )
+        supported = machine(
+            input_cursor=1, consumed_input_ids=("input-1",),
+            consumed_input_effects=(pending_effect,),
+            replay_log=log, transactions=(pending_tx,),
+        )
+        captured = capture(supported)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.consumed_input_effects, (pending_effect,))
+        self.assertEqual(restored.restored_state.transactions, (pending_tx,))
+
+    def test_replay_log_digest_and_identity_are_validated_before_capture(self):
+        entry = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"))
+        valid_log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(entry,),
+        )
+        forged_digest = replace(valid_log, digest="0" * 64)
+        forged_identity = replace(valid_log, replay_id="other-replay")
+        for log in (forged_digest, forged_identity):
+            state = machine(replay_log=log)
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order(self):
+        invalid_groups = (
+            (
+                ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp")),
+                ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp")),
+            ),
+            (
+                ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+                ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=1),
+            ),
+            (
+                ReplayLogEntry(1, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=2),
+                ReplayLogEntry(2, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+            ),
+            (
+                ReplayLogEntry(1, "input-z", "port-write", "cpu", Fraction(3), "Z", ("cpu", "vdp"), commutative=True),
+                ReplayLogEntry(2, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), commutative=True),
+            ),
+        )
+        for entries in invalid_groups:
+            log = build_replay_log(
+                replay_id="replay-default", rom_sha256="1" * 64,
+                profile="SMS-NTSC", initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+                entries=entries,
+            )
+            state = machine(replay_log=log)
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+        ordered = (
+            ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+            ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=2),
+        )
+        valid_log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=ordered,
+        )
+        self.assertEqual(capture(machine(replay_log=valid_log)).code, SnapshotCode.OK)
+
+    def test_replay_log_identity_must_match_machine_rom_initial_state_and_contract(self):
+        for changes in (
+            {"rom_sha256": "3" * 64},
+            {"initial_state_sha256": "4" * 64},
+            {"contract_version": "R1-v0.3.20"},
+        ):
+            state = machine(**changes)
+            with self.subTest(changes=changes):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_active_machine_with_different_replay_identity(self):
+        artifact = capture(machine()).artifact
+        identities = (
+            {"rom_sha256": "3" * 64},
+            {"initial_state_sha256": "4" * 64},
+            {"contract_version": "R1-v0.3.20"},
+        )
+        for changes in identities:
+            rom = changes.get("rom_sha256", "1" * 64)
+            initial = changes.get("initial_state_sha256", "2" * 64)
+            contract = changes.get("contract_version", "R1-v0.3.21")
+            active_log = build_replay_log(
+                replay_id="replay-default", rom_sha256=rom,
+                profile="SMS-NTSC", initial_state_sha256=initial,
+                contract_version=contract, model_version="R1-0.3.21",
+                entries=(),
+            )
+            active = machine(**changes, replay_log=active_log)
+            result = restore(
+                active, artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+            )
+            with self.subTest(changes=changes):
+                self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(result.active_state, active)
+                self.assertIsNone(result.restored_state)
+
+    def test_missing_replay_log_is_unsupported_without_artifact_or_mutation(self):
+        state = machine(replay_log=None)
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_artifact_with_divergent_replay_log_atomically(self):
+        state = machine()
+        artifact = capture(state).artifact
+        divergent = replace(artifact, replay_log=None)
+        active = machine(watermark=Fraction(9))
+        result = restore(
+            active, divergent, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
 
     def test_invalid_duplicate_deadline_identity_prevents_snapshot(self):
         deadline = DeadlineRecord("same", 0, Fraction(1), DeadlineState.SCHEDULED)
@@ -460,10 +771,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         for invalid_state in invalid_states:
             with self.subTest(state=invalid_state):
-                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
                 result = restore(
                     active, artifact, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.18",
+                    expected_version="R1-0.3.21",
                 )
                 self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(result.active_state, active)
@@ -484,10 +795,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         invalid_state = machine(transactions=(TransactionRecord(
             "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
         ),))
-        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
         result = restore(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.18",
+            expected_version="R1-0.3.21",
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
@@ -506,8 +817,8 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_invalid_artifact_does_not_partially_replace_active_state(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(deadlines=(DeadlineRecord("d", -1, Fraction(1), DeadlineState.SCHEDULED),))
-        invalid_artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", invalid_state)
-        result = restore(active, invalid_artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
+        invalid_artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        result = restore(active, invalid_artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -516,14 +827,553 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_restore_rejects_forged_unsupported_ack_artifact_atomically(self):
         active = machine(watermark=Fraction(9))
         ambiguous = machine(interrupts=InterruptRecord(
-            accepted="INT", acknowledge_active=True,
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
             device_effect_presence=AckPresence.UNKNOWN, device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(DeviceAckEffect(
+                "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+            ),),
         ))
-        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.18", ambiguous)
-        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.18")
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", ambiguous)
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
+
+
+    def test_restore_requires_stable_operation_and_parent_line_ids(self):
+        artifact = capture(machine()).artifact
+        result = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", registry=RestoreRegistry(),
+        )
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.active_state, machine())
+        self.assertIsNone(result.restored_state)
+
+    def test_restore_operation_retry_is_idempotent_for_same_snapshot_and_parent(self):
+        artifact = capture(machine()).artifact
+        active = machine(watermark=Fraction(9))
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        retry = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(first.code, SnapshotCode.OK)
+        self.assertEqual(retry.code, SnapshotCode.OK)
+        self.assertEqual(retry.restored_state, first.restored_state)
+        self.assertEqual(retry.restore_registry, first.restore_registry)
+        self.assertEqual(len(retry.restore_registry.operations), 1)
+        self.assertEqual(first.restored_state.causal_line_id != "line-root", True)
+
+    def test_restore_operation_id_reuse_with_divergent_snapshot_or_parent_is_invalid(self):
+        artifact = capture(machine()).artifact
+        active = machine()
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        changed_artifact = capture(
+            machine(domains=(DomainState("cpu", Fraction(11), Fraction(1, 3)),))
+        ).artifact
+        divergent_snapshot = restore_operation(
+            active, changed_artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        divergent_parent = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            parent_causal_line_id="other-parent", registry=first.restore_registry,
+        )
+        for result in (divergent_snapshot, divergent_parent):
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.active_state, active)
+            self.assertIsNone(result.restored_state)
+            self.assertEqual(result.restore_registry, first.restore_registry)
+
+    def test_distinct_restore_operations_create_independent_sibling_lines(self):
+        artifact = capture(machine()).artifact
+        active = machine()
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        second = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(first.code, SnapshotCode.OK)
+        self.assertEqual(second.code, SnapshotCode.OK)
+        self.assertNotEqual(
+            first.restored_state.causal_line_id,
+            second.restored_state.causal_line_id,
+        )
+        self.assertEqual(artifact.state.causal_line_id, "line-root")
+        self.assertEqual(len(second.restore_registry.operations), 2)
+
+    def test_parent_and_sibling_tokens_are_fenced_from_restored_line(self):
+        artifact = capture(machine()).artifact
+        first = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        second = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        first_state = first.restored_state
+        self.assertFalse(validate_line_token(
+            first_state, LineToken("parent-token", 1, "line-root"),
+        ))
+        self.assertFalse(validate_line_token(
+            first_state, LineToken("sibling-token", 1, second.restored_state.causal_line_id),
+        ))
+        self.assertTrue(validate_line_token(
+            first_state, LineToken("child-token", 1, first_state.causal_line_id),
+        ))
+
+
+    def test_wait_cycle_round_trips_automatic_tw_and_external_wait_payloads(self):
+        cycles = (
+            WaitCycleRecord(
+                WaitSource.AUTOMATIC_TW, 2, 1, 0,
+                (WaitSampleRecord("auto-sample", "T2", Fraction(5), False),),
+                WaitCycleState.WAITING, "TW-2", "auto-token", Fraction(5),
+            ),
+            WaitCycleRecord(
+                WaitSource.EXTERNAL_WAIT, 0, 0, 2,
+                (
+                    WaitSampleRecord("ext-sample-1", "T2", Fraction(5), True),
+                    WaitSampleRecord("ext-sample-2", "TW", Fraction(6), True),
+                ),
+                WaitCycleState.WAITING, "T2-next", "external-token", Fraction(5),
+            ),
+        )
+        for cycle in cycles:
+            tx = TransactionRecord(
+                "tx-wait", 1, TransactionState.WAITING, Fraction(5),
+                next_marker="resume", wait_source=cycle.source.value,
+                wait_cycle=cycle,
+            )
+            state = machine(transactions=(tx,))
+            captured = capture(state)
+            self.assertEqual(captured.code, SnapshotCode.OK)
+            restored = restore(
+                machine(), captured.artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+            )
+            self.assertEqual(restored.code, SnapshotCode.OK)
+            self.assertEqual(restored.restored_state.transactions[0].wait_cycle, cycle)
+
+    def test_unknown_wait_source_round_trips_without_inventing_signal_level(self):
+        cycle = WaitCycleRecord(
+            WaitSource.UNKNOWN, 0, 0, 0,
+            (WaitSampleRecord("unknown-sample", "T2", Fraction(5), None),),
+            WaitCycleState.WAITING, "T2", "unknown-token", Fraction(5),
+        )
+        tx = TransactionRecord(
+            "tx-unknown-wait", 1, TransactionState.WAITING, Fraction(5),
+            next_marker="sample", wait_source="unknown", wait_cycle=cycle,
+        )
+        state = machine(transactions=(tx,))
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.transactions[0].wait_cycle.samples[0].active, None)
+
+    def test_wait_source_string_alone_is_not_a_complete_snapshot_payload(self):
+        tx = TransactionRecord(
+            "tx-string-only", 1, TransactionState.WAITING, Fraction(5),
+            next_marker="sample", wait_source="fixture_wait",
+        )
+        state = machine(transactions=(tx,))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically(self):
+        invalid_cycles = (
+            WaitCycleRecord(
+                WaitSource.AUTOMATIC_TW, 1, 2, 0, (),
+                WaitCycleState.WAITING, "TW", "token", Fraction(5),
+            ),
+            WaitCycleRecord(
+                WaitSource.FIXTURE_WAIT, 0, 0, 0, (),
+                WaitCycleState.WAITING, "T2", "token", Fraction(4),
+            ),
+            WaitCycleRecord(
+                WaitSource.UNKNOWN, 0, 0, 0,
+                (WaitSampleRecord("known-level", "T2", Fraction(5), False),),
+                WaitCycleState.WAITING, "T2", "token", Fraction(5),
+            ),
+        )
+        for cycle in invalid_cycles:
+            tx = TransactionRecord(
+                "tx-invalid-wait", 1, TransactionState.WAITING, Fraction(5),
+                next_marker="sample", wait_source=cycle.source.value,
+                wait_cycle=cycle,
+            )
+            state = machine(transactions=(tx,))
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+
+    def test_iff_ei_delay_and_future_applied_interrupt_transitions_round_trip(self):
+        irq = InterruptRecord(
+            int_level=True, nmi_level=True, nmi_edge_pending=True,
+            iff1=True, iff2=False, ei_delay=1,
+            transitions=(
+                InterruptTransition(
+                    "int-rise-1", InterruptLine.INT, True, Fraction(5),
+                    InterruptTransitionState.APPLIED,
+                ),
+                InterruptTransition(
+                    "nmi-fall-2", InterruptLine.NMI, False, Fraction(7),
+                    InterruptTransitionState.FUTURE,
+                ),
+            ),
+            last_sample_boundary=Fraction(6),
+        )
+        state = machine(interrupts=irq)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.interrupts, irq)
+
+    def test_interrupt_transition_identity_and_sample_boundary_are_validated(self):
+        valid = InterruptTransition(
+            "int-transition", InterruptLine.INT, True, Fraction(5),
+            InterruptTransitionState.APPLIED,
+        )
+        invalid_irqs = (
+            InterruptRecord(
+                transitions=(valid, valid), last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(replace(valid, at_common=Fraction(7)),),
+                last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(replace(valid, state=InterruptTransitionState.FUTURE),),
+                last_sample_boundary=Fraction(6),
+            ),
+            InterruptRecord(
+                transitions=(valid,), last_sample_boundary=None,
+            ),
+        )
+        for irq in invalid_irqs:
+            state = machine(interrupts=irq)
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_iff_flags_and_ei_delay_are_explicit_and_validated(self):
+        for irq in (
+            InterruptRecord(iff1=1),
+            InterruptRecord(iff2="true"),
+            InterruptRecord(ei_delay=-1),
+            InterruptRecord(ei_delay=True),
+        ):
+            result = capture(machine(interrupts=irq))
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+
+    def test_per_device_ack_effect_ledger_round_trips_independent_commits(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            vector_sampled="0x38",
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.PENDING,
+            commit_at_common=Fraction(12),
+            device_effects=(
+                DeviceAckEffect(
+                    "VDP", "vdp-ack-effect", AckPresence.PRESENT,
+                    AckCommit.PENDING, Fraction(12),
+                ),
+                DeviceAckEffect(
+                    "PSG", "psg-ack-effect", AckPresence.PRESENT,
+                    AckCommit.COMMITTED, Fraction(11),
+                ),
+            ),
+        )
+        state = machine(interrupts=irq)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.interrupts.device_effects, irq.device_effects)
+
+    def test_unknown_per_device_ack_commit_boundary_is_unsupported(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.UNKNOWN,
+            device_effects=(
+                DeviceAckEffect(
+                    "VDP", "vdp-ack-unknown", AckPresence.PRESENT,
+                    AckCommit.UNKNOWN, None,
+                ),
+            ),
+        )
+        result = capture(machine(interrupts=irq))
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+
+    def test_present_aggregate_ack_effect_requires_per_device_ledger(self):
+        irq = InterruptRecord(
+            accepted="INT", acknowledge_active=True, acknowledge_started=True,
+            device_effect_presence=AckPresence.PRESENT,
+            device_effect_commit=AckCommit.PENDING,
+            commit_at_common=Fraction(12),
+        )
+        result = capture(machine(interrupts=irq))
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+
+
+    def test_deadline_causal_descriptor_and_pending_cancellation_round_trip(self):
+        deadline = DeadlineRecord(
+            "deadline", 3, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="vdp-status-effect",
+            commutative=False, phase_order=2,
+            phase_evidence="SMS-profile-causal-order", microstep=1,
+        )
+        cancellation = CancellationRecord(
+            "vdp", "deadline", 3, Fraction(4),
+            microstep_level=0, phase_order=1,
+            phase_evidence="SMS-profile-causal-order",
+        )
+        state = machine(
+            watermark=Fraction(3), deadlines=(deadline,),
+            pending_cancellations=(cancellation,),
+        )
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.deadlines, (deadline,))
+        self.assertEqual(restored.restored_state.pending_cancellations, (cancellation,))
+
+    def test_same_deadline_identity_preserves_terminal_and_new_generations(self):
+        records = (
+            DeadlineRecord(
+                "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
+                owner="vdp", effect_identity="effect-old",
+                phase_order=1, phase_evidence="SMS-profile-causal-order",
+            ),
+            DeadlineRecord(
+                "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
+                owner="vdp", effect_identity="effect-new",
+                phase_order=2, phase_evidence="SMS-profile-causal-order",
+            ),
+        )
+        state = machine(deadlines=records)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.deadlines, records)
+
+        invalid = machine(deadlines=(
+            replace(records[0], state=DeadlineState.SCHEDULED),
+            records[1],
+        ))
+        self.assertEqual(capture(invalid).code, SnapshotCode.INVALID_INPUT)
+
+    def test_unresolved_suppressing_cancellation_prevents_watermark_closure(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="effect-1",
+        )
+        for cancellation_time in (Fraction(4), Fraction(5)):
+            state = machine(
+                watermark=Fraction(5), deadlines=(deadline,),
+                pending_cancellations=(CancellationRecord(
+                    "vdp", "deadline", 1, cancellation_time,
+                ),),
+            )
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_deadline_phase_microstep_and_owner_effect_metadata_are_validated(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="vdp", effect_identity="effect-1",
+            phase_order=1, phase_evidence="profile-evidence", microstep=1,
+        )
+        invalid_records = (
+            replace(deadline, owner=""),
+            replace(deadline, effect_identity=""),
+            replace(deadline, microstep=-1),
+            replace(deadline, phase_order=None),
+            replace(deadline, phase_evidence=None),
+        )
+        for invalid in invalid_records:
+            result = capture(machine(deadlines=(invalid,)))
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+
+
+    def test_required_component_payloads_round_trip_as_opaque_versioned_records(self):
+        state = machine()
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        self.assertEqual(
+            tuple(item.component_identity for item in captured.artifact.state.component_payloads),
+            state.required_components,
+        )
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.component_payloads, state.component_payloads)
+
+    def test_missing_required_component_payload_is_unsupported_without_artifact(self):
+        state = machine(component_payloads=())
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_component_payload_digest_version_and_profile_revision_are_validated(self):
+        state = machine()
+        first = state.component_payloads[0]
+        invalid_payload_sets = (
+            (replace(first, payload_bytes=b"tampered"),) + state.component_payloads[1:],
+            (replace(first, payload_version="2"),) + state.component_payloads[1:],
+            (replace(first, profile_revision="other-profile-revision"),) + state.component_payloads[1:],
+        )
+        for payloads in invalid_payload_sets:
+            invalid_state = machine(component_payloads=payloads)
+            result = capture(invalid_state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, invalid_state)
+
+    def test_restore_rejects_different_component_profile_revision_atomically(self):
+        artifact = capture(machine()).artifact
+        revision = "SMS-NTSC-ABSTRACT-R2-2"
+        payloads = tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC", profile_revision=revision,
+                payload_version="1",
+                payload_bytes=f"active-revision:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        )
+        active = machine(profile_revision=revision, component_payloads=payloads)
+        result = restore(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+
+
+    def test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks(self):
+        pending = PendingMicrostepRecord(
+            "microstep-1", "cpu", "bus-tx-1", 2,
+            Fraction(10), 3, "line-root",
+        )
+        state = machine(pending_microsteps=(pending,))
+        artifact = capture(state).artifact
+        first = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-a",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        second = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-b",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
+        self.assertEqual(len(first.restored_state.pending_microsteps), 1)
+        self.assertEqual(len(second.restored_state.pending_microsteps), 1)
+        self.assertEqual(
+            first.restored_state.pending_microsteps[0].causal_line_id,
+            first.restored_state.causal_line_id,
+        )
+        self.assertEqual(
+            second.restored_state.pending_microsteps[0].causal_line_id,
+            second.restored_state.causal_line_id,
+        )
+        self.assertEqual(state.pending_microsteps, (pending,))
+        self.assertEqual(pending.causal_line_id, "line-root")
+
+    def test_pending_microstep_rejects_stale_invalid_and_cross_line_records(self):
+        valid = PendingMicrostepRecord(
+            "microstep-1", "cpu", "bus-tx-1", 2,
+            Fraction(10), 3, "line-root",
+        )
+        invalid_cases = (
+            machine(pending_microsteps=(valid, valid)),
+            machine(watermark=Fraction(10), pending_microsteps=(valid,)),
+            machine(pending_microsteps=(replace(valid, microstep=-1),)),
+            machine(pending_microsteps=(replace(valid, generation=-1),)),
+            machine(pending_microsteps=(replace(valid, causal_line_id="line-sibling"),)),
+            machine(pending_microsteps=(replace(valid, owner=""),)),
+        )
+        for state in invalid_cases:
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry(self):
+        pending = PendingMicrostepRecord(
+            "microstep-2", "cpu", "tx-2", 1,
+            Fraction(10), 1, "line-root",
+        )
+        state = machine(pending_microsteps=(pending,))
+        artifact = capture(state).artifact
+        registry = RestoreRegistry()
+        first = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            parent_causal_line_id="line-root", registry=registry,
+        )
+        retry = restore_operation(
+            machine(), artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            parent_causal_line_id="line-root", registry=first.restore_registry,
+        )
+        self.assertEqual(retry.restored_state, first.restored_state)
+        self.assertEqual(retry.restored_state.pending_microsteps, first.restored_state.pending_microsteps)
 
 
 if __name__ == "__main__":

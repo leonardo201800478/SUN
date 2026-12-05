@@ -24,7 +24,7 @@ def run_mutant(
     name: str,
     old: str,
     new: str,
-    target_test: str,
+    target_test: str | tuple[str, ...],
     source_relative: str = "deadline_reference.py",
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated, deliberately mutated oracle module."""
@@ -60,15 +60,28 @@ def run_mutant(
             check=False,
         )
     output = completed.stdout + completed.stderr
-    target_name = target_test.rsplit(".", 1)[-1]
-    target_marker = f"FAIL: {target_name} ("
-    target_position = output.find(target_marker)
-    next_failure = output.find("\nFAIL: ", target_position + 1) if target_position >= 0 else -1
-    target_failure = (
-        output[target_position:next_failure if next_failure >= 0 else None]
-        if target_position >= 0 else ""
+    target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
+    target_markers = tuple(
+        f"FAIL: {item.rsplit('.', 1)[-1]} (" for item in target_tests
     )
-    expected_assertion = target_position >= 0 and "AssertionError" in target_failure
+    target_failure_blocks = []
+    for marker in target_markers:
+        position = output.find(marker)
+        if position < 0:
+            continue
+        next_positions = [
+            found for found in (
+                output.find("\nFAIL: ", position + 1),
+                output.find("\nERROR: ", position + 1),
+            ) if found >= 0
+        ]
+        end = min(next_positions) if next_positions else len(output)
+        target_failure_blocks.append(output[position:end])
+    target_failure = "\n".join(target_failure_blocks)
+    expected_assertion = (
+        len(target_failure_blocks) == len(target_markers)
+        and all("AssertionError" in block for block in target_failure_blocks)
+    )
     failure_lines = [
         line.strip() for line in output.splitlines()
         if line.startswith(("FAIL: ", "ERROR: "))
@@ -76,9 +89,13 @@ def run_mutant(
     error_lines = [line for line in failure_lines if line.startswith("ERROR: ")]
     unrelated_failure_lines = [
         line for line in failure_lines
-        if line.startswith("FAIL: ") and not line.startswith(target_marker)
+        if line.startswith("FAIL: ")
+        and not any(line.startswith(marker) for marker in target_markers)
     ]
-    killed = completed.returncode != 0 and expected_assertion and not error_lines
+    killed = (
+        completed.returncode != 0 and expected_assertion
+        and not error_lines and not unrelated_failure_lines
+    )
     if killed:
         status = "KILLED"
     elif completed.returncode == 0:
@@ -122,17 +139,25 @@ def main() -> int:
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
-                "test_cancel_at_deadline_without_causal_relation_is_indeterminate"
+                "test_cancel_at_deadline_without_causal_relation_is_indeterminate",
+                "test_deadlines.R2BCancellationRaceTests."
+                "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
+                "test_deadlines.R2BCancellationRaceTests."
+                "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
+                "test_partial_order.R2T07PartialOrderTests."
+                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
         },
         {
             "name": "B_snapshot_restore_discards_failed_deadline_state",
             "source_relative": "snapshot_reference.py",
-            "old": "restored_state=artifact.state",
-            "new": "restored_state=__import__('dataclasses').replace(artifact.state, deadlines=tuple(__import__('dataclasses').replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines))",
+            "old": "causal_line_id=child_line,",
+            "new": "deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines),\n        causal_line_id=child_line,",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
-                "test_failed_deadline_preserves_error_and_partial_effect_ledger"
+                "test_failed_deadline_preserves_error_and_partial_effect_ledger",
+                "test_snapshot.R2T11SnapshotTests."
+                "test_every_deadline_lifecycle_state_round_trips",
             ),
         },
         {
@@ -158,8 +183,8 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pending_ack_commit_at_closed_watermark",
             "source_relative": "snapshot_reference.py",
-            "old": "and irq.commit_at_common <= state.watermark",
-            "new": "and False and irq.commit_at_common <= state.watermark",
+            "old": "and effect.commit_at_common <= state.watermark",
+            "new": "and False and effect.commit_at_common <= state.watermark",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_cannot_cross_closed_watermark"
@@ -168,8 +193,8 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pending_ack_commit_without_active_acknowledge",
             "source_relative": "snapshot_reference.py",
-            "old": "if irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
-            "new": "if False and irq.device_effect_commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "old": "if effect.commit is AckCommit.PENDING and not irq.acknowledge_active:",
+            "new": "if False and effect.commit is AckCommit.PENDING and not irq.acknowledge_active:",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_requires_active_acknowledge_atomically"
@@ -188,8 +213,8 @@ def main() -> int:
         {
             "name": "B_snapshot_accepts_acknowledge_without_accepted_int",
             "source_relative": "snapshot_reference.py",
-            "old": 'if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
-            "new": 'if False and (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "old": "if (irq.acknowledge_active and not irq.acknowledge_started):",
+            "new": "if False and (irq.acknowledge_active and not irq.acknowledge_started):",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
@@ -272,7 +297,11 @@ def main() -> int:
             "new": "if False and not _same_time_append_is_deterministic(state.accepted, event):",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
-                "test_incremental_noncommutative_same_time_inputs_require_logical_order"
+                "test_incremental_noncommutative_same_time_inputs_require_logical_order",
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_commutative_ties_use_canonical_identity_order",
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_same_time_explicit_order_must_append_monotonically",
             ),
         },
         {
@@ -334,7 +363,9 @@ def main() -> int:
             "new": "if False and state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
-                "test_applied_input_ledger_must_be_accepted_log_prefix"
+                "test_applied_input_ledger_must_be_accepted_log_prefix",
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_order_must_match_accepted_sequence",
             ),
         },
         {
@@ -345,6 +376,280 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_virtual_effect_ledger_must_match_applied_input_payloads"
+            ),
+        },
+        {
+            "name": "B_deadline_accepts_owner_microstep_after_non_owner_frontier",
+            "source_relative": "deadline_reference.py",
+            "old": "if at_common <= participant.progress_common():",
+            "new": "if False and at_common <= participant.progress_common():",
+            "target_test": (
+                "test_deadlines.R2BPublicationTests."
+                "test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline"
+            ),
+        },
+        {
+            "name": "B_replay_publishes_prefix_after_later_batch_failure",
+            "source_relative": "replay_reference.py",
+            "old": "return ReplayEvaluation(result.code, state, result.detail)",
+            "new": "return ReplayEvaluation(result.code, current, result.detail)",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_rejects_later_invalid_contract_without_publishing_prefix"
+            ),
+        },
+        {
+            "name": "B_replay_allows_duplicate_identity_inside_batch",
+            "source_relative": "replay_reference.py",
+            "old": "if len({event.identity for event in events}) != len(events):",
+            "new": "if False and len({event.identity for event in events}) != len(events):",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_rejects_duplicate_identity_before_mutation"
+            ),
+        },
+        {
+            "name": "B_replay_allows_retry_across_original_batch_boundary",
+            "source_relative": "replay_reference.py",
+            "old": "or batch_ids not in state.accepted_batches",
+            "new": "or False and batch_ids not in state.accepted_batches",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_batch_retry_must_match_original_batch_boundary"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_replay_log_digest_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "if replay_log_digest(log) != log.digest:",
+            "new": "if False and replay_log_digest(log) != log.digest:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_digest_and_identity_are_validated_before_capture",
+                "test_atomicity.R2T15CrossSubsystemAtomicityTests."
+                "test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic",
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_cursor_prefix_divergence",
+            "source_relative": "snapshot_reference.py",
+            "old": "if state.consumed_input_ids != expected_prefix:",
+            "new": "if False and state.consumed_input_ids != expected_prefix:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_cursor_must_match_exact_consumed_log_prefix"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_consumed_input_without_effect_record",
+            "source_relative": "snapshot_reference.py",
+            "old": "or len(state.consumed_input_effects) != state.input_cursor",
+            "new": "or False and len(state.consumed_input_effects) != state.input_cursor",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_consumed_input_requires_effect_or_pending_transaction_in_same_cut"
+            ),
+        },
+        {
+            "name": "B_restore_accepts_operation_id_with_divergent_snapshot",
+            "source_relative": "snapshot_reference.py",
+            "old": "previous.snapshot_fingerprint != fingerprint",
+            "new": "False and previous.snapshot_fingerprint != fingerprint",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_operation_id_reuse_with_divergent_snapshot_or_parent_is_invalid"
+            ),
+        },
+        {
+            "name": "B_restore_accepts_parent_or_sibling_line_token",
+            "source_relative": "snapshot_reference.py",
+            "old": "and token.causal_line_id == state.causal_line_id",
+            "new": "and True",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_parent_and_sibling_tokens_are_fenced_from_restored_line"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_wait_source_without_typed_payload",
+            "source_relative": "snapshot_reference.py",
+            "old": "if tx.wait_source is not None and tx.wait_cycle is None:",
+            "new": "if False and tx.wait_source is not None and tx.wait_cycle is None:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_wait_source_string_alone_is_not_a_complete_snapshot_payload"
+            ),
+        },
+        {
+            "name": "B_snapshot_converts_unknown_wait_level_to_known",
+            "source_relative": "snapshot_reference.py",
+            "old": "if wait.source is WaitSource.UNKNOWN and any(",
+            "new": "if False and wait.source is WaitSource.UNKNOWN and any(",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_consumed_tw_budget_to_exceed_required",
+            "source_relative": "snapshot_reference.py",
+            "old": "or wait.automatic_tw_consumed > wait.automatic_tw_required",
+            "new": "or False and wait.automatic_tw_consumed > wait.automatic_tw_required",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_vector_without_started_int_acknowledge",
+            "source_relative": "snapshot_reference.py",
+            "old": 'if (irq.acknowledge_started or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "new": 'if False and (irq.acknowledge_started or irq.vector_sampled is not None) and irq.accepted != "INT":',
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_future_irq_transition_at_closed_sample_boundary",
+            "source_relative": "snapshot_reference.py",
+            "old": "if transition.state is InterruptTransitionState.FUTURE and (",
+            "new": "if False and transition.state is InterruptTransitionState.FUTURE and (",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_interrupt_transition_identity_and_sample_boundary_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_aggregate_ack_without_per_device_ledger",
+            "source_relative": "snapshot_reference.py",
+            "old": "if irq.device_effect_presence is AckPresence.PRESENT and not irq.device_effects:",
+            "new": "if False and irq.device_effect_presence is AckPresence.PRESENT and not irq.device_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_present_aggregate_ack_effect_requires_per_device_ledger"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_live_older_deadline_generation",
+            "source_relative": "snapshot_reference.py",
+            "old": "if any(\n            item.state not in (\n                DeadlineState.CANCELLED, DeadlineState.SUPERSEDED,",
+            "new": "if False and any(\n            item.state not in (\n                DeadlineState.CANCELLED, DeadlineState.SUPERSEDED,",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_same_deadline_identity_preserves_terminal_and_new_generations"
+            ),
+        },
+        {
+            "name": "B_snapshot_closes_watermark_through_pending_cancellation",
+            "source_relative": "snapshot_reference.py",
+            "old": "if (\n            cancellation.at_common <= deadline.at_common",
+            "new": "if False and (\n            cancellation.at_common <= deadline.at_common",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_unresolved_suppressing_cancellation_prevents_watermark_closure"
+            ),
+        },
+        {
+            "name": "B_snapshot_drops_deadline_phase_evidence_consistency",
+            "source_relative": "snapshot_reference.py",
+            "old": "or ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "new": "or False and ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_missing_required_component_payload",
+            "source_relative": "snapshot_reference.py",
+            "old": "if not set(state.required_components).issubset(present):",
+            "new": "if False and not set(state.required_components).issubset(present):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_missing_required_component_payload_is_unsupported_without_artifact"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_component_payload_digest_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "or hashlib.sha256(payload.payload_bytes).hexdigest() != payload.payload_sha256",
+            "new": "or False and hashlib.sha256(payload.payload_bytes).hexdigest() != payload.payload_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_component_payload_digest_version_and_profile_revision_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_ignores_component_profile_revision_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "or payload.profile_revision != state.profile_revision",
+            "new": "or False and payload.profile_revision != state.profile_revision",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_component_payload_digest_version_and_profile_revision_are_validated"
+            ),
+        },
+        {
+            "name": "B_snapshot_allows_pending_microstep_at_closed_watermark",
+            "source_relative": "snapshot_reference.py",
+            "old": "or (state.watermark is not None and microstep.at_common <= state.watermark)",
+            "new": "or False and (state.watermark is not None and microstep.at_common <= state.watermark)",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_pending_microstep_from_parent_line",
+            "source_relative": "snapshot_reference.py",
+            "old": "or microstep.causal_line_id != state.causal_line_id",
+            "new": "or False and microstep.causal_line_id != state.causal_line_id",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
+            ),
+        },
+        {
+            "name": "B_snapshot_restore_drops_pending_microsteps",
+            "source_relative": "snapshot_reference.py",
+            "old": "pending_microsteps=tuple(\n            replace(item, causal_line_id=child_line)\n            for item in artifact.state.pending_microsteps\n        ),",
+            "new": "pending_microsteps=(),",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks",
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry",
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_ambiguous_same_time_replay_entries",
+            "source_relative": "snapshot_reference.py",
+            "old": "if (\n                any(order is None for order in orders)\n                or len(set(orders)) != len(orders)\n                or orders != tuple(sorted(orders))\n            ):",
+            "new": "if False and (\n                any(order is None for order in orders)\n                or len(set(orders)) != len(orders)\n                or orders != tuple(sorted(orders))\n            ):",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order"
+            ),
+        },
+        {
+            "name": "B_snapshot_accepts_replay_log_with_wrong_rom_identity",
+            "source_relative": "snapshot_reference.py",
+            "old": "or log.rom_sha256 != state.rom_sha256",
+            "new": "or False and log.rom_sha256 != state.rom_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_replay_log_identity_must_match_machine_rom_initial_state_and_contract"
+            ),
+        },
+        {
+            "name": "B_restore_accepts_snapshot_from_different_rom",
+            "source_relative": "snapshot_reference.py",
+            "old": "or active_state.rom_sha256 != artifact.state.rom_sha256",
+            "new": "or False and active_state.rom_sha256 != artifact.state.rom_sha256",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_rejects_active_machine_with_different_replay_identity"
             ),
         },
     )

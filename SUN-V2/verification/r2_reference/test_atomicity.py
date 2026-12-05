@@ -1,5 +1,6 @@
 """Cross-subsystem error precedence and no-partial-mutation checks for R2-T15."""
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 
 from chronos_reference import ClockDomain, advance, make_state
@@ -9,8 +10,9 @@ from replay_reference import (
     accept_input, advance_to,
 )
 from snapshot_reference import (
-    AckCommit, AckPresence, InterruptRecord, MachineState, SnapshotCode,
-    capture, restore,
+    AckCommit, AckPresence,
+    DeviceAckEffect, InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
+    RestoreRegistry, build_component_payload, build_replay_log, capture, restore,
 )
 from transaction_reference import (
     Marker, MarkerKind, TransactionBook, TransactionSpec, TxCode, cancel,
@@ -34,6 +36,43 @@ def temporal_state(
         domains=clocks,
         expected_participants=expected,
         watermark_common=None if watermark is None else Fraction(watermark),
+    )
+
+
+def snapshot_state(*, watermark=0, interrupts=None):
+    """Build a valid R1 v0.3.21 snapshot fixture with an immutable empty replay log."""
+    replay_id = "atomicity-replay"
+    model_version = "R1-0.3.21"
+    replay_log = build_replay_log(
+        replay_id=replay_id,
+        rom_sha256="1" * 64,
+        profile="SMS-NTSC",
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
+        model_version=model_version,
+        entries=(),
+    )
+    return MachineState(
+        "SMS-NTSC", model_version, (), Fraction(watermark), (), (),
+        interrupts if interrupts is not None else InterruptRecord(), 0,
+        replay_id, "line-root", (), (), replay_log,
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC",
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"atomicity-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in ("cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi")
+        ),
     )
 
 
@@ -120,14 +159,15 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         self.assertEqual(rejected.transaction.committed, ("commit",))
 
     def test_unknown_ack_window_has_no_snapshot_artifact_and_no_mutation(self):
-        source = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(0), (), (),
-            InterruptRecord(
-                accepted="INT", acknowledge_active=True,
+        source = snapshot_state(
+            interrupts=InterruptRecord(
+                accepted="INT", acknowledge_active=True, acknowledge_started=True,
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
+                device_effects=(DeviceAckEffect(
+                    "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+                ),),
             ),
-            0,
         )
         result = capture(source)
         self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
@@ -135,15 +175,14 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         self.assertEqual(result.active_state, source)
 
     def test_incompatible_snapshot_restore_does_not_partially_replace_active_state(self):
-        source = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(0), (), (), InterruptRecord(), 0
-        )
+        source = snapshot_state()
         artifact = capture(source).artifact
-        active = MachineState(
-            "SMS-NTSC", "R1-0.3.18", (), Fraction(5), (), (), InterruptRecord(), 9
-        )
+        active = snapshot_state(watermark=5)
         result = restore(
-            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.18"
+            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21",
+            restore_operation_id="atomicity-restore",
+            parent_causal_line_id="line-root",
+            registry=RestoreRegistry(),
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
@@ -161,6 +200,68 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         rejected = accept_input(replay_state, event)
         self.assertEqual(rejected.code, ReplayCode.LATE_INPUT)
         self.assertEqual(rejected.state, replay_state)
+
+
+    def test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic(self):
+        base = snapshot_state()
+        active = snapshot_state(watermark=Fraction(1))
+        valid_artifact = capture(base).artifact
+        seeded = restore(
+            active, valid_artifact,
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            restore_operation_id="seed-restore",
+            parent_causal_line_id="line-root",
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(seeded.code, SnapshotCode.OK)
+        registry_before = seeded.restore_registry
+
+        malformed_log = replace(
+            base,
+            replay_log=replace(base.replay_log, digest="0" * 64),
+        )
+        missing_component = replace(
+            base, component_payloads=base.component_payloads[:-1],
+        )
+        unsupported_ack = replace(
+            base,
+            interrupts=InterruptRecord(
+                accepted="INT", acknowledge_active=True, acknowledge_started=True,
+                device_effect_presence=AckPresence.UNKNOWN,
+                device_effect_commit=AckCommit.UNKNOWN,
+                device_effects=(DeviceAckEffect(
+                    "VDP", "unknown-ack", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
+                ),),
+            ),
+        )
+        invalid_states = (
+            malformed_log, missing_component, unsupported_ack,
+        )
+        for index, invalid_state in enumerate(invalid_states):
+            artifact = SnapshotArtifact(
+                invalid_state.profile, invalid_state.model_version,
+                invalid_state, invalid_state.replay_log,
+                invalid_state.profile_revision,
+            )
+            capture_result = capture(invalid_state)
+            self.assertIn(
+                capture_result.code,
+                (SnapshotCode.INVALID_INPUT, SnapshotCode.UNSUPPORTED),
+            )
+            self.assertIsNone(capture_result.artifact)
+            self.assertEqual(capture_result.active_state, invalid_state)
+
+            restored = restore(
+                active, artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+                restore_operation_id=f"reject-{index}",
+                parent_causal_line_id="line-root",
+                registry=registry_before,
+            )
+            self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+            self.assertEqual(restored.active_state, active)
+            self.assertIsNone(restored.restored_state)
+            self.assertEqual(restored.restore_registry, registry_before)
 
 
 if __name__ == "__main__":

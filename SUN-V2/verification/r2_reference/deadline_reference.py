@@ -460,6 +460,16 @@ def publish_deadline(
     if state.watermark_common != book.watermark_common:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "deadline and reference watermarks disagree")
+    # R1 C06: D may equal P_owner only under the explicit microstep rule,
+    # but it must be strictly later than every non-owner participant.
+    for participant in state.domains:
+        if participant.domain_id == owner:
+            continue
+        if at_common <= participant.progress_common():
+            return DeadlineEvaluation(
+                book, DeadlineCode.LATE_INPUT,
+                "deadline is at/behind a non-owner participant frontier",
+            )
     progress = domain.progress_common()
     if at_common < progress or (
         book.watermark_common is not None and at_common <= book.watermark_common
