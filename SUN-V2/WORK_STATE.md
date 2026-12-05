@@ -1355,3 +1355,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Os dois sobreviventes mutavam as checagens agregadas de acknowledge (commit pendente exige acknowledge ativo; commit pendente não pode cruzar W), mas o ledger tipado por dispositivo já aplicava ambas as regras, tornando os mutantes redundantes.
 - Correção em `566231468242bef93cdae7d97abdbd08d713c9e7`: os registros por dispositivo passam a ser autoridade para presença/commit/limite causal; os campos agregados são apenas resumo e não duplicam validação temporal. Isso torna os mutantes discriminantes sobre o ledger efetivamente normativo.
 - Nova CI deve confirmar 43/43 mutantes KILLED no mesmo SHA; R2 permanece BLOCKED até então.
+
+
+### Addendum — microsteps pendentes no corte causal (2026-12-05)
+
+- A revisão adversarial da cláusula R1 §16.10.2 identificou que o snapshot preservava o nível de microstep de deadlines/cancelamentos, mas ainda não tinha coleção explícita dos **microsteps pendentes** no corte.
+- `MachineState.pending_microsteps` agora preserva registros tipados com identidade, owner, identidade da obrigação, geração, instante comum, nível de microstep e `causal_line_id`.
+- Validação rejeita identidade duplicada, owner/obrigação ausente, geração/nível inválido, microstep no watermark fechado e registro pertencente a outra linha causal. Restore renova o `causal_line_id` de cada microstep pendente para a linha filha; retries idempotentes preservam o mesmo conjunto e o snapshot fonte permanece imutável.
+- Testes T11 adicionados: round-trip/forks, rejeições de watermark/linha/identidade e retry idempotente. Mutation runner recebeu três mutantes (watermark, linha pai e perda de microsteps no restore).
+- Inventário atual declarado: **342 testes**; `test_snapshot.py` 64. Mutation inventory: **33 snapshot/restore, 10 replay, 3 deadline**. A CI #47521802638 (339/339 + 43/43) é evidência do SHA anterior e não valida esta adição.
+- Próxima ação: repetir runner, mutation suite e jobs aplicáveis no SHA com pending microsteps; R2 permanece BLOCKED até esse resultado e revisão adversarial final.
