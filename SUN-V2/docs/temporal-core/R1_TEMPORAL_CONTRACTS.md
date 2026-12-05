@@ -688,7 +688,7 @@ Regras adicionais de proveniência:
 | WAIT e ciclos Z80 | C09 | T09 |
 | Linha, borda, latch e acknowledge | C10, C11 | T10, T11 |
 | Corte causal e restore atômico | C11, C13, C15 | T11, T12, T15 |
-| Ordem de ingestão e concorrência | C07, C13 | T06, T12, T13 |
+| Ordem de ingestão, atomicidade de lote e concorrência | C07, C13 | T06, T12, T13, T15 |
 | Saturação e observabilidade sem perturbação | C14, C15, C16 | T14, T15 e benchmarks R3 |
 | Independência do host de áudio/vídeo | C12 | T13 |
 
@@ -708,7 +708,7 @@ Regras adicionais de proveniência:
 | R1-C10 | Amostragem INT/NMI e acknowledge Z80 | R2-T10, R2-T11 |
 | R1-C11 | Snapshot/restore de estados pendentes | R2-T11, R2-T12, R2-T15 |
 | R1-C12 | Independência do host de áudio/vídeo | R2-T13 |
-| R1-C13 | Determinismo sob concorrência e replay | R2-T06, R2-T12, R2-T13 |
+| R1-C13 | Determinismo sob concorrência e replay | R2-T06, R2-T12, R2-T13, R2-T15 |
 | R1-C14 | Progresso finito de eventos no mesmo instante | R2-T14, R2-T15 |
 | R1-C15 | Erros temporais e estado inválido explícitos | R2-T15 |
 | R1-C16 | Custo previsível e contenção de alocações em hot paths | Benchmarks R3; medição integrada da primeira fatia (F6) |
