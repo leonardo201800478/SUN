@@ -1,9 +1,9 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
-**Data:** 2026-12-05  
-**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; correções do oráculo e execução de regressão ainda pendentes.  
-**Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.  
-**Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.  
+**Data:** 2026-12-05
+**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; correções do oráculo e execução de regressão ainda pendentes.
+**Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
+**Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
 
 ## 1. Conclusão executiva
@@ -33,63 +33,63 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-001 — deadline publication ignora progresso de participante não proprietário
 
-**Classificação:** FAIL — incompatibilidade estática com R1 §3.4/C06.  
+**Classificação:** FAIL — incompatibilidade estática com R1 §3.4/C06.
 **Evidência:** `publish_deadline()` valida a presença do conjunto de participantes, mas a auditoria histórica identifica comparação somente com o progresso do proprietário e W. O helper `machine()` de `test_deadlines.py` atribui progresso igual aos participantes, não discriminando a fronteira exigida.
 
 **Correção/teste exigido:** construir casos com D=P_owner, microstep explícito, e P_d não proprietário igual ou maior que D; também D<P_d não proprietário. Exigir `LateInput`, estado idêntico e ausência de claim/efeito. Preservar casos positivos quando todos os não proprietários estão estritamente antes de D e W está ausente ou W<D.
 
 ### R2-S1-002 — `accept_batch()` não prova lote atômico
 
-**Classificação:** FAIL — incompatibilidade estática com R1 §16.11.10.  
+**Classificação:** FAIL — incompatibilidade estática com R1 §16.11.10.
 **Evidência:** o modelo histórico processa itens por chamadas sequenciais de `accept_input()`; a auditoria R1-AUD-015 registra possibilidade de prefixo durável quando um item posterior falha. R1 v0.3.21 exige pré-validação integral e publicação única.
 
 **Correção/teste exigido:** pré-validar o lote inteiro sem publicar; testar falha no primeiro, intermediário e último item, duplicidade intra-lote, descritor divergente, sobreposição parcial de retry e retry integral idêntico. Qualquer rejeição deve retornar `InvalidInput` (ou a classe temporal normativa aplicável) com igualdade exata do estado pré/pós-lote. Retry integral idêntico deve ser idempotente.
 
 ### R2-S1-003 — `input_cursor` não está ligado ao log consumido
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.11/§16.10.13.  
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.11/§16.10.13.
 **Evidência:** o snapshot guarda um inteiro `input_cursor`, mas não o valida contra log, digest e ledger; o replay mantém sequência aceita e `applied_ids`, sem cursor composto. O teste histórico que round-tripa cursor isolado não prova a correspondência causal.
 
 **Correção/teste exigido:** compor log imutável/versionado, digest, identidade do replay, estado inicial, perfil/ROM/contrato, cursor e ledger. Provar `0 <= cursor <= accepted_count`, prefixo consumido exatamente `1..cursor`, próxima sequência `cursor+1`, preservação das entradas aceitas ainda não consumidas e cursor avançando somente quando a entrega/efeito (inclusive transação pendente iniciada) está representado no estado composto. Cursor fora do intervalo, prefixo divergente e digest/identidade incompatíveis devem rejeitar antes de mutação.
 
 ### R2-S1-004 — restore não modela identidade de operação e bifurcação causal
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.11.9.  
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.11.9.
 **Evidência:** o snapshot/replay histórico não compõe `restore_operation_id` e `causal_line_id`; não demonstra retry idempotente versus fork nem fencing de tokens entre linhas.
 
 **Correção/teste exigido:** mesmo ID + mesmo snapshot imutável + mesma linha pai = retry idempotente; mesmo ID com conteúdo/linha pai divergente = `InvalidInput` sem mutação; ID distinto = nova linha causal distinta. Tokens, deadlines, transações e entradas devem ser escopados à linha. O snapshot de origem permanece reutilizável e imutável.
 
 ### R2-S1-005 — payload de WAIT/TW é perdido no snapshot composto
 
-**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.10.  
+**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.10.
 **Evidência:** T09 modela `WaitCycle` com fonte, orçamento/consumo de TW, amostras, estado, próximo ponto e token; `TransactionRecord` do T11 guarda apenas `wait_source` textual, amostras genéricas, progresso e marcador.
 
 **Correção/teste exigido:** integrar payload WAIT/TW tipado e versionado ao snapshot da transação; round-trip em T2 pendente, WAIT ativo entre TWs, liberação com TW automático ainda pendente e fonte UNKNOWN. Provar que restore não repete TW/amostragem nem inventa nível inativo.
 
 ### R2-S1-006 — estado IRQ/NMI serializado incompleto
 
-**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.12.  
+**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.12.
 **Evidência:** T10 não inclui IFF2; `InterruptRecord` do T11 não preserva IFF1/IFF2, EI delay, transições futuras/aplicadas e identidades, nem última fronteira de amostragem. O modelo auxiliar IRQ não está composto no snapshot.
 
 **Correção/teste exigido:** compor estado IRQ/NMI integral, incluindo os campos normativos, e testar restore de INT/NMI, borda NMI, EI delay, acknowledge, vetor e ledger de efeito. Combinações inalcançáveis devem resultar em `IncompatibleSnapshot`; presença/commit UNKNOWN deve resultar em `UnsupportedSnapshot`, sem artefato e sem mutação.
 
 ### R2-S1-007 — snapshot de deadline perde proprietário e semântica causal
 
-**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.2/§16.10.6.  
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.2/§16.10.6.
 **Evidência:** T06 `Deadline` contém owner, efeito, comutatividade, fase/evidência e microstep; T11 `DeadlineRecord` preserva apenas identidade, geração, instante, estado e ledger/erro.
 
 **Correção/teste exigido:** compor o descritor T06 completo nos estados Scheduled, Claimed, Dispatched e Failed, incluindo owner, identidade/descritor do efeito, relação de fase/evidência, comutatividade e microstep. Restore/dispatch deve preservar arbitragem, geração e ledger sem repetir efeitos.
 
 ### R2-S1-008 — payloads tipados/versionados de componentes obrigatórios ausentes
 
-**Classificação:** BLOCKED — requisito de composição R1 §16.10.9 não demonstrado.  
+**Classificação:** BLOCKED — requisito de composição R1 §16.10.9 não demonstrado.
 **Evidência:** o estado de máquina de referência não demonstra payloads abstratos tipados/versionados e validação atômica de CPU/microsequência, barramento, VDP, PSG e demais componentes obrigatórios do perfil.
 
 **Correção/teste exigido:** usar payloads abstratos/versionados independentes de runtime, com identidade do componente, perfil/revisão e validação no mesmo corte. Não copiar estruturas V1/V2 nem inventar campos físicos. Componente ausente/incompatível deve impedir a publicação do snapshot.
 
 ### R2-S1-009 — T15 não fecha atomicidade transversal dos novos contratos
 
-**Classificação:** BLOCKED — matriz de erros/atomicidade incompleta para R1 atual.  
+**Classificação:** BLOCKED — matriz de erros/atomicidade incompleta para R1 atual.
 **Evidência:** os testes históricos de atomicidade não podem cobrir invariantes que não estão representados no estado T11/T12. A matriz T15 precisa incorporar os casos dos findings 001–008, incluindo falha antes/depois de cada marco, captura/restore rejeitados e igualdade de estado pré/pós-operação.
 
 **Correção/teste exigido:** teste discriminante por fronteira de validação e falha parcial; confirmar precedência estrutural antes da temporal, ausência de mutação em rejeições e ledger exatamente correspondente aos efeitos já comprometidos.
