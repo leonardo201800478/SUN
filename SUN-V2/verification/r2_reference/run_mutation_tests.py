@@ -24,7 +24,7 @@ def run_mutant(
     name: str,
     old: str,
     new: str,
-    target_test: str,
+    target_test: str | tuple[str, ...],
     source_relative: str = "deadline_reference.py",
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated, deliberately mutated oracle module."""
@@ -60,15 +60,28 @@ def run_mutant(
             check=False,
         )
     output = completed.stdout + completed.stderr
-    target_name = target_test.rsplit(".", 1)[-1]
-    target_marker = f"FAIL: {target_name} ("
-    target_position = output.find(target_marker)
-    next_failure = output.find("\nFAIL: ", target_position + 1) if target_position >= 0 else -1
-    target_failure = (
-        output[target_position:next_failure if next_failure >= 0 else None]
-        if target_position >= 0 else ""
+    target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
+    target_markers = tuple(
+        f"FAIL: {item.rsplit('.', 1)[-1]} (" for item in target_tests
     )
-    expected_assertion = target_position >= 0 and "AssertionError" in target_failure
+    target_failure_blocks = []
+    for marker in target_markers:
+        position = output.find(marker)
+        if position < 0:
+            continue
+        next_positions = [
+            found for found in (
+                output.find("\nFAIL: ", position + 1),
+                output.find("\nERROR: ", position + 1),
+            ) if found >= 0
+        ]
+        end = min(next_positions) if next_positions else len(output)
+        target_failure_blocks.append(output[position:end])
+    target_failure = "\n".join(target_failure_blocks)
+    expected_assertion = (
+        len(target_failure_blocks) == len(target_markers)
+        and all("AssertionError" in block for block in target_failure_blocks)
+    )
     failure_lines = [
         line.strip() for line in output.splitlines()
         if line.startswith(("FAIL: ", "ERROR: "))
@@ -76,9 +89,13 @@ def run_mutant(
     error_lines = [line for line in failure_lines if line.startswith("ERROR: ")]
     unrelated_failure_lines = [
         line for line in failure_lines
-        if line.startswith("FAIL: ") and not line.startswith(target_marker)
+        if line.startswith("FAIL: ")
+        and not any(line.startswith(marker) for marker in target_markers)
     ]
-    killed = completed.returncode != 0 and expected_assertion and not error_lines
+    killed = (
+        completed.returncode != 0 and expected_assertion
+        and not error_lines and not unrelated_failure_lines
+    )
     if killed:
         status = "KILLED"
     elif completed.returncode == 0:
@@ -128,8 +145,8 @@ def main() -> int:
         {
             "name": "B_snapshot_restore_discards_failed_deadline_state",
             "source_relative": "snapshot_reference.py",
-            "old": "restored = replace(artifact.state, causal_line_id=child_line)",
-            "new": "restored = replace(artifact.state, deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines), causal_line_id=child_line)",
+            "old": "causal_line_id=child_line,",
+            "new": "deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines),\\n        causal_line_id=child_line,",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger"
@@ -584,7 +601,9 @@ def main() -> int:
             "new": "pending_microsteps=(),",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
-                "test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks"
+                "test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks",
+                "test_snapshot.R2T11SnapshotTests."
+                "test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry",
             ),
         },
     )
