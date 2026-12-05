@@ -24,6 +24,7 @@ def machine(**changes):
         replay_id="replay-default",
         causal_line_id="line-root",
         consumed_input_ids=(),
+        consumed_input_effects=(),
         replay_log=build_replay_log(
             replay_id="replay-default",
             rom_sha256="1" * 64,
@@ -452,6 +453,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         state = machine(
             input_cursor=123,
             consumed_input_ids=tuple(item.identity for item in entries[:123]),
+            consumed_input_effects=tuple(
+                ReplayInputEffect(item.identity, f"effect-{item.sequence}", "committed")
+                for item in entries[:123]
+            ),
             replay_log=log,
             domains=(DomainState("cpu", Fraction(11), Fraction(2, 7)),),
         )
@@ -486,6 +491,41 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
+
+    def test_consumed_input_requires_effect_or_pending_transaction_in_same_cut(self):
+        entry = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"))
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(entry,),
+        )
+        missing_effect = machine(
+            input_cursor=1, consumed_input_ids=("input-1",), replay_log=log,
+        )
+        self.assertEqual(capture(missing_effect).code, SnapshotCode.INVALID_INPUT)
+
+        pending_tx = TransactionRecord(
+            "tx-input-1", 1, TransactionState.IN_PROGRESS, Fraction(3),
+            next_marker="commit", pending_effects=("write-port",),
+        )
+        pending_effect = ReplayInputEffect(
+            "input-1", "write-port", "pending_transaction", "tx-input-1",
+        )
+        supported = machine(
+            input_cursor=1, consumed_input_ids=("input-1",),
+            consumed_input_effects=(pending_effect,),
+            replay_log=log, transactions=(pending_tx,),
+        )
+        captured = capture(supported)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.restored_state.consumed_input_effects, (pending_effect,))
+        self.assertEqual(restored.restored_state.transactions, (pending_tx,))
 
     def test_replay_log_digest_and_identity_are_validated_before_capture(self):
         entry = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"))
