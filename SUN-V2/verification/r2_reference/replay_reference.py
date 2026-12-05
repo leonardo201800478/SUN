@@ -297,12 +297,17 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
 
 
 def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> ReplayEvaluation:
-    """Serialize producers by logical order, never by host arrival/completion order."""
+    """Atomically admit a complete batch; never publish a durable prefix."""
     invalid = _validate_state(state)
     if invalid:
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, invalid)
     if type(events) is not tuple or any(_validate_event(event) for event in events):
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "invalid event batch")
+    if len({event.identity for event in events}) != len(events):
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state,
+            "duplicate input identity inside atomic batch",
+        )
     if len(events) > 1:
         by_time = {}
         for event in events:
@@ -325,14 +330,31 @@ def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> Repla
         ))
     else:
         ordered = events
+
+    # An atomic retry is either the whole already-accepted batch or nothing.
+    # Mixing existing identities with new entries is a partial retry and fails.
+    existing_by_id = {
+        item.event.identity: item.event for item in state.accepted
+    }
+    existing_count = sum(event.identity in existing_by_id for event in ordered)
+    if existing_count:
+        if existing_count != len(ordered) or any(
+            existing_by_id.get(event.identity) != event for event in ordered
+        ):
+            return ReplayEvaluation(
+                ReplayCode.INVALID_INPUT, state,
+                "batch retry is partial or has a divergent descriptor",
+            )
+        return ReplayEvaluation(ReplayCode.OK, state)
+
     current = state
     for event in ordered:
         result = accept_input(current, event)
         if result.code is not ReplayCode.OK:
-            return result
+            # Discard every tentative transition and return the exact pre-batch state.
+            return ReplayEvaluation(result.code, state, result.detail)
         current = result.state
     return ReplayEvaluation(ReplayCode.OK, current)
-
 
 def recalculate_horizon(state: ReplayState, participant_name: str, horizon: Fraction) -> ReplayEvaluation:
     """Republish one participant's safe horizon after an accepted input invalidates it."""
