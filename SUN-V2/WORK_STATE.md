@@ -1365,3 +1365,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Testes T11 adicionados: round-trip/forks, rejeições de watermark/linha/identidade e retry idempotente. Mutation runner recebeu três mutantes (watermark, linha pai e perda de microsteps no restore).
 - Inventário atual declarado: **342 testes**; `test_snapshot.py` 64. Mutation inventory: **33 snapshot/restore, 10 replay, 3 deadline**. A CI #47521802638 (339/339 + 43/43) é evidência do SHA anterior e não valida esta adição.
 - Próxima ação: repetir runner, mutation suite e jobs aplicáveis no SHA com pending microsteps; R2 permanece BLOCKED até esse resultado e revisão adversarial final.
+
+
+### CI PASS — candidata R2 antes de pending_microsteps (2026-12-05)
+
+- Run **#47521802638**, SHA 47fd6cc6668f589867c1c008d2ca676af4f8ebc8, job CHRONOS R2 Python reference tests (Windows) = SUCCESS.
+- R2: **339/339 PASS**, 0 failures, 0 errors; mutation suite **43/43 KILLED**, 0 SURVIVED, 0 BLOCKED.
+- Metadados: Python 3.14.4; runner Windows-2025Server 10.0.26100-SP0; seed 20261125; oracle SHA-256 3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb; runner SHA-256 b023d9e0a916412c4ece649741f25cb10b1a4c7e81b654cf47b5bf92a968eb45.
+- P_d/H_d isolated candidate tests = PASS. R2-B dispatch/restore candidate suite = PASS; first_divergence=None; mutation checks R2-B **23/23 KILLED**.
+- Outros checks do run: Windows Rust workspace PASS, quality/unit regression PASS, PowerShell PASS, V1 isolation PASS, documentation hygiene PASS. R3 prototype tests e workflow validation = SKIPPED, não PASS.
+- A CI ocorreu antes da adição de pending_microsteps. O HEAD atual contém 342 testes/46 mutantes e precisa de nova execução. Linux não executa suítes de teste executáveis pela política do workflow ci.yml; Linux é limitado a classificação de paths, higiene documental, lint de workflow e agregação de status.
