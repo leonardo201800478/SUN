@@ -86,6 +86,15 @@
 - **Correção documental proposta:** marcar explicitamente o cabeçalho/resumo inicial como snapshot histórico supersedido e apontar o estado vigente para README/PROJECT_INSTRUCTIONS/ROADMAP e a atualização final deste WORK_STATE; preservar o histórico sem apagá-lo.
 - **Estado:** CORRIGIDO NESTA PR DOCUMENTAL; nenhuma decisão normativa ou código de produção alterado.
 
+### R1-AUD-015 — falha parcial de lote sem teste discriminante dedicado
+
+- **Origem:** issue #1451; inspeção de `verification/r2_reference/replay_reference.py::accept_batch()` e `verification/r2_reference/test_replay.py`.
+- **FACT — implementação R2:** depois de ordenar o lote, `accept_batch()` chama `accept_input()` sequencialmente sobre um estado acumulado. Se um item posterior retornar código diferente de `OK`, a função retorna diretamente essa avaliação; portanto, o estado retornado pode conter o prefixo admitido antes da falha. Isso ocorre, por exemplo, quando um primeiro evento é válido e um evento posterior reutiliza sua identidade com descritor divergente, ou falha na admissão temporal.
+- **FACT — testes R2:** `test_replay.py` cobre retry idêntico/divergente em chamadas individuais a `accept_input()` e cobre rejeições de lote por empate ambíguo antes do loop. Não contém teste que admita um primeiro item e force uma falha posterior dentro de `accept_batch()`, verificando o estado retornado, a sequência e a possibilidade de continuação.
+- **OBSERVATION:** a cobertura atual confirma os casos de rejeição prévia e retry individual, mas não discrimina o comportamento observável do lote quando a falha acontece depois de uma admissão válida.
+- **Lacuna de verificação:** após decisão normativa, R2-T12/T15 precisa de casos que provoquem falha após prefixo potencialmente admitido: identidade divergente intra-lote, entrada posterior LateInput e participante/conversão indisponível. Os asserts devem verificar estado exato, sequência, ledger e metadados de continuação quando aplicáveis. O teste deve também fixar o tratamento de descritor idêntico repetido no mesmo lote, distinguindo-o de retry em chamada posterior.
+- **Estado:** BLOQUEADOR DE R1-EXIT-02/R2-T12 enquanto a política do lote estiver indefinida. Nenhuma semântica foi escolhida e nenhuma implementação foi alterada.
+
 ## 3. Estado do modelo de referência R2
 
 As issues #1435, #1439, #1451, #1456, #1460 e #1463 identificam lacunas reais no pacote R2 histórico:
