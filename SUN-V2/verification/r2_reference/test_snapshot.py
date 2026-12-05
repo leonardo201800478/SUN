@@ -27,6 +27,9 @@ def machine(**changes):
         interrupts=InterruptRecord(),
         input_cursor=0,
         replay_id="replay-default",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.21",
         causal_line_id="line-root",
         consumed_input_ids=(),
         consumed_input_effects=(),
@@ -629,6 +632,90 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
+
+    def test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order(self):
+        invalid_groups = (
+            (
+                ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp")),
+                ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp")),
+            ),
+            (
+                ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+                ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=1),
+            ),
+            (
+                ReplayLogEntry(1, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=2),
+                ReplayLogEntry(2, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+            ),
+            (
+                ReplayLogEntry(1, "input-z", "port-write", "cpu", Fraction(3), "Z", ("cpu", "vdp"), commutative=True),
+                ReplayLogEntry(2, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), commutative=True),
+            ),
+        )
+        for entries in invalid_groups:
+            log = build_replay_log(
+                replay_id="replay-default", rom_sha256="1" * 64,
+                profile="SMS-NTSC", initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+                entries=entries,
+            )
+            state = machine(replay_log=log)
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+        ordered = (
+            ReplayLogEntry(1, "input-a", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"), logical_order=1),
+            ReplayLogEntry(2, "input-b", "port-write", "cpu", Fraction(3), "B", ("cpu", "vdp"), logical_order=2),
+        )
+        valid_log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=ordered,
+        )
+        self.assertEqual(capture(machine(replay_log=valid_log)).code, SnapshotCode.OK)
+
+    def test_replay_log_identity_must_match_machine_rom_initial_state_and_contract(self):
+        for changes in (
+            {"rom_sha256": "3" * 64},
+            {"initial_state_sha256": "4" * 64},
+            {"contract_version": "R1-v0.3.20"},
+        ):
+            state = machine(**changes)
+            with self.subTest(changes=changes):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_restore_rejects_active_machine_with_different_replay_identity(self):
+        artifact = capture(machine()).artifact
+        identities = (
+            {"rom_sha256": "3" * 64},
+            {"initial_state_sha256": "4" * 64},
+            {"contract_version": "R1-v0.3.20"},
+        )
+        for changes in identities:
+            rom = changes.get("rom_sha256", "1" * 64)
+            initial = changes.get("initial_state_sha256", "2" * 64)
+            contract = changes.get("contract_version", "R1-v0.3.21")
+            active_log = build_replay_log(
+                replay_id="replay-default", rom_sha256=rom,
+                profile="SMS-NTSC", initial_state_sha256=initial,
+                contract_version=contract, model_version="R1-0.3.21",
+                entries=(),
+            )
+            active = machine(**changes, replay_log=active_log)
+            result = restore(
+                active, artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+            )
+            with self.subTest(changes=changes):
+                self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+                self.assertEqual(result.active_state, active)
+                self.assertIsNone(result.restored_state)
 
     def test_missing_replay_log_is_unsupported_without_artifact_or_mutation(self):
         state = machine(replay_log=None)
