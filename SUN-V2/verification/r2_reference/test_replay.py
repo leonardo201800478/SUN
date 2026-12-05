@@ -335,5 +335,30 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(retried.state, accepted.state)
 
 
+    def test_batch_retry_must_match_original_batch_boundary(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        partial_existing = accept_batch(accepted.state, (batch[0],))
+        self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(partial_existing.state, accepted.state)
+
+    def test_single_input_retry_cannot_split_an_accepted_batch(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        retry = accept_input(accepted.state, batch[0])
+        self.assertEqual(retry.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(retry.state, accepted.state)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
