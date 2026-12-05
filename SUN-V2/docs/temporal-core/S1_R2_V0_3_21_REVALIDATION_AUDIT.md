@@ -47,7 +47,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 
 ### R2-S1-003 — `input_cursor` não está ligado ao log consumido
 
-**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` agora referencia log imutável/versionado e digest SHA-256 canônico; o snapshot preserva replay_id, causal_line_id, cursor e ledger consumido. A validação exige cursor dentro de `[0, accepted_count]` e ledger igual ao prefixo one-based consumido. Testes cobrem cursor 123, cursor fora do intervalo, prefixo divergente, digest/identidade divergentes, log ausente e artifact/log divergentes.
+**Classificação:** FIXED IN CANDIDATE — CI pendente. `MachineState` agora referencia log imutável/versionado e digest SHA-256 canônico; o snapshot preserva replay_id, causal_line_id, cursor e ledger consumido. A validação exige cursor dentro de `[0, accepted_count]`, ledger igual ao prefixo one-based consumido e um registro de efeito por entrada consumida. Cada registro prova efeito comprometido ou transação pendente presente no mesmo corte. Testes cobrem cursor 123, cursor fora do intervalo, prefixo divergente, digest/identidade divergentes, log ausente, artifact/log divergentes e efeito ausente/pending transaction representada.
 **Evidência:** o snapshot guarda um inteiro `input_cursor`, mas não o valida contra log, digest e ledger; o replay mantém sequência aceita e `applied_ids`, sem cursor composto. O teste histórico que round-tripa cursor isolado não prova a correspondência causal.
 
 **Correção/teste exigido:** compor log imutável/versionado, digest, identidade do replay, estado inicial, perfil/ROM/contrato, cursor e ledger. Provar `0 <= cursor <= accepted_count`, prefixo consumido exatamente `1..cursor`, próxima sequência `cursor+1`, preservação das entradas aceitas ainda não consumidas e cursor avançando somente quando a entrega/efeito (inclusive transação pendente iniciada) está representado no estado composto. Cursor fora do intervalo, prefixo divergente e digest/identidade incompatíveis devem rejeitar antes de mutação.
@@ -119,8 +119,8 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 
 1. **Concluído na branch, aguardando CI:** corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
-3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id; permanece pendente restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
-4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger como unidade; ainda precisa incluir restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados.
+3. **Parcialmente concluído:** definir replay identity/log/digest/cursor/causal_line_id e ledger de efeitos consumidos (comprometidos ou ligados a transação pendente); permanece pendente restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados dos componentes obrigatórios.
+4. **Parcialmente concluído:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos como unidade; ainda precisa incluir restore lineage, WAIT/TW, IRQ/NMI, deadlines e payloads versionados.
 5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
 6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
 7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
