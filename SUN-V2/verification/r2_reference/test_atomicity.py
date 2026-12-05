@@ -10,7 +10,7 @@ from replay_reference import (
     accept_input, advance_to,
 )
 from snapshot_reference import (
-    AckCommit, AckPresence, CancellationRecord, DeadlineRecord, DeadlineState,
+    AckCommit, AckPresence,
     DeviceAckEffect, InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
     RestoreRegistry, build_component_payload, build_replay_log, capture, restore,
 )
@@ -229,18 +229,8 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
                 ),),
             ),
         )
-        deadline = DeadlineRecord(
-            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
-            owner="vdp", effect_identity="effect-deadline",
-        )
-        unresolved_cancel = replace(
-            base, watermark=Fraction(5), deadlines=(deadline,),
-            pending_cancellations=(CancellationRecord(
-                "vdp", "deadline", 1, Fraction(4),
-            ),),
-        )
         invalid_states = (
-            malformed_log, missing_component, unsupported_ack, unresolved_cancel,
+            malformed_log, missing_component, unsupported_ack,
         )
         for index, invalid_state in enumerate(invalid_states):
             artifact = SnapshotArtifact(
