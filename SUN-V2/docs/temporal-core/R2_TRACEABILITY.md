@@ -64,7 +64,7 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 | R2-S1-006 — IRQ/NMI completo | §16.10.12 | `InterruptRecord`, `InterruptTransition`, `DeviceAckEffect` | IFF1/IFF2/EI delay; transições future/applied e sample boundary; NMI edge; acknowledge_started/active; vetor; efeitos independentes por dispositivo; UNKNOWN | FIXED IN CANDIDATE |
 | R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D | FIXED IN CANDIDATE |
 | R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
-| R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente, IRQ UNKNOWN e cancelamento/W; estado ativo e registry imutáveis | FIXED IN CANDIDATE |
+| R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente e IRQ UNKNOWN; estado ativo e registry imutáveis. Cancelamento/W é alvo T11 separado | FIXED IN CANDIDATE |
 
 ### 4.1. Inventário e evidência pendente
 
