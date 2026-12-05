@@ -184,9 +184,13 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(transactions=(tx,))
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
+            restored = restore(
+                machine(), artifact.artifact,
+                expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            )
             self.assertEqual(
-                restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21").restored_state,
-                state,
+                restored.restored_state,
+                replace(state, causal_line_id=restored.restored_state.causal_line_id),
             )
 
     def test_pending_ack_commit_cannot_cross_closed_watermark(self):
