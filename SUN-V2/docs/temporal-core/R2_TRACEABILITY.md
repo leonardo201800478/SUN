@@ -65,11 +65,14 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 | R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord`, `PendingMicrostepRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D; microsteps pendentes identificados e escopados à linha causal, renovados no restore | FIXED IN CANDIDATE |
 | R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
 | R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente e IRQ UNKNOWN; estado ativo e registry imutáveis. Cancelamento/W é alvo T11 separado | FIXED IN CANDIDATE |
+| R2-S1-010 — causal ordering no replay log | §§6, 16.6, 16.10.11, 16.11(3) | `snapshot_reference.py::_validate_replay_log` | grupos não comutativos exigem logical_order único/crescente; grupos comutativos exigem ordem canônica; casos ausente/duplicado/invertido e mutante dedicado | FIXED IN CANDIDATE — CI pending |
+| R2-S1-011 — replay identity vinculada à máquina | §§11, 16.10.8–13, 16.11.9 | `MachineState`, `_validate_replay_log`, `restore` | ROM SHA-256, initial-state SHA-256 e contract version comparados com o log e a máquina ativa; restore cross-identity rejeitado atomicamente | FIXED IN CANDIDATE — CI pending |
 
 ### 4.1. Inventário e evidência pendente
 
-- Inventário declarado no checkout candidato: **342 testes / 17 módulos**.
-- Mutation inventory declarada: **33 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
-- CI #47522859339 no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737` validou 342/342 testes, 46/46 mutantes, P_d/H_d e R2-B (first_divergence=None; 23/23 mutantes) incluindo pending_microsteps.
-- CI integral do HEAD com pending_microsteps, runner/unittest e mutation suite: **PASS** no SHA `a23fd2670e446f07a9e02f6f0518d84f8d2e7737`. Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final e closeout formal: PENDING.
+- Inventário declarado no checkout candidato: **345 testes / 17 módulos**.
+- Mutation inventory declarada: **36 snapshot/restore + 10 replay + 3 deadline = 49 mutantes**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
+- CI #47523151843 no SHA `2ca0ab92742b7669522f17f7b3be64c74153af07` validou o candidato anterior: 342/342 testes, 46/46 mutantes, P_d/H_d e R2-B (first_divergence=None; 23/23 mutantes), além de Windows Rust workspace, PowerShell, isolamento V1 e higiene documental.
+- As correções R2-S1-010/011 acrescentaram três testes e três mutantes depois desse CI. CI #47525731903 está em execução no momento desta atualização para o HEAD da PR #1575; nenhum resultado desse run é antecipado.
+- Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final e closeout formal: PENDING.
 - Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
