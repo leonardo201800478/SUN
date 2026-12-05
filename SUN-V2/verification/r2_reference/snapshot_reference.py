@@ -64,6 +64,23 @@ class DeadlineRecord:
     committed_effects: tuple[str, ...] = ()
     pending_effects: tuple[str, ...] = ()
     error: str | None = None
+    owner: str = "cpu"
+    effect_identity: str = "effect-default"
+    commutative: bool = False
+    phase_order: int | None = None
+    phase_evidence: str | None = None
+    microstep: int = 0
+
+
+@dataclass(frozen=True)
+class CancellationRecord:
+    owner: str
+    identity: str
+    generation: int
+    at_common: Fraction
+    microstep_level: int | None = None
+    phase_order: int | None = None
+    phase_evidence: str | None = None
 
 
 class WaitSource(str, Enum):
