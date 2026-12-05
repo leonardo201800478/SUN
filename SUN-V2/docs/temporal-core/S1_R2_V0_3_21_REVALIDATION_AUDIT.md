@@ -194,4 +194,26 @@ O ReplayLog continha rom_sha256, initial_state_sha256 e contract_version, mas Ma
 - `test_atomicity.py::snapshot_state()` foi convertida para argumentos nomeados em todos os campos após `replay_log`, explicitando os hashes ROM/estado inicial e `contract_version` idênticos aos do ReplayLog, além de `profile_revision`, `required_components` e `component_payloads`.
 - Isso corrige a fixture sem relaxar a validação de identidade nem modificar o contrato de produção/oráculo.
 - Commit de correção: `30bae6892ad6338bda7e8397e2147eb505578b8b`.
-- CI #47526986748 foi enfileirada para o novo HEAD; no momento do registro ainda não há resultado. R2 continua **BLOCKED / NÃO APROVADO** até a nova execução integral e mutation suite sem falhas alheias.
+- CI #47526986748 foi cancelada durante setup-python antes do runner R2; não constitui PASS nem FAIL funcional. A execução válida posterior está registrada na seção 9 abaixo.
+
+
+---
+
+## 9. CI integral da candidata e disposição automatizada — 2026-12-05
+
+### CI #47527021757 — SUCCESS
+
+- **SHA validado:** `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` (HEAD da PR #1575 no momento da execução).
+- **Run:** 13107 — https://github.com/leonardo201800478/SUN/actions/runs/47527021757.
+- **Ambiente R2:** Windows Server 2025 x64, Python 3.14.4, `PYTHONHASHSEED=0`.
+- **R2 runner:** duas execuções determinísticas PASS, cada uma com 345/345 testes; execução plain `python -m unittest -v`: 345/345 PASS; mutation suite: 49/49 KILLED, zero SURVIVED/BLOCKED; `first_divergence=null`; worktree CLEAN.
+- **P_d/H_d:** 62/62 PASS, worktree CLEAN.
+- **R2-B isolado:** 384/384 PASS; 23/23 mutantes KILLED; `first_divergence=null`; worktree CLEAN.
+- **Demais checks:** Windows Rust workspace `fmt`, Clippy, testes e build Release PASS; PowerShell PASS; V1 legacy isolation PASS; documentation patch hygiene PASS; quality/unit regression agregada PASS.
+- **SKIPPED, não PASS:** R3 disposable prototype tests, SMS1 PSG diagnostic ROM generator tests e GitHub Actions workflow validation. Linux executável NOT RUN; o workflow limita Linux a path classification, documentação, workflow lint e status aggregation.
+
+### Revisão e estado do gate
+
+A revisão dirigida dos caminhos de alteração em T06/T11/T12/T15 e sua correspondência com R1 v0.3.21 não confirmou finding adicional nesta passagem. Isso não substitui uma revisão adversarial independente do diff integral. R2-S1-001..011 permanecem classificados como **FIXED IN CANDIDATE**, agora com validação automatizada no SHA acima.
+
+**Disposição:** R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout formal e aprovação explícita. R3–R5 não são promovidos. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado; a restrição de não implementar produção antes de R5 permanece integral.
