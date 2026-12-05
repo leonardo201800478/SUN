@@ -1391,3 +1391,14 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Os cinco BLOCKED tinham AssertionError no alvo principal, mas a mesma mutação também afetava testes de fronteira que exercitam a mesma invariável: C=D causal order; restore de deadline FAILED/lifecycle; append same-time/logical order; prefixo aplicado; digest replay log/T15.
 - O executor já suporta múltiplos alvos. Atualizados os cinco target_test para declarar todos os testes discriminantes afetados, exigindo AssertionError em cada um e zero falhas alheias.
 - Correção no commit 99caa27f4171dda5d3c4928627059294c674c1c7. Nova CI integral pendente; R2 segue BLOCKED.
+
+
+### CI PASS — pending_microsteps e mutation suite completa (2026-12-05)
+
+- Run **#47522859339**, SHA a23fd2670e446f07a9e02f6f0518d84f8d2e7737, job CHRONOS R2 Python reference tests (Windows) = SUCCESS.
+- R2: **342/342 PASS**, 0 failures, 0 errors; mutation suite **46/46 KILLED**, 0 SURVIVED, 0 BLOCKED.
+- P_d/H_d isolated candidate tests = PASS. R2-B dispatch/restore = PASS; first_divergence=None; R2-B mutation suite **23/23 KILLED**.
+- Outros checks: Windows Rust workspace PASS; Windows x64 quality/unit regression PASS; PowerShell PASS; V1 isolation PASS; documentation hygiene PASS. R3 prototype tests e workflow validation = SKIPPED, não PASS.
+- O HEAD validado contém explicitamente pending_microsteps, sua validação de watermark/linha causal e renovação de causal_line_id no restore. Evidência vinculada ao SHA acima.
+- Linux executable suites = NOT RUN conforme política de .github/workflows/ci.yml: runners Linux ficam limitados a path classification, documentação, workflow lint e status aggregation. Os testes executáveis são executados em Windows x64.
+- **R2 permanece aguardando revisão adversarial final e closeout formal.** Nenhum código de produção CHRONOS/V2 foi alterado.
