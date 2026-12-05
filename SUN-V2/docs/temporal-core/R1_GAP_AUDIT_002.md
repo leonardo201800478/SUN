@@ -146,3 +146,15 @@ Essas lacunas não promovem R2. O pacote R2 existente permanece evidência hist�
 - Nenhuma alteração de implementação R2 antes de R1 vigente aprovado.
 - Nenhum comportamento físico inferido de Ares/MAME/Gearsystem ou do próprio modelo R2.
 - CI PASS de documentação não aprova R1/R2; SKIPPED não é PASS.
+
+
+### R1-AUD-018 — snapshot R2 não representa histórico de gerações de deadline
+
+- **Origem:** R1 v0.3.19 §§5, 16.10.2 e 16.10.6; comparação de `snapshot_reference.py` com `deadline_reference.py` e respectivos testes.
+- **FACT — modelo de deadlines R2:** `DeadlineBook` admite múltiplas gerações para a mesma identidade, desde que o par (identity, generation) seja único e gerações antigas não permaneçam em estados ativos. O teste `test_identity_generation_must_increase_after_terminal_generation` cria a geração 1 cancelada e depois publica a geração 2.
+- **FACT — modelo de snapshot R2:** `_validate_state()` em `snapshot_reference.py` mantém `deadline_ids` e rejeita qualquer segunda entrada com a mesma `identity`, independentemente da geração ou do estado terminal. Portanto, um estado válido no modelo de deadlines (geração antiga terminal + geração nova ativa) não pode ser capturado pelo modelo de snapshot.
+- **FACT — cobertura:** `test_every_deadline_lifecycle_state_round_trips` round-tripa cada estado isoladamente com uma única geração; não cobre substituição/cancelamento de uma geração seguido da publicação de outra e snapshot do conjunto combinado.
+- **OBSERVATION:** há divergência de capacidade representacional entre os modelos T06 e T11. O snapshot pode preservar a geração atualmente ativa, mas o oráculo não demonstra como o histórico terminal/tombstone e o fencing da geração anterior sobrevivem ao corte e ao restore.
+- **Lacuna a resolver:** esclarecer se o snapshot deve preservar todas as gerações terminais ainda relevantes ou se a geração vigente, por si só, é suficiente para rejeitar tokens antigos. Se a segunda alternativa for normativa, R2-T11 precisa demonstrar explicitamente que restore da geração 2 rejeita claim/cancel/dispatch da geração 1 sem reativá-la; se a primeira for necessária, o modelo deve permitir múltiplos registros por identidade e validar unicidade por (identity, generation), mantendo a regra de que gerações antigas não podem permanecer ativas.
+- **Consequência:** R2-T11/T06 não demonstra composição de substituição de deadline com snapshot/restore e fencing de geração obsoleta. Revalidar somente após aprovação de R1; não alterar o oracle histórico antes disso.
+- **Estado:** GAP DE COMPOSIÇÃO / DECISÃO DE REPRESENTAÇÃO DO ORÁCULO PENDENTE; não é afirmação de defeito físico nem autorização para implementação.
