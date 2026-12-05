@@ -317,6 +317,7 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
             or type(item.participants) is not tuple or not item.participants
             or any(type(name) is not str or not name.strip() for name in item.participants)
             or len(set(item.participants)) != len(item.participants)
+            or item.owner not in item.participants
             or (item.logical_order is not None and (
                 type(item.logical_order) is not int or item.logical_order < 0
             ))
