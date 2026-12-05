@@ -62,14 +62,14 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 | R2-S1-004 — restore lineage/forks | §16.11.9 | `RestoreRegistry`, `RestoreOperationRecord`, `LineToken` | retry idempotente; ID/snapshot/pai divergente; forks irmãos; token do pai/irmã rejeitado; snapshot fonte imutável | FIXED IN CANDIDATE |
 | R2-S1-005 — WAIT/TW composto | §16.10.10 | `WaitCycleRecord`, `WaitSampleRecord`, `TransactionRecord` | TW automático; WAIT externo/fixture; UNKNOWN sem conversão de nível; budget/progresso/next sample; round-trip | FIXED IN CANDIDATE |
 | R2-S1-006 — IRQ/NMI completo | §16.10.12 | `InterruptRecord`, `InterruptTransition`, `DeviceAckEffect` | IFF1/IFF2/EI delay; transições future/applied e sample boundary; NMI edge; acknowledge_started/active; vetor; efeitos independentes por dispositivo; UNKNOWN | FIXED IN CANDIDATE |
-| R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D | FIXED IN CANDIDATE |
+| R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord`, `PendingMicrostepRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D; microsteps pendentes identificados e escopados à linha causal, renovados no restore | FIXED IN CANDIDATE |
 | R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
 | R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente e IRQ UNKNOWN; estado ativo e registry imutáveis. Cancelamento/W é alvo T11 separado | FIXED IN CANDIDATE |
 
 ### 4.1. Inventário e evidência pendente
 
-- Inventário declarado no checkout candidato: **339 testes / 17 módulos**.
-- Mutation inventory declarada: **30 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
-- CI #47518363357 no SHA `f54b7562805ea44124bd54fb53822621f14854a2` validou T06/T12 antes das alterações de composição T11; não valida o HEAD candidato atual.
-- CI integral, runner determinístico duas vezes, `python -m unittest -v`, mutation suite, execução Linux/Windows, hashes e revisão adversarial no SHA final: **PENDING**.
+- Inventário declarado no checkout candidato: **342 testes / 17 módulos**.
+- Mutation inventory declarada: **33 snapshot/restore + 10 replay + 3 deadline**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
+- CI #47521802638 no SHA `47fd6cc6668f589867c1c008d2ca676af4f8ebc8` validou 339/339 testes, 43/43 mutantes, P_d/H_d e R2-B antes da adição de `pending_microsteps`; não valida o HEAD candidato atual.
+- Nova CI integral no HEAD com `pending_microsteps`, runner determinístico duas vezes, `python -m unittest -v`, mutation suite e hashes: **PENDING**. Pela política do workflow, suítes executáveis ficam em Windows x64; Linux executa somente classificação de paths, higiene documental, lint de workflow e agregação de status. Revisão adversarial final: PENDING.
 - Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
