@@ -482,7 +482,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         invalid_states = (
             machine(input_cursor=3, consumed_input_ids=("input-1", "input-2"), replay_log=log),
-            machine(input_cursor=1, consumed_input_ids=("input-2",), replay_log=log),
+            machine(
+                input_cursor=1, consumed_input_ids=("input-2",), replay_log=log,
+                consumed_input_effects=(ReplayInputEffect("input-1", "effect-1", "committed"),),
+            ),
             machine(input_cursor=2, consumed_input_ids=("input-1",), replay_log=log),
         )
         for state in invalid_states:
