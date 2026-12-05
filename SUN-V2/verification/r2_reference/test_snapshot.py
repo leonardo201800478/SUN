@@ -4,7 +4,8 @@ from dataclasses import replace
 from fractions import Fraction
 
 from snapshot_reference import (
-    AckCommit, AckPresence, CancellationRecord, DeadlineRecord, DeadlineState,
+    AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
+    DeadlineRecord, DeadlineState,
     DeviceAckEffect, DomainState,
     InterruptRecord, MachineState, SnapshotArtifact, SnapshotCode,
     ReplayLogEntry, TransactionRecord, TransactionState, build_replay_log,
@@ -26,6 +27,22 @@ def machine(**changes):
         causal_line_id="line-root",
         consumed_input_ids=(),
         consumed_input_effects=(),
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name,
+                profile="SMS-NTSC",
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        ),
         replay_log=build_replay_log(
             replay_id="replay-default",
             rom_sha256="1" * 64,
