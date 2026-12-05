@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.19 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
+> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.20 CANDIDATA em revisão na PR #1567 — NÃO APROVADA; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-04
@@ -1194,3 +1194,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R1-AUD-019: `Deadline` no modelo T06 contém proprietário, efeito, comutatividade, fase/evidência e microstep; `DeadlineRecord` no snapshot T11 não preserva esses metadados. O round-trip atual não prova que propriedade e arbitragem causal sobrevivem ao restore.
 - Após R1 aprovado, T11 precisa compor o registro T06 completo e testar restore/dispatch sem alterar proprietário, fase, microstep ou ledger; nenhuma alteração de oracle/produção foi feita.
 - R1 segue draft/não aprovado; R2–R5 seguem não aprovados.
+## Continuidade — candidata R1 v0.3.20 e fechamento de decisões normativas (2026-12-05)
+
+- Auditoria de `R1_TEMPORAL_CONTRACTS.md` e `R1_GAP_AUDIT_002.md` no `main` SHA `d6cee0ceeb64b52a2cbb47c0eabbd4598f970379` identificou duas lacunas normativas a fechar antes da aprovação: atomicidade de `accept_batch()` e semântica de `input_cursor`.
+- Decisão do responsável: `accept_batch()` é **lote atômico**, sem prefixo durável. Pré-validação integral; qualquer erro preserva o `ReplayState` pré-lote. Regra registrada em R1 §16.11.10.
+- `input_cursor` definido em R1 §16.10.13 como contagem zero-based de entradas consumidas, representando exatamente o prefixo `1..cursor` do log aceito one-based; cursor, ledger, identidade e digest devem apontar para o mesmo corte.
+- R1 v0.3.20 candidata atualiza C11/C13, R2-T11/T12/T15 e rastreabilidade. Auditoria R1-AUD-011/AUD-012 reclassificada como decisão normativa fechada; AUD-015 e demais lacunas de composição continuam como validação R2, não decisão normativa R1.
+- PR #1567 aberta: https://github.com/leonardo201800478/SUN/pull/1567. Branch `docs/r1-accept-batch-atomic-closeout`, baseada em `main` `d6cee0ceeb64b52a2cbb47c0eabbd4598f970379`; consultar a PR para o HEAD vigente, pois a revisão documental continua recebendo commits.
+- A PR é documental; nenhum código Rust/Python, oracle R2 ou produção foi alterado. CI documental e revisão independente ainda pendentes. R1 permanece EM ELABORAÇÃO — NÃO APROVADO; R2–R5 não aprovados; produção CHRONOS/V2 continua bloqueada até R5 vigente.
+- Próxima ação: concluir CI e revisão independente do SHA exato da PR #1567; confirmar R1-EXIT-01/02/03. Após merge e aprovação formal de R1, reconstruir/revalidar o oracle R2 contra v0.3.20; não transplantar implementação/testes históricos automaticamente.
