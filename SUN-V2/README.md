@@ -11,7 +11,7 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 **Fase atual:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 NÃO APROVADOS. A primeira fatia vertical integrada SMS está bloqueada até aprovação vigente de R5. Os closeouts e ADRs anteriores são preservados como histórico, mas não autorizam a sequência atual. Consulte [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md), [ROADMAP.md](ROADMAP.md) e [WORK_STATE.md](WORK_STATE.md).
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
-- **R1:** **EM ELABORAÇÃO — NÃO APROVADO** na sequência atual. O rascunho de trabalho v0.3.19 está publicado na `main` (PR #1562), incorporando emendas de deadline publication e snapshot/replay; a baseline v0.3.18/PR #1281 e sua aprovação de 24/11/2026 permanecem históricas. A decisão `accept_batch()` (issue #1451) continua pendente. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md), [R1_GAP_AUDIT_001.md](docs/temporal-core/R1_GAP_AUDIT_001.md), [R1_GAP_AUDIT_002.md](docs/temporal-core/R1_GAP_AUDIT_002.md) e [issue #1270](https://github.com/leonardo201800478/SUN/issues/1270).
+- **R1:** **EM ELABORAÇÃO — NÃO APROVADO** na sequência atual. A candidata v0.3.20 está em revisão na [PR #1567](https://github.com/leonardo201800478/SUN/pull/1567); as decisões normativas de `accept_batch()` (lote atômico) e `input_cursor` estão registradas. CI #47505811865 passou nos jobs aplicáveis no SHA exato; revisão independente e aprovação explícita dos EXIT-01/02/03 continuam pendentes. AUD-015–019 são lacunas de validação/composição R2, não decisões adicionais de R1. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md), [R1_GAP_AUDIT_001.md](docs/temporal-core/R1_GAP_AUDIT_001.md), [R1_GAP_AUDIT_002.md](docs/temporal-core/R1_GAP_AUDIT_002.md) e [issue #1270](https://github.com/leonardo201800478/SUN/issues/1270).
 - **R2:** **NÃO APROVADO** na sequência atual. PR #1283, CI #10798, modelo e matriz T01–T15 permanecem como evidência histórica contra R1 v0.3.18; revalidar após aprovação vigente de R1. Consulte [issue #1282](https://github.com/leonardo201800478/SUN/issues/1282), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md).
 - **R3:** **NÃO APROVADO** na sequência atual. O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; limitações W05/W06/W07/W09 permanecem registradas e devem ser reavaliadas após R1/R2 vigentes. Evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 - **R4:** **NÃO APROVADO** na sequência atual. O relatório anterior, waivers e limitações aceitas permanecem históricos; nova revisão depende da sequência R1–R3 vigente. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
@@ -23,7 +23,7 @@ A política de revisão externa e validação sem hardware físico está em [VAL
 
 A baseline V1 foi congelada no commit `207ccc4cebbc4f8c0aed45c68262eae963491689` (23/11/2026). O inventário foi reconfirmado contra código e documentação desse SHA; drift documental, limites e incertezas estão registrados na matriz de evidências.
 
-A arquitetura CHRONOS **híbrida mínima permanece uma proposta histórica em revalidação**, não uma decisão arquitetural vigente após o reset de 04/12/2026. P-F não foi construído/medido; a composição e a arquitetura temporal devem ser reavaliadas nos gates atuais.
+A arquitetura-alvo proposta é o **CHRONOS híbrido conservador**: tempo exato, avanço limitado, sincronização causal sob demanda e agenda seletiva de deadlines. A baseline está documentada em [CHRONOS_IMPLEMENTATION_BASELINE.md](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), PR #1568; aguarda deliberação R5 e não autoriza código de produção.
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
@@ -49,7 +49,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: arquitetura híbrida mínima permanece proposta histórica em revisão; avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração dependem de aprovação vigente de R1–R5.
+- CHRONOS: baseline proposta híbrida conservadora; consulte [decisão de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md). Produção depende de aprovação vigente de R5.
 
 ## Roadmap e decisões
 
@@ -63,6 +63,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 
 ## Documentos do Temporal Core
 
+- [Baseline de implementação CHRONOS](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md) — escolha proposta: tempo exato, coordenador conservador, agenda seletiva, transações e snapshot/replay.
 - [Proposta arquitetural do híbrido mínimo](docs/temporal-core/CHRONOS_MINIMAL_HYBRID_SPEC.md) — responsabilidades, mecanismos, invariantes, prototipagem e gates.
 - [Avaliação arquitetural](docs/temporal-core/CHRONOS_ARCHITECTURE_EVALUATION.md) — comparação dos modelos e análise técnica.
 - [Avaliação estratégica](docs/temporal-core/CHRONOS_STRATEGIC_ASSESSMENT.md) — SWOT, stakeholders, riscos e roadmap.
