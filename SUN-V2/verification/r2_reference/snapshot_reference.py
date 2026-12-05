@@ -115,6 +115,34 @@ class TransactionRecord:
     wait_cycle: WaitCycleRecord | None = None
 
 
+class InterruptLine(str, Enum):
+    INT = "INT"
+    NMI = "NMI"
+
+
+class InterruptTransitionState(str, Enum):
+    FUTURE = "future"
+    APPLIED = "applied"
+
+
+@dataclass(frozen=True)
+class InterruptTransition:
+    identity: str
+    line: InterruptLine
+    level: bool
+    at_common: Fraction
+    state: InterruptTransitionState
+
+
+@dataclass(frozen=True)
+class DeviceAckEffect:
+    device_identity: str
+    effect_identity: str
+    presence: AckPresence
+    commit: AckCommit
+    commit_at_common: Fraction | None = None
+
+
 @dataclass(frozen=True)
 class InterruptRecord:
     int_level: bool = False
@@ -126,6 +154,13 @@ class InterruptRecord:
     device_effect_presence: AckPresence = AckPresence.NONE
     device_effect_commit: AckCommit = AckCommit.NOT_APPLICABLE
     commit_at_common: Fraction | None = None
+    iff1: bool = False
+    iff2: bool = False
+    ei_delay: int = 0
+    transitions: tuple[InterruptTransition, ...] = ()
+    last_sample_boundary: Fraction | None = None
+    acknowledge_started: bool = False
+    device_effects: tuple[DeviceAckEffect, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -576,17 +611,89 @@ def _validate_state(state: object) -> str | None:
     irq = state.interrupts
     if not isinstance(irq, InterruptRecord):
         return "invalid interrupt state"
-    if any(type(flag) is not bool for flag in (irq.int_level, irq.nmi_level, irq.nmi_edge_pending, irq.acknowledge_active)):
+    if any(type(flag) is not bool for flag in (
+        irq.int_level, irq.nmi_level, irq.nmi_edge_pending,
+        irq.acknowledge_active, irq.acknowledge_started, irq.iff1, irq.iff2,
+    )):
         return "invalid interrupt flags"
+    if type(irq.ei_delay) is not int or irq.ei_delay < 0:
+        return "invalid EI delay"
+    if irq.last_sample_boundary is not None and not _exact(irq.last_sample_boundary):
+        return "invalid interrupt sample boundary"
+    if type(irq.transitions) is not tuple:
+        return "invalid interrupt transition ledger"
+    transition_ids = set()
+    for transition in irq.transitions:
+        if (
+            not isinstance(transition, InterruptTransition)
+            or type(transition.identity) is not str or not transition.identity.strip()
+            or transition.identity in transition_ids
+            or not isinstance(transition.line, InterruptLine)
+            or type(transition.level) is not bool
+            or not _exact(transition.at_common)
+            or not isinstance(transition.state, InterruptTransitionState)
+        ):
+            return "invalid interrupt transition"
+        transition_ids.add(transition.identity)
+        if transition.state is InterruptTransitionState.APPLIED and (
+            irq.last_sample_boundary is None
+            or transition.at_common > irq.last_sample_boundary
+        ):
+            return "applied interrupt transition is beyond sample boundary"
+        if transition.state is InterruptTransitionState.FUTURE and (
+            irq.last_sample_boundary is not None
+            and transition.at_common <= irq.last_sample_boundary
+        ):
+            return "future interrupt transition is at/before sample boundary"
     if irq.accepted not in (None, "INT", "NMI") or (
         irq.vector_sampled is not None
         and (type(irq.vector_sampled) is not str or not irq.vector_sampled.strip())
     ):
         return "invalid interrupt sample"
-    if (irq.acknowledge_active or irq.vector_sampled is not None) and irq.accepted != "INT":
-        return "active acknowledge/vector sample requires accepted INT"
+    if (irq.acknowledge_active and not irq.acknowledge_started):
+        return "active acknowledge has not been marked started"
+    if (irq.acknowledge_started or irq.vector_sampled is not None) and irq.accepted != "INT":
+        return "acknowledge/vector sample requires accepted INT"
     if not isinstance(irq.device_effect_presence, AckPresence) or not isinstance(irq.device_effect_commit, AckCommit):
         return "invalid acknowledge effect state"
+    if type(irq.device_effects) is not tuple:
+        return "invalid per-device acknowledge effect ledger"
+    device_ids = set()
+    effect_ids = set()
+    for effect in irq.device_effects:
+        if (
+            not isinstance(effect, DeviceAckEffect)
+            or type(effect.device_identity) is not str or not effect.device_identity.strip()
+            or type(effect.effect_identity) is not str or not effect.effect_identity.strip()
+            or effect.effect_identity in effect_ids
+            or not isinstance(effect.presence, AckPresence)
+            or not isinstance(effect.commit, AckCommit)
+            or (effect.commit_at_common is not None and not _exact(effect.commit_at_common))
+        ):
+            return "invalid per-device acknowledge effect"
+        device_ids.add(effect.device_identity)
+        effect_ids.add(effect.effect_identity)
+        if effect.presence is AckPresence.NONE and (
+            effect.commit is not AckCommit.NOT_APPLICABLE or effect.commit_at_common is not None
+        ):
+            return "device commit exists without device effect"
+        if effect.presence is AckPresence.PRESENT and effect.commit is AckCommit.NOT_APPLICABLE:
+            return "present device effect lacks commit state"
+        if effect.commit is AckCommit.COMMITTED and effect.presence is not AckPresence.PRESENT:
+            return "committed device effect lacks known presence"
+        if effect.commit is AckCommit.PENDING and (
+            not irq.acknowledge_active or effect.commit_at_common is None
+        ):
+            return "pending device effect lacks active acknowledge/commit boundary"
+        if (
+            effect.commit is AckCommit.PENDING
+            and effect.commit_at_common is not None
+            and state.watermark is not None
+            and effect.commit_at_common <= state.watermark
+        ):
+            return "pending device effect is at/before closed watermark"
+    if irq.device_effect_presence is AckPresence.PRESENT and not irq.device_effects:
+        return "present acknowledge effect lacks per-device ledger"
     if irq.commit_at_common is not None and not _exact(irq.commit_at_common):
         return "invalid acknowledge commit coordinate"
     if irq.device_effect_presence is AckPresence.NONE and irq.device_effect_commit is not AckCommit.NOT_APPLICABLE:
@@ -628,6 +735,12 @@ def capture(state: MachineState) -> SnapshotEvaluation:
                 irq.device_effect_commit is AckCommit.UNKNOWN
                 or (irq.device_effect_commit is AckCommit.PENDING and irq.commit_at_common is None)
             )
+        )
+        or any(
+            effect.presence is AckPresence.UNKNOWN
+            or effect.commit is AckCommit.UNKNOWN
+            or (effect.commit is AckCommit.PENDING and effect.commit_at_common is None)
+            for effect in irq.device_effects
         )
     )
     if ambiguous:
