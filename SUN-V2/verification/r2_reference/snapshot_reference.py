@@ -66,6 +66,39 @@ class DeadlineRecord:
     error: str | None = None
 
 
+class WaitSource(str, Enum):
+    AUTOMATIC_TW = "automatic_tw"
+    EXTERNAL_WAIT = "external_wait"
+    FIXTURE_WAIT = "fixture_wait"
+    UNKNOWN = "unknown"
+
+
+class WaitCycleState(str, Enum):
+    WAITING = "WAITING"
+    RUNNING = "RUNNING"
+
+
+@dataclass(frozen=True)
+class WaitSampleRecord:
+    identity: str
+    point: str
+    at_common: Fraction
+    active: bool | None
+
+
+@dataclass(frozen=True)
+class WaitCycleRecord:
+    source: WaitSource
+    automatic_tw_required: int
+    automatic_tw_consumed: int
+    external_tw_consumed: int
+    samples: tuple[WaitSampleRecord, ...]
+    state: WaitCycleState
+    next_sample_point: str | None
+    token: str
+    progress_common: Fraction
+
+
 @dataclass(frozen=True)
 class TransactionRecord:
     identity: str
@@ -79,6 +112,7 @@ class TransactionRecord:
     pending_effects: tuple[str, ...] = ()
     error: str | None = None
     admitted_at_common: Fraction = Fraction(0)
+    wait_cycle: WaitCycleRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -461,6 +495,55 @@ def _validate_state(state: object) -> str | None:
             return "terminal transaction retains a next marker"
         if tx.wait_source is not None and (type(tx.wait_source) is not str or not tx.wait_source.strip()):
             return "invalid wait source"
+        if tx.wait_source is not None and tx.wait_cycle is None:
+            return "wait source string is not a complete WAIT/TW payload"
+        if tx.wait_cycle is not None:
+            wait = tx.wait_cycle
+            if (
+                not isinstance(wait, WaitCycleRecord)
+                or not isinstance(wait.source, WaitSource)
+                or not isinstance(wait.state, WaitCycleState)
+                or any(type(value) is not int or value < 0 for value in (
+                    wait.automatic_tw_required, wait.automatic_tw_consumed,
+                    wait.external_tw_consumed,
+                ))
+                or wait.automatic_tw_consumed > wait.automatic_tw_required
+                or type(wait.samples) is not tuple
+                or type(wait.token) is not str or not wait.token.strip()
+                or not _exact(wait.progress_common)
+                or wait.progress_common != tx.progress_common
+            ):
+                return "invalid WAIT/TW cycle descriptor"
+            if wait.source is WaitSource.AUTOMATIC_TW and wait.automatic_tw_required == 0:
+                return "automatic TW source has no required TW budget"
+            if wait.source is not WaitSource.AUTOMATIC_TW and wait.automatic_tw_required != 0:
+                return "non-automatic WAIT source carries automatic TW budget"
+            if tx.wait_source is not None and tx.wait_source != wait.source.value:
+                return "legacy wait source disagrees with typed WAIT/TW source"
+            sample_ids = set()
+            for sample in wait.samples:
+                if (
+                    not isinstance(sample, WaitSampleRecord)
+                    or type(sample.identity) is not str or not sample.identity.strip()
+                    or sample.identity in sample_ids
+                    or type(sample.point) is not str or not sample.point.strip()
+                    or not _exact(sample.at_common)
+                    or (sample.active is not None and type(sample.active) is not bool)
+                ):
+                    return "invalid WAIT/TW sample record"
+                sample_ids.add(sample.identity)
+            if wait.state is WaitCycleState.WAITING and (
+                type(wait.next_sample_point) is not str or not wait.next_sample_point.strip()
+            ):
+                return "WAITING cycle lacks next sampling point"
+            if wait.next_sample_point is not None and (
+                type(wait.next_sample_point) is not str or not wait.next_sample_point.strip()
+            ):
+                return "invalid next WAIT/TW sampling point"
+            if wait.source is WaitSource.UNKNOWN and any(
+                sample.active is not None for sample in wait.samples
+            ):
+                return "UNKNOWN WAIT source was converted to a known signal level"
         if not _optional_nonblank_text(tx.error):
             return "invalid transaction error metadata"
         if type(tx.sampled) is not tuple or any(
