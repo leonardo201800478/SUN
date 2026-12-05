@@ -45,6 +45,28 @@ class R2T07PartialOrderTests(unittest.TestCase):
         self.assertEqual(cancellation.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(cancellation.book, published.book)
 
+    def test_phase_order_with_distinct_evidence_does_not_close_watermark(self):
+        book = DeadlineBook()
+        first = publish_deadline(
+            book, machine(), owner="cpu", identity="a", generation=1,
+            at_common=Fraction(10), effect_id="effect-a",
+            phase_order=1, phase_evidence="evidence-A",
+        )
+        self.assertEqual(first.code, DeadlineCode.ACCEPTED)
+        second = publish_deadline(
+            first.book, machine(), owner="cpu", identity="b", generation=1,
+            at_common=Fraction(10), effect_id="effect-b",
+            phase_order=2, phase_evidence="evidence-B",
+        )
+        self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+        before = second.book
+
+        closed = close_watermark(before, Fraction(10))
+        self.assertEqual(closed.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(closed.book, before)
+        self.assertIsNone(closed.book.watermark_common)
+        self.assertEqual(closed.claimed, ())
+
     def test_unknown_noncommutative_tie_never_closes_watermark_under_insertion_permutation(self):
         def attempt(order):
             book = DeadlineBook()
