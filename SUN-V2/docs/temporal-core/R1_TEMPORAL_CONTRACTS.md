@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente após reset de governança de 04/12/2026:** **EM ELABORAÇÃO — NÃO APROVADO.** A baseline v0.3.18 e sua aprovação histórica pela PR #1281 são preservadas. Este documento evolui como rascunho candidato v0.3.20, incorporando emendas propostas e achados da auditoria; nenhuma dessas alterações está aprovada até revisão independente atual e aprovação explícita do responsável.
+**Estado vigente em 05/12/2026:** **R1 APROVADO — v0.3.21.** A candidata foi revisada nos critérios EXIT-01/02/03, os findings R1-S1-001/R1-S1-002 foram resolvidos, a CI aplicável da PR #1572 concluiu SUCCESS e a aprovação foi registrada sob a delegação de autoridade técnica concedida pelo responsável do projeto nesta conversa. A aprovação cobre somente R1; R2–R5 permanecem não aprovados.
 
 **Projeto:** SUN V2
 
@@ -8,9 +8,9 @@
 
 **Gate:** R1 — especificação verificável
 
-**Versão de trabalho:** v0.3.21 — RASCUNHO CANDIDATO / NÃO APROVADO. Incorpora a emenda proposta de deadline publication (PR #1408/issue #1409) e clarificações de snapshot/replay levantadas nas issues #1435, #1439, #1456, #1460 e #1463; nenhuma delas é aprovação R1/R2.
+**Versão aprovada do contrato R1:** v0.3.21 — APROVADA em 05/12/2026. Incorpora a emenda de deadline publication (PR #1408/issue #1409), clarificações de snapshot/replay e as correções de rastreabilidade C06/NMI da PR #1572. Esta aprovação não aprova R2–R5 nem autoriza código de produção antes de R5.
 
-**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do gate R1: EM ELABORAÇÃO — NÃO APROVADO.**
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do gate R1: APROVADO em 05/12/2026 sobre a candidata v0.3.21.**
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
@@ -18,7 +18,7 @@
 
 **Escopo:** contratos normativos, independentes da estrutura de dados e da representação temporal final
 
-> Este documento define o que o CHRONOS deve garantir. Não escolhe heap, vetor, timing wheel, corrotinas, quantum, tipo inteiro, largura de timestamp, epoch ou fase elétrica. Nenhum código de produção é autorizado por este rascunho.
+> Este documento define o que o CHRONOS deve garantir. Não escolhe heap, vetor, timing wheel, corrotinas, quantum, tipo inteiro, largura de timestamp, epoch ou fase elétrica. A aprovação de R1 não autoriza produção: código de produção CHRONOS/V2 continua condicionado à aprovação de R5.
 
 ## 1. Objetivo e fronteiras
 
@@ -812,6 +812,8 @@ Limites da revisão:
 - A regra LateInput é uma decisão normativa do contrato de replay/watermark, não uma afirmação física de hardware.
 
 ## 20. Próximos passos
+
+**Aprovação R1 v0.3.21 — 05/12/2026:** R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03 aprovados após resolução dos findings R1-S1-001 (C06/W ausente) e R1-S1-002 (fronteira NMI). PR #1572 integrada por squash no commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; CI #47516641020 SUCCESS. A autoridade para conduzir e registrar esta decisão foi delegada pelo responsável do projeto em 05/12/2026. R2 torna-se o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção é autorizado antes de R5.
 
 **Atualização v0.3.20 — 05/12/2026:** decisões normativas registradas: §16.11.10 fixa `accept_batch()` como lote atômico, com pré-validação integral, publicação única e rejeição sem mutação; §16.10.13 define `input_cursor` como contagem zero-based do prefixo consumido do log one-based e sua correspondência com ledger/digest/corte. C11/C13 e R2-T11/T12/T15 foram alinhados. As decisões fecham as lacunas normativas de R1-AUD-011/012; a validação executável continua atribuída a R2 e a revisão independente do SHA candidato continua obrigatória. Nenhuma aprovação de R1/R2 ou autorização de produção decorre desta atualização.
 
