@@ -148,7 +148,15 @@ class R2T11SnapshotTests(unittest.TestCase):
                     None if status in (TransactionState.COMPLETED, TransactionState.CANCELLED)
                     else "commit"
                 ),
-                wait_source="fixture" if status is TransactionState.WAITING else None,
+                wait_source="fixture_wait" if status is TransactionState.WAITING else None,
+                wait_cycle=(
+                    WaitCycleRecord(
+                        WaitSource.FIXTURE_WAIT, 0, 0, 1,
+                        (WaitSampleRecord("sample-1", "T2", Fraction(5), True),),
+                        WaitCycleState.WAITING, "TW-1", "wait-token", Fraction(5),
+                    )
+                    if status is TransactionState.WAITING else None
+                ),
                 sampled=() if not_started or cancelled else (("read", "0x44"),),
                 committed_effects=() if not_started or cancelled else ("w1",),
                 pending_effects=pending, error=error,
@@ -780,6 +788,97 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertTrue(validate_line_token(
             first_state, LineToken("child-token", 1, first_state.causal_line_id),
         ))
+
+
+    def test_wait_cycle_round_trips_automatic_tw_and_external_wait_payloads(self):
+        cycles = (
+            WaitCycleRecord(
+                WaitSource.AUTOMATIC_TW, 2, 1, 0,
+                (WaitSampleRecord("auto-sample", "T2", Fraction(5), False),),
+                WaitCycleState.WAITING, "TW-2", "auto-token", Fraction(5),
+            ),
+            WaitCycleRecord(
+                WaitSource.EXTERNAL_WAIT, 0, 0, 2,
+                (
+                    WaitSampleRecord("ext-sample-1", "T2", Fraction(5), True),
+                    WaitSampleRecord("ext-sample-2", "TW", Fraction(6), True),
+                ),
+                WaitCycleState.WAITING, "T2-next", "external-token", Fraction(5),
+            ),
+        )
+        for cycle in cycles:
+            tx = TransactionRecord(
+                "tx-wait", 1, TransactionState.WAITING, Fraction(5),
+                next_marker="resume", wait_source=cycle.source.value,
+                wait_cycle=cycle,
+            )
+            state = machine(transactions=(tx,))
+            captured = capture(state)
+            self.assertEqual(captured.code, SnapshotCode.OK)
+            restored = restore(
+                machine(), captured.artifact, expected_profile="SMS-NTSC",
+                expected_version="R1-0.3.21",
+            )
+            self.assertEqual(restored.code, SnapshotCode.OK)
+            self.assertEqual(restored.restored_state.transactions[0].wait_cycle, cycle)
+
+    def test_unknown_wait_source_round_trips_without_inventing_signal_level(self):
+        cycle = WaitCycleRecord(
+            WaitSource.UNKNOWN, 0, 0, 0,
+            (WaitSampleRecord("unknown-sample", "T2", Fraction(5), None),),
+            WaitCycleState.WAITING, "T2", "unknown-token", Fraction(5),
+        )
+        tx = TransactionRecord(
+            "tx-unknown-wait", 1, TransactionState.WAITING, Fraction(5),
+            next_marker="sample", wait_source="unknown", wait_cycle=cycle,
+        )
+        state = machine(transactions=(tx,))
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore(
+            machine(), captured.artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.restored_state.transactions[0].wait_cycle.samples[0].active, None)
+
+    def test_wait_source_string_alone_is_not_a_complete_snapshot_payload(self):
+        tx = TransactionRecord(
+            "tx-string-only", 1, TransactionState.WAITING, Fraction(5),
+            next_marker="sample", wait_source="fixture_wait",
+        )
+        state = machine(transactions=(tx,))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically(self):
+        invalid_cycles = (
+            WaitCycleRecord(
+                WaitSource.AUTOMATIC_TW, 1, 2, 0, (),
+                WaitCycleState.WAITING, "TW", "token", Fraction(5),
+            ),
+            WaitCycleRecord(
+                WaitSource.FIXTURE_WAIT, 0, 0, 0, (),
+                WaitCycleState.WAITING, "T2", "token", Fraction(4),
+            ),
+            WaitCycleRecord(
+                WaitSource.UNKNOWN, 0, 0, 0,
+                (WaitSampleRecord("known-level", "T2", Fraction(5), False),),
+                WaitCycleState.WAITING, "T2", "token", Fraction(5),
+            ),
+        )
+        for cycle in invalid_cycles:
+            tx = TransactionRecord(
+                "tx-invalid-wait", 1, TransactionState.WAITING, Fraction(5),
+                next_marker="sample", wait_source=cycle.source.value,
+                wait_cycle=cycle,
+            )
+            state = machine(transactions=(tx,))
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
 
 
 if __name__ == "__main__":
