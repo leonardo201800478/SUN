@@ -128,7 +128,7 @@ As issues #1435, #1439, #1451, #1456, #1460 e #1463 identificam lacunas reais no
 - falta consistência entre INT aceita, acknowledge ativo e vetor amostrado;
 - a decisão normativa de `accept_batch()` foi fechada como lote atômico; falta revalidar o oracle R2 contra essa regra.
 
-Essas lacunas não promovem R2. O pacote R2 existente permanece evidência histórica contra v0.3.18; deve ser revalidado contra R1 v0.3.19 somente após aprovação atual de R1. Não portar o código/testes de PRs históricas sem revisão do SHA e dos contratos.
+Essas lacunas não promovem R2. O pacote R2 existente permanece evidência histórica contra v0.3.18; deve ser revalidado contra R1 v0.3.20 somente após aprovação atual de R1. Não portar o código/testes de PRs históricas sem revisão do SHA e dos contratos.
 
 ## 4. Próximas ações
 
