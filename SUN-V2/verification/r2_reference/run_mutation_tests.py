@@ -139,7 +139,13 @@ def main() -> int:
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
-                "test_cancel_at_deadline_without_causal_relation_is_indeterminate"
+                "test_cancel_at_deadline_without_causal_relation_is_indeterminate",
+                "test_deadlines.R2BCancellationRaceTests."
+                "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
+                "test_deadlines.R2BCancellationRaceTests."
+                "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
+                "test_partial_order.R2T07PartialOrderTests."
+                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
         },
         {
@@ -149,7 +155,9 @@ def main() -> int:
             "new": "deadlines=tuple(replace(item, state=DeadlineState.SCHEDULED) if item.state is DeadlineState.FAILED else item for item in artifact.state.deadlines),\n        causal_line_id=child_line,",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
-                "test_failed_deadline_preserves_error_and_partial_effect_ledger"
+                "test_failed_deadline_preserves_error_and_partial_effect_ledger",
+                "test_snapshot.R2T11SnapshotTests."
+                "test_every_deadline_lifecycle_state_round_trips",
             ),
         },
         {
@@ -289,7 +297,11 @@ def main() -> int:
             "new": "if False and not _same_time_append_is_deterministic(state.accepted, event):",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
-                "test_incremental_noncommutative_same_time_inputs_require_logical_order"
+                "test_incremental_noncommutative_same_time_inputs_require_logical_order",
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_commutative_ties_use_canonical_identity_order",
+                "test_replay.R2T12ReplayTests."
+                "test_incremental_same_time_explicit_order_must_append_monotonically",
             ),
         },
         {
@@ -351,7 +363,9 @@ def main() -> int:
             "new": "if False and state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
-                "test_applied_input_ledger_must_be_accepted_log_prefix"
+                "test_applied_input_ledger_must_be_accepted_log_prefix",
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_order_must_match_accepted_sequence",
             ),
         },
         {
@@ -411,7 +425,9 @@ def main() -> int:
             "new": "if False and replay_log_digest(log) != log.digest:",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
-                "test_replay_log_digest_and_identity_are_validated_before_capture"
+                "test_replay_log_digest_and_identity_are_validated_before_capture",
+                "test_atomicity.R2T15CrossSubsystemAtomicityTests."
+                "test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic",
             ),
         },
         {
