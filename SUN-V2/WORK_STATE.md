@@ -1339,3 +1339,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - No SHA `bfe980eb80eadafd8a2601c4a5d42a067f11541d`, os 339 testes-base passaram (0 errors, 0 failures), mas a mutation suite ficou FAIL: o mutante `B_snapshot_closes_watermark_through_pending_cancellation` matou o teste T11 esperado e também o caso duplicado de cancelamento em T15, que o runner classificou como unrelated.
 - Ajuste em `7199f2728bcd4036e57574343fb24315ba158384`: removido o cenário duplicado de cancelamento da matriz T15; T11 mantém o teste dedicado e o mutation target exclusivo. T15 continua cobrindo três subsistemas independentes: log/digest, componente ausente e IRQ UNKNOWN.
 - A suíte-base e mutation suite precisam ser repetidas no novo SHA; não declarar PASS antes do resultado.
+
+
+### Mutation-suite FAIL detalhado e correção de 5 alvos (2026-12-05)
+
+- CI run **#47521279530**, SHA `da1dd0edfc78b1d9f910c6b8b6aec6fec331190a`: **339/339 testes PASS**, 0 errors, 0 failures. Mutation suite: **38 KILLED, 2 SURVIVED, 3 BLOCKED** (43 mutantes).
+- Os cinco alvos não KILLED eram desatualizados após a composição T11: um usava o antigo marcador de restore; dois mutavam o agregado de acknowledge enquanto a validação por dispositivo continuava protegendo a mesma propriedade; um usava a antiga condição acknowledge_active/vector em vez de acknowledge_active=>acknowledge_started; e um mutava a checagem TW fora do novo predicado composto.
+- Atualizado `run_mutation_tests.py` no commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7` para apontar cada mutante à invariável tipada atual: restore de deadline FAILED, commit por dispositivo/W, acknowledge_started, e budget TW. A alteração não enfraquece a validação; alinha o mutation testing à autoridade dos campos tipados.
+- Próximo gate de execução: repetir 339 testes + 43 mutantes no SHA que contém esses alvos corrigidos. Não declarar mutation PASS antes disso.
