@@ -4,8 +4,8 @@
 
 **Sistema inicial:** Sega Master System (SMS)
 
-**Arquitetura temporal:** CHRONOS — híbrido mínimo, sujeito aos gates técnicos
-**Status vigente:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO (rascunho v0.3.19 em `main`, PR #1562); R2 NÃO APROVADO; R3 NÃO APROVADO; R4 NÃO APROVADO; R5 NÃO APROVADO. A decisão `accept_batch()` (issue #1451) e a revisão adversarial integral de R1 permanecem pendentes. Os closeouts/ADRs anteriores permanecem registros históricos e não constituem aprovação vigente. A primeira fatia vertical SMS de produção está bloqueada até aprovação atual de R5.
+**Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), pendente de deliberação R5
+**Status vigente:** R0 APROVADO; R1 EM ELABORAÇÃO — NÃO APROVADO (candidata v0.3.20 na PR #1567); R2, R3, R4 e R5 NÃO APROVADOS. `accept_batch()` atômico e `input_cursor` estão definidos na candidata; CI aplicável passou no SHA exato. Falta revisão independente e aprovação explícita de EXIT-01/02/03. AUD-015–019 são gaps de validação/composição R2. A baseline CHRONOS proposta está em [CHRONOS_IMPLEMENTATION_BASELINE.md](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), PR #1568, para deliberação R5. Produção SMS segue bloqueada até R5 vigente.
 **Estratégia:** componentes mínimos com contratos sólidos; integração vertical de produção somente após aprovação vigente de R5, com validação incremental por subsistema
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
