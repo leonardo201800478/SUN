@@ -683,6 +683,8 @@ def _validate_state(state: object) -> str | None:
             return "overlapping deadline effect ledger"
         if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:
             return "pre-dispatch deadline contains committed effects"
+        if deadline.state in (DeadlineState.CANCELLED, DeadlineState.SUPERSEDED) and deadline.committed_effects:
+            return "cancelled or superseded deadline contains committed effects"
         if deadline.state is DeadlineState.COMPLETED and deadline.pending_effects:
             return "completed deadline has pending effects"
         if not _optional_nonblank_text(deadline.error):
@@ -822,6 +824,8 @@ def _validate_state(state: object) -> str | None:
             return "ready transaction lacks reached marker"
         if tx.state is TransactionState.COMPLETED and tx.pending_effects:
             return "completed transaction has pending effects"
+        if tx.state is TransactionState.CANCELLED and tx.committed_effects:
+            return "cancelled transaction contains committed effects"
         if tx.state is TransactionState.FAILED and (type(tx.error) is not str or not tx.error.strip()):
             return "failed transaction lacks error"
     replay_error = _validate_replay_log(state.replay_log, state)
