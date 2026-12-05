@@ -420,7 +420,12 @@ def _validate_state(state: object) -> str | None:
 
 
 def capture(state: MachineState) -> SnapshotEvaluation:
-    """Capture a supported immutable cut; UNKNOWN INT-ack state produces no artifact."""
+    """Capture a supported immutable cut; unsupported replay composition produces no artifact."""
+    if isinstance(state, MachineState) and state.replay_log is None:
+        return SnapshotEvaluation(
+            SnapshotCode.UNSUPPORTED, state,
+            detail="replay log is unavailable for the requested causal cut",
+        )
     invalid = _validate_state(state)
     if invalid:
         return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, state, detail=invalid)
