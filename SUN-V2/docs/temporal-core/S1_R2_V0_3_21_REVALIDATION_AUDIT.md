@@ -1,0 +1,129 @@
+# SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
+
+**Data:** 2026-12-05  
+**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; correções do oráculo e execução de regressão ainda pendentes.  
+**Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.  
+**Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.  
+**Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
+
+## 1. Conclusão executiva
+
+A revalidação confirma que os artefatos R2 históricos são úteis e preservam uma base ampla de propriedades, mas **não demonstram conformidade integral com R1 v0.3.21**. As lacunas já registradas nas auditorias R1-AUD-006 a R1-AUD-019 continuam presentes no modelo versionado em `verification/r2_reference/`.
+
+O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é inventário de cobertura declarado, não resultado de execução no HEAD atual nem prova de conformidade com R1 v0.3.21. A CI #10798 e os closeouts antigos pertencem à sequência anterior e à baseline R1 v0.3.18. Não foram promovidos a evidência atual.
+
+**Resultado do gate:** R2 permanece **BLOCKED / NÃO APROVADO**. Há incompatibilidades estáticas com requisitos normativos atuais e a suíte direcionada ainda precisa ser ampliada e executada no SHA exato. Não iniciar R3, R4, R5 ou produção por causa deste relatório.
+
+## 2. Evidências inspecionadas
+
+| Artefato | Evidência |
+|---|---|
+| `R1_TEMPORAL_CONTRACTS.md` | R1 v0.3.21 aprovado; §16.10.9–16.10.13 e §16.11.9–16.11.10 definem payloads, WAIT/TW, IRQ/NMI, log/cursor, restore lineage e lote atômico |
+| `R2_REFERENCE_MODEL.md` | Especificação histórica do oráculo; portada originalmente contra R1 v0.3.18 |
+| `R2_TRACEABILITY.md` | Matriz histórica T01–T15; precisa de revisão contra a matriz R1 atual |
+| `R2_CLOSEOUT.md` | Preserva aprovação histórica #1283, mas declara R2 vigente NÃO APROVADO após reset de governança |
+| `verification/r2_reference/replay_reference.py` | Admissão/replay; lote e cursor ainda não compõem a semântica atual |
+| `verification/r2_reference/snapshot_reference.py` | Snapshot composto incompleto em relação ao R1 vigente |
+| `verification/r2_reference/deadline_reference.py` | Publicação valida participantes, mas a fronteira de progresso dos não proprietários não está demonstrada |
+| `verification/r2_reference/wait_reference.py` e `irq_reference.py` | Modelos auxiliares T09/T10 existem, porém não são integralmente serializados no T11 |
+| `verification/r2_reference/README.md` | Status executivo ainda contém afirmações antigas de R2 aprovado e R3/R4/R5 fechados |
+| `WORK_STATE.md` e `R1_GAP_AUDIT_002.md` | Registram as lacunas AUD-006 a AUD-019 e suas consequências esperadas para R2 |
+
+## 3. Findings da revalidação
+
+### R2-S1-001 — deadline publication ignora progresso de participante não proprietário
+
+**Classificação:** FAIL — incompatibilidade estática com R1 §3.4/C06.  
+**Evidência:** `publish_deadline()` valida a presença do conjunto de participantes, mas a auditoria histórica identifica comparação somente com o progresso do proprietário e W. O helper `machine()` de `test_deadlines.py` atribui progresso igual aos participantes, não discriminando a fronteira exigida.
+
+**Correção/teste exigido:** construir casos com D=P_owner, microstep explícito, e P_d não proprietário igual ou maior que D; também D<P_d não proprietário. Exigir `LateInput`, estado idêntico e ausência de claim/efeito. Preservar casos positivos quando todos os não proprietários estão estritamente antes de D e W está ausente ou W<D.
+
+### R2-S1-002 — `accept_batch()` não prova lote atômico
+
+**Classificação:** FAIL — incompatibilidade estática com R1 §16.11.10.  
+**Evidência:** o modelo histórico processa itens por chamadas sequenciais de `accept_input()`; a auditoria R1-AUD-015 registra possibilidade de prefixo durável quando um item posterior falha. R1 v0.3.21 exige pré-validação integral e publicação única.
+
+**Correção/teste exigido:** pré-validar o lote inteiro sem publicar; testar falha no primeiro, intermediário e último item, duplicidade intra-lote, descritor divergente, sobreposição parcial de retry e retry integral idêntico. Qualquer rejeição deve retornar `InvalidInput` (ou a classe temporal normativa aplicável) com igualdade exata do estado pré/pós-lote. Retry integral idêntico deve ser idempotente.
+
+### R2-S1-003 — `input_cursor` não está ligado ao log consumido
+
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.11/§16.10.13.  
+**Evidência:** o snapshot guarda um inteiro `input_cursor`, mas não o valida contra log, digest e ledger; o replay mantém sequência aceita e `applied_ids`, sem cursor composto. O teste histórico que round-tripa cursor isolado não prova a correspondência causal.
+
+**Correção/teste exigido:** compor log imutável/versionado, digest, identidade do replay, estado inicial, perfil/ROM/contrato, cursor e ledger. Provar `0 <= cursor <= accepted_count`, prefixo consumido exatamente `1..cursor`, próxima sequência `cursor+1`, preservação das entradas aceitas ainda não consumidas e cursor avançando somente quando a entrega/efeito (inclusive transação pendente iniciada) está representado no estado composto. Cursor fora do intervalo, prefixo divergente e digest/identidade incompatíveis devem rejeitar antes de mutação.
+
+### R2-S1-004 — restore não modela identidade de operação e bifurcação causal
+
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.11.9.  
+**Evidência:** o snapshot/replay histórico não compõe `restore_operation_id` e `causal_line_id`; não demonstra retry idempotente versus fork nem fencing de tokens entre linhas.
+
+**Correção/teste exigido:** mesmo ID + mesmo snapshot imutável + mesma linha pai = retry idempotente; mesmo ID com conteúdo/linha pai divergente = `InvalidInput` sem mutação; ID distinto = nova linha causal distinta. Tokens, deadlines, transações e entradas devem ser escopados à linha. O snapshot de origem permanece reutilizável e imutável.
+
+### R2-S1-005 — payload de WAIT/TW é perdido no snapshot composto
+
+**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.10.  
+**Evidência:** T09 modela `WaitCycle` com fonte, orçamento/consumo de TW, amostras, estado, próximo ponto e token; `TransactionRecord` do T11 guarda apenas `wait_source` textual, amostras genéricas, progresso e marcador.
+
+**Correção/teste exigido:** integrar payload WAIT/TW tipado e versionado ao snapshot da transação; round-trip em T2 pendente, WAIT ativo entre TWs, liberação com TW automático ainda pendente e fonte UNKNOWN. Provar que restore não repete TW/amostragem nem inventa nível inativo.
+
+### R2-S1-006 — estado IRQ/NMI serializado incompleto
+
+**Classificação:** FAIL — incompatibilidade de representação com R1 §16.10.12.  
+**Evidência:** T10 não inclui IFF2; `InterruptRecord` do T11 não preserva IFF1/IFF2, EI delay, transições futuras/aplicadas e identidades, nem última fronteira de amostragem. O modelo auxiliar IRQ não está composto no snapshot.
+
+**Correção/teste exigido:** compor estado IRQ/NMI integral, incluindo os campos normativos, e testar restore de INT/NMI, borda NMI, EI delay, acknowledge, vetor e ledger de efeito. Combinações inalcançáveis devem resultar em `IncompatibleSnapshot`; presença/commit UNKNOWN deve resultar em `UnsupportedSnapshot`, sem artefato e sem mutação.
+
+### R2-S1-007 — snapshot de deadline perde proprietário e semântica causal
+
+**Classificação:** FAIL — cobertura insuficiente para R1 §16.10.2/§16.10.6.  
+**Evidência:** T06 `Deadline` contém owner, efeito, comutatividade, fase/evidência e microstep; T11 `DeadlineRecord` preserva apenas identidade, geração, instante, estado e ledger/erro.
+
+**Correção/teste exigido:** compor o descritor T06 completo nos estados Scheduled, Claimed, Dispatched e Failed, incluindo owner, identidade/descritor do efeito, relação de fase/evidência, comutatividade e microstep. Restore/dispatch deve preservar arbitragem, geração e ledger sem repetir efeitos.
+
+### R2-S1-008 — payloads tipados/versionados de componentes obrigatórios ausentes
+
+**Classificação:** BLOCKED — requisito de composição R1 §16.10.9 não demonstrado.  
+**Evidência:** o estado de máquina de referência não demonstra payloads abstratos tipados/versionados e validação atômica de CPU/microsequência, barramento, VDP, PSG e demais componentes obrigatórios do perfil.
+
+**Correção/teste exigido:** usar payloads abstratos/versionados independentes de runtime, com identidade do componente, perfil/revisão e validação no mesmo corte. Não copiar estruturas V1/V2 nem inventar campos físicos. Componente ausente/incompatível deve impedir a publicação do snapshot.
+
+### R2-S1-009 — T15 não fecha atomicidade transversal dos novos contratos
+
+**Classificação:** BLOCKED — matriz de erros/atomicidade incompleta para R1 atual.  
+**Evidência:** os testes históricos de atomicidade não podem cobrir invariantes que não estão representados no estado T11/T12. A matriz T15 precisa incorporar os casos dos findings 001–008, incluindo falha antes/depois de cada marco, captura/restore rejeitados e igualdade de estado pré/pós-operação.
+
+**Correção/teste exigido:** teste discriminante por fronteira de validação e falha parcial; confirmar precedência estrutural antes da temporal, ausência de mutação em rejeições e ledger exatamente correspondente aos efeitos já comprometidos.
+
+## 4. Reuso de candidatos e limites
+
+- `verification/r2b_candidate/` é candidato experimental não normativo, derivado de baseline R2 anterior. Seus módulos podem servir como referência comparativa, mas não serão copiados automaticamente para `r2_reference/`.
+- Os protótipos e closeouts R3, inclusive W06/W07, não substituem o oráculo R2 nem resolvem automaticamente a aderência ao R1 atual.
+- A implementação Python continua sendo artefato de verificação isolado; não é backend, runtime ou dependência de produção.
+- Nenhuma conclusão de fase física, WAIT externo ou commit físico UNKNOWN será inventada para fazer os testes passarem.
+
+## 5. Estado de execução
+
+| Item | Estado |
+|---|---|
+| Inspeção estática de R1 v0.3.21 e artefatos R2 | PASS — escopo documental indicado neste relatório |
+| Findings R2-S1-001 a 007 | FAIL — incompatibilidades/lacunas reproduzíveis por inspeção de estrutura e contratos |
+| Findings R2-S1-008 e 009 | BLOCKED — composição e validação ainda não demonstradas |
+| Execução atual dos 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria |
+| Mutation suite atual no HEAD vigente | NOT RUN |
+| Execução Linux/Windows vinculada ao candidato revalidado | NOT RUN |
+| Aprovação do gate R2 | BLOCKED — não aprovar |
+
+A falha de conectividade do ambiente local para clonar o repositório não foi usada como evidência de teste. Não houve tentativa de declarar PASS com base em CI histórica. A próxima execução deverá ocorrer em CI vinculada ao commit exato que contenha as correções do oráculo, com runner, mutation suite e checks de Windows/Linux aplicáveis.
+
+## 6. Plano de fechamento R2
+
+1. Corrigir T06 e adicionar testes de fronteira para progresso dos participantes não proprietários.
+2. Corrigir T12 para `accept_batch()` atômico e vincular cursor ao log/digest/ledger.
+3. Definir o payload composto mínimo e independente para replay identity, restore lineage, WAIT/TW, IRQ/NMI, deadlines e componentes obrigatórios.
+4. Corrigir T11 para validar/capturar/restaurar o estado composto como unidade atômica.
+5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
+6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
+7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
+8. Fazer revisão adversarial do diff e resolver todos os findings; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
+
+**Disposição:** este relatório fecha a primeira auditoria direcionada de R2 da Sprint S1, mas **não fecha o gate R2**. O gate só poderá ser aprovado após os findings serem corrigidos, os testes executados e a evidência vinculada ao SHA final.
