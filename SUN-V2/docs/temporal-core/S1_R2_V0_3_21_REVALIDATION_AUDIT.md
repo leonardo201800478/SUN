@@ -106,14 +106,14 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Item | Estado |
 |---|---|
 | Inspeção estática de R1 v0.3.21 e artefatos R2 | PASS — escopo documental indicado neste relatório |
-| Findings R2-S1-001 a 007 | FAIL — incompatibilidades/lacunas reproduzíveis por inspeção de estrutura e contratos |
-| Findings R2-S1-008 e 009 | BLOCKED — composição e validação ainda não demonstradas |
-| Execução atual dos 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria |
-| Mutation suite atual no HEAD vigente | NOT RUN |
-| Execução Linux/Windows vinculada ao candidato revalidado | NOT RUN |
+| Findings R2-S1-001 a 009 | FIXED IN CANDIDATE — todas as correções estão na branch; CI final pendente |
+| Baseline histórica de 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria; não é o candidato atual |
+| Inventário atual do candidato | 339 testes declarados em 17 módulos; inventário não é PASS |
+| Runner + unittest + mutation suite no HEAD candidato | PENDING CI |
+| Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
-A falha de conectividade do ambiente local para clonar o repositório não foi usada como evidência de teste. Não houve tentativa de declarar PASS com base em CI histórica. A próxima execução deverá ocorrer em CI vinculada ao commit exato que contenha as correções do oráculo, com runner, mutation suite e checks de Windows/Linux aplicáveis.
+A CI #47518363357 validou T06/T12 no SHA anterior `f54b7562805ea44124bd54fb53822621f14854a2`; foi explicitamente limitada a essas correções e não cobre a composição T11/T15 posterior. A CI do SHA final deve executar runner, unittest, mutation suite e checks Windows; execução Linux independente também precisa ser registrada. Não promover evidência histórica para o SHA atual.
 
 ## 6. Plano de fechamento R2
 
@@ -121,9 +121,9 @@ A falha de conectividade do ambiente local para clonar o repositório não foi u
 2. **Concluído na branch, aguardando CI:** tornar `accept_batch()` atômico, registrar fronteiras de lote aceitas e cobrir falha posterior, duplicidade intra-lote, retry parcial, retry integral e retry de subconjunto; permanece pendente vincular cursor ao log/digest/ledger.
 3. **Concluído na candidata:** definir replay identity/log/digest/cursor/causal_line_id, ledger de efeitos consumidos, restore lineage/fork/token fencing, WAIT/TW tipado, IRQ/NMI completo, descritores/gerações/cancelamentos de deadline e payloads opacos/versionados dos componentes obrigatórios.
 4. **Concluído na candidata, aguardando CI:** T11 valida/captura/restaura replay log + cursor + ledger de efeitos + identidade de restore/linha causal + WAIT/TW + IRQ/NMI + deadlines/cancelamentos + payloads opacos/versionados dos componentes obrigatórios.
-5. Atualizar T15 e mutation tests para todas as rejeições sem mutação e falhas parciais.
-6. Atualizar R2_REFERENCE_MODEL, R2_TRACEABILITY e README para R1 v0.3.21; separar claramente inventário de testes e resultados executados.
-7. Executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
+5. **Concluído na candidata:** T15 e mutation tests ampliados para rejeições sem mutação, atomicidade de lote e composição snapshot/restore.
+6. **Concluído documentalmente na candidata:** `R2_REFERENCE_MODEL.md`, `R2_TRACEABILITY.md`, README, ROADMAP, WORK_STATE e este relatório agora distinguem R1 v0.3.21 de evidência histórica R1 v0.3.18.
+7. **Pendente:** executar runner determinístico duas vezes, unittest, mutation suite e checks CI em Linux/Windows no mesmo SHA; registrar hashes, ambiente, contagem, resultados e artefatos.
 8. Fazer revisão adversarial do diff e resolver todos os findings; executar mutation suite, runner determinístico duas vezes e checks Linux/Windows no mesmo SHA; só então emitir closeout R2 e solicitar/aplicar aprovação explícita.
 
 **Disposição:** este relatório fecha a primeira auditoria direcionada de R2 da Sprint S1, mas **não fecha o gate R2**. O gate só poderá ser aprovado após os findings serem corrigidos, os testes executados e a evidência vinculada ao SHA final.
