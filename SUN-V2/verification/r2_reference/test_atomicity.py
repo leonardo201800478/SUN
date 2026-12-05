@@ -53,7 +53,7 @@ def snapshot_state(*, watermark=0, interrupts=None):
     return MachineState(
         "SMS-NTSC", model_version, (), Fraction(watermark), (), (),
         interrupts if interrupts is not None else InterruptRecord(), 0,
-        replay_id, "line-root", (), replay_log,
+        replay_id, "line-root", (), (), replay_log,
     )
 
 
