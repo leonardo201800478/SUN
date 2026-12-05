@@ -108,7 +108,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Inspeção estática de R1 v0.3.21 e artefatos R2 | PASS — escopo documental indicado neste relatório |
 | Findings R2-S1-001 a 009 | FIXED IN CANDIDATE — todas as correções estão na branch; CI final pendente |
 | Baseline histórica de 302 testes no HEAD `fbbf77b...` | NOT RUN nesta auditoria; não é o candidato atual |
-| Inventário atual do candidato | 339 testes declarados em 17 módulos; inventário não é PASS |
+| Inventário atual do candidato | 342 testes declarados em 17 módulos; inventário não é PASS |
 | CI #47520290951 no SHA `ed884f51d0def9b6ab381cfc8d406ce1fbe36df0` | FAIL — 339 testes, 61 errors (imports de fixture), 1 falha T15 (registry não preservado); mutation_status FAIL |
 | Correções pós-FAIL | commits `0c958bcb89b07d4d551016ff1993f8f300811cfa` e `990faca7f7c9c844807cb944030d1c6122763df4`; import e registry corrigidos |
 | CI #47520554599 no SHA `3e8973f3b0b94426eb1b2f2ec2ec2de9618fa2dc` | FAIL — 339 testes, 0 errors, 1 falha de expectativa de `causal_line_id`; corrigida em `549ed3bdd616c0a6f1d6210333932b4ff2b10891` |
@@ -116,7 +116,7 @@ O README do oráculo enumera 302 testes em 17 módulos. Essa contagem é invent�
 | Correção dos 5 mutantes não KILLED | commit `d5fd9b436c68202c33f014030aa5c4f9ef4b8ab7`: alvos realinhados ao restore tipado, ledger por dispositivo, acknowledge_started e budget TW composto |
 | CI #47521561108 no SHA `0624384f912c434b9f8cd3210b86a0cc16ebfaa0` | 339/339 testes PASS; mutation suite 41 KILLED, 2 SURVIVED, 0 BLOCKED |
 | Correção dos dois mutantes sobreviventes | commit `566231468242bef93cdae7d97abdbd08d713c9e7`: ledger por dispositivo é autoridade; campos agregados não duplicam checagem temporal |
-| Runner + unittest + mutation suite no HEAD posterior | PENDING CI |
+| Runner + unittest + mutation suite no HEAD com `pending_microsteps` | PENDING CI |
 | Execução Linux/Windows vinculada ao SHA final | PENDING CI |
 | Aprovação do gate R2 | BLOCKED — não aprovar |
 
