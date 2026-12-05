@@ -216,6 +216,7 @@ jobs:
           echo "V1 source remains consultable; no active V1 Cargo/CI entry point detected."
 
 
+  # Documentation-only changes still run the aggregate quality gate; only subsystem-specific suites are impact-filtered.
   docs-format:
     name: Documentation patch hygiene
     needs: [changes]
