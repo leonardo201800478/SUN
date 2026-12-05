@@ -497,6 +497,36 @@ def main() -> int:
                 "test_present_aggregate_ack_effect_requires_per_device_ledger"
             ),
         },
+        {
+            "name": "B_snapshot_allows_live_older_deadline_generation",
+            "source_relative": "snapshot_reference.py",
+            "old": "if any(\n            item.state not in (\n                DeadlineState.CANCELLED, DeadlineState.SUPERSEDED,",
+            "new": "if False and any(\n            item.state not in (\n                DeadlineState.CANCELLED, DeadlineState.SUPERSEDED,",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_same_deadline_identity_preserves_terminal_and_new_generations"
+            ),
+        },
+        {
+            "name": "B_snapshot_closes_watermark_through_pending_cancellation",
+            "source_relative": "snapshot_reference.py",
+            "old": "if (\n            cancellation.at_common <= deadline.at_common",
+            "new": "if False and (\n            cancellation.at_common <= deadline.at_common",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_unresolved_suppressing_cancellation_prevents_watermark_closure"
+            ),
+        },
+        {
+            "name": "B_snapshot_drops_deadline_phase_evidence_consistency",
+            "source_relative": "snapshot_reference.py",
+            "old": "or ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "new": "or False and ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
+            ),
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
