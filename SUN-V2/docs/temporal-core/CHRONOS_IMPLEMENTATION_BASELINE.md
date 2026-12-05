@@ -1,0 +1,211 @@
+# CHRONOS — baseline de implementação proposta
+
+**Data:** 2026-12-05
+**Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção
+**Alvo inicial:** Sega Master System (SMS)
+**Base de evidência:** crates `chronos-time` e `chronos-coordinator` existentes; R1 v0.3.20 publicada na main pela PR #1567, ainda NÃO APROVADA; oráculos R2 históricos; protótipos R3/P-A/P-D/P-E; auditorias e benchmarks do SUN.
+
+## 1. Decisão executiva
+
+Adotar o **CHRONOS híbrido conservador** como arquitetura-alvo do SUN V2:
+
+1. tempo virtual exato, com contadores inteiros e resto/fase racional;
+2. avanço dos dispositivos limitado pelo menor horizonte seguro, deadline autônomo, fronteira externa ou limite causal;
+3. sincronização sob demanda imediatamente antes de uma observação ou efeito entre dispositivos;
+4. agenda central apenas para deadlines/transições autônomas que precisam ser observadas;
+5. execução de CPU/barramento suspensível e retomável nas fronteiras que alteram o resultado observável;
+6. coordenação determinística inicialmente single-thread;
+7. snapshot/replay como um único corte causal composto.
+
+Não adotar lockstep global por T-state, quantum fixo universal, corrotinas como requisito arquitetural, polling de todos os dispositivos ou um scheduler global que transforme cada transição interna em evento.
+
+A arquitetura híbrida é a escolha de engenharia para implementação; não afirma que a hipótese F tenha vencido todos os protótipos por benchmark. Os protótipos históricos servem para reduzir incerteza, não para alegar uma medição inexistente do runtime SMS integrado.
+
+## 2. Evidência aproveitável — e limites
+
+### 2.1 Fundações existentes
+
+- `sun-chronos-time`: `MachineTime(u128)`, `ClockRatio`, `RationalInstant`, domínio de clock com fase residual, conversão exata, preview/commit e restore validado.
+- `sun-chronos-coordinator`: seleção do limite conservador de avanço, validação de resultados `Reached`, `StoppedAt`, `Blocked` e `Failed`, e preservação de limites simultâneos como conjunto.
+- `sun-z80-chronos-bridge`: ponte de T-states/identidade de barramento e proteção de commit exatamente-uma-vez, com cobertura ainda parcial de WAIT/TW, I/O e continuação.
+- O oracle R2 histórico teve 302/302 testes e 22/22 mutantes direcionados aprovados no SHA registrado em WORK_STATE. Isso valida aquela revisão do modelo, não a candidata R1 v0.3.20 nem o runtime integrado.
+- Os modelos auxiliares P_d/H_d (62/62) e R2-B (384/384, 23/23 mutantes) são evidência experimental isolada, não autorização para importar implementação.
+- Os protótipos R3/P-A/P-D/P-E e a matriz FUP-01 demonstram cobertura significativa de watermark, admissão e ciclo de vida de deadlines, mas FUP-01 permanece PARTIAL; W06 continua UNKNOWN e W07 UNKNOWN/BLOCKED.
+
+### 2.2 Decisões de desempenho já sustentadas
+
+- Preservar `MachineTime(u128)`; não fazer migração global para `u64`.
+- Não promover o FastScheduler de aproximadamente 9,3 ns/evento: a medição usa uma lane, razão fixa, `u64` e modelo simplificado; não representa o custo do scheduler real.
+- Não usar a projeção de 17x como expectativa de ganho do SUN.
+- Não colapsar as quatro transições M1 com base em ROM sintética ou microbenchmark.
+- Não substituir `BTreeMap`/estrutura atual por array sem perfil real e análise de snapshot.
+- Evitar alocação por T-state/instrução/evento recorrente; reservar capacidade e manter hot paths sem alocação sempre que possível.
+- Medir throughput headless, frame pacing, áudio e apresentação separadamente.
+
+## 3. Representação temporal escolhida
+
+### 3.1 Modelo
+
+- `MachineTime(u128)` é a coordenada inteira monotônica do perfil ativo.
+- Cada domínio mantém ciclos locais, razão reduzida e resto/fase residual exata.
+- `RationalInstant` representa posições fracionárias necessárias à comparação exata de bordas entre domínios; não converter repetidamente por arredondamento.
+- Conversões são checked; overflow, razão inválida, regressão ou fase inconsistente produzem erro explícito.
+- Frequência nominal, divisor, fase inicial, reset phase, revisão do hardware e incerteza continuam campos separados do perfil.
+- Não assumir alinhamento físico de fases só porque frequências são múltiplas matemáticas.
+
+### 3.2 Regra de uso no hot path
+
+O Z80 avança em unidades locais inteiras e o bridge converte fronteiras necessárias. Conversões e comparações racionais ocorrem nas fronteiras entre domínios, não como operação genérica em cada instrução. Fast paths inteiros só podem ser introduzidos mantendo o caminho checked e equivalência exata.
+
+**Escolha:** manter a representação ampla já implementada e otimizar localmente após profiling. Não congelar um epoch universal de hardware nem converter o projeto inteiro para um inteiro menor.
+
+## 4. Política de coordenação
+
+### 4.1 Loop determinístico
+
+O coordenador opera em um único fluxo lógico:
+
+1. recebe o alvo solicitado;
+2. obtém o conjunto completo de limites já convertidos para a linha temporal comum;
+3. calcula o menor entre alvo, horizonte seguro, deadline autônomo, fronteira externa e limite causal;
+4. concede avanço limitado aos participantes relevantes;
+5. processa obrigações no limite antes de declarar conclusão semântica;
+6. resolve ou registra dependências causais;
+7. repete até `Reached(T)`, `StoppedAt`, `Blocked` ou `Failed`.
+
+O coordenador não executa lógica interna dos chips e não avança um dispositivo além do limite concedido.
+
+### 4.2 Sincronização sob demanda
+
+Antes de CPU, barramento ou dispositivo observar/alterar outro dispositivo em T, o destino deve estar sincronizado até o ponto de amostragem ou commit definido pela transação. Não avançar dispositivos sem relação causal com a observação.
+
+### 4.3 Horizonte e admissão
+
+- O horizonte seguro global só pode ser calculado com o conjunto completo de participantes exigidos pela classe de operação.
+- Uma conversão ausente/inválida não pode ser ignorada para produzir um máximo parcial.
+- O watermark W é monotônico e fecha o corte causal.
+- Admissão usa a fronteira definida em R1: W e o progresso convertido dos participantes; timestamp retroativo é rejeitado sem mutação.
+- A semântica de `accept_batch()` é atômica: pré-validar o lote inteiro e publicar uma única vez; erro mantém exatamente o estado anterior.
+- `input_cursor` é a quantidade de entradas consumidas do log aceito; as entradas consumidas formam prefixo contíguo.
+
+## 5. Agenda de deadlines — escolha de implementação
+
+Adotar uma **agenda binária mínima baseada em `BinaryHeap` min-oriented (`Reverse`)**, encapsulada atrás de uma API própria. A agenda conterá somente deadlines autônomos e fronteiras que exigem despacho central; não conterá cada T-state, dot ou transição interna periódica.
+
+Cada entrada contém:
+- instante exato comum;
+- microstep/delta-cycle;
+- owner;
+- identidade estável;
+- generation;
+- identificador do efeito;
+- classificação causal necessária à resolução.
+
+### 5.1 Empates
+
+A agenda retira todos os eventos do mesmo instante/microstep como um lote. A sequência estável do heap garante repetibilidade de armazenamento, mas **não define precedência física**.
+
+O resolvedor:
+- aplica ordem de fase somente quando sustentada pelo perfil/evidência;
+- permite lote sem ordem interna quando os efeitos são comprovadamente comutativos;
+- retorna/propaga `IndeterminateCausalOrder` quando efeitos não comutativos não têm relação conhecida;
+- nunca usa ordem de inserção, endereço ou escalonamento de thread como prova física.
+
+### 5.2 Cancelamento e custo
+
+Cancelamento/substituição usa owner + identity + generation. Entradas antigas podem permanecer fisicamente no heap por invalidação preguiçosa, mas são ignoradas pelo fence de geração. A agenda deve compactar entradas obsoletas em ponto seguro quando atingir limiar de tamanho/obsolescência; a política não pode permitir crescimento ilimitado.
+
+Capacidade inicial é reservada na criação da máquina. O hot path não deve alocar por T-state. Snapshot serializa a agenda em ordem normalizada, independente da disposição interna do heap.
+
+**Por que BinaryHeap:** fila mínima contígua, inserção/remoção O(log n), implementação padrão e simples, adequada a eventos esparsos. Não se declara ganho medido sobre BTreeMap; a decisão é uma baseline de engenharia, e só será reaberta se benchmark integrado mostrar custo material ou crescimento por cancelamentos.
+
+## 6. Transações de barramento e Z80
+
+A unidade de suspensão é a transação/ciclo observável, não um callback genérico por instrução.
+
+Estado mínimo de uma transação:
+- identidade estável e descritor original;
+- fase atual (iniciada, aguardando, amostrada, comprometida, concluída/cancelada/falha);
+- ponto de amostragem e ponto de commit separados;
+- valor amostrado, quando houver leitura;
+- ledger de efeitos já comprometidos;
+- origem WAIT tipada;
+- TW automático requerido/consumido e WAIT externo consumido;
+- próximo ponto de retomada e token/progresso.
+
+Regras:
+- leitura é amostrada uma única vez;
+- escrita/acknowledge é comprometido uma única vez;
+- retomar continua do primeiro estágio ainda pendente;
+- retry idêntico não reaplica efeito;
+- TW automático do Z80, WAIT externo e WAIT de fixture permanecem distintos;
+- não inferir WAIT externo de cartridge sem evidência;
+- IRQ/NMI/INT acknowledge respeitam fronteiras observáveis e ledger de efeitos.
+
+## 7. Snapshot e replay
+
+Snapshot/replay representa um corte causal composto, não a concatenação de snapshots independentes.
+
+O envelope futuro deverá ligar:
+- ROM SHA-256, perfil e estado inicial;
+- versão do contrato/modelo;
+- estados tipados de CPU/microsequência, bridge, barramento, memória, VDP, PSG e CHRONOS;
+- domínios de clock e fases residuais;
+- agenda e gerações de deadlines;
+- transações pendentes e ledgers de efeitos;
+- IRQ/NMI, EI delay, WAIT/TW;
+- accepted input log, digest e cursor;
+- replay identity, causal line identity e restore operation identity.
+
+Restore valida tudo antes da publicação. Falha retorna erro sem substituir parcialmente a máquina. Cortes em que a fronteira física/efeito é UNKNOWN retornam `UnsupportedSnapshot` sem artefato e sem mutação.
+
+## 8. Paralelismo e fronteira com host
+
+Primeira implementação: coordenador single-thread, sem uma thread por dispositivo. O determinismo e a ausência de contenção têm prioridade; paralelismo só será considerado após perfil demonstrar gargalo e uma fronteira causal segura.
+
+CHRONOS não depende de relógio de parede, VSync, WGPU, Slint, CPAL, SDL3 ou callbacks de host. Vídeo/áudio consomem saídas temporizadas; underrun, VSync e latência de apresentação nunca alteram o tempo virtual.
+
+## 9. Plano de entrega após R5
+
+A ordem de construção será curta e vertical:
+
+1. **CHRONOS core operacional:** agenda, dispatcher, watermark/admission, avanço dos participantes e erros explícitos.
+2. **Z80 + bridge + bus:** completar suspensão/retomada e WAIT/TW nas fronteiras documentadas.
+3. **SMS Machine:** integrar mapa de memória/cartucho/I/O, VDP e PSG sob a autoridade do coordenador.
+4. **Snapshot/replay composto:** adicionar quando a primeira máquina tiver estados reais para serializar.
+5. **Compatibilidade:** ROMs de diagnóstico e jogos SMS selecionados por impacto de gameplay.
+6. **Host:** Slint, WGPU, CPAL e input através de API coarse-grained.
+7. **Otimização:** perfil Release no runtime integrado; otimizar somente hot paths dominantes.
+
+Não criar `sms-machine` antes de R5; este documento fixa a fronteira e a ordem de implementação, não cria código antecipado.
+
+## 10. Validação mínima suficiente — sem campanha exaustiva
+
+A validação será proporcional ao risco e focada em propriedades discriminantes:
+
+- tempo: monotonicidade, conversão exata/resto e overflow;
+- coordenador: limite mínimo, empate como conjunto, endpoint inclusivo e rejeição de avanço além do limite;
+- agenda: ordenação determinística, geração obsoleta, lote de timestamp igual, microstep limitado e compactação;
+- barramento: amostragem/commit exactly-once, WAIT/TW e retomada;
+- snapshot/replay: corte composto, restore sem mutação em falha, cursor/ledger e fencing de geração;
+- integração SMS: ROM diagnóstica representativa, estado/frame determinístico e benchmark integrado.
+
+Não repetir suítes históricas sem mudança de contrato ou risco novo. Não criar mutantes para diferenças cosméticas. Um caso discriminante por classe de falha é preferível a dezenas de variações equivalentes. Testes completos do subsistema permanecem exigidos quando seu código for alterado, mas não serão usados para reabrir decisões já fechadas sem evidência de defeito.
+
+## 11. Política de reabertura
+
+Uma decisão só volta à mesa se ocorrer pelo menos um dos seguintes:
+- contraexemplo reproduzível;
+- falha de propriedade ou divergência diferencial relevante;
+- incompatibilidade demonstrada em ROM/jogo;
+- regressão mensurável no caminho integrado;
+- evidência primária de hardware que invalide uma premissa;
+- impossibilidade de cumprir R1/R2/R4/R5.
+
+Diferenças de microbenchmark sem impacto em gameplay, correção, memória ou latência não justificam reabrir arquitetura.
+
+## 12. Estado e autoridade
+
+Este documento consolida uma **baseline proposta** para deliberação R5. Não altera contratos R1, não aprova R2/R3/R4/R5, não promove protótipos a produção e não autoriza implementação antes da aprovação vigente de R5.
+
+R1 v0.3.20 foi publicada na main pela PR #1567, mas permanece NÃO APROVADA até revisão independente e aprovação explícita de EXIT-01/02/03. As lacunas AUD-015–019 são validações/composições R2, não decisões adicionais de R1. Após R1, executar somente a revalidação necessária para os contratos efetivamente alterados e avançar pelos gates sem repetir campanhas já concluídas.
