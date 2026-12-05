@@ -56,7 +56,7 @@ The historical R2 reference baseline was extended with **15 R2-T11 snapshot-inte
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 30 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 33 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
