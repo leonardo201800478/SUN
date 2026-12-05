@@ -1,8 +1,8 @@
 # SUN V2 — Sprint S1 — revisão de fechamento R1 v0.3.21
 
-**Data:** 2026-12-05  
-**Resultado técnico desta revisão:** PASS — sem blockers identificados nos critérios EXIT-01/02/03  
-**Status do gate:** CANDIDATA PARA APROVAÇÃO EXPLÍCITA DO RESPONSÁVEL  
+**Data:** 2026-12-05
+**Resultado técnico desta revisão:** PASS — sem blockers identificados nos critérios EXIT-01/02/03
+**Status do gate:** CANDIDATA PARA APROVAÇÃO EXPLÍCITA DO RESPONSÁVEL
 **Escopo:** revisão documental direcionada das correções R1-S1-001 e R1-S1-002, mais rechecagem dos critérios de saída e contratos críticos herdados da auditoria v0.3.20.
 
 ## 1. Identificação imutável
