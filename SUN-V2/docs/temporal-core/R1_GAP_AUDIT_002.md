@@ -13,6 +13,9 @@
 - **Problema:** a exceção D=P_owner com microstep não definia claramente o progresso dos participantes não proprietários nem separava conjuntos de participantes por classe.
 - **Correção no draft:** §3.4, §16.1 item 15, §16.5.14 e C06 distinguem `deadline_publish` de `deadline_cancel`. D deve ser estritamente maior que P_d de todo participante não proprietário; somente D=P_owner admite microstep explícito se W ausente ou W<D. D<=W permanece LateInput. Cancelamento continua usando A(E) completo da classe `deadline_cancel`.
 - **Limite:** a regra é uma decisão lógica de contrato, não fase física. O código/testes R2 da PR #1408 não foram transplantados.
+- **FACT — divergência adicional no oracle R2 histórico:** `publish_deadline()` valida que o conjunto de participantes esteja completo, mas compara D somente com o progresso convertido do proprietário e com W; não compara D com P_d dos participantes não proprietários. Assim, um estado com D=P_owner, microstep explícito e algum P_d não proprietário >=D pode ser aceito pelo oracle, embora R1 v0.3.19 §3.4/C06 exija D>P_d para todos os não proprietários.
+- **FACT — limite dos testes R2:** o helper `machine()` em `test_deadlines.py` atribui o mesmo progresso a todos os participantes. Os testes de publicação não criam o caso discriminante em que o proprietário está em D e um não proprietário já avançou até/além de D.
+- **Consequência:** a evidência histórica de R2 não demonstra conformidade com a nova regra de publicação. Após aprovação vigente de R1, R2-T06 deve incluir D<=P_d de não proprietário, inclusive D=P_owner com microstep, e exigir LateInput sem mutação. Não transplantar nem alterar o oracle antes de R1 aprovado.
 - **Estado:** INCORPORADO AO RASCUNHO; requer revisão independente e aprovação R1.
 
 ### R1-AUD-007 — composição snapshot/replay e cursor
