@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.19 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
+> **AVISO DE AUTORIDADE — 04/12/2026:** o resumo executivo e as primeiras seções deste arquivo foram escritos sob a governança anterior e são registros históricos supersedidos. Estado vigente: R0 APROVADO; R1 v0.3.20 CANDIDATA em revisão na PR #1567 — NÃO APROVADA; R2–R5 NÃO APROVADOS; nenhum novo código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e as seções de continuidade datadas ao final deste arquivo. Não interpretar aprovações/autorizações históricas como vigentes.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-04
