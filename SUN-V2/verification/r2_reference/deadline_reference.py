@@ -669,6 +669,8 @@ def _causal_order_is_known(group: list[Deadline]) -> bool:
             for item in same_level
         ):
             return False
+        if len({item.phase_evidence for item in same_level}) != 1:
+            return False
         if len({item.phase_order for item in same_level}) != len(same_level):
             return False
     return True
