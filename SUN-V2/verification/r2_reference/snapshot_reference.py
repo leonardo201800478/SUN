@@ -934,16 +934,39 @@ def restore(
     registry: RestoreRegistry | None = None,
 ) -> SnapshotEvaluation:
     """Atomically restore as an idempotent operation or a distinct causal-line fork."""
+    current_registry = registry if registry is not None else RestoreRegistry()
+    if not isinstance(current_registry, RestoreRegistry):
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="invalid restore registry",
+        )
+    registry_error = _validate_restore_registry(current_registry)
+    if registry_error is not None:
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state, detail=registry_error,
+            restore_registry=current_registry,
+        )
     invalid = _validate_state(active_state)
     if invalid:
-        return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, active_state, detail=invalid)
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state, detail=invalid,
+            restore_registry=current_registry,
+        )
     if not isinstance(artifact, SnapshotArtifact) or _validate_state(artifact.state) is not None:
-        return SnapshotEvaluation(SnapshotCode.INCOMPATIBLE, active_state, detail="snapshot artifact is invalid")
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="snapshot artifact is invalid",
+            restore_registry=current_registry,
+        )
     if (
         type(expected_profile) is not str or not expected_profile.strip()
         or type(expected_version) is not str or not expected_version.strip()
     ):
-        return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, active_state, detail="invalid expected profile/version")
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="invalid expected profile/version",
+            restore_registry=current_registry,
+        )
     if (
         type(restore_operation_id) is not str or not restore_operation_id.strip()
         or type(parent_causal_line_id) is not str or not parent_causal_line_id.strip()
@@ -951,13 +974,7 @@ def restore(
         return SnapshotEvaluation(
             SnapshotCode.INVALID_INPUT, active_state,
             detail="restore_operation_id and parent_causal_line_id are required",
-        )
-    current_registry = registry if registry is not None else RestoreRegistry()
-    registry_error = _validate_restore_registry(current_registry)
-    if registry_error is not None:
-        return SnapshotEvaluation(
-            SnapshotCode.INVALID_INPUT, active_state, detail=registry_error,
-            restore_registry=current_registry if isinstance(current_registry, RestoreRegistry) else RestoreRegistry(),
+            restore_registry=current_registry,
         )
     if artifact.profile != expected_profile or artifact.model_version != expected_version:
         return SnapshotEvaluation(
@@ -969,6 +986,15 @@ def restore(
         return SnapshotEvaluation(
             SnapshotCode.INCOMPATIBLE, active_state,
             detail="artifact replay log diverges from state reference",
+            restore_registry=current_registry,
+        )
+    if (
+        artifact.profile_revision != artifact.state.profile_revision
+        or artifact.state.profile_revision != active_state.profile_revision
+    ):
+        return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="snapshot profile revision mismatch",
             restore_registry=current_registry,
         )
     if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:
