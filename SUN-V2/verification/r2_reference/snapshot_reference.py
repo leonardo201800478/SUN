@@ -311,7 +311,8 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
     contracts_by_class = {
         contract.input_class: contract for contract in state.input_contracts
     }
-    for sequence, item in enumerate(log.entries, start=1):        if (
+    for sequence, item in enumerate(log.entries, start=1):
+        if (
             not isinstance(item, ReplayLogEntry)
             or type(item.sequence) is not int or item.sequence != sequence
             or any(type(value) is not str or not value.strip() for value in (
@@ -335,7 +336,8 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
             or set(item.participants) != set(contract.participants)
         ):
             return "replay entry diverges from profile input-class participant contract"
-        if item.identity in identities:            return "duplicate replay input identity"
+        if item.identity in identities:
+            return "duplicate replay input identity"
         identities.add(item.identity)
         if previous_time is not None and item.at_common < previous_time:
             return "replay log timestamps decrease"
@@ -673,7 +675,8 @@ def _validate_state(state: object) -> str | None:
             return "invalid or duplicate profile input contract"
         input_classes.add(contract.input_class)
 
-    deadline_keys = set()    deadlines_by_identity = {}
+    deadline_keys = set()
+    deadlines_by_identity = {}
     effect_identities = set()
     for deadline in state.deadlines:
         if (
@@ -1103,7 +1106,8 @@ def restore(
             detail="snapshot input contracts differ from active machine profile",
             restore_registry=current_registry,
         )
-    if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:        return SnapshotEvaluation(
+    if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:
+        return SnapshotEvaluation(
             SnapshotCode.INCOMPATIBLE, active_state,
             detail="artifact metadata disagrees with state",
             restore_registry=current_registry,
