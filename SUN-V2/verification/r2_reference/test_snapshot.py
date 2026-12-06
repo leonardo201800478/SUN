@@ -1337,7 +1337,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             replace(records[0], state=DeadlineState.SCHEDULED),
             records[1],
         ))
-        self.assertEqual(capture(invalid).code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(capture(invalid).code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_live_older_deadline_generation")
 
     def test_unresolved_suppressing_cancellation_prevents_watermark_closure(self):
         deadline = DeadlineRecord(

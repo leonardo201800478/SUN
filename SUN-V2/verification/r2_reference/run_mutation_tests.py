@@ -178,7 +178,8 @@ def main() -> int:
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_preconstructed_pending_cancellation_must_precede_deadline"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: C_equals_D_is_not_strictly_before_deadline"
         },
         {
@@ -200,7 +201,8 @@ def main() -> int:
                 "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
                 "test_partial_order.R2T07PartialOrderTests."
                 "test_phase_order_without_matching_evidence_does_not_create_precedence",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: C_equals_D_unknown_is_not_late_input"
         },
         {
@@ -213,7 +215,8 @@ def main() -> int:
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger",
                 "test_snapshot.R2T11SnapshotTests."
                 "test_every_deadline_lifecycle_state_round_trips",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_restore_discards_failed_deadline_state"
         },
         {
@@ -224,7 +227,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pre_dispatch_deadline_commits"
         },
         {
@@ -235,7 +239,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_completed_and_cancelled_transactions_reject_next_marker_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_terminal_transaction_next_marker"
         },
         {
@@ -246,7 +251,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_cannot_cross_closed_watermark"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pending_ack_commit_at_closed_watermark"
         },
         {
@@ -257,7 +263,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_ack_commit_requires_active_acknowledge_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pending_ack_commit_without_active_acknowledge"
         },
         {
@@ -268,7 +275,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_ack_commit_coordinate_requires_a_present_device_effect"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_ack_commit_coordinate_without_effect"
         },
         {
@@ -279,7 +287,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_acknowledge_without_accepted_int"
         },
         {
@@ -290,7 +299,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_interrupt_vector_sample_must_be_nonblank_when_present"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_blank_interrupt_vector_sample"
         },
         {
@@ -301,7 +311,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_ready_transaction_requires_a_reached_next_marker_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_ready_transaction_without_marker"
         },
         {
@@ -312,7 +323,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_created_transaction_rejects_consumed_progress_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_created_transaction_consumed_progress"
         },
         {
@@ -323,7 +335,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_created_transaction_rejects_applied_markers_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_created_transaction_with_applied_markers"
         },
         {
@@ -334,7 +347,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_optional_error_metadata_must_be_nonblank_text"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_malformed_optional_error_metadata"
         },
         {
@@ -345,7 +359,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_invalid_transaction_next_marker_prevents_snapshot"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_invalid_transaction_next_marker"
         },
         {
@@ -356,7 +371,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_forged_accepted_log_rejects_ambiguous_same_time_order"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_forged_ambiguous_same_time_log"
         },
         {
@@ -371,7 +387,8 @@ def main() -> int:
                 "test_incremental_commutative_ties_use_canonical_identity_order",
                 "test_replay.R2T12ReplayTests."
                 "test_incremental_same_time_explicit_order_must_append_monotonically",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order"
         },
         {
@@ -382,7 +399,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_incremental_input_cannot_precede_a_later_time_already_accepted"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_incremental_input_before_accepted_future_event"
         },
         {
@@ -405,7 +423,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_accepted_log_must_match_profile_participant_contract"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_log_outside_profile_participant_contract"
         },
         {
@@ -426,7 +445,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_forged_accepted_log_rejects_decreasing_timestamps"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_decreasing_accepted_timestamps"
         },
         {
@@ -439,7 +459,8 @@ def main() -> int:
                 "test_applied_input_ledger_must_be_accepted_log_prefix",
                 "test_replay.R2T12ReplayTests."
                 "test_applied_input_order_must_match_accepted_sequence",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids"
         },
         {
@@ -450,7 +471,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_virtual_effect_ledger_must_match_applied_input_payloads"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_virtual_effect_payload_divergence"
         },
         {
@@ -461,7 +483,8 @@ def main() -> int:
             "target_test": (
                 "test_deadlines.R2BPublicationTests."
                 "test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_deadline_accepts_owner_microstep_after_non_owner_frontier"
         },
         {
@@ -475,7 +498,8 @@ def main() -> int:
                 "test_replay.R2T12ReplayTests."
                 "test_batch_resource_precommit_failure_preserves_state_and_ledger",
             ),
-            "expected_failure_fragment": "R2-MUTATION: rejected batch must not publish a prefix",,
+            "expected_failure_fragment": "R2-MUTATION: rejected batch must not publish a prefix",
+
             "expected_failure_fragment": "R2-MUTATION: rejected batch must not publish a prefix"
         },
         {
@@ -486,7 +510,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_batch_rejects_duplicate_identity_before_mutation"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_allows_duplicate_identity_inside_batch"
         },
         {
@@ -497,7 +522,8 @@ def main() -> int:
             "target_test": (
                 "test_replay.R2T12ReplayTests."
                 "test_batch_retry_must_match_original_batch_boundary"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_replay_allows_retry_across_original_batch_boundary"
         },
         {
@@ -510,7 +536,8 @@ def main() -> int:
                 "test_replay_log_digest_and_identity_are_validated_before_capture",
                 "test_atomicity.R2T15CrossSubsystemAtomicityTests."
                 "test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_ignores_replay_log_digest_mismatch"
         },
         {
@@ -521,7 +548,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_replay_cursor_must_match_exact_consumed_log_prefix"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_ignores_cursor_prefix_divergence"
         },
         {
@@ -532,7 +560,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_consumed_input_requires_effect_or_pending_transaction_in_same_cut"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_consumed_input_without_effect_record"
         },
         {
@@ -543,7 +572,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_restore_operation_id_reuse_with_divergent_snapshot_or_parent_is_invalid"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_restore_accepts_operation_id_with_divergent_snapshot"
         },
         {
@@ -554,7 +584,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_parent_and_sibling_tokens_are_fenced_from_restored_line"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_restore_accepts_parent_or_sibling_line_token"
         },
         {
@@ -565,7 +596,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_wait_source_string_alone_is_not_a_complete_snapshot_payload"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_wait_source_without_typed_payload"
         },
         {
@@ -576,7 +608,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_converts_unknown_wait_level_to_known"
         },
         {
@@ -587,7 +620,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_consumed_tw_budget_to_exceed_required"
         },
         {
@@ -598,7 +632,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_acknowledge_and_vector_sample_require_accepted_int_atomically"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_vector_without_started_int_acknowledge"
         },
         {
@@ -609,7 +644,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_interrupt_transition_identity_and_sample_boundary_are_validated"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_future_irq_transition_at_closed_sample_boundary"
         },
         {
@@ -620,7 +656,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_present_aggregate_ack_effect_requires_per_device_ledger"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_aggregate_ack_without_per_device_ledger"
         },
         {
@@ -631,7 +668,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_same_deadline_identity_preserves_terminal_and_new_generations"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_live_older_deadline_generation"
         },
         {
@@ -642,7 +680,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_unresolved_suppressing_cancellation_prevents_watermark_closure"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation"
         },
         {
@@ -653,7 +692,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency"
         },
         {
@@ -664,7 +704,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_missing_required_component_payload_is_unsupported_without_artifact"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_missing_required_component_payload"
         },
         {
@@ -675,7 +716,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_component_payload_digest_version_and_profile_revision_are_validated"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_ignores_component_payload_digest_mismatch"
         },
         {
@@ -686,7 +728,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_component_payload_digest_version_and_profile_revision_are_validated"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_ignores_component_profile_revision_mismatch"
         },
         {
@@ -697,7 +740,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pending_microstep_at_closed_watermark"
         },
         {
@@ -708,7 +752,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_microstep_rejects_stale_invalid_and_cross_line_records"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_pending_microstep_from_parent_line"
         },
         {
@@ -721,7 +766,8 @@ def main() -> int:
                 "test_pending_microsteps_round_trip_and_are_renewed_on_restore_forks",
                 "test_snapshot.R2T11SnapshotTests."
                 "test_pending_microstep_payload_is_preserved_across_idempotent_restore_retry",
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_restore_drops_pending_microsteps"
         },
         {
@@ -732,7 +778,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_ambiguous_same_time_replay_entries"
         },
         {
@@ -743,7 +790,8 @@ def main() -> int:
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_replay_log_identity_must_match_machine_rom_initial_state_and_contract"
-            ),,
+            ),
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_replay_log_with_wrong_rom_identity"
         },
         {
@@ -755,8 +803,9 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_replay_log_owner_must_be_a_declared_participant"
             ),
-            "expected_failure_fragment": "R2-MUTATION: replay owner must belong to declared participants",,
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_replay_owner_outside_participants"
+            "expected_failure_fragment": "R2-MUTATION: replay owner must belong to declared participants",
+
+            "expected_failure_fragment": "R2-MUTATION: replay owner must belong to declared participants"
         },
         {
             "name": "B_snapshot_allows_committed_effects_in_cancelled_deadline",
@@ -767,8 +816,9 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically"
             ),
-            "expected_failure_fragment": "R2-MUTATION: terminal deadline cannot retain committed effects",,
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_committed_effects_in_cancelled_deadline"
+            "expected_failure_fragment": "R2-MUTATION: terminal deadline cannot retain committed effects",
+
+            "expected_failure_fragment": "R2-MUTATION: terminal deadline cannot retain committed effects"
         },
         {
             "name": "B_snapshot_allows_committed_effects_in_cancelled_transaction",
@@ -779,8 +829,9 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_cancelled_transaction_rejects_committed_effects_atomically"
             ),
-            "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects",,
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_committed_effects_in_cancelled_transaction"
+            "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects",
+
+            "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects"
         },
         {
             "name": "B_deadline_orders_distinct_phase_evidence",
@@ -791,8 +842,9 @@ def main() -> int:
                 "test_partial_order.R2T07PartialOrderTests."
                 "test_phase_order_with_distinct_evidence_does_not_close_watermark"
             ),
-            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order",,
-            "expected_failure_fragment": "R2-MUTATION: B_deadline_orders_distinct_phase_evidence"
+            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order",
+
+            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order"
         },
         {
             "name": "B_replay_batch_ignores_resource_exhaustion",
@@ -800,8 +852,9 @@ def main() -> int:
             "old": "if reservation.code is not ResourceCode.OK:",
             "new": "if reservation.code is ResourceCode.INVALID_INPUT or reservation.code is ResourceCode.INVARIANT_VIOLATION:",
             "target_test": "test_replay.R2T12ReplayTests.test_batch_resource_exhaustion_rejects_whole_batch_atomically",
-            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch",,
-            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch; R2-MUTATION: B_replay_batch_ignores_resource_exhaustion"
+            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch",
+
+            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch"
         },
         {
             "name": "B_snapshot_accepts_replay_participant_set_mismatch",
@@ -809,8 +862,9 @@ def main() -> int:
             "old": "or set(item.participants) != set(contract.participants)",
             "new": "or False",
             "target_test": "test_snapshot.R2T11SnapshotTests.test_replay_log_entries_must_match_profile_input_contract_exactly",
-            "expected_failure_fragment": "R2-MUTATION: replay entry must match the profile input-class participant set",,
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_accepts_replay_participant_set_mismatch"
+            "expected_failure_fragment": "R2-MUTATION: replay entry must match the profile input-class participant set",
+
+            "expected_failure_fragment": "R2-MUTATION: replay entry must match the profile input-class participant set"
         },
         {
             "name": "B_snapshot_restore_ignores_profile_input_contract_drift",
@@ -818,8 +872,9 @@ def main() -> int:
             "old": "if artifact.state.input_contracts != active_state.input_contracts:",
             "new": "if False:",
             "target_test": "test_snapshot.R2T11SnapshotTests.test_restore_rejects_profile_input_contract_drift_atomically",
-            "expected_failure_fragment": "R2-MUTATION: restore must match active profile input contracts",,
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_restore_ignores_profile_input_contract_drift"
+            "expected_failure_fragment": "R2-MUTATION: restore must match active profile input contracts",
+
+            "expected_failure_fragment": "R2-MUTATION: restore must match active profile input contracts"
         },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
