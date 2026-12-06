@@ -529,6 +529,7 @@ def _validate_restore_registry(registry: object) -> str | None:
     if not isinstance(registry, RestoreRegistry) or type(registry.operations) is not tuple:
         return "invalid restore registry"
     seen = set()
+    child_lines = set()
     for record in registry.operations:
         if (
             not isinstance(record, RestoreOperationRecord)
@@ -542,7 +543,18 @@ def _validate_restore_registry(registry: object) -> str | None:
             or record.restore_operation_id in seen
         ):
             return "invalid restore operation record"
+        expected_line = _restored_line_id(
+            record.restore_operation_id,
+            record.parent_causal_line_id,
+            record.snapshot_fingerprint,
+        )
+        if (
+            record.restored_causal_line_id != expected_line
+            or record.restored_causal_line_id in child_lines
+        ):
+            return "restore registry child line does not match its authenticated lineage"
         seen.add(record.restore_operation_id)
+        child_lines.add(record.restored_causal_line_id)
     return None
 
 
