@@ -7,6 +7,8 @@ import hashlib
 import json
 import re
 
+from replay_reference import InputContract
+
 
 class SnapshotCode(str, Enum):
     OK = "Ok"
@@ -306,8 +308,10 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
     identities = set()
     previous_time = None
     entries_by_time = {}
-    for sequence, item in enumerate(log.entries, start=1):
-        if (
+    contracts_by_class = {
+        contract.input_class: contract for contract in state.input_contracts
+    }
+    for sequence, item in enumerate(log.entries, start=1):        if (
             not isinstance(item, ReplayLogEntry)
             or type(item.sequence) is not int or item.sequence != sequence
             or any(type(value) is not str or not value.strip() for value in (
@@ -324,8 +328,14 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
             or type(item.commutative) is not bool
         ):
             return "invalid replay log entry"
-        if item.identity in identities:
-            return "duplicate replay input identity"
+        contract = contracts_by_class.get(item.input_class)
+        if (
+            contract is None
+            or item.owner not in contract.participants
+            or set(item.participants) != set(contract.participants)
+        ):
+            return "replay entry diverges from profile input-class participant contract"
+        if item.identity in identities:            return "duplicate replay input identity"
         identities.add(item.identity)
         if previous_time is not None and item.at_common < previous_time:
             return "replay log timestamps decrease"
@@ -453,6 +463,8 @@ class MachineState:
     )
     component_payloads: tuple[ComponentStatePayload, ...] = ()
     pending_microsteps: tuple[PendingMicrostepRecord, ...] = ()
+    # Profile-revision-owned input classes and their exact participant sets.
+    input_contracts: tuple[InputContract, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -644,8 +656,24 @@ def _validate_state(state: object) -> str | None:
         component_ids.add(payload.component_identity)
     if not set(state.required_components).issubset(component_ids):
         return "required component payload is missing"
-    deadline_keys = set()
-    deadlines_by_identity = {}
+    if type(state.input_contracts) is not tuple:
+        return "invalid profile input-contract collection"
+    input_classes = set()
+    for contract in state.input_contracts:
+        if (
+            not isinstance(contract, InputContract)
+            or type(contract.input_class) is not str
+            or not contract.input_class.strip()
+            or contract.input_class in input_classes
+            or type(contract.participants) is not tuple
+            or not contract.participants
+            or any(type(name) is not str or not name.strip() for name in contract.participants)
+            or len(set(contract.participants)) != len(contract.participants)
+        ):
+            return "invalid or duplicate profile input contract"
+        input_classes.add(contract.input_class)
+
+    deadline_keys = set()    deadlines_by_identity = {}
     effect_identities = set()
     for deadline in state.deadlines:
         if (
@@ -1069,8 +1097,13 @@ def restore(
             detail="snapshot profile revision mismatch",
             restore_registry=current_registry,
         )
-    if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:
+    if artifact.state.input_contracts != active_state.input_contracts:
         return SnapshotEvaluation(
+            SnapshotCode.INCOMPATIBLE, active_state,
+            detail="snapshot input contracts differ from active machine profile",
+            restore_registry=current_registry,
+        )
+    if artifact.state.profile != artifact.profile or artifact.state.model_version != artifact.model_version:        return SnapshotEvaluation(
             SnapshotCode.INCOMPATIBLE, active_state,
             detail="artifact metadata disagrees with state",
             restore_registry=current_registry,

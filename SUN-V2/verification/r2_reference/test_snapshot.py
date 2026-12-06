@@ -3,6 +3,8 @@ import unittest
 from dataclasses import replace
 from fractions import Fraction
 
+from replay_reference import InputContract
+
 from snapshot_reference import (
     AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
     DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
@@ -34,6 +36,7 @@ def machine(**changes):
         consumed_input_ids=(),
         consumed_input_effects=(),
         profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        input_contracts=(InputContract("port-write", ("cpu", "vdp")),),
         required_components=(
             "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
         ),
@@ -612,6 +615,43 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertIsNone(restored.restored_state)
+
+    def test_replay_log_entries_must_match_profile_input_contract_exactly(self):
+        valid = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "payload", ("cpu", "vdp"))
+        invalid_entries = (
+            replace(valid, input_class="unregistered-class"),
+            replace(valid, participants=("cpu",)),
+            replace(valid, participants=("cpu", "vdp", "psg")),
+        )
+        for entry in invalid_entries:
+            log = build_replay_log(
+                replay_id="replay-default", rom_sha256="1" * 64,
+                profile="SMS-NTSC", initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+                entries=(entry,),
+            )
+            state = machine(replay_log=log)
+            with self.subTest(input_class=entry.input_class, participants=entry.participants):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+        reordered = replace(valid, participants=("vdp", "cpu"))
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(reordered,),
+        )
+        self.assertEqual(capture(machine(replay_log=log)).code, SnapshotCode.OK)
+
+    def test_restore_rejects_profile_input_contract_drift_atomically(self):
+        artifact = capture(machine()).artifact
+        active = machine(input_contracts=(InputContract("port-write", ("cpu",)),))
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
 
     def test_replay_cursor_and_domain_residual_are_preserved(self):
         entries = tuple(
