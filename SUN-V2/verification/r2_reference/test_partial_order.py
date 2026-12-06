@@ -62,7 +62,7 @@ class R2T07PartialOrderTests(unittest.TestCase):
         before = second.book
 
         closed = close_watermark(before, Fraction(10))
-        self.assertEqual(closed.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(closed.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: distinct phase evidence cannot establish order")
         self.assertEqual(closed.book, before)
         self.assertIsNone(closed.book.watermark_common)
         self.assertEqual(closed.claimed, ())

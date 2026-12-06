@@ -172,7 +172,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             ),))
             with self.subTest(status=status):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: terminal deadline cannot retain committed effects")
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -200,7 +200,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             committed_effects=("already-applied",),
         ),))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: cancelled transaction cannot retain committed effects")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -604,7 +604,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         invalid_state = machine(replay_log=log)
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: replay owner must belong to declared participants")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 

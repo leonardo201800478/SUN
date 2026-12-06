@@ -448,8 +448,11 @@ def main() -> int:
             "new": "return ReplayEvaluation(result.code, current, result.detail)",
             "target_test": (
                 "test_replay.R2T12ReplayTests."
-                "test_batch_rejects_later_invalid_contract_without_publishing_prefix"
+                "test_batch_rejects_later_invalid_contract_without_publishing_prefix",
+                "test_replay.R2T12ReplayTests."
+                "test_batch_resource_precommit_failure_preserves_state_and_ledger",
             ),
+            "expected_failure_fragment": "R2-MUTATION: rejected batch must not publish a prefix",
         },
         {
             "name": "B_replay_allows_duplicate_identity_inside_batch",
@@ -704,6 +707,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_replay_log_owner_must_be_a_declared_participant"
             ),
+            "expected_failure_fragment": "R2-MUTATION: replay owner must belong to declared participants",
         },
         {
             "name": "B_snapshot_allows_committed_effects_in_cancelled_deadline",
@@ -714,6 +718,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically"
             ),
+            "expected_failure_fragment": "R2-MUTATION: terminal deadline cannot retain committed effects",
         },
         {
             "name": "B_snapshot_allows_committed_effects_in_cancelled_transaction",
@@ -724,6 +729,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_cancelled_transaction_rejects_committed_effects_atomically"
             ),
+            "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects",
         },
         {
             "name": "B_deadline_orders_distinct_phase_evidence",
@@ -734,6 +740,7 @@ def main() -> int:
                 "test_partial_order.R2T07PartialOrderTests."
                 "test_phase_order_with_distinct_evidence_does_not_close_watermark"
             ),
+            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order",
         },
         {
             "name": "B_replay_batch_ignores_resource_exhaustion",

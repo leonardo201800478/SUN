@@ -306,7 +306,7 @@ class R2T12ReplayTests(unittest.TestCase):
         invalid = replace(event("last", 6, payload="B", order=2), input_class="unknown")
         result = accept_batch(state, (valid, invalid))
         self.assertEqual(result.code, ReplayCode.BLOCKED)
-        self.assertEqual(result.state, state)
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix")
         self.assertEqual(result.state.accepted, ())
 
     def test_batch_rejects_duplicate_identity_before_mutation(self):
@@ -372,7 +372,7 @@ class R2T12ReplayTests(unittest.TestCase):
         ledger = ResourceLedger(4)
         result = accept_batch(state, (valid, invalid), resource_ledger=ledger, resource_amount=2)
         self.assertEqual(result.code, ReplayCode.BLOCKED)
-        self.assertEqual(result.state, state)
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix")
         self.assertEqual(result.resource_ledger, ledger)
         self.assertEqual(ledger.reservations, ())
 
@@ -393,12 +393,29 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(accepted.code, ReplayCode.OK)
         self.assertEqual(accepted.state.accepted_batches[-1], ("first", "second"))
         self.assertEqual(accepted.resource_ledger.used, 2)
-        self.assertEqual(accepted.resource_ledger.pending_effects, ("replay-input:first", "replay-input:second"))
+        self.assertEqual(accepted.resource_ledger.pending_effects, ("replay-input:SMS-NTSC:first", "replay-input:SMS-NTSC:second"))
         self.assertEqual(accepted.resource_ledger.committed_effects, ())
         retry = accept_batch(accepted.state, batch, resource_ledger=accepted.resource_ledger, resource_amount=2)
         self.assertEqual(retry.code, ReplayCode.OK)
         self.assertEqual(retry.state, accepted.state)
         self.assertEqual(retry.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_resource_reservation_is_bound_to_profile_and_descriptor(self):
+        batch = (event("first", 5, payload="A", order=1), event("second", 6, payload="B", order=2))
+        accepted = accept_batch(initial(), batch, resource_ledger=ResourceLedger(8), resource_amount=2)
+        changed_payload = (replace(batch[0], payload="different"), batch[1])
+        changed_state = accept_batch(initial(), changed_payload).state
+        descriptor_result = accept_batch(changed_state, changed_payload, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(descriptor_result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(descriptor_result.state, changed_state)
+        self.assertEqual(descriptor_result.resource_ledger, accepted.resource_ledger)
+
+        other_profile = replace(initial(), profile="SMS-PAL")
+        other_profile_state = accept_batch(other_profile, batch).state
+        profile_result = accept_batch(other_profile_state, batch, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(profile_result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(profile_result.state, other_profile_state)
+        self.assertEqual(profile_result.resource_ledger, accepted.resource_ledger)
 
     def test_batch_resource_retry_rejects_divergent_reservation_without_mutation(self):
         state = initial()

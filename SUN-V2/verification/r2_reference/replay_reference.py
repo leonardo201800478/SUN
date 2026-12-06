@@ -1,6 +1,7 @@
 """Deterministic accepted-input and replay oracle for R2-T12."""
 from __future__ import annotations
 import hashlib
+import json
 from dataclasses import dataclass, replace
 from enum import Enum
 from fractions import Fraction
@@ -391,15 +392,18 @@ def _accept_batch_without_resources(state: ReplayState, events: tuple[ExternalIn
     return ReplayEvaluation(ReplayCode.OK, current)
 
 
-def _batch_reservation_identity(batch_ids: tuple[str, ...]) -> str:
-    """Derive a stable reservation identity from the exact accepted batch boundary."""
-    material = bytearray()
-    for identity in batch_ids:
-        encoded = identity.encode("utf-8")
-        material.extend(len(encoded).to_bytes(8, "big"))
-        material.extend(encoded)
-    return "replay-batch:" + hashlib.sha256(bytes(material)).hexdigest()
-
+def _batch_reservation_identity(profile: str, events: tuple[ExternalInput, ...]) -> str:
+    """Bind a reservation to the profile and the complete canonical batch descriptor."""
+    descriptor = [
+        profile,
+        [
+            event.identity, event.input_class, event.owner, str(event.at_common),
+            event.payload, list(event.participants), event.logical_order, event.commutative,
+        ]
+        for event in events
+    ]
+    material = json.dumps(descriptor, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return "replay-batch:" + hashlib.sha256(material).hexdigest()
 
 def _resource_reservation_present(ledger: ResourceLedger, identity: str) -> bool | None:
     """Return presence, or None when the reservation ledger shape is malformed."""
@@ -429,8 +433,10 @@ def accept_batch(
 ) -> ReplayEvaluation:
     """Atomically admit a whole batch and, when required, reserve its pending effects.
 
-    resource_amount is an abstract model capacity requirement supplied by the caller;
-    it is not a physical SMS hardware measurement. Reservation remains pending here;
+    Supplying neither resource argument declares that this batch has no additional
+    resource reservation requirement; supplying exactly one is invalid. resource_amount
+    is an abstract model capacity requirement, not a physical SMS hardware measurement.
+    Reservation remains pending here;
     irreversible effect commit is a separate operation.
     """
     if (resource_ledger is None) != (resource_amount is None):
@@ -459,7 +465,7 @@ def accept_batch(
         ),
     )) if len(events) > 1 else events
     batch_ids = tuple(event.identity for event in ordered)
-    reservation_id = _batch_reservation_identity(batch_ids)
+    reservation_id = _batch_reservation_identity(state.profile, ordered)
     already_accepted = batch_ids in state.accepted_batches
     prior_reservation = _resource_reservation_present(resource_ledger, reservation_id)
     if prior_reservation is None:
@@ -471,7 +477,7 @@ def accept_batch(
             ReplayCode.INVARIANT_VIOLATION, state,
             "accepted batch and resource reservation ledger disagree", resource_ledger,
         )
-    effects = tuple(f"replay-input:{identity}" for identity in batch_ids)
+    effects = tuple(f"replay-input:{state.profile}:{identity}" for identity in batch_ids)
     reservation = reserve(resource_ledger, reservation_id, resource_amount, effects)
     if reservation.code is not ResourceCode.OK:
         code = {
