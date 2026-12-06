@@ -587,7 +587,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=first_finish.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
-        self.assertEqual(restored.cycle.next_token_id, 2)
+        self.assertEqual(restored.cycle.next_token_id, 2, "R2B-MUTATION: B_restore_resets_sequential_token_allocator")
 
         second_claim = claim_dispatch_event(
             restored.cycle, state, identity="root-b", generation=1
@@ -1387,13 +1387,13 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             DispatchSnapshot(forged_cycle), active_cycle=claimed.cycle,
         )
         self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_restore_returns_forged_snapshot_cycle_on_validation_error")
-        self.assertEqual(result.cycle, claimed.cycle)
+        self.assertEqual(result.cycle, claimed.cycle, "R2B-MUTATION: B_restore_returns_forged_snapshot_cycle_on_validation_error")
 
     def test_restore_wrong_snapshot_type_preserves_active_cycle(self):
         cycle, _state = published_roots()
         result = restore_dispatch_cycle(object(), active_cycle=cycle)
         self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_restore_discards_active_cycle_for_wrong_snapshot_type")
-        self.assertEqual(result.cycle, cycle)
+        self.assertEqual(result.cycle, cycle, "R2B-MUTATION: B_restore_discards_active_cycle_for_wrong_snapshot_type")
 
     def test_forged_completed_lifecycle_without_transition_receipts_is_rejected(self):
         cycle, state = published_roots()
