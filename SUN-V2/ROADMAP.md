@@ -1,5 +1,8 @@
 # SUN V2 — roadmap de execução
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 > **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.21 **APROVADO** (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2 permanece **BLOCKED / NÃO APROVADO**. Último predecessor validado `464450ea9aa285503b2431db9f036775ce2d46ac` (CI #47590977317 SUCCESS); candidata atual após AUD-005/AUD-003 `edc734fb3527908191499ce57947ad5d3ca326c1`, CI NOT RUN. R3–R5 **NÃO APROVADOS**. Nenhum código de produção CHRONOS/V2 antes da aprovação atual de R5. Código existente permanece preservado; não há rollback automático.
 
 **Sistema inicial:** Sega Master System (SMS)
