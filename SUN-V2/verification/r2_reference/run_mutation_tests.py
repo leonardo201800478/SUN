@@ -65,7 +65,9 @@ def _classify_mutation_output(
         for identity in target_ids
     )
 
-    if expected_failure_fragment is not None:
+    if type(expected_failure_fragment) is not str or not expected_failure_fragment.strip():
+        target_assertion = False
+    else:
         target_assertion = target_assertion and all(
             expected_failure_fragment in record[2] for record in target_failures
         )
@@ -103,6 +105,14 @@ def run_mutant(
     expected_failure_fragment: str | None = None,
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated, deliberately mutated oracle module."""
+    if type(expected_failure_fragment) is not str or not expected_failure_fragment.strip():
+        return {
+            "name": name,
+            "status": "INVALID",
+            "reason": "every mutant requires an assertion-specific failure fragment",
+            "target_test": target_test,
+            "source_relative": source_relative,
+        }
     source_path = HERE / source_relative
     original = source_path.read_text(encoding="utf-8")
     occurrences = original.count(old)
