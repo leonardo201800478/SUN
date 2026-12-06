@@ -53,16 +53,19 @@ def _valid_expected_failure_fragment(value: object) -> bool:
 
 
 def _classify_mutation_output(
-    output: str, returncode: int, target_id: str,
+    output: str, returncode: int, target_ids: set[str] | str,
     expected_failure_fragment: str,
 ) -> dict[str, object]:
-    """Require the exact target test and its expected assertion discriminator."""
+    """Require every exact target test to fail on its expected assertion."""
+    if isinstance(target_ids, str):
+        target_ids = {target_ids}
     records = _failure_blocks(output)
     failures = [record for record in records if record[0].startswith("FAIL: ")]
     errors = [record for record in records if record[0].startswith("ERROR: ")]
-    target_failures = [record for record in failures if record[1] == target_id]
-    unrelated_failures = [record for record in failures if record[1] != target_id]
-    target_assertion = bool(target_failures) and all(
+    target_failures = [record for record in failures if record[1] in target_ids]
+    unrelated_failures = [record for record in failures if record[1] not in target_ids]
+    failed_target_ids = {record[1] for record in target_failures}
+    target_assertion = bool(target_ids) and target_ids.issubset(failed_target_ids) and all(
         "AssertionError" in record[2]
         and expected_failure_fragment in record[2]
         for record in target_failures
@@ -80,7 +83,7 @@ def _classify_mutation_output(
     return {
         "status": status,
         "target_test_failed_by_assertion": target_assertion,
-        "target_failure_test_ids": sorted({record[1] for record in target_failures}),
+        "target_failure_test_ids": sorted(failed_target_ids),
         "target_assertion_failures": len(target_failures),
         "error_tests": [record[0] for record in errors[:10]],
         "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
@@ -95,7 +98,7 @@ def run_mutant(
     source_relative: str,
     old: str,
     new: str,
-    target_test: str,
+    target_test: str | tuple[str, ...],
     expected_failure_fragment: str | None = None,
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated mutated reference module."""
@@ -107,15 +110,19 @@ def run_mutant(
             "source": source_relative,
             "target_test": target_test,
         }
-    parts = target_test.rsplit(".", 2)
-    if len(parts) != 3 or any(not part.strip() for part in parts):
-        return {
-            "name": name,
-            "status": "INVALID",
-            "reason": "target_test must be a fully qualified module.Class.test_method ID",
-            "source": source_relative,
-            "target_test": target_test,
-        }
+    target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
+    target_ids = []
+    for item in target_tests:
+        parts = item.rsplit(".", 2)
+        if len(parts) != 3 or any(not part.strip() for part in parts):
+            return {
+                "name": name,
+                "status": "INVALID",
+                "reason": "target_test must contain fully qualified module.Class.test_method IDs",
+                "source": source_relative,
+                "target_test": target_test,
+            }
+        target_ids.append(item)
     source = HERE / source_relative
     original = source.read_text(encoding="utf-8")
     occurrences = original.count(old)
@@ -148,7 +155,7 @@ def run_mutant(
         )
     output = completed.stdout + completed.stderr
     classified = _classify_mutation_output(
-        output, completed.returncode, target_test, expected_failure_fragment
+        output, completed.returncode, set(target_ids), expected_failure_fragment
     )
     failure_lines = [
         line.strip() for line in output.splitlines()
@@ -170,7 +177,7 @@ def run_mutant(
         "first_divergence": classified["target_failure_excerpt"].splitlines()[:3],
         "minimal_state": {
             "kind": "hand-authored deterministic contract fixture",
-            "test_id": target_test,
+            "test_id": list(target_tests),
             "reduction": "the named test is the minimal fixture for this mutation",
         },
         **classified,
@@ -444,8 +451,16 @@ def main() -> int:
             "old": "generation = snapshot.cycle.cycle_generation + 1",
             "new": "generation = snapshot.cycle.cycle_generation",
             "target_test": (
-                "test_dispatch_cycle.R2T14DispatchProvenanceTests."
-                "test_snapshot_restore_preserves_dispatch_and_invalidates_old_token"
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_snapshot_restore_preserves_dispatch_and_invalidates_old_token",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_active_dispatch_token_rejects_boolean_cycle_generation",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_multiple_snapshot_restores_renew_active_token_generations",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_advances_cycle_generation_without_active_tokens",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_does_not_reset_sequential_token_allocator",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_of_older_snapshot_cannot_reuse_prior_restore_generation",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_preserves_cancelled_terminal_deadline",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_renewal_batch_cannot_be_interleaved_with_dispatch",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_restore_renews_all_active_tokens_in_one_generation",
+                "test_dispatch_cycle.R2T14DispatchProvenanceTests.test_snapshot_restore_emission_finish_child_and_replay_as_one_history",
             ),
             "expected_failure_fragment": "R2B-MUTATION: B_restore_does_not_advance_token_generation"
         },

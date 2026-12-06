@@ -25,7 +25,7 @@ class MutationRunnerClassificationTests(unittest.TestCase):
             "AssertionError: R2B-MUTATION: expected invariant\n"
         )
         result = _classify_mutation_output(
-            output, 1, identity, "R2B-MUTATION: expected invariant"
+            output, 1, {identity}, "R2B-MUTATION: expected invariant"
         )
         self.assertEqual(result["status"], "KILLED")
 
@@ -78,7 +78,7 @@ class MutationRunnerClassificationTests(unittest.TestCase):
     def test_zero_exit_means_survived(self):
         identity = "test_sample.SampleTests.test_case"
         result = _classify_mutation_output(
-            "OK\n", 0, identity, "R2B-MUTATION: expected invariant"
+            "OK\n", 0, {identity}, "R2B-MUTATION: expected invariant"
         )
         self.assertEqual(result["status"], "SURVIVED")
 
