@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 **Data:** 2026-12-05
-**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. Último SHA validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI integral #47590977317 SUCCESS. A candidata de continuidade após revisão adversarial de AUD-005 está no HEAD `6903195b51148b3f037f44f819f15db1a875f10d`; a nova validação CI ainda não foi localizada. AUD-003 permanece aberto: 47/55 mutantes da validação anterior não exigiam fragmento de asserção específico. Nenhum gate foi promovido.
+**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. Último SHA validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI integral #47590977317 SUCCESS. A candidata de continuidade após as correções de AUD-005 e AUD-003 está no HEAD `edc734fb3527908191499ce57947ad5d3ca326c1`; a nova validação CI ainda não foi localizada. AUD-003 foi corrigido na candidata: 56/56 mutantes agora exigem fragmento de asserção discriminante. Nenhum gate foi promovido.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
@@ -367,7 +367,7 @@ R0 permanece aprovado; R1 v0.3.21 permanece aprovado. R2 permanece em auditoria 
 - c65fb1a228537a491268bec13fb33c3e5edd5edb — teste de integração com accept_batch().
 - f3b2cc0bbe441fe19901314d6f897c050eec6f4a — extração do predicado de integridade.
 - 86ea0ec81f7b0095445ad5c78aa6b9d5491729ba — mutation test.
-- HEAD candidato após ajuste do mutante: 6903195b51148b3f037f44f819f15db1a875f10d.
+- HEAD candidato após correções de AUD-005/AUD-003: edc734fb3527908191499ce57947ad5d3ca326c1.
 
 **Validação:** NOT RUN neste novo HEAD. A CI #47590977317 valida somente o SHA anterior 464450ea; não transferir seus resultados para 6903195b. AUD-005 permanece FIXED IN CANDIDATE — VALIDATION PENDING.
 
@@ -375,6 +375,34 @@ R0 permanece aprovado; R1 v0.3.21 permanece aprovado. R2 permanece em auditoria 
 
 - AUD-002: revisão estática adicional sem novo defeito identificado nesta passagem; a evidência automatizada anterior permanece vinculada a 464450ea.
 - AUD-005: correção candidata acima; aguarda execução no SHA atual.
-- AUD-003: permanece aberto. A obrigatoriedade de fragmento de asserção discriminante ainda precisa ser estendida aos mutantes sem fragmento específico; não declarar a mitigação parcial como encerrada.
+- AUD-003: correção candidata implementada; todos os 56 mutantes declaram fragmento específico, o runner rejeita configuração sem fragmento como INVALID e o classificador não permite KILLED por AssertionError genérico. CI ainda pendente; não declarar o finding encerrado antes da execução.
 - R2: BLOCKED / NÃO APROVADO. Não criar closeout nem promover R3/R4/R5.
 - Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
+
+
+---
+
+## 12. AUD-003 — fragmento discriminante obrigatório em todos os mutantes (2026-12-05)
+
+**Classificação:** FIXED IN CANDIDATE — VALIDATION PENDING.
+
+A revisão do runner confirmou que o classificador anterior aceitava um AssertionError genérico no método-alvo quando o mutante não declarava expected_failure_fragment. Isso deixava espaço para falso positivo por falha incidental dentro do mesmo método.
+
+**Correção candidata:**
+- Os 56 mutantes atuais declaram expected_failure_fragment; nenhum permanece sem fragmento.
+- Os fragmentos foram cruzados com os métodos-alvo. Para cada mutante, o marcador está presente na asserção discriminante do teste correspondente; em testes compartilhados, o marcador identifica o subcaso correto.
+- run_mutant() retorna INVALID quando o fragmento está ausente ou vazio.
+- _classify_mutation_output() não classifica AssertionError como KILLED sem fragmento configurado e presente em cada bloco de falha-alvo.
+- test_mutation_runner.py adiciona regressão provando que uma falha-alvo genérica sem fragmento resulta em BLOCKED; o teste positivo de KILLED agora fornece marcador explícito.
+
+**Inventário candidato:** 56 mutantes / 56 expected_failure_fragment configurados. Isso é inspeção estática da configuração, não resultado de execução.
+
+**Commits relevantes:**
+- b1431d01b7f0151533bc8947f3fa50333955d2a3 — fragmentos discriminantes nos 56 mutantes.
+- ed82f65d799412060cd6404e18c612601911d315 — fragmento obrigatório no runner/classificador.
+- 9bb633d38de8ec63db72b094980441731a328188 — teste negativo para fragmento ausente.
+- edc734fb3527908191499ce57947ad5d3ca326c1 — teste positivo de KILLED com fragmento explícito.
+
+**Validação:** NOT RUN no HEAD edc734fb3527908191499ce57947ad5d3ca326c1. A evidência 55/55 KILLED da CI #47590977317 pertence ao SHA anterior e não valida o novo classificador nem o 56º mutante de ResourceLedger.
+
+**Disposição:** AUD-003 permanece aberto até executar a suíte de classificação, os 56 mutantes e o runner determinístico no SHA atual. R2 continua BLOCKED / NÃO APROVADO; nenhum closeout ou promoção de gate é permitido.
