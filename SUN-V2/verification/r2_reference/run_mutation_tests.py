@@ -926,18 +926,9 @@ def main() -> int:
         {
             "name": "B_replay_accept_batch_accepts_malformed_resource_effect_ledger",
             "source_relative": "resource_reference.py",
-            "old": (
-                "    if (\\n"
-                "        len(set(reserved_effects)) != len(reserved_effects)\\n"
-                "        or set(reserved_effects) != set(represented_effects)\\n"
-                "    ):"
-            ),
-            "new": (
-                "    if False and (\\n"
-                "        len(set(reserved_effects)) != len(reserved_effects)\\n"
-                "        or set(reserved_effects) != set(represented_effects)\\n"
-                "    ):"
-            ),
+            "old": "    if not _reservation_effects_consistent(ledger):",
+            "new": "    if True:",
+
             "target_test": (
                 "test_resource.R2T15ResourceTests."
                 "test_reserved_effects_must_match_pending_and_committed_ledger",
