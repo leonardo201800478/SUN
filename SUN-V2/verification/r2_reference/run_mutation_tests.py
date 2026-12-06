@@ -923,6 +923,29 @@ def main() -> int:
 
             "expected_failure_fragment": "R2-MUTATION: restore must match active profile input contracts"
         },
+        {
+            "name": "B_replay_accept_batch_accepts_malformed_resource_effect_ledger",
+            "source_relative": "resource_reference.py",
+            "old": (
+                "    if (\\n"
+                "        len(set(reserved_effects)) != len(reserved_effects)\\n"
+                "        or set(reserved_effects) != set(represented_effects)\\n"
+                "    ):"
+            ),
+            "new": (
+                "    if False and (\\n"
+                "        len(set(reserved_effects)) != len(reserved_effects)\\n"
+                "        or set(reserved_effects) != set(represented_effects)\\n"
+                "    ):"
+            ),
+            "target_test": (
+                "test_resource.R2T15ResourceTests."
+                "test_reserved_effects_must_match_pending_and_committed_ledger",
+                "test_replay.R2T12ReplayTests."
+                "test_batch_rejects_malformed_resource_effect_ledger_atomically",
+            ),
+            "expected_failure_fragment": "R2-MUTATION: reservation effects must be represented exactly once",
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
