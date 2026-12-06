@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 **Data:** 2026-12-05
-**Estado:** R2 **BLOCKED — NÃO APROVADO**. Auditoria estática direcionada concluída; T06, atomicidade de `accept_batch()` e a composição replay-log/cursor foram implementados na branch candidata. A CI do SHA anterior confirmou a suíte R2 e os checks aplicáveis como PASS; o SHA que contém a composição snapshot/log está aguardando nova CI.
+**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. A candidata de código `464450ea9aa285503b2431db9f036775ce2d46ac` passou na CI integral #47590977317; os findings AUD-001, AUD-002, AUD-004, AUD-005, AUD-006 e AUD-007 têm evidência executável. AUD-003 permanece risco residual de falso positivo porque 47/55 mutantes ainda não exigem fragmento de asserção específico. Nenhum gate foi promovido.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
@@ -217,3 +217,119 @@ O ReplayLog continha rom_sha256, initial_state_sha256 e contract_version, mas Ma
 A revisão dirigida dos caminhos de alteração em T06/T11/T12/T15 e sua correspondência com R1 v0.3.21 não confirmou finding adicional nesta passagem. Isso não substitui uma revisão adversarial independente do diff integral. R2-S1-001..011 permanecem classificados como **FIXED IN CANDIDATE**, agora com validação automatizada no SHA acima.
 
 **Disposição:** R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout formal e aprovação explícita. R3–R5 não são promovidos. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado; a restrição de não implementar produção antes de R5 permanece integral.
+
+## 10. Auditoria adversarial complementar AUD-001–AUD-007 — PR #1575 (05/12/2026)
+
+### Estado remoto e evidência vinculada
+
+- Repositório: `leonardo201800478/SUN`.
+- PR #1575: OPEN, branch `audit/r2-r1-v0-3-21-revalidation`, não merged, mergeable no último estado consultado. Nenhuma aprovação formal ou comentário inline de review foi registrado; o comentário automatizado de review disponível informou limite de uso.
+- Código HEAD validado: `464450ea9aa285503b2431db9f036775ce2d46ac`.
+- CI integral: [#47590977317](https://github.com/leonardo201800478/SUN/actions/runs/47590977317), conclusão SUCCESS no SHA exato.
+- Nenhum arquivo de produção CHRONOS/V2 ou runtime Rust foi alterado. O escopo permaneceu no modelo de referência Python, testes e documentação de verificação.
+
+### AUD-001 — ReplayLog owner ausente dos participantes
+
+- **Classificação:** `CONFIRMED_DEFECT`.
+- **Arquivo/função:** `snapshot_reference.py`, validação estrutural de `ReplayLogEntry` durante captura/restore.
+- **Reprodução:** entrada cujo `owner` não pertence ao conjunto declarado em `participants`.
+- **Impacto:** snapshot poderia aceitar log com proprietário sem participação declarada.
+- **Correção:** manter a validação estrutural `owner ∈ participants`. A igualdade exata da matriz de contrato é verificada separadamente; a checagem redundante de owner no contrato foi removida para preservar a discriminação independente do mutante.
+- **Teste:** `test_replay_log_owner_must_be_a_declared_participant`.
+- **Mutante:** `B_snapshot_accepts_replay_owner_outside_participants` — KILLED com fragmento `R2-MUTATION` específico.
+- **Status:** IMPLEMENTADO e VALIDADO na CI #47590977317.
+
+### AUD-002 — Snapshot sem validação da matriz de contratos de input
+
+- **Classificação:** `CONTRACT_GAP`.
+- **Arquivo/funções:** `snapshot_reference.py`, validação de `MachineState.input_contracts`, validação do replay log e `restore()`.
+- **Reprodução:** classe de input desconhecida, conjunto de participantes subconjunto/superconjunto do contrato, ou restore com matriz de contratos diferente da máquina ativa.
+- **Impacto:** snapshot poderia restaurar um log sob contrato de input incompatível com o perfil/máquina ativa.
+- **Correção:** `MachineState` carrega `input_contracts`; a captura valida classe conhecida e igualdade exata do conjunto de participantes; o restore exige compatibilidade da matriz de contratos. O campo tem default compatível com construtores existentes, mas log não vazio sem contrato correspondente é rejeitado.
+- **Testes:** `test_replay_log_entries_must_match_profile_input_contract_exactly`; `test_restore_rejects_profile_input_contract_drift_atomically`.
+- **Mutantes:** `B_snapshot_accepts_replay_participant_set_mismatch` e `B_snapshot_restore_ignores_profile_input_contract_drift` — ambos KILLED com fragmentos específicos.
+- **Status:** IMPLEMENTADO e VALIDADO na CI #47590977317. A matriz `cpu`/`vdp` dos fixtures é dado abstrato do modelo, não declaração de participantes físicos universais.
+
+### AUD-003 — Mutation runner aceita `AssertionError` genérico
+
+- **Classificação:** `FALSE_POSITIVE_RISK`.
+- **Arquivo/funções:** `run_mutation_tests.py`, resolução do ID integral do teste, extração de blocos de falha e `_classify_mutation_output()`; `test_mutation_runner.py`.
+- **Reprodução de falso positivo:** uma falha incidental dentro do método-alvo pode ser confundida com a propriedade que o mutante deveria violar.
+- **Impacto:** contagem KILLED pode superestimar discriminação se a asserção errada do método falhar.
+- **Mitigações implementadas:** identificação integral `module.Class.test_method`; normalização de sufixo de subTest; separação entre falha-alvo, falha não relacionada, ERROR e INVALID; `target_failure_excerpt`; suporte a `expected_failure_fragment`; fragmento esperado obrigatório para oito mutantes críticos; anchor de mutação inválido passa a `INVALID`.
+- **Testes:** `test_failure_id_is_fully_qualified`; `test_subtest_suffix_does_not_change_failure_id`; `test_target_assertion_is_killed`; `test_assertion_from_another_test_is_blocked`; `test_target_error_is_error_not_killed`; `test_unexpected_failure_outside_target_blocks_kill`; `test_zero_exit_means_survived`; `test_expected_failure_fragment_must_match_when_configured`.
+- **Evidência:** 55/55 mutantes KILLED na CI #47590977317; oito mutantes exigem fragmento de asserção específico.
+- **Risco residual:** 47/55 ainda não declaram fragmento específico. Para eles, a combinação de teste-alvo integral e `AssertionError` reduz, mas não elimina, o risco de falha incidental.
+- **Status:** MITIGAÇÃO PARCIAL IMPLEMENTADA e VALIDADA; finding permanece ABERTO.
+
+### AUD-004 — `phase_order` com `phase_evidence` distintas
+
+- **Classificação:** `CONFIRMED_DEFECT`.
+- **Arquivo/função:** `deadline_reference.py`, `_causal_order_is_known()`.
+- **Reprodução:** eventos no mesmo nível possuem evidências de fase diferentes, mas valores de `phase_order` comparáveis.
+- **Impacto:** a referência poderia inferir precedência causal sem uma base de evidência comum.
+- **Correção:** ordenação por `phase_order` só é considerada quando todos os eventos do mesmo nível compartilham exatamente uma `phase_evidence`.
+- **Teste:** `test_phase_order_with_distinct_evidence_does_not_close_watermark`.
+- **Mutante:** `B_deadline_orders_distinct_phase_evidence` — KILLED com fragmento específico.
+- **Status:** IMPLEMENTADO e VALIDADO. A evidência sintética não é evidência de fase física do SMS.
+
+### AUD-005 — `ResourceLedger` não integrado a `accept_batch()`
+
+- **Classificação:** `TEST_GAP`.
+- **Arquivo/funções:** `replay_reference.py`, `accept_batch()`, `_batch_reservation_identity()` e `_resource_reservation_present()`; integração com `resource_reference.reserve()`.
+- **Reprodução:** lote válido excede capacidade abstrata, lote contém input posterior inválido, reserva divergente em retry ou lote aceito sem reserva tenta ser associado retroativamente.
+- **Impacto:** sem composição explícita, a referência não demonstrava que falha de recurso/pré-commit rejeitava o lote inteiro sem estado ou reserva parcial.
+- **Correção:** validação do lote antes da reserva; identidade determinística vinculada ao perfil e descritor completo; reserva em uma única operação; retorno conjunto de estado e ledger; falha preserva ambos; retry exige reserva correspondente; commit permanece separado.
+- **Testes:** `test_batch_resource_exhaustion_rejects_whole_batch_atomically`; `test_batch_resource_precommit_failure_preserves_state_and_ledger`; `test_batch_resource_invalid_reservation_is_precommit_atomic`; `test_batch_resource_reservation_is_atomic_and_retry_is_idempotent`; `test_batch_resource_retry_rejects_divergent_reservation_without_mutation`; `test_batch_accepted_without_reservation_cannot_be_bound_retroactively`; `test_batch_resource_reservation_is_bound_to_profile_and_descriptor`.
+- **Mutantes:** `B_replay_batch_ignores_resource_exhaustion` e `B_replay_publishes_prefix_after_later_batch_failure` — KILLED com fragmentos específicos.
+- **Limite:** `resource_amount` é parâmetro abstrato do modelo. Nenhuma capacidade física foi inferida. A admissão reserva efeitos pendentes, mas não executa commit irreversível.
+- **Status:** IMPLEMENTADO e VALIDADO na CI #47590977317.
+
+### AUD-006 — deadlines CANCELLED/SUPERSEDED com efeitos comprometidos
+
+- **Classificação:** `CONFIRMED_DEFECT`.
+- **Arquivo/função:** `snapshot_reference.py`, validação de deadlines.
+- **Reprodução:** deadline `CANCELLED` ou `SUPERSEDED` contém `committed_effects`.
+- **Impacto:** estado terminal poderia declarar efeitos já comprometidos, contradizendo cancelamento/supersessão.
+- **Correção:** rejeitar atomicamente `committed_effects` nesses estados; preservar `pending_effects` como ledger suprimido não executável.
+- **Teste:** `test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically`.
+- **Mutante:** `B_snapshot_allows_committed_effects_in_cancelled_deadline` — KILLED com fragmento específico.
+- **Status:** IMPLEMENTADO e VALIDADO.
+
+### AUD-007 — transações CANCELLED com efeitos comprometidos
+
+- **Classificação:** `CONFIRMED_DEFECT`.
+- **Arquivo/função:** `snapshot_reference.py`, validação de transações.
+- **Reprodução:** transação `CANCELLED` contém `committed_effects`.
+- **Impacto:** snapshot poderia aceitar efeitos comprometidos em transação cancelada.
+- **Correção:** rejeitar `committed_effects` atomicamente; preservar `pending_effects` como ledger suprimido e não executável.
+- **Testes:** `test_cancelled_transaction_rejects_committed_effects_atomically`; `test_cancelled_transaction_preserves_suppressed_pending_effect_ledger`.
+- **Mutante:** `B_snapshot_allows_committed_effects_in_cancelled_transaction` — KILLED com fragmento específico.
+- **Status:** IMPLEMENTADO e VALIDADO.
+
+### Resultado de validação vinculado ao SHA
+
+| Verificação | Resultado em `464450ea` |
+|---|---:|
+| R2 reference | 367/367 PASS |
+| Mutation checks R2 | 55/55 KILLED |
+| Mutantes com fragmento de asserção específico | 8/55 |
+| P_d/H_d | PASS |
+| R2-B dispatch/restore | 384/384 PASS |
+| Mutation checks R2-B | 23/23 KILLED |
+| Change impact classification | PASS |
+| Windows Rust workspace regression | PASS |
+| V1 legacy isolation guard | PASS |
+| Windows PowerShell tooling | PASS |
+| Documentation patch hygiene | PASS |
+| GitHub Actions workflow validation | SKIPPED |
+| CHRONOS R3 disposable prototype tests | SKIPPED |
+| SMS1 PSG diagnostic ROM generator tests | SKIPPED |
+
+`cargo fmt --check`, `cargo clippy` e testes Rust do workspace: PASS. Nenhum teste SKIPPED foi contado como PASS.
+
+### Decisão arquitetural
+
+**R2 NÃO deve ser submetido à aprovação formal nesta rodada.** A execução técnica do modelo de referência e R2-B está PASS, mas AUD-003 mantém risco residual mensurável: 47 dos 55 mutantes não exigem ainda uma asserção discriminante específica. A aprovação formal exige tratar esse risco ou obter disposição explícita e documentada do reviewer autorizado.
+
+R0 permanece aprovado; R1 v0.3.21 permanece aprovado. R2 permanece em auditoria e NÃO APROVADO. R3, R4 e R5 permanecem NÃO APROVADOS. Não houve merge nem alteração de código de produção CHRONOS/V2. Não criar `R2_CLOSEOUT.md` enquanto AUD-003 permanecer aberto.

@@ -1,6 +1,6 @@
 # R2 — matriz de rastreabilidade T01–T15
 
-> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; a candidata da PR #1575 passou na CI integral #47527021757 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`. R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação formal. O status de cobertura executável não promove gate.
+> **Estado vigente em 05/12/2026 — PR #1575:** código validado no HEAD `464450ea9aa285503b2431db9f036775ce2d46ac`; CI integral [#47590977317](https://github.com/leonardo201800478/SUN/actions/runs/47590977317) **SUCCESS**. R2 reference 367/367; mutation checks 55/55 KILLED; P_d/H_d PASS; R2-B 384/384 e 23/23 mutantes KILLED. **R2 permanece BLOCKED / NÃO APROVADO** pelo risco residual de falso positivo em AUD-003. Esta evidência não aprova R2 nem autoriza R3/R4/R5. Registros anteriores abaixo são históricos e não substituem este estado.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
 **Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Base vigente para o overlay:** R1 v0.3.21 aprovada, blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
@@ -82,3 +82,42 @@ Este overlay prevalece sobre descrições históricas quando houver diferença. 
 ### 4.2. Evidência de execução final — CI #47527021757
 
 No SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, o runner R2 passou duas vezes com 345/345 testes em cada execução; `python -m unittest -v` passou 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e R2-B 384/384, com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Windows Rust, PowerShell, V1 isolation e docs hygiene passaram. R3/PSG/workflow validation ficaram SKIPPED e Linux executable suites NOT RUN. A evidência automatizada não substitui revisão adversarial independente, closeout e aprovação explícita do gate R2.
+
+## 5. Revalidação adversarial AUD-001–AUD-007 — PR #1575 (05/12/2026)
+
+Esta seção atualiza a disposição dos findings da auditoria independente. As classificações descrevem a natureza original do finding; o status abaixo descreve a candidata validada. Não é closeout nem aprovação do gate.
+
+| ID | Classificação | Superfície | Evidência discriminante | Disposição no HEAD `464450ea` |
+|---|---|---|---|---|
+| AUD-001 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação do owner em ReplayLog | `test_replay_log_owner_must_be_a_declared_participant`; mutante `B_snapshot_accepts_replay_owner_outside_participants` KILLED com fragmento esperado | Implementado e validado |
+| AUD-002 | `CONTRACT_GAP` | `snapshot_reference.py` — `MachineState.input_contracts`, captura e restore | `test_replay_log_entries_must_match_profile_input_contract_exactly`; `test_restore_rejects_profile_input_contract_drift_atomically`; dois mutantes de participante/restore KILLED | Implementado e validado |
+| AUD-003 | `FALSE_POSITIVE_RISK` | `run_mutation_tests.py` — resolução de alvo e classificação | 55/55 KILLED; 8 mutantes exigem `expected_failure_fragment`; testes do classificador cobrem alvo FQ, falha não relacionada e fragmento incorreto | Mitigação parcial; risco residual aberto |
+| AUD-004 | `CONFIRMED_DEFECT` | `deadline_reference.py` — `_causal_order_is_known()` | `test_phase_order_with_distinct_evidence_does_not_close_watermark`; `B_deadline_orders_distinct_phase_evidence` KILLED com fragmento esperado | Implementado e validado |
+| AUD-005 | `TEST_GAP` | `replay_reference.py` — `accept_batch()` + `ResourceLedger` | 7 testes de reserva/atomicidade/retry; `B_replay_batch_ignores_resource_exhaustion` e `B_replay_publishes_prefix_after_later_batch_failure` KILLED com fragmentos esperados | Implementado e validado no modelo de referência |
+| AUD-006 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação de deadlines | `test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically`; mutante correspondente KILLED com fragmento esperado | Implementado e validado |
+| AUD-007 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação de transações | `test_cancelled_transaction_rejects_committed_effects_atomically`; `test_cancelled_transaction_preserves_suppressed_pending_effect_ledger`; mutante correspondente KILLED com fragmento esperado | Implementado e validado |
+
+### 5.1. Semântica dos efeitos terminais
+
+- `pending_effects` podem permanecer em deadlines `CANCELLED`/`SUPERSEDED` e transações `CANCELLED` como registros de ledger suprimidos e não executáveis.
+- `committed_effects` são inválidos nesses estados terminais. A validação rejeita o snapshot sem mutação parcial.
+- A correção não exige apagar o histórico pendente e não reclassifica registros pendentes como efeitos comprometidos.
+
+### 5.2. Reserva de recursos em `accept_batch()`
+
+- A admissão valida o lote inteiro antes da reserva; falha de validação ou `ResourceExhausted` preserva `ReplayState` e `ResourceLedger` originais.
+- A identidade da reserva é determinística e vinculada ao perfil e ao descritor completo do lote. Retry idempotente exige o mesmo lote e a reserva correspondente.
+- `resource_ledger` e `resource_amount` são fornecidos juntos; omitir ambos declara que o lote não requer reserva adicional no modelo.
+- A reserva permanece pendente. Commit irreversível é operação separada; nenhum efeito é comprometido durante a admissão.
+- Capacidades usadas nos testes são fixtures abstratas, não limites físicos do SMS.
+
+### 5.3. Resultado de execução e limites
+
+- CI #47590977317, HEAD `464450ea9aa285503b2431db9f036775ce2d46ac`: R2 367/367 PASS; 55/55 mutantes KILLED; P_d/H_d PASS; R2-B 384/384 PASS e 23/23 mutantes KILLED.
+- Checks gerais: change impact classification, Windows Rust workspace regression, V1 legacy isolation, Windows PowerShell tooling e documentation patch hygiene PASS.
+- `cargo fmt --check`, `cargo clippy` e regressão Rust do workspace PASS no mesmo SHA.
+- `GitHub Actions workflow validation`, R3 disposable prototype tests e SMS1 PSG diagnostic ROM generator tests: SKIPPED; não são PASS.
+- O runner possui 55 mutantes, mas somente 8 exigem atualmente um fragmento de falha específico. Os outros 47 ainda dependem da combinação de ID integral do teste-alvo e `AssertionError`. Uma asserção incidental dentro do método-alvo ainda pode gerar falso positivo; AUD-003 permanece aberto.
+- PR #1575 permanece OPEN, não merged e sem aprovação formal de review. R2 não foi aprovado. R3, R4 e R5 permanecem não aprovados.
+
+**Conclusão de rastreabilidade:** AUD-001, AUD-002, AUD-004, AUD-005, AUD-006 e AUD-007 têm implementação e evidência de teste no SHA indicado. AUD-003 continua sendo blocker residual para aprovação formal de R2. Nenhum código de produção CHRONOS/V2 foi criado ou alterado.
