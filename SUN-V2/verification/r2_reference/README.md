@@ -1,5 +1,8 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 This directory contains an independent, test-only reference model for R2.
 
 ## Current gate status (2026-12-05)
