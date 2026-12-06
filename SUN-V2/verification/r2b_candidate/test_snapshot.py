@@ -316,7 +316,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             sampled=(("read", "0x44"),), committed_effects=("w1",),
         ),))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2B-MUTATION: B_snapshot_allows_created_transaction_with_applied_markers")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -409,7 +409,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         deadline = DeadlineRecord("d", 3, Fraction(9), DeadlineState.FAILED, ("effect-1",), ("effect-2",), "bus fault")
         state = machine(deadlines=(deadline,))
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
-        self.assertEqual(restored.restored_state.deadlines[0], deadline)
+        self.assertEqual(restored.restored_state.deadlines[0], deadline, "R2B-MUTATION: B_snapshot_restore_discards_failed_deadline_state")
 
     def test_cancelled_old_generation_and_new_generation_are_both_preserved(self):
         records = (
@@ -444,7 +444,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         for state in (bad_deadline, bad_transaction):
             with self.subTest(state=state):
                 result = capture(state)
-                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2B-MUTATION: B_snapshot_accepts_malformed_optional_error_metadata")
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
 
@@ -475,7 +475,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         state = machine(transactions=(tx,))
         result = capture(state)
-        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2B-MUTATION: B_snapshot_accepts_invalid_transaction_next_marker")
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 

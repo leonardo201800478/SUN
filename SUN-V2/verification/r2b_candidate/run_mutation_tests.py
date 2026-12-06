@@ -19,6 +19,76 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _failure_test_id(line: str) -> str | None:
+    """Extract unittest's fully qualified test ID, ignoring subTest suffixes."""
+    if not line.startswith(("FAIL: ", "ERROR: ")):
+        return None
+    opening = line.find("(")
+    closing = line.find(")", opening + 1)
+    if opening < 0 or closing < 0:
+        return None
+    identity = line[opening + 1:closing].strip()
+    return identity or None
+
+
+def _failure_blocks(output: str) -> list[tuple[str, str | None, str]]:
+    """Return unittest failure blocks with their exact test IDs."""
+    lines = output.splitlines()
+    records = []
+    for index, line in enumerate(lines):
+        if not line.startswith(("FAIL: ", "ERROR: ")):
+            continue
+        end = next(
+            (position for position in range(index + 1, len(lines))
+             if lines[position].startswith(("FAIL: ", "ERROR: "))),
+            len(lines),
+        )
+        records.append((line, _failure_test_id(line), "\\n".join(lines[index:end])))
+    return records
+
+
+def _valid_expected_failure_fragment(value: object) -> bool:
+    """Return whether a mutation has a non-empty assertion discriminator."""
+    return type(value) is str and bool(value.strip())
+
+
+def _classify_mutation_output(
+    output: str, returncode: int, target_id: str,
+    expected_failure_fragment: str,
+) -> dict[str, object]:
+    """Require the exact target test and its expected assertion discriminator."""
+    records = _failure_blocks(output)
+    failures = [record for record in records if record[0].startswith("FAIL: ")]
+    errors = [record for record in records if record[0].startswith("ERROR: ")]
+    target_failures = [record for record in failures if record[1] == target_id]
+    unrelated_failures = [record for record in failures if record[1] != target_id]
+    target_assertion = bool(target_failures) and all(
+        "AssertionError" in record[2]
+        and expected_failure_fragment in record[2]
+        for record in target_failures
+    )
+    if returncode == 0:
+        status = "SURVIVED"
+    elif errors or any("AssertionError" not in record[2] for record in target_failures):
+        status = "ERROR"
+    elif unrelated_failures:
+        status = "BLOCKED"
+    elif target_assertion:
+        status = "KILLED"
+    else:
+        status = "BLOCKED"
+    return {
+        "status": status,
+        "target_test_failed_by_assertion": target_assertion,
+        "target_failure_test_ids": sorted({record[1] for record in target_failures}),
+        "target_assertion_failures": len(target_failures),
+        "error_tests": [record[0] for record in errors[:10]],
+        "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
+        "target_failure_excerpt": "\\n".join(record[2] for record in target_failures)[-1800:],
+        "expected_failure_fragment": expected_failure_fragment,
+    }
+
+
 def run_mutant(
     *,
     name: str,
@@ -26,15 +96,33 @@ def run_mutant(
     old: str,
     new: str,
     target_test: str,
+    expected_failure_fragment: str | None = None,
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated mutated reference module."""
+    if not _valid_expected_failure_fragment(expected_failure_fragment):
+        return {
+            "name": name,
+            "status": "INVALID",
+            "reason": "expected_failure_fragment must be a non-empty assertion discriminator",
+            "source": source_relative,
+            "target_test": target_test,
+        }
+    parts = target_test.rsplit(".", 2)
+    if len(parts) != 3 or any(not part.strip() for part in parts):
+        return {
+            "name": name,
+            "status": "INVALID",
+            "reason": "target_test must be a fully qualified module.Class.test_method ID",
+            "source": source_relative,
+            "target_test": target_test,
+        }
     source = HERE / source_relative
     original = source.read_text(encoding="utf-8")
     occurrences = original.count(old)
     if occurrences != 1:
         return {
             "name": name,
-            "status": "BLOCKED",
+            "status": "INVALID",
             "reason": f"expected one mutation anchor, found {occurrences}",
             "source": source_relative,
             "target_test": target_test,
@@ -45,13 +133,11 @@ def run_mutant(
     environment["PYTHONHASHSEED"] = "0"
     with tempfile.TemporaryDirectory(prefix="sun-r2-mutant-") as temporary:
         destination = Path(temporary)
-        # Copy the complete reference fixture set, not only Python modules.
-        # CSV vector fixtures are read by unittest cases during mutation runs.
         for asset in HERE.iterdir():
             if asset.is_file():
                 shutil.copy2(asset, destination / asset.name)
         mutant_path = destination / source.name
-        mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
+        mutant_path.write_text(mutated, encoding="utf-8", newline="\\n")
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", "-v"],
             cwd=destination,
@@ -61,48 +147,15 @@ def run_mutant(
             check=False,
         )
     output = completed.stdout + completed.stderr
-    target_name = target_test.rsplit(".", 1)[-1]
-    target_marker = f"FAIL: {target_name} ("
-    target_position = output.find(target_marker)
-    next_failure = (
-        output.find("\nFAIL: ", target_position + 1)
-        if target_position >= 0 else -1
+    classified = _classify_mutation_output(
+        output, completed.returncode, target_test, expected_failure_fragment
     )
-    target_failure = (
-        output[target_position:next_failure if next_failure >= 0 else None]
-        if target_position >= 0 else ""
-    )
-    expected_assertion = target_position >= 0 and "AssertionError" in target_failure
     failure_lines = [
         line.strip() for line in output.splitlines()
         if line.startswith(("FAIL: ", "ERROR: "))
     ]
-    error_lines = [line for line in failure_lines if line.startswith("ERROR: ")]
-    other_failure_lines = [
-        line for line in failure_lines
-        if line.startswith("FAIL: ") and not line.startswith(target_marker)
-    ]
-    killed = completed.returncode != 0 and expected_assertion and not error_lines
-    if killed:
-        status = "KILLED"
-    elif completed.returncode == 0:
-        status = "SURVIVED"
-    else:
-        # Test errors or a non-assertion target failure make the execution
-        # inconclusive. Additional FAILs are retained as collateral effects
-        # of the same mutation; the named target assertion remains decisive.
-        status = "BLOCKED"
-    diagnostic_lines = [
-        line.strip()
-        for line in output.splitlines()
-        if "FAIL:" in line or "ERROR:" in line or "AssertionError:" in line
-    ]
     return {
         "name": name,
-        "status": status,
-        "failure_tests": failure_lines,
-        "error_tests": error_lines,
-        "unrelated_failure_tests": other_failure_lines,
         "source": source_relative,
         "target_test": target_test,
         "scope": "full unittest discovery suite",
@@ -113,16 +166,16 @@ def run_mutant(
         ),
         "mutant_sha256": sha256(mutated.encode("utf-8")),
         "exit_code": completed.returncode,
-        "first_divergence": diagnostic_lines[:3],
-        "target_test_failed_by_assertion": expected_assertion,
-        "target_test_failure_excerpt": target_failure[-1800:],
-        "trace": ["full-suite", target_test],
+        "failure_tests": failure_lines,
+        "first_divergence": classified["target_failure_excerpt"].splitlines()[:3],
         "minimal_state": {
             "kind": "hand-authored deterministic contract fixture",
             "test_id": target_test,
             "reduction": "the named test is the minimal fixture for this mutation",
         },
+        **classified,
     }
+
 
 
 def main() -> int:
@@ -137,6 +190,7 @@ def main() -> int:
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_preconstructed_pending_cancellation_must_precede_deadline"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: C_equals_D_is_not_strictly_before_deadline"
         },
         {
             "name": "C_equals_D_unknown_is_not_late_input",
@@ -147,6 +201,7 @@ def main() -> int:
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_without_causal_relation_is_indeterminate"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: C_equals_D_unknown_is_not_late_input"
         },
         {
             "name": "A_replay_accepts_multiple_applicable_parent_child_relations",
@@ -169,6 +224,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_rejects_multiple_applicable_parent_child_relations"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_accepts_multiple_applicable_parent_child_relations"
         },
         {
             "name": "A_replay_ignores_parent_owner_binding",
@@ -179,6 +235,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_authenticates_parent_owner_and_relation_descriptor"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_ignores_parent_owner_binding"
         },
         {
             "name": "A_replay_ignores_emission_parent_identity_binding",
@@ -189,6 +246,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_rejects_emission_parent_identity_mismatch"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_ignores_emission_parent_identity_binding"
         },
         {
             "name": "A_replay_accepts_duplicate_parent_links",
@@ -199,6 +257,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_snapshot_rejects_duplicate_parent_links_atomically"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_accepts_duplicate_parent_links"
         },
         {
             "name": "A_replay_ignores_recorded_relation_shape",
@@ -209,6 +268,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_authenticates_parent_owner_and_relation_descriptor"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_ignores_recorded_relation_shape"
         },
         {
             "name": "A_replay_ignores_recorded_profile_revision",
@@ -219,6 +279,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_rejects_child_receipt_from_another_profile_revision"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_ignores_recorded_profile_revision"
         },
         {
             "name": "A_replay_ignores_recorded_relation_identity",
@@ -229,6 +290,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_replay_rejects_wrong_parent_child_relation_receipt_identity"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_replay_ignores_recorded_relation_identity"
         },
         {
             "name": "A_commutativity_bypasses_ancestry_authentication",
@@ -242,6 +304,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_commutative_ancestry_requires_matching_relation_receipt"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: A_commutativity_bypasses_ancestry_authentication"
         },
         {
             "name": "B_finish_retains_consumed_token",
@@ -252,6 +315,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_dispatch_token_is_single_use_and_child_rejection_is_atomic"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_finish_retains_consumed_token"
         },
         {
             "name": "B_restore_allows_interleaved_dispatch",
@@ -262,6 +326,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_renewal_batch_cannot_be_interleaved_with_dispatch"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_allows_interleaved_dispatch"
         },
         {
             "name": "B_restore_resets_sequential_token_allocator",
@@ -272,6 +337,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_does_not_reset_sequential_token_allocator"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_resets_sequential_token_allocator"
         },
         {
             "name": "B_restore_reuses_snapshot_restore_epoch",
@@ -282,6 +348,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_of_older_snapshot_cannot_reuse_prior_restore_generation"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_reuses_snapshot_restore_epoch"
         },
         {
             "name": "B_restore_resurrects_cancelled_terminal_deadline",
@@ -292,6 +359,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_preserves_cancelled_terminal_deadline"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_resurrects_cancelled_terminal_deadline"
         },
         {
             "name": "B_snapshot_restore_discards_failed_deadline_state",
@@ -302,6 +370,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_failed_deadline_preserves_error_and_partial_effect_ledger"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_snapshot_restore_discards_failed_deadline_state"
         },
         {
             "name": "B_snapshot_accepts_closed_cycle_with_unresolved_claim",
@@ -312,6 +381,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_snapshot_rejects_closed_watermark_with_unresolved_claim"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_snapshot_accepts_closed_cycle_with_unresolved_claim"
         },
         {
             "name": "B_restore_returns_forged_snapshot_cycle_on_validation_error",
@@ -322,6 +392,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_rejects_forged_closed_cycle_without_replacing_active_cycle"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_returns_forged_snapshot_cycle_on_validation_error"
         },
         {
             "name": "B_restore_discards_active_cycle_for_wrong_snapshot_type",
@@ -332,6 +403,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_restore_wrong_snapshot_type_preserves_active_cycle"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_discards_active_cycle_for_wrong_snapshot_type"
         },
         {
             "name": "B_snapshot_allows_created_transaction_with_applied_markers",
@@ -342,6 +414,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_created_transaction_rejects_applied_markers_atomically"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_snapshot_allows_created_transaction_with_applied_markers"
         },
         {
             "name": "B_snapshot_accepts_malformed_optional_error_metadata",
@@ -352,6 +425,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_optional_error_metadata_must_be_nonblank_text"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_snapshot_accepts_malformed_optional_error_metadata"
         },
         {
             "name": "B_snapshot_accepts_invalid_transaction_next_marker",
@@ -362,6 +436,7 @@ def main() -> int:
                 "test_snapshot.R2T11SnapshotTests."
                 "test_invalid_transaction_next_marker_prevents_snapshot"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_snapshot_accepts_invalid_transaction_next_marker"
         },
         {
             "name": "B_restore_does_not_advance_token_generation",
@@ -372,6 +447,7 @@ def main() -> int:
                 "test_dispatch_cycle.R2T14DispatchProvenanceTests."
                 "test_snapshot_restore_preserves_dispatch_and_invalidates_old_token"
             ),
+            "expected_failure_fragment": "R2B-MUTATION: B_restore_does_not_advance_token_generation"
         },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
