@@ -1,11 +1,11 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO; a validação automatizada da candidata R2 na PR #1575 passou integralmente no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` (CI #47527021757). R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita. Seções históricas contra R1 v0.3.18 continuam identificadas como históricas.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO. Último predecessor R2 validado: SHA `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS. Candidata atual após AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI NOT RUN. R2 permanece **BLOCKED / NÃO APROVADO** até CI no HEAD atual, revisão adversarial independente, closeout e aprovação explícita. Seções históricas contra R1 v0.3.18 continuam identificadas como históricas.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** PR #1575 passou na validação automatizada integral no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`; R2 continua NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** CI #47590977317 valida o predecessor `464450ea` (R2 367/367; 55/55 mutantes). A candidata `edc734fb` acrescenta AUD-005-R1 e AUD-003, mas ainda não tem CI. R2 continua NÃO APROVADO; nenhum resultado do predecessor é transferido para a candidata atual.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
 **Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline normativa vigente:** [R1 v0.3.21](R1_TEMPORAL_CONTRACTS.md), blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 
