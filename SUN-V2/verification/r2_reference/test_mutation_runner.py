@@ -71,6 +71,17 @@ class MutationRunnerClassificationTests(unittest.TestCase):
             output, 1, {identity}, "R2-MUTATION: different discriminant"
         )
         self.assertEqual(blocked["status"], "BLOCKED")
+    def test_missing_expected_failure_fragment_cannot_kill(self):
+        identity = "test_sample.SampleTests.test_case"
+        output = (
+            f"FAIL: test_case ({identity})\\n"
+            "Traceback (most recent call last):\\n"
+            "AssertionError: incidental assertion\\n"
+        )
+        result = _classify_mutation_output(output, 1, {identity})
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertFalse(result["target_test_failed_by_assertion"])
+
     def test_zero_exit_means_survived(self):
         identity = "test_sample.SampleTests.test_case"
         result = _classify_mutation_output("OK\n", 0, {identity})
