@@ -86,10 +86,10 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         first = "test_sample.SampleTests.test_first"
         second = "test_sample.SampleTests.test_second"
         output = (
-            f"FAIL: test_first ({first})\\n"
-            "AssertionError: R2B-MUTATION: invariant\\n"
-            f"FAIL: test_second ({second})\\n"
-            "AssertionError: R2B-MUTATION: invariant\\n"
+            f"FAIL: test_first ({first})\n"
+            "AssertionError: R2B-MUTATION: invariant\n"
+            f"FAIL: test_second ({second})\n"
+            "AssertionError: R2B-MUTATION: invariant\n"
         )
         result = _classify_mutation_output(
             output, 1, {first, second}, "R2B-MUTATION: invariant"
@@ -100,8 +100,8 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         first = "test_sample.SampleTests.test_first"
         second = "test_sample.SampleTests.test_second"
         output = (
-            f"FAIL: test_first ({first})\\n"
-            "AssertionError: R2B-MUTATION: invariant\\n"
+            f"FAIL: test_first ({first})\n"
+            "AssertionError: R2B-MUTATION: invariant\n"
         )
         result = _classify_mutation_output(
             output, 1, {first, second}, "R2B-MUTATION: invariant"
