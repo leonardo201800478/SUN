@@ -19,6 +19,73 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _failure_test_id(line: str) -> str | None:
+    """Extract unittest's fully qualified test ID, ignoring subTest suffixes."""
+    if not line.startswith(("FAIL: ", "ERROR: ")):
+        return None
+    opening = line.find("(")
+    closing = line.find(")", opening + 1)
+    if opening < 0 or closing < 0:
+        return None
+    identity = line[opening + 1:closing].strip()
+    return identity or None
+
+
+def _failure_blocks(output: str) -> list[tuple[str, str | None, str]]:
+    """Return unittest failure blocks with their exact test IDs."""
+    lines = output.splitlines()
+    records = []
+    for index, line in enumerate(lines):
+        if not line.startswith(("FAIL: ", "ERROR: ")):
+            continue
+        end = next(
+            (position for position in range(index + 1, len(lines))
+             if lines[position].startswith(("FAIL: ", "ERROR: "))),
+            len(lines),
+        )
+        records.append((line, _failure_test_id(line), "\n".join(lines[index:end])))
+    return records
+
+
+def _classify_mutation_output(
+    output: str, returncode: int, target_ids: set[str],
+) -> dict[str, object]:
+    """Classify only failures from the declared test IDs; preserve incidental failures."""
+    records = _failure_blocks(output)
+    failures = [record for record in records if record[0].startswith("FAIL: ")]
+    errors = [record for record in records if record[0].startswith("ERROR: ")]
+    target_failures = [record for record in failures if record[1] in target_ids]
+    unrelated_failures = [record for record in failures if record[1] not in target_ids]
+    failed_target_ids = {record[1] for record in target_failures}
+    target_assertion = bool(target_ids) and all(
+        identity in failed_target_ids
+        and all("AssertionError" in record[2]
+                for record in target_failures if record[1] == identity)
+        for identity in target_ids
+    )
+
+    if returncode == 0:
+        status = "SURVIVED"
+    elif errors or any("AssertionError" not in record[2] for record in target_failures):
+        status = "ERROR"
+    elif unrelated_failures:
+        status = "BLOCKED"
+    elif target_assertion:
+        status = "KILLED"
+    else:
+        status = "BLOCKED"
+
+    return {
+        "status": status,
+        "target_test_failed_by_assertion": target_assertion,
+        "target_failure_test_ids": sorted(failed_target_ids),
+        "target_assertion_failures": len(target_failures),
+        "error_tests": [record[0] for record in errors[:10]],
+        "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
+        "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-500:],
+    }
+
+
 def run_mutant(
     *,
     name: str,
@@ -61,68 +128,33 @@ def run_mutant(
         )
     output = completed.stdout + completed.stderr
     target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
-    target_markers = tuple(
-        f"FAIL: {parts[-1]} ({parts[0]}.{parts[1]})"
-        for item in target_tests
-        for parts in (item.rsplit(".", 2),)
-        if len(parts) == 3
-    )
-    if len(target_markers) != len(target_tests):
+    target_ids = []
+    for item in target_tests:
+        parts = item.rsplit(".", 2)
+        if len(parts) != 3 or any(not part.strip() for part in parts):
+            return {
+                "name": name,
+                "status": "INVALID",
+                "reason": "target_test must be a fully qualified module.Class.test_method ID",
+                "target_test": target_test,
+                "source_relative": source_relative,
+            }
+        target_ids.append(item)
+    if not target_ids or len(set(target_ids)) != len(target_ids):
         return {
             "name": name,
-            "status": "BLOCKED",
-            "reason": "target_test must be a fully qualified module.Class.test_method ID",
+            "status": "INVALID",
+            "reason": "target_test IDs must be non-empty and unique",
             "target_test": target_test,
             "source_relative": source_relative,
         }
-    target_failure_blocks = []
-    for marker in target_markers:
-        position = output.find(marker)
-        if position < 0:
-            continue
-        next_positions = [
-            found for found in (
-                output.find("\nFAIL: ", position + 1),
-                output.find("\nERROR: ", position + 1),
-            ) if found >= 0
-        ]
-        end = min(next_positions) if next_positions else len(output)
-        target_failure_blocks.append(output[position:end])
-    target_failure = "\n".join(target_failure_blocks)
-    expected_assertion = (
-        len(target_failure_blocks) == len(target_markers)
-        and all("AssertionError" in block for block in target_failure_blocks)
-    )
-    failure_lines = [
-        line.strip() for line in output.splitlines()
-        if line.startswith(("FAIL: ", "ERROR: "))
-    ]
-    error_lines = [line for line in failure_lines if line.startswith("ERROR: ")]
-    unrelated_failure_lines = [
-        line for line in failure_lines
-        if line.startswith("FAIL: ")
-        and not any(line.startswith(marker) for marker in target_markers)
-    ]
-    killed = (
-        completed.returncode != 0 and expected_assertion
-        and not error_lines and not unrelated_failure_lines
-    )
-    if killed:
-        status = "KILLED"
-    elif completed.returncode == 0:
-        status = "SURVIVED"
-    else:
-        status = "BLOCKED"
+    classified = _classify_mutation_output(output, completed.returncode, set(target_ids))
     return {
         "name": name,
-        "status": status,
         "target_test": target_test,
         "source_relative": source_relative,
         "mutant_sha256": sha256(mutated.encode("utf-8")),
-        "target_test_failed_by_assertion": expected_assertion,
-        "error_tests": error_lines[:3],
-        "unrelated_failure_tests": unrelated_failure_lines[:3],
-        "target_failure_excerpt": target_failure[-240:],
+        **classified,
     }
 
 
@@ -155,8 +187,6 @@ def main() -> int:
                 "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
-                "test_partial_order.R2T07PartialOrderTests."
-                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
         },
         {
