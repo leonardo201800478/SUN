@@ -314,7 +314,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=emitted.cycle)
         self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
-        self.assertEqual(restored.cycle.cycle_generation, 1)
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
 
         stale = emit_child(
             restored.cycle, begun.token, state, owner="cpu",
