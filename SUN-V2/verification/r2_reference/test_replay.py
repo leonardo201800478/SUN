@@ -3,6 +3,8 @@ import unittest
 from dataclasses import replace
 from fractions import Fraction
 
+from resource_reference import ResourceLedger
+
 from replay_reference import (
     AcceptedInput, ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
     accept_batch, accept_input, advance_to, recalculate_horizon, replay,
@@ -349,6 +351,73 @@ class R2T12ReplayTests(unittest.TestCase):
         partial_existing = accept_batch(accepted.state, (batch[0],))
         self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT)
         self.assertEqual(partial_existing.state, accepted.state)
+
+    def test_batch_resource_exhaustion_rejects_whole_batch_atomically(self):
+        state = initial()
+        batch = (event("first", 5, payload="A", order=1), event("second", 6, payload="B", order=2))
+        ledger = ResourceLedger(1)  # Abstract fixture capacity; not a hardware limit.
+        result = accept_batch(state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(
+            result.code, ReplayCode.RESOURCE_EXHAUSTED,
+            "R2-MUTATION: capacity exhaustion must reject whole batch",
+        )
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+        self.assertEqual(ledger.pending_effects, ())
+
+    def test_batch_resource_precommit_failure_preserves_state_and_ledger(self):
+        state = initial()
+        valid = event("first", 5, payload="A", order=1)
+        invalid = replace(event("second", 6, payload="B", order=2), input_class="unknown")
+        ledger = ResourceLedger(4)
+        result = accept_batch(state, (valid, invalid), resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(result.code, ReplayCode.BLOCKED)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+        self.assertEqual(ledger.reservations, ())
+
+    def test_batch_resource_invalid_reservation_is_precommit_atomic(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        ledger = ResourceLedger(4)
+        result = accept_batch(state, batch, resource_ledger=ledger, resource_amount=0)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+
+    def test_batch_resource_reservation_is_atomic_and_retry_is_idempotent(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        ledger = ResourceLedger(4)
+        accepted = accept_batch(state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        self.assertEqual(accepted.state.accepted_batches[-1], ("first", "second"))
+        self.assertEqual(accepted.resource_ledger.used, 2)
+        self.assertEqual(accepted.resource_ledger.pending_effects, ("replay-input:first", "replay-input:second"))
+        self.assertEqual(accepted.resource_ledger.committed_effects, ())
+        retry = accept_batch(accepted.state, batch, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(retry.code, ReplayCode.OK)
+        self.assertEqual(retry.state, accepted.state)
+        self.assertEqual(retry.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_resource_retry_rejects_divergent_reservation_without_mutation(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        accepted = accept_batch(state, batch, resource_ledger=ResourceLedger(5), resource_amount=2)
+        changed = accept_batch(accepted.state, batch, resource_ledger=accepted.resource_ledger, resource_amount=3)
+        self.assertEqual(changed.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(changed.state, accepted.state)
+        self.assertEqual(changed.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_accepted_without_reservation_cannot_be_bound_retroactively(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        accepted = accept_batch(state, batch)
+        ledger = ResourceLedger(4)
+        result = accept_batch(accepted.state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(result.state, accepted.state)
+        self.assertEqual(result.resource_ledger, ledger)
 
     def test_single_input_retry_cannot_split_an_accepted_batch(self):
         state = initial()

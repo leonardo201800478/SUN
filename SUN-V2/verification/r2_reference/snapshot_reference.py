@@ -332,7 +332,6 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
         contract = contracts_by_class.get(item.input_class)
         if (
             contract is None
-            or item.owner not in contract.participants
             or set(item.participants) != set(contract.participants)
         ):
             return "replay entry diverges from profile input-class participant contract"
