@@ -397,10 +397,12 @@ def _batch_reservation_identity(profile: str, events: tuple[ExternalInput, ...])
     descriptor = [
         profile,
         [
-            event.identity, event.input_class, event.owner, str(event.at_common),
-            event.payload, list(event.participants), event.logical_order, event.commutative,
-        ]
-        for event in events
+            [
+                event.identity, event.input_class, event.owner, str(event.at_common),
+                event.payload, list(event.participants), event.logical_order, event.commutative,
+            ]
+            for event in events
+        ],
     ]
     material = json.dumps(descriptor, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return "replay-batch:" + hashlib.sha256(material).hexdigest()
