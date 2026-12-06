@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2 teve validação automatizada integral PASS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, mas permanece **BLOCKED / NÃO APROVADO** até revisão adversarial final, closeout e aprovação explícita. PR #1575 (`audit/r2-r1-v0-3-21-revalidation`) aberta e não mesclada. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
+> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS. R2 permanece **BLOCKED / NÃO APROVADO**. Último predecessor validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS. Candidata atual de código/teste: `edc734fb3527908191499ce57947ad5d3ca326c1`, com correções candidatas AUD-005 e AUD-003, mas CI NOT RUN. PR #1575 aberta e não mesclada. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem README.md, PROJECT_INSTRUCTIONS.md e ROADMAP.md; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-05
@@ -41,7 +41,7 @@
 - CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
 - Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
 - PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
-- R2 em revalidação direcionada na PR #1575. Findings R2-S1-001..011 FIXED IN CANDIDATE. CI #47527021757 SUCCESS no HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner R2 executado duas vezes, 345/345 em ambas, unittest 345/345, 49/49 mutantes KILLED; P_d/H_d 62/62; R2-B 384/384, 23/23 mutantes KILLED e `first_divergence=null`. Windows Rust fmt/Clippy/test/build Release, PowerShell, isolamento V1, docs hygiene e agregador PASS. R3, PSG diagnostic generator e workflow validation SKIPPED; Linux executável NOT RUN. R2 ainda BLOCKED até revisão adversarial final, closeout e aprovação explícita. Nenhum código de produção CHRONOS/V2 foi alterado; produção continua bloqueada até R5.
+- R2 em revalidação direcionada na PR #1575. CI #47590977317 SUCCESS valida somente o predecessor `464450ea9aa285503b2431db9f036775ce2d46ac` (R2 367/367, 55/55 mutantes; P_d/H_d PASS; R2-B 384/384 e 23/23 mutantes). A candidata posterior `edc734fb3527908191499ce57947ad5d3ca326c1` inclui AUD-005-R1 (integridade global de reservas/efeitos do ResourceLedger) e AUD-003 (56/56 mutantes com fragmento discriminante obrigatório); CI NOT RUN neste SHA. R2 continua BLOCKED; não transferir resultados do predecessor. R3–R5 e produção permanecem bloqueados.
 
 ## Atualização operacional — 2026-12-04
 
@@ -1414,3 +1414,13 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - R3 disposable prototypes, SMS1 PSG diagnostic generator e workflow validation: SKIPPED. Linux executable suites: NOT RUN; workflow reserva Linux para classificação de paths, higiene documental, lint de workflow e agregação de status.
 - Revisão dirigida dos caminhos alterados em T06/T11/T12/T15 e comparação com R1 v0.3.21 não identificou finding adicional confirmado nesta passagem. Revisão adversarial independente/closeout e aprovação explícita de R2 continuam pendentes.
 - Nenhum código de produção CHRONOS/V2 foi alterado. Não iniciar R3 nem produção antes do gate R2 formalmente aprovado e da sequência R3–R5 concluída.
+
+
+## Continuidade — auditoria adversarial AUD-002/AUD-005/AUD-003 (2026-12-05)
+
+- Branch: audit/r2-r1-v0-3-21-revalidation; PR #1575 OPEN, não mesclada.
+- AUD-002: revisão estática adicional sem novo defeito confirmado; evidência anterior continua vinculada ao SHA 464450ea.
+- AUD-005: corrigida candidata de integridade ResourceLedger; reservas precisam corresponder exatamente aos efeitos pendentes/comprometidos. Testes de efeito ausente, órfão, duplicado e rejeição atômica via accept_batch().
+- AUD-003: 56/56 mutantes têm expected_failure_fragment; ausência retorna INVALID; AssertionError genérico sem fragmento não pode ser KILLED.
+- Código/teste candidato: edc734fb3527908191499ce57947ad5d3ca326c1. CI NOT RUN; executar runner determinístico duas vezes, unittest completo, mutation suite 56/56, P_d/H_d, R2-B, Windows Rust quality, PowerShell, V1 isolation e docs hygiene no SHA exato.
+- Não preparar closeout nem promover R2 antes da revisão adversarial independente e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
