@@ -82,6 +82,32 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "SURVIVED")
 
+    def test_all_declared_target_tests_must_fail_with_the_fragment(self):
+        first = "test_sample.SampleTests.test_first"
+        second = "test_sample.SampleTests.test_second"
+        output = (
+            f"FAIL: test_first ({first})\\n"
+            "AssertionError: R2B-MUTATION: invariant\\n"
+            f"FAIL: test_second ({second})\\n"
+            "AssertionError: R2B-MUTATION: invariant\\n"
+        )
+        result = _classify_mutation_output(
+            output, 1, {first, second}, "R2B-MUTATION: invariant"
+        )
+        self.assertEqual(result["status"], "KILLED")
+
+    def test_missing_declared_target_test_blocks_kill(self):
+        first = "test_sample.SampleTests.test_first"
+        second = "test_sample.SampleTests.test_second"
+        output = (
+            f"FAIL: test_first ({first})\\n"
+            "AssertionError: R2B-MUTATION: invariant\\n"
+        )
+        result = _classify_mutation_output(
+            output, 1, {first, second}, "R2B-MUTATION: invariant"
+        )
+        self.assertEqual(result["status"], "BLOCKED")
+
     def test_expected_failure_fragment_must_be_nonblank(self):
         self.assertFalse(_valid_expected_failure_fragment(None))
         self.assertFalse(_valid_expected_failure_fragment(""))
