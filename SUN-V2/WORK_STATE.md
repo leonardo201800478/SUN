@@ -1435,4 +1435,3 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Teste e mutante discriminante adicionados; commits `b4aae79d`, `e0bc60d5`, `5189bfbe`.
 - CI #47672973587 (HEAD predecessor) não valida esta correção. Nova execução pendente no HEAD atualizado.
 - R2 permanece BLOCKED / NÃO APROVADO. Não iniciar R3–R5 ou código de produção antes das aprovações mandatórias.
-
