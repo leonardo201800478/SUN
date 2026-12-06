@@ -147,4 +147,3 @@ Esta seção atualiza a disposição dos findings da auditoria independente. As 
 - **Commits:** `b4aae79d`, `e0bc60d5`, `5189bfbe`.
 - **Status:** FIXED IN CANDIDATE — CI PENDING. A evidência #47672973587 é do predecessor e não valida AUD-008.
 - **Gate:** R2 BLOCKED / NÃO APROVADO; closeout e revisão adversarial independente final ainda pendentes. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
-
