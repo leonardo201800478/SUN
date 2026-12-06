@@ -1,5 +1,8 @@
 # R2 — matriz de rastreabilidade T01–T15
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 > **Estado vigente — PR #1575:** último SHA executável validado `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS (367/367 R2; 55/55 mutantes; P_d/H_d PASS; R2-B 384/384 e 23/23 mutantes). Candidata atual após correções adversariais AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI ainda NOT RUN. A candidata tem 56 mutantes com expected_failure_fragment obrigatório e validação adicional de integridade de reservas. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
