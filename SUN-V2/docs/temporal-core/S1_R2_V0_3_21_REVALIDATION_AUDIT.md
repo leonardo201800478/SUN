@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 **Data:** 2026-12-05
-**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. A candidata de código `464450ea9aa285503b2431db9f036775ce2d46ac` passou na CI integral #47590977317; os findings AUD-001, AUD-002, AUD-004, AUD-005, AUD-006 e AUD-007 têm evidência executável. AUD-003 permanece risco residual de falso positivo porque 47/55 mutantes ainda não exigem fragmento de asserção específico. Nenhum gate foi promovido.
+**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. Último SHA validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI integral #47590977317 SUCCESS. A candidata de continuidade após revisão adversarial de AUD-005 está no HEAD `6903195b51148b3f037f44f819f15db1a875f10d`; a nova validação CI ainda não foi localizada. AUD-003 permanece aberto: 47/55 mutantes da validação anterior não exigiam fragmento de asserção específico. Nenhum gate foi promovido.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
@@ -333,3 +333,48 @@ A revisão dirigida dos caminhos de alteração em T06/T11/T12/T15 e sua corresp
 **R2 NÃO deve ser submetido à aprovação formal nesta rodada.** A execução técnica do modelo de referência e R2-B está PASS, mas AUD-003 mantém risco residual mensurável: 47 dos 55 mutantes não exigem ainda uma asserção discriminante específica. A aprovação formal exige tratar esse risco ou obter disposição explícita e documentada do reviewer autorizado.
 
 R0 permanece aprovado; R1 v0.3.21 permanece aprovado. R2 permanece em auditoria e NÃO APROVADO. R3, R4 e R5 permanecem NÃO APROVADOS. Não houve merge nem alteração de código de produção CHRONOS/V2. Não criar `R2_CLOSEOUT.md` enquanto AUD-003 permanecer aberto.
+
+---
+
+## 11. Revisão adversarial adicional — AUD-005 / ResourceLedger (2026-12-05)
+
+### Finding AUD-005-R1 — reservas sem correspondência integral no ledger de efeitos
+
+**Classificação:** CONFIRMED_DEFECT na candidata anteriormente validada; correção em nova candidata, CI pendente.
+
+**Arquivos:** verification/r2_reference/resource_reference.py, replay_reference.py, test_resource.py, test_replay.py e run_mutation_tests.py.
+
+**Reprodução:** ResourceLedger podia conter uma reserva cujo efeito não aparecia em pending_effects nem em committed_effects; também podia repetir o mesmo efeito em reservas distintas. A validação anterior conferia o total de capacidade, IDs de reserva e duplicidade dentro de cada reserva, mas não a partição global entre efeitos reservados e efeitos representados.
+
+**Impacto:** reserve() podia aceitar uma nova reserva sobre um ledger estruturalmente inconsistente. Como accept_batch() delega a reserva ao ResourceLedger, o lote poderia ser admitido enquanto efeitos de reservas anteriores permaneciam órfãos ou duplicados.
+
+**Correção candidata:**
+- Adicionada _reservation_effects_consistent().
+- Cada efeito reservado deve aparecer exatamente uma vez na união de pending_effects e committed_effects.
+- Efeitos duplicados entre reservas, efeitos reservados ausentes e efeitos sem reserva são rejeitados como InvalidInput.
+- A verificação ocorre dentro de _validate(), antes de qualquer reserva/commit.
+- A semântica de commit parcial e recovery permanece inalterada.
+
+**Testes adicionados:**
+- test_reserved_effects_must_match_pending_and_committed_ledger: cobre efeito reservado ausente, efeito órfão e duplicidade entre reservas.
+- test_batch_rejects_malformed_resource_effect_ledger_atomically: prova que accept_batch() rejeita o ledger inválido e preserva exatamente ReplayState e ResourceLedger.
+
+**Mutation test adicionado:** B_replay_accept_batch_accepts_malformed_resource_effect_ledger, com fragmento específico "R2-MUTATION: reservation effects must be represented exactly once".
+
+**Commits candidatos:**
+- 51ee62e3094ff0d0a2f9e7b3bd8a1c051ce2d94a — validação da correspondência de efeitos.
+- fe7801295c70644133f15ad408ddaaa69c4d19b0 — testes de integridade do ResourceLedger.
+- c65fb1a228537a491268bec13fb33c3e5edd5edb — teste de integração com accept_batch().
+- f3b2cc0bbe441fe19901314d6f897c050eec6f4a — extração do predicado de integridade.
+- 86ea0ec81f7b0095445ad5c78aa6b9d5491729ba — mutation test.
+- HEAD candidato após ajuste do mutante: 6903195b51148b3f037f44f819f15db1a875f10d.
+
+**Validação:** NOT RUN neste novo HEAD. A CI #47590977317 valida somente o SHA anterior 464450ea; não transferir seus resultados para 6903195b. AUD-005 permanece FIXED IN CANDIDATE — VALIDATION PENDING.
+
+### Estado dos próximos itens
+
+- AUD-002: revisão estática adicional sem novo defeito identificado nesta passagem; a evidência automatizada anterior permanece vinculada a 464450ea.
+- AUD-005: correção candidata acima; aguarda execução no SHA atual.
+- AUD-003: permanece aberto. A obrigatoriedade de fragmento de asserção discriminante ainda precisa ser estendida aos mutantes sem fragmento específico; não declarar a mitigação parcial como encerrada.
+- R2: BLOCKED / NÃO APROVADO. Não criar closeout nem promover R3/R4/R5.
+- Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
