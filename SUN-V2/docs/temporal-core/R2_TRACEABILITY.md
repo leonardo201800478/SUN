@@ -134,3 +134,17 @@ Esta seção atualiza a disposição dos findings da auditoria independente. As 
 - **Código/teste candidato:** edc734fb3527908191499ce57947ad5d3ca326c1. **Documentação de auditoria:** S1_R2_V0_3_21_REVALIDATION_AUDIT.md.
 - **CI:** NOT RUN no novo candidato. CI #47590977317 continua válida apenas para 464450ea e não pode ser promovida.
 - **Gate:** R2 BLOCKED / NOT APPROVED. A revisão adversarial independente final, o closeout e a aprovação explícita continuam pendentes. R3–R5 não são promovidos.
+
+---
+
+## 7. Atualização adversarial — AUD-008 / RestoreRegistry (2026-12-06)
+
+- **Contrato relacionado:** R1 v0.3.21, T11 — restore idempotente, identidade da operação, linha causal filha e fencing de tokens.
+- **Finding:** `_validate_restore_registry()` aceitava `restored_causal_line_id` arbitrário desde que tivesse prefixo `line-`. No retry idempotente, o valor do registry era devolvido sem ser recomputado, permitindo forjar a linha causal filha.
+- **Correção candidata:** validação agora deriva a linha esperada a partir de `restore_operation_id`, `parent_causal_line_id` e fingerprint; rejeita divergência e duplicidade de linha filha.
+- **Regressão:** `test_restore_rejects_forged_registry_child_line_atomically`.
+- **Mutante:** `B_restore_accepts_forged_registry_child_line`; espera falha por AssertionError com marcador discriminante exato.
+- **Commits:** `b4aae79d`, `e0bc60d5`, `5189bfbe`.
+- **Status:** FIXED IN CANDIDATE — CI PENDING. A evidência #47672973587 é do predecessor e não valida AUD-008.
+- **Gate:** R2 BLOCKED / NÃO APROVADO; closeout e revisão adversarial independente final ainda pendentes. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
