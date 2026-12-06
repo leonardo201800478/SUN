@@ -20,8 +20,11 @@ class MutationRunnerClassificationTests(unittest.TestCase):
             "Traceback (most recent call last):\n"
             "  File \"test_sample.py\", line 10, in test_case\n"
             "AssertionError: expected invariant\n"
+            "R2-MUTATION: exact target assertion\n"
         )
-        result = _classify_mutation_output(output, 1, {identity})
+        result = _classify_mutation_output(
+            output, 1, {identity}, "R2-MUTATION: exact target assertion"
+        )
         self.assertEqual(result["status"], "KILLED")
         self.assertTrue(result["target_test_failed_by_assertion"])
 
