@@ -506,10 +506,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
 
         first_restore = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=begun.cycle)
         self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(first_restore.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         first_token = active_dispatch_token(
             first_restore.cycle, identity="root", generation=1
         )
-        self.assertIsNotNone(first_token)
+        self.assertIsNotNone(first_token, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
 
         newer_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
         second_restore = restore_dispatch_cycle(newer_snapshot.snapshot, active_cycle=first_restore.cycle)
@@ -1554,6 +1555,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
         )
+        self.assertIsNotNone(token, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertIsNone(active_dispatch_token(
             restored.cycle, identity="root", generation=True
         ))
