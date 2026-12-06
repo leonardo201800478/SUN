@@ -431,4 +431,3 @@ A revisão do runner confirmou que o classificador anterior aceitava um Assertio
 **Commits candidatos:** `b4aae79d` (validação), `e0bc60d5` (teste), `5189bfbe` (mutante). A CI #47672973587 validou apenas o predecessor documental `0d2f6be29278703a8db15de60aca07f7ec71c045`; não cobre esta correção. Nova CI obrigatória no HEAD atualizado.
 
 **Disposição:** AUD-008 FIXED IN CANDIDATE — VALIDATION PENDING. R2 permanece BLOCKED / NÃO APROVADO; não criar closeout nem promover R3–R5. Nenhum código de produção CHRONOS/V2 foi alterado.
-
