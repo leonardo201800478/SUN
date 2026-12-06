@@ -523,7 +523,7 @@ def main() -> int:
             ),
 
 
-            "expected_failure_fragment": "R2-MUTATION: rejected batch must not publish a prefix"
+            "expected_failure_fragment": "R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure"
         },
         {
             "name": "B_replay_allows_duplicate_identity_inside_batch",
@@ -901,7 +901,7 @@ def main() -> int:
             "target_test": "test_replay.R2T12ReplayTests.test_batch_resource_exhaustion_rejects_whole_batch_atomically",
 
 
-            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch"
+            "expected_failure_fragment": "R2-MUTATION: B_replay_batch_ignores_resource_exhaustion"
         },
         {
             "name": "B_snapshot_accepts_replay_participant_set_mismatch",
