@@ -1427,3 +1427,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - AUD-003: 56/56 mutantes têm expected_failure_fragment; ausência retorna INVALID; AssertionError genérico sem fragmento não pode ser KILLED.
 - Código/teste candidato: edc734fb3527908191499ce57947ad5d3ca326c1. CI NOT RUN; executar runner determinístico duas vezes, unittest completo, mutation suite 56/56, P_d/H_d, R2-B, Windows Rust quality, PowerShell, V1 isolation e docs hygiene no SHA exato.
 - Não preparar closeout nem promover R2 antes da revisão adversarial independente e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
+
+## Continuidade R2 — AUD-008 (2026-12-06)
+
+- Revisão adversarial estática encontrou que RestoreRegistry aceitava uma linha filha causal forjada no retry idempotente.
+- Correção candidata autentica `restored_causal_line_id` pela derivação determinística da operação, parent line e snapshot fingerprint.
+- Teste e mutante discriminante adicionados; commits `b4aae79d`, `e0bc60d5`, `5189bfbe`.
+- CI #47672973587 (HEAD predecessor) não valida esta correção. Nova execução pendente no HEAD atualizado.
+- R2 permanece BLOCKED / NÃO APROVADO. Não iniciar R3–R5 ou código de produção antes das aprovações mandatórias.
+
