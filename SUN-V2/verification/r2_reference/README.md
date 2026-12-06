@@ -5,11 +5,13 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **BLOCKED — NOT APPROVED** in the current gate sequence. PR #1575 passed full automated validation on HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` in CI #47527021757: deterministic runner 345/345 twice, plain unittest 345/345, 49/49 mutants KILLED, P_d/H_d 62/62, and R2-B 384/384 with 23/23 mutants KILLED and `first_divergence=null`. Windows Rust fmt/Clippy/tests/release build, PowerShell, V1 isolation and documentation hygiene passed. R2 still requires independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation were SKIPPED; executable Linux suites were NOT RUN. See [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+- **R2:** **NOT APPROVED — adversarial audit ongoing.** PR #1575 remains open and unmerged. The authoritative current candidate SHA, exact CI run, AUD-001–AUD-007 findings and evidence are maintained in [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md) and [R2 traceability](../../docs/temporal-core/R2_TRACEABILITY.md). The numerical validation snapshot and test inventory below are historical and must not be treated as current-head evidence.
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
 
+
+> Historical counts below describe earlier candidates. Every execution result must be bound to the exact repository HEAD and CI run recorded in the current audit addendum.
 
 ## Reproducible run
 

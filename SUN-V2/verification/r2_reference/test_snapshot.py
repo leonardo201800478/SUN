@@ -633,7 +633,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(replay_log=log)
             with self.subTest(input_class=entry.input_class, participants=entry.participants):
                 result = capture(state)
-                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: replay entry must match the profile input-class participant set")
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
         reordered = replace(valid, participants=("vdp", "cpu"))
@@ -649,7 +649,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         artifact = capture(machine()).artifact
         active = machine(input_contracts=(InputContract("port-write", ("cpu",)),))
         result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
-        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE, "R2-MUTATION: restore must match active profile input contracts")
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
 

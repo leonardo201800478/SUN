@@ -750,6 +750,22 @@ def main() -> int:
             "target_test": "test_replay.R2T12ReplayTests.test_batch_resource_exhaustion_rejects_whole_batch_atomically",
             "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch",
         },
+        {
+            "name": "B_snapshot_accepts_replay_participant_set_mismatch",
+            "source_relative": "snapshot_reference.py",
+            "old": "or set(item.participants) != set(contract.participants)",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_replay_log_entries_must_match_profile_input_contract_exactly",
+            "expected_failure_fragment": "R2-MUTATION: replay entry must match the profile input-class participant set",
+        },
+        {
+            "name": "B_snapshot_restore_ignores_profile_input_contract_drift",
+            "source_relative": "snapshot_reference.py",
+            "old": "if artifact.state.input_contracts != active_state.input_contracts:",
+            "new": "if False:",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_restore_rejects_profile_input_contract_drift_atomically",
+            "expected_failure_fragment": "R2-MUTATION: restore must match active profile input contracts",
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
