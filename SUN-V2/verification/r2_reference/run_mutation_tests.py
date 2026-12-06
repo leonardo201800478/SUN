@@ -927,7 +927,7 @@ def main() -> int:
             "name": "B_replay_accept_batch_accepts_malformed_resource_effect_ledger",
             "source_relative": "resource_reference.py",
             "old": "    if not _reservation_effects_consistent(ledger):",
-            "new": "    if True:",
+            "new": "    if False:",
 
             "target_test": (
                 "test_resource.R2T15ResourceTests."
