@@ -385,6 +385,23 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.state, state)
         self.assertEqual(result.resource_ledger, ledger)
 
+    def test_batch_rejects_malformed_resource_effect_ledger_atomically(self):
+        state = initial()
+        batch = (event("first", 5, payload="A", order=1),)
+        malformed = ResourceLedger(
+            4, used=1,
+            reservations=(("orphaned", 1, ("reserved-effect",)),),
+        )
+        result = accept_batch(
+            state, batch, resource_ledger=malformed, resource_amount=1,
+        )
+        self.assertEqual(
+            result.code, ReplayCode.INVALID_INPUT,
+            "R2-MUTATION: reservation effects must be represented exactly once",
+        )
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, malformed)
+
     def test_batch_resource_reservation_is_atomic_and_retry_is_idempotent(self):
         state = initial()
         batch = (event("first", 5, order=1), event("second", 6, order=2))
