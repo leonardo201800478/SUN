@@ -1,5 +1,8 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 **Data:** 2026-12-05
 **Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. Último SHA validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI integral #47590977317 SUCCESS. A candidata de continuidade após as correções de AUD-005 e AUD-003 está no HEAD `edc734fb3527908191499ce57947ad5d3ca326c1`; a nova validação CI ainda não foi localizada. AUD-003 foi corrigido na candidata: 56/56 mutantes agora exigem fragmento de asserção discriminante. Nenhum gate foi promovido.
 **Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
