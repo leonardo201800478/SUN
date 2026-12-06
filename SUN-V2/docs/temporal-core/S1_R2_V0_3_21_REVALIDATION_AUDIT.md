@@ -409,3 +409,26 @@ A revisão do runner confirmou que o classificador anterior aceitava um Assertio
 **Validação:** NOT RUN no HEAD edc734fb3527908191499ce57947ad5d3ca326c1. A evidência 55/55 KILLED da CI #47590977317 pertence ao SHA anterior e não valida o novo classificador nem o 56º mutante de ResourceLedger.
 
 **Disposição:** AUD-003 permanece aberto até executar a suíte de classificação, os 56 mutantes e o runner determinístico no SHA atual. R2 continua BLOCKED / NÃO APROVADO; nenhum closeout ou promoção de gate é permitido.
+
+---
+
+## 13. AUD-008 — RestoreRegistry aceita linha filha forjada (2026-12-06)
+
+**Classificação:** CONFIRMED_DEFECT — correção candidata implementada; CI pendente.
+
+**Reprodução estática:** `_validate_restore_registry()` validava formato, unicidade do `restore_operation_id`, fingerprint hexadecimal e prefixo `line-`, mas não verificava se `restored_causal_line_id` era a identidade determinística derivada de `restore_operation_id`, `parent_causal_line_id` e `snapshot_fingerprint`. Um registry forjado podia reutilizar um operation ID válido e fazer o caminho idempotente de `restore()` devolver uma linha filha arbitrária.
+
+**Correção candidata:**
+- Recalcular a linha filha esperada com `_restored_line_id()` para cada registro do RestoreRegistry.
+- Rejeitar linha divergente e identidade filha duplicada antes de qualquer restore.
+- Preservar active_state e registry originais em rejeição.
+
+**Regressão e mutação:**
+- `test_restore_rejects_forged_registry_child_line_atomically` injeta uma linha filha forjada para um operation ID previamente válido e exige `INVALID_INPUT`, sem mutação.
+- Mutante `B_restore_accepts_forged_registry_child_line` remove a validação de derivação e exige a falha discriminante correspondente.
+- O runner exige o ID fully-qualified do teste-alvo e o marcador específico.
+
+**Commits candidatos:** `b4aae79d` (validação), `e0bc60d5` (teste), `5189bfbe` (mutante). A CI #47672973587 validou apenas o predecessor documental `0d2f6be29278703a8db15de60aca07f7ec71c045`; não cobre esta correção. Nova CI obrigatória no HEAD atualizado.
+
+**Disposição:** AUD-008 FIXED IN CANDIDATE — VALIDATION PENDING. R2 permanece BLOCKED / NÃO APROVADO; não criar closeout nem promover R3–R5. Nenhum código de produção CHRONOS/V2 foi alterado.
+
