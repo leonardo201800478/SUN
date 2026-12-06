@@ -1,5 +1,8 @@
 # SUN V2 — estado de trabalho e continuidade
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 > **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS. R2 permanece **BLOCKED / NÃO APROVADO**. Último predecessor validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS. Candidata atual de código/teste: `edc734fb3527908191499ce57947ad5d3ca326c1`, com correções candidatas AUD-005 e AUD-003, mas CI NOT RUN. PR #1575 aberta e não mesclada. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem README.md, PROJECT_INSTRUCTIONS.md e ROADMAP.md; registros anteriores permanecem históricos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
