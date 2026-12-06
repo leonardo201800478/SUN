@@ -87,6 +87,9 @@ def _classify_mutation_output(
         "target_assertion_failures": len(target_failures),
         "error_tests": [record[0] for record in errors[:10]],
         "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
+        "unrelated_failure_excerpts": [
+            record[2][-1400:] for record in unrelated_failures[:10]
+        ],
         "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-1800:],
         "expected_failure_fragment": expected_failure_fragment,
     }
