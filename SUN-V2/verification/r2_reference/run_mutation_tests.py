@@ -616,6 +616,17 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: B_restore_accepts_operation_id_with_divergent_snapshot"
         },
         {
+            "name": "B_restore_accepts_forged_registry_child_line",
+            "source_relative": "snapshot_reference.py",
+            "old": "record.restored_causal_line_id != expected_line",
+            "new": "False and record.restored_causal_line_id != expected_line",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_rejects_forged_registry_child_line_atomically"
+            ),
+            "expected_failure_fragment": "R2-MUTATION: B_restore_accepts_forged_registry_child_line"
+        },
+        {
             "name": "B_restore_accepts_parent_or_sibling_line_token",
             "source_relative": "snapshot_reference.py",
             "old": "and token.causal_line_id == state.causal_line_id",
