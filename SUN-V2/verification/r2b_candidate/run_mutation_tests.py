@@ -43,7 +43,7 @@ def _failure_blocks(output: str) -> list[tuple[str, str | None, str]]:
              if lines[position].startswith(("FAIL: ", "ERROR: "))),
             len(lines),
         )
-        records.append((line, _failure_test_id(line), "\\n".join(lines[index:end])))
+        records.append((line, _failure_test_id(line), "\n".join(lines[index:end])))
     return records
 
 
@@ -84,7 +84,7 @@ def _classify_mutation_output(
         "target_assertion_failures": len(target_failures),
         "error_tests": [record[0] for record in errors[:10]],
         "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
-        "target_failure_excerpt": "\\n".join(record[2] for record in target_failures)[-1800:],
+        "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-1800:],
         "expected_failure_fragment": expected_failure_fragment,
     }
 
@@ -137,7 +137,7 @@ def run_mutant(
             if asset.is_file():
                 shutil.copy2(asset, destination / asset.name)
         mutant_path = destination / source.name
-        mutant_path.write_text(mutated, encoding="utf-8", newline="\\n")
+        mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
         completed = subprocess.run(
             [sys.executable, "-m", "unittest", "-v"],
             cwd=destination,
