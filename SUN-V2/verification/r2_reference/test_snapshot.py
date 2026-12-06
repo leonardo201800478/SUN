@@ -1029,6 +1029,30 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertIsNone(result.restored_state)
             self.assertEqual(result.restore_registry, first.restore_registry)
 
+    def test_restore_rejects_forged_registry_child_line_atomically(self):
+        artifact = capture(machine()).artifact
+        active = machine()
+        first = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-forged",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        original = first.restore_registry.operations[0]
+        forged = replace(original, restored_causal_line_id="line-forged-child")
+        forged_registry = RestoreRegistry((forged,))
+        result = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op-forged",
+            parent_causal_line_id="line-root", registry=forged_registry,
+        )
+        self.assertEqual(
+            result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: B_restore_accepts_forged_registry_child_line",
+        )
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+        self.assertEqual(result.restore_registry, forged_registry)
+
     def test_distinct_restore_operations_create_independent_sibling_lines(self):
         artifact = capture(machine()).artifact
         active = machine()
