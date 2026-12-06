@@ -75,6 +75,17 @@ def _validate(ledger: object) -> str | None:
         return "failed ledger lacks error"
     if ledger.completed and (ledger.failed or ledger.pending_effects):
         return "invalid completed ledger"
+    reserved_effects = tuple(
+        effect
+        for _, _, effects in ledger.reservations
+        for effect in effects
+    )
+    represented_effects = ledger.pending_effects + ledger.committed_effects
+    if (
+        len(set(reserved_effects)) != len(reserved_effects)
+        or set(reserved_effects) != set(represented_effects)
+    ):
+        return "reservation effects do not match pending/committed ledger"
     if sum(amount for _, amount, _ in ledger.reservations) != ledger.used:
         return "reservation total disagrees with usage"
     return None
