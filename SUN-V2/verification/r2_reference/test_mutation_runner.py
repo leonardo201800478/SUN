@@ -56,6 +56,21 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         result = _classify_mutation_output(output, 1, {identity})
         self.assertEqual(result["status"], "BLOCKED")
 
+    def test_expected_failure_fragment_must_match_when_configured(self):
+        identity = "test_sample.SampleTests.test_case"
+        output = (
+            f"FAIL: test_case ({identity})\\n"
+            "Traceback (most recent call last):\\n"
+            "AssertionError: expected : R2-MUTATION: exact discriminant\\n"
+        )
+        result = _classify_mutation_output(
+            output, 1, {identity}, "R2-MUTATION: exact discriminant"
+        )
+        self.assertEqual(result["status"], "KILLED")
+        blocked = _classify_mutation_output(
+            output, 1, {identity}, "R2-MUTATION: different discriminant"
+        )
+        self.assertEqual(blocked["status"], "BLOCKED")
     def test_zero_exit_means_survived(self):
         identity = "test_sample.SampleTests.test_case"
         result = _classify_mutation_output("OK\n", 0, {identity})

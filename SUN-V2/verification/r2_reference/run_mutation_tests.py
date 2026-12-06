@@ -49,6 +49,7 @@ def _failure_blocks(output: str) -> list[tuple[str, str | None, str]]:
 
 def _classify_mutation_output(
     output: str, returncode: int, target_ids: set[str],
+    expected_failure_fragment: str | None = None,
 ) -> dict[str, object]:
     """Classify only failures from the declared test IDs; preserve incidental failures."""
     records = _failure_blocks(output)
@@ -63,6 +64,11 @@ def _classify_mutation_output(
                 for record in target_failures if record[1] == identity)
         for identity in target_ids
     )
+
+    if expected_failure_fragment is not None:
+        target_assertion = target_assertion and all(
+            expected_failure_fragment in record[2] for record in target_failures
+        )
 
     if returncode == 0:
         status = "SURVIVED"
@@ -82,7 +88,8 @@ def _classify_mutation_output(
         "target_assertion_failures": len(target_failures),
         "error_tests": [record[0] for record in errors[:10]],
         "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
-        "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-500:],
+        "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-2000:],
+        "expected_failure_fragment": expected_failure_fragment,
     }
 
 
@@ -93,6 +100,7 @@ def run_mutant(
     new: str,
     target_test: str | tuple[str, ...],
     source_relative: str = "deadline_reference.py",
+    expected_failure_fragment: str | None = None,
 ) -> dict[str, object]:
     """Run one targeted regression against an isolated, deliberately mutated oracle module."""
     source_path = HERE / source_relative
@@ -101,7 +109,7 @@ def run_mutant(
     if occurrences != 1:
         return {
             "name": name,
-            "status": "BLOCKED",
+            "status": "INVALID",
             "reason": f"expected one mutation anchor, found {occurrences}",
             "target_test": target_test,
             "source_relative": source_relative,
@@ -148,7 +156,9 @@ def run_mutant(
             "target_test": target_test,
             "source_relative": source_relative,
         }
-    classified = _classify_mutation_output(output, completed.returncode, set(target_ids))
+    classified = _classify_mutation_output(
+        output, completed.returncode, set(target_ids), expected_failure_fragment
+    )
     return {
         "name": name,
         "target_test": target_test,
@@ -187,6 +197,8 @@ def main() -> int:
                 "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
+                "test_partial_order.R2T07PartialOrderTests."
+                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
         },
         {
@@ -722,6 +734,14 @@ def main() -> int:
                 "test_partial_order.R2T07PartialOrderTests."
                 "test_phase_order_with_distinct_evidence_does_not_close_watermark"
             ),
+        },
+        {
+            "name": "B_replay_batch_ignores_resource_exhaustion",
+            "source_relative": "replay_reference.py",
+            "old": "if reservation.code is not ResourceCode.OK:",
+            "new": "if reservation.code is ResourceCode.INVALID_INPUT or reservation.code is ResourceCode.INVARIANT_VIOLATION:",
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_resource_exhaustion_rejects_whole_batch_atomically",
+            "expected_failure_fragment": "R2-MUTATION: capacity exhaustion must reject whole batch",
         },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
