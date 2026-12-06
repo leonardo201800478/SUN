@@ -172,7 +172,7 @@ class R2T12ReplayTests(unittest.TestCase):
                     accepted_batches=(("accepted",),),
                 )
                 result = advance_to(forged, Fraction(7))
-                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_log_outside_profile_participant_contract")
                 self.assertEqual(result.state, forged)
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
@@ -195,7 +195,7 @@ class R2T12ReplayTests(unittest.TestCase):
                     accepted_batches=(tuple(item.identity for item in group),),
                 )
                 result = advance_to(forged, Fraction(7))
-                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_forged_ambiguous_same_time_log")
                 self.assertEqual(result.state, forged)
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
@@ -204,21 +204,21 @@ class R2T12ReplayTests(unittest.TestCase):
         first = accept_input(initial(), event("a", 5, payload="A"))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("b", 5, payload="B"))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(second.state, first.state)
 
     def test_incremental_same_time_explicit_order_must_append_monotonically(self):
         first = accept_input(initial(), event("a", 5, payload="A", order=2))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("b", 5, payload="B", order=1))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(second.state, first.state)
 
     def test_incremental_commutative_ties_use_canonical_identity_order(self):
         first = accept_input(initial(), event("z", 5, commutative=True))
         self.assertEqual(first.code, ReplayCode.OK)
         out_of_order = accept_input(first.state, event("a", 5, commutative=True))
-        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(out_of_order.state, first.state)
 
         canonical_first = accept_input(initial(), event("a", 5, commutative=True))
@@ -233,7 +233,7 @@ class R2T12ReplayTests(unittest.TestCase):
         first = accept_input(initial(), event("later", 6, payload="L"))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("earlier", 5, payload="E"))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_input_before_accepted_future_event")
         self.assertEqual(second.state, first.state)
 
     def test_forged_accepted_log_rejects_decreasing_timestamps(self):
@@ -246,7 +246,7 @@ class R2T12ReplayTests(unittest.TestCase):
             accepted_batches=(("later",), ("earlier",)),
         )
         result = advance_to(forged, Fraction(7))
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_decreasing_accepted_timestamps")
         self.assertEqual(result.state, forged)
 
     def test_applied_input_order_must_match_accepted_sequence(self):
@@ -261,7 +261,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("a", "A"), ("b", "B")),
         )
         result = advance_to(forged, Fraction(8))
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids")
         self.assertEqual(result.state, forged)
 
     def test_applied_input_ledger_must_be_accepted_log_prefix(self):
@@ -276,7 +276,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("b", "B"),),
         )
         result = accept_batch(non_prefix, ())
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids")
         self.assertEqual(result.state, non_prefix)
 
     def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
@@ -290,7 +290,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("a", "tampered"), ("b", "B")),
         )
         result = accept_batch(forged, ())
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_virtual_effect_payload_divergence")
         self.assertEqual(result.state, forged)
 
     def test_empty_batch_still_validates_replay_state(self):
@@ -306,14 +306,14 @@ class R2T12ReplayTests(unittest.TestCase):
         invalid = replace(event("last", 6, payload="B", order=2), input_class="unknown")
         result = accept_batch(state, (valid, invalid))
         self.assertEqual(result.code, ReplayCode.BLOCKED)
-        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix")
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure")
         self.assertEqual(result.state.accepted, ())
 
     def test_batch_rejects_duplicate_identity_before_mutation(self):
         state = initial()
         duplicate = event("same", 5, payload="A", order=1)
         result = accept_batch(state, (duplicate, duplicate))
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_allows_duplicate_identity_inside_batch")
         self.assertEqual(result.state, state)
 
     def test_batch_rejects_partial_retry_without_mutation(self):
@@ -349,7 +349,7 @@ class R2T12ReplayTests(unittest.TestCase):
         accepted = accept_batch(state, batch)
         self.assertEqual(accepted.code, ReplayCode.OK)
         partial_existing = accept_batch(accepted.state, (batch[0],))
-        self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_allows_retry_across_original_batch_boundary")
         self.assertEqual(partial_existing.state, accepted.state)
 
     def test_batch_resource_exhaustion_rejects_whole_batch_atomically(self):
@@ -359,7 +359,7 @@ class R2T12ReplayTests(unittest.TestCase):
         result = accept_batch(state, batch, resource_ledger=ledger, resource_amount=2)
         self.assertEqual(
             result.code, ReplayCode.RESOURCE_EXHAUSTED,
-            "R2-MUTATION: capacity exhaustion must reject whole batch",
+            "R2-MUTATION: capacity exhaustion must reject whole batch; R2-MUTATION: B_replay_batch_ignores_resource_exhaustion",
         )
         self.assertEqual(result.state, state)
         self.assertEqual(result.resource_ledger, ledger)
@@ -372,7 +372,7 @@ class R2T12ReplayTests(unittest.TestCase):
         ledger = ResourceLedger(4)
         result = accept_batch(state, (valid, invalid), resource_ledger=ledger, resource_amount=2)
         self.assertEqual(result.code, ReplayCode.BLOCKED)
-        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix")
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure")
         self.assertEqual(result.resource_ledger, ledger)
         self.assertEqual(ledger.reservations, ())
 

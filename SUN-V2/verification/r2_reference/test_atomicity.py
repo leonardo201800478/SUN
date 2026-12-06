@@ -247,6 +247,7 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
             self.assertIn(
                 capture_result.code,
                 (SnapshotCode.INVALID_INPUT, SnapshotCode.UNSUPPORTED),
+                "R2-MUTATION: B_snapshot_ignores_replay_log_digest_mismatch",
             )
             self.assertIsNone(capture_result.artifact)
             self.assertEqual(capture_result.active_state, invalid_state)

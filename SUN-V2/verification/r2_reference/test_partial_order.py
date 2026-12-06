@@ -42,7 +42,7 @@ class R2T07PartialOrderTests(unittest.TestCase):
             generation=1, at_common=Fraction(10), phase_order=1,
             phase_evidence="capture-B",
         )
-        self.assertEqual(cancellation.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(cancellation.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(cancellation.book, published.book)
 
     def test_phase_order_with_distinct_evidence_does_not_close_watermark(self):

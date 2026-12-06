@@ -89,7 +89,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
             restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
-            self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
+            self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id), "R2-MUTATION: B_snapshot_restore_discards_failed_deadline_state")
 
     def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
         active = machine(watermark=Fraction(9))
@@ -98,7 +98,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             next_marker=None,
         ),))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_ready_transaction_without_marker")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -127,7 +127,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             invalid_state = machine(transactions=(tx,))
             with self.subTest(state=tx.state):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_terminal_transaction_next_marker")
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -150,7 +150,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             ),))
             with self.subTest(status=status):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_pre_dispatch_deadline_commits")
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -287,7 +287,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             )
             with self.subTest(commit_at=commit_at):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_pending_ack_commit_at_closed_watermark")
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -318,7 +318,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             ),
         )
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_pending_ack_commit_without_active_acknowledge")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -355,7 +355,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             commit_at_common=Fraction(3),
         ))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_ack_commit_coordinate_without_effect")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -378,7 +378,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             ))
             with self.subTest(vector=repr(vector)):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_blank_interrupt_vector_sample")
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -393,16 +393,16 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_acknowledge_and_vector_sample_require_accepted_int_atomically(self):
         active = machine(watermark=Fraction(9))
-        invalid_states = (
-            machine(interrupts=InterruptRecord(acknowledge_active=True)),
-            machine(interrupts=InterruptRecord(accepted="NMI", acknowledge_active=True)),
-            machine(interrupts=InterruptRecord(vector_sampled="0x38")),
-            machine(interrupts=InterruptRecord(accepted="NMI", vector_sampled="0x38")),
+        invalid_cases = (
+            (machine(interrupts=InterruptRecord(acknowledge_active=True)), "R2-MUTATION: B_snapshot_accepts_acknowledge_without_accepted_int"),
+            (machine(interrupts=InterruptRecord(accepted="NMI", acknowledge_active=True)), "R2-MUTATION: B_snapshot_accepts_acknowledge_without_accepted_int"),
+            (machine(interrupts=InterruptRecord(vector_sampled="0x38")), "R2-MUTATION: B_snapshot_accepts_vector_without_started_int_acknowledge"),
+            (machine(interrupts=InterruptRecord(accepted="NMI", vector_sampled="0x38")), "R2-MUTATION: B_snapshot_accepts_vector_without_started_int_acknowledge"),
         )
-        for invalid_state in invalid_states:
+        for invalid_state, failure_marker in invalid_cases:
             with self.subTest(interrupts=invalid_state.interrupts):
                 captured = capture(invalid_state)
-                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, failure_marker)
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
@@ -432,7 +432,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             next_marker="first-read",
         ),))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_created_transaction_consumed_progress")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -466,7 +466,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             sampled=(("read", "0x44"),), committed_effects=("w1",),
         ),))
         captured = capture(invalid_state)
-        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_created_transaction_with_applied_markers")
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
@@ -574,7 +574,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         deadline = DeadlineRecord("d", 3, Fraction(9), DeadlineState.FAILED, ("effect-1",), ("effect-2",), "bus fault")
         state = machine(deadlines=(deadline,))
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
-        self.assertEqual(restored.restored_state.deadlines[0], deadline)
+        self.assertEqual(restored.restored_state.deadlines[0], deadline, "R2-MUTATION: B_snapshot_restore_discards_failed_deadline_state")
 
     def test_cancelled_old_generation_and_new_generation_are_both_preserved(self):
         records = (
@@ -709,7 +709,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         for state in invalid_states:
             with self.subTest(cursor=state.input_cursor, consumed=state.consumed_input_ids):
                 result = capture(state)
-                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_ignores_cursor_prefix_divergence")
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
 
@@ -724,7 +724,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         missing_effect = machine(
             input_cursor=1, consumed_input_ids=("input-1",), replay_log=log,
         )
-        self.assertEqual(capture(missing_effect).code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(capture(missing_effect).code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_consumed_input_without_effect_record")
 
         pending_tx = TransactionRecord(
             "tx-input-1", 1, TransactionState.IN_PROGRESS, Fraction(3),
@@ -761,7 +761,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         for log in (forged_digest, forged_identity):
             state = machine(replay_log=log)
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_ignores_replay_log_digest_mismatch")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -793,7 +793,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             )
             state = machine(replay_log=log)
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_ambiguous_same_time_replay_entries")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -818,7 +818,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(**changes)
             with self.subTest(changes=changes):
                 result = capture(state)
-                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_replay_log_with_wrong_rom_identity")
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
 
@@ -887,7 +887,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         for state in (bad_deadline, bad_transaction):
             with self.subTest(state=state):
                 result = capture(state)
-                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_malformed_optional_error_metadata")
                 self.assertIsNone(result.artifact)
                 self.assertEqual(result.active_state, state)
 
@@ -918,7 +918,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         state = machine(transactions=(tx,))
         result = capture(state)
-        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_invalid_transaction_next_marker")
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 
@@ -1024,7 +1024,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             parent_causal_line_id="other-parent", registry=first.restore_registry,
         )
         for result in (divergent_snapshot, divergent_parent):
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_restore_accepts_operation_id_with_divergent_snapshot")
             self.assertEqual(result.active_state, active)
             self.assertIsNone(result.restored_state)
             self.assertEqual(result.restore_registry, first.restore_registry)
@@ -1066,7 +1066,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         first_state = first.restored_state
         self.assertFalse(validate_line_token(
             first_state, LineToken("parent-token", 1, "line-root"),
-        ))
+        ), "R2-MUTATION: B_restore_accepts_parent_or_sibling_line_token")
         self.assertFalse(validate_line_token(
             first_state, LineToken("sibling-token", 1, second.restored_state.causal_line_id),
         ))
@@ -1133,27 +1133,27 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         state = machine(transactions=(tx,))
         result = capture(state)
-        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_accepts_wait_source_without_typed_payload")
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 
     def test_invalid_wait_tw_budget_progress_and_unknown_level_reject_atomically(self):
         invalid_cycles = (
-            WaitCycleRecord(
+            (WaitCycleRecord(
                 WaitSource.AUTOMATIC_TW, 1, 2, 0, (),
                 WaitCycleState.WAITING, "TW", "token", Fraction(5),
-            ),
-            WaitCycleRecord(
+            ), "R2-MUTATION: B_snapshot_allows_consumed_tw_budget_to_exceed_required"),
+            (WaitCycleRecord(
                 WaitSource.FIXTURE_WAIT, 0, 0, 0, (),
                 WaitCycleState.WAITING, "T2", "token", Fraction(4),
-            ),
-            WaitCycleRecord(
+            ), None),
+            (WaitCycleRecord(
                 WaitSource.UNKNOWN, 0, 0, 0,
                 (WaitSampleRecord("known-level", "T2", Fraction(5), False),),
                 WaitCycleState.WAITING, "T2", "token", Fraction(5),
-            ),
+            ), "R2-MUTATION: B_snapshot_converts_unknown_wait_level_to_known"),
         )
-        for cycle in invalid_cycles:
+        for cycle, failure_marker in invalid_cycles:
             tx = TransactionRecord(
                 "tx-invalid-wait", 1, TransactionState.WAITING, Fraction(5),
                 next_marker="sample", wait_source=cycle.source.value,
@@ -1161,7 +1161,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             )
             state = machine(transactions=(tx,))
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, failure_marker)
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -1215,7 +1215,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         for irq in invalid_irqs:
             state = machine(interrupts=irq)
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_future_irq_transition_at_closed_sample_boundary")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -1281,7 +1281,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             commit_at_common=Fraction(12),
         )
         result = capture(machine(interrupts=irq))
-        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_allows_aggregate_ack_without_per_device_ledger")
         self.assertIsNone(result.artifact)
 
 
@@ -1352,7 +1352,7 @@ class R2T11SnapshotTests(unittest.TestCase):
                 ),),
             )
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -1371,7 +1371,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         for invalid in invalid_records:
             result = capture(machine(deadlines=(invalid,)))
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency")
             self.assertIsNone(result.artifact)
 
 
@@ -1393,7 +1393,7 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_missing_required_component_payload_is_unsupported_without_artifact(self):
         state = machine(component_payloads=())
         result = capture(state)
-        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED)
+        self.assertEqual(result.code, SnapshotCode.UNSUPPORTED, "R2-MUTATION: B_snapshot_accepts_missing_required_component_payload")
         self.assertIsNone(result.artifact)
         self.assertEqual(result.active_state, state)
 
@@ -1401,14 +1401,14 @@ class R2T11SnapshotTests(unittest.TestCase):
         state = machine()
         first = state.component_payloads[0]
         invalid_payload_sets = (
-            (replace(first, payload_bytes=b"tampered"),) + state.component_payloads[1:],
-            (replace(first, payload_version="2"),) + state.component_payloads[1:],
-            (replace(first, profile_revision="other-profile-revision"),) + state.component_payloads[1:],
+            ((replace(first, payload_bytes=b"tampered"),) + state.component_payloads[1:], "R2-MUTATION: B_snapshot_ignores_component_payload_digest_mismatch"),
+            ((replace(first, payload_version="2"),) + state.component_payloads[1:], None),
+            ((replace(first, profile_revision="other-profile-revision"),) + state.component_payloads[1:], "R2-MUTATION: B_snapshot_ignores_component_profile_revision_mismatch"),
         )
-        for payloads in invalid_payload_sets:
+        for payloads, failure_marker in invalid_payload_sets:
             invalid_state = machine(component_payloads=payloads)
             result = capture(invalid_state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, failure_marker)
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, invalid_state)
 
@@ -1454,7 +1454,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
-        self.assertEqual(len(first.restored_state.pending_microsteps), 1)
+        self.assertEqual(len(first.restored_state.pending_microsteps), 1, "R2-MUTATION: B_snapshot_restore_drops_pending_microsteps")
         self.assertEqual(len(second.restored_state.pending_microsteps), 1)
         self.assertEqual(
             first.restored_state.pending_microsteps[0].causal_line_id,
@@ -1473,16 +1473,16 @@ class R2T11SnapshotTests(unittest.TestCase):
             Fraction(10), 3, "line-root",
         )
         invalid_cases = (
-            machine(pending_microsteps=(valid, valid)),
-            machine(watermark=Fraction(10), pending_microsteps=(valid,)),
-            machine(pending_microsteps=(replace(valid, microstep=-1),)),
-            machine(pending_microsteps=(replace(valid, generation=-1),)),
-            machine(pending_microsteps=(replace(valid, causal_line_id="line-sibling"),)),
-            machine(pending_microsteps=(replace(valid, owner=""),)),
+            (machine(pending_microsteps=(valid, valid)), None),
+            (machine(watermark=Fraction(10), pending_microsteps=(valid,)), "R2-MUTATION: B_snapshot_allows_pending_microstep_at_closed_watermark"),
+            (machine(pending_microsteps=(replace(valid, microstep=-1),)), None),
+            (machine(pending_microsteps=(replace(valid, generation=-1),)), None),
+            (machine(pending_microsteps=(replace(valid, causal_line_id="line-sibling"),)), "R2-MUTATION: B_snapshot_accepts_pending_microstep_from_parent_line"),
+            (machine(pending_microsteps=(replace(valid, owner=""),)), None),
         )
-        for state in invalid_cases:
+        for state, failure_marker in invalid_cases:
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, failure_marker)
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -1504,7 +1504,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
-        self.assertEqual(retry.restored_state, first.restored_state)
+        self.assertEqual(retry.restored_state, first.restored_state, "R2-MUTATION: B_snapshot_restore_drops_pending_microsteps")
         self.assertEqual(retry.restored_state.pending_microsteps, first.restored_state.pending_microsteps)
 
 
