@@ -290,6 +290,35 @@ Esta evidência valida somente os casos implementados em T01–T04. Não aprova 
 
 A implementação não pertence ao backend e não pode ser importada pelo runtime Rust. Nenhum crate de produção foi criado.
 
+## 8.2 AUD-004 — participantes por classe de entrada
+
+**Interpretação ratificada pelo responsável em 07/12/2026, subordinada a R1 v0.3.21 §16.1.9–10 e §16.1.15–16:**
+
+- O conjunto global de participantes temporais não substitui os conjuntos profile-owned por classe de entrada.
+- O estado de referência declara separadamente `deadline_publish`, `deadline_cancel` e `deadline_replace`.
+- Classe sem declaração, conjunto vazio, conjunto incompleto ou sem o owner direto → `Blocked`; não se calcula `A(E)` parcial.
+- Descritor/identidade malformados → `InvalidInput`. Conversão de clock não comparável → `IndeterminateCausalOrder`.
+- A fronteira de admissão usa somente os participantes da classe aplicável, mais o watermark global quando existente.
+- Substituição é uma transição atômica usando exclusivamente `deadline_replace`; não compõe implicitamente as classes `deadline_cancel` e `deadline_publish`.
+- Para publicação, `D<=W` é classificado como `LateInput` antes de resolver participantes, evidência de fase ou capacidade de microstep.
+
+O oracle primário e o candidato R2-B possuem testes separados para esses casos. Nenhum resultado R2-B é transferido ao oracle R2.
+
+## 8.3 AUD-006 — evidência de ordem de fase profile-owned
+
+**Interpretação ratificada pelo responsável em 07/12/2026; decisão de modelagem R2, sem emenda a R1:**
+
+- `phase_order` numérico, igualdade de `phase_evidence` ou nível numérico de microstep, isoladamente, não provam precedência causal.
+- Uma observação de fase utilizável exige `PhaseRelation` profile-owned com identidade, perfil, revisão, escopos, domínios-fonte, fases e relação estrita `precedes`.
+- Cada observação deve apontar para `PhaseEvidenceBinding` registrado, vinculando evidence ID, relation ID, perfil/revisão, escopo, fonte e domínio-fonte.
+- Relação/evidência ausente, não registrada, incompatível com perfil/revisão/escopo ou que não ordene o par → `IndeterminateCausalOrder`; não fecha watermark nem arbitra conflito não comutativo.
+- Descritor estruturalmente malformado → `InvalidInput`.
+- Grupos simultâneos não comutativos são ordenados topologicamente apenas pelas arestas profile-owned. Pares comutativos podem usar identidade apenas para canonicalização.
+- Cancelamento em `C=D` exige binding válido no escopo `deadline_cancel_claim`; microstep numérico sozinho não autoriza supressão.
+- Snapshot/restore preserva relation ID, perfil/revisão e evidence ID nos registros de deadline/cancelamento, além do registry profile-owned.
+
+A referência R2 e R2-B mantêm validação independente. A equivalência diferencial integral de snapshot/replay R2-B continua fora de escopo e bloqueada pela AUD-005.
+
 ## 9. Critérios de saída R2
 
 R2 só pode ser aprovado quando:
