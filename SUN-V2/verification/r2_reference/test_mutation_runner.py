@@ -42,11 +42,11 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary)
             (destination / "test_sample.py").write_text(
-                "import unittest\\n"
-                "class SampleTests(unittest.TestCase):\\n"
-                "    def test_case(self): self.assertTrue(True)\\n"
-                "class OtherTests(unittest.TestCase):\\n"
-                "    def test_unrelated(self): self.fail('must not run')\\n",
+                "import unittest\n"
+                "class SampleTests(unittest.TestCase):\n"
+                "    def test_case(self): self.assertTrue(True)\n"
+                "class OtherTests(unittest.TestCase):\n"
+                "    def test_unrelated(self): self.fail('must not run')\n",
                 encoding="utf-8",
             )
             result, returncode, diagnostic = runner._run_structured_unittest(
