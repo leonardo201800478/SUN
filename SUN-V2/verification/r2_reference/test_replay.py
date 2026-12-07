@@ -417,6 +417,7 @@ class R2T12ReplayTests(unittest.TestCase):
         invalid_descriptor = replace(event("batch-invalid-descriptor", 6), owner="")
         # Owner remains declared; only the required participant set is incomplete.
         invalid_contract = replace(event("batch-incomplete-contract", 6), participants=("cpu",))
+        invalid_owner = replace(event("batch-undeclared-owner", 6), owner="ghost")
         ledger = ResourceLedger(
             capacity=1, used=1,
             reservations=(("prior", 1, ("existing-effect",)),),
@@ -425,6 +426,7 @@ class R2T12ReplayTests(unittest.TestCase):
         cases = (
             ((valid, invalid_descriptor), ReplayCode.INVALID_INPUT),
             ((valid, invalid_contract), ReplayCode.BLOCKED),
+            ((valid, invalid_owner), ReplayCode.BLOCKED),
         )
         for batch, expected in cases:
             with self.subTest(expected=expected):
