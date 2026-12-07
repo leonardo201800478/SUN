@@ -1,0 +1,65 @@
+# SUN V2 — R2 audit corrections and documentary reconciliation
+**Date:** 07/12/2026
+**Repository:** `leonardo201800478/SUN`
+**Main baseline for this reconciliation:** `aa45c205759f95bd82cbde64b37bd673e8fe8ecb`
+**R1 authority:** v0.3.21, approved and unchanged
+**Gate:** R2 remains `BLOCKED / NOT APPROVED`
+## 1. Evidence boundary
+PR #1580 published the R2 reference candidate at merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. CI #47833816043 is SUCCESS on that executable predecessor: R2 378/378 tests and 57/57 mutants KILLED; R2-B 401/401 tests and 23/23 mutants KILLED; P_d/H_d PASS. The later documentation commit and the correction PRs do not inherit that result.
+The correction cycle below records each exact PR, merged SHA or current head SHA, and the CI run that applies to it. A result is never transferred between different SHAs. No skipped subsystem is described as PASS.
+## 2. R1 blob/commit reconciliation
+| Item | Identifier | Meaning |
+|---|---|---|
+| R1 approval commit | `8315d78acb2105be9b02a005d5a2eebb12e2b81a` | Merge commit for PR #1572 |
+| R1 approved normative content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA at the R1 v0.3.21 approval point |
+| Administrative update | PR #1573, merge SHA `876558c061eeec387a75facb153035f265619b98` | Governance/status synchronization after approval |
+| Current R1 file blob at the correction baseline | `090f9b271f36e59933e645f7c16d1c30862bf64a` | Administrative revision of the approved document |
+The content comparison between approved blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains immutable throughout this correction cycle.
+## 3. R2-AUD correction PRs
+| Finding | PR | Final merge SHA / current head SHA | CI evidence | Disposition |
+|---|---:|---|---|---|
+| AUD-001 | [#1582](https://github.com/leonardo201800478/SUN/pull/1582) | Merge `ddf9406033b5531ecd6d38a4cb593d0b17b4ed3f` | #47863668099 SUCCESS; 384/384 tests; 57/57 mutants KILLED | **MERGED** |
+| AUD-002 | [#1583](https://github.com/leonardo201800478/SUN/pull/1583) | Head `7981c780e87a224631f641387eb1196cb30b87bc` | #47867591461 in progress at recording | **OPEN — CI pending** |
+| AUD-003 | [#1584](https://github.com/leonardo201800478/SUN/pull/1584) | Merge `6346e7b526db32d104ed200c9137edd968974829` | #47863807830 SUCCESS; 386/386 tests; 57/57 mutants KILLED | **MERGED** |
+| AUD-004 | [#1585](https://github.com/leonardo201800478/SUN/pull/1585) | Merge `0bda97409892564a73a5f18f5f1bb35a4d51847b` | #47865518505 SUCCESS; 387/387 tests; 57/57 mutants KILLED | **MERGED** |
+| AUD-005/006 | [#1586](https://github.com/leonardo201800478/SUN/pull/1586) | Merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb` | #47866216417 SUCCESS; 395/395 tests; 57/57 mutants KILLED | **MERGED** |
+| AUD-007 | [#1587](https://github.com/leonardo201800478/SUN/pull/1587) | Merge `e6d1c6b548b929bfc9a158206c4f99548d9ebc5f` | #47844329252 SUCCESS; R2/R2-B mutation-runner checks PASS | **MERGED** |
+| AUD-008 | [#1588](https://github.com/leonardo201800478/SUN/pull/1588) | Head at last successful documentation CI: `a80b2d24d87b6f74b8075cb978d0b036ed670a76` | Documentation CI #47868416399 SUCCESS on the recorded predecessor head; this status update requires a fresh CI | **OPEN — documentation reconciliation** |
+### AUD-001 — deadline generation precedence
+Generation monotonicity and prior-generation terminality are checked before participant completeness and temporal/resource admission classification. Directed regressions and a discriminating mutation pass on the merged candidate.
+### AUD-002 — replay batch/resource preflight
+The correction makes whole-batch structural validation the single authority for participant contracts, duplicate identities and retry boundaries. Resource ledger/capacity preflight precedes temporal LateInput classification. Resource reservations and replay state remain unchanged when a later event fails temporal admission. The temporal rollback regression covers a batch whose later event has a higher participant frontier. The latest branch also consolidates the R2 mutation inventory with the snapshot mutants introduced by AUD-005/006. Its current CI run is pending; do not merge until all 57 R2 mutants are KILLED and the full workflow succeeds.
+### AUD-003 — replay horizons and closed watermark
+Reject horizons behind participant progress or W, and accepted inputs at/before W that remain unapplied. Validate state before the idempotent target-equals-frontier path. Preserve state on rejection. Merged after 386/386 tests and 57/57 mutants passed.
+### AUD-004 — participant taxonomy
+Empty required participant sets and undeclared owners are InvalidInput; a declared but incomplete participant set remains Blocked. Publication and cancellation classification use parity fixtures. Merged after 387/387 tests and 57/57 mutants passed.
+### AUD-005/006 — snapshot cross-ledger invariants
+Validate deadlines, pending cancellation records, transactions, WAIT cycle state, replay effects, component payloads and restore descriptors consistently. A pending cancellation is a separate `CancellationRecord` referencing a `Scheduled` deadline; the snapshot model has no `DeadlineState.CANCEL_PENDING` enum value. The tests avoid inventing one. Preserve `phase_order` as an exact integer without imposing an unsupported physical range. Merged after 395/395 tests and 57/57 mutants passed.
+### AUD-007 — mutation-runner isolation
+Execute only each mutant's declared fully qualified target tests. Bound subprocess execution to 60 seconds; timeout is ERROR, never KILLED. A nonzero process exit cannot be overridden by a success report. Merged after full CI success.
+### AUD-008 — documentary reconciliation
+Update the project status, R1 blob identity, R2 publication history, correction PRs and evidence boundaries. The documentation PR must be revalidated on its current head after the final AUD-002 outcome is known.
+## 4. Required acceptance evidence
+- Reproduce the counterexample or document why the base already contains a partial mitigation.
+- Run directed regressions and the complete owning R2/R2-B suite.
+- Run mutation tests; every mutator must be KILLED by its declared target and discriminating assertion.
+- Confirm that no unrelated test kills a mutant, no false PASS/KILLED is possible, and exit-code/timeout handling is correct.
+- Verify atomicity across replay state, resource ledgers, cursor, watermark, horizons, registry and effects.
+- Record exact SHA, Python/OS versions, test/mutation totals, report hashes and CI run.
+- Keep R1 and production CHRONOS/V2 unchanged.
+## 5. Architectural and governance boundaries
+- `r2_reference/` remains the primary R1 reference oracle, subject to the independent audit and formal R2 approval.
+- `r2b_candidate/` remains experimental/differential; passing tests do not make it an independent equivalent oracle.
+- Shared modules are shared evidence, not proof of oracle independence.
+- Synthetic phase metadata is not physical timing evidence.
+- R2-B lifecycle-only behavior and non-comparable paths remain explicitly bounded.
+- R3 remains blocked. R4 and R5 remain not approved.
+- No production CHRONOS/V2 code is authorized before R5.
+## 6. Next sequence
+1. Complete CI for AUD-002 on head `22b95868...`; fix any failing mutation or regression in its owning branch.
+2. Merge AUD-002 only after its exact-head CI and required checks succeed.
+3. Rebase/update this documentation PR to the resulting main SHA, refresh the correction matrix, and rerun documentation CI.
+4. Merge AUD-008 after its exact-head CI succeeds.
+5. Generate a new Antigravity brief from the final merged SHA and submit the independent audit.
+6. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
+**Current recommendation:** `BLOCKED`. Four functional correction PRs and the mutation-runner prerequisite are merged, but AUD-002 and documentary reconciliation remain open. R2 is not approved.
