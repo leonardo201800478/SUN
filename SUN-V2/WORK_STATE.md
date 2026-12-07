@@ -1,9 +1,13 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **AVISO DE AUTORIDADE — 05/12/2026:** R0 e R1 v0.3.21 APROVADOS; R2–R5 NÃO APROVADOS. R1 foi aprovado após EXIT-01/02/03 = PASS, findings C06/W ausente e NMI resolvidos, PR #1572 integrada e CI #47516641020 SUCCESS. R2 é o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Prevalecem `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; registros anteriores permanecem históricos.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — PR #1575 HEAD `341998bf8226abae01ec81fa7e1cb90241f3036f`:** CI #47749615694 terminou FAILURE no job de mutação do candidato R2-B; os jobs R2 principal, P_d/H_d, Rust workspace, PowerShell, isolamento V1 e higiene documental passaram. Não declarar o HEAD atual integralmente validado. Última CI integral SUCCESS: #47704714004 no SHA `ae9363bca1b521311c2ca6a3c2f95129b21191c9` — R2 371/371 testes e 57/57 mutantes KILLED; R2-B 395/395 testes e 23/23 mutantes KILLED; Rust fmt/Clippy/testes/build Release e demais checks aplicáveis PASS. R2 permanece BLOCKED / NÃO APROVADO até corrigir a falha atual, concluir revisão adversarial independente, closeout e aprovação explícita. PR #1575 OPEN e não mesclada. R3–R5 e produção CHRONOS/V2 bloqueados.
+
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`); R2 em revalidação na PR #1575, não aprovado; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-05
+
+**Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
+**Última atualização:** 2026-12-07
 **Branch desta atualização:** `docs/s1-r1-authority-sync`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
