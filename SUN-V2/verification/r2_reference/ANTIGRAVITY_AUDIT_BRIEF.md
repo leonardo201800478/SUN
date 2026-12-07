@@ -1,4 +1,4 @@
-> **NOTICE — 07/12/2026:** This brief predates the final integration of AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007, and the ongoing AUD-002 correction in PR #1583. Do not treat it as the final re-audit package. A replacement brief must be generated from the exact final merged SHA after AUD-002 passes CI and is integrated; documentary reconciliation is in PR #1588. R2 remains BLOCKED / NOT APPROVED.
+> **NOTICE — 07/12/2026:** This brief predates the final integration of AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007, and the completed AUD-002 correction in PR #1583 (397/397 tests and 58/58 mutants PASS). Do not treat it as the final re-audit package. A replacement brief must be generated from the exact final merged SHA after all AUD-001–007 corrections are integrated; documentary reconciliation is in PR #1588. R2 remains BLOCKED / NOT APPROVED.
 
 # Antigravity — R2 independent code audit brief
 
