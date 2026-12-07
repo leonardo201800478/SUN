@@ -6,7 +6,9 @@
 
 **Gate de referência:** R1 — especificação verificável; este arquivo é apenas a emenda candidata v0.3.19
 
-**Status:** **CANDIDATO R1 v0.3.19 — NÃO NORMATIVO / NÃO APROVADO**. O texto normativo vigente é R1 v0.3.18 (`ac912f342ff303b3fdc554b90d00e85b23d86c76`), aprovado. Esta cópia propõe uma emenda e não substitui nem modifica o texto aprovado. Esta emenda esclarece a exceção de publicação, declara a classe estrita `deadline_replace`, formaliza relações de fase profile-owned com proveniência comparável e detalha a proveniência pai→filho, o token de dispatch e o fechamento de W para eventos no mesmo instante; permanece proposta até revisão e aprovação formal do gate R1.
+> **ARQUIVO HISTÓRICO SUPERSEDIDO — NÃO USAR COMO AUTORIDADE.** R1 v0.3.21 foi aprovado em 05/12/2026 e é a única autoridade normativa vigente. Esta cópia v0.3.19 permanece no repositório somente para preservar proveniência histórica da proposta; suas cláusulas não podem ser usadas para justificar implementação/testes atuais sem rastreabilidade explícita ao R1 v0.3.21 aprovado.
+
+**Status histórico:** **CANDIDATO R1 v0.3.19 — NÃO NORMATIVO / NÃO APROVADO**. Na época, o texto normativo de referência era R1 v0.3.18. Esta cópia propunha uma emenda e nunca substituiu o texto aprovado. A proposta foi supersedida pela aprovação posterior de R1 v0.3.21 (PR #1572; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`).
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
