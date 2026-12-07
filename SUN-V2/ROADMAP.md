@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 05/12/2026:** R0 APROVADO; R1 v0.3.21 **APROVADO** (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2, R3, R4 e R5 **NÃO APROVADOS**. A aprovação R1 foi registrada sob delegação de autoridade técnica concedida pelo responsável do projeto. Nenhum código de produção CHRONOS/V2 antes da aprovação atual de R5. Código existente permanece preservado; não há rollback automático.
+> **GOVERNANÇA VIGENTE — 07/12/2026: R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, CI #47516641020 SUCCESS); R2 EM REVALIDAÇÃO na PR #1575, BLOCKED / NÃO APROVADO; R3–R5 NÃO APROVADOS. Última CI integral SUCCESS do candidato R2: #47704714004 no SHA `ae9363bca1b521311c2ca6a3c2f95129b21191c9` (R2 371/371 testes, 57/57 mutantes KILLED; R2-B 395/395 testes, 23/23 mutantes KILLED). HEAD atual da PR #1575: `341998bf8226abae01ec81fa7e1cb90241f3036f`; CI #47749615694 terminou FAILURE no job de mutação do candidato R2-B. Revisão adversarial independente, closeout e aprovação explícita de R2 permanecem pendentes. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.** Registros históricos permanecem preservados; nenhum gate posterior ou código de produção é promovido por CI isolada.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
-**Status vigente:** R0 APROVADO; R1 v0.3.21 APROVADO após EXIT-01/02/03 = PASS e findings R1-S1-001/R1-S1-002 resolvidos; R2, R3, R4 e R5 NÃO APROVADOS. `accept_batch()` atômico e `input_cursor` permanecem decisões publicadas. AUD-015–019 são validações/composições para R2. A baseline CHRONOS da PR #1569 continua proposta técnica para R5, não decisão aprovada. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
+**Status vigente:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 EM REVALIDAÇÃO na PR #1575, BLOCKED / NÃO APROVADO; R3–R5 NÃO APROVADOS. Última CI integral SUCCESS: #47704714004 no SHA `ae9363bca1b521311c2ca6a3c2f95129b21191c9`; CI #47749615694 falhou no job de mutação R2-B do HEAD atual `341998bf8226abae01ec81fa7e1cb90241f3036f`. Revisão adversarial independente, closeout e aprovação explícita permanecem pendentes. `accept_batch()` atômico e `input_cursor` permanecem decisões normativas publicadas. A baseline CHRONOS da PR #1569 continua proposta técnica para R5, não decisão aprovada. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
 **Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -119,11 +119,11 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1 vigente:** APROVADO em 05/12/2026 sobre v0.3.21; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI aplicável SUCCESS. Próximo gate permitido: R2, ainda não iniciado nesta etapa.
+**Gate R1 vigente:** APROVADO em 05/12/2026 sobre v0.3.21; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI aplicável SUCCESS. R2 está em revalidação na PR #1575; o HEAD atual `341998bf8226abae01ec81fa7e1cb90241f3036f` falhou no job de mutação R2-B (#47749615694).
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: NÃO APROVADO / NÃO INICIADO NESTA ETAPA.** Reutilizar o modelo R2 e as evidências históricas existentes; revalidar sua aderência ao R1 v0.3.21 aprovado e à baseline CHRONOS publicada. Não reconstruir o oráculo nem repetir a suíte completa sem mudança material de contrato. Consulte [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
+**Status vigente: EM REVALIDAÇÃO — NÃO APROVADO.** PR #1575 revalida o oráculo contra R1 v0.3.21. A última CI integral SUCCESS é #47704714004 no SHA `ae9363bca1b521311c2ca6a3c2f95129b21191c9`; a CI #47749615694 falhou no job de mutação R2-B do HEAD atual `341998bf8226abae01ec81fa7e1cb90241f3036f`. Revisão adversarial independente, closeout e aprovação explícita permanecem pendentes. Consulte [PR #1575](https://github.com/leonardo201800478/SUN/pull/1575), [R2_CLOSEOUT.md](docs/temporal-core/R2_CLOSEOUT.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md) e [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -131,7 +131,7 @@ Entregas:
 - cenários adversariais com seeds, perfil, entradas, primeira divergência e estado mínimo reproduzível;
 - UNKNOWN físico preservado como indeterminação/restrição, nunca promovido a FACT.
 
-**Gate R2 vigente:** NÃO APROVADO. Os resultados históricos (incluindo 302/302 e demais execuções registradas nos respectivos SHAs) são evidência reutilizável, não aprovação automática. Executar somente os testes discriminantes exigidos pelas diferenças do R1 atual; R3 só começa após aprovação explícita de R2.
+**Gate R2 vigente:** NÃO APROVADO. A automação do HEAD atual não está integralmente verde: CI #47749615694 falhou no job de mutação R2-B. O último SHA integralmente validado permanece `ae9363bca1b521311c2ca6a3c2f95129b21191c9` (CI #47704714004). Revisão adversarial independente, closeout e aprovação explícita ainda pendentes. Resultados históricos permanecem vinculados aos respectivos SHAs. R3 só começa após aprovação explícita de R2.
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente:** executar a Sprint S1: revisão independente de R1 v0.3.20, revalidação direcionada R2, decisão R3 com evidências existentes, revisão R4 e decisão R5. Se R5 for aprovado, iniciar imediatamente a primeira PR de produção CHRONOS; se não, registrar BLOCKED sem antecipar código. Os addenda pós-R5 abaixo são registros históricos, não autorização atual.
+**Próxima ação vigente (07/12/2026):** concluir a revisão adversarial e a correção da falha de mutação R2-B na PR #1575; reexecutar CI integral no HEAD final; fechar R2 somente após revisão, closeout e aprovação explícita. R3 permanece bloqueado até aprovação R2; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Os addenda posteriores são registros históricos, não autorização atual.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
