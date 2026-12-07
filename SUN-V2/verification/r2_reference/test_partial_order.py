@@ -10,7 +10,7 @@ from chronos_reference import (
     ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
 )
 from deadline_reference import (
-    DeadlineBook, DeadlineCode, arbitrate_cancellations, cancel_deadline, close_watermark,
+    Deadline, DeadlineBook, DeadlineCode, arbitrate_cancellations, cancel_deadline, close_watermark,
     publish_deadline,
 )
 
@@ -76,6 +76,17 @@ class R2T07PartialOrderTests(unittest.TestCase):
         )
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, book)
+
+    def test_phase_metadata_cannot_close_without_profile_registry(self):
+        deadline = Deadline(
+            owner="cpu", identity="unbound", generation=1,
+            at_common=Fraction(10), effect_id="effect-unbound",
+            phase_order=1, phase_evidence="orphan-evidence",
+        )
+        book = DeadlineBook(deadlines=(deadline,))
+        result = close_watermark(book, Fraction(10))
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, book)
 
     def test_distinct_unbound_phase_labels_do_not_close_watermark(self):
         book = DeadlineBook()
