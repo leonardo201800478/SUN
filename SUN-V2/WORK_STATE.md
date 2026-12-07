@@ -1477,4 +1477,4 @@ PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785
 
 ## Sincronização documental final — 07/12/2026
 
-PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. A PR corrigiu os resumos que ainda descreviam #1588 como aberta depois de sua própria integração. Todas as correções AUD-001–008 e a reconciliação documental estão na main. O gate R2 continua BLOCKED / NOT APPROVED exclusivamente até a auditoria independente Antigravity, closeout formal e aprovação explícita. O novo brief deve ser gerado a partir do SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`.
+PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. A PR corrigiu os resumos que ainda descreviam #1588 como aberta depois de sua própria integração. Todas as correções AUD-001–008 e a reconciliação documental estão na main. O gate R2 continua BLOCKED / NOT APPROVED exclusivamente até a auditoria independente Antigravity, closeout formal e aprovação explícita. O novo brief deve ser gerado a partir do HEAD atual da branch `main`, resolvido imediatamente antes da auditoria.
