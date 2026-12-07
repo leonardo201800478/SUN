@@ -916,30 +916,110 @@ def arbitrate_cancellations(
                               "all admitted cancellations arbitrated")
 
 
-def _causal_order_is_known(group: list[Deadline]) -> bool:
-    """Check each logical microstep independently; no insertion-order physics."""
-    levels = sorted({item.microstep for item in group})
-    for level in levels:
-        same_level = [item for item in group if item.microstep == level]
-        if len(same_level) < 2 or all(item.commutative for item in same_level):
-            continue
-        if any(
-            item.phase_order is None or item.phase_evidence is None
-            for item in same_level
-        ):
-            return False
-        if len({item.phase_evidence for item in same_level}) != 1:
-            return False
-        if len({item.phase_order for item in same_level}) != len(same_level):
-            return False
-    return True
+def _causal_order_error(
+    group: list[Deadline], state: ReferenceState | None
+) -> tuple[DeadlineCode, str] | None:
+    """Require a registered profile relation for every non-commutative pair."""
+    if len(group) < 2 or all(item.commutative for item in group):
+        return None
+    if not isinstance(state, ReferenceState):
+        return (
+            DeadlineCode.INDETERMINATE,
+            "profile-owned phase relation is required for non-commutative events",
+        )
+    for index, left in enumerate(group):
+        for right in group[index + 1:]:
+            if left.commutative and right.commutative:
+                continue
+            precedes, code, detail = _compare_phase(
+                state,
+                left_relation_id=left.phase_relation_id,
+                left_order=left.phase_order,
+                left_evidence=left.phase_evidence,
+                left_profile=left.phase_profile,
+                left_profile_revision=left.phase_profile_revision,
+                right_relation_id=right.phase_relation_id,
+                right_order=right.phase_order,
+                right_evidence=right.phase_evidence,
+                right_profile=right.phase_profile,
+                right_profile_revision=right.phase_profile_revision,
+                scope="deadline_watermark_group",
+            )
+            if code is not None:
+                return code, detail
+            if precedes is None:
+                return (
+                    DeadlineCode.INDETERMINATE,
+                    detail or "profile relation does not prove a strict event order",
+                )
+    return None
 
 
-def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEvaluation:
-    """Close W only after cancellation arbitration and causal tie validation."""
-    book_error = _validate_book_state(book)
+def _order_deadline_group(
+    group: list[Deadline], state: ReferenceState | None
+) -> list[Deadline] | None:
+    """Topologically order strict profile edges; identity breaks commuting ties."""
+    remaining = list(group)
+    ordered: list[Deadline] = []
+    while remaining:
+        minima: list[Deadline] = []
+        for candidate in remaining:
+            has_predecessor = False
+            for other in remaining:
+                if other is candidate or (other.commutative and candidate.commutative):
+                    continue
+                if not isinstance(state, ReferenceState):
+                    return None
+                precedes, code, _ = _compare_phase(
+                    state,
+                    left_relation_id=other.phase_relation_id,
+                    left_order=other.phase_order,
+                    left_evidence=other.phase_evidence,
+                    left_profile=other.phase_profile,
+                    left_profile_revision=other.phase_profile_revision,
+                    right_relation_id=candidate.phase_relation_id,
+                    right_order=candidate.phase_order,
+                    right_evidence=candidate.phase_evidence,
+                    right_profile=candidate.phase_profile,
+                    right_profile_revision=candidate.phase_profile_revision,
+                    scope="deadline_watermark_group",
+                )
+                if code is not None:
+                    return None
+                if precedes is True:
+                    has_predecessor = True
+                    break
+            if not has_predecessor:
+                minima.append(candidate)
+        if not minima:
+            return None
+        minima.sort(key=lambda item: item.identity)
+        chosen = minima[0]
+        ordered.append(chosen)
+        remaining.remove(chosen)
+    return ordered
+
+
+def close_watermark(
+    book: DeadlineBook,
+    target_common: Fraction,
+    state: ReferenceState | None = None,
+) -> DeadlineEvaluation:
+    """Close W only after cancellation arbitration and profile-owned causal ordering."""
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return DeadlineEvaluation(
+                book, _reference_state_error_code(state_error), state_error
+            )
+        if state.watermark_common != book.watermark_common:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "deadline and reference watermarks disagree",
+            )
     if not _exact(target_common):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "watermark target must be exact")
@@ -950,27 +1030,25 @@ def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEval
         deadline = _find(book, request.identity, request.generation)
         if deadline is not None and deadline.at_common <= target_common:
             return DeadlineEvaluation(book, DeadlineCode.BLOCKED,
-                                      "admitted C<D cancellation must be arbitrated before W closes D")
+                                      "admitted cancellation must be arbitrated before W closes D")
     due = [
         item for item in book.deadlines
         if item.status is DeadlineStatus.SCHEDULED and item.at_common <= target_common
     ]
     instants = sorted({item.at_common for item in due})
-    for instant in instants:
-        group = [item for item in due if item.at_common == instant]
-        if not _causal_order_is_known(group):
-            return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                      "simultaneous non-commutative events have no proven causal order")
     ordered: list[Deadline] = []
     for instant in instants:
         group = [item for item in due if item.at_common == instant]
-        for level in sorted({item.microstep for item in group}):
-            same_level = [item for item in group if item.microstep == level]
-            if len(same_level) > 1 and not all(item.commutative for item in same_level):
-                same_level.sort(key=lambda item: item.phase_order)
-            else:
-                same_level.sort(key=lambda item: item.identity)
-            ordered.extend(same_level)
+        order_error = _causal_order_error(group, state)
+        if order_error is not None:
+            return DeadlineEvaluation(book, order_error[0], order_error[1])
+        group_ordered = _order_deadline_group(group, state)
+        if group_ordered is None:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "profile-owned phase relation does not provide an acyclic strict order",
+            )
+        ordered.extend(group_ordered)
     next_book = book
     for item in ordered:
         next_book = _replace_deadline(
