@@ -36,7 +36,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 O **CHRONOS / Temporal Core** é o componente previsto para governar o tempo virtual e a coordenação causal no V2. A baseline técnica atual está consolidada em `docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md`: híbrido conservador, tempo exato `MachineTime(u128)` com resto/fase racional, avanço limitado, sincronização causal sob demanda, agenda seletiva de deadlines e coordenação single-thread inicial. Essa baseline foi publicada para deliberação R5; é proposta técnica, não aprovação vigente. ADR-0004/0005 permanecem registros históricos e não substituem os gates atuais. Até aprovação vigente de R5, não há autorização para iniciar ou ampliar código de produção CHRONOS/V2.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
-- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos R1 v0.3.21 aprovados. A aprovação R1 não escolhe representação/algoritmo nem autoriza produção; essas decisões continuam condicionadas aos gates R2–R5.
+- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem usar R1 v0.3.21 como baseline contratual em elaboração, ainda não aprovado no Gate R1. A aprovação R1 não escolhe representação/algoritmo nem autoriza produção; essas decisões continuam condicionadas aos gates R2–R5.
 - Preservar resto/fase nas conversões de domínio; não usar ponto flutuante como fonte de verdade temporal.
 - Não inventar fases físicas, precedência elétrica, WAIT interno ou microtiming sem evidência.
 - Distinguir TW automático do Z80, WAIT externo e WAIT injetado por fixture.
@@ -62,7 +62,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 aprovado; R2 publicado e ainda BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; todas as PRs de correção AUD-001–008 estão publicadas na main. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
+A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; todas as PRs de correção AUD-001–008 estão publicadas na main. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
