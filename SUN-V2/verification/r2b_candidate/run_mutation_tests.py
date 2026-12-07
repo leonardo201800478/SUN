@@ -180,7 +180,7 @@ class StructuredResult(unittest.TestResult):
 
 
 try:
-    suite = unittest.defaultTestLoader.discover(".")
+    suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[1:])
     result = StructuredResult()
     suite.run(result)
     payload = {
@@ -205,12 +205,12 @@ print("__SUN_MUTATION_RESULT__" + json.dumps(payload, sort_keys=True))
 
 
 def _run_structured_unittest(
-    destination: Path, environment: dict[str, str]
+    destination: Path, environment: dict[str, str], target_ids: tuple[str, ...]
 ) -> tuple[dict[str, object] | None, int, str]:
-    """Execute discovery and capture unittest's structured exception objects."""
+    """Execute only declared fully-qualified tests and capture structured results."""
     try:
         completed = subprocess.run(
-            [sys.executable, "-c", _STRUCTURED_UNITTEST_RUNNER],
+            [sys.executable, "-c", _STRUCTURED_UNITTEST_RUNNER, *target_ids],
             cwd=destination,
             env=environment,
             text=True,
@@ -308,7 +308,7 @@ def run_mutant(
                 mutated, encoding="utf-8", newline="\n"
             )
             report, returncode, diagnostic = _run_structured_unittest(
-                destination, environment
+                destination, environment, target_tests
             )
     except OSError as exc:
         return {
@@ -332,7 +332,7 @@ def run_mutant(
         "name": name,
         "source": source_relative,
         "target_test": target_test,
-        "scope": "complete unittest discovery suite",
+        "scope": "declared fully-qualified target tests",
         "tests_run": report.get("tests_run", 0) if report else None,
         "mutant_sha256": sha256(mutated.encode("utf-8")),
         "exit_code": returncode,
