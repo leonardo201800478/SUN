@@ -1051,9 +1051,9 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ---
 
-## Reset de governança dos gates temporais — 2026-12-04
+## Reset de governança dos gates temporais — 2026-12-04 (REGISTRO HISTÓRICO SUPERSEDIDO)
 
-**Decisão vigente do responsável:** R0 permanece APROVADO; R1 está EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 estão NÃO APROVADOS na sequência atual. Nenhum novo código de produção CHRONOS/V2 até aprovação vigente de R5.
+**Decisão do responsável em 04/12/2026 — HISTÓRICA, não vigente:** naquele momento R0 permanecia APROVADO e R1/R2–R5 estavam NÃO APROVADOS. Esta decisão foi supersedida pela aprovação explícita de R1 v0.3.21 em 05/12/2026 (PR #1572). O estado vigente é o resumo executivo no início deste arquivo: R0/R1 APROVADOS; R2 BLOCKED / NÃO APROVADO após auditoria independente Manus; R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 - Branch de documentação: `governance/reset-r1-r5-status-2026-12-04`.
 - A atualização preserva os registros históricos, SHAs, CI runs, closeouts e decisões anteriores; não apaga commits, não reescreve fatos passados e não reverte automaticamente o código já publicado.
@@ -1065,7 +1065,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Componentes já presentes na main permanecem preservados para auditoria; este reset bloqueia novas ampliações de produção, não determina rollback automático.
 - CI/merge da PR documental não promove gate técnico. Para arquivos Markdown, executar higiene documental e classificação de impacto; testes Rust não são pertinentes.
 
-**Próxima etapa autorizada:** revisão e atualização do R1. Somente após aprovação explícita de R1 poderá ser iniciado o ciclo atual de R2, seguido estritamente por R3, R4 e R5.
+**Próxima etapa autorizada à época (04/12/2026; HISTÓRICA):** revisão e atualização do R1. Esta instrução foi concluída e supersedida pela aprovação de R1 v0.3.21 em 05/12/2026; não usar como próximo passo atual.
 
 
 ---
