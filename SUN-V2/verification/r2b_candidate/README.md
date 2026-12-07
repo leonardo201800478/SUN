@@ -3,9 +3,9 @@
 **Status:** experimental candidate; non-normative; not approved.
 **Baseline oracle copied from main:** `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.
 **Candidate source:** PR #1421, with cumulative dispatch/replay/restore increments through #1446.
-**Normative authority:** R1 v0.3.18 and R2 remain approved and untouched. R3 remains CLOSED — NO CANDIDATE SELECTED. R1 v0.3.19/R2-B is NOT APPROVED.
+**Normative authority:** R1 v0.3.21 is APPROVED. R2 is BLOCKED / NOT APPROVED pending correction review, independent audit and explicit closeout. R2-B remains an experimental, non-normative candidate and is NOT APPROVED; its passing tests do not establish equivalence with R2. R3–R5 are NOT APPROVED in the current gate sequence.
 
-This directory is a self-contained copy of the approved R2 reference suite, overlaid only with the R2-B candidate modules and tests. It does not modify `SUN-V2/verification/r2_reference/`. The copied snapshot files include the current mainline state (including the already merged #1474 work); the old #1444 snapshot branch is not treated as a source of authority.
+This directory is a self-contained snapshot of the R2 reference test suite, overlaid only with the R2-B candidate modules and tests. It is not an approved oracle and does not modify `SUN-V2/verification/r2_reference/`. The copied snapshot files include the mainline state at the recorded baseline; the old #1444 snapshot branch is not treated as a source of authority. Passing R2-B tests does not establish full semantic equivalence or promote the R2-B gate.
 
 ## Run on Windows
 
