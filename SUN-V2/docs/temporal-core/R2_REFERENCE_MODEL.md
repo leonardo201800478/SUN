@@ -698,12 +698,12 @@ Commits:
 A matriz executável R2-T14 agora cobre os quatro grupos normativos: resolução de obrigação e emissão no próximo microstep; repetição sem progresso -> Blocked sem mutação; permutação de obrigações independentes/comutativas; ciclo de emissão no mesmo instante limitado por ResourceExhausted sem mutação parcial. A matriz R2-T07 também tem caso executável de conflito não comutativo UNKNOWN que impede fechamento de W. Ambos aguardam revalidação independente; R2-T06 continua parcial. R2 permanece EM ANDAMENTO; R3–R5 BLOQUEADOS. Nenhum código de produção CHRONOS/V2 foi introduzido.
 ### 8.1.20 Arbitragem explícita de cancelamento e claim no mesmo instante — 25/11/2026
 
-R1 §16.5.1 e §16.5.13 permitem decidir C=D somente quando o perfil declara relação causal/microstep explícita; sem essa relação, o resultado permanece IndeterminateCausalOrder. O oráculo anterior sempre retornava indeterminado em C=D e não conseguia representar a alternativa explicitamente ordenada.
+**Registro histórico — comportamento de 25/11/2026, SUPERSEDIDO pela decisão AUD-006 de 07/12/2026.** A implementação/validação abaixo tratava microstep numérico ou igualdade de `phase_evidence` como suficiente em alguns casos. Essa interpretação não é mais normativa e não deve ser usada para aprovar o Gate R2. A seção 8.3 define a regra vigente: somente uma relação profile-owned e evidence binding válidos provam ordem; microstep numérico e igualdade de strings não bastam.
 
-Correção em deadline_reference.py:
-- Cancellation agora preserva microstep_level, phase_order e phase_evidence opcionais.
-- _cancellation_precedes_deadline() compara microsteps lógicos distintos; no mesmo microstep, só compara phase_order quando ambos os lados têm a mesma evidência e posições distintas.
-- cancel_deadline() mantém a precedência C<=A(E) -> LateInput antes da arbitragem C/D. Com C=D e relação explícita anterior ao claim, admite o cancelamento; relação posterior -> LateInput; relação ausente/ambígua -> IndeterminateCausalOrder.
+Correção histórica em deadline_reference.py:
+- Cancellation preservava microstep_level, phase_order e phase_evidence opcionais.
+- A comparação de microsteps distintos e phase_order com evidência textual comum era a regra histórica, agora removida/substituída pela validação de relation ID, perfil/revisão, escopo e evidence binding.
+- cancel_deadline() mantém a precedência C<=A(E) -> LateInput antes da arbitragem C/D. C=D só é decidido com relation/evidence profile-owned no escopo `deadline_cancel_claim`; relação posterior -> LateInput; ausência/ambiguidade -> IndeterminateCausalOrder.
 - _validate_book_state() aplica a mesma relação a cancelamentos pendentes pré-construídos/restaurados. W>=D continua sendo LateInput; cancelamento admitido no mesmo instante precisa ser arbitrado antes de W fechar D.
 - Publicação D=P_d com W<D foi acrescentada à matriz: microstep explícito admite; sem microstep permanece indeterminada.
 
