@@ -25,7 +25,7 @@
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
 | Dias 1–2 | **R1 — fechamento** | **CONCLUÍDO:** revisão da candidata v0.3.20; correções C06/W ausente e NMI publicadas na v0.3.21; rechecagem EXIT-01/02/03; findings R1-S1-001/R1-S1-002 resolvidos. | R1 APROVADO na v0.3.21; PR #1572 merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI #47516641020 SUCCESS; relatório `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. |
-| Dias 3–4 | **R2 — revalidação direcionada** | **AUTOMAÇÃO VALIDADA:** CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`; R2 378/378 + 57/57 mutantes; R2-B 401/401 + 23/23 mutantes; P_d/H_d PASS. |
+| Dias 3–4 | **R2 — revalidação direcionada** | **AUTOMAÇÃO VALIDADA:** CI #47832225605 / SHA `2cf700d17a4fde630ac5c17439ded68cca99e774`; R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 e 23/23 mutantes KILLED; P_d/H_d PASS. | Modelo independente aderente ao R1 vigente; revisão adversarial independente, closeout e aprovação explícita de R2 ainda pendentes. R3 não inicia antes disso. |
 | Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
 | Dia 8 | **R5 — decisão arquitetural** | Consolidar ADRs: tempo, coordenação, agenda, causalidade, barramento, fronteiras de I/O, snapshot/replay, limites UNKNOWN e plano da primeira fatia SMS. | Decisão R5 assinada/registrada, interfaces congeladas e autorização explícita para produção. Sem R5 aprovado, não há código. |
@@ -123,7 +123,7 @@ Entregas:
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: AUTOMAÇÃO PASS — GATE BLOCKED / NÃO APROVADO.** A CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8` validou R2 378/378, 57/57 mutantes KILLED, R2-B 401/401, 23/23 mutantes KILLED e P_d/H_d PASS. Revisão adversarial independente, closeout e aprovação explícita ainda pendentes. Consulte
+**Status vigente: AUTOMAÇÃO PASS — GATE BLOCKED / NÃO APROVADO.** A CI #47832225605 no SHA `2cf700d17a4fde630ac5c17439ded68cca99e774` validou R2 378/378, 57/57 mutantes KILLED, R2-B 401/401, 23/23 mutantes KILLED e P_d/H_d PASS. Revisão adversarial independente, closeout e aprovação explícita ainda pendentes. Consulte [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [S1_R2_V0_3_21_REVALIDATION_AUDIT.md](docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
