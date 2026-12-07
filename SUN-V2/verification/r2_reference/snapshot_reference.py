@@ -702,8 +702,11 @@ def _phase_observation_error(
 ) -> str | None:
     """Require each bound snapshot phase observation to match its profile registry."""
     if relation_id is None:
-        if phase_profile is not None or phase_profile_revision is not None:
-            return "phase profile metadata exists without a relation identity"
+        if (
+            phase_order is not None or evidence_id is not None
+            or phase_profile is not None or phase_profile_revision is not None
+        ):
+            return "phase observation lacks a profile-owned relation binding"
         return None
     if (
         type(relation_id) is not str or not relation_id.strip()
