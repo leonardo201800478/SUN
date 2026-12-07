@@ -3,6 +3,8 @@ import unittest
 from dataclasses import replace
 from fractions import Fraction
 
+from resource_reference import ResourceLedger
+
 from replay_reference import (
     AcceptedInput, ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
     accept_batch, accept_input, advance_to, recalculate_horizon, replay,
@@ -167,9 +169,10 @@ class R2T12ReplayTests(unittest.TestCase):
                 forged = replace(
                     initial(),
                     accepted=(AcceptedInput(1, invalid_event),),
+                    accepted_batches=(("accepted",),),
                 )
                 result = advance_to(forged, Fraction(7))
-                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_log_outside_profile_participant_contract")
                 self.assertEqual(result.state, forged)
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
@@ -189,9 +192,10 @@ class R2T12ReplayTests(unittest.TestCase):
                         AcceptedInput(index, item)
                         for index, item in enumerate(group, start=1)
                     ),
+                    accepted_batches=(tuple(item.identity for item in group),),
                 )
                 result = advance_to(forged, Fraction(7))
-                self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+                self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_forged_ambiguous_same_time_log")
                 self.assertEqual(result.state, forged)
                 self.assertEqual(result.state.applied_ids, ())
                 self.assertEqual(result.state.virtual_effects, ())
@@ -200,21 +204,21 @@ class R2T12ReplayTests(unittest.TestCase):
         first = accept_input(initial(), event("a", 5, payload="A"))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("b", 5, payload="B"))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(second.state, first.state)
 
     def test_incremental_same_time_explicit_order_must_append_monotonically(self):
         first = accept_input(initial(), event("a", 5, payload="A", order=2))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("b", 5, payload="B", order=1))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(second.state, first.state)
 
     def test_incremental_commutative_ties_use_canonical_identity_order(self):
         first = accept_input(initial(), event("z", 5, commutative=True))
         self.assertEqual(first.code, ReplayCode.OK)
         out_of_order = accept_input(first.state, event("a", 5, commutative=True))
-        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(out_of_order.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_same_time_without_stable_order")
         self.assertEqual(out_of_order.state, first.state)
 
         canonical_first = accept_input(initial(), event("a", 5, commutative=True))
@@ -229,7 +233,7 @@ class R2T12ReplayTests(unittest.TestCase):
         first = accept_input(initial(), event("later", 6, payload="L"))
         self.assertEqual(first.code, ReplayCode.OK)
         second = accept_input(first.state, event("earlier", 5, payload="E"))
-        self.assertEqual(second.code, ReplayCode.INDETERMINATE)
+        self.assertEqual(second.code, ReplayCode.INDETERMINATE, "R2-MUTATION: B_replay_accepts_incremental_input_before_accepted_future_event")
         self.assertEqual(second.state, first.state)
 
     def test_forged_accepted_log_rejects_decreasing_timestamps(self):
@@ -239,9 +243,10 @@ class R2T12ReplayTests(unittest.TestCase):
                 AcceptedInput(1, event("later", 6, payload="L", order=1)),
                 AcceptedInput(2, event("earlier", 5, payload="E", order=2)),
             ),
+            accepted_batches=(("later",), ("earlier",)),
         )
         result = advance_to(forged, Fraction(7))
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_decreasing_accepted_timestamps")
         self.assertEqual(result.state, forged)
 
     def test_applied_input_order_must_match_accepted_sequence(self):
@@ -256,7 +261,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("a", "A"), ("b", "B")),
         )
         result = advance_to(forged, Fraction(8))
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids")
         self.assertEqual(result.state, forged)
 
     def test_applied_input_ledger_must_be_accepted_log_prefix(self):
@@ -271,7 +276,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("b", "B"),),
         )
         result = accept_batch(non_prefix, ())
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids")
         self.assertEqual(result.state, non_prefix)
 
     def test_virtual_effect_ledger_must_match_applied_input_payloads(self):
@@ -285,7 +290,7 @@ class R2T12ReplayTests(unittest.TestCase):
             virtual_effects=(("a", "tampered"), ("b", "B")),
         )
         result = accept_batch(forged, ())
-        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_accepts_virtual_effect_payload_divergence")
         self.assertEqual(result.state, forged)
 
     def test_empty_batch_still_validates_replay_state(self):
@@ -293,6 +298,172 @@ class R2T12ReplayTests(unittest.TestCase):
         result = accept_batch(state, ())
         self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
         self.assertEqual(result.state, state)
+
+
+    def test_batch_rejects_later_invalid_contract_without_publishing_prefix(self):
+        state = initial()
+        valid = event("first", 5, payload="A", order=1)
+        invalid = replace(event("last", 6, payload="B", order=2), input_class="unknown")
+        result = accept_batch(state, (valid, invalid))
+        self.assertEqual(result.code, ReplayCode.BLOCKED)
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure")
+        self.assertEqual(result.state.accepted, ())
+
+    def test_batch_rejects_duplicate_identity_before_mutation(self):
+        state = initial()
+        duplicate = event("same", 5, payload="A", order=1)
+        result = accept_batch(state, (duplicate, duplicate))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_allows_duplicate_identity_inside_batch")
+        self.assertEqual(result.state, state)
+
+    def test_batch_rejects_partial_retry_without_mutation(self):
+        state = initial()
+        first = event("first", 5, payload="A", order=1)
+        accepted = accept_input(state, first)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        partial = accept_batch(accepted.state, (
+            first, event("second", 6, payload="B", order=2),
+        ))
+        self.assertEqual(partial.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(partial.state, accepted.state)
+
+    def test_complete_batch_retry_is_idempotent(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        retried = accept_batch(accepted.state, batch)
+        self.assertEqual(retried.code, ReplayCode.OK)
+        self.assertEqual(retried.state, accepted.state)
+
+
+    def test_batch_retry_must_match_original_batch_boundary(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        partial_existing = accept_batch(accepted.state, (batch[0],))
+        self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_allows_retry_across_original_batch_boundary")
+        self.assertEqual(partial_existing.state, accepted.state)
+
+    def test_batch_resource_exhaustion_rejects_whole_batch_atomically(self):
+        state = initial()
+        batch = (event("first", 5, payload="A", order=1), event("second", 6, payload="B", order=2))
+        ledger = ResourceLedger(1)  # Abstract fixture capacity; not a hardware limit.
+        result = accept_batch(state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(
+            result.code, ReplayCode.RESOURCE_EXHAUSTED,
+            "R2-MUTATION: capacity exhaustion must reject whole batch; R2-MUTATION: B_replay_batch_ignores_resource_exhaustion",
+        )
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+        self.assertEqual(ledger.pending_effects, ())
+
+    def test_batch_resource_precommit_failure_preserves_state_and_ledger(self):
+        state = initial()
+        valid = event("first", 5, payload="A", order=1)
+        invalid = replace(event("second", 6, payload="B", order=2), input_class="unknown")
+        ledger = ResourceLedger(4)
+        result = accept_batch(state, (valid, invalid), resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(result.code, ReplayCode.BLOCKED)
+        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure")
+        self.assertEqual(result.resource_ledger, ledger)
+        self.assertEqual(ledger.reservations, ())
+
+    def test_batch_resource_invalid_reservation_is_precommit_atomic(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        ledger = ResourceLedger(4)
+        result = accept_batch(state, batch, resource_ledger=ledger, resource_amount=0)
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+
+    def test_batch_rejects_malformed_resource_effect_ledger_atomically(self):
+        state = initial()
+        batch = (event("first", 5, payload="A", order=1),)
+        malformed = ResourceLedger(
+            4, used=1,
+            reservations=(("orphaned", 1, ("reserved-effect",)),),
+        )
+        result = accept_batch(
+            state, batch, resource_ledger=malformed, resource_amount=1,
+        )
+        self.assertEqual(
+            result.code, ReplayCode.INVALID_INPUT,
+            "R2-MUTATION: reservation effects must be represented exactly once",
+        )
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, malformed)
+
+    def test_batch_resource_reservation_is_atomic_and_retry_is_idempotent(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        ledger = ResourceLedger(4)
+        accepted = accept_batch(state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        self.assertEqual(accepted.state.accepted_batches[-1], ("first", "second"))
+        self.assertEqual(accepted.resource_ledger.used, 2)
+        self.assertEqual(accepted.resource_ledger.pending_effects, ("replay-input:SMS-NTSC:first", "replay-input:SMS-NTSC:second"))
+        self.assertEqual(accepted.resource_ledger.committed_effects, ())
+        retry = accept_batch(accepted.state, batch, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(retry.code, ReplayCode.OK)
+        self.assertEqual(retry.state, accepted.state)
+        self.assertEqual(retry.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_resource_reservation_is_bound_to_profile_and_descriptor(self):
+        batch = (event("first", 5, payload="A", order=1), event("second", 6, payload="B", order=2))
+        accepted = accept_batch(initial(), batch, resource_ledger=ResourceLedger(8), resource_amount=2)
+        changed_payload = (replace(batch[0], payload="different"), batch[1])
+        changed_state = accept_batch(initial(), changed_payload).state
+        descriptor_result = accept_batch(changed_state, changed_payload, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(descriptor_result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(descriptor_result.state, changed_state)
+        self.assertEqual(descriptor_result.resource_ledger, accepted.resource_ledger)
+
+        other_profile = replace(initial(), profile="SMS-PAL")
+        other_profile_state = accept_batch(other_profile, batch).state
+        profile_result = accept_batch(other_profile_state, batch, resource_ledger=accepted.resource_ledger, resource_amount=2)
+        self.assertEqual(profile_result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(profile_result.state, other_profile_state)
+        self.assertEqual(profile_result.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_resource_retry_rejects_divergent_reservation_without_mutation(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        accepted = accept_batch(state, batch, resource_ledger=ResourceLedger(5), resource_amount=2)
+        changed = accept_batch(accepted.state, batch, resource_ledger=accepted.resource_ledger, resource_amount=3)
+        self.assertEqual(changed.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(changed.state, accepted.state)
+        self.assertEqual(changed.resource_ledger, accepted.resource_ledger)
+
+    def test_batch_accepted_without_reservation_cannot_be_bound_retroactively(self):
+        state = initial()
+        batch = (event("first", 5, order=1), event("second", 6, order=2))
+        accepted = accept_batch(state, batch)
+        ledger = ResourceLedger(4)
+        result = accept_batch(accepted.state, batch, resource_ledger=ledger, resource_amount=2)
+        self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(result.state, accepted.state)
+        self.assertEqual(result.resource_ledger, ledger)
+
+    def test_single_input_retry_cannot_split_an_accepted_batch(self):
+        state = initial()
+        batch = (
+            event("first", 5, payload="A", order=1),
+            event("second", 6, payload="B", order=2),
+        )
+        accepted = accept_batch(state, batch)
+        self.assertEqual(accepted.code, ReplayCode.OK)
+        retry = accept_input(accepted.state, batch[0])
+        self.assertEqual(retry.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(retry.state, accepted.state)
 
 
 if __name__ == "__main__":

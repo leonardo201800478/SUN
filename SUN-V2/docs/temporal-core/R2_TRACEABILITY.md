@@ -1,9 +1,12 @@
 # R2 — matriz de rastreabilidade T01–T15
 
-> **Estado vigente após reset de governança de 04/12/2026:** esta matriz é evidência histórica de cobertura do modelo R2 contra a baseline R1 v0.3.18. R2 está **NÃO APROVADO** na sequência atual; revalidar a matriz e os testes contra R1 vigente após sua aprovação. O status de cobertura executável não promove gate.
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
+> **Estado vigente — PR #1575:** último SHA executável validado `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS (367/367 R2; 55/55 mutantes; P_d/H_d PASS; R2-B 384/384 e 23/23 mutantes). Candidata atual após correções adversariais AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI ainda NOT RUN. A candidata tem 56 mutantes com expected_failure_fragment obrigatório e validação adicional de integridade de reservas. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`; não equivale ao contrato R1 vigente após o reset de 04/12/2026.
+**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Base vigente para o overlay:** R1 v0.3.21 aprovada, blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
@@ -46,3 +49,111 @@ Esses testes validam a independência da ordem incidental de apresentação. Nã
 - `PASS` significa que o oráculo abstrato satisfez a propriedade testada. Não demonstra fidelidade física universal nem compatibilidade de ROM/hardware.
 - `UNKNOWN` permanece sem precedência inventada.
 - Esta matriz não substitui revisão independente nem aprovação formal R2.
+
+
+---
+
+## 4. Overlay de rastreabilidade — R1 v0.3.21 / Sprint S1 (2026-12-05)
+
+Este overlay prevalece sobre descrições históricas quando houver diferença. A classificação **FIXED IN CANDIDATE** indica que o oráculo/testes foram alterados na branch da PR #1575; não significa PASS de CI nem aprovação R2.
+
+| Finding | Contrato R1 v0.3.21 | Modelo / arquivos | Regressões discriminantes | Estado candidato |
+|---|---|---|---|---|
+| R2-S1-001 — fronteira de deadline não proprietário | §3.4 / C06 | `deadline_reference.py::publish_deadline` | `test_deadlines.py::R2BPublicationTests.test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline`; caso P_d<D | FIXED IN CANDIDATE |
+| R2-S1-002 — lote atômico | §16.11.10 | `replay_reference.py::accept_batch`; `ReplayState.accepted_batches` | falha posterior sem prefixo; duplicidade intra-lote; retry parcial, subconjunto e retry integral; mutation tests T12 | FIXED IN CANDIDATE |
+| R2-S1-003 — log/cursor/efeitos | §§16.10.11–13 | `ReplayLog`, `ReplayLogEntry`, `ReplayInputEffect`, `SnapshotArtifact` | cursor 123; cursor fora de faixa; prefixo divergente; digest/identidade; log ausente; efeito committed/pending transaction no mesmo corte | FIXED IN CANDIDATE |
+| R2-S1-004 — restore lineage/forks | §16.11.9 | `RestoreRegistry`, `RestoreOperationRecord`, `LineToken` | retry idempotente; ID/snapshot/pai divergente; forks irmãos; token do pai/irmã rejeitado; snapshot fonte imutável | FIXED IN CANDIDATE |
+| R2-S1-005 — WAIT/TW composto | §16.10.10 | `WaitCycleRecord`, `WaitSampleRecord`, `TransactionRecord` | TW automático; WAIT externo/fixture; UNKNOWN sem conversão de nível; budget/progresso/next sample; round-trip | FIXED IN CANDIDATE |
+| R2-S1-006 — IRQ/NMI completo | §16.10.12 | `InterruptRecord`, `InterruptTransition`, `DeviceAckEffect` | IFF1/IFF2/EI delay; transições future/applied e sample boundary; NMI edge; acknowledge_started/active; vetor; efeitos independentes por dispositivo; UNKNOWN | FIXED IN CANDIDATE |
+| R2-S1-007 — deadline owner/causal metadata | §§16.10.2, 16.10.6 | `DeadlineRecord`, `CancellationRecord`, `PendingMicrostepRecord` | owner/effect/commutative/phase evidence/microstep; mesma identidade em gerações; gerações antigas terminais; cancelamento supressor impede W fechar D; microsteps pendentes identificados e escopados à linha causal, renovados no restore | FIXED IN CANDIDATE |
+| R2-S1-008 — payloads de componentes | §16.10.9 | `ComponentStatePayload`, `MachineState.required_components` | payload obrigatório ausente; digest/versão/profile revision; restore com revisão incompatível | FIXED IN CANDIDATE |
+| R2-S1-009 — atomicidade transversal T15 | §§16.10–16.11 | `test_atomicity.py::R2T15CrossSubsystemAtomicityTests` | matriz de rejeição log/digest, componente ausente e IRQ UNKNOWN; estado ativo e registry imutáveis. Cancelamento/W é alvo T11 separado | FIXED IN CANDIDATE |
+| R2-S1-010 — causal ordering no replay log | §§6, 16.6, 16.10.11, 16.11(3) | `snapshot_reference.py::_validate_replay_log` | grupos não comutativos exigem logical_order único/crescente; grupos comutativos exigem ordem canônica; casos ausente/duplicado/invertido e mutante dedicado | FIXED IN CANDIDATE — CI #47527021757 PASS |
+| R2-S1-011 — replay identity vinculada à máquina | §§11, 16.10.8–13, 16.11.9 | `MachineState`, `_validate_replay_log`, `restore` | ROM SHA-256, initial-state SHA-256 e contract version comparados com o log e a máquina ativa; restore cross-identity rejeitado atomicamente | FIXED IN CANDIDATE — CI #47527021757 PASS |
+
+### 4.1. Inventário e evidência pendente
+
+- Inventário declarado no checkout candidato: **345 testes / 17 módulos**.
+- Mutation inventory declarada: **36 snapshot/restore + 10 replay + 3 deadline = 49 mutantes**; cada mutante deve ser KILLED pelo AssertionError do teste-alvo.
+- CI #47527021757 / run 13107 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner determinístico 345/345 em duas execuções; plain unittest 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN.
+- P_d/H_d isolado: 62/62 PASS. R2-B isolado: 384/384 PASS, 23/23 mutantes KILLED, `first_divergence=null`, worktree CLEAN.
+- Windows Rust workspace fmt/Clippy/test/build Release, PowerShell, V1 isolation e docs hygiene: PASS. R3 prototypes, PSG diagnostic generator e workflow validation: SKIPPED. Linux executable suites: NOT RUN.
+- Findings R2-S1-001..011: FIXED IN CANDIDATE; CI executável final PASS no SHA acima. Revisão adversarial independente/closeout/aprovação formal continuam PENDING.
+- Gate R2: **BLOCKED / NÃO APROVADO**. R3–R5 permanecem não aprovados; nenhuma produção CHRONOS/V2 antes de R5.
+
+
+### 4.2. Evidência de execução final — CI #47527021757
+
+No SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`, o runner R2 passou duas vezes com 345/345 testes em cada execução; `python -m unittest -v` passou 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e R2-B 384/384, com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Windows Rust, PowerShell, V1 isolation e docs hygiene passaram. R3/PSG/workflow validation ficaram SKIPPED e Linux executable suites NOT RUN. A evidência automatizada não substitui revisão adversarial independente, closeout e aprovação explícita do gate R2.
+
+## 5. Revalidação adversarial AUD-001–AUD-007 — PR #1575 (05/12/2026)
+
+Esta seção atualiza a disposição dos findings da auditoria independente. As classificações descrevem a natureza original do finding; o status abaixo descreve a candidata validada. Não é closeout nem aprovação do gate.
+
+| ID | Classificação | Superfície | Evidência discriminante | Disposição candidata (CI pendente) |
+|---|---|---|---|---|
+| AUD-001 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação do owner em ReplayLog | `test_replay_log_owner_must_be_a_declared_participant`; mutante `B_snapshot_accepts_replay_owner_outside_participants` KILLED com fragmento esperado | Implementado e validado |
+| AUD-002 | `CONTRACT_GAP` | `snapshot_reference.py` — `MachineState.input_contracts`, captura e restore | Testes de participante/restore e mutantes discriminantes no SHA predecessor; revisão estática adicional sem novo defeito confirmado | Sem alteração nesta candidata; revalidação integral pendente |
+| AUD-003 | `FALSE_POSITIVE_RISK` | `run_mutation_tests.py` — resolução de alvo e classificação | 56/56 mutantes agora declaram fragmento discriminante; ausência retorna INVALID/BLOCKED; teste negativo para AssertionError genérico sem fragmento | Correção candidata; CI pendente |
+| AUD-004 | `CONFIRMED_DEFECT` | `deadline_reference.py` — `_causal_order_is_known()` | `test_phase_order_with_distinct_evidence_does_not_close_watermark`; `B_deadline_orders_distinct_phase_evidence` KILLED com fragmento esperado | Implementado e validado |
+| AUD-005 | `TEST_GAP` | `replay_reference.py` + `resource_reference.py` — `accept_batch()` / `ResourceLedger` | Nova validação de partição exata dos efeitos reservados; testes para efeito ausente/órfão/duplicado e rejeição atômica em `accept_batch()`; novo mutante dedicado | Correção candidata; CI pendente |
+| AUD-006 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação de deadlines | `test_cancelled_and_superseded_deadlines_reject_committed_effects_atomically`; mutante correspondente KILLED com fragmento esperado | Implementado e validado |
+| AUD-007 | `CONFIRMED_DEFECT` | `snapshot_reference.py` — validação de transações | `test_cancelled_transaction_rejects_committed_effects_atomically`; `test_cancelled_transaction_preserves_suppressed_pending_effect_ledger`; mutante correspondente KILLED com fragmento esperado | Implementado e validado |
+
+### 5.1. Semântica dos efeitos terminais
+
+- `pending_effects` podem permanecer em deadlines `CANCELLED`/`SUPERSEDED` e transações `CANCELLED` como registros de ledger suprimidos e não executáveis.
+- `committed_effects` são inválidos nesses estados terminais. A validação rejeita o snapshot sem mutação parcial.
+- A correção não exige apagar o histórico pendente e não reclassifica registros pendentes como efeitos comprometidos.
+
+### 5.2. Reserva de recursos em `accept_batch()`
+
+- A admissão valida o lote inteiro antes da reserva; falha de validação ou `ResourceExhausted` preserva `ReplayState` e `ResourceLedger` originais.
+- A identidade da reserva é determinística e vinculada ao perfil e ao descritor completo do lote. Retry idempotente exige o mesmo lote e a reserva correspondente.
+- `resource_ledger` e `resource_amount` são fornecidos juntos; omitir ambos declara que o lote não requer reserva adicional no modelo.
+- A reserva permanece pendente. Commit irreversível é operação separada; nenhum efeito é comprometido durante a admissão.
+- Capacidades usadas nos testes são fixtures abstratas, não limites físicos do SMS.
+
+### 5.3. Última execução validada (SHA predecessor) e limites
+
+- CI #47590977317, HEAD `464450ea9aa285503b2431db9f036775ce2d46ac`: R2 367/367 PASS; 55/55 mutantes KILLED; P_d/H_d PASS; R2-B 384/384 PASS e 23/23 mutantes KILLED.
+- Checks gerais: change impact classification, Windows Rust workspace regression, V1 legacy isolation, Windows PowerShell tooling e documentation patch hygiene PASS.
+- `cargo fmt --check`, `cargo clippy` e regressão Rust do workspace PASS no mesmo SHA.
+- `GitHub Actions workflow validation`, R3 disposable prototype tests e SMS1 PSG diagnostic ROM generator tests: SKIPPED; não são PASS.
+- A CI #47590977317 valida somente o SHA predecessor `464450ea`; seus 55 mutantes KILLED não validam as alterações posteriores de AUD-005/AUD-003. A candidata atual configura 56/56 fragmentos discriminantes, mas ainda não possui execução CI.
+- PR #1575 permanece OPEN, não merged e sem aprovação formal de review. R2 não foi aprovado. R3, R4 e R5 permanecem não aprovados.
+
+**Conclusão de rastreabilidade:** AUD-002 permanece sem novo finding confirmado nesta revisão estática. AUD-003 e AUD-005 têm correções candidatas no SHA `edc734fb3527908191499ce57947ad5d3ca326c1`, ainda sem CI. AUD-001/004/006/007 mantêm evidência no SHA predecessor. R2 segue BLOCKED / NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi alterado.
+
+---
+
+## 6. Atualização adversarial — AUD-005-R1 e AUD-003 (2026-12-05)
+
+- **AUD-005-R1:** a revisão encontrou que ResourceLedger aceitava reservas sem correspondência exata em pending/committed effects, incluindo efeitos órfãos e duplicados entre reservas. A candidata adiciona predicado global de integridade, testes unitários e teste de integração com accept_batch(), além de mutante dedicado.
+- **AUD-003:** todos os 56 mutantes da candidata têm expected_failure_fragment; o runner rejeita configuração sem fragmento e o classificador bloqueia AssertionError genérico. A configuração foi cruzada estaticamente com os testes-alvo, inclusive subcasos em métodos compartilhados.
+- **Código/teste candidato:** edc734fb3527908191499ce57947ad5d3ca326c1. **Documentação de auditoria:** S1_R2_V0_3_21_REVALIDATION_AUDIT.md.
+- **CI:** NOT RUN no novo candidato. CI #47590977317 continua válida apenas para 464450ea e não pode ser promovida.
+- **Gate:** R2 BLOCKED / NOT APPROVED. A revisão adversarial independente final, o closeout e a aprovação explícita continuam pendentes. R3–R5 não são promovidos.
+
+---
+
+## 7. Atualização adversarial — AUD-008 / RestoreRegistry (2026-12-06)
+
+- **Contrato relacionado:** R1 v0.3.21, T11 — restore idempotente, identidade da operação, linha causal filha e fencing de tokens.
+- **Finding:** `_validate_restore_registry()` aceitava `restored_causal_line_id` arbitrário desde que tivesse prefixo `line-`. No retry idempotente, o valor do registry era devolvido sem ser recomputado, permitindo forjar a linha causal filha.
+- **Correção candidata:** validação agora deriva a linha esperada a partir de `restore_operation_id`, `parent_causal_line_id` e fingerprint; rejeita divergência e duplicidade de linha filha.
+- **Regressão:** `test_restore_rejects_forged_registry_child_line_atomically`.
+- **Mutante:** `B_restore_accepts_forged_registry_child_line`; espera falha por AssertionError com marcador discriminante exato.
+- **Commits:** `b4aae79d`, `e0bc60d5`, `5189bfbe`.
+- **Status:** FIXED IN CANDIDATE — CI PENDING. A evidência #47672973587 é do predecessor e não valida AUD-008.
+- **Gate:** R2 BLOCKED / NÃO APROVADO; closeout e revisão adversarial independente final ainda pendentes. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## 8. Revalidação do executor R2-B — 2026-12-07
+
+- O executor de mutação agora carrega exclusivamente os IDs fully-qualified declarados por cada mutante; a suíte integral R2-B é executada separadamente.
+- O classificador permanece estrito: AssertionError no alvo + marcador discriminante exato; erro, skip, falha alheia ou alvo ausente não gera KILLED.
+- Teste de regressão confirma que um teste alheio deliberadamente falho não é executado pelo subprocesso direcionado.
+- CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`: R2 378/378 e 57/57 KILLED; R2-B 401/401 e 23/23 KILLED; P_d/H_d PASS; zero falhas/erros; `first_divergence=null`; worktree CLEAN. Rust/PowerShell/V1 isolation/change-impact/aggregate PASS. PSG, R3, workflow validation e docs hygiene SKIPPED.
+- PR #1578 foi incorporada à branch de revalidação por merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`; não foi mesclada na main.
+- **Gate:** a automação corrigida está validada no SHA da CI acima. R2 continua BLOCKED / NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita. R3–R5 não promovidos.

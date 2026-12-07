@@ -313,8 +313,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         captured = snapshot_dispatch_cycle(emitted.cycle)
         self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=emitted.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(restored.cycle.cycle_generation, 1)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
 
         stale = emit_child(
             restored.cycle, begun.token, state, owner="cpu",
@@ -379,7 +379,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         rejected = claim_dispatch_event(
             forged, state, identity="child", generation=1
         )
-        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_replay_ignores_recorded_relation_identity")
         self.assertIn("does not identify the unique applicable", rejected.detail)
         self.assertEqual(rejected.cycle, forged)
 
@@ -413,7 +413,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(duplicate.cycle, child.cycle)
         finished = finish_dispatch(child.cycle, token)
         self.assertEqual(finished.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(finished.cycle.active_tokens, ())
+        self.assertEqual(finished.cycle.active_tokens, (), "R2B-MUTATION: B_finish_retains_consumed_token")
         repeated_finish = finish_dispatch(finished.cycle, token)
         self.assertEqual(repeated_finish.code, DeadlineCode.STALE_IGNORED)
         self.assertEqual(repeated_finish.cycle, finished.cycle)
@@ -433,10 +433,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(captured.code, DeadlineCode.ACCEPTED)
 
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(
             restored.cycle.cycle_generation,
             captured.snapshot.cycle.cycle_generation + 1,
+            "R2B-MUTATION: B_restore_does_not_advance_token_generation",
         )
         self.assertEqual(
             restored.cycle.restore_epoch,
@@ -472,11 +473,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         first_snapshot = snapshot_dispatch_cycle(begun.cycle)
         first_restore = restore_dispatch_cycle(first_snapshot.snapshot, active_cycle=begun.cycle)
-        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         first_token = active_dispatch_token(
             first_restore.cycle, identity="root", generation=1
         )
-        self.assertEqual(first_token.cycle_generation, 1)
+        self.assertEqual(first_token.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
 
         second_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
         self.assertEqual(second_snapshot.code, DeadlineCode.ACCEPTED)
@@ -504,15 +505,16 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         self.assertEqual(old_snapshot.code, DeadlineCode.ACCEPTED)
 
         first_restore = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=begun.cycle)
-        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(first_restore.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(first_restore.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         first_token = active_dispatch_token(
             first_restore.cycle, identity="root", generation=1
         )
-        self.assertIsNotNone(first_token)
+        self.assertIsNotNone(first_token, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
 
         newer_snapshot = snapshot_dispatch_cycle(first_restore.cycle)
         second_restore = restore_dispatch_cycle(newer_snapshot.snapshot, active_cycle=first_restore.cycle)
-        self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second_restore.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(second_restore.cycle.cycle_generation, 2)
         self.assertEqual(second_restore.cycle.restore_epoch, 2)
 
@@ -520,8 +522,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         # fresh cut generation; it must not resurrect the first restore token.
         replayed_old = restore_dispatch_cycle(old_snapshot.snapshot, active_cycle=second_restore.cycle)
         self.assertEqual(replayed_old.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(replayed_old.cycle.cycle_generation, 1)
-        self.assertEqual(replayed_old.cycle.restore_epoch, 3)
+        self.assertEqual(replayed_old.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(replayed_old.cycle.restore_epoch, 3, "R2B-MUTATION: B_restore_reuses_snapshot_restore_epoch")
         stale = emit_child(
             replayed_old.cycle, first_token, state, owner="cpu",
             identity="stale-branch-child", generation=1,
@@ -552,10 +554,12 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         restored = restore_dispatch_cycle(
             captured.snapshot, active_cycle=created.cycle
         )
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(
             restored.cycle.event_states,
             ((identity, 1, DispatchEventStatus.CANCELLED),),
+            "R2B-MUTATION: B_restore_resurrects_cancelled_terminal_deadline",
         )
         self.assertEqual(restored.cycle.book.deadlines, (deadline,))
 
@@ -581,8 +585,9 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
 
         captured = snapshot_dispatch_cycle(first_finish.cycle)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=first_finish.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(restored.cycle.next_token_id, 2)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.next_token_id, 2, "R2B-MUTATION: B_restore_resets_sequential_token_allocator")
 
         second_claim = claim_dispatch_event(
             restored.cycle, state, identity="root-b", generation=1
@@ -591,7 +596,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             second_claim.cycle, identity="root-b", generation=1
         )
         self.assertEqual(second_begin.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(second_begin.token.token_id, 2)
+        self.assertEqual(second_begin.token.token_id, 2, "R2B-MUTATION: B_restore_resets_sequential_token_allocator")
         self.assertEqual(second_begin.cycle.next_token_id, 3)
 
         # A forged post-restore receipt cannot recycle the already consumed ID.
@@ -814,6 +819,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         captured = snapshot_dispatch_cycle(begun.cycle)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         renew = restored.cycle.dispatch_log[-1]
         marker_and_prefix = restored.cycle.dispatch_log[:-1]
         forged = replace(
@@ -836,7 +843,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             ),
         )
         rejected = snapshot_dispatch_cycle(forged)
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_restore_allows_interleaved_dispatch")
         self.assertIn("restore receipt must renew all active tokens", rejected.detail)
         self.assertIsNone(rejected.snapshot)
 
@@ -872,8 +879,8 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         finished = finish_dispatch(begun.cycle, begun.token)
         captured = snapshot_dispatch_cycle(finished.cycle)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=finished.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(restored.cycle.cycle_generation, 1)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(restored.cycle.dispatch_log[-1][0], "restore")
 
     def test_restore_renews_all_active_tokens_in_one_generation(self):
@@ -894,10 +901,11 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         captured = snapshot_dispatch_cycle(second_begin.cycle)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=second_begin.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertEqual(
             {token.cycle_generation for token in restored.cycle.active_tokens},
             {1},
+            "R2B-MUTATION: B_restore_does_not_advance_token_generation",
         )
         current = restored.cycle
         for identity in ("root-a", "root-b"):
@@ -990,7 +998,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         rejected = claim_dispatch_event(
             forged, ambiguous_state, identity="child", generation=1
         )
-        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_replay_accepts_multiple_applicable_parent_child_relations")
         self.assertIn("exactly one applicable", rejected.detail)
         self.assertEqual(rejected.cycle, forged)
 
@@ -1023,7 +1031,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         forged = replace(finished.cycle, authorization_state=changed_state)
         rejected = snapshot_dispatch_cycle(forged)
-        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_replay_ignores_recorded_profile_revision")
         self.assertIn("recorded emission binding", rejected.detail)
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
@@ -1099,7 +1107,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             book=change_root_owner(finished.cycle.book),
         )
         rejected = snapshot_dispatch_cycle(forged_parent_owner)
-        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_replay_ignores_parent_owner_binding")
         self.assertIn("exactly one applicable", rejected.detail)
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged_parent_owner)
@@ -1115,7 +1123,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             finished.cycle, authorization_state=broadened_state
         )
         descriptor_drift = snapshot_dispatch_cycle(forged_descriptor)
-        self.assertEqual(descriptor_drift.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(descriptor_drift.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_replay_ignores_recorded_relation_shape")
         self.assertIn("recorded scope/owner binding", descriptor_drift.detail)
         self.assertIsNone(descriptor_drift.snapshot)
         self.assertEqual(descriptor_drift.cycle, forged_descriptor)
@@ -1201,7 +1209,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         forged = replace(child.cycle, dispatch_log=forged_log)
         finished = finish_dispatch(forged, begun.token)
         rejected = claim_dispatch_event(finished.cycle, state, identity="child", generation=1)
-        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: A_commutativity_bypasses_ancestry_authentication")
         self.assertEqual(rejected.cycle, finished.cycle)
 
     def test_dispatch_diagnostics_cover_unknown_target_and_blocked_watermark(self):
@@ -1357,7 +1365,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         forged_cycle = replace(claimed.cycle, book=forged_book)
         result = snapshot_dispatch_cycle(forged_cycle)
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_snapshot_accepts_closed_cycle_with_unresolved_claim")
         self.assertEqual(result.cycle, forged_cycle)
         self.assertIsNone(result.snapshot)
 
@@ -1378,14 +1386,14 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         result = restore_dispatch_cycle(
             DispatchSnapshot(forged_cycle), active_cycle=claimed.cycle,
         )
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
-        self.assertEqual(result.cycle, claimed.cycle)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_restore_returns_forged_snapshot_cycle_on_validation_error")
+        self.assertEqual(result.cycle, claimed.cycle, "R2B-MUTATION: B_restore_returns_forged_snapshot_cycle_on_validation_error")
 
     def test_restore_wrong_snapshot_type_preserves_active_cycle(self):
         cycle, _state = published_roots()
         result = restore_dispatch_cycle(object(), active_cycle=cycle)
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
-        self.assertEqual(result.cycle, cycle)
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: B_restore_discards_active_cycle_for_wrong_snapshot_type")
+        self.assertEqual(result.cycle, cycle, "R2B-MUTATION: B_restore_discards_active_cycle_for_wrong_snapshot_type")
 
     def test_forged_completed_lifecycle_without_transition_receipts_is_rejected(self):
         cycle, state = published_roots()
@@ -1441,7 +1449,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             parent_links=finished.cycle.parent_links + (duplicate_link,),
         )
         rejected = snapshot_dispatch_cycle(forged)
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: A_replay_accepts_duplicate_parent_links")
         self.assertIn("parent links do not match", rejected.detail)
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
@@ -1493,7 +1501,7 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
             parent_links=forged_links,
         )
         rejected = snapshot_dispatch_cycle(forged)
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT, "R2B-MUTATION: A_replay_ignores_emission_parent_identity_binding")
         self.assertIn("matching active parent dispatch token", rejected.detail)
         self.assertIsNone(rejected.snapshot)
         self.assertEqual(rejected.cycle, forged)
@@ -1542,10 +1550,12 @@ class R2T14DispatchProvenanceTests(unittest.TestCase):
         )
         captured = snapshot_dispatch_cycle(begun.cycle)
         restored = restore_dispatch_cycle(captured.snapshot, active_cycle=begun.cycle)
-        self.assertEqual(restored.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(restored.code, DeadlineCode.ACCEPTED, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
+        self.assertEqual(restored.cycle.cycle_generation, 1, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         token = active_dispatch_token(
             restored.cycle, identity="root", generation=1
         )
+        self.assertIsNotNone(token, "R2B-MUTATION: B_restore_does_not_advance_token_generation")
         self.assertIsNone(active_dispatch_token(
             restored.cycle, identity="root", generation=True
         ))

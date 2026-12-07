@@ -611,7 +611,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
             self.initial, state, owner="cpu", identity="evt", generation=1,
             at_common=Fraction(10),
         )
-        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE, "R2B-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(result.book, self.initial)
 
     def test_cancel_at_deadline_requires_registered_profile_relation(self):
@@ -806,7 +806,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
                     arbitrate_cancellations(book),
                     close_watermark(book, Fraction(10)),
                 ):
-                    self.assertEqual(result.code, expected)
+                    self.assertEqual(result.code, expected, "R2B-MUTATION: C_equals_D_is_not_strictly_before_deadline")
                     self.assertEqual(result.book, book)
                     self.assertEqual(result.claimed, ())
 

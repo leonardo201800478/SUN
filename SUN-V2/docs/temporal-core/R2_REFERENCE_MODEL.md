@@ -1,13 +1,13 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente após reset de governança de 04/12/2026:** este modelo é um artefato histórico de R2. O gate R2 está **NÃO APROVADO** na sequência atual e este modelo não pode ser considerado aprovado contra o R1 em elaboração. Revalidar independência, cobertura e rastreabilidade após R1 vigente ser aprovado.
+> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO. Último predecessor R2 validado: SHA `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS. Candidata atual após AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI NOT RUN. R2 permanece **BLOCKED / NÃO APROVADO** até CI no HEAD atual, revisão adversarial independente, closeout e aprovação explícita. Seções históricas contra R1 v0.3.18 continuam identificadas como históricas.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas nos SHAs registrados; a aprovação/merge da PR #1283 ocorreu na sequência anterior. **Status vigente do gate R2: NÃO APROVADO**, sujeito à revalidação após R1 atual.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** CI #47590977317 valida o predecessor `464450ea` (R2 367/367; 55/55 mutantes). A candidata `edc734fb` acrescenta AUD-005-R1 e AUD-003, mas ainda não tem CI. R2 continua NÃO APROVADO; nenhum resultado do predecessor é transferido para a candidata atual.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
-**Baseline normativa histórica:** [R1 v0.3.18](R1_TEMPORAL_CONTRACTS.md), SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`, PR #1281 / merge `88e105d6495f7f5105502e53666a7b0d29f77572`; não é R1 vigente aprovado após 04/12/2026.
+**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline normativa vigente:** [R1 v0.3.21](R1_TEMPORAL_CONTRACTS.md), blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
 
 > Este documento define o oráculo de verificação do R2. Não escolhe nem implementa o algoritmo de produção CHRONOS, não cria crate de runtime e não autoriza código de produção antes de R5.
 
@@ -830,3 +830,52 @@ Regressão: `test_causal.py::R2T05CausalSynchronizationTests.test_preapplied_cau
 **Revisão Codex:** solicitada explicitamente para o SHA `56d2a85c26fc3f0d7685bb8566af64a445e9b54b`; o conector respondeu `You have reached your Codex usage limits for code reviews`. Portanto R2-EXIT-07 continua PENDENTE. A revisão adversarial interna encontrou e corrigiu a ordenação de irmãos comutativos, ledgers causais pré-aplicados inconsistentes e o vínculo do mutation kill ao AssertionError do teste-alvo; isso não substitui revisão humana externa.
 
 **Decisão final — 25/11/2026:** implementação executável R2-T01–T15 COMPLETA E VALIDADA; gate formal R2 **APROVADO E MERGED** pela PR #1283, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`, após CI #10798 SUCCESS e aprovação explícita do responsável. R3 está autorizado exclusivamente para protótipos descartáveis e benchmarks comparáveis. P-A W00–W09 foi validado em CI #10902 (116/116 testes e 351 pontos por OS); equivalência canônica e revisão adversarial permanecem pendentes. R4/R5 permanecem pendentes; nenhum código de produção CHRONOS/V2 antes de R5.
+
+
+---
+
+## 9. Revalidação contra R1 v0.3.21 — candidata da Sprint S1 (2026-12-05)
+
+Esta seção é um **overlay de revalidação** sobre as seções históricas anteriores; não reescreve retroativamente a evidência R1 v0.3.18 e não equivale à aprovação R2.
+
+**Baseline:** R1 v0.3.21 aprovada (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`).
+
+### 9.1. Correções do oráculo candidato
+
+- **T06 / C06 — fronteira dos participantes:** `publish_deadline()` rejeita D<=P_d para qualquer participante não proprietário, inclusive quando D=P_owner é permitido pelo microstep do proprietário. O helper/teste diferencia P_d=D de P_d<D.
+- **T12 / §16.11.10 — lote atômico:** `accept_batch()` pré-valida e simula admissão antes da publicação; rejeição retorna estado pré-lote. `ReplayState.accepted_batches` preserva fronteiras de chamadas para distinguir retry integral de retry parcial/subconjunto. Duplicidade intra-lote e descritor divergente são rejeitados.
+- **T11 / §16.10.11–13 — replay composition:** `ReplayLog` imutável/versionado inclui replay_id, ROM SHA-256, perfil, hash do estado inicial, versão de contrato/modelo, entradas one-based e digest canônico SHA-256. O snapshot contém cursor zero-based, linha causal, IDs consumidos e um registro de efeito por entrada consumida. Efeito pode estar committed ou ligado a transação pendente no mesmo corte. Cursor deve corresponder exatamente ao prefixo consumido.
+- **T11 / §16.11.9 — restore lineage:** restore exige `restore_operation_id` e `parent_causal_line_id`. Retry idêntico é idempotente; reutilização divergente é rejeitada sem mutação; ID novo cria linha filha determinística distinta. `LineToken` é validado contra a linha emissora, impedindo uso cruzado de pai/irmãos.
+- **T11 / §16.10.10 — WAIT/TW:** `WaitCycleRecord` preserva fonte automática/externa/fixture/UNKNOWN, orçamento e consumo de TW automático, TWs externos, amostras identificadas, estado, próximo ponto, token e progresso. UNKNOWN não é convertido em nível inativo; string de fonte isolada não é payload suficiente.
+- **T11 / §16.10.12 — IRQ/NMI:** `InterruptRecord` preserva IFF1/IFF2, EI delay, transições futuras/aplicadas identificadas, última fronteira de amostragem, NMI edge pending, accepted INT/NMI, acknowledge iniciado/ativo, vetor e ledger de efeitos por dispositivo. UNKNOWN durante acknowledge ativo gera UnsupportedSnapshot.
+- **T11 / §16.10.2/16.10.6 — deadlines:** `DeadlineRecord` preserva owner, efeito, comutatividade, fase/evidência, microstep, geração e ledger. Cancelamentos pendentes preservam owner/geração/instante/microstep/fase; `MachineState.pending_microsteps` preserva microsteps pendentes com identidade/owner/obrigação/geração/instante/nível/linha causal e renova a linha no restore. Histórico de gerações da mesma identidade é permitido quando gerações anteriores estão terminais; W não fecha através de D com cancelamento supressor ainda pendente.
+- **T11 / §16.10.9 — componentes:** `MachineState` declara componentes obrigatórios por perfil. Cada componente fornece payload opaco/versionado com identidade, tipo, profile/revision, versão de schema, bytes e SHA-256. O modelo não define campos físicos nem importa estruturas V1/V2.
+- **T15 — atomicidade transversal:** matriz cross-subsystem cobre falha de digest, payload ausente, corte IRQ UNKNOWN e cancelamento supressor incompatível com W; captura não publica artefato, restore não substitui estado ativo e o registry permanece imutável.
+
+### 9.2. Artefatos executáveis e cobertura declarada
+
+- Implementação de referência: `verification/r2_reference/deadline_reference.py`, `replay_reference.py`, `snapshot_reference.py`.
+- Regressões: `test_deadlines.py`, `test_replay.py`, `test_snapshot.py`, `test_atomicity.py`.
+- Mutation runner: `run_mutation_tests.py`.
+- Inventário declarado nesta candidata: **345 testes** em 17 módulos; mutation inventory: **36 snapshot/restore, 10 replay e 3 deadline = 49 mutantes**. Inventário de arquivos não é resultado de execução.
+- CI #47527021757 no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: runner determinístico 345/345 em duas execuções; `python -m unittest -v` 345/345; mutation suite 49/49 KILLED; `first_divergence=null`; worktree CLEAN. Ambiente Windows Server 2025 x64 / Python 3.14.4 / `PYTHONHASHSEED=0`.
+- Na mesma CI: P_d/H_d 62/62 PASS; R2-B 384/384 PASS e 23/23 mutantes KILLED, `first_divergence=null`, worktree CLEAN. Windows Rust fmt/Clippy/test/build Release, PowerShell, V1 isolation e docs hygiene PASS. R3 prototypes, PSG diagnostic generator e workflow validation SKIPPED; Linux executable suites NOT RUN.
+- A política do workflow executa suítes executáveis em Windows x64; Linux é reservado a classificação de paths, higiene documental, lint de workflow e agregação de status.
+
+### 9.3. Disposição do gate
+
+**R2: BLOCKED / NÃO APROVADO.** A validação automatizada da candidata passou integralmente no SHA acima, mas ainda requer revisão adversarial independente, closeout e aprovação formal. R3–R5 permanecem não aprovados. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5.
+
+
+### 9.4. Revisão adversarial complementar — replay identity e causal ordering (2026-12-05)
+
+- **R2-S1-010 / T07-T11-T12:** `_validate_replay_log()` agora valida grupos de entradas no mesmo instante. Eventos não comutativos exigem `logical_order` presente, único e crescente; grupos integralmente comutativos precisam estar na ordem canônica `(logical_order, identity)`. Isso impede que um digest válido mas causalmente ambíguo seja aceito como snapshot/replay determinístico. Teste: `test_replay_log_rejects_ambiguous_or_noncanonical_same_time_order`.
+- **R2-S1-011 / T11-T12-T15:** `MachineState` mantém `rom_sha256`, `initial_state_sha256` e `contract_version`; o log precisa corresponder exatamente à identidade da máquina. Restore rejeita snapshot cujo replay identity diverge da máquina ativa, preservando estado e registry. Testes: `test_replay_log_identity_must_match_machine_rom_initial_state_and_contract` e `test_restore_rejects_active_machine_with_different_replay_identity`.
+- Três testes T11 e três mutantes foram adicionados. Inventário candidato: **345 testes / 49 mutantes declarados**, sem equivalência automática a PASS.
+- CI #47523151843 validou o HEAD anterior `2ca0ab92742b7669522f17f7b3be64c74153af07` (342/342 e 46/46). O novo HEAD de código `1c2eb6d9560ecc6bfdeeac995162e8e6ce4fad67` e a atualização documental posterior `9b4bc740f08e4e951bab64371ea09b33c71d2ee4` exigem validação no SHA final.
+- R2 permanece **BLOCKED / NÃO APROVADO** até CI final, revisão adversarial e closeout formal. Nenhum gate R3–R5 é promovido.
+
+
+### 9.5. Resultado final de automação da candidata (05/12/2026)
+
+A CI #47527021757 / run 13107 validou o HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`. O runner determinístico passou duas vezes (345/345 cada); a execução plain unittest passou 345/345; 49/49 mutantes foram KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e o R2-B isolado passou 384/384 com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Rust Windows x64, PowerShell, isolamento V1 e higiene documental passaram. R3/PSG/workflow validation ficaram SKIPPED; testes executáveis Linux ficaram NOT RUN. Este resultado valida a candidata, mas não aprova R2: revisão adversarial independente, closeout e aprovação explícita continuam obrigatórios.
