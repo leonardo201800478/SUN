@@ -481,6 +481,34 @@ def _validate_book_state(
     if structural_error is not None:
         return DeadlineCode.INVALID_INPUT, structural_error
     assert isinstance(book, DeadlineBook)
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return _reference_state_error_code(state_error), state_error
+        for deadline in book.deadlines:
+            phase_error = _phase_binding_error(
+                state,
+                relation_id=deadline.phase_relation_id,
+                phase_order=deadline.phase_order,
+                evidence_id=deadline.phase_evidence,
+                phase_profile=deadline.phase_profile,
+                phase_profile_revision=deadline.phase_profile_revision,
+                scope="deadline_watermark_group",
+            )
+            if phase_error is not None:
+                return phase_error
+        for request in book.pending_cancellations:
+            phase_error = _phase_binding_error(
+                state,
+                relation_id=request.phase_relation_id,
+                phase_order=request.phase_order,
+                evidence_id=request.phase_evidence,
+                phase_profile=request.phase_profile,
+                phase_profile_revision=request.phase_profile_revision,
+                scope="deadline_cancel_claim",
+            )
+            if phase_error is not None:
+                return phase_error
     if book.watermark_common is not None and any(
         item.status is DeadlineStatus.SCHEDULED
         and item.at_common <= book.watermark_common
