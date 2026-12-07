@@ -19,7 +19,7 @@ The content comparison between approved blob `052187...` and current blob `090f9
 | Finding | PR | Final merge SHA / current head SHA | CI evidence | Disposition |
 |---|---:|---|---|---|
 | AUD-001 | [#1582](https://github.com/leonardo201800478/SUN/pull/1582) | Merge `ddf9406033b5531ecd6d38a4cb593d0b17b4ed3f` | #47863668099 SUCCESS; 384/384 tests; 57/57 mutants KILLED | **MERGED** |
-| AUD-002 | [#1583](https://github.com/leonardo201800478/SUN/pull/1583) | Head `7981c780e87a224631f641387eb1196cb30b87bc` | #47867591461 in progress at recording | **OPEN — CI pending** |
+| AUD-002 | [#1583](https://github.com/leonardo201800478/SUN/pull/1583) | Merge `27137db560cb8c933a6db2034f7b464d195daf0a` | #47868687909 SUCCESS; 397/397 tests; 58/58 mutants KILLED | **MERGED** |
 | AUD-003 | [#1584](https://github.com/leonardo201800478/SUN/pull/1584) | Merge `6346e7b526db32d104ed200c9137edd968974829` | #47863807830 SUCCESS; 386/386 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-004 | [#1585](https://github.com/leonardo201800478/SUN/pull/1585) | Merge `0bda97409892564a73a5f18f5f1bb35a4d51847b` | #47865518505 SUCCESS; 387/387 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-005/006 | [#1586](https://github.com/leonardo201800478/SUN/pull/1586) | Merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb` | #47866216417 SUCCESS; 395/395 tests; 57/57 mutants KILLED | **MERGED** |
