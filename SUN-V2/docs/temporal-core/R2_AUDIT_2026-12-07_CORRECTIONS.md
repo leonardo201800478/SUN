@@ -103,3 +103,23 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 | AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
 
 **Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
+
+
+## 12. Interpretações propostas para ratificação do responsável (AUD-004/AUD-006)
+
+Estas propostas **não alteram R1 v0.3.21** e ainda não são decisão aprovada. Devem ser ratificadas antes de modificar a semântica do oracle.
+
+### AUD-004 — conjunto de participantes esperado
+
+**Proposta:** tratar o conjunto declarado como parte do descritor da classe de entrada:
+- classe sem declaração, conjunto vazio ou owner fora do conjunto declarado → `InvalidInput` (descritor estruturalmente inválido);
+- conjunto declarado não vazio, owner incluído, mas um ou mais participantes esperados ainda ausentes do estado → `Blocked` (contrato declarado, estado causal ainda incompleto).
+
+**Justificativa:** distingue descritor impossível/inválido de dependência transitória ainda não disponível. A proposta é compatível com a taxonomia estrutural/participantes de §16.12, mas R1 não explicita os dois subcasos; requer ratificação.
+
+### AUD-006 — prova de `phase_order`
+
+**Proposta:** igualdade de strings `phase_evidence` não é prova suficiente por si só. Uma ordem de fase só pode ser usada quando a evidência estiver vinculada a um registro de relação profile-owned contendo, no mínimo, perfil, revisão do perfil, escopo, identificador da evidência e relação/direção entre as fases. Sem binding válido ou com escopo/revisão incompatível, retornar `IndeterminateCausalOrder`; não fechar watermark nem ordenar conflito não comutativo.
+
+**Justificativa:** conserva a proibição de inferir fase física e exige proveniência verificável no modelo R2. A estrutura de dados e o mecanismo de validação são decisões de modelagem R2, não emenda ao texto normativo R1; requer ratificação antes de alterar o oracle principal.
+
