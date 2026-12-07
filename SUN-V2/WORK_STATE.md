@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — R2 candidata validada na CI #47830273489 / SHA executável `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`:** R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. PR #1578 incorporada à branch candidata por merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`. R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — R2 publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no SHA exato:** R2 378/378 testes, 57/57 mutantes KILLED; R2-B 401/401 testes, 23/23 mutantes KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Windows Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact, documentation patch hygiene e aggregate PASS. O brief de auditoria independente está em `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md`. R2 permanece BLOCKED / NÃO APROVADO até auditoria adversarial independente, closeout e aprovação explícita; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 com automação validada no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`, mas ainda BLOCKED / NÃO APROVADO até revisão independente, closeout e aprovação explícita; R3–R5 NÃO APROVADOS. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` para auditoria independente (PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`), automação pós-merge PASS na CI #47833816043, mas BLOCKED / NÃO APROVADO até revisão Antigravity independente, closeout e aprovação explícita; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-07
-**Branch desta atualização:** `publish/r2-revalidation-antigravity-audit-v2`
+**Branch desta atualização:** `docs/r2-antigravity-publication-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -33,6 +33,7 @@
 **HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
 **HEAD da main após PR #1572:** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 aprovada; findings C06/NMI resolvidos).
 **HEAD da main após PR #1573:** `876558c061eeec387a75facb153035f265619b98` (sincronização de governança da Sprint S1).
+**HEAD da main após PR #1580:** `ff187dd4b59b93593282bd7698078c4faf8df3ea` (candidata R2 e brief Antigravity publicados; CI pós-merge #47833816043 SUCCESS).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ## Atualização operacional — 2026-12-05
@@ -1440,3 +1441,11 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - CI #47830273489, SHA validado `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`: R2 378/378 + 57/57 KILLED; R2-B 401/401 + 23/23 KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact e aggregate PASS. PSG/R3/workflow validation/docs hygiene SKIPPED.
 - A primeira execução #47828521107 falhou por newline escapado incorretamente na fixture do novo teste de isolamento (400/401); corrigida em `09fd9d1`. A execução #47830273489 passou integralmente.
 - **Estado:** finding do executor R2-B FIXED / AUTOMATED PASS. PR #1575 ainda requer CI no HEAD final após sincronização documental e revisão adversarial independente. R2 continua BLOCKED / NÃO APROVADO; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados.
+
+## Publicação R2 para auditoria independente — 2026-12-07
+
+- **Publicação:** PR #1580 merged na `main`, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`.
+- **Brief:** `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md`; executar auditoria independente pelo Antigravity no VS Code, sem alterações automáticas no repositório.
+- **CI pós-merge #47833816043:** SUCCESS no SHA exato da main. R2 378/378 PASS, 57/57 mutantes KILLED; R2-B 401/401 PASS, 23/23 mutantes KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Windows Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact, docs hygiene e agregador PASS. PSG, R3 e workflow validation SKIPPED.
+- **Auditoria independente:** NOT RUN / PENDING. Não confundir automação verde com revisão adversarial independente.
+- **Gate:** R2 permanece BLOCKED / NÃO APROVADO até relatório independente, correções em PRs separadas, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
