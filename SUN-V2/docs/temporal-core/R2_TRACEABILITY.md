@@ -162,12 +162,12 @@ Esta seção atualiza a disposição dos findings da auditoria independente. As 
 
 ## Addendum — R2-AUD-001–008 (07/12/2026)
 
-A revisão operacional subsequente identificou oito achados adicionais e abriu PRs de correção separadas. R2-AUD-001–007 estão em Draft nas PRs #1582–#1587, com CI pendente no momento do registro. R2-AUD-008 cobre a reconciliação documental, incluindo a distinção entre o blob normativo aprovado de R1 e seu blob administrativo atual. A matriz de heads, escopo e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Nenhum achado é considerado CI_VERIFIED até execução no SHA candidato exato. R2 permanece BLOCKED / NÃO APROVADO.
+A revisão operacional identificou R2-AUD-001–008. As seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia a documentação e aguarda CI no head final. Os SHAs e evidências estão em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). R2 permanece BLOCKED / NÃO APROVADO.
 
 
 ## Addendum — estado das correções 07/12/2026
 
-A rastreabilidade dos achados de auditoria agora distingue os cinco PRs de correção integrados (#1582, #1584, #1585, #1586, #1587) da correção de replay/resource preflight ainda em validação (#1583). A reconciliação documental (#1588) mantém R1 v0.3.21 inalterada e R2 BLOCKED. Os resultados das PRs integradas estão registrados com seus merge SHAs e CI exata em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Não transferir evidência entre SHAs nem promover o gate R2 sem auditoria independente e closeout formal.
+A rastreabilidade dos achados de auditoria registra os seis PRs funcionais integrados (#1582–#1587). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. A reconciliação documental (#1588) mantém R1 v0.3.21 inalterada e R2 BLOCKED. Os resultados das PRs integradas estão registrados com seus merge SHAs e CI exata em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Não transferir evidência entre SHAs nem promover o gate R2 sem auditoria independente e closeout formal.
 
 
 ## Addendum — AUD-002 PASS / MERGED (07/12/2026)
