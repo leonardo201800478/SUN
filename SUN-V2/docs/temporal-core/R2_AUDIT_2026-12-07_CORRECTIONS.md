@@ -1,7 +1,7 @@
 # SUN V2 — R2 audit corrections and documentary reconciliation
 **Date:** 07/12/2026
 **Repository:** `leonardo201800478/SUN`
-**Main baseline for this reconciliation:** `aa45c205759f95bd82cbde64b37bd673e8fe8ecb`
+**Main baseline for this reconciliation:** `27137db560cb8c933a6db2034f7b464d195daf0a`
 **R1 authority:** v0.3.21, approved and unchanged
 **Gate:** R2 remains `BLOCKED / NOT APPROVED`
 ## 1. Evidence boundary
@@ -24,7 +24,7 @@ The content comparison between approved blob `052187...` and current blob `090f9
 | AUD-004 | [#1585](https://github.com/leonardo201800478/SUN/pull/1585) | Merge `0bda97409892564a73a5f18f5f1bb35a4d51847b` | #47865518505 SUCCESS; 387/387 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-005/006 | [#1586](https://github.com/leonardo201800478/SUN/pull/1586) | Merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb` | #47866216417 SUCCESS; 395/395 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-007 | [#1587](https://github.com/leonardo201800478/SUN/pull/1587) | Merge `e6d1c6b548b929bfc9a158206c4f99548d9ebc5f` | #47844329252 SUCCESS; R2/R2-B mutation-runner checks PASS | **MERGED** |
-| AUD-008 | [#1588](https://github.com/leonardo201800478/SUN/pull/1588) | Head at last successful documentation CI: `a80b2d24d87b6f74b8075cb978d0b036ed670a76` | Documentation CI #47868416399 SUCCESS on the recorded predecessor head; this status update requires a fresh CI | **OPEN — documentation reconciliation** |
+| AUD-008 | [#1588](https://github.com/leonardo201800478/SUN/pull/1588) | Head before this status update `d93c4e09cc0da4b2d721d291394e0c1d2cbce792` | Earlier documentation CI #47868416399 SUCCESS; current reconciled head requires a fresh CI | **OPEN — documentation reconciliation** |
 ### AUD-001 — deadline generation precedence
 Generation monotonicity and prior-generation terminality are checked before participant completeness and temporal/resource admission classification. Directed regressions and a discriminating mutation pass on the merged candidate.
 ### AUD-002 — replay batch/resource preflight
@@ -56,10 +56,14 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence
-1. Complete CI for AUD-002 on head `22b95868...`; fix any failing mutation or regression in its owning branch.
-2. Merge AUD-002 only after its exact-head CI and required checks succeed.
-3. Rebase/update this documentation PR to the resulting main SHA, refresh the correction matrix, and rerun documentation CI.
-4. Merge AUD-008 after its exact-head CI succeeds.
-5. Generate a new Antigravity brief from the final merged SHA and submit the independent audit.
-6. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
+1. Run final CI on the current rebased documentation head of PR #1588.
+2. Merge AUD-008 only after documentation patch hygiene and all required checks succeed.
+3. Generate a new Antigravity brief from the final merged SHA and submit the independent audit.
+4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
 **Current recommendation:** `BLOCKED`. Four functional correction PRs and the mutation-runner prerequisite are merged, but AUD-002 and documentary reconciliation remain open. R2 is not approved.
+
+## 7. Final functional correction integration — 07/12/2026
+
+AUD-002 was merged by PR #1583 at `27137db560cb8c933a6db2034f7b464d195daf0a`. CI #47868687909 completed SUCCESS on candidate head `7981c780e87a224631f641387eb1196cb30b87bc`: 397/397 tests PASS and 58/58 mutation checks KILLED; Rust workspace regression, PowerShell tooling, V1 isolation, change-impact and quality/unit regression PASS. The 58-mutant campaign retains the existing replay/deadline/snapshot checks and adds the batch preflight discriminator. No mutation was dropped to obtain a green result.
+
+All functional audit corrections AUD-001–007 are now merged: #1582, #1583, #1584, #1585, #1586 and #1587. AUD-008 (#1588) is the sole remaining open PR and must pass a fresh documentation CI on its latest rebased head. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval.
