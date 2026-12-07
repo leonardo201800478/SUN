@@ -1,5 +1,8 @@
 """Regression tests for strict, structured mutation-runner classification."""
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import run_mutation_tests as runner
@@ -148,6 +151,28 @@ class MutationRunnerClassificationTests(unittest.TestCase):
             )
         self.assertEqual(result["status"], "INVALID")
         execute.assert_not_called()
+
+
+    def test_mutation_subprocess_executes_only_declared_target_ids(self):
+        target = "test_scope.ScopeTests.test_target"
+        with tempfile.TemporaryDirectory() as temporary:
+            Path(temporary, "test_scope.py").write_text(
+                "import unittest\\n"
+                "class ScopeTests(unittest.TestCase):\\n"
+                "    def test_target(self): self.assertTrue(True)\\n"
+                "    def test_unrelated(self): self.fail('must not execute')\\n",
+                encoding="utf-8",
+            )
+            result, returncode, diagnostic = runner._run_structured_unittest(
+                Path(temporary), os.environ.copy(), (target,)
+            )
+        self.assertEqual(returncode, 0, diagnostic)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["tests_run"], 1)
+        self.assertEqual(result["executed_test_ids"], [target])
+        self.assertEqual(result["failures"], [])
+        self.assertEqual(result["errors"], [])
+
 
 
 if __name__ == "__main__":
