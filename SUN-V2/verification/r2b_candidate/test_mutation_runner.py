@@ -157,10 +157,10 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         target = "test_scope.ScopeTests.test_target"
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "test_scope.py").write_text(
-                "import unittest\\n"
-                "class ScopeTests(unittest.TestCase):\\n"
-                "    def test_target(self): self.assertTrue(True)\\n"
-                "    def test_unrelated(self): self.fail('must not execute')\\n",
+                "import unittest\n"
+                "class ScopeTests(unittest.TestCase):\n"
+                "    def test_target(self): self.assertTrue(True)\n"
+                "    def test_unrelated(self): self.fail('must not execute')\n",
                 encoding="utf-8",
             )
             result, returncode, diagnostic = runner._run_structured_unittest(
