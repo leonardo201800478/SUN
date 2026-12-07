@@ -667,10 +667,12 @@ def _phase_registry_error(state: MachineState) -> str | None:
                     return "profile phase relation is not transitive"
     evidence_ids = set()
     for binding in state.phase_evidence_bindings:
-        relation = (
-            relations.get(binding.relation_id)
-            if isinstance(binding, PhaseEvidenceBindingRecord) else None
-        )
+        if (
+            not isinstance(binding, PhaseEvidenceBindingRecord)
+            or type(binding.relation_id) is not str or not binding.relation_id.strip()
+        ):
+            return "invalid phase evidence relation identity"
+        relation = relations.get(binding.relation_id)
         if (
             relation is None
             or type(binding.evidence_id) is not str or not binding.evidence_id.strip()
