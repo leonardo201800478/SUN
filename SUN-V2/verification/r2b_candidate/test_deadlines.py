@@ -61,7 +61,7 @@ def machine(
             ("deadline_publish", publication_set),
             ("deadline_replace", replacement_set),
         ),
-        profile_revision="R1-v0.3.21",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         phase_relations=phase_relations,
         phase_evidence_bindings=phase_evidence_bindings,
     )
@@ -71,7 +71,7 @@ def phase_fixture(*, progress=0, watermark=None, participants=("cpu",)):
     relation = PhaseRelation(
         relation_id="sms-deadline-order",
         profile="SMS-NTSC-ABSTRACT",
-        profile_revision="R1-v0.3.21",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
         source_domains=frozenset({"cpu"}),
         phases=frozenset({1, 2, 3}),
@@ -1384,7 +1384,7 @@ class R2BCausalTieTests(unittest.TestCase):
         relation_b = PhaseRelation(
             relation_id="sms-other-order",
             profile="SMS-NTSC-ABSTRACT",
-            profile_revision="R1-v0.3.21",
+            profile_revision="SMS-NTSC-ABSTRACT-R2-1",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
             source_domains=frozenset({"vdp"}),
             phases=frozenset({1, 2, 3}),
@@ -1424,7 +1424,7 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_relation_id="sms-deadline-order",
             phase_order=1, phase_evidence="deadline-a",
         ).book
-        new_revision = "R1-v0.3.22-candidate"
+        new_revision = "SMS-NTSC-ABSTRACT-PROFILE-2"
         new_relation = replace(
             old_state.phase_relations[0], profile_revision=new_revision
         )
@@ -1455,7 +1455,7 @@ class R2BCausalTieTests(unittest.TestCase):
         partial = PhaseRelation(
             relation_id="sms-partial-order",
             profile="SMS-NTSC-ABSTRACT",
-            profile_revision="R1-v0.3.21",
+            profile_revision="SMS-NTSC-ABSTRACT-R2-1",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
             source_domains=frozenset({"cpu"}),
             phases=frozenset({1, 2, 3}),
