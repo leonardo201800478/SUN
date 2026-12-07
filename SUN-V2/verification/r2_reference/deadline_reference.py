@@ -425,6 +425,10 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
+    # Generation identity is part of the structural descriptor. Resolve it
+    # before participant/time admission so a stale generation cannot be
+    # misreported as LateInput or ResourceExhausted.
+
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
