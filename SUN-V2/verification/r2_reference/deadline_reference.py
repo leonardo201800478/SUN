@@ -445,19 +445,13 @@ def publish_deadline(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
             "deadline microstep exceeds the finite book limit",
         )
-    participant_ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    domain_ids = set(participant_ids)
-    if domain_ids - expected:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "unexpected temporal participant")
-    if expected - domain_ids:
-        return DeadlineEvaluation(book, DeadlineCode.BLOCKED,
-                                  "participant set incomplete; A(E) unavailable")
-    domain = next((item for item in state.domains if item.domain_id == owner), None)
-    if domain is None:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "deadline owner is not a temporal participant")
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_publish", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    domain = next(item for item in participants if item.domain_id == owner)
     if not all(_exact(value) for value in (
         domain.local_to_common, domain.common_offset, domain.progress_local
     )) or domain.local_to_common <= 0:
@@ -474,7 +468,7 @@ def publish_deadline(
                                   "deadline and reference watermarks disagree")
     # R1 C06: D may equal P_owner only under the explicit microstep rule,
     # but it must be strictly later than every non-owner participant.
-    for participant in state.domains:
+    for participant in participants:
         if participant.domain_id == owner:
             continue
         if at_common <= participant.progress_common():
@@ -513,6 +507,40 @@ def publish_deadline(
     )
 
 
+def _input_class_domains(
+    state: ReferenceState, *, input_class: str, owner: str
+) -> tuple[tuple[ClockDomain, ...] | None, DeadlineCode | None, str]:
+    """Resolve the complete profile-declared participant set for one input class."""
+    declarations = dict(state.input_participants)
+    expected = declarations.get(input_class)
+    if expected is None:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is not declared by the profile"
+        )
+    if not expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is empty; A(E) unavailable"
+        )
+    if owner not in expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set omits the direct owner; A(E) unavailable"
+        )
+    by_id = {domain.domain_id: domain for domain in state.domains}
+    missing = expected - set(by_id)
+    if missing:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set incomplete; missing {sorted(missing)}"
+        )
+    selected = tuple(by_id[item] for item in sorted(expected))
+    if any(not all(_exact(value) for value in (
+        domain.local_to_common, domain.common_offset, domain.progress_local
+    )) or domain.local_to_common <= 0 for domain in selected):
+        return None, DeadlineCode.INDETERMINATE, (
+            f"{input_class} participant clock conversion is not comparable"
+        )
+    return selected, None, "complete input-class participant set"
+
+
 def _cancellation_admission_frontier(
     book: DeadlineBook, state: ReferenceState, *, owner: str
 ) -> tuple[Fraction | None, DeadlineCode | None, str]:
@@ -526,33 +554,16 @@ def _cancellation_admission_frontier(
     if state.watermark_common != book.watermark_common:
         return None, DeadlineCode.INDETERMINATE, "deadline and reference watermarks disagree"
 
-    ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    actual = set(ids)
-    if actual - expected:
-        return None, DeadlineCode.INVALID_INPUT, "unexpected temporal participant"
-    if not expected:
-        return None, DeadlineCode.INVALID_INPUT, (
-            "required participant set is empty"
-        )
-    if owner not in expected:
-        return None, DeadlineCode.INVALID_INPUT, (
-            "deadline owner is not declared as a causal participant"
-        )
-    if expected - actual:
-        return None, DeadlineCode.BLOCKED, (
-            "participant set incomplete, including a missing deadline owner; A(E) unavailable"
-        )
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_cancel", owner=owner
+    )
+    if participant_error is not None:
+        return None, participant_error, participant_detail
+    assert participants is not None
 
-    progresses: list[Fraction] = []
-    for domain in state.domains:
-        if not all(_exact(value) for value in (
-            domain.local_to_common, domain.common_offset, domain.progress_local
-        )) or domain.local_to_common <= 0:
-            return None, DeadlineCode.INDETERMINATE, (
-                f"participant {domain.domain_id} clock conversion is not comparable"
-            )
-        progresses.append(Fraction(domain.progress_common()))
+    progresses: list[Fraction] = [
+        Fraction(domain.progress_common()) for domain in participants
+    ]
     if book.watermark_common is not None:
         progresses.append(Fraction(book.watermark_common))
     return max(progresses, default=Fraction(0)), None, "complete admission frontier"
@@ -750,19 +761,14 @@ def replace_deadline(
     microstep: bool = False,
     commutative: bool = False,
 ) -> DeadlineEvaluation:
-    """Atomically replace a generation without backdating the new deadline.
-
-    The replacement is one causal operation at cancel_at. A new deadline
-    strictly before that instant is retroactive (LateInput); equality has no
-    profile causal/microstep relation in this API (Indeterminate).
-    """
+    """Atomically replace a deadline using the profile's deadline_replace set."""
     if (
         not isinstance(owner, str) or not owner.strip()
         or not isinstance(identity, str) or not identity.strip()
         or not isinstance(generation, int) or isinstance(generation, bool)
         or generation < 0
         or not isinstance(new_generation, int) or isinstance(new_generation, bool)
-        or new_generation < 0 or new_generation <= generation
+        or new_generation < 0
         or not _exact(cancel_at) or not _exact(new_at_common)
         or not isinstance(new_effect_id, str) or not new_effect_id.strip()
         or not isinstance(microstep, bool)
@@ -774,35 +780,63 @@ def replace_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(
+            book, _reference_state_error_code(state_error), state_error
+        )
+    if state.watermark_common != book.watermark_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "deadline and reference watermarks disagree",
+        )
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT,
             "replacement generation must increase monotonically",
         )
-    cancelled = cancel_deadline(
-        book, state, owner=owner, identity=identity, generation=generation,
-        at_common=cancel_at,
-    )
-    if cancelled.code is not DeadlineCode.ACCEPTED:
-        return cancelled
-    arbitrated = arbitrate_cancellations(cancelled.book)
-    if arbitrated.code is not DeadlineCode.ACCEPTED:
-        return DeadlineEvaluation(book, arbitrated.code, arbitrated.detail)
-    published = publish_deadline(
-        arbitrated.book, state, owner=owner, identity=identity,
-        generation=new_generation, at_common=new_at_common,
-        effect_id=new_effect_id, microstep=microstep,
-        commutative=commutative,
-    )
-    if published.code is not DeadlineCode.ACCEPTED:
-        # The replacement is one logical operation: no half-cancellation.
+    predecessor = _find(book, identity, generation)
+    if predecessor is None or predecessor.owner != owner:
         return DeadlineEvaluation(
-            book, published.code,
-            f"replacement rejected atomically: {published.detail}",
+            book, DeadlineCode.INVALID_INPUT,
+            "unknown owner, identity, or generation",
         )
-    # Validate the new publication descriptor and its owner/W admission first.
-    # Only then classify its ordering relative to the replacement's C instant.
+    if predecessor.status is not DeadlineStatus.SCHEDULED:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "deadline is no longer replaceable",
+        )
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_replace", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    frontier_values = [Fraction(item.progress_common()) for item in participants]
+    if book.watermark_common is not None:
+        frontier_values.append(Fraction(book.watermark_common))
+    admission_frontier = max(frontier_values)
+    if cancel_at <= admission_frontier:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "replacement C<=A(E_replace) is retroactive",
+        )
+    if cancel_at > predecessor.at_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "replacement cancellation is after the predecessor deadline",
+        )
+    if cancel_at == predecessor.at_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "replacement C=D requires a profile-owned causal relation",
+        )
+    if new_generation <= generation:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT,
+            "replacement generation must increase",
+        )
     if new_at_common < cancel_at:
         return DeadlineEvaluation(
             book, DeadlineCode.LATE_INPUT,
@@ -811,10 +845,30 @@ def replace_deadline(
     if new_at_common == cancel_at:
         return DeadlineEvaluation(
             book, DeadlineCode.INDETERMINATE,
-            "replacement deadline coincides with cancellation without an explicit causal relation",
+            "replacement deadline must be strictly later than cancellation",
         )
+    effective_microstep = 1 if microstep else 0
+    if effective_microstep > book.max_microsteps:
+        return DeadlineEvaluation(
+            book, DeadlineCode.RESOURCE_EXHAUSTED,
+            "replacement microstep exceeds the finite book limit",
+        )
+    successor = Deadline(
+        owner, identity, new_generation, Fraction(new_at_common),
+        new_effect_id, commutative, None, None, effective_microstep,
+    )
+    # The predecessor cancellation and successor publication are one commit.
+    next_book = replace(
+        book,
+        deadlines=tuple(
+            replace(item, status=DeadlineStatus.CANCELLED)
+            if (item.identity, item.generation) == (identity, generation)
+            else item
+            for item in book.deadlines
+        ) + (successor,),
+    )
     return DeadlineEvaluation(
-        published.book, DeadlineCode.ACCEPTED,
+        next_book, DeadlineCode.ACCEPTED,
         "old generation cancelled and replacement published atomically",
     )
 
