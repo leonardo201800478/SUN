@@ -1479,15 +1479,15 @@ PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785
 
 - **Alvo auditado:** `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`; método declarado pela Manus: checkout somente leitura, inspeção estática e testes focalizados; worktree limpo ao final.
 - **Parecer:** B — BLOCKED. O resultado não valida CI integral, suíte integral ou campanha completa de mutação no SHA auditado.
-- **AUD-001:** FAIL também em `verification/r2_reference/deadline_reference.py::publish_deadline`; PR #1593 move a validação de geração/terminalidade para a etapa estrutural e adiciona regressões discriminantes. CI #47893017695.
-- **AUD-002:** FAIL apenas em R2-B; PR #1594 torna falha tardia de lote atômica e valida a correspondência exata entre efeitos reservados e ledger pendente/comprometido. CI #47893182649. Não transferir esse resultado ao oracle R2 principal.
+- **AUD-001:** FAIL também em `verification/r2_reference/deadline_reference.py::publish_deadline`; PR #1593 integrou a correção inicial e regressões discriminantes (CI #47893017695 PASS); o follow-up #1598 move a guarda também antes da validação de conversões.
+- **AUD-002:** FAIL apenas em R2-B; PR #1596 torna falha tardia de lote atômica e valida a correspondência exata entre efeitos reservados e ledger pendente/comprometido (CI #47893990469 PASS). Não transferir esse resultado ao oracle R2 principal.
 - **AUD-003:** PASS focalizado (60 testes); não é cobertura integral.
 - **AUD-004:** NEEDS CONTRACT INTERPRETATION para conjunto vazio/owner omitido; não alterar R1 para acomodar comportamento observado.
 - **AUD-005:** BLOCKED para equivalência diferencial T11/T12 de R2-B; snapshot reduzido é candidate-local, não segundo oracle equivalente.
 - **AUD-006:** NEEDS CONTRACT INTERPRETATION para prova/proveniência de `phase_order`; não inferir fase física.
 - **AUD-007:** PASS focalizado (19 testes por árvore); campanha integral de mutação NOT RUN.
 - **AUD-008:** FAIL documental; esta reconciliação marca R1 v0.3.19 como supersedida, atualiza a matriz R2-B e identifica a decisão de 04/12 como histórica.
-- **Próximas ações:** concluir CI/revisão das PRs #1593/#1594; registrar uma decisão explícita do responsável para AUD-004/AUD-006; manter R2 bloqueado até reauditoria, closeout e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
+- **Próximas ações:** concluir CI/revisão do follow-up #1598; registrar uma decisão explícita do responsável para AUD-004/AUD-006; manter R2 bloqueado até reauditoria, closeout e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
 
 ## Sincronização documental final — 07/12/2026
 
