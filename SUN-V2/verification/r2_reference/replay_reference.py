@@ -1,8 +1,12 @@
 """Deterministic accepted-input and replay oracle for R2-T12."""
 from __future__ import annotations
+import hashlib
+import json
 from dataclasses import dataclass, replace
 from enum import Enum
 from fractions import Fraction
+
+from resource_reference import ResourceCode, ResourceLedger, reserve
 
 
 class ReplayCode(str, Enum):
@@ -10,6 +14,7 @@ class ReplayCode(str, Enum):
     BLOCKED = "Blocked"
     LATE_INPUT = "LateInput"
     INVALID_INPUT = "InvalidInput"
+    RESOURCE_EXHAUSTED = "ResourceExhausted"
     INDETERMINATE = "IndeterminateCausalOrder"
     INVARIANT_VIOLATION = "InvariantViolation"
 
@@ -57,6 +62,7 @@ class ReplayState:
     pending_obligations: tuple[Fraction, ...] = ()
     recalculate_required: tuple[str, ...] = ()
     virtual_effects: tuple[tuple[str, str], ...] = ()
+    accepted_batches: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -64,6 +70,7 @@ class ReplayEvaluation:
     code: ReplayCode
     state: ReplayState
     detail: str = ""
+    resource_ledger: ResourceLedger | None = None
 
 
 def _exact(value: object) -> bool:
@@ -134,6 +141,7 @@ def _validate_state(state: object) -> str | None:
         or type(state.pending_obligations) is not tuple
         or type(state.applied_ids) is not tuple
         or type(state.virtual_effects) is not tuple
+        or type(state.accepted_batches) is not tuple
     ):
         return "invalid replay ledgers"
     if state.watermark is not None and not _exact(state.watermark):
@@ -208,6 +216,17 @@ def _validate_state(state: object) -> str | None:
     accepted_ids = tuple(item.event.identity for item in state.accepted)
     if len(set(accepted_ids)) != len(accepted_ids) or not set(state.applied_ids).issubset(accepted_ids):
         return "invalid accepted/applied identity relation"
+    flattened_batches = []
+    for batch in state.accepted_batches:
+        if (
+            type(batch) is not tuple or not batch
+            or any(type(identity) is not str or not identity.strip() for identity in batch)
+            or len(set(batch)) != len(batch)
+        ):
+            return "invalid accepted batch boundary"
+        flattened_batches.extend(batch)
+    if tuple(flattened_batches) != accepted_ids:
+        return "accepted batch boundaries do not partition the accepted log"
     if state.applied_ids != accepted_ids[: len(state.applied_ids)]:
         return "applied input ledger is not an accepted-log prefix"
     if any(
@@ -273,6 +292,11 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
     if existing is not None:
         if existing.event != event:
             return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "input ID reused with divergent descriptor")
+        if (event.identity,) not in state.accepted_batches:
+            return ReplayEvaluation(
+                ReplayCode.INVALID_INPUT, state,
+                "single-input retry does not match an accepted batch boundary",
+            )
         return ReplayEvaluation(ReplayCode.OK, state)
     contract = next((item for item in state.contracts if item.input_class == event.input_class), None)
     if contract is None or event.owner not in contract.participants or set(event.participants) != set(contract.participants):
@@ -292,17 +316,23 @@ def accept_input(state: ReplayState, event: ExternalInput) -> ReplayEvaluation:
         state,
         accepted=state.accepted + (accepted,),
         recalculate_required=invalidated,
+        accepted_batches=state.accepted_batches + ((event.identity,),),
     )
     return ReplayEvaluation(ReplayCode.OK, updated)
 
 
-def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> ReplayEvaluation:
-    """Serialize producers by logical order, never by host arrival/completion order."""
+def _accept_batch_without_resources(state: ReplayState, events: tuple[ExternalInput, ...]) -> ReplayEvaluation:
+    """Atomically admit a complete batch; never publish a durable prefix."""
     invalid = _validate_state(state)
     if invalid:
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, invalid)
     if type(events) is not tuple or any(_validate_event(event) for event in events):
         return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "invalid event batch")
+    if len({event.identity for event in events}) != len(events):
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state,
+            "duplicate input identity inside atomic batch",
+        )
     if len(events) > 1:
         by_time = {}
         for event in events:
@@ -325,14 +355,142 @@ def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> Repla
         ))
     else:
         ordered = events
+
+    # An atomic retry is either the whole already-accepted batch or nothing.
+    # Mixing existing identities with new entries is a partial retry and fails.
+    existing_by_id = {
+        item.event.identity: item.event for item in state.accepted
+    }
+    existing_count = sum(event.identity in existing_by_id for event in ordered)
+    if existing_count:
+        batch_ids = tuple(event.identity for event in ordered)
+        if (
+            existing_count != len(ordered)
+            or any(existing_by_id.get(event.identity) != event for event in ordered)
+            or batch_ids not in state.accepted_batches
+        ):
+            return ReplayEvaluation(
+                ReplayCode.INVALID_INPUT, state,
+                "batch retry is partial, crosses batch boundaries, or has a divergent descriptor",
+            )
+        return ReplayEvaluation(ReplayCode.OK, state)
+
     current = state
     for event in ordered:
         result = accept_input(current, event)
         if result.code is not ReplayCode.OK:
-            return result
+            # Discard every tentative transition and return the exact pre-batch state.
+            return ReplayEvaluation(result.code, state, result.detail)
         current = result.state
+    if ordered:
+        current = replace(
+            current,
+            accepted_batches=state.accepted_batches + (
+                tuple(event.identity for event in ordered),
+            ),
+        )
     return ReplayEvaluation(ReplayCode.OK, current)
 
+
+def _batch_reservation_identity(profile: str, events: tuple[ExternalInput, ...]) -> str:
+    """Bind a reservation to the profile and the complete canonical batch descriptor."""
+    descriptor = [
+        profile,
+        [
+            [
+                event.identity, event.input_class, event.owner, str(event.at_common),
+                event.payload, list(event.participants), event.logical_order, event.commutative,
+            ]
+            for event in events
+        ],
+    ]
+    material = json.dumps(descriptor, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return "replay-batch:" + hashlib.sha256(material).hexdigest()
+
+def _resource_reservation_present(ledger: ResourceLedger, identity: str) -> bool | None:
+    """Return presence, or None when the reservation ledger shape is malformed."""
+    if type(ledger.reservations) is not tuple:
+        return None
+    found = False
+    for item in ledger.reservations:
+        if (
+            type(item) is not tuple or len(item) != 3
+            or type(item[0]) is not str or not item[0].strip()
+            or type(item[1]) is not int or item[1] <= 0
+            or type(item[2]) is not tuple
+            or any(type(effect) is not str or not effect.strip() for effect in item[2])
+            or len(set(item[2])) != len(item[2])
+        ):
+            return None
+        found = found or item[0] == identity
+    return found
+
+
+def accept_batch(
+    state: ReplayState,
+    events: tuple[ExternalInput, ...],
+    *,
+    resource_ledger: ResourceLedger | None = None,
+    resource_amount: int | None = None,
+) -> ReplayEvaluation:
+    """Atomically admit a whole batch and, when required, reserve its pending effects.
+
+    Supplying neither resource argument declares that this batch has no additional
+    resource reservation requirement; supplying exactly one is invalid. resource_amount
+    is an abstract model capacity requirement, not a physical SMS hardware measurement.
+    Reservation remains pending here;
+    irreversible effect commit is a separate operation.
+    """
+    if (resource_ledger is None) != (resource_amount is None):
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state,
+            "resource_ledger and resource_amount must be supplied together",
+            resource_ledger,
+        )
+    candidate = _accept_batch_without_resources(state, events)
+    if resource_ledger is None:
+        return candidate
+    if candidate.code is not ReplayCode.OK:
+        return replace(candidate, resource_ledger=resource_ledger)
+    if not isinstance(resource_ledger, ResourceLedger) or not events:
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state,
+            "resource reservation requires a valid ledger and non-empty batch",
+            resource_ledger,
+        )
+    ordered = tuple(sorted(
+        events,
+        key=lambda event: (
+            event.at_common,
+            event.logical_order if event.logical_order is not None else -1,
+            event.identity,
+        ),
+    )) if len(events) > 1 else events
+    batch_ids = tuple(event.identity for event in ordered)
+    reservation_id = _batch_reservation_identity(state.profile, ordered)
+    already_accepted = batch_ids in state.accepted_batches
+    prior_reservation = _resource_reservation_present(resource_ledger, reservation_id)
+    if prior_reservation is None:
+        return ReplayEvaluation(
+            ReplayCode.INVALID_INPUT, state, "invalid resource reservation ledger", resource_ledger
+        )
+    if already_accepted != prior_reservation:
+        return ReplayEvaluation(
+            ReplayCode.INVARIANT_VIOLATION, state,
+            "accepted batch and resource reservation ledger disagree", resource_ledger,
+        )
+    effects = tuple(f"replay-input:{state.profile}:{identity}" for identity in batch_ids)
+    reservation = reserve(resource_ledger, reservation_id, resource_amount, effects)
+    if reservation.code is not ResourceCode.OK:
+        code = {
+            ResourceCode.INVALID_INPUT: ReplayCode.INVALID_INPUT,
+            ResourceCode.RESOURCE_EXHAUSTED: ReplayCode.RESOURCE_EXHAUSTED,
+            ResourceCode.INVARIANT_VIOLATION: ReplayCode.INVARIANT_VIOLATION,
+        }.get(reservation.code, ReplayCode.INVARIANT_VIOLATION)
+        return ReplayEvaluation(code, state, reservation.detail, resource_ledger)
+    return ReplayEvaluation(
+        ReplayCode.OK, candidate.state, resource_ledger=reservation.ledger
+    )
 
 def recalculate_horizon(state: ReplayState, participant_name: str, horizon: Fraction) -> ReplayEvaluation:
     """Republish one participant's safe horizon after an accepted input invalidates it."""

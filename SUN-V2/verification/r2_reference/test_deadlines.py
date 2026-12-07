@@ -267,6 +267,37 @@ class R2BPublicationTests(unittest.TestCase):
                 self.assertEqual(rejected.book, book)
 
 
+    def test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+                ClockDomain("vdp", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        book = DeadlineBook()
+        result = publish(book, state, at=5, owner="cpu", microstep=True)
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT, "R2-MUTATION: B_deadline_accepts_owner_microstep_after_non_owner_frontier")
+        self.assertEqual(result.book, book)
+
+    def test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain("cpu", Fraction(1), progress_local=Fraction(5),
+                            horizon_local=Fraction(100)),
+                ClockDomain("vdp", Fraction(1), progress_local=Fraction(4),
+                            horizon_local=Fraction(100)),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        result = publish(DeadlineBook(), state, at=5, owner="cpu", microstep=True)
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+
+
 class R2BCancellationRaceTests(unittest.TestCase):
     def setUp(self):
         self.initial = publish(DeadlineBook(), machine(), at=10).book
@@ -449,7 +480,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
             self.initial, state, owner="cpu", identity="evt", generation=1,
             at_common=Fraction(10),
         )
-        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(result.book, self.initial)
 
     def test_cancel_at_deadline_uses_explicit_microstep_or_phase_order(self):
@@ -492,7 +523,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
             identity="evt", generation=1, at_common=Fraction(10),
             microstep_level=1,
         )
-        self.assertEqual(unknown_same_level.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(unknown_same_level.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(unknown_same_level.book, later_microstep)
 
         phase_deadline = publish(
@@ -565,7 +596,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
             book, state, owner="cpu", identity="evt", generation=1,
             at_common=Fraction(10),
         )
-        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(result.book, book)
 
     def test_cancel_at_deadline_when_watermark_is_closed_is_late(self):
@@ -637,7 +668,7 @@ class R2BCancellationRaceTests(unittest.TestCase):
                     arbitrate_cancellations(book),
                     close_watermark(book, Fraction(10)),
                 ):
-                    self.assertEqual(result.code, expected)
+                    self.assertEqual(result.code, expected, "R2-MUTATION: C_equals_D_is_not_strictly_before_deadline")
                     self.assertEqual(result.book, book)
                     self.assertEqual(result.claimed, ())
 

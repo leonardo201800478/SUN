@@ -67,6 +67,35 @@ class R2T15ResourceTests(unittest.TestCase):
         self.assertTrue(recovered.ledger.completed)
         self.assertEqual(recover(recovered.ledger).code, ResourceCode.INVARIANT_VIOLATION)
 
+    def test_reserved_effects_must_match_pending_and_committed_ledger(self):
+        malformed_ledgers = (
+            ResourceLedger(
+                4, used=1,
+                reservations=(("r1", 1, ("reserved",)),),
+            ),
+            ResourceLedger(
+                4, used=1,
+                reservations=(("r1", 1, ("reserved",)),),
+                pending_effects=("orphan",),
+            ),
+            ResourceLedger(
+                4, used=2,
+                reservations=(
+                    ("r1", 1, ("shared",)),
+                    ("r2", 1, ("shared",)),
+                ),
+                pending_effects=("shared",),
+            ),
+        )
+        for ledger in malformed_ledgers:
+            with self.subTest(ledger=ledger):
+                result = reserve(ledger, "new", 1, ("new-effect",))
+                self.assertEqual(
+                    result.code, ResourceCode.INVALID_INPUT,
+                    "R2-MUTATION: reservation effects must be represented exactly once",
+                )
+                self.assertEqual(result.ledger, ledger)
+
     def test_invalid_ledger_total_is_rejected_before_any_effect(self):
         invalid = ResourceLedger(4, used=3, reservations=(("r", 2, ("a",)),), pending_effects=("a",))
         result = commit_effect(invalid, "a")

@@ -30,6 +30,20 @@ class ResourceEvaluation:
     detail: str = ""
 
 
+def _reservation_effects_consistent(ledger: ResourceLedger) -> bool:
+    """Require each reserved effect to appear exactly once as pending or committed."""
+    reserved_effects = tuple(
+        effect
+        for _, _, effects in ledger.reservations
+        for effect in effects
+    )
+    represented_effects = ledger.pending_effects + ledger.committed_effects
+    return (
+        len(set(reserved_effects)) == len(reserved_effects)
+        and set(reserved_effects) == set(represented_effects)
+    )
+
+
 def _validate(ledger: object) -> str | None:
     """Validate finite counters and the exact pending/committed reservation ledger."""
     if not isinstance(ledger, ResourceLedger):
@@ -75,6 +89,8 @@ def _validate(ledger: object) -> str | None:
         return "failed ledger lacks error"
     if ledger.completed and (ledger.failed or ledger.pending_effects):
         return "invalid completed ledger"
+    if not _reservation_effects_consistent(ledger):
+        return "reservation effects do not match pending/committed ledger"
     if sum(amount for _, amount, _ in ledger.reservations) != ledger.used:
         return "reservation total disagrees with usage"
     return None

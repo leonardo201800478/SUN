@@ -1,14 +1,20 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
+
+> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+
 This directory contains an independent, test-only reference model for R2.
 
-## Current gate status (2026-12-01)
+## Current gate status (2026-12-05)
 
-- **R2:** APPROVED and merged by PR #1283; this directory remains an independent test-only oracle, not production code.
-- **R3:** CLOSED — NO CANDIDATE SELECTED.
-- **R4/R5:** CLOSED with accepted limitations; consult their closeouts and the R5 decision dossier.
-- **Production:** authorized after R5. Concrete time representation and deadline agenda remain open to evidence/benchmark; the boundary vectors below do not freeze either choice.
-- Older status statements below are historical snapshots tied to their cited SHAs and CI runs, not current gate status.
+- **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
+- **R2:** **NOT APPROVED — adversarial audit ongoing.** PR #1575 remains open and unmerged. The authoritative current candidate SHA, exact CI run, AUD-001–AUD-007 findings and evidence are maintained in [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md) and [R2 traceability](../../docs/temporal-core/R2_TRACEABILITY.md). The numerical validation snapshot and test inventory below are historical and must not be treated as current-head evidence.
+- **R3–R5:** NOT APPROVED in the current gate sequence.
+- **Production:** no new production CHRONOS/V2 code before current R5 approval.
+- This directory remains an independent, test-only oracle; it is not backend/runtime code.
+
+
+> Historical counts below describe earlier candidates. Every execution result must be bound to the exact repository HEAD and CI run recorded in the current audit addendum.
 
 ## Reproducible run
 
@@ -16,7 +22,7 @@ From this directory, run:
 
     python run_reference_tests.py
 
-The pinned runner executes the unit suite in a deterministic seed-shuffled order, runs the full unittest suite against deliberate C<D boundary, C=D UNKNOWN and R2-T11 snapshot-integrity mutants, and emits a JSON report. Set `R2_RESULT_PATH` to persist the JSON report as an artifact.
+The pinned runner executes the unit suite in a deterministic seed-shuffled order, runs the full unittest suite against deliberate C<D boundary, C=D UNKNOWN, R2-T11 snapshot-integrity and T06/T12 admission mutants, and emits a JSON report. Set `R2_RESULT_PATH` to persist the JSON report as an artifact.
 
 The runner records:
 - Git repository HEAD SHA and clean-worktree status;
@@ -32,30 +38,30 @@ For a plain unittest invocation (without the pinned evidence header; it runs the
 
 No third-party dependencies are required. The model uses exact rational arithmetic and a full scan of obligations. It is intentionally not optimized and must not be imported by the Rust backend or desktop host.
 
-## Current candidate coverage
+## Declared test inventory (execution status must be bound to a SHA)
 
-The approved R2 reference baseline is extended with **15 R2-T11 snapshot-integrity tests**, **10 R2-T12 replay-log integrity tests**, and **16 Z80-INT-002B boundary-handshake auxiliary tests**, bringing this checkout to **302 deterministic tests** across 17 modules, including four candidate-fixture integrity tests. These additive oracle checks do not change the approved R1/R2 contracts or production CHRONOS. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The historical 302-test R2 reference baseline is extended in this candidate with **31 additional T11 snapshot-composition tests**, **6 T12 replay-log/batch tests**, **2 T06 deadline-frontier tests** and **1 T15 cross-subsystem atomicity test**, bringing this checkout to **345 deterministic tests** across 17 modules. Three new T11 regressions cover same-instant replay-log ordering, binding ROM/initial-state/contract identity, and rejecting restore into a machine with a different replay identity. The 49 mutation targets are inventoried separately; neither inventory count is a PASS claim. The 16 Z80-INT-002B boundary-handshake auxiliary tests are already included in the historical 302-test baseline. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
 | `test_temporal_core.py` | 38 | T01–T04: monotonicity, complete participant sets, exact conversion, safe horizons, obligations, chunk invariance and structural validation |
-| `test_deadlines.py` | 78 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, explicit phase evidence, microsteps, permutation and delayed dispatch |
+| `test_deadlines.py` | 80 | T06 and deadline portions of T07/T14: publication/cancellation/claim races, generations, W/A(E), C/D ordering, explicit phase evidence, microsteps, permutation and delayed dispatch |
 | `test_microsteps.py` | 5 | T14: finite same-instant obligation cycles, no-progress idempotence, child emission, exhaustion atomicity and UNKNOWN ordering |
 | `test_causal.py` | 13 | T05 and T07: declared participants, observation/commit cutoffs, dependency closure/cycles, no speculative progress, same-instant dependency ordering and commutativity |
 | `test_partial_order.py` | 6 | T07: phase evidence mismatch; exhaustive 120-permutation families for five commutative events, five non-commutative UNKNOWN events, five-event dependency chain and partial order with commutative siblings |
 | `test_transaction.py` | 18 | T08: all transaction states, retry identity, sample/commit exactly-once, cancellation, partial failure and explicit recovery |
 | `test_wait.py` | 11 | T09: automatic Z80 TW versus external/fixture WAIT, repeated sampling and UNKNOWN preservation |
 | `test_irq.py` | 17 | T10: INT/NMI sample points, NMI falling edge, EI delay, acknowledge vector and independent device commit |
-| `test_snapshot.py` | 33 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
-| `test_replay.py` | 30 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
+| `test_snapshot.py` | 64 | T11: deadline/transaction lifecycle snapshots; valid next-marker/progress states; pre-dispatch effects; IRQ acknowledge/vector/commit consistency; watermark closure; error metadata; compatibility and atomic restore |
+| `test_replay.py` | 36 | T12: A(E), accepted sequence, logical ordering, profile participant contract, monotonic accepted timestamps, applied-log prefix/order, virtual-effect payload consistency, horizon invalidation/republication and deterministic replay |
 | `test_z80_bridge_boundary_model.py` | 16 | Z80-INT-002B auxiliary model: safe horizon and pre-edge/endpoint obligations, tie sets, explicit resolution, same-edge release, stale grants, LateInput and fractional-edge rejection |
 | `test_host.py` | 12 | T13: host queue, drain/drop, underrun/overrun, VSync, device recreation and integer-output chunk invariance |
 | `test_resource.py` | 10 | T15: finite capacity, ResourceExhausted atomicity, exact reservation identity, partial effects and recovery |
-| `test_atomicity.py` | 10 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
+| `test_atomicity.py` | 11 | T15: cross-subsystem error precedence, no-partial-mutation, LateInput, Indeterminate, UnsupportedSnapshot and IncompatibleSnapshot |
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **302** | 261-test baseline plus 15 R2-T11, 10 R2-T12 and 16 Z80-INT-002B auxiliary tests. The 13 snapshot mutants, 7 replay mutants and two existing deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **345** | Historical 302-test baseline plus 34 T11 snapshot-composition, 6 T12 replay-log/batch, 2 T06 deadline-frontier and 1 T15 atomicity tests. The 36 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
 
 
 
@@ -121,3 +127,14 @@ The 96 regular vectors and nine boundary vectors are candidate-comparison eviden
 ## Boundary validation record (2026-12-01)
 
 PR #1387 merged as `9d15b4494e8e73a27612fd6f69e8ee285e353db9`. CI #46579877617 validated the integration commit `29ffb6357c421d54fe163035f482b6ebda4b81c6`; all 261 R2 tests passed on Linux and Windows, deliberate mutation checks passed, and Rust fmt/Clippy/workspace tests/release builds passed on Linux and Windows. R3 and workflow-lint jobs were SKIPPED. The nine boundary vectors are candidate-comparison evidence only; they do not prove every session/profile bound or freeze a representation.
+
+
+**Latest automated candidate evidence (2026-12-05):** CI #47527021757 on SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` — deterministic runner 345/345 twice; plain unittest 345/345; 49/49 mutants KILLED; P_d/H_d 62/62; R2-B 384/384 and 23/23 mutants KILLED; `first_divergence=null`; worktree CLEAN. Environment Windows Server 2025 x64 / Python 3.14.4. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation SKIPPED; executable Linux suites NOT RUN.
+
+
+## Current adversarial candidate — validation pending
+
+- Last fully validated predecessor: SHA 464450ea9aa285503b2431db9f036775ce2d46ac, CI #47590977317 SUCCESS (R2 367/367; 55/55 mutants; P_d/H_d PASS; R2-B 384/384 and 23/23 mutants).
+- Current code/test candidate: SHA edc734fb3527908191499ce57947ad5d3ca326c1. This candidate adds exact ResourceLedger reservation/effect partition validation and makes assertion-specific expected_failure_fragment mandatory for all 56 mutants.
+- The candidate has not yet been validated by CI. Do not transfer predecessor results to this SHA.
+- R2 remains BLOCKED / NOT APPROVED. The oracle is test-only; no production CHRONOS/V2 code is authorized before R5.
