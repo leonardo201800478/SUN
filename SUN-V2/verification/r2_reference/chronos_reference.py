@@ -177,6 +177,8 @@ def _validate_phase_registry(state: ReferenceState) -> str | None:
         return "duplicate phase evidence identity"
     relations_by_id = {item.relation_id: item for item in state.phase_relations}
     for binding in state.phase_evidence_bindings:
+        if not isinstance(binding.relation_id, str) or not binding.relation_id.strip():
+            return "phase evidence relation identity is invalid"
         relation = relations_by_id.get(binding.relation_id)
         if (
             relation is None or binding.profile != state.profile
