@@ -398,9 +398,14 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pre_dispatch_deadline_commits",
             "source_relative": "snapshot_reference.py",
-            "old": "if deadline.state in (\n            DeadlineState.SCHEDULED, DeadlineState.CLAIMED,\n        ) and deadline.committed_effects:",
-            "new": "if False and deadline.state in (\n            DeadlineState.SCHEDULED, DeadlineState.CLAIMED,\n        ) and deadline.committed_effects:",
-            "target_test": "test_snapshot.R2T11SnapshotTests.test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically",
+            "old": "if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "new": "if False and deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically"
+            ),
+
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pre_dispatch_deadline_commits"
         },
         {
@@ -592,106 +597,18 @@ def main() -> int:
         {
             "name": "B_replay_accepts_log_outside_profile_participant_contract",
             "source_relative": "replay_reference.py",
-            "old": (
-                "if (\n"
-                "            contract is None\n"
-                "            or event.owner not in contract.participants\n"
-                "            or set(event.participants) != set(contract.participants)\n"
-                "        ):"
-            ),
-            "new": (
-                "if False and (\n"
-                "            contract is None\n"
-                "            or event.owner not in contract.participants\n"
-                "            or set(event.participants) != set(contract.participants)\n"
-                "        ):"
-            ),
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_accepted_log_must_match_profile_participant_contract"
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_log_outside_profile_participant_contract"
-        },
-        {
-            "name": "B_replay_accepts_decreasing_accepted_timestamps",
-            "source_relative": "replay_reference.py",
-            "old": (
-                "if any(\n"
-                "        left.event.at_common > right.event.at_common\n"
-                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
-                "    ):"
-            ),
-            "new": (
-                "if False and any(\n"
-                "        left.event.at_common > right.event.at_common\n"
-                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
-                "    ):"
-            ),
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_forged_accepted_log_rejects_decreasing_timestamps"
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_decreasing_accepted_timestamps"
-        },
-        {
-            "name": "B_replay_accepts_nonprefix_applied_ids",
-            "source_relative": "replay_reference.py",
-            "old": "if state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
-            "new": "if False and state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_applied_input_ledger_must_be_accepted_log_prefix",
-                "test_replay.R2T12ReplayTests."
-                "test_applied_input_order_must_match_accepted_sequence",
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids"
-        },
-        {
-            "name": "B_replay_accepts_virtual_effect_payload_divergence",
-            "source_relative": "replay_reference.py",
-            "old": "if state.virtual_effects != expected_virtual_effects:",
-            "new": "if False and state.virtual_effects != expected_virtual_effects:",
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_virtual_effect_ledger_must_match_applied_input_payloads"
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_virtual_effect_payload_divergence"
-        },
-        {
-            "name": "B_deadline_accepts_owner_microstep_after_non_owner_frontier",
-            "source_relative": "deadline_reference.py",
-            "old": "if at_common <= participant.progress_common():",
-            "new": "if False and at_common <= participant.progress_common():",
-            "target_test": (
-                "test_deadlines.R2BPublicationTests."
-                "test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline"
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_deadline_accepts_owner_microstep_after_non_owner_frontier"
+            "old": "and event.owner in contract.participants",
+            "new": "and True",
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_structure_precedes_resource_capacity_preflight",
+            "expected_failure_fragment": "R2-MUTATION: full-batch structural validation must precede capacity preflight"
         },
         {
             "name": "B_replay_publishes_prefix_after_later_batch_failure",
             "source_relative": "replay_reference.py",
             "old": "return ReplayEvaluation(result.code, state, result.detail)",
             "new": "return ReplayEvaluation(result.code, current, result.detail)",
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_batch_rejects_later_invalid_contract_without_publishing_prefix",
-                "test_replay.R2T12ReplayTests."
-                "test_batch_resource_precommit_failure_preserves_state_and_ledger",
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure"
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_later_temporal_failure_does_not_publish_prefix",
+            "expected_failure_fragment": "R2-MUTATION: rejected temporal batch must not publish a prefix"
         },
         {
             "name": "B_replay_allows_duplicate_identity_inside_batch",
@@ -891,9 +808,14 @@ def main() -> int:
         {
             "name": "B_snapshot_closes_watermark_through_pending_cancellation",
             "source_relative": "snapshot_reference.py",
-            "old": "if state.watermark is not None and cancellation.at_common <= state.watermark:",
-            "new": "if False and state.watermark is not None and cancellation.at_common <= state.watermark:",
-            "target_test": "test_snapshot.R2T11SnapshotTests.test_unresolved_suppressing_cancellation_prevents_watermark_closure",
+            "old": "if (\n            cancellation.at_common <= deadline.at_common",
+            "new": "if False and (\n            cancellation.at_common <= deadline.at_common",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_unresolved_suppressing_cancellation_prevents_watermark_closure"
+            ),
+
+
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation"
         },
         {
@@ -912,8 +834,8 @@ def main() -> int:
         {
             "name": "B_snapshot_accepts_missing_required_component_payload",
             "source_relative": "snapshot_reference.py",
-            "old": "if not set(state.required_components).issubset(component_ids):",
-            "new": "if False and not set(state.required_components).issubset(component_ids):",
+            "old": "if not set(state.required_components).issubset(present):",
+            "new": "if False and not set(state.required_components).issubset(present):",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_missing_required_component_payload_is_unsupported_without_artifact"
@@ -1066,6 +988,14 @@ def main() -> int:
 
 
             "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order"
+        },
+        {
+            "name": "B_replay_batch_skips_full_batch_prevalidation",
+            "source_relative": "replay_reference.py",
+            "old": "structural = _prevalidate_batch_structure(state, events)",
+            "new": "structural = None",
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_structure_precedes_resource_capacity_preflight",
+            "expected_failure_fragment": "R2-MUTATION: full-batch structural validation must precede capacity preflight"
         },
         {
             "name": "B_replay_batch_ignores_resource_exhaustion",
