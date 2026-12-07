@@ -431,3 +431,15 @@ A revisão do runner confirmou que o classificador anterior aceitava um Assertio
 **Commits candidatos:** `b4aae79d` (validação), `e0bc60d5` (teste), `5189bfbe` (mutante). A CI #47672973587 validou apenas o predecessor documental `0d2f6be29278703a8db15de60aca07f7ec71c045`; não cobre esta correção. Nova CI obrigatória no HEAD atualizado.
 
 **Disposição:** AUD-008 FIXED IN CANDIDATE — VALIDATION PENDING. R2 permanece BLOCKED / NÃO APROVADO; não criar closeout nem promover R3–R5. Nenhum código de produção CHRONOS/V2 foi alterado.
+
+
+## Revalidação do executor R2-B — isolamento de testes-alvo (2026-12-07)
+
+- **Finding:** a campanha de mutação executava a suíte unittest completa para cada mutante. Falhas colaterais não relacionadas ao contrato-alvo contaminavam o resultado e produziam status BLOCKED.
+- **Correção:** o subprocesso estruturado passou a carregar somente os IDs fully-qualified declarados pelo mutante. A suíte funcional integral permanece executada separadamente. O classificador não foi relaxado: exige falha AssertionError no alvo e o marcador discriminante exato; erros, skips, falhas alheias e ausência do alvo não são aceitos como KILLED.
+- **Regressão:** teste temporário com um alvo válido e um teste alheio que falha se executado. A fixture de newline foi corrigida no commit `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8` após a primeira execução detectar 1 falha no próprio teste de regressão.
+- **PR de correção:** #1578 merged na branch `audit/r2-r1-v0-3-21-revalidation`; merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`. Não houve merge na main.
+- **CI #47830273489 / run 13168:** SUCCESS no SHA de código `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`. R2: 378/378 testes, 57/57 mutantes KILLED; R2-B: 401/401 testes, 23/23 mutantes KILLED; P_d/H_d PASS; zero falhas/erros; `first_divergence=null`; worktree CLEAN. Windows Rust fmt/Clippy/tests/Release build, PowerShell, isolamento V1, change-impact e agregador PASS. PSG, R3, workflow validation e docs hygiene SKIPPED (não são PASS).
+- **Integridade de evidência:** os relatórios JSON registram o SHA exato `09fd9d1...`, oráculo R2 SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`, runner R2 SHA-256 `84af62a621f27b03dc6670acafb37b740f29282f379eaed0eb0b6296235f0445`; R2-B oracle SHA-256 `a2bb28f3cdfaba81cfad38d4ea17e61794fca948bbdbd00a677d47f1fbb51ae3`, runner SHA-256 `3b9c93719e35659777badc7b1067d7cf2fe17f1879d984f7654775af6ab32e0e`.
+- **Disposição do finding do executor:** FIXED AND AUTOMATED VALIDATION PASS. A validação será repetida no HEAD final da PR #1575 após sincronização documental.
+- **Disposição do gate R2:** continua BLOCKED / NÃO APROVADO. Não há review adversarial independente submetido; a tentativa anterior de Codex Review falhou por limite de uso. Closeout e aprovação explícita R2 permanecem pendentes. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
