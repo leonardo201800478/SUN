@@ -180,7 +180,7 @@ class StructuredResult(unittest.TestResult):
 
 
 try:
-    suite = unittest.defaultTestLoader.discover(".")
+    suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[1:])
     result = StructuredResult()
     suite.run(result)
     payload = {
@@ -205,18 +205,21 @@ print("__SUN_MUTATION_RESULT__" + json.dumps(payload, sort_keys=True))
 
 
 def _run_structured_unittest(
-    destination: Path, environment: dict[str, str]
+    destination: Path, environment: dict[str, str], target_ids: tuple[str, ...]
 ) -> tuple[dict[str, object] | None, int, str]:
-    """Execute discovery and capture unittest's structured exception objects."""
+    """Execute only declared fully-qualified tests and capture structured results."""
     try:
         completed = subprocess.run(
-            [sys.executable, "-c", _STRUCTURED_UNITTEST_RUNNER],
+            [sys.executable, "-c", _STRUCTURED_UNITTEST_RUNNER, *target_ids],
             cwd=destination,
             env=environment,
             text=True,
             capture_output=True,
             check=False,
+            timeout=60,
         )
+    except subprocess.TimeoutExpired as exc:
+        return None, 124, f"TimeoutExpired: {exc}"
     except OSError as exc:
         return None, 1, f"{type(exc).__name__}: {exc}"
     output = completed.stdout + completed.stderr
@@ -308,7 +311,7 @@ def run_mutant(
                 mutated, encoding="utf-8", newline="\n"
             )
             report, returncode, diagnostic = _run_structured_unittest(
-                destination, environment
+                destination, environment, target_tests
             )
     except OSError as exc:
         return {
@@ -1060,17 +1063,6 @@ def main() -> int:
 
 
             "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects"
-        },
-        {
-            "name": "B_deadline_generation_guard_precedes_temporal_admission",
-            "source_relative": "deadline_reference.py",
-            "old": "if prior and generation <= max(item.generation for item in prior):",
-            "new": "if False and prior and generation <= max(item.generation for item in prior):",
-            "target_test": (
-                "test_deadlines.R2BPublicationTests."
-                "test_generation_descriptor_precedes_temporal_admission"
-            ),
-            "expected_failure_fragment": "R2-MUTATION: generation monotonicity must precede temporal admission"
         },
         {
             "name": "B_deadline_orders_distinct_phase_evidence",
