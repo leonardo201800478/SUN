@@ -106,6 +106,15 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.code, ReplayCode.INDETERMINATE)
         self.assertEqual(result.state, state)
 
+    def test_batch_rejection_after_valid_prefix_preserves_original_state(self):
+        state = initial()
+        valid_prefix = event("e1", 5, payload="first")
+        conflicting_retry = event("e1", 6, payload="different")
+        result = accept_batch(state, (valid_prefix, conflicting_retry))
+        self.assertEqual(result.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.state.accepted, ())
+
     def test_concurrent_inputs_use_logical_order_not_batch_arrival_order(self):
         first = event("a", 5, payload="A", order=1)
         second = event("b", 5, payload="B", order=2)

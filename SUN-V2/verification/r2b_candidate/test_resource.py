@@ -1,5 +1,6 @@
 """R2-T15 finite-capacity, partial-effect and atomicity regressions."""
 import unittest
+from dataclasses import replace
 
 from resource_reference import (
     ResourceCode, ResourceLedger, commit_effect, fail, recover, reserve,
@@ -66,6 +67,22 @@ class R2T15ResourceTests(unittest.TestCase):
         self.assertEqual(recovered.ledger.pending_effects, ())
         self.assertTrue(recovered.ledger.completed)
         self.assertEqual(recover(recovered.ledger).code, ResourceCode.INVARIANT_VIOLATION)
+
+    def test_missing_reserved_effect_is_rejected_before_new_reservation(self):
+        valid = reserve(ResourceLedger(4), "r1", 2, ("a", "b")).ledger
+        inconsistent = replace(valid, pending_effects=("a",))
+        result = reserve(inconsistent, "r2", 1, ("c",))
+        self.assertEqual(result.code, ResourceCode.INVALID_INPUT)
+        self.assertEqual(result.ledger, inconsistent)
+
+    def test_unreserved_ledger_effect_is_rejected(self):
+        valid = reserve(ResourceLedger(4), "r1", 2, ("a", "b")).ledger
+        inconsistent = replace(
+            valid, pending_effects=("a", "b", "orphan"),
+        )
+        result = reserve(inconsistent, "r2", 1, ("c",))
+        self.assertEqual(result.code, ResourceCode.INVALID_INPUT)
+        self.assertEqual(result.ledger, inconsistent)
 
     def test_invalid_ledger_total_is_rejected_before_any_effect(self):
         invalid = ResourceLedger(4, used=3, reservations=(("r", 2, ("a",)),), pending_effects=("a",))
