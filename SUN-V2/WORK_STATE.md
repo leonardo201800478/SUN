@@ -1495,6 +1495,7 @@ PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785
 - **AUD-004:** PR #1600 adiciona conjuntos profile-owned separados para `deadline_publish`, `deadline_cancel` e `deadline_replace`; ausência/vazio/incompleto/owner omitido resulta em `Blocked`; substituição é atômica e usa somente o conjunto próprio.
 - **AUD-006:** implementação em PR #1601 adiciona relation/evidence registry profile-owned, exige escopo/revisão compatíveis, remove microstep numérico/string equality como prova de ordem e preserva provenance em snapshots.
 - **CI/revisão:** ainda não há resultado de CI verificável para as novas PRs nesta atualização. Não declarar PASS, não fazer merge e não promover finding a fechado até CI e revisão aplicáveis.
+- **Refs exatas no GitHub:** base `main` SHA `379161b2d5745e468786090dd3a58a1a11fd5e5a`; PR #1600 head `487b7f6e5e1c8af75ba48bc9ec6b44ba050f9184` (base `main`, mergeable=true); PR #1601 head `642cca05492f7da8147b0e22879c981855b2d4a4` (stacked sobre PR #1600, mergeable=true). A consulta de workflow runs/status para ambos os SHAs não retornou execuções/statuses; CI permanece NOT OBSERVED, não PASS.
 - **Gate:** R2 continua BLOCKED / NÃO APROVADO. AUD-005 mantém R2-B fora da equivalência diferencial integral; reauditoria independente pós-correção, closeout e aprovação explícita continuam obrigatórios. R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
 
 ## Sincronização documental final — 07/12/2026
