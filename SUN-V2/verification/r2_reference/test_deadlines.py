@@ -47,7 +47,7 @@ def publish(book, state, *, identity="evt", generation=1, at=10,
 
 class R2BPublicationTests(unittest.TestCase):
     def test_publication_empty_or_owner_omitted_class_set_is_blocked(self):
-        baseline = machine()
+        baseline = machine(participants=("cpu", "vdp"))
         cases = (
             (),
             (("deadline_publish", frozenset()),),
@@ -68,7 +68,7 @@ class R2BPublicationTests(unittest.TestCase):
 
     def test_cancellation_empty_or_owner_omitted_class_set_is_blocked(self):
         initial = publish(DeadlineBook(), machine(), at=10).book
-        baseline = machine(progress=2)
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
         cases = (
             (),
             (("deadline_cancel", frozenset()),),
@@ -91,7 +91,7 @@ class R2BPublicationTests(unittest.TestCase):
 
     def test_replacement_uses_its_own_participant_class(self):
         initial = publish(DeadlineBook(), machine(), at=10).book
-        baseline = machine(progress=2)
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
         declarations = (
             ("deadline_publish", frozenset({"cpu"})),
             ("deadline_cancel", frozenset({"cpu", "vdp"})),
