@@ -1679,6 +1679,19 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency")
             self.assertIsNone(result.artifact)
 
+        stale_revision = replace(
+            deadline, phase_profile_revision="SMS-NTSC-ABSTRACT-R2-STALE",
+        )
+        stale_result = capture(machine(
+            watermark=Fraction(0), deadlines=(stale_revision,),
+            phase_relations=(relation,), phase_evidence_bindings=(binding,),
+        ))
+        self.assertEqual(
+            stale_result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate deadline phase profile revision",
+        )
+        self.assertIsNone(stale_result.artifact)
+
 
     def test_required_component_payloads_round_trip_as_opaque_versioned_records(self):
         state = machine()
