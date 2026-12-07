@@ -105,20 +105,25 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 **Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
 
 
-## 12. Interpretações propostas para ratificação do responsável (AUD-004/AUD-006)
+## 12. Decisões ratificadas pelo responsável — 07/12/2026
 
-Estas propostas **não alteram R1 v0.3.21** e ainda não são decisão aprovada. Devem ser ratificadas antes de modificar a semântica do oracle.
+O responsável ratificou as interpretações AUD-004 e AUD-006 nesta conversa. A ratificação não altera R1 v0.3.21; define o comportamento do modelo de referência R2.
 
-### AUD-004 — conjunto de participantes esperado
+### AUD-004 — participantes esperados por classe
 
-**Proposta:** tratar o conjunto declarado como parte do descritor da classe de entrada:
-- classe sem declaração, conjunto vazio ou owner fora do conjunto declarado → `InvalidInput` (descritor estruturalmente inválido);
-- conjunto declarado não vazio, owner incluído, mas um ou mais participantes esperados ainda ausentes do estado → `Blocked` (contrato declarado, estado causal ainda incompleto).
+- Classe não declarada, conjunto vazio, incompleto ou sem o owner direto → `Blocked`; não calcular `A(E)` parcial.
+- Descritor/identidade malformados → `InvalidInput`.
+- Conversão de clock não comparável → `IndeterminateCausalOrder`.
+- `deadline_publish`, `deadline_cancel` e `deadline_replace` têm conjuntos profile-owned distintos. Substituição usa exclusivamente `deadline_replace` e efetua cancelamento/publicação como uma única transição atômica.
+- A precedência `D<=W` permanece anterior à resolução dos participantes, evidência de fase e microstep.
 
-**Justificativa:** distingue descritor impossível/inválido de dependência transitória ainda não disponível. A proposta é compatível com a taxonomia estrutural/participantes de §16.12, mas R1 não explicita os dois subcasos; requer ratificação.
+### AUD-006 — prova de precedência de fase
 
-### AUD-006 — prova de `phase_order`
+- `phase_order`, igualdade de strings `phase_evidence` e microstep numérico não são prova causal isolada.
+- Exigir registro profile-owned contendo relation ID, perfil, revisão, escopo, domínios-fonte, fases e arestas direcionais; cada observação deve ter evidence ID vinculado ao registro.
+- Ausência de binding, relation desconhecida, incompatibilidade de perfil/revisão/escopo ou ausência de aresta que ordene o par → `IndeterminateCausalOrder`.
+- Descritor malformado → `InvalidInput`.
+- Não fechar watermark nem arbitrar conflitos não comutativos sem ordem estrita validada.
+- Cancelamento em `C=D` exige relation/evidence no escopo `deadline_cancel_claim`.
 
-**Proposta:** igualdade de strings `phase_evidence` não é prova suficiente por si só. Uma ordem de fase só pode ser usada quando a evidência estiver vinculada a um registro de relação profile-owned contendo, no mínimo, perfil, revisão do perfil, escopo, identificador da evidência e relação/direção entre as fases. Sem binding válido ou com escopo/revisão incompatível, retornar `IndeterminateCausalOrder`; não fechar watermark nem ordenar conflito não comutativo.
-
-**Justificativa:** conserva a proibição de inferir fase física e exige proveniência verificável no modelo R2. A estrutura de dados e o mecanismo de validação são decisões de modelagem R2, não emenda ao texto normativo R1; requer ratificação antes de alterar o oracle principal.
+**Implementação:** PR #1600 (AUD-004) e PR #1601 (AUD-006) nesta sequência de branches. Ambas dependem de CI aplicável, revisão do diff, reauditoria independente pós-correção e closeout formal. R2 permanece BLOCKED / NÃO APROVADO até esses gates e aprovação explícita.
