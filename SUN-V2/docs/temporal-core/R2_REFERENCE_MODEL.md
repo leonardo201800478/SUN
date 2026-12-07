@@ -311,6 +311,7 @@ O oracle primário e o candidato R2-B possuem testes separados para esses casos.
 - `phase_order` numérico, igualdade de `phase_evidence` ou nível numérico de microstep, isoladamente, não provam precedência causal.
 - Uma observação de fase utilizável exige `PhaseRelation` profile-owned com identidade, perfil, revisão, escopos, domínios-fonte, fases e relação estrita `precedes`.
 - Cada observação deve apontar para `PhaseEvidenceBinding` registrado, vinculando evidence ID, relation ID, perfil/revisão, escopo, fonte e domínio-fonte.
+- `profile_revision` identifica a revisão do perfil de hardware/modelo; `contract_revision` identifica separadamente o baseline R1. Não confundir revisão do perfil com versão do contrato.
 - Relação/evidência ausente, não registrada, incompatível com perfil/revisão/escopo ou que não ordene o par → `IndeterminateCausalOrder`; não fecha watermark nem arbitra conflito não comutativo.
 - Descritor estruturalmente malformado → `InvalidInput`.
 - Grupos simultâneos não comutativos são ordenados topologicamente apenas pelas arestas profile-owned. Pares comutativos podem usar identidade apenas para canonicalização.
