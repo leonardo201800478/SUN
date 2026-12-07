@@ -16,7 +16,7 @@
 | Finding | Resultado no SHA auditado | Disposição atual |
 |---|---|---|
 | AUD-001 | FAIL no oracle `r2_reference` e também em R2-B: geração/terminalidade avaliada depois de participantes/tempo | Correção e regressões em PR #1593; aguarda CI e revisão |
-| AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção e regressões candidate-local em PR #1594; não altera R2 |
+| AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção candidate-local integrada pela PR #1596 (CI PASS); não altera R2 principal |
 | AUD-003 | PASS focalizado (60 testes) | Não equivale à suíte completa |
 | AUD-004 | NEEDS CONTRACT INTERPRETATION | Não alterar R1; requer decisão formal sobre conjunto vazio/owner ausente |
 | AUD-005 | BLOCKED para equivalência diferencial de snapshot R2-B | R2-B não deve alegar cobertura equivalente de T11/T12; escopo reduzido documentado separadamente |
