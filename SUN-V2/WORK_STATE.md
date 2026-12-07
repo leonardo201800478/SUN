@@ -1435,3 +1435,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Teste e mutante discriminante adicionados; commits `b4aae79d`, `e0bc60d5`, `5189bfbe`.
 - CI #47672973587 (HEAD predecessor) não valida esta correção. Nova execução pendente no HEAD atualizado.
 - R2 permanece BLOCKED / NÃO APROVADO. Não iniciar R3–R5 ou código de produção antes das aprovações mandatórias.
+
+
+## R2 — revalidação do executor de mutação R2-B (2026-12-07)
+
+- PR #1578 merged somente na branch `audit/r2-r1-v0-3-21-revalidation`; merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`. Nenhum merge na main.
+- Correção: subprocesso executa somente IDs fully-qualified do mutante; suíte integral continua separada; classificador estrito preservado (AssertionError no alvo + marcador exato).
+- CI #47830273489, SHA validado `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`: R2 378/378 + 57/57 KILLED; R2-B 401/401 + 23/23 KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact e aggregate PASS. PSG/R3/workflow validation/docs hygiene SKIPPED.
+- A primeira execução #47828521107 falhou por newline escapado incorretamente na fixture do novo teste de isolamento (400/401); corrigida em `09fd9d1`. A execução #47830273489 passou integralmente.
+- **Estado:** finding do executor R2-B FIXED / AUTOMATED PASS. PR #1575 ainda requer CI no HEAD final após sincronização documental e revisão adversarial independente. R2 continua BLOCKED / NÃO APROVADO; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados.
