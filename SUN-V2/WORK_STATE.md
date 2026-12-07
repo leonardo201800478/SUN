@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — R2 publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no SHA exato:** R2 378/378 testes, 57/57 mutantes KILLED; R2-B 401/401 testes, 23/23 mutantes KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Windows Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact, documentation patch hygiene e aggregate PASS. PRs #1587, #1582, #1584, #1585 e #1586 foram integradas após CI PASS. AUD-002 foi integrada pela PR #1583, merge `27137db560cb8c933a6db2034f7b464d195daf0a`, CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 foi integrada pela PR #1588, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. R2 continua BLOCKED / NÃO APROVADO até a auditoria independente, closeout e aprovação explícita; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — auditoria independente Manus:** alvo auditado `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`; parecer **B — BLOCKED**. AUD-001 FAIL no oracle principal e R2-B; correção inicial e regressões integradas pela PR #1593 (merge `66bb3560c2f45bdd0a88cd4f2da346224e8c95ae`; CI #47893017695 SUCCESS); follow-up para precedência sobre conversões inválidas integrado pela PR #1598 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). AUD-002 FAIL somente em R2-B; atomicidade de lote e consistência do ledger corrigidas em R2-B pela PR #1596 (merge `1787a176010d065e4b89e71dc6b7238eb2c81e4f`; CI #47893990469 SUCCESS). PR #1594 foi fechada como substituída. AUD-003 PASS focalizado (60 testes), AUD-007 PASS focalizado (19 testes por árvore), sem suíte/CI integral ou campanha completa de mutação nesta auditoria. AUD-004/AUD-006 exigem interpretação contratual; AUD-005 bloqueia equivalência diferencial de snapshot R2-B; AUD-008 exige reconciliação documental. R1 v0.3.21 permanece aprovado e imutável. R2 continua BLOCKED / NÃO APROVADO; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
 
 > **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` pela PR #1580; cinco PRs de correção (#1582, #1584, #1585, #1586, #1587) integradas após CI PASS. AUD-002 (#1583) foi integrada após CI PASS; AUD-008 (#1588) também foi integrada; todas as PRs de correção AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
 
@@ -1051,9 +1051,9 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 
 ---
 
-## Reset de governança dos gates temporais — 2026-12-04
+## Reset de governança dos gates temporais — 2026-12-04 (REGISTRO HISTÓRICO SUPERSEDIDO)
 
-**Decisão vigente do responsável:** R0 permanece APROVADO; R1 está EM ELABORAÇÃO — NÃO APROVADO; R2, R3, R4 e R5 estão NÃO APROVADOS na sequência atual. Nenhum novo código de produção CHRONOS/V2 até aprovação vigente de R5.
+**Decisão do responsável em 04/12/2026 — HISTÓRICA, não vigente:** naquele momento R0 permanecia APROVADO e R1/R2–R5 estavam NÃO APROVADOS. Esta decisão foi supersedida pela aprovação explícita de R1 v0.3.21 em 05/12/2026 (PR #1572). O estado vigente é o resumo executivo no início deste arquivo: R0/R1 APROVADOS; R2 BLOCKED / NÃO APROVADO após auditoria independente Manus; R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 - Branch de documentação: `governance/reset-r1-r5-status-2026-12-04`.
 - A atualização preserva os registros históricos, SHAs, CI runs, closeouts e decisões anteriores; não apaga commits, não reescreve fatos passados e não reverte automaticamente o código já publicado.
@@ -1065,7 +1065,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - Componentes já presentes na main permanecem preservados para auditoria; este reset bloqueia novas ampliações de produção, não determina rollback automático.
 - CI/merge da PR documental não promove gate técnico. Para arquivos Markdown, executar higiene documental e classificação de impacto; testes Rust não são pertinentes.
 
-**Próxima etapa autorizada:** revisão e atualização do R1. Somente após aprovação explícita de R1 poderá ser iniciado o ciclo atual de R2, seguido estritamente por R3, R4 e R5.
+**Próxima etapa autorizada à época (04/12/2026; HISTÓRICA):** revisão e atualização do R1. Esta instrução foi concluída e supersedida pela aprovação de R1 v0.3.21 em 05/12/2026; não usar como próximo passo atual.
 
 
 ---
@@ -1474,6 +1474,20 @@ PR #1583 foi integrada na main, merge SHA `27137db560cb8c933a6db2034f7b464d195da
 
 PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`. CI #47870554968 SUCCESS no head `09f939bfe39fb139bebdea22260a2b99f88ec59d`: Windows Rust workspace regression, PowerShell, V1 isolation, change-impact, CHRONOS R2 Python suite, documentation patch hygiene e quality/unit regression PASS. As PRs #1582–#1588 estão integradas. R2 permanece BLOCKED / NOT APPROVED até auditoria independente, closeout formal e aprovação explícita. Próxima ação: gerar brief Antigravity novo no SHA final e executar a revisão adversarial independente; não iniciar R3 nem produção CHRONOS/V2 antes dos gates.
 
+
+## Auditoria independente Manus — 07/12/2026
+
+- **Alvo auditado:** `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`; método declarado pela Manus: checkout somente leitura, inspeção estática e testes focalizados; worktree limpo ao final.
+- **Parecer:** B — BLOCKED. O resultado não valida CI integral, suíte integral ou campanha completa de mutação no SHA auditado.
+- **AUD-001:** FAIL também em `verification/r2_reference/deadline_reference.py::publish_deadline`; PR #1593 integrou a correção inicial e regressões discriminantes (CI #47893017695 PASS); o follow-up #1598 move a guarda também antes da validação de conversões.
+- **AUD-002:** FAIL apenas em R2-B; PR #1596 torna falha tardia de lote atômica e valida a correspondência exata entre efeitos reservados e ledger pendente/comprometido (CI #47893990469 PASS). Não transferir esse resultado ao oracle R2 principal.
+- **AUD-003:** PASS focalizado (60 testes); não é cobertura integral.
+- **AUD-004:** NEEDS CONTRACT INTERPRETATION para conjunto vazio/owner omitido; não alterar R1 para acomodar comportamento observado.
+- **AUD-005:** BLOCKED para equivalência diferencial T11/T12 de R2-B; snapshot reduzido é candidate-local, não segundo oracle equivalente.
+- **AUD-006:** NEEDS CONTRACT INTERPRETATION para prova/proveniência de `phase_order`; não inferir fase física.
+- **AUD-007:** PASS focalizado (19 testes por árvore); campanha integral de mutação NOT RUN.
+- **AUD-008:** FAIL documental; esta reconciliação marca R1 v0.3.19 como supersedida, atualiza a matriz R2-B e identifica a decisão de 04/12 como histórica.
+- **Próximas ações:** executar reauditoria independente no HEAD pós-#1598 após ratificação de AUD-004/AUD-006; registrar uma decisão explícita do responsável para AUD-004/AUD-006; manter R2 bloqueado até reauditoria, closeout e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
 
 ## Sincronização documental final — 07/12/2026
 
