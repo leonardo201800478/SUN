@@ -165,6 +165,70 @@ class R2BPublicationTests(unittest.TestCase):
         self.assertEqual(second.code, DeadlineCode.ACCEPTED)
         self.assertEqual(stale.code, DeadlineCode.INVALID_INPUT)
 
+    def test_generation_descriptor_precedes_temporal_admission(self):
+        terminal_book = DeadlineBook(deadlines=(
+            Deadline(
+                "cpu", "evt", 2, Fraction(10), "effect:evt:2",
+                status=DeadlineStatus.CANCELLED,
+            ),
+        ))
+        cases = (
+            (terminal_book, machine(progress=5), 1, 4, 32),
+            (terminal_book, machine(watermark=5), 1, 4, 32),
+            (terminal_book, machine(), 2, 10, 1),
+        )
+        for book, state, generation, at, max_microsteps in cases:
+            with self.subTest(generation=generation, at=at, max_microsteps=max_microsteps):
+                bounded_book = replace(book, max_microsteps=max_microsteps)
+                result = publish(
+                    bounded_book, state, identity="evt", generation=generation,
+                    at=at, microstep=(at == 10), microstep_level=(2 if at == 10 else None),
+                )
+                self.assertEqual(
+                    result.code, DeadlineCode.INVALID_INPUT,
+                    "R2-MUTATION: generation monotonicity must precede temporal admission",
+                )
+                self.assertEqual(result.book, bounded_book)
+
+    def test_invalid_generation_and_identity_precede_incomplete_participants(self):
+        incomplete = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=[ClockDomain("cpu", Fraction(1), horizon_local=Fraction(100))],
+            expected_participants=("cpu", "vdp"),
+        )
+        prior_terminal = DeadlineBook(deadlines=(
+            Deadline(
+                "cpu", "evt", 2, Fraction(10), "effect:evt:2",
+                status=DeadlineStatus.CANCELLED,
+            ),
+        ))
+        stale = publish(
+            prior_terminal, incomplete, identity="evt", generation=1, at=4,
+        )
+        invalid_identity = publish(
+            DeadlineBook(), incomplete, identity="", generation=1, at=4,
+        )
+        self.assertEqual(
+            stale.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: invalid generation must precede incomplete participants",
+        )
+        self.assertEqual(stale.book, prior_terminal)
+        self.assertEqual(invalid_identity.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(invalid_identity.book, DeadlineBook())
+
+    def test_prior_active_generation_precedes_retrograde_classification(self):
+        book = DeadlineBook(deadlines=(
+            Deadline("cpu", "evt", 1, Fraction(10), "effect:evt:1"),
+        ))
+        result = publish(
+            book, machine(progress=5), identity="evt", generation=2, at=4,
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: active prior generation must precede temporal admission",
+        )
+        self.assertEqual(result.book, book)
+
     def test_direct_publication_enforces_finite_microstep_limit(self):
         book = DeadlineBook(max_microsteps=2)
 
