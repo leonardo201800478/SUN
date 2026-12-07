@@ -562,4 +562,4 @@ A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/
 
 ## R2 correction cycle — 07/12/2026
 
-A auditoria operacional posterior à publicação #1580 abriu correções separadas para R2-AUD-001–007 nas PRs Draft #1582–#1587. A CI dessas branches está pendente no momento do registro. A reconciliação de status, hashes R1 e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md). Não iniciar R3, não promover R2 e não gerar brief final antes de integrar as correções aprovadas e identificar o SHA final.
+A auditoria operacional posterior à publicação #1580 abriu correções para R2-AUD-001–007. Todas as seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os documentos e aguarda CI final. R2 continua BLOCKED / NÃO APROVADO até auditoria independente, closeout e aprovação explícita. Não iniciar R3 nem produção CHRONOS/V2.
