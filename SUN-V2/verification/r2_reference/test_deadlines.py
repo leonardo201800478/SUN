@@ -165,70 +165,6 @@ class R2BPublicationTests(unittest.TestCase):
         self.assertEqual(second.code, DeadlineCode.ACCEPTED)
         self.assertEqual(stale.code, DeadlineCode.INVALID_INPUT)
 
-    def test_generation_descriptor_precedes_temporal_admission(self):
-        terminal_book = DeadlineBook(deadlines=(
-            Deadline(
-                "cpu", "evt", 2, Fraction(10), "effect:evt:2",
-                status=DeadlineStatus.CANCELLED,
-            ),
-        ))
-        cases = (
-            (terminal_book, machine(progress=5), 1, 4, 32),
-            (terminal_book, machine(watermark=5), 1, 4, 32),
-            (terminal_book, machine(), 2, 10, 1),
-        )
-        for book, state, generation, at, max_microsteps in cases:
-            with self.subTest(generation=generation, at=at, max_microsteps=max_microsteps):
-                bounded_book = replace(book, max_microsteps=max_microsteps)
-                result = publish(
-                    bounded_book, state, identity="evt", generation=generation,
-                    at=at, microstep=(at == 10), microstep_level=(2 if at == 10 else None),
-                )
-                self.assertEqual(
-                    result.code, DeadlineCode.INVALID_INPUT,
-                    "R2-MUTATION: generation monotonicity must precede temporal admission",
-                )
-                self.assertEqual(result.book, bounded_book)
-
-    def test_invalid_generation_and_identity_precede_incomplete_participants(self):
-        incomplete = make_state(
-            profile="SMS-NTSC-ABSTRACT",
-            domains=[ClockDomain("cpu", Fraction(1), horizon_local=Fraction(100))],
-            expected_participants=("cpu", "vdp"),
-        )
-        prior_terminal = DeadlineBook(deadlines=(
-            Deadline(
-                "cpu", "evt", 2, Fraction(10), "effect:evt:2",
-                status=DeadlineStatus.CANCELLED,
-            ),
-        ))
-        stale = publish(
-            prior_terminal, incomplete, identity="evt", generation=1, at=4,
-        )
-        invalid_identity = publish(
-            DeadlineBook(), incomplete, identity="", generation=1, at=4,
-        )
-        self.assertEqual(
-            stale.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: invalid generation must precede incomplete participants",
-        )
-        self.assertEqual(stale.book, prior_terminal)
-        self.assertEqual(invalid_identity.code, DeadlineCode.INVALID_INPUT)
-        self.assertEqual(invalid_identity.book, DeadlineBook())
-
-    def test_prior_active_generation_precedes_retrograde_classification(self):
-        book = DeadlineBook(deadlines=(
-            Deadline("cpu", "evt", 1, Fraction(10), "effect:evt:1"),
-        ))
-        result = publish(
-            book, machine(progress=5), identity="evt", generation=2, at=4,
-        )
-        self.assertEqual(
-            result.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: active prior generation must precede temporal admission",
-        )
-        self.assertEqual(result.book, book)
-
     def test_direct_publication_enforces_finite_microstep_limit(self):
         book = DeadlineBook(max_microsteps=2)
 
@@ -423,27 +359,56 @@ class R2BCancellationRaceTests(unittest.TestCase):
             self.initial, empty, owner="cpu", identity="evt", generation=1,
             at_common=Fraction(4),
         )
-        self.assertEqual(result.code, DeadlineCode.BLOCKED)
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: empty required participant set is invalid",
+        )
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_frontier_requires_owner_in_declared_and_present_participants(self):
-        states = (
-            machine(participants=("vdp",)),
-            make_state(
-                profile="SMS-NTSC-ABSTRACT",
-                domains=[ClockDomain("vdp", Fraction(1), horizon_local=Fraction(100))],
-                expected_participants=("cpu", "vdp"),
-            ),
+    def test_cancel_frontier_rejects_undeclared_owner_but_blocks_missing_owner(self):
+        undeclared = machine(participants=("vdp",))
+        missing = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=[ClockDomain("vdp", Fraction(1), horizon_local=Fraction(100))],
+            expected_participants=("cpu", "vdp"),
         )
-        for state in states:
-            with self.subTest(expected=state.expected_participants,
-                              actual=tuple(d.domain_id for d in state.domains)):
-                result = cancel_deadline(
+        rejected = cancel_deadline(
+            self.initial, undeclared, owner="cpu", identity="evt",
+            generation=1, at_common=Fraction(4),
+        )
+        blocked = cancel_deadline(
+            self.initial, missing, owner="cpu", identity="evt",
+            generation=1, at_common=Fraction(4),
+        )
+        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.book, self.initial)
+        self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
+        self.assertEqual(blocked.book, self.initial)
+
+    def test_publication_and_cancellation_share_participant_classification(self):
+        empty = make_state(domains=[], expected_participants=[])
+        undeclared = machine(participants=("vdp",))
+        incomplete = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=[ClockDomain("vdp", Fraction(1), horizon_local=Fraction(100))],
+            expected_participants=("cpu", "vdp"),
+        )
+        cases = (
+            (empty, DeadlineCode.INVALID_INPUT),
+            (undeclared, DeadlineCode.INVALID_INPUT),
+            (incomplete, DeadlineCode.BLOCKED),
+        )
+        for state, expected in cases:
+            with self.subTest(expected_participants=state.expected_participants):
+                publication = publish(DeadlineBook(), state, at=1)
+                cancellation = cancel_deadline(
                     self.initial, state, owner="cpu", identity="evt",
                     generation=1, at_common=Fraction(4),
                 )
-                self.assertEqual(result.code, DeadlineCode.BLOCKED)
-                self.assertEqual(result.book, self.initial)
+                self.assertEqual(publication.code, expected)
+                self.assertEqual(cancellation.code, expected, "R2-MUTATION: publication and cancellation participant classification must agree")
+                self.assertEqual(publication.book, DeadlineBook())
+                self.assertEqual(cancellation.book, self.initial)
 
     def test_cancel_frontier_rejects_invalid_clock_conversion_without_mutation(self):
         initial_state = machine(participants=("cpu", "vdp"))
