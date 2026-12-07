@@ -19,165 +19,325 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _failure_test_id(line: str) -> str | None:
-    """Extract unittest's fully qualified test ID, ignoring subTest suffixes."""
-    if not line.startswith(("FAIL: ", "ERROR: ")):
-        return None
-    opening = line.find("(")
-    closing = line.find(")", opening + 1)
-    if opening < 0 or closing < 0:
-        return None
-    identity = line[opening + 1:closing].strip()
-    return identity or None
-
-
-def _failure_blocks(output: str) -> list[tuple[str, str | None, str]]:
-    """Return unittest failure blocks with their exact test IDs."""
-    lines = output.splitlines()
-    records = []
-    for index, line in enumerate(lines):
-        if not line.startswith(("FAIL: ", "ERROR: ")):
-            continue
-        end = next(
-            (position for position in range(index + 1, len(lines))
-             if lines[position].startswith(("FAIL: ", "ERROR: "))),
-            len(lines),
-        )
-        records.append((line, _failure_test_id(line), "\n".join(lines[index:end])))
-    return records
-
 
 def _valid_expected_failure_fragment(value: object) -> bool:
     """Return whether a mutation has a non-empty assertion discriminator."""
     return type(value) is str and bool(value.strip())
 
 
-def _classify_mutation_output(
-    output: str, returncode: int, target_ids: set[str] | str,
+def _validate_target_ids(target_test: object) -> tuple[str, ...] | None:
+    """Validate fully-qualified unittest IDs before creating a temp directory."""
+    if isinstance(target_test, str):
+        items = (target_test,)
+    elif isinstance(target_test, tuple):
+        items = target_test
+    else:
+        return None
+    if not items or any(type(item) is not str or not item.strip() for item in items):
+        return None
+    if len(set(items)) != len(items):
+        return None
+    for item in items:
+        parts = item.split(".")
+        if len(parts) < 3 or any(not part.isidentifier() for part in parts):
+            return None
+    return items
+
+
+def _classify_mutation_results(
+    report: dict[str, object],
+    returncode: int,
+    target_ids: set[str],
     expected_failure_fragment: str,
 ) -> dict[str, object]:
-    """Require every exact target test to fail on its expected assertion."""
-    if isinstance(target_ids, str):
-        target_ids = {target_ids}
-    records = _failure_blocks(output)
-    failures = [record for record in records if record[0].startswith("FAIL: ")]
-    errors = [record for record in records if record[0].startswith("ERROR: ")]
-    target_failures = [record for record in failures if record[1] in target_ids]
-    unrelated_failures = [record for record in failures if record[1] not in target_ids]
-    failed_target_ids = {record[1] for record in target_failures}
-    target_assertion = bool(target_ids) and target_ids.issubset(failed_target_ids) and all(
-        "AssertionError" in record[2]
-        and expected_failure_fragment in record[2]
-        for record in target_failures
+    """Classify from unittest result objects, not traceback text."""
+    if returncode != 0 or not isinstance(report, dict):
+        return {
+            "status": "ERROR",
+            "target_test_failed_by_assertion": False,
+            "reason": "structured unittest runner did not complete successfully",
+        }
+    if report.get("runner_error"):
+        return {
+            "status": "ERROR",
+            "target_test_failed_by_assertion": False,
+            "reason": str(report["runner_error"]),
+        }
+    executed = set(report.get("executed_test_ids", ()))
+    skipped = set(report.get("skipped_test_ids", ()))
+    failures = report.get("failures", ())
+    errors = report.get("errors", ())
+    target_failures = [
+        item for item in failures
+        if isinstance(item, dict) and item.get("test_id") in target_ids
+    ]
+    unrelated_failures = [
+        item for item in failures
+        if not isinstance(item, dict) or item.get("test_id") not in target_ids
+    ]
+    failed_target_ids = {item["test_id"] for item in target_failures}
+    expected_target_failures = all(
+        item.get("exception_type") == "AssertionError"
+        and expected_failure_fragment in item.get("exception_message", "")
+        for item in target_failures
     )
-    if returncode == 0:
-        status = "SURVIVED"
-    elif errors or any("AssertionError" not in record[2] for record in target_failures):
+    target_assertion = (
+        bool(target_ids)
+        and target_ids.issubset(executed)
+        and not (target_ids & skipped)
+        and target_ids.issubset(failed_target_ids)
+        and bool(target_failures)
+        and expected_target_failures
+    )
+
+    if errors:
+        status = "ERROR"
+    elif any(
+        item.get("exception_type") != "AssertionError"
+        or expected_failure_fragment not in item.get("exception_message", "")
+        for item in target_failures
+    ):
         status = "ERROR"
     elif unrelated_failures:
+        status = "BLOCKED"
+    elif not target_ids.issubset(executed) or target_ids.intersection(skipped):
         status = "BLOCKED"
     elif target_assertion:
         status = "KILLED"
     else:
-        status = "BLOCKED"
+        status = "SURVIVED"
+
     return {
         "status": status,
         "target_test_failed_by_assertion": target_assertion,
         "target_failure_test_ids": sorted(failed_target_ids),
         "target_assertion_failures": len(target_failures),
-        "error_tests": [record[0] for record in errors[:10]],
-        "unrelated_failure_tests": [record[0] for record in unrelated_failures[:10]],
-        "unrelated_failure_excerpts": [
-            record[2][-1400:] for record in unrelated_failures[:10]
+        "error_tests": [
+            f"{item.get('test_id')}: {item.get('exception_type')}"
+            for item in errors[:10] if isinstance(item, dict)
         ],
-        "target_failure_excerpt": "\n".join(record[2] for record in target_failures)[-1800:],
+        "unrelated_failure_tests": [
+            str(item.get("test_id")) for item in unrelated_failures[:10]
+            if isinstance(item, dict)
+        ],
+        "target_failure_excerpt": "\n".join(
+            f"{item.get('exception_type')}: {item.get('exception_message', '')}"
+            for item in target_failures
+        )[-2000:],
         "expected_failure_fragment": expected_failure_fragment,
+        "tests_run": report.get("tests_run", 0),
+        "executed_test_ids": sorted(executed),
     }
 
 
-def run_mutant(
-    *,
-    name: str,
-    source_relative: str,
-    old: str,
-    new: str,
-    target_test: str | tuple[str, ...],
-    expected_failure_fragment: str | None = None,
-) -> dict[str, object]:
-    """Run one targeted regression against an isolated mutated reference module."""
-    if not _valid_expected_failure_fragment(expected_failure_fragment):
+_STRUCTURED_UNITTEST_RUNNER = r'''
+import json
+import sys
+import unittest
+
+
+class StructuredResult(unittest.TestResult):
+    def __init__(self):
+        super().__init__()
+        self.executed_test_ids = []
+        self.failures_data = []
+        self.errors_data = []
+        self.skipped_test_ids = []
+
+    def startTest(self, test):
+        self.executed_test_ids.append(test.id())
+        super().startTest(test)
+
+    @staticmethod
+    def _exception_record(test, err):
         return {
-            "name": name,
-            "status": "INVALID",
-            "reason": "expected_failure_fragment must be a non-empty assertion discriminator",
-            "source": source_relative,
-            "target_test": target_test,
+            "test_id": test.id(),
+            "exception_type": err[0].__name__,
+            "exception_message": str(err[1]),
         }
-    target_tests = target_test if isinstance(target_test, tuple) else (target_test,)
-    target_ids = []
-    for item in target_tests:
-        parts = item.rsplit(".", 2)
-        if len(parts) != 3 or any(not part.strip() for part in parts):
-            return {
-                "name": name,
-                "status": "INVALID",
-                "reason": "target_test must contain fully qualified module.Class.test_method IDs",
-                "source": source_relative,
-                "target_test": target_test,
-            }
-        target_ids.append(item)
-    source = HERE / source_relative
-    original = source.read_text(encoding="utf-8")
-    occurrences = original.count(old)
-    if occurrences != 1:
-        return {
-            "name": name,
-            "status": "INVALID",
-            "reason": f"expected one mutation anchor, found {occurrences}",
-            "source": source_relative,
-            "target_test": target_test,
-        }
-    mutated = original.replace(old, new, 1)
-    environment = os.environ.copy()
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
-    environment["PYTHONHASHSEED"] = "0"
-    with tempfile.TemporaryDirectory(prefix="sun-r2-mutant-") as temporary:
-        destination = Path(temporary)
-        for asset in HERE.iterdir():
-            if asset.is_file():
-                shutil.copy2(asset, destination / asset.name)
-        mutant_path = destination / source.name
-        mutant_path.write_text(mutated, encoding="utf-8", newline="\n")
+
+    def addFailure(self, test, err):
+        self.failures_data.append(self._exception_record(test, err))
+        super().addFailure(test, err)
+
+    def addError(self, test, err):
+        self.errors_data.append(self._exception_record(test, err))
+        super().addError(test, err)
+
+    def addSubTest(self, test, subtest, err):
+        if err is not None:
+            record = self._exception_record(test, err)
+            record["subtest"] = str(subtest)
+            if issubclass(err[0], test.failureException):
+                self.failures_data.append(record)
+            else:
+                self.errors_data.append(record)
+        super().addSubTest(test, subtest, err)
+
+    def addSkip(self, test, reason):
+        self.skipped_test_ids.append(test.id())
+        super().addSkip(test, reason)
+
+
+try:
+    suite = unittest.defaultTestLoader.discover(".")
+    result = StructuredResult()
+    suite.run(result)
+    payload = {
+        "tests_run": result.testsRun,
+        "executed_test_ids": result.executed_test_ids,
+        "failures": result.failures_data,
+        "errors": result.errors_data,
+        "skipped_test_ids": result.skipped_test_ids,
+        "runner_error": None,
+    }
+except Exception as exc:
+    payload = {
+        "tests_run": 0,
+        "executed_test_ids": [],
+        "failures": [],
+        "errors": [],
+        "skipped_test_ids": [],
+        "runner_error": f"{type(exc).__name__}: {exc}",
+    }
+print("__SUN_MUTATION_RESULT__" + json.dumps(payload, sort_keys=True))
+'''
+
+
+def _run_structured_unittest(
+    destination: Path, environment: dict[str, str]
+) -> tuple[dict[str, object] | None, int, str]:
+    """Execute discovery and capture unittest's structured exception objects."""
+    try:
         completed = subprocess.run(
-            [sys.executable, "-m", "unittest", "-v", *target_tests],
+            [sys.executable, "-c", _STRUCTURED_UNITTEST_RUNNER],
             cwd=destination,
             env=environment,
             text=True,
             capture_output=True,
             check=False,
         )
+    except OSError as exc:
+        return None, 1, f"{type(exc).__name__}: {exc}"
     output = completed.stdout + completed.stderr
-    classified = _classify_mutation_output(
-        output, completed.returncode, set(target_ids), expected_failure_fragment
+    marker = "__SUN_MUTATION_RESULT__"
+    payload_line = next(
+        (line[len(marker):] for line in reversed(output.splitlines())
+         if line.startswith(marker)),
+        None,
     )
-    failure_lines = [
-        line.strip() for line in output.splitlines()
-        if line.startswith(("FAIL: ", "ERROR: "))
-    ]
+    if payload_line is None:
+        return None, completed.returncode or 1, output[-2000:]
+    try:
+        payload = json.loads(payload_line)
+    except json.JSONDecodeError as exc:
+        return None, completed.returncode or 1, f"invalid structured result: {exc}"
+    return payload, completed.returncode, output[-2000:]
+
+
+def run_mutant(
+    *,
+    name: str,
+    source_relative: str = "deadline_reference.py",
+    old: str,
+    new: str,
+    target_test: str | tuple[str, ...],
+    expected_failure_fragment: str | None = None,
+) -> dict[str, object]:
+    """Run one validated mutation against an isolated candidate test suite."""
+    invalid = None
+    if type(name) is not str or not name.strip():
+        invalid = "mutant name must be non-empty text"
+    elif not _valid_expected_failure_fragment(expected_failure_fragment):
+        invalid = "expected_failure_fragment must be a non-empty assertion discriminator"
+    elif type(old) is not str or not old.strip():
+        invalid = "mutation anchor must be non-empty text"
+    elif type(new) is not str:
+        invalid = "mutation replacement must be text"
+    elif old == new:
+        invalid = "mutation replacement does not change the source"
+    elif type(source_relative) is not str or not source_relative.strip():
+        invalid = "source path must be non-empty text"
+    target_tests = _validate_target_ids(target_test)
+    if invalid is None and target_tests is None:
+        invalid = "target_test IDs must be non-empty, unique, fully-qualified module.Class.test_method IDs"
+    source_rel = Path(source_relative) if type(source_relative) is str else Path(".")
+    if invalid is None and (
+        source_rel.is_absolute()
+        or ".." in source_rel.parts
+        or source_rel.parent != Path(".")
+    ):
+        invalid = "source path must name a file directly inside the mutation suite"
+    source = HERE / source_rel
+    if invalid is None and not source.is_file():
+        invalid = "mutation source file does not exist"
+    original = ""
+    mutated = ""
+    if invalid is None:
+        try:
+            original = source.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            invalid = f"mutation source cannot be read: {type(exc).__name__}: {exc}"
+    if invalid is None:
+        occurrences = original.count(old)
+        if occurrences != 1:
+            invalid = f"expected one mutation anchor, found {occurrences}"
+        else:
+            mutated = original.replace(old, new, 1)
+            if mutated == original:
+                invalid = "mutation replacement produced no source change"
+    if invalid is not None:
+        return {
+            "name": name,
+            "status": "INVALID",
+            "reason": invalid,
+            "source": source_relative,
+            "target_test": target_test,
+        }
+
+    environment = os.environ.copy()
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment["PYTHONHASHSEED"] = "0"
+    try:
+        with tempfile.TemporaryDirectory(prefix="sun-r2-mutant-") as temporary:
+            destination = Path(temporary)
+            for asset in HERE.iterdir():
+                if asset.is_file():
+                    shutil.copy2(asset, destination / asset.name)
+            (destination / source.name).write_text(
+                mutated, encoding="utf-8", newline="\n"
+            )
+            report, returncode, diagnostic = _run_structured_unittest(
+                destination, environment
+            )
+    except OSError as exc:
+        return {
+            "name": name,
+            "status": "ERROR",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "source": source_relative,
+            "target_test": target_test,
+        }
+    if report is None:
+        classified = {
+            "status": "ERROR",
+            "target_test_failed_by_assertion": False,
+            "reason": diagnostic,
+        }
+    else:
+        classified = _classify_mutation_results(
+            report, returncode, set(target_tests), expected_failure_fragment
+        )
     return {
         "name": name,
         "source": source_relative,
         "target_test": target_test,
-        "scope": "declared discriminating target tests only",
-        "tests_run": next(
-            (line.strip() for line in output.splitlines()
-             if line.strip().startswith("Ran ")),
-            None,
-        ),
+        "scope": "complete unittest discovery suite",
+        "tests_run": report.get("tests_run", 0) if report else None,
         "mutant_sha256": sha256(mutated.encode("utf-8")),
-        "exit_code": completed.returncode,
-        "failure_tests": failure_lines,
-        "first_divergence": classified["target_failure_excerpt"].splitlines()[:3],
+        "exit_code": returncode,
+        "runner_diagnostic": diagnostic,
+        "first_divergence": classified.get("target_failure_excerpt", "").splitlines()[:3],
         "minimal_state": {
             "kind": "hand-authored deterministic contract fixture",
             "test_id": list(target_tests),
@@ -185,7 +345,6 @@ def run_mutant(
         },
         **classified,
     }
-
 
 
 def main() -> int:
