@@ -117,12 +117,24 @@ def _phase_binding_error(
     phase_profile_revision: str | None,
     scope: str,
 ) -> tuple[DeadlineCode, str] | None:
-    """Validate one phase observation against its profile/revision registry."""
+    """Validate a phase observation against its profile/revision registry."""
     if (
         relation_id is None and phase_order is None and evidence_id is None
         and phase_profile is None and phase_profile_revision is None
     ):
         return None
+    if relation_id is None:
+        if (
+            isinstance(phase_order, int) and not isinstance(phase_order, bool)
+            and isinstance(evidence_id, str) and evidence_id.strip()
+            and phase_profile is None and phase_profile_revision is None
+        ):
+            return DeadlineCode.INDETERMINATE, (
+                "phase order/evidence has no profile-owned relation binding"
+            )
+        return DeadlineCode.INVALID_INPUT, (
+            "phase relation, order and evidence must be supplied together"
+        )
     if (
         not isinstance(relation_id, str) or not relation_id.strip()
         or not isinstance(phase_order, int) or isinstance(phase_order, bool)
@@ -130,13 +142,17 @@ def _phase_binding_error(
         or not isinstance(phase_profile, str) or not phase_profile.strip()
         or not isinstance(phase_profile_revision, str) or not phase_profile_revision.strip()
     ):
-        return DeadlineCode.INVALID_INPUT, "phase relation, order and evidence must be supplied together"
+        return DeadlineCode.INVALID_INPUT, (
+            "phase relation, order, evidence, profile and revision must be supplied together"
+        )
     relation = next(
         (item for item in state.phase_relations if item.relation_id == relation_id),
         None,
     )
     if relation is None:
-        return DeadlineCode.INVALID_INPUT, "phase relation is not registered by the profile"
+        return DeadlineCode.INDETERMINATE, (
+            "phase relation is not registered by the profile"
+        )
     if (
         phase_profile != state.profile
         or phase_profile_revision != state.profile_revision
@@ -145,21 +161,27 @@ def _phase_binding_error(
         or scope not in relation.scopes
         or phase_order not in relation.phases
     ):
-        return DeadlineCode.INVALID_INPUT, "phase relation revision, scope or value is incompatible"
+        return DeadlineCode.INDETERMINATE, (
+            "phase relation revision, scope or value is incompatible"
+        )
     binding = next(
         (item for item in state.phase_evidence_bindings
          if item.evidence_id == evidence_id),
         None,
     )
     if binding is None:
-        return DeadlineCode.INVALID_INPUT, "phase evidence is not registered"
+        return DeadlineCode.INDETERMINATE, (
+            "phase evidence is not registered"
+        )
     if (
         binding.relation_id != relation_id
         or binding.profile != state.profile
         or binding.profile_revision != state.profile_revision
         or scope not in binding.scopes
     ):
-        return DeadlineCode.INVALID_INPUT, "phase evidence binding is incompatible with the relation"
+        return DeadlineCode.INDETERMINATE, (
+            "phase evidence binding is incompatible with the relation"
+        )
     return None
 
 
