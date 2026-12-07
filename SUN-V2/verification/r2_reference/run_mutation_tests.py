@@ -1062,6 +1062,17 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects"
         },
         {
+            "name": "B_deadline_generation_guard_precedes_temporal_admission",
+            "source_relative": "deadline_reference.py",
+            "old": "if prior and generation <= max(item.generation for item in prior):",
+            "new": "if False and prior and generation <= max(item.generation for item in prior):",
+            "target_test": (
+                "test_deadlines.R2BPublicationTests."
+                "test_generation_descriptor_precedes_temporal_admission"
+            ),
+            "expected_failure_fragment": "R2-MUTATION: generation monotonicity must precede temporal admission"
+        },
+        {
             "name": "B_deadline_orders_distinct_phase_evidence",
             "source_relative": "deadline_reference.py",
             "old": "if len({item.phase_evidence for item in same_level}) != 1:",
