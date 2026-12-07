@@ -88,6 +88,84 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.code, ReplayCode.OK)
         self.assertEqual(result.state.applied_ids, ("e1",))
 
+    def test_advance_rejects_horizon_regression_for_all_target_relations(self):
+        base = initial(progress=3, horizon=10, watermark=2)
+        corrupted = replace(
+            base,
+            participants=(
+                replace(base.participants[0], horizon_common=Fraction(2)),
+                base.participants[1],
+            ),
+        )
+        for target in (Fraction(2), Fraction(3), Fraction(4)):
+            with self.subTest(target=target):
+                result = advance_to(corrupted, target)
+                self.assertEqual(
+                    result.code, ReplayCode.INVARIANT_VIOLATION,
+                    "R2-MUTATION: horizon regression must be rejected before target classification",
+                )
+                self.assertEqual(result.state, corrupted)
+
+    def test_advance_rejects_horizon_behind_closed_watermark(self):
+        base = initial(progress=3, horizon=10, watermark=4)
+        corrupted = replace(
+            base,
+            participants=tuple(
+                replace(item, horizon_common=Fraction(3))
+                for item in base.participants
+            ),
+        )
+        result = advance_to(corrupted, Fraction(4))
+        self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
+        self.assertEqual(result.state, corrupted)
+
+    def test_advance_rejects_unapplied_accepted_input_at_or_before_watermark(self):
+        accepted = accept_batch(initial(), (event(time=5),))
+        state = replace(
+            accepted.state,
+            participants=tuple(
+                replace(item, horizon_common=Fraction(10))
+                for item in accepted.state.participants
+            ),
+            recalculate_required=(),
+            watermark=Fraction(5),
+        )
+        result = advance_to(state, Fraction(5))
+        self.assertEqual(
+            result.code, ReplayCode.INVARIANT_VIOLATION,
+            "R2-MUTATION: accepted input at closed watermark must already be applied",
+        )
+        self.assertEqual(result.state, state)
+
+    def test_pending_accepted_input_is_checked_on_both_sides_of_watermark(self):
+        for timestamp, expected in (
+            (Fraction(4), ReplayCode.INVARIANT_VIOLATION),
+            (Fraction(5), ReplayCode.INVARIANT_VIOLATION),
+            (Fraction(6), ReplayCode.OK),
+        ):
+            with self.subTest(timestamp=timestamp):
+                accepted = accept_batch(initial(), (event(time=timestamp),))
+                state = replace(
+                    accepted.state,
+                    participants=tuple(
+                        replace(item, horizon_common=Fraction(10))
+                        for item in accepted.state.participants
+                    ),
+                    recalculate_required=(),
+                    watermark=Fraction(5),
+                )
+                result = advance_to(state, Fraction(5))
+                self.assertEqual(result.code, expected)
+                self.assertEqual(result.state, state)
+
+    def test_advance_accepts_equal_or_greater_horizon_when_state_is_consistent(self):
+        for horizon in (4, 10):
+            with self.subTest(horizon=horizon):
+                state = initial(progress=3, horizon=horizon, watermark=2)
+                result = advance_to(state, Fraction(4))
+                self.assertEqual(result.code, ReplayCode.OK)
+                self.assertEqual(result.state, state)
+
     def test_same_frontier_advance_is_idempotent_only_without_pending_obligation(self):
         state = initial(progress=3, watermark=4)
         same = advance_to(state, Fraction(4))
@@ -265,13 +343,12 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.state, forged)
 
     def test_applied_input_ledger_must_be_accepted_log_prefix(self):
-        valid = replay(
+        accepted = accept_batch(
             initial(),
             (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
-            target=Fraction(7),
         ).state
         non_prefix = replace(
-            valid,
+            accepted,
             applied_ids=("b",),
             virtual_effects=(("b", "B"),),
         )
