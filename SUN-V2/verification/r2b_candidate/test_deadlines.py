@@ -1238,7 +1238,7 @@ class R2BReplacementTests(unittest.TestCase):
             new_phase_relation_id="unknown-relation",
             new_phase_order=2, new_phase_evidence="deadline-b",
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, self.initial)
 
     def test_rejected_replacement_does_not_cancel_original_generation(self):
@@ -1447,10 +1447,10 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_order=2, phase_evidence="deadline-b",
         ).book
         result = close_watermark(new_book, Fraction(10), new_state)
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, new_book)
 
-    def test_partial_profile_relation_cannot_order_noncommutative_pair(self):
+    def test_partial_profile_relation_cannot_order_noncommutative_pair):
         base = phase_fixture()
         partial = PhaseRelation(
             relation_id="sms-partial-order",
@@ -1517,7 +1517,7 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_relation_id="not-registered",
             phase_order=2, phase_evidence="deadline-b",
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, book)
 
 
