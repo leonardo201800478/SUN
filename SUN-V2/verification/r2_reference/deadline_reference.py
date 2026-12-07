@@ -1085,6 +1085,16 @@ def close_watermark(
         item for item in book.deadlines
         if item.status is DeadlineStatus.SCHEDULED and item.at_common <= target_common
     ]
+    if state is None and any(
+        item.phase_order is not None
+        or item.phase_evidence is not None
+        or item.phase_relation_id is not None
+        for item in due
+    ):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "phase metadata cannot be validated without its profile-owned registry",
+        )
     instants = sorted({item.at_common for item in due})
     ordered: list[Deadline] = []
     for instant in instants:
