@@ -1,118 +1,153 @@
-"""Regression tests for the R2-B mutation runner classifier."""
+"""Regression tests for strict, structured mutation-runner classification."""
 import unittest
+from unittest.mock import patch
 
-from run_mutation_tests import (
-    _classify_mutation_output,
-    _failure_test_id,
-    _valid_expected_failure_fragment,
-)
+import run_mutation_tests as runner
+
+
+TARGET = "test_sample.SampleTests.test_case"
+FRAGMENT = "R2-MUTATION: exact target assertion"
+
+
+def report(*, executed=(TARGET,), failures=(), errors=(), skipped=()):
+    return {
+        "tests_run": len(executed),
+        "executed_test_ids": list(executed),
+        "failures": list(failures),
+        "errors": list(errors),
+        "skipped_test_ids": list(skipped),
+        "runner_error": None,
+    }
+
+
+def failure(message=FRAGMENT, exception_type="AssertionError", test_id=TARGET):
+    return {
+        "test_id": test_id,
+        "exception_type": exception_type,
+        "exception_message": message,
+    }
 
 
 class MutationRunnerClassificationTests(unittest.TestCase):
-    def test_failure_id_is_fully_qualified(self):
-        line = "FAIL: test_case (test_sample.SampleTests.test_case)"
-        self.assertEqual(_failure_test_id(line), "test_sample.SampleTests.test_case")
-
-    def test_subtest_suffix_does_not_change_failure_id(self):
-        line = "FAIL: test_case (test_sample.SampleTests.test_case) (value=7)"
-        self.assertEqual(_failure_test_id(line), "test_sample.SampleTests.test_case")
-
-    def test_exact_target_and_expected_fragment_are_required(self):
-        identity = "test_sample.SampleTests.test_case"
-        output = (
-            f"FAIL: test_case ({identity}) (value=7)\n"
-            "Traceback (most recent call last):\n"
-            "AssertionError: R2B-MUTATION: expected invariant\n"
+    def classify(self, result, targets=(TARGET,), fragment=FRAGMENT, returncode=0):
+        return runner._classify_mutation_results(
+            result, returncode, set(targets), fragment
         )
-        result = _classify_mutation_output(
-            output, 1, {identity}, "R2B-MUTATION: expected invariant"
-        )
+
+    def test_exact_target_assertion_message_is_killed(self):
+        result = self.classify(report(failures=(failure(),)))
         self.assertEqual(result["status"], "KILLED")
+        self.assertTrue(result["target_test_failed_by_assertion"])
 
-    def test_same_method_name_in_other_module_is_not_target_failure(self):
-        identity = "test_sample.SampleTests.test_case"
-        output = (
-            "FAIL: test_case (other_module.OtherTests.test_case)\n"
-            "AssertionError: R2B-MUTATION: expected invariant\n"
+    def test_fragment_only_in_traceback_cannot_kill_target(self):
+        # Structured exception_message is the AssertionError message only.
+        result = self.classify(
+            report(failures=(failure("AssertionError without discriminator"),))
         )
-        result = _classify_mutation_output(
-            output, 1, identity, "R2B-MUTATION: expected invariant"
-        )
-        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["status"], "ERROR")
+        self.assertFalse(result["target_test_failed_by_assertion"])
 
-    def test_wrong_assertion_fragment_is_blocked(self):
-        identity = "test_sample.SampleTests.test_case"
-        output = (
-            f"FAIL: test_case ({identity})\n"
-            "AssertionError: incidental assertion\n"
-        )
-        result = _classify_mutation_output(
-            output, 1, identity, "R2B-MUTATION: expected invariant"
-        )
-        self.assertEqual(result["status"], "BLOCKED")
-
-    def test_target_error_is_error_not_killed(self):
-        identity = "test_sample.SampleTests.test_case"
-        output = (
-            f"ERROR: test_case ({identity})\n"
-            "TypeError: incidental error\n"
-        )
-        result = _classify_mutation_output(
-            output, 1, identity, "R2B-MUTATION: expected invariant"
+    def test_target_failure_with_wrong_exception_is_error(self):
+        result = self.classify(
+            report(failures=(failure(FRAGMENT, "TypeError"),))
         )
         self.assertEqual(result["status"], "ERROR")
 
-    def test_unrelated_failure_blocks_kill(self):
-        identity = "test_sample.SampleTests.test_case"
-        output = (
-            f"FAIL: test_case ({identity})\n"
-            "AssertionError: R2B-MUTATION: expected invariant\n"
-            "FAIL: test_other (test_sample.SampleTests.test_other)\n"
-            "AssertionError: unrelated\n"
-        )
-        result = _classify_mutation_output(
-            output, 1, identity, "R2B-MUTATION: expected invariant"
+    def test_unrelated_test_failure_blocks_kill(self):
+        result = self.classify(
+            report(
+                failures=(
+                    failure(),
+                    failure("unrelated", test_id="test_sample.OtherTests.test_other"),
+                )
+            )
         )
         self.assertEqual(result["status"], "BLOCKED")
 
-    def test_zero_exit_means_survived(self):
-        identity = "test_sample.SampleTests.test_case"
-        result = _classify_mutation_output(
-            "OK\n", 0, {identity}, "R2B-MUTATION: expected invariant"
-        )
+    def test_target_not_executed_is_blocked(self):
+        result = self.classify(report(executed=()))
+        self.assertEqual(result["status"], "BLOCKED")
+
+    def test_skipped_target_is_blocked(self):
+        result = self.classify(report(skipped=(TARGET,)))
+        self.assertEqual(result["status"], "BLOCKED")
+
+    def test_target_without_expected_failure_survives(self):
+        result = self.classify(report())
         self.assertEqual(result["status"], "SURVIVED")
 
-    def test_all_declared_target_tests_must_fail_with_the_fragment(self):
-        first = "test_sample.SampleTests.test_first"
-        second = "test_sample.SampleTests.test_second"
-        output = (
-            f"FAIL: test_first ({first})\n"
-            "AssertionError: R2B-MUTATION: invariant\n"
-            f"FAIL: test_second ({second})\n"
-            "AssertionError: R2B-MUTATION: invariant\n"
+    def test_unittest_import_error_is_error(self):
+        result = self.classify(
+            report(
+                executed=("test_bad._FailedTest.test_bad",),
+                errors=(
+                    failure("No module named test_bad", "ModuleNotFoundError",
+                            "test_bad._FailedTest.test_bad"),
+                ),
+            )
         )
-        result = _classify_mutation_output(
-            output, 1, {first, second}, "R2B-MUTATION: invariant"
-        )
-        self.assertEqual(result["status"], "KILLED")
+        self.assertEqual(result["status"], "ERROR")
 
-    def test_missing_declared_target_test_blocks_kill(self):
-        first = "test_sample.SampleTests.test_first"
-        second = "test_sample.SampleTests.test_second"
-        output = (
-            f"FAIL: test_first ({first})\n"
-            "AssertionError: R2B-MUTATION: invariant\n"
-        )
-        result = _classify_mutation_output(
-            output, 1, {first, second}, "R2B-MUTATION: invariant"
-        )
-        self.assertEqual(result["status"], "BLOCKED")
+    def test_runner_process_failure_is_error(self):
+        result = self.classify(report(failures=(failure(),)), returncode=1)
+        self.assertEqual(result["status"], "ERROR")
 
-    def test_expected_failure_fragment_must_be_nonblank(self):
-        self.assertFalse(_valid_expected_failure_fragment(None))
-        self.assertFalse(_valid_expected_failure_fragment(""))
-        self.assertFalse(_valid_expected_failure_fragment("   "))
-        self.assertTrue(_valid_expected_failure_fragment("R2B-MUTATION: invariant"))
+    def test_target_ids_reject_empty_and_malformed_values(self):
+        self.assertIsNone(runner._validate_target_ids(""))
+        self.assertIsNone(runner._validate_target_ids((" ",)))
+        self.assertIsNone(runner._validate_target_ids("SampleTests.test_case"))
+        self.assertIsNone(runner._validate_target_ids("test_sample.SampleTests.bad method"))
+
+    def test_target_ids_reject_duplicates(self):
+        self.assertIsNone(runner._validate_target_ids((TARGET, TARGET)))
+
+    def test_target_ids_accept_unique_fully_qualified_values(self):
+        self.assertEqual(
+            runner._validate_target_ids((TARGET, "pkg.test_other.Other.test_case")),
+            (TARGET, "pkg.test_other.Other.test_case"),
+        )
+
+    def test_missing_fragment_is_invalid(self):
+        self.assertFalse(runner._valid_expected_failure_fragment(None))
+        self.assertFalse(runner._valid_expected_failure_fragment(""))
+        self.assertFalse(runner._valid_expected_failure_fragment("  "))
+        self.assertTrue(runner._valid_expected_failure_fragment(FRAGMENT))
+
+    def test_invalid_mutant_descriptor_never_starts_subprocess(self):
+        with patch.object(runner, "_run_structured_unittest") as execute:
+            result = runner.run_mutant(
+                name="invalid",
+                old="same",
+                new="same",
+                target_test=TARGET,
+                expected_failure_fragment=FRAGMENT,
+            )
+        self.assertEqual(result["status"], "INVALID")
+        execute.assert_not_called()
+
+    def test_missing_anchor_is_invalid_before_subprocess(self):
+        with patch.object(runner, "_run_structured_unittest") as execute:
+            result = runner.run_mutant(
+                name="missing-anchor",
+                old="SUN-R2-ANCHOR-THAT-DOES-NOT-EXIST",
+                new="replacement",
+                target_test=TARGET,
+                expected_failure_fragment=FRAGMENT,
+            )
+        self.assertEqual(result["status"], "INVALID")
+        execute.assert_not_called()
+
+    def test_invalid_target_ids_are_rejected_before_subprocess(self):
+        with patch.object(runner, "_run_structured_unittest") as execute:
+            result = runner.run_mutant(
+                name="invalid-target",
+                old="old",
+                new="new",
+                target_test=(TARGET, TARGET),
+                expected_failure_fragment=FRAGMENT,
+            )
+        self.assertEqual(result["status"], "INVALID")
+        execute.assert_not_called()
 
 
 if __name__ == "__main__":
