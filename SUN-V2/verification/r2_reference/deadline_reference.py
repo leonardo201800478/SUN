@@ -425,21 +425,6 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
-    prior = [item for item in book.deadlines if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "generation must increase monotonically")
-    if any(item.status in (
-        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
-        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "prior generation is not terminal")
-    # Generation identity is part of the structural descriptor. Resolve it
-    # before participant/time admission so a stale generation cannot be
-    # misreported as LateInput or ResourceExhausted.
-
-
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
@@ -494,6 +479,16 @@ def publish_deadline(
     if at_common == progress and not microstep:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "D=P_d requires an explicit microstep")
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "generation must increase monotonically")
+    if any(item.status in (
+        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
+        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "prior generation is not terminal")
     deadline = Deadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
@@ -525,12 +520,12 @@ def _cancellation_admission_frontier(
     if actual - expected:
         return None, DeadlineCode.INVALID_INPUT, "unexpected temporal participant"
     if not expected:
-        return None, DeadlineCode.BLOCKED, (
-            "required participant set is empty; A(E) unavailable"
+        return None, DeadlineCode.INVALID_INPUT, (
+            "required participant set is empty"
         )
     if owner not in expected:
-        return None, DeadlineCode.BLOCKED, (
-            "deadline owner is absent from the declared participant set; A(E) unavailable"
+        return None, DeadlineCode.INVALID_INPUT, (
+            "deadline owner is not declared as a causal participant"
         )
     if expected - actual:
         return None, DeadlineCode.BLOCKED, (
