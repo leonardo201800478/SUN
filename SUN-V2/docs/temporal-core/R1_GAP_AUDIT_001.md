@@ -75,3 +75,19 @@ Esta confirmação é apenas uma inspeção documental inicial. Não demonstra c
 - Não transformar observações de Ares/MAME/Gearsystem em FACT físico.
 - Não alterar política de fase, WAIT, commit de barramento ou snapshot sem evidência e rastreabilidade.
 - CI documental PASS não aprova R1; SKIPPED não é PASS.
+
+
+## Revalidação da R1-AUD-002 — sincronização de governança (2026-12-07)
+
+A correção original da R1-AUD-002 foi publicada pela PR #1555 (merge SHA `13e868ac1ad94c50ae038c0451fe769ae3f1da1e`). A revalidação encontrou drift posterior nos documentos canônicos, portanto o finding foi reaberto para verificação documental, sem alterar o estado dos gates:
+
+- `README.md` afirmava que R2 ainda não havia sido iniciado e descrevia somente a evidência histórica da PR #1283.
+- `PROJECT_INSTRUCTIONS.md` repetia que R2 não havia sido iniciado e omitia a revalidação ativa na PR #1575.
+- `ROADMAP.md` continha o mesmo status desatualizado nos resumos e na fase R2, apesar de já haver uma PR ativa de revalidação.
+- `WORK_STATE.md` continha addenda mais recentes, mas seu banner inicial e a data de atualização não refletiam a CI #47704714004 nem a execução posterior #47749615694.
+- PR #1575 permanece OPEN e não mesclada. HEAD consultado: `341998bf8226abae01ec81fa7e1cb90241f3036f`. CI #47749615694 terminou FAILURE no job de mutação do candidato R2-B; esse HEAD não deve ser tratado como integralmente validado.
+- Última CI integral SUCCESS antes desse HEAD: #47704714004, SHA `ae9363bca1b521311c2ca6a3c2f95129b21191c9`: R2 371/371 e 57/57 mutantes KILLED; R2-B 395/395 e 23/23 mutantes KILLED; demais checks aplicáveis PASS. Essa evidência não é transferida para commits posteriores.
+
+**Correção nesta branch:** sincronizados os resumos vigentes de `README.md`, `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` e `WORK_STATE.md` com a situação real da PR #1575, preservando registros históricos e mantendo R2 BLOCKED / NÃO APROVADO. Nenhuma autorização R3–R5 ou de produção foi criada.
+
+**Disposição:** CORRIGIDO DOCUMENTALMENTE — validação CI desta branch e revisão final do diff pendentes. O finding só será considerado encerrado após CI aplicável SUCCESS no SHA final e confirmação de que os documentos canônicos não contradizem o estado operacional.
