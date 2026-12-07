@@ -1,7 +1,7 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece NOT APPROVED / BLOCKED. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados (#1582, #1584, #1585, #1586, #1587) após CI PASS nos SHAs exatos. AUD-002 (#1583) aguarda CI final no head `7981c780e87a224631f641387eb1196cb30b87bc`; AUD-008 (#1588) aguarda CI documental. R3–R5 e produção CHRONOS/V2 continuam bloqueados. Consulte [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md).
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece NOT APPROVED / BLOCKED. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados (#1582, #1584, #1585, #1586, #1587) após CI PASS nos SHAs exatos. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. R3–R5 e produção CHRONOS/V2 continuam bloqueados. Consulte [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 
 This directory contains an independent, test-only reference model for R2.
@@ -9,7 +9,7 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **NOT APPROVED — corrections and independent audit pending.** PR #1580 published the candidate on `main`; CI #47833816043 validates the executable predecessor SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007 are merged after CI PASS. AUD-002 remains open in PR #1583; AUD-008 is the documentary reconciliation PR #1588. The current correction matrix is in [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md). The numerical validation snapshot and test inventory below are historical and must not be treated as evidence for correction branches.
+- **R2:** **NOT APPROVED — corrections and independent audit pending.** PR #1580 published the candidate on `main`; CI #47833816043 validates the executable predecessor SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007 are merged after CI PASS. AUD-002 was merged in PR #1583 after 397/397 tests and 58/58 mutants passed; AUD-008 is the remaining documentary reconciliation PR #1588. The current correction matrix is in [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md). The numerical validation snapshot and test inventory below are historical and must not be treated as evidence for correction branches.
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
