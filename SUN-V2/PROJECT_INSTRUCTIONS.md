@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`) e imutável. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 foram ratificadas pelo responsável; implementações em #1600/#1601 aguardam CI/revisão e reauditoria; AUD-005 delimita snapshot/replay R2-B; AUD-008 requer reconciliação documental. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 permanece como baseline contratual de trabalho, sem alteração nesta atividade, mas o Gate R1 ainda NÃO está aprovado. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 foram ratificadas pelo responsável; implementações em #1600/#1601 aguardam CI/revisão e reauditoria; AUD-005 delimita snapshot/replay R2-B; AUD-008 requer reconciliação documental. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
 
 ## 1. Papel, missão e escopo
 
@@ -276,9 +276,9 @@ O responsável aceitou a arquitetura CHRONOS híbrida mínima, a política semâ
 
 P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame pacing e snapshot integral SMS não estão validados por este closeout. SG-1000 permanece posterior à estabilização SMS. Nenhum resultado SKIPPED/NOT RUN pode ser contado como PASS.
 
-## Atualização normativa de implementação pós-R5 — 01/12/2026
+## Registro histórico de implementação pós-R5 — 01/12/2026 (SUPERSEDED)
 
-Este registro é a atualização vigente e prevalece sobre addenda históricos anteriores que ainda indiquem R4/R5 IN PROGRESS, R5 BLOCKED ou proibição de produção.
+Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 não aprovado; R2 em elaboração/bloqueado; R3–R5 não aprovados.
 
 - **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.
@@ -288,7 +288,7 @@ Este registro é a atualização vigente e prevalece sobre addenda históricos a
 - **Limite:** #1368 não entrega a máquina SMS integrada nem conclui F2. Não declara precisão elétrica, compatibilidade de ROM, IRQ/NMI, VDP/PSG, frame pacing ou performance.
 - **Próxima atividade:** coordenador CHRONOS e integração da máquina SMS, incluindo mapa/decode, memória/cartucho e snapshot composto; depois VDP SMS1 e PSG SN76489. SG-1000, YM2413 e otimizações continuam fora desta etapa.
 
-As instruções históricas que dizem "não iniciar produção antes de R5" devem ser interpretadas como condição já satisfeita, não como bloqueio vigente. Nenhum gate técnico restante é dispensado por esta atualização.
+**Regra vigente:** o registro histórico de R5 fechado não autoriza novas implementações de produção CHRONOS/V2. R5 NÃO está aprovado no estado atual do projeto. Nenhum código de produção CHRONOS/V2 pode ser iniciado até aprovação formal do R5 vigente.
 
 ## Fechamento da consolidação GitHub — pós-merge
 
