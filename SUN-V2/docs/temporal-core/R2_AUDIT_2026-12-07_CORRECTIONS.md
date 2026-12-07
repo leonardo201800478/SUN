@@ -14,7 +14,7 @@ The correction cycle below records each exact PR, merged SHA or current head SHA
 | R1 approved normative content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA at the R1 v0.3.21 approval point |
 | Administrative update | PR #1573, merge SHA `876558c061eeec387a75facb153035f265619b98` | Governance/status synchronization after approval |
 | Current R1 file blob at the correction baseline | `090f9b271f36e59933e645f7c16d1c30862bf64a` | Administrative revision of the approved document |
-The content comparison between approved blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains immutable throughout this correction cycle.
+The content comparison between recorded baseline blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed in this correction cycle. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains unchanged as a working contract baseline; this document does not approve Gate R1.
 ## 3. R2-AUD correction PRs
 | Finding | PR | Final merge SHA / current head SHA | CI evidence | Disposition |
 |---|---:|---|---|---|
