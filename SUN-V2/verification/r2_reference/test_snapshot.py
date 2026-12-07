@@ -143,7 +143,7 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically(self):
         active = machine(watermark=Fraction(9))
         for status in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED):
-            invalid_state = machine(deadlines=(DeadlineRecord(
+            invalid_state = machine(watermark=Fraction(0), deadlines=(DeadlineRecord(
                 "d", 1, Fraction(5), status,
                 committed_effects=("already-applied",),
                 pending_effects=("still-pending",),
@@ -587,7 +587,7 @@ class R2T11SnapshotTests(unittest.TestCase):
                 owner="vdp", effect_identity="effect-new",
             ),
         )
-        state = machine(deadlines=records)
+        state = machine(watermark=Fraction(3), deadlines=records)
         restored = restore(machine(), capture(state).artifact, expected_profile=state.profile, expected_version=state.model_version)
         self.assertEqual(restored.restored_state.deadlines, records)
 
@@ -747,6 +747,36 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.consumed_input_effects, (pending_effect,))
         self.assertEqual(restored.restored_state.transactions, (pending_tx,))
+
+    def test_pending_replay_effect_cannot_reference_cancelled_transaction(self):
+        entry = ReplayLogEntry(
+            1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"),
+        )
+        log = build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64,
+            profile="SMS-NTSC", initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            entries=(entry,),
+        )
+        cancelled = TransactionRecord(
+            "tx-input-1", 1, TransactionState.CANCELLED, Fraction(3),
+            pending_effects=("write-port",),
+        )
+        pending_effect = ReplayInputEffect(
+            "input-1", "write-port", "pending_transaction", "tx-input-1",
+        )
+        state = machine(
+            input_cursor=1, consumed_input_ids=("input-1",),
+            consumed_input_effects=(pending_effect,),
+            replay_log=log, transactions=(cancelled,),
+        )
+        result = capture(state)
+        self.assertEqual(
+            result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: pending replay effect cannot reference a cancelled transaction",
+        )
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
 
     def test_replay_log_digest_and_identity_are_validated_before_capture(self):
         entry = ReplayLogEntry(1, "input-1", "port-write", "cpu", Fraction(3), "A", ("cpu", "vdp"))
@@ -1185,7 +1215,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             )
             state = machine(transactions=(tx,))
             result = capture(state)
-            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, failure_marker)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, failure_marker or "R2-MUTATION: pending microstep owner must be a declared domain")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
@@ -1348,7 +1378,7 @@ class R2T11SnapshotTests(unittest.TestCase):
                 phase_order=2, phase_evidence="SMS-profile-causal-order",
             ),
         )
-        state = machine(deadlines=records)
+        state = machine(watermark=Fraction(3), deadlines=records)
         captured = capture(state)
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
@@ -1357,7 +1387,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         self.assertEqual(restored.restored_state.deadlines, records)
 
-        invalid = machine(deadlines=(
+        invalid = machine(watermark=Fraction(3), deadlines=(
             replace(records[0], state=DeadlineState.SCHEDULED),
             records[1],
         ))
@@ -1365,7 +1395,7 @@ class R2T11SnapshotTests(unittest.TestCase):
 
     def test_unresolved_suppressing_cancellation_prevents_watermark_closure(self):
         deadline = DeadlineRecord(
-            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            "deadline", 1, Fraction(7), DeadlineState.SCHEDULED,
             owner="vdp", effect_identity="effect-1",
         )
         for cancellation_time in (Fraction(4), Fraction(5)):
@@ -1379,6 +1409,140 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation")
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
+
+    def test_capture_validates_structure_before_unsupported_replay_cut(self):
+        invalid = machine(input_cursor=-1, replay_log=None)
+        result = capture(invalid)
+        self.assertEqual(
+            result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: structural snapshot invalidity must precede Unsupported",
+        )
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, invalid)
+
+        valid_unsupported = machine(replay_log=None)
+        unsupported = capture(valid_unsupported)
+        self.assertEqual(unsupported.code, SnapshotCode.UNSUPPORTED)
+        self.assertIsNone(unsupported.artifact)
+        self.assertEqual(unsupported.active_state, valid_unsupported)
+
+    def test_snapshot_rejects_scheduled_deadline_at_closed_watermark(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(8), DeadlineState.SCHEDULED,
+            owner="cpu", effect_identity="effect-1",
+        )
+        state = machine(watermark=Fraction(8), deadlines=(deadline,))
+        result = capture(state)
+        self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: scheduled deadline at/before W must be rejected")
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_pending_cancellation_cannot_be_at_or_behind_closed_watermark(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(9), DeadlineState.SCHEDULED,
+            owner="cpu", effect_identity="effect-1",
+        )
+        cancellation = CancellationRecord(
+            "cpu", "deadline", 1, Fraction(8),
+        )
+        state = machine(
+            watermark=Fraction(8), deadlines=(deadline,),
+            pending_cancellations=(cancellation,),
+        )
+        result = capture(state)
+        self.assertEqual(
+            result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: pending cancellation must be later than closed watermark",
+        )
+        self.assertIsNone(result.artifact)
+        self.assertEqual(result.active_state, state)
+
+    def test_pending_cancellations_are_unique_and_reference_scheduled_deadlines(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
+            owner="cpu", effect_identity="effect-1",
+        )
+        cancellation = CancellationRecord(
+            "cpu", "deadline", 1, Fraction(4),
+        )
+        invalid_states = (
+            machine(watermark=Fraction(3), deadlines=(deadline,), pending_cancellations=(cancellation, cancellation)),
+            machine(watermark=Fraction(3), deadlines=(replace(deadline, state=DeadlineState.COMPLETED),),
+                    pending_cancellations=(cancellation,)),
+            machine(watermark=Fraction(3), deadlines=(), pending_cancellations=(cancellation,)),
+        )
+        for state in invalid_states:
+            with self.subTest(state=state):
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: pending cancellation identity and status must be consistent")
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
+    def test_waiting_transaction_and_wait_cycle_must_agree(self):
+        waiting_cycle = WaitCycleRecord(
+            WaitSource.FIXTURE_WAIT, 0, 0, 0, (),
+            WaitCycleState.WAITING, "T2", "wait-token", Fraction(5),
+        )
+        running_cycle = replace(waiting_cycle, state=WaitCycleState.RUNNING)
+        invalid_transactions = (
+            TransactionRecord(
+                "tx-wait", 1, TransactionState.WAITING, Fraction(5),
+                next_marker="resume", wait_source="fixture_wait",
+                wait_cycle=running_cycle,
+            ),
+            TransactionRecord(
+                "tx-active", 1, TransactionState.IN_PROGRESS, Fraction(5),
+                next_marker="resume", wait_source="fixture_wait",
+                wait_cycle=waiting_cycle,
+            ),
+        )
+        for transaction in invalid_transactions:
+            state = machine(transactions=(transaction,))
+            result = capture(state)
+            self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: transaction and WAIT-cycle states must agree")
+            self.assertIsNone(result.artifact)
+            self.assertEqual(result.active_state, state)
+
+    def test_snapshot_preserves_negative_phase_order_without_inventing_domain(self):
+        deadline = DeadlineRecord(
+            "deadline", 1, Fraction(9), DeadlineState.SCHEDULED,
+            owner="cpu", effect_identity="effect-1",
+            phase_order=-2, phase_evidence="profile-evidence",
+        )
+        cancellation = CancellationRecord(
+            "cpu", "deadline", 1, Fraction(17, 2),
+            phase_order=-3, phase_evidence="profile-evidence",
+        )
+        state = machine(
+            deadlines=(deadline,), pending_cancellations=(cancellation,),
+        )
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.OK, "R2-MUTATION: phase_order domain must not be narrowed without R1 support")
+        self.assertEqual(captured.artifact.state.deadlines[0].phase_order, -2)
+        self.assertEqual(captured.artifact.state.pending_cancellations[0].phase_order, -3)
+
+    def test_restore_descriptor_precedes_snapshot_compatibility(self):
+        active = machine()
+        incompatible = SnapshotArtifact(
+            "GG", "different-version", machine(),
+        )
+        invalid_operation = restore_operation(
+            active, incompatible, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="",
+            parent_causal_line_id="line-root", registry=RestoreRegistry(),
+        )
+        self.assertEqual(invalid_operation.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(invalid_operation.active_state, active)
+        self.assertEqual(invalid_operation.restore_registry, RestoreRegistry())
+
+        invalid_parent = restore_operation(
+            active, incompatible, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.21", restore_operation_id="restore-op",
+            parent_causal_line_id="wrong-parent", registry=RestoreRegistry(),
+        )
+        self.assertEqual(invalid_parent.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(invalid_parent.active_state, active)
+        self.assertEqual(invalid_parent.restore_registry, RestoreRegistry())
 
     def test_deadline_phase_microstep_and_owner_effect_metadata_are_validated(self):
         deadline = DeadlineRecord(
@@ -1394,7 +1558,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             replace(deadline, phase_evidence=None),
         )
         for invalid in invalid_records:
-            result = capture(machine(deadlines=(invalid,)))
+            result = capture(machine(watermark=Fraction(0), deadlines=(invalid,)))
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency")
             self.assertIsNone(result.artifact)
 

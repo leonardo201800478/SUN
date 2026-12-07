@@ -398,14 +398,9 @@ def main() -> int:
         {
             "name": "B_snapshot_allows_pre_dispatch_deadline_commits",
             "source_relative": "snapshot_reference.py",
-            "old": "if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
-            "new": "if False and deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:",
-            "target_test": (
-                "test_snapshot.R2T11SnapshotTests."
-                "test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically"
-            ),
-
-
+            "old": "if deadline.state in (\n            DeadlineState.SCHEDULED, DeadlineState.CLAIMED,\n        ) and deadline.committed_effects:",
+            "new": "if False and deadline.state in (\n            DeadlineState.SCHEDULED, DeadlineState.CLAIMED,\n        ) and deadline.committed_effects:",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_scheduled_and_claimed_deadlines_reject_committed_effects_atomically",
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_allows_pre_dispatch_deadline_commits"
         },
         {
@@ -896,14 +891,9 @@ def main() -> int:
         {
             "name": "B_snapshot_closes_watermark_through_pending_cancellation",
             "source_relative": "snapshot_reference.py",
-            "old": "if (\n            cancellation.at_common <= deadline.at_common",
-            "new": "if False and (\n            cancellation.at_common <= deadline.at_common",
-            "target_test": (
-                "test_snapshot.R2T11SnapshotTests."
-                "test_unresolved_suppressing_cancellation_prevents_watermark_closure"
-            ),
-
-
+            "old": "if state.watermark is not None and cancellation.at_common <= state.watermark:",
+            "new": "if False and state.watermark is not None and cancellation.at_common <= state.watermark:",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_unresolved_suppressing_cancellation_prevents_watermark_closure",
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation"
         },
         {
@@ -922,8 +912,8 @@ def main() -> int:
         {
             "name": "B_snapshot_accepts_missing_required_component_payload",
             "source_relative": "snapshot_reference.py",
-            "old": "if not set(state.required_components).issubset(present):",
-            "new": "if False and not set(state.required_components).issubset(present):",
+            "old": "if not set(state.required_components).issubset(component_ids):",
+            "new": "if False and not set(state.required_components).issubset(component_ids):",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_missing_required_component_payload_is_unsupported_without_artifact"
