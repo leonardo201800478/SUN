@@ -60,7 +60,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 2. Merge AUD-008 only after documentation patch hygiene and all required checks succeed.
 3. Generate a new Antigravity brief from the final merged SHA and submit the independent audit.
 4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
-**Current recommendation:** `BLOCKED`. Four functional correction PRs and the mutation-runner prerequisite are merged, but AUD-002 and documentary reconciliation remain open. R2 is not approved.
+**Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) are merged after CI PASS. Only AUD-008 (#1588), the documentary reconciliation, remains open. R2 is not approved.
 
 ## 7. Final functional correction integration — 07/12/2026
 
