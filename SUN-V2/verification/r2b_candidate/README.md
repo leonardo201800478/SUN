@@ -21,7 +21,7 @@ The runner performs unittest discovery and the candidate mutation suite, and che
 
 ## Independent audit scope boundary — 2026-12-07
 
-The Manus audit confirmed that this directory is **not an independent second oracle equivalent to `r2_reference`**. It is a derived candidate snapshot. Use it only for explicitly delimited differential experiments; do not transfer PASS/CI results between the two trees.
+The Manus audit confirmed that this directory is **not an independent second oracle equivalent to `r2_reference`**. It is a derived candidate snapshot. The audit reported byte-identical shared modules `causal_reference.py`, `host_reference.py`, `irq_reference.py`, `microstep_reference.py`, `transaction_reference.py`, `wait_reference.py`, `z80_bridge_boundary_model.py` and vectors. Use it only for explicitly delimited differential experiments; do not transfer PASS/CI results between the two trees.
 
 **Snapshot/replay limitation:** R2-B's reduced cursor state is not a complete R1 snapshot/replay representation. It does not carry the complete `ReplayLog` and replay entries needed to claim equivalence for R1 §§11 and 16.10–16.11. Its snapshot tests establish only candidate-local round-trip behavior. AUD-005 is therefore NOT COMPARABLE for full T11/T12 differential equivalence, not a failure of the primary R2 oracle.
 
