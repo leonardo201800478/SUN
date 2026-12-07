@@ -1451,22 +1451,18 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Gate:** R2 permanece BLOCKED / NÃO APROVADO até relatório independente, correções em PRs separadas, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
 
 
-## R2 audit correction cycle — 2026-12-07
+## R2 audit correction cycle — 2026-12-07 (superseded status, retained as history)
 
-- Baseline `main` at start: `f93bc169df561835a94e9eeb1a2e1cab1909aa0f`; R2 publication PR #1580 merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 SUCCESS validates that executable predecessor, not the later documentation commit.
-- R2-AUD-001–007 corrections opened as Draft PRs #1582–#1587. CI status must be checked on the latest head of each branch; no result is transferable between SHAs. PR #1588 (documentation reconciliation) is being prepared from the current main baseline.
-- R1 v0.3.21 remains approved and unchanged. Approved normative blob `052187cb417d51fd9c3a3b91541a66621f19156e` at merge commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; current administrative blob `090f9b271f36e59933e645f7c16d1c30862bf64a` differs only in governance/status statements.
-- Current correction details and evidence boundaries: `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`.
-- **Gate:** R2 BLOCKED / NOT APPROVED. Do not start R3 or production CHRONOS/V2. After correction PRs are validated and integrated, prepare a new Antigravity brief against the exact final SHA; require independent audit, closeout and explicit approval.
+The initial status below was superseded by the completed correction sequence recorded in the following addenda. Do not use the pending-PR status from this historical snapshot as current. The authoritative current state is the latest section in this file and `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`.
 
 
-## Correções da auditoria R2 — atualização 07/12/2026
+## Correções da auditoria R2 — atualização final 07/12/2026
 
-- **Integradas:** #1587 (AUD-007), merge `e6d1c6b548b929bfc9a158206c4f99548d9ebc5f`; #1582 (AUD-001), merge `ddf9406033b5531ecd6d38a4cb593d0b17b4ed3f`; #1584 (AUD-003), merge `6346e7b526db32d104ed200c9137edd968974829`; #1585 (AUD-004), merge `0bda97409892564a73a5f18f5f1bb35a4d51847b`; #1586 (AUD-005/006), merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb`.
-- **AUD-002:** PR #1583, branch `fix/r2-aud-002-resource-admission`, head `7981c780e87a224631f641387eb1196cb30b87bc`; CI #47867591461 em execução no momento deste registro. Execução anterior passou nos testes funcionais, mas falhou no mutation runner por âncoras/inventário desatualizado; a campanha foi consolidada com os mutantes de snapshot já integrados e aguarda reexecução.
-- **AUD-008:** PR #1588, branch `docs/r2-aud-008-reconciliation`; reconcilia R1 blob/commit, histórico R2, correções e estado do gate. CI documental vinculada ao head da branch.
+- **Integradas:** #1587 (AUD-007), merge `e6d1c6b548b929bfc9a158206c4f99548d9ebc5f`; #1582 (AUD-001), merge `ddf9406033b5531ecd6d38a4cb593d0b17b4ed3f`; #1584 (AUD-003), merge `6346e7b526db32d104ed200c9137edd968974829`; #1585 (AUD-004), merge `0bda97409892564a73a5f18f5f1bb35a4d51847b`; #1586 (AUD-005/006), merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb`; #1583 (AUD-002), merge `27137db560cb8c933a6db2034f7b464d195daf0a`.
+- AUD-002 CI #47868687909 SUCCESS no head `7981c780e87a224631f641387eb1196cb30b87bc`: 397/397 testes PASS e 58/58 mutantes KILLED.
+- **AUD-008:** PR #1588, branch `docs/r2-aud-008-reconciliation`, única PR aberta; CI final deve ser verificada no head atual. Reconciliará R1 blob/commit, histórico R2, correções e estado do gate.
 - Matriz completa: `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`.
-- **Gate:** R2 permanece BLOCKED / NOT APPROVED. Não iniciar R3 nem produção CHRONOS/V2.
+- **Gate:** R2 permanece BLOCKED / NOT APPROVED até auditoria independente, closeout e aprovação explícita. Não iniciar R3 nem produção CHRONOS/V2.
 
 
 ## AUD-002 integrada — 07/12/2026
