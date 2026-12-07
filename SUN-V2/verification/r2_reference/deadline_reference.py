@@ -429,6 +429,17 @@ def publish_deadline(
     # before participant/time admission so a stale generation cannot be
     # misreported as LateInput or ResourceExhausted.
 
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "generation must increase monotonically")
+    if any(item.status in (
+        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
+        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "prior generation is not terminal")
+
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
@@ -483,16 +494,6 @@ def publish_deadline(
     if at_common == progress and not microstep:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "D=P_d requires an explicit microstep")
-    prior = [item for item in book.deadlines if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "generation must increase monotonically")
-    if any(item.status in (
-        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
-        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "prior generation is not terminal")
     deadline = Deadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
