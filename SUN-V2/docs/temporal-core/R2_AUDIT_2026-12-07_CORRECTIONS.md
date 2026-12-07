@@ -56,7 +56,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence
-1. Generate a new Antigravity brief from final main SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`.
+1. Generate a new Antigravity brief from the current `main` branch tip, resolving its SHA immediately before the audit.
 2. Submit the independent Antigravity audit and record findings against that exact SHA.
 3. Resolve any new findings in separate PRs, with CI and evidence.
 4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
@@ -76,4 +76,4 @@ PR #1588 was merged to main at `516d5c8737d3d03a1ff2aebd08647698d3785183`. CI #4
 
 ## 9. Final status synchronization PR #1589 — 07/12/2026
 
-PR #1589 was merged at `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; CI #47871410288 SUCCESS on candidate `f85c97accd420e5edea36c4be890c29762b0c0b8`. It corrects the final documentation state after AUD-008 itself was merged by #1588. All eight audit correction PRs #1582–#1588 are integrated, and the post-merge status synchronization #1589 is integrated. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval. Generate the new audit brief against the current main SHA above.
+PR #1589 was merged at `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; CI #47871410288 SUCCESS on candidate `f85c97accd420e5edea36c4be890c29762b0c0b8`. It corrects the final documentation state after AUD-008 itself was merged by #1588. All eight audit correction PRs #1582–#1588 are integrated, and the post-merge status synchronization #1589 is integrated. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval. Generate the new audit brief against the current main branch tip, resolved immediately before the audit.
