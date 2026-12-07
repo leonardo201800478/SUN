@@ -1449,3 +1449,12 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **CI pós-merge #47833816043:** SUCCESS no SHA exato da main. R2 378/378 PASS, 57/57 mutantes KILLED; R2-B 401/401 PASS, 23/23 mutantes KILLED; P_d/H_d PASS; zero failures/errors; `first_divergence=null`; worktree CLEAN. Windows Rust fmt/Clippy/test/Release, PowerShell, V1 isolation, change-impact, docs hygiene e agregador PASS. PSG, R3 e workflow validation SKIPPED.
 - **Auditoria independente:** NOT RUN / PENDING. Não confundir automação verde com revisão adversarial independente.
 - **Gate:** R2 permanece BLOCKED / NÃO APROVADO até relatório independente, correções em PRs separadas, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## R2 audit correction cycle — 2026-12-07
+
+- Baseline `main` at start: `f93bc169df561835a94e9eeb1a2e1cab1909aa0f`; R2 publication PR #1580 merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 SUCCESS validates that executable predecessor, not the later documentation commit.
+- R2-AUD-001–007 corrections opened as Draft PRs #1582–#1587. CI status must be checked on the latest head of each branch; no result is transferable between SHAs. PR #1588 (documentation reconciliation) is being prepared from the current main baseline.
+- R1 v0.3.21 remains approved and unchanged. Approved normative blob `052187cb417d51fd9c3a3b91541a66621f19156e` at merge commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; current administrative blob `090f9b271f36e59933e645f7c16d1c30862bf64a` differs only in governance/status statements.
+- Current correction details and evidence boundaries: `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`.
+- **Gate:** R2 BLOCKED / NOT APPROVED. Do not start R3 or production CHRONOS/V2. After correction PRs are validated and integrated, prepare a new Antigravity brief against the exact final SHA; require independent audit, closeout and explicit approval.
