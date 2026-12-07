@@ -10,8 +10,8 @@ from chronos_reference import (
     ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
 )
 from deadline_reference import (
-    Deadline, DeadlineBook, DeadlineCode, arbitrate_cancellations, cancel_deadline, close_watermark,
-    publish_deadline,
+    Deadline, DeadlineBook, DeadlineCode, arbitrate_cancellations,
+    cancel_deadline, close_watermark, publish_deadline,
 )
 
 
