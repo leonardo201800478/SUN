@@ -872,7 +872,7 @@ def main() -> int:
             "name": "B_snapshot_skips_profile_owned_deadline_phase_evidence_validation",
             "source_relative": "snapshot_reference.py",
             "old": (
-                '        phase_error = _phase_observation_error(\\n'
+                '        phase_error = _phase_observation_error(\n'
                 '            state,\\n'
                 '            relation_id=deadline.phase_relation_id,\\n'
                 '            phase_order=deadline.phase_order,\\n'
@@ -1047,7 +1047,7 @@ def main() -> int:
             ),
 
 
-            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order"
+            "expected_failure_fragment": "R2-MUTATION: profile-owned strict phase edge must order non-commutative deadlines"
         },
         {
             "name": "B_replay_batch_skips_full_batch_prevalidation",
