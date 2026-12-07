@@ -1176,24 +1176,19 @@ def replace_deadline(
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT, "invalid replacement descriptor"
         )
-    book_error = _validate_book_state(book, state)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
-    state_error = _validate_reference_state(state)
-    if state_error is not None:
-        return DeadlineEvaluation(
-            book, _reference_state_error_code(state_error), state_error
-        )
-    if state.watermark_common != book.watermark_common:
-        return DeadlineEvaluation(
-            book, DeadlineCode.INDETERMINATE,
-            "deadline and reference watermarks disagree",
-        )
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT,
             "replacement generation must increase monotonically",
+        )
+    if new_generation <= generation:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT,
+            "replacement generation must increase",
         )
     predecessor = _find(book, identity, generation)
     if predecessor is None or predecessor.owner != owner:
@@ -1205,6 +1200,21 @@ def replace_deadline(
         return DeadlineEvaluation(
             book, DeadlineCode.LATE_INPUT,
             "deadline is no longer replaceable",
+        )
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(
+            book, _reference_state_error_code(state_error), state_error
+        )
+    book_state_error = _validate_book_state(book, state)
+    if book_state_error is not None:
+        return DeadlineEvaluation(
+            book, book_state_error[0], book_state_error[1]
+        )
+    if state.watermark_common != book.watermark_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "deadline and reference watermarks disagree",
         )
     participants, participant_error, participant_detail = _input_class_domains(
         state, input_class="deadline_replace", owner=owner
@@ -1262,11 +1272,6 @@ def replace_deadline(
                 book, DeadlineCode.LATE_INPUT,
                 "replacement cancellation follows the predecessor claim",
             )
-    if new_generation <= generation:
-        return DeadlineEvaluation(
-            book, DeadlineCode.INVALID_INPUT,
-            "replacement generation must increase",
-        )
     if new_at_common < cancel_at:
         return DeadlineEvaluation(
             book, DeadlineCode.LATE_INPUT,
