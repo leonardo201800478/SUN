@@ -66,7 +66,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 
 AUD-002 was merged by PR #1583 at `27137db560cb8c933a6db2034f7b464d195daf0a`. CI #47868687909 completed SUCCESS on candidate head `7981c780e87a224631f641387eb1196cb30b87bc`: 397/397 tests PASS and 58/58 mutation checks KILLED; Rust workspace regression, PowerShell tooling, V1 isolation, change-impact and quality/unit regression PASS. The 58-mutant campaign retains the existing replay/deadline/snapshot checks and adds the batch preflight discriminator. No mutation was dropped to obtain a green result.
 
-All functional audit corrections AUD-001–007 are now merged: #1582, #1583, #1584, #1585, #1586 and #1587. AUD-008 (#1588) is the sole remaining open PR and must pass a fresh documentation CI on its latest rebased head. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval.
+All audit correction PRs AUD-001–008 are merged: #1582–#1588. PR #1589 synchronized the final status summaries at main SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval.
 
 
 ## 8. AUD-008 final integration — 07/12/2026
