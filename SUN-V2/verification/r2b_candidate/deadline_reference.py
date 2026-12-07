@@ -262,6 +262,8 @@ def _validate_reference_state(state: object) -> str | None:
         return "reference state has an invalid type"
     if not isinstance(state.profile, str) or not state.profile.strip():
         return "reference profile must be non-empty"
+    if not isinstance(state.contract_revision, str) or not state.contract_revision.strip():
+        return "contract revision must be non-empty"
     if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
         return "profile revision must be non-empty"
     if not isinstance(state.phase_relations, tuple) or any(
