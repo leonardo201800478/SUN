@@ -19,6 +19,14 @@ python run_reference_tests.py
 
 The runner performs unittest discovery and the candidate mutation suite, and checks the repository worktree. Record the exact HEAD, test counts, mutation results, artifact digest and environment. Historical CI results from #1421–#1446 do not validate this isolated copy.
 
+## Independent audit scope boundary — 2026-12-07
+
+The Manus audit confirmed that this directory is **not an independent second oracle equivalent to `r2_reference`**. It is a derived candidate snapshot. The audit reported byte-identical shared modules `causal_reference.py`, `host_reference.py`, `irq_reference.py`, `microstep_reference.py`, `transaction_reference.py`, `wait_reference.py`, `z80_bridge_boundary_model.py` and vectors. Use it only for explicitly delimited differential experiments; do not transfer PASS/CI results between the two trees.
+
+**Snapshot/replay limitation:** R2-B's reduced cursor state is not a complete R1 snapshot/replay representation. It does not carry the complete `ReplayLog` and replay entries needed to claim equivalence for R1 §§11 and 16.10–16.11. Its snapshot tests establish only candidate-local round-trip behavior. AUD-005 is therefore NOT COMPARABLE for full T11/T12 differential equivalence, not a failure of the primary R2 oracle.
+
+The old `docs/R1_TEMPORAL_CONTRACTS_v0.3.19_CANDIDATE.md` is retained only as historical provenance. It is superseded and is not normative. The sole approved authority is R1 v0.3.21 in `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`.
+
 ## Candidate scope
 
 - profile-owned phase relation and evidence binding;
