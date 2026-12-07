@@ -1,3 +1,5 @@
+> **NOTICE — 07/12/2026:** This brief predates the additional findings R2-AUD-001–008 and the correction candidates in PRs #1582–#1587. Do not treat it as the final re-audit package. A replacement brief must be generated from the exact merged SHA after correction PRs pass CI and are explicitly integrated. R2 remains BLOCKED / NOT APPROVED.
+
 # Antigravity — R2 independent code audit brief
 
 ## Purpose and authority
