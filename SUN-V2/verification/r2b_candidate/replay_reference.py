@@ -329,7 +329,9 @@ def accept_batch(state: ReplayState, events: tuple[ExternalInput, ...]) -> Repla
     for event in ordered:
         result = accept_input(current, event)
         if result.code is not ReplayCode.OK:
-            return result
+            # R1 §16.11.10: a rejected batch must expose the exact
+            # pre-batch state; successful prefix admissions are not published.
+            return ReplayEvaluation(result.code, state, result.detail)
         current = result.state
     return ReplayEvaluation(ReplayCode.OK, current)
 
