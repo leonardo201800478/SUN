@@ -420,11 +420,6 @@ def publish_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
-    state_error = _validate_reference_state(state)
-    if state_error is not None:
-        return DeadlineEvaluation(
-            book, _reference_state_error_code(state_error), state_error
-        )
     # R1 §16.12: generation validity is structural and must be diagnosed
     # before participant resolution or temporal admissibility.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -437,6 +432,11 @@ def publish_deadline(
     ) for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "prior generation is not terminal")
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(
+            book, _reference_state_error_code(state_error), state_error
+        )
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
