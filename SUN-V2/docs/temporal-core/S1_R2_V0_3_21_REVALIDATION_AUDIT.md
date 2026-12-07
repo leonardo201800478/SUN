@@ -464,3 +464,8 @@ AUD-001–007 foram integrados pelas PRs #1582–#1587. A última correção fun
 ## Addendum — AUD-008 integrada (07/12/2026)
 
 A PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; CI #47870554968 SUCCESS. Todas as correções AUD-001–008 estão publicadas. R2 não está aprovado: permanecem obrigatórios a auditoria independente Antigravity no SHA final, o closeout formal e a aprovação explícita do responsável.
+
+
+## Addendum — sincronização documental final (07/12/2026)
+
+PR #1589 foi integrada no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. Os resumos agora refletem AUD-001–008 integrados. O gate R2 continua BLOCKED / NÃO APROVADO até revisão independente Antigravity no SHA final, closeout formal e aprovação explícita do responsável.

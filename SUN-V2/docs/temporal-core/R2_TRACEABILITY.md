@@ -178,3 +178,8 @@ PR #1583 foi integrada, merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`; CI
 ## Addendum — AUD-008 MERGED (07/12/2026)
 
 PR #1588 foi integrada no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; CI #47870554968 SUCCESS. Todas as correções AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO somente até auditoria independente, closeout formal e aprovação explícita do responsável. A próxima evidência obrigatória é uma nova auditoria Antigravity no SHA final.
+
+
+## Addendum — status final pós-merge (07/12/2026)
+
+A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. Todas as correções AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até auditoria independente Antigravity, closeout formal e aprovação explícita. A nova auditoria deve usar o SHA atual acima.

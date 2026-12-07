@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado pela PR #1580; CI pós-merge #47833816043 SUCCESS no predecessor executável. AUD-001–007 foram integrados pelas seis PRs #1582–#1587 após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED; AUD-008 (#1588) foi integrado, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.**
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado pela PR #1580; CI pós-merge #47833816043 SUCCESS no predecessor executável. AUD-001–007 foram integrados pelas seis PRs #1582–#1587 após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED; AUD-008 (#1588) foi integrado, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS; PR #1589 sincronizou os resumos finais no HEAD `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.**
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (07/12/2026):** gerar novo brief Antigravity no SHA final `516d5c8737d3d03a1ff2aebd08647698d3785183` e executar auditoria adversarial independente. Todas as correções AUD-001–008 estão integradas; R2 continua BLOCKED até revisão independente, closeout e aprovação explícita. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (07/12/2026):** gerar novo brief Antigravity no SHA final `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1` e executar auditoria adversarial independente. Todas as correções AUD-001–008 estão integradas; R2 continua BLOCKED até revisão independente, closeout e aprovação explícita. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
