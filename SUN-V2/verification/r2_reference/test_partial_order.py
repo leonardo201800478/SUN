@@ -1,5 +1,6 @@
 """R2-T07 UNKNOWN-order and explicit causal partial-order regressions."""
 import unittest
+from dataclasses import replace
 from itertools import permutations
 from fractions import Fraction
 
@@ -9,7 +10,7 @@ from chronos_reference import (
     ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state,
 )
 from deadline_reference import (
-    DeadlineBook, DeadlineCode, cancel_deadline, close_watermark,
+    DeadlineBook, DeadlineCode, arbitrate_cancellations, cancel_deadline, close_watermark,
     publish_deadline,
 )
 
