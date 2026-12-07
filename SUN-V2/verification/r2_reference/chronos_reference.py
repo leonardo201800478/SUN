@@ -100,7 +100,8 @@ class ReferenceState:
     watermark_common: Fraction | None = None
     obligations: tuple[Obligation, ...] = ()
     input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
-    profile_revision: str = "R1-v0.3.21"
+    profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
+    contract_revision: str = "R1-v0.3.21"
     phase_relations: tuple[PhaseRelation, ...] = ()
     phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
 
@@ -131,6 +132,8 @@ def _validate_phase_registry(state: ReferenceState) -> str | None:
     """Validate profile-owned phase relations and their evidence bindings."""
     if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
         return "profile revision must be non-empty"
+    if not isinstance(state.contract_revision, str) or not state.contract_revision.strip():
+        return "contract revision must be non-empty"
     if not isinstance(state.phase_relations, tuple) or any(
         not isinstance(item, PhaseRelation) for item in state.phase_relations
     ):
@@ -524,6 +527,7 @@ def canonical_state(state: ReferenceState) -> tuple:
             for input_class, participants in sorted(state.input_participants)
         ),
         state.profile_revision,
+        state.contract_revision,
         tuple(
             (
                 item.relation_id, item.profile, item.profile_revision,
@@ -558,7 +562,8 @@ def make_state(
     watermark_common: Fraction | None = None,
     obligations: Iterable[Obligation] = (),
     input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
-    profile_revision: str = "R1-v0.3.21",
+    profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1",
+    contract_revision: str = "R1-v0.3.21",
     phase_relations: Iterable[PhaseRelation] = (),
     phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
 ) -> ReferenceState:
@@ -589,6 +594,7 @@ def make_state(
         obligations=tuple(obligations),
         input_participants=declared_inputs,
         profile_revision=profile_revision,
+        contract_revision=contract_revision,
         phase_relations=tuple(phase_relations),
         phase_evidence_bindings=tuple(phase_evidence_bindings),
     )
