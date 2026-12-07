@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob `052187cb417d51fd9c3a3b91541a66621f19156e`). R2 publicado pela PR #1580 e permanece BLOCKED / NÃO APROVADO. AUD-001–007 foram integrados pelas PRs #1582–#1587; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED na CI #47868687909, merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`. AUD-008 (#1588) foi integrado, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente os contratos temporais e EXIT-01/02/03; não autoriza código de produção. Registros anteriores permanecem preservados como histórico.**
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`) e imutável. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 exigem interpretação contratual formal; AUD-005 delimita snapshot/replay R2-B; AUD-008 requer reconciliação documental. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
 
 ## 1. Papel, missão e escopo
 
@@ -175,7 +175,7 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
 - `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
 - `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — registro histórico do trabalho R2; aprovação vigente depende da sequência de gates reiniciada em 04/12/2026.
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — candidata v0.3.20 publicada na `main` pela PR #1567; status vigente: EM ELABORAÇÃO — NÃO APROVADO. A seção 21 preserva o registro da aprovação histórica, supersedida para a sequência atual pelo reset de governança de 04/12/2026.
+- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — autoridade normativa vigente R1 v0.3.21 APROVADA em 05/12/2026 (PR #1572; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`). R1 permanece imutável nesta auditoria; a aprovação não aprova R2–R5 nem autoriza produção antes de R5.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
 - `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
