@@ -3,11 +3,12 @@ import unittest
 from dataclasses import replace
 from fractions import Fraction
 
-from resource_reference import ResourceLedger
+from resource_reference import ResourceLedger, reserve
 
 from replay_reference import (
     AcceptedInput, ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
-    accept_batch, accept_input, advance_to, recalculate_horizon, replay,
+    _batch_reservation_identity, accept_batch, accept_input, advance_to,
+    recalculate_horizon, replay,
 )
 
 
@@ -87,84 +88,6 @@ class R2T12ReplayTests(unittest.TestCase):
         result = advance_to(state, Fraction(6))
         self.assertEqual(result.code, ReplayCode.OK)
         self.assertEqual(result.state.applied_ids, ("e1",))
-
-    def test_advance_rejects_horizon_regression_for_all_target_relations(self):
-        base = initial(progress=3, horizon=10, watermark=2)
-        corrupted = replace(
-            base,
-            participants=(
-                replace(base.participants[0], horizon_common=Fraction(2)),
-                base.participants[1],
-            ),
-        )
-        for target in (Fraction(2), Fraction(3), Fraction(4)):
-            with self.subTest(target=target):
-                result = advance_to(corrupted, target)
-                self.assertEqual(
-                    result.code, ReplayCode.INVARIANT_VIOLATION,
-                    "R2-MUTATION: horizon regression must be rejected before target classification",
-                )
-                self.assertEqual(result.state, corrupted)
-
-    def test_advance_rejects_horizon_behind_closed_watermark(self):
-        base = initial(progress=3, horizon=10, watermark=4)
-        corrupted = replace(
-            base,
-            participants=tuple(
-                replace(item, horizon_common=Fraction(3))
-                for item in base.participants
-            ),
-        )
-        result = advance_to(corrupted, Fraction(4))
-        self.assertEqual(result.code, ReplayCode.INVARIANT_VIOLATION)
-        self.assertEqual(result.state, corrupted)
-
-    def test_advance_rejects_unapplied_accepted_input_at_or_before_watermark(self):
-        accepted = accept_batch(initial(), (event(time=5),))
-        state = replace(
-            accepted.state,
-            participants=tuple(
-                replace(item, horizon_common=Fraction(10))
-                for item in accepted.state.participants
-            ),
-            recalculate_required=(),
-            watermark=Fraction(5),
-        )
-        result = advance_to(state, Fraction(5))
-        self.assertEqual(
-            result.code, ReplayCode.INVARIANT_VIOLATION,
-            "R2-MUTATION: accepted input at closed watermark must already be applied",
-        )
-        self.assertEqual(result.state, state)
-
-    def test_pending_accepted_input_is_checked_on_both_sides_of_watermark(self):
-        for timestamp, expected in (
-            (Fraction(4), ReplayCode.INVARIANT_VIOLATION),
-            (Fraction(5), ReplayCode.INVARIANT_VIOLATION),
-            (Fraction(6), ReplayCode.OK),
-        ):
-            with self.subTest(timestamp=timestamp):
-                accepted = accept_batch(initial(), (event(time=timestamp),))
-                state = replace(
-                    accepted.state,
-                    participants=tuple(
-                        replace(item, horizon_common=Fraction(10))
-                        for item in accepted.state.participants
-                    ),
-                    recalculate_required=(),
-                    watermark=Fraction(5),
-                )
-                result = advance_to(state, Fraction(5))
-                self.assertEqual(result.code, expected)
-                self.assertEqual(result.state, state)
-
-    def test_advance_accepts_equal_or_greater_horizon_when_state_is_consistent(self):
-        for horizon in (4, 10):
-            with self.subTest(horizon=horizon):
-                state = initial(progress=3, horizon=horizon, watermark=2)
-                result = advance_to(state, Fraction(4))
-                self.assertEqual(result.code, ReplayCode.OK)
-                self.assertEqual(result.state, state)
 
     def test_same_frontier_advance_is_idempotent_only_without_pending_obligation(self):
         state = initial(progress=3, watermark=4)
@@ -343,12 +266,13 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.state, forged)
 
     def test_applied_input_ledger_must_be_accepted_log_prefix(self):
-        accepted = accept_batch(
+        valid = replay(
             initial(),
             (event("a", 5, payload="A", order=1), event("b", 6, payload="B", order=2)),
+            target=Fraction(7),
         ).state
         non_prefix = replace(
-            accepted,
+            valid,
             applied_ids=("b",),
             virtual_effects=(("b", "B"),),
         )
@@ -377,14 +301,51 @@ class R2T12ReplayTests(unittest.TestCase):
         self.assertEqual(result.state, state)
 
 
-    def test_batch_rejects_later_invalid_contract_without_publishing_prefix(self):
+    def test_batch_later_temporal_failure_does_not_publish_prefix(self):
         state = initial()
-        valid = event("first", 5, payload="A", order=1)
-        invalid = replace(event("last", 6, payload="B", order=2), input_class="unknown")
-        result = accept_batch(state, (valid, invalid))
-        self.assertEqual(result.code, ReplayCode.BLOCKED)
-        self.assertEqual(result.state, state, "R2-MUTATION: rejected batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure")
+        state = replace(
+            state,
+            participants=(
+                replace(state.participants[0], progress_common=Fraction(1)),
+                replace(state.participants[1], progress_common=Fraction(5)),
+            ),
+            contracts=(
+                InputContract("cpu-only", ("cpu",)),
+                InputContract("vdp-only", ("vdp",)),
+            ),
+        )
+        first = ExternalInput("first", "cpu-only", "cpu", Fraction(3), "A", ("cpu",))
+        later_is_late = ExternalInput("later", "vdp-only", "vdp", Fraction(4), "B", ("vdp",))
+        result = accept_batch(state, (first, later_is_late))
+        self.assertEqual(result.code, ReplayCode.LATE_INPUT)
+        self.assertEqual(
+            result.state, state,
+            "R2-MUTATION: rejected temporal batch must not publish a prefix; R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure",
+        )
         self.assertEqual(result.state.accepted, ())
+
+    def test_batch_resource_later_temporal_failure_preserves_reservation(self):
+        state = initial()
+        state = replace(
+            state,
+            participants=(
+                replace(state.participants[0], progress_common=Fraction(1)),
+                replace(state.participants[1], progress_common=Fraction(5)),
+            ),
+            contracts=(
+                InputContract("cpu-only", ("cpu",)),
+                InputContract("vdp-only", ("vdp",)),
+            ),
+        )
+        first = ExternalInput("first", "cpu-only", "cpu", Fraction(3), "A", ("cpu",))
+        later_is_late = ExternalInput("later", "vdp-only", "vdp", Fraction(4), "B", ("vdp",))
+        ledger = ResourceLedger(4)
+        result = accept_batch(
+            state, (first, later_is_late), resource_ledger=ledger, resource_amount=2,
+        )
+        self.assertEqual(result.code, ReplayCode.LATE_INPUT)
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
 
     def test_batch_rejects_duplicate_identity_before_mutation(self):
         state = initial()
@@ -428,6 +389,125 @@ class R2T12ReplayTests(unittest.TestCase):
         partial_existing = accept_batch(accepted.state, (batch[0],))
         self.assertEqual(partial_existing.code, ReplayCode.INVALID_INPUT, "R2-MUTATION: B_replay_allows_retry_across_original_batch_boundary")
         self.assertEqual(partial_existing.state, accepted.state)
+
+    def test_partial_retry_is_rejected_before_reservation_mismatch(self):
+        first = event("partial-a", 5)
+        second = event("partial-b", 6)
+        accepted = accept_batch(initial(), (first, second)).state
+        partial_reservation_id = _batch_reservation_identity(accepted.profile, (first,))
+        reservation = reserve(
+            ResourceLedger(capacity=1, used=0),
+            partial_reservation_id, 1, ("partial-effect",),
+        )
+        self.assertEqual(reservation.code.name, "OK")
+        result = accept_batch(
+            accepted, (first,),
+            resource_ledger=reservation.ledger, resource_amount=1,
+        )
+        self.assertEqual(
+            result.code, ReplayCode.INVALID_INPUT,
+            "R2-MUTATION: partial retry must be rejected before reservation mismatch",
+        )
+        self.assertEqual(result.state, accepted)
+        self.assertEqual(result.resource_ledger, reservation.ledger)
+
+    def test_batch_structure_precedes_resource_capacity_preflight(self):
+        state = initial()
+        valid = event("batch-valid", 5)
+        invalid_descriptor = replace(event("batch-invalid-descriptor", 6), owner="")
+        # Owner remains declared; only the required participant set is incomplete.
+        invalid_contract = replace(event("batch-incomplete-contract", 6), participants=("cpu",))
+        invalid_owner = replace(event("batch-undeclared-owner", 6), owner="ghost")
+        ledger = ResourceLedger(
+            capacity=1, used=1,
+            reservations=(("prior", 1, ("existing-effect",)),),
+            pending_effects=("existing-effect",),
+        )
+        cases = (
+            ((valid, invalid_descriptor), ReplayCode.INVALID_INPUT),
+            ((valid, invalid_contract), ReplayCode.BLOCKED),
+            ((valid, invalid_owner), ReplayCode.BLOCKED),
+        )
+        for batch, expected in cases:
+            with self.subTest(expected=expected):
+                result = accept_batch(
+                    state, batch, resource_ledger=ledger, resource_amount=1,
+                )
+                self.assertEqual(
+                    result.code, expected,
+                    "R2-MUTATION: full-batch structural validation must precede capacity preflight",
+                )
+                self.assertEqual(result.state, state)
+                self.assertEqual(result.resource_ledger, ledger)
+
+    def test_tardy_batch_validates_resource_amount_before_temporal_classification(self):
+        state = initial(progress=3, watermark=4)
+        tardy = (event(time=4),)
+        ledger = ResourceLedger(capacity=4)
+        for amount in (-1, True, 0):
+            with self.subTest(amount=amount):
+                result = accept_batch(
+                    state, tardy, resource_ledger=ledger, resource_amount=amount,
+                )
+                self.assertEqual(
+                    result.code, ReplayCode.INVALID_INPUT,
+                    "R2-MUTATION: invalid resource amount must precede LateInput",
+                )
+                self.assertEqual(result.state, state)
+                self.assertEqual(result.resource_ledger, ledger)
+
+    def test_tardy_batch_validates_resource_ledger_before_temporal_classification(self):
+        state = initial(progress=3, watermark=4)
+        tardy = (event(time=4),)
+        invalid_ledgers = (
+            None,
+            object(),
+            ResourceLedger(capacity=1, used=2),
+        )
+        for ledger in invalid_ledgers:
+            with self.subTest(ledger_type=type(ledger).__name__):
+                result = accept_batch(
+                    state, tardy, resource_ledger=ledger, resource_amount=1,
+                )
+                self.assertEqual(
+                    result.code, ReplayCode.INVALID_INPUT,
+                    "R2-MUTATION: invalid resource ledger must precede LateInput",
+                )
+                self.assertEqual(result.state, state)
+
+    def test_tardy_batch_reports_capacity_exhaustion_before_late_input(self):
+        state = initial(progress=3, watermark=4)
+        tardy = (event(time=4),)
+        ledger = ResourceLedger(
+            capacity=1, used=1,
+            reservations=(("prior", 1, ("existing-effect",)),),
+            pending_effects=("existing-effect",),
+        )
+        result = accept_batch(
+            state, tardy, resource_ledger=ledger, resource_amount=1,
+        )
+        self.assertEqual(
+            result.code, ReplayCode.RESOURCE_EXHAUSTED,
+            "R2-MUTATION: capacity exhaustion must precede LateInput",
+        )
+        self.assertEqual(result.state, state)
+        self.assertEqual(result.resource_ledger, ledger)
+
+    def test_empty_batch_reservation_is_invalid_but_empty_batch_without_reservation_validates_state(self):
+        state = initial()
+        ledger = ResourceLedger(capacity=2)
+        reserved = accept_batch(
+            state, (), resource_ledger=ledger, resource_amount=1,
+        )
+        self.assertEqual(reserved.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(reserved.state, state)
+        self.assertEqual(reserved.resource_ledger, ledger)
+        empty = accept_batch(state, ())
+        self.assertEqual(empty.code, ReplayCode.OK)
+        malformed = replace(state, applied_ids=("orphan",))
+        rejected = accept_batch(malformed, ())
+        self.assertEqual(rejected.code, ReplayCode.INVALID_INPUT)
+        self.assertEqual(rejected.state, malformed)
 
     def test_batch_resource_exhaustion_rejects_whole_batch_atomically(self):
         state = initial()

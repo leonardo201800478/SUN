@@ -592,27 +592,10 @@ def main() -> int:
         {
             "name": "B_replay_accepts_log_outside_profile_participant_contract",
             "source_relative": "replay_reference.py",
-            "old": (
-                "if (\n"
-                "            contract is None\n"
-                "            or event.owner not in contract.participants\n"
-                "            or set(event.participants) != set(contract.participants)\n"
-                "        ):"
-            ),
-            "new": (
-                "if False and (\n"
-                "            contract is None\n"
-                "            or event.owner not in contract.participants\n"
-                "            or set(event.participants) != set(contract.participants)\n"
-                "        ):"
-            ),
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_accepted_log_must_match_profile_participant_contract"
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_log_outside_profile_participant_contract"
+            "old": "and event.owner in contract.participants",
+            "new": "and True",
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_structure_precedes_resource_capacity_preflight",
+            "expected_failure_fragment": "R2-MUTATION: full-batch structural validation must precede capacity preflight"
         },
         {
             "name": "B_replay_accepts_decreasing_accepted_timestamps",
@@ -683,15 +666,8 @@ def main() -> int:
             "source_relative": "replay_reference.py",
             "old": "return ReplayEvaluation(result.code, state, result.detail)",
             "new": "return ReplayEvaluation(result.code, current, result.detail)",
-            "target_test": (
-                "test_replay.R2T12ReplayTests."
-                "test_batch_rejects_later_invalid_contract_without_publishing_prefix",
-                "test_replay.R2T12ReplayTests."
-                "test_batch_resource_precommit_failure_preserves_state_and_ledger",
-            ),
-
-
-            "expected_failure_fragment": "R2-MUTATION: B_replay_publishes_prefix_after_later_batch_failure"
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_later_temporal_failure_does_not_publish_prefix",
+            "expected_failure_fragment": "R2-MUTATION: rejected temporal batch must not publish a prefix"
         },
         {
             "name": "B_replay_allows_duplicate_identity_inside_batch",
@@ -1066,6 +1042,14 @@ def main() -> int:
 
 
             "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order"
+        },
+        {
+            "name": "B_replay_batch_skips_full_batch_prevalidation",
+            "source_relative": "replay_reference.py",
+            "old": "structural = _prevalidate_batch_structure(state, events)",
+            "new": "structural = None",
+            "target_test": "test_replay.R2T12ReplayTests.test_batch_structure_precedes_resource_capacity_preflight",
+            "expected_failure_fragment": "R2-MUTATION: full-batch structural validation must precede capacity preflight"
         },
         {
             "name": "B_replay_batch_ignores_resource_exhaustion",
