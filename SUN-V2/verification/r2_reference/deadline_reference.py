@@ -425,7 +425,7 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
-    effective_microstep = (
+        effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
     if effective_microstep > book.max_microsteps:
