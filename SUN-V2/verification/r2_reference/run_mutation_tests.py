@@ -598,6 +598,70 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: full-batch structural validation must precede capacity preflight"
         },
         {
+            "name": "B_replay_accepts_decreasing_accepted_timestamps",
+            "source_relative": "replay_reference.py",
+            "old": (
+                "if any(\n"
+                "        left.event.at_common > right.event.at_common\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
+                "    ):"
+            ),
+            "new": (
+                "if False and any(\n"
+                "        left.event.at_common > right.event.at_common\n"
+                "        for left, right in zip(state.accepted, state.accepted[1:])\n"
+                "    ):"
+            ),
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_forged_accepted_log_rejects_decreasing_timestamps"
+            ),
+
+
+            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_decreasing_accepted_timestamps"
+        },
+        {
+            "name": "B_replay_accepts_nonprefix_applied_ids",
+            "source_relative": "replay_reference.py",
+            "old": "if state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
+            "new": "if False and state.applied_ids != accepted_ids[: len(state.applied_ids)]:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_ledger_must_be_accepted_log_prefix",
+                "test_replay.R2T12ReplayTests."
+                "test_applied_input_order_must_match_accepted_sequence",
+            ),
+
+
+            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_nonprefix_applied_ids"
+        },
+        {
+            "name": "B_replay_accepts_virtual_effect_payload_divergence",
+            "source_relative": "replay_reference.py",
+            "old": "if state.virtual_effects != expected_virtual_effects:",
+            "new": "if False and state.virtual_effects != expected_virtual_effects:",
+            "target_test": (
+                "test_replay.R2T12ReplayTests."
+                "test_virtual_effect_ledger_must_match_applied_input_payloads"
+            ),
+
+
+            "expected_failure_fragment": "R2-MUTATION: B_replay_accepts_virtual_effect_payload_divergence"
+        },
+        {
+            "name": "B_deadline_accepts_owner_microstep_after_non_owner_frontier",
+            "source_relative": "deadline_reference.py",
+            "old": "if at_common <= participant.progress_common():",
+            "new": "if False and at_common <= participant.progress_common():",
+            "target_test": (
+                "test_deadlines.R2BPublicationTests."
+                "test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline"
+            ),
+
+
+            "expected_failure_fragment": "R2-MUTATION: B_deadline_accepts_owner_microstep_after_non_owner_frontier"
+        },
+        {
             "name": "B_replay_publishes_prefix_after_later_batch_failure",
             "source_relative": "replay_reference.py",
             "old": "return ReplayEvaluation(result.code, state, result.detail)",
