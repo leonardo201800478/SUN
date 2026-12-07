@@ -58,6 +58,32 @@ class DomainState:
 
 
 @dataclass(frozen=True)
+class PhaseRelationRecord:
+    """Profile-owned strict phase relation preserved with the snapshot cut."""
+
+    relation_id: str
+    profile: str
+    profile_revision: str
+    scopes: tuple[str, ...]
+    source_domains: tuple[str, ...]
+    phases: tuple[int, ...]
+    precedes: tuple[tuple[int, int], ...]
+
+
+@dataclass(frozen=True)
+class PhaseEvidenceBindingRecord:
+    """Registered provenance binding for a phase observation."""
+
+    evidence_id: str
+    relation_id: str
+    profile: str
+    profile_revision: str
+    scopes: tuple[str, ...]
+    source: str
+    source_domain: str
+
+
+@dataclass(frozen=True)
 class DeadlineRecord:
     identity: str
     generation: int
@@ -72,6 +98,9 @@ class DeadlineRecord:
     phase_order: int | None = None
     phase_evidence: str | None = None
     microstep: int = 0
+    phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +112,9 @@ class CancellationRecord:
     microstep_level: int | None = None
     phase_order: int | None = None
     phase_evidence: str | None = None
+    phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 class WaitSource(str, Enum):
@@ -470,6 +502,8 @@ class MachineState:
     pending_microsteps: tuple[PendingMicrostepRecord, ...] = ()
     # Profile-revision-owned input classes and their exact participant sets.
     input_contracts: tuple[InputContract, ...] = ()
+    phase_relations: tuple[PhaseRelationRecord, ...] = ()
+    phase_evidence_bindings: tuple[PhaseEvidenceBindingRecord, ...] = ()
 
 
 @dataclass(frozen=True)
