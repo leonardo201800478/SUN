@@ -126,7 +126,10 @@ class R2T07PartialOrderTests(unittest.TestCase):
         )
         self.assertEqual(second.code, DeadlineCode.ACCEPTED)
         closed = close_watermark(second.book, Fraction(10), state)
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            closed.code, DeadlineCode.ACCEPTED,
+            "R2-MUTATION: profile-owned strict phase edge must order non-commutative deadlines",
+        )
         self.assertEqual(
             closed.claimed, (("a", 1), ("b", 1)),
         )
