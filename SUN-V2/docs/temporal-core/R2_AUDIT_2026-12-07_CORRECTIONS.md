@@ -55,12 +55,13 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R2-B lifecycle-only behavior and non-comparable paths remain explicitly bounded.
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
-## 6. Next sequence
-1. Generate a new Antigravity brief from the current `main` branch tip, resolving its SHA immediately before the audit.
-2. Submit the independent Antigravity audit and record findings against that exact SHA.
-3. Resolve any new findings in separate PRs, with CI and evidence.
-4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
-**Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) and documentary reconciliation PR #1588 are merged after CI PASS. PR #1589 synchronized the final status summaries at merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; PR #1591 made the next audit target resolve the live `main` branch tip. R2 is not approved.
+## 6. Next sequence (status atualizado após auditoria Manus)
+1. Reauditar independentemente o HEAD pós-PR #1598; a correção integral AUD-001 foi integrada, mas o parecer Manus original não pode ser promovido a PASS sem nova execução independente.
+2. Registrar decisão explícita do responsável para AUD-004 (classificação de conjunto vazio/owner ausente) e AUD-006 (proveniência/binding de phase_order), sem modificar R1 v0.3.21.
+3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
+4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
+5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
+**Current recommendation:** `BLOCKED`. PR #1593 integrou a correção inicial AUD-001 (CI #47893017695 SUCCESS); PR #1596 integrou AUD-002 candidate-local (CI #47893990469 SUCCESS). PR #1598 integrou o follow-up de AUD-001 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). PRs #1594/#1597 foram fechadas como substituídas.
 
 ## 7. Final functional correction integration — 07/12/2026
 
@@ -82,3 +83,42 @@ PR #1589 was merged at `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; CI #478714102
 ## 10. Dynamic audit target synchronization — 07/12/2026
 
 PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #47872825748 SUCCESS. It removes the stale hardcoded future-audit SHA and requires the next independent Antigravity brief to resolve the live `main` branch tip immediately before execution. The correction PRs AUD-001–008 remain fully integrated. R2 remains BLOCKED / NOT APPROVED until independent audit, formal closeout and explicit owner approval.
+
+
+## 11. Auditoria independente Manus — 07/12/2026
+
+**Alvo:** `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`.
+**Método declarado:** checkout somente leitura, inspeção estática e testes focalizados; nenhum arquivo rastreado alterado; worktree limpo ao final.
+**Parecer:** **B — BLOCKED**. A auditoria não executou CI integral, suíte completa nem campanha integral de mutação no SHA auditado.
+
+| Finding | Resultado Manus | Tratamento |
+|---|---|---|
+| AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 integrada (CI PASS); follow-up #1598 moveu a guarda também antes da validação de conversões (CI #47894698682 PASS) |
+| AUD-002 | FAIL somente em R2-B: prefixo de lote publicado após falha tardia e ledger de efeitos inconsistente | PR #1596 integrada (CI #47893990469 PASS); PR #1594 foi fechada como substituída |
+| AUD-003 | PASS focalizado, 60 testes | Não promove cobertura integral |
+| AUD-004 | NEEDS CONTRACT INTERPRETATION | Conjunto vazio/owner omitido; decisão do responsável necessária |
+| AUD-005 | BLOCKED para comparação diferencial snapshot/replay R2-B | Cursor reduzido não equivale a ReplayLog completo; testes são candidate-local |
+| AUD-006 | NEEDS CONTRACT INTERPRETATION | Prova/proveniência de phase_order não está totalmente formalizada no R1 |
+| AUD-007 | PASS focalizado, 19 testes por árvore | Campanha completa de mutação NOT RUN |
+| AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
+
+**Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
+
+
+## 12. Interpretações propostas para ratificação do responsável (AUD-004/AUD-006)
+
+Estas propostas **não alteram R1 v0.3.21** e ainda não são decisão aprovada. Devem ser ratificadas antes de modificar a semântica do oracle.
+
+### AUD-004 — conjunto de participantes esperado
+
+**Proposta:** tratar o conjunto declarado como parte do descritor da classe de entrada:
+- classe sem declaração, conjunto vazio ou owner fora do conjunto declarado → `InvalidInput` (descritor estruturalmente inválido);
+- conjunto declarado não vazio, owner incluído, mas um ou mais participantes esperados ainda ausentes do estado → `Blocked` (contrato declarado, estado causal ainda incompleto).
+
+**Justificativa:** distingue descritor impossível/inválido de dependência transitória ainda não disponível. A proposta é compatível com a taxonomia estrutural/participantes de §16.12, mas R1 não explicita os dois subcasos; requer ratificação.
+
+### AUD-006 — prova de `phase_order`
+
+**Proposta:** igualdade de strings `phase_evidence` não é prova suficiente por si só. Uma ordem de fase só pode ser usada quando a evidência estiver vinculada a um registro de relação profile-owned contendo, no mínimo, perfil, revisão do perfil, escopo, identificador da evidência e relação/direção entre as fases. Sem binding válido ou com escopo/revisão incompatível, retornar `IndeterminateCausalOrder`; não fechar watermark nem ordenar conflito não comutativo.
+
+**Justificativa:** conserva a proibição de inferir fase física e exige proveniência verificável no modelo R2. A estrutura de dados e o mecanismo de validação são decisões de modelagem R2, não emenda ao texto normativo R1; requer ratificação antes de alterar o oracle principal.
