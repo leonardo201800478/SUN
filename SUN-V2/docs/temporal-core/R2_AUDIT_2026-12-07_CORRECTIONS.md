@@ -129,4 +129,23 @@ O responsável ratificou as interpretações AUD-004 e AUD-006 nesta conversa. A
 - Snapshot/restore preserva relation ID, perfil/revisão e evidence ID.
 - Implementação: PR #1601.
 
+### AUD-005 — limite formal da comparação diferencial R2-B
+
+A inspeção dos modelos confirma que R2-B não representa o mesmo contrato de snapshot/replay do oracle R2. A comparação deve ser limitada por projeção explícita; não se pode inferir equivalência a partir de um cursor escalar.
+
+| Campo/semântica | R2 referência | R2-B candidato | Tratamento |
+|---|---|---|---|
+| Perfil e versão do modelo | Presentes no estado e artefato | Presentes no estado e artefato | Comparável quando os identificadores coincidem |
+| Domínios, progresso e resto exato | Preservados | Preservados | Comparável por igualdade exata |
+| Watermark | Preservado | Preservado | Comparável quando ambos definem o mesmo corte |
+| Deadlines e transações | Identidade, geração, estado, progresso e ledgers | Subconjunto de identidade, geração, estado, progresso e ledgers | Comparar somente campos comuns e estados representáveis nos dois modelos |
+| Interrupções/acknowledge | Estado ampliado, efeitos por dispositivo e fronteiras de commit | Subconjunto de flags, vetor e estado agregado de efeito | Comparação restrita aos campos comuns; sem inferir equivalência do ledger por dispositivo |
+| Cursor de entrada | Associado a consumed IDs/effects e ReplayLog validado | Inteiro `input_cursor` | Não comparável como semântica de replay; igualdade numérica isolada não prova identidade de log |
+| ReplayLog | Identidade, versão, digest, entradas aceitas/consumidas, prefixo, efeitos e contratos | Não representado no SnapshotArtifact R2-B | Fora do escopo diferencial atual |
+| Linha causal, restore registry e payloads versionados de componentes | Representados no R2 | Ausentes no SnapshotArtifact R2-B | Fora do escopo diferencial atual |
+
+**Regra de uso:** R2 permanece o único oracle normativo. R2-B pode fornecer evidência candidate-local e comparação diferencial apenas para a projeção comum acima, com fixtures que demonstrem correspondência de campos e corte. Nenhum resultado candidate-local pode ser promovido a PASS do R2, e nenhuma igualdade de `input_cursor` pode ser apresentada como equivalência de ReplayLog, snapshot ou replay.
+
+**Classificação:** AUD-005 fica `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`. Esta delimitação não fecha o finding nem aprova R2. Para remover o bloqueio, a revisão independente deverá aceitar formalmente a exclusão dos caminhos não representados ou exigir uma futura extensão do candidato com ReplayLog completo e fixtures pareadas. Não ampliar o modelo R2-B nem inventar campos apenas para produzir uma equivalência artificial.
+
 **Status de validação:** as PRs aguardam CI/revisão verificáveis e reauditoria independente pós-correção. R2 permanece BLOCKED / NÃO APROVADO até closeout formal e aprovação explícita.
