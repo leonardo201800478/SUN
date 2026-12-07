@@ -425,7 +425,19 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
-        effective_microstep = (
+    # R1 §16.12: generation validity is structural and must be diagnosed
+    # before participant resolution or temporal admissibility.
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "generation must increase monotonically")
+    if any(item.status in (
+        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
+        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "prior generation is not terminal")
+    effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
     if effective_microstep > book.max_microsteps:
