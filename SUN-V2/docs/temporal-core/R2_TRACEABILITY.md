@@ -18,9 +18,9 @@
 | AUD-001 | FAIL no oracle `r2_reference` e também em R2-B: geração/terminalidade avaliada depois de participantes/tempo | Correção integral integrada por #1593/#1598 (CI #47894698682 PASS); reauditoria independente pós-correção pendente |
 | AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção candidate-local integrada pela PR #1596 (CI PASS); não altera R2 principal |
 | AUD-003 | PASS focalizado (60 testes) | Não equivale à suíte completa |
-| AUD-004 | NEEDS CONTRACT INTERPRETATION | Não alterar R1; requer decisão formal sobre conjunto vazio/owner ausente |
+| AUD-004 | Interpretação ratificada conforme R1 §16.1.9–10: conjunto ausente/vazio/incompleto/owner omitido → Blocked | Implementação no oracle primário em PR #1600; classes publish/cancel/replace separadas; CI e reauditoria pendentes |
 | AUD-005 | BLOCKED para equivalência diferencial de snapshot R2-B | R2-B não deve alegar cobertura equivalente de T11/T12; escopo reduzido documentado separadamente |
-| AUD-006 | NEEDS CONTRACT INTERPRETATION | R1 não formaliza completamente a prova/proveniência de `phase_order`; manter indeterminado até decisão |
+| AUD-006 | Interpretação ratificada: somente relação/evidência profile-owned prova ordem; ausência/incompatibilidade → IndeterminateCausalOrder | Implementação R2 + snapshot e alinhamento R2-B em PR #1601; CI e reauditoria pendentes |
 | AUD-007 | PASS focalizado (19 testes por árvore) | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL documental | Atualizar matriz R2-B, marcar v0.3.19 como supersedida e reconciliar WORK_STATE/autoridade |
 
