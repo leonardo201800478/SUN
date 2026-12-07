@@ -175,7 +175,7 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
 - `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
 - `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — registro histórico do trabalho R2; aprovação vigente depende da sequência de gates reiniciada em 04/12/2026.
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — candidata v0.3.20 publicada na `main` pela PR #1567; status vigente: EM ELABORAÇÃO — NÃO APROVADO. A seção 21 preserva o registro da aprovação histórica, supersedida para a sequência atual pelo reset de governança de 04/12/2026.
+- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — autoridade normativa vigente R1 v0.3.21 APROVADA em 05/12/2026 (PR #1572; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`). R1 permanece imutável nesta auditoria; a aprovação não aprova R2–R5 nem autoriza produção antes de R5.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
 - `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
