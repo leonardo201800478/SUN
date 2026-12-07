@@ -307,6 +307,23 @@ class R2BPublicationTests(unittest.TestCase):
         self.assertEqual(late_competitor.code, DeadlineCode.INVALID_INPUT)
         self.assertEqual(late_competitor.book, first.book)
 
+    def test_generation_error_precedes_invalid_participant_conversion(self):
+        first = publish(DeadlineBook(), machine(), at=10)
+        invalid_conversion = machine()
+        invalid_conversion = replace(
+            invalid_conversion,
+            domains=(replace(
+                invalid_conversion.domains[0],
+                local_to_common=Fraction(0),
+            ),),
+        )
+        result = publish(
+            first.book, invalid_conversion, identity="evt", generation=1,
+            at=10,
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, first.book)
+
     def test_direct_publication_enforces_finite_microstep_limit(self):
         book = DeadlineBook(max_microsteps=2)
 
