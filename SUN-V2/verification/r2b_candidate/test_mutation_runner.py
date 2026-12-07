@@ -92,6 +92,10 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "ERROR")
 
+    def test_nonzero_exit_code_cannot_be_overridden_by_success_report(self):
+        result = self.classify(report(), returncode=1)
+        self.assertEqual(result["status"], "ERROR")
+
     def test_runner_process_failure_is_error(self):
         result = self.classify(report(failures=(failure(),)), returncode=1)
         self.assertEqual(result["status"], "ERROR")
