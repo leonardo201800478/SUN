@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 permanece como baseline contratual de trabalho, sem alteração nesta atividade, mas o Gate R1 ainda NÃO está aprovado. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 foram ratificadas pelo responsável; implementações em #1600/#1601 aguardam CI/revisão e reauditoria; AUD-005 delimita snapshot/replay R2-B; AUD-008 requer reconciliação documental. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 permanece como baseline contratual de trabalho, sem alteração nesta atividade, mas o Gate R1 ainda NÃO está aprovado. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 foram ratificadas pelo responsável; implementações em #1600/#1601 aguardam CI/revisão e reauditoria; AUD-005 delimita snapshot/replay R2-B; AUD-008 foi reconciliada documentalmente pela PR #1599 (CI #47895689967 SUCCESS); reauditoria independente pendente. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
 
 ## 1. Papel, missão e escopo
 
@@ -62,7 +62,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; todas as PRs de correção AUD-001–008 estão publicadas na main. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
+A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; as implementações iniciais AUD-001–008 estão publicadas na main; achados reabertos pela auditoria Manus estão em #1600/#1601 e exigem reauditoria. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
