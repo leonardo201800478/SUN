@@ -1,10 +1,10 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. As correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) está em revalidação no head `7981c780e87a224631f641387eb1196cb30b87bc`; AUD-008 (#1588) atualiza a documentação. Ver [matriz de correções R2](R2_AUDIT_2026-12-07_CORRECTIONS.md). R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. As correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) atualiza a documentação. Ver [matriz de correções R2](R2_AUDIT_2026-12-07_CORRECTIONS.md). R3–R5 e produção CHRONOS/V2 continuam bloqueados.
 
 
-> **Estado vigente — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`, CI pós-merge #47833816043 SUCCESS. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados; AUD-002 (#1583) aguarda CI final e AUD-008 (#1588) aguarda CI documental. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
+> **Estado vigente — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`, CI pós-merge #47833816043 SUCCESS. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados; AUD-002 (#1583) está integrado após CI PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
 **Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21 aprovada:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
@@ -168,3 +168,8 @@ A revisão operacional subsequente identificou oito achados adicionais e abriu P
 ## Addendum — estado das correções 07/12/2026
 
 A rastreabilidade dos achados de auditoria agora distingue os cinco PRs de correção integrados (#1582, #1584, #1585, #1586, #1587) da correção de replay/resource preflight ainda em validação (#1583). A reconciliação documental (#1588) mantém R1 v0.3.21 inalterada e R2 BLOCKED. Os resultados das PRs integradas estão registrados com seus merge SHAs e CI exata em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Não transferir evidência entre SHAs nem promover o gate R2 sem auditoria independente e closeout formal.
+
+
+## Addendum — AUD-002 PASS / MERGED (07/12/2026)
+
+PR #1583 foi integrada, merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`; CI #47868687909 SUCCESS no head exato `7981c780e87a224631f641387eb1196cb30b87bc`. Resultado R2: 397/397 testes PASS e 58/58 mutantes KILLED. AUD-001–007 estão integrados. AUD-008 (#1588) é a única PR documental aberta. R2 continua BLOCKED / NÃO APROVADO até auditoria independente e closeout.
