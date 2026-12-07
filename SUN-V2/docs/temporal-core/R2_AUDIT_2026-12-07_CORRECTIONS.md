@@ -56,12 +56,12 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence (status atualizado após auditoria Manus)
-1. Concluir CI/revisão do follow-up #1598 (AUD-001), pois a validação integral mostrou que a primeira correção #1593 ainda precedia apenas os testes de participantes/tempo, não a validação de conversão dentro do helper candidato.
+1. Reauditar independentemente o HEAD pós-PR #1598; a correção integral AUD-001 foi integrada, mas o parecer Manus original não pode ser promovido a PASS sem nova execução independente.
 2. Registrar decisão explícita do responsável para AUD-004 (classificação de conjunto vazio/owner ausente) e AUD-006 (proveniência/binding de phase_order), sem modificar R1 v0.3.21.
 3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
 4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
 5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
-**Current recommendation:** `BLOCKED`. PR #1593 integrou a correção inicial AUD-001 (CI #47893017695 SUCCESS); PR #1596 integrou AUD-002 candidate-local (CI #47893990469 SUCCESS). PR #1598 é o follow-up de AUD-001 ainda pendente. PRs #1594/#1597 foram fechadas como substituídas.
+**Current recommendation:** `BLOCKED`. PR #1593 integrou a correção inicial AUD-001 (CI #47893017695 SUCCESS); PR #1596 integrou AUD-002 candidate-local (CI #47893990469 SUCCESS). PR #1598 integrou o follow-up de AUD-001 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). PRs #1594/#1597 foram fechadas como substituídas.
 
 ## 7. Final functional correction integration — 07/12/2026
 
@@ -93,7 +93,7 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 
 | Finding | Resultado Manus | Tratamento |
 |---|---|---|
-| AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 integrada (CI PASS); follow-up #1598 move a guarda também antes da validação de conversões, CI pendente |
+| AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 integrada (CI PASS); follow-up #1598 moveu a guarda também antes da validação de conversões (CI #47894698682 PASS) |
 | AUD-002 | FAIL somente em R2-B: prefixo de lote publicado após falha tardia e ledger de efeitos inconsistente | PR #1596 integrada (CI #47893990469 PASS); PR #1594 foi fechada como substituída |
 | AUD-003 | PASS focalizado, 60 testes | Não promove cobertura integral |
 | AUD-004 | NEEDS CONTRACT INTERPRETATION | Conjunto vazio/owner omitido; decisão do responsável necessária |
