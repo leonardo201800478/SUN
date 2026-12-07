@@ -1,9 +1,17 @@
 # R2 — matriz de rastreabilidade T01–T15
 
-**Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Texto normativo aprovado de referência:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. A matriz rastreia propriedades candidatas e não promove R1/R2.
-**Fontes de referência da emenda candidata R1 v0.3.19 (não aprovada):** §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
-**Código:** `SUN-V2/verification/r2b_candidate/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
+**Estado:** matriz de cobertura executável do candidato R2-B; não é aprovação do gate nem matriz normativa do oracle R2.
+**Autoridade normativa vigente:** R1 v0.3.21 APROVADO em 05/12/2026; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, blob normativo aprovado `052187cb417d51fd9c3a3b91541a66621f19156e`. A matriz deve mapear propriedades comparáveis exclusivamente a esse texto.
+**Histórico:** R1 v0.3.18 é baseline anterior; R1 v0.3.19 é uma emenda candidata histórica, NÃO APROVADA e SUPERSEDIDA. Não usar a cópia candidata v0.3.19 como fonte normativa nem para justificar propriedades R2-B.
+**Código:** `SUN-V2/verification/r2b_candidate/`; candidato experimental, não normativo e não equivalente ao oracle R2 principal.
+
+## 0.1 Limites de comparabilidade — auditoria Manus (07/12/2026)
+
+- **Não é segundo oracle:** R2-B é uma cópia derivada da baseline R2 com sobreposições candidatas. Isolamento de diretório/testes não demonstra independência de origem.
+- **T11/T12 snapshot/replay:** o estado R2-B usa cursor reduzido e não contém o `ReplayLog`/entradas completas necessários para alegar equivalência integral com R1 §§11 e 16.10–16.11. Os testes de round-trip R2-B são candidate-local; não contam como evidência diferencial equivalente ao oracle R2.
+- **Uso permitido:** comparar somente caminhos explicitamente marcados como comparáveis nesta matriz. Qualquer caminho não coberto deve ser rotulado `NOT COMPARABLE`, nunca `PASS`.
+- **Evidência:** a auditoria Manus reportou módulos compartilhados byte-a-byte entre as árvores, aumentando risco de falhas comuns de origem. R2 permanece a única referência normativa; nenhum resultado R2-B substitui execução/teste R2.
+- **Estado:** AUD-005 fica fora da alegação de equivalência R2-B até uma matriz de cortes suportados/excluídos ser formalmente reconciliada. Isso não é, por si só, FAIL do oracle primário.
 
 ## 1. Matriz principal
 
