@@ -84,3 +84,7 @@ Finish with a gate recommendation: PASS FOR CLOSEOUT, BLOCKED, or NOT RUN. Expla
 ## Output location
 
 Return the complete review as a Markdown report in the Antigravity response first. Do not save or edit repository files unless the owner separately authorizes a PR for the review report or for specific corrections.
+
+## Publication check
+
+Before reviewing, confirm that this file is present on `main`, record the exact checked-out HEAD, and compare the reviewed tree with the CI artifact SHA. If they differ, do not reuse CI results without verifying the changed files.
