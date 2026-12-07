@@ -360,11 +360,11 @@ def main() -> int:
             "name": "C_equals_D_unknown_is_not_late_input",
             "old": (
                 'book, DeadlineCode.INDETERMINATE,\n'
-                '                "C=D requires an explicit profile causal-order or microstep relation",'
+                '                "C=D requires a validated profile-owned phase relation",'
             ),
             "new": (
                 'book, DeadlineCode.LATE_INPUT,\n'
-                '                "C=D requires an explicit profile causal-order or microstep relation",'
+                '                "C=D requires a validated profile-owned phase relation",'
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
