@@ -713,11 +713,6 @@ def publish_deadline(
     book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
-    state_error = _validate_reference_state(state)
-    if state_error is not None:
-        return DeadlineEvaluation(
-            book, _reference_state_error_code(state_error), state_error
-        )
     # R1 §16.12: generation validity is structural and precedes
     # watermark, participant, phase and temporal admissibility checks.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -730,6 +725,11 @@ def publish_deadline(
     ) for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "prior generation is not terminal")
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(
+            book, _reference_state_error_code(state_error), state_error
+        )
     if (
         (book.watermark_common is not None and not _exact(book.watermark_common))
         or (state.watermark_common is not None and not _exact(state.watermark_common))
