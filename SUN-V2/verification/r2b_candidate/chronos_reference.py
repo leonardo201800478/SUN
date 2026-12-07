@@ -112,7 +112,7 @@ class ReferenceState:
     watermark_common: Fraction | None = None
     obligations: tuple[Obligation, ...] = ()
     input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
-    profile_revision: str = "candidate-r1-0.3.19"
+    profile_revision: str = "R1-v0.3.21"
     phase_relations: tuple[PhaseRelation, ...] = ()
     phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
     dispatch_parent_child_relations: tuple[DispatchParentChildRelation, ...] = ()
@@ -587,7 +587,7 @@ def make_state(
     watermark_common: Fraction | None = None,
     obligations: Iterable[Obligation] = (),
     input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
-    profile_revision: str = "candidate-r1-0.3.19",
+    profile_revision: str = "R1-v0.3.21",
     phase_relations: Iterable[PhaseRelation] = (),
     phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
     dispatch_parent_child_relations: Iterable[DispatchParentChildRelation] = (),
