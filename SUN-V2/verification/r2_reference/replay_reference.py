@@ -179,8 +179,24 @@ def _validate_state(state: object) -> str | None:
             or len(set(contract.participants)) != len(contract.participants)
         ):
             return "invalid contract participants"
-    if any(type(name) is not str or name not in names for name in state.recalculate_required):
+    if (
+        len(set(state.recalculate_required)) != len(state.recalculate_required)
+        or any(type(name) is not str or name not in names for name in state.recalculate_required)
+    ):
         return "invalid recalculation participant"
+    for participant in state.participants:
+        if (
+            participant.progress_common is not None
+            and participant.horizon_common is not None
+            and participant.horizon_common < participant.progress_common
+        ):
+            return "participant safe horizon regressed behind progress"
+        if (
+            state.watermark is not None
+            and participant.horizon_common is not None
+            and participant.horizon_common < state.watermark
+        ):
+            return "participant safe horizon is behind the closed watermark"
     if any(not _exact(value) for value in state.pending_obligations):
         return "invalid pending obligation"
     if any(type(identity) is not str for identity in state.applied_ids) or len(set(state.applied_ids)) != len(state.applied_ids):
@@ -229,6 +245,13 @@ def _validate_state(state: object) -> str | None:
         return "accepted batch boundaries do not partition the accepted log"
     if state.applied_ids != accepted_ids[: len(state.applied_ids)]:
         return "applied input ledger is not an accepted-log prefix"
+    applied_set = set(state.applied_ids)
+    if state.watermark is not None and any(
+        item.event.at_common <= state.watermark
+        and item.event.identity not in applied_set
+        for item in state.accepted
+    ):
+        return "accepted input at/before watermark remains unapplied"
     if any(
         type(pair) is not tuple or len(pair) != 2
         or type(pair[0]) is not str or type(pair[1]) is not str
@@ -513,8 +536,20 @@ def recalculate_horizon(state: ReplayState, participant_name: str, horizon: Frac
 def advance_to(state: ReplayState, target: Fraction) -> ReplayEvaluation:
     """Apply accepted inputs in recorded order after all affected horizons are republished."""
     invalid = _validate_state(state)
-    if invalid or not _exact(target):
-        return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, invalid or "invalid target")
+    if invalid:
+        invariant_errors = (
+            "participant safe horizon regressed behind progress",
+            "participant safe horizon is behind the closed watermark",
+            "accepted input at/before watermark remains unapplied",
+        )
+        code = (
+            ReplayCode.INVARIANT_VIOLATION
+            if invalid in invariant_errors
+            else ReplayCode.INVALID_INPUT
+        )
+        return ReplayEvaluation(code, state, invalid)
+    if not _exact(target):
+        return ReplayEvaluation(ReplayCode.INVALID_INPUT, state, "invalid target")
     if state.recalculate_required:
         return ReplayEvaluation(ReplayCode.BLOCKED, state, "participant horizons require recalculation")
     if not state.participants or any(
