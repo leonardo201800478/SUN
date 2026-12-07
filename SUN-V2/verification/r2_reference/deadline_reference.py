@@ -1074,6 +1074,12 @@ def replace_deadline(
     new_effect_id: str,
     microstep: bool = False,
     commutative: bool = False,
+    cancel_phase_relation_id: str | None = None,
+    cancel_phase_order: int | None = None,
+    cancel_phase_evidence: str | None = None,
+    new_phase_relation_id: str | None = None,
+    new_phase_order: int | None = None,
+    new_phase_evidence: str | None = None,
 ) -> DeadlineEvaluation:
     """Atomically replace a deadline using the profile's deadline_replace set."""
     if (
@@ -1087,11 +1093,30 @@ def replace_deadline(
         or not isinstance(new_effect_id, str) or not new_effect_id.strip()
         or not isinstance(microstep, bool)
         or not isinstance(commutative, bool)
+        or any(
+            value is not None and (
+                not isinstance(value, str) or not value.strip()
+            )
+            for value in (
+                cancel_phase_relation_id, cancel_phase_evidence,
+                new_phase_relation_id, new_phase_evidence,
+            )
+        )
+        or any(
+            value is not None and (
+                not isinstance(value, int) or isinstance(value, bool)
+            )
+            for value in (cancel_phase_order, new_phase_order)
+        )
+        or ((cancel_phase_order is None) != (cancel_phase_evidence is None))
+        or ((new_phase_order is None) != (new_phase_evidence is None))
+        or (cancel_phase_relation_id is not None and cancel_phase_order is None)
+        or (new_phase_relation_id is not None and new_phase_order is None)
     ):
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT, "invalid replacement descriptor"
         )
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     state_error = _validate_reference_state(state)
@@ -1142,10 +1167,41 @@ def replace_deadline(
             "replacement cancellation is after the predecessor deadline",
         )
     if cancel_at == predecessor.at_common:
-        return DeadlineEvaluation(
-            book, DeadlineCode.INDETERMINATE,
-            "replacement C=D requires a profile-owned causal relation",
+        cancel_phase_error = _phase_binding_error(
+            state,
+            relation_id=cancel_phase_relation_id,
+            phase_order=cancel_phase_order,
+            evidence_id=cancel_phase_evidence,
+            phase_profile=state.profile if cancel_phase_relation_id is not None else None,
+            phase_profile_revision=(
+                state.profile_revision if cancel_phase_relation_id is not None else None
+            ),
+            scope="deadline_cancel_claim",
         )
+        if cancel_phase_error is not None:
+            return DeadlineEvaluation(book, cancel_phase_error[0], cancel_phase_error[1])
+        request = Cancellation(
+            owner, identity, generation, Fraction(cancel_at),
+            None, cancel_phase_order, cancel_phase_evidence,
+            cancel_phase_relation_id,
+            state.profile if cancel_phase_relation_id is not None else None,
+            state.profile_revision if cancel_phase_relation_id is not None else None,
+        )
+        precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+            request, predecessor, state
+        )
+        if phase_code is not None:
+            return DeadlineEvaluation(book, phase_code, phase_detail)
+        if precedes is None:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "replacement C=D has no proven profile-owned causal order",
+            )
+        if not precedes:
+            return DeadlineEvaluation(
+                book, DeadlineCode.LATE_INPUT,
+                "replacement cancellation follows the predecessor claim",
+            )
     if new_generation <= generation:
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT,
@@ -1161,6 +1217,19 @@ def replace_deadline(
             book, DeadlineCode.INDETERMINATE,
             "replacement deadline must be strictly later than cancellation",
         )
+    new_phase_error = _phase_binding_error(
+        state,
+        relation_id=new_phase_relation_id,
+        phase_order=new_phase_order,
+        evidence_id=new_phase_evidence,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if new_phase_relation_id is not None else None
+        ),
+        scope="deadline_watermark_group",
+    )
+    if new_phase_error is not None:
+        return DeadlineEvaluation(book, new_phase_error[0], new_phase_error[1])
     effective_microstep = 1 if microstep else 0
     if effective_microstep > book.max_microsteps:
         return DeadlineEvaluation(
@@ -1169,7 +1238,13 @@ def replace_deadline(
         )
     successor = Deadline(
         owner, identity, new_generation, Fraction(new_at_common),
-        new_effect_id, commutative, None, None, effective_microstep,
+        new_effect_id, commutative, new_phase_order, new_phase_evidence,
+        effective_microstep,
+        phase_relation_id=new_phase_relation_id,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if new_phase_relation_id is not None else None
+        ),
     )
     # The predecessor cancellation and successor publication are one commit.
     next_book = replace(
