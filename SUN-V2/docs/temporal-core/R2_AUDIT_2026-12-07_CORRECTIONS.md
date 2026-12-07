@@ -24,7 +24,7 @@ The content comparison between approved blob `052187...` and current blob `090f9
 | AUD-004 | [#1585](https://github.com/leonardo201800478/SUN/pull/1585) | Merge `0bda97409892564a73a5f18f5f1bb35a4d51847b` | #47865518505 SUCCESS; 387/387 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-005/006 | [#1586](https://github.com/leonardo201800478/SUN/pull/1586) | Merge `aa45c205759f95bd82cbde64b37bd673e8fe8ecb` | #47866216417 SUCCESS; 395/395 tests; 57/57 mutants KILLED | **MERGED** |
 | AUD-007 | [#1587](https://github.com/leonardo201800478/SUN/pull/1587) | Merge `e6d1c6b548b929bfc9a158206c4f99548d9ebc5f` | #47844329252 SUCCESS; R2/R2-B mutation-runner checks PASS | **MERGED** |
-| AUD-008 | [#1588](https://github.com/leonardo201800478/SUN/pull/1588) | Current PR head (see linked PR) | #47870272509 queued on prior head; latest documentation updates require fresh CI | **OPEN — documentation reconciliation** |
+| AUD-008 | [#1588](https://github.com/leonardo201800478/SUN/pull/1588) | Merge `516d5c8737d3d03a1ff2aebd08647698d3785183` | #47870554968 SUCCESS; docs patch hygiene and full required CI PASS | **MERGED** |
 ### AUD-001 — deadline generation precedence
 Generation monotonicity and prior-generation terminality are checked before participant completeness and temporal/resource admission classification. Directed regressions and a discriminating mutation pass on the merged candidate.
 ### AUD-002 — replay batch/resource preflight
@@ -38,7 +38,7 @@ Validate deadlines, pending cancellation records, transactions, WAIT cycle state
 ### AUD-007 — mutation-runner isolation
 Execute only each mutant's declared fully qualified target tests. Bound subprocess execution to 60 seconds; timeout is ERROR, never KILLED. A nonzero process exit cannot be overridden by a success report. Merged after full CI success.
 ### AUD-008 — documentary reconciliation
-Update the project status, R1 blob identity, R2 publication history, correction PRs and evidence boundaries. The documentation PR is the only remaining open item in this correction series and must pass patch hygiene and all required checks on its latest head.
+Update the project status, R1 blob identity, R2 publication history, correction PRs and evidence boundaries. The documentary reconciliation is integrated by PR #1588. All AUD-001–008 correction PRs are merged; R2 remains BLOCKED only for the independent audit, formal closeout and explicit owner approval.
 ## 4. Required acceptance evidence
 - Reproduce the counterexample or document why the base already contains a partial mitigation.
 - Run directed regressions and the complete owning R2/R2-B suite.
@@ -56,9 +56,9 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence
-1. Run final CI on the current rebased documentation head of PR #1588.
-2. Merge AUD-008 only after documentation patch hygiene and all required checks succeed.
-3. Generate a new Antigravity brief from the final merged SHA and submit the independent audit.
+1. Generate a new Antigravity brief from final main SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`.
+2. Submit the independent Antigravity audit and record findings against that exact SHA.
+3. Resolve any new findings in separate PRs, with CI and evidence.
 4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
 **Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) are merged after CI PASS. Only AUD-008 (#1588), the documentary reconciliation, remains open. R2 is not approved.
 
@@ -67,3 +67,8 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 AUD-002 was merged by PR #1583 at `27137db560cb8c933a6db2034f7b464d195daf0a`. CI #47868687909 completed SUCCESS on candidate head `7981c780e87a224631f641387eb1196cb30b87bc`: 397/397 tests PASS and 58/58 mutation checks KILLED; Rust workspace regression, PowerShell tooling, V1 isolation, change-impact and quality/unit regression PASS. The 58-mutant campaign retains the existing replay/deadline/snapshot checks and adds the batch preflight discriminator. No mutation was dropped to obtain a green result.
 
 All functional audit corrections AUD-001–007 are now merged: #1582, #1583, #1584, #1585, #1586 and #1587. AUD-008 (#1588) is the sole remaining open PR and must pass a fresh documentation CI on its latest rebased head. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval.
+
+
+## 8. AUD-008 final integration — 07/12/2026
+
+PR #1588 was merged to main at `516d5c8737d3d03a1ff2aebd08647698d3785183`. CI #47870554968 completed SUCCESS on head `09f939bfe39fb139bebdea22260a2b99f88ec59d`: Windows Rust workspace regression, PowerShell tooling, V1 isolation, change-impact, CHRONOS R2 Python reference suite, documentation patch hygiene and Windows x64 quality/unit regression all PASS. All eight correction PRs #1582–#1588 are integrated. This does not approve R2: the independent Antigravity review, formal R2 closeout and explicit owner approval remain pending. Generate a replacement audit brief from this final main SHA before proceeding.
