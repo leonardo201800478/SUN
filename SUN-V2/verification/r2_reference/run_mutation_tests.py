@@ -359,12 +359,12 @@ def main() -> int:
         {
             "name": "C_equals_D_unknown_is_not_late_input",
             "old": (
-                'book, DeadlineCode.INDETERMINATE,\n'
-                '                "C=D requires a validated profile-owned phase relation",'
+                'return None, DeadlineCode.INDETERMINATE, (\n'
+                '            "profile-owned relation is required for C=D arbitration"'
             ),
             "new": (
-                'book, DeadlineCode.LATE_INPUT,\n'
-                '                "C=D requires a validated profile-owned phase relation",'
+                'return None, DeadlineCode.LATE_INPUT, (\n'
+                '            "profile-owned relation is required for C=D arbitration"'
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
