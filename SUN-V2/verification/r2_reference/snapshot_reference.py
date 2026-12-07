@@ -625,6 +625,116 @@ def _optional_nonblank_text(value: object) -> bool:
     return value is None or (type(value) is str and bool(value.strip()))
 
 
+def _phase_registry_error(state: MachineState) -> str | None:
+    """Validate the immutable profile-owned phase relation and evidence registry."""
+    if type(state.phase_relations) is not tuple or type(state.phase_evidence_bindings) is not tuple:
+        return "invalid profile phase registry collections"
+    relation_ids = set()
+    relations = {}
+    for relation in state.phase_relations:
+        if (
+            not isinstance(relation, PhaseRelationRecord)
+            or type(relation.relation_id) is not str or not relation.relation_id.strip()
+            or relation.relation_id in relation_ids
+            or relation.profile != state.profile
+            or relation.profile_revision != state.profile_revision
+            or not _unique_strings(relation.scopes)
+            or not _unique_strings(relation.source_domains)
+            or type(relation.phases) is not tuple
+            or not relation.phases
+            or any(type(value) is not int for value in relation.phases)
+            or len(set(relation.phases)) != len(relation.phases)
+            or type(relation.precedes) is not tuple
+        ):
+            return "invalid or incompatible profile phase relation"
+        relation_ids.add(relation.relation_id)
+        relations[relation.relation_id] = relation
+        edges = set()
+        for edge in relation.precedes:
+            if (
+                type(edge) is not tuple or len(edge) != 2
+                or any(type(value) is not int for value in edge)
+                or edge[0] not in relation.phases or edge[1] not in relation.phases
+                or edge[0] == edge[1] or edge in edges
+            ):
+                return "invalid profile phase edge"
+            edges.add(edge)
+        if any((right, left) in edges for left, right in edges):
+            return "profile phase relation is asymmetric"
+        for left, middle in edges:
+            for start, right in edges:
+                if middle == start and (left, right) not in edges:
+                    return "profile phase relation is not transitive"
+    evidence_ids = set()
+    for binding in state.phase_evidence_bindings:
+        relation = (
+            relations.get(binding.relation_id)
+            if isinstance(binding, PhaseEvidenceBindingRecord) else None
+        )
+        if (
+            relation is None
+            or type(binding.evidence_id) is not str or not binding.evidence_id.strip()
+            or binding.evidence_id in evidence_ids
+            or binding.profile != state.profile
+            or binding.profile_revision != state.profile_revision
+            or not _unique_strings(binding.scopes)
+            or not set(binding.scopes).issubset(relation.scopes)
+            or type(binding.source) is not str or not binding.source.strip()
+            or type(binding.source_domain) is not str or not binding.source_domain.strip()
+            or binding.source_domain not in relation.source_domains
+        ):
+            return "invalid or incompatible profile phase evidence binding"
+        evidence_ids.add(binding.evidence_id)
+    return None
+
+
+def _phase_observation_error(
+    state: MachineState,
+    *,
+    relation_id: str | None,
+    phase_order: int | None,
+    evidence_id: str | None,
+    phase_profile: str | None,
+    phase_profile_revision: str | None,
+    scope: str,
+) -> str | None:
+    """Require each bound snapshot phase observation to match its profile registry."""
+    if relation_id is None:
+        if phase_profile is not None or phase_profile_revision is not None:
+            return "phase profile metadata exists without a relation identity"
+        return None
+    if (
+        type(relation_id) is not str or not relation_id.strip()
+        or type(phase_order) is not int
+        or type(evidence_id) is not str or not evidence_id.strip()
+        or phase_profile != state.profile
+        or phase_profile_revision != state.profile_revision
+    ):
+        return "invalid phase observation provenance"
+    relation = next(
+        (item for item in state.phase_relations if item.relation_id == relation_id),
+        None,
+    )
+    binding = next(
+        (item for item in state.phase_evidence_bindings
+         if item.evidence_id == evidence_id),
+        None,
+    )
+    if (
+        relation is None or binding is None
+        or relation.profile != state.profile
+        or relation.profile_revision != state.profile_revision
+        or scope not in relation.scopes
+        or phase_order not in relation.phases
+        or binding.relation_id != relation_id
+        or binding.profile != state.profile
+        or binding.profile_revision != state.profile_revision
+        or scope not in binding.scopes
+    ):
+        return "phase observation is not bound to a compatible profile relation"
+    return None
+
+
 def _validate_state(
     state: object, *, allow_missing_replay_log: bool = False,
     allow_missing_required_components: bool = False,
@@ -713,6 +823,9 @@ def _validate_state(
         and not set(state.required_components).issubset(component_ids)
     ):
         return "required component payload is missing"
+    phase_registry_error = _phase_registry_error(state)
+    if phase_registry_error is not None:
+        return phase_registry_error
     if type(state.input_contracts) is not tuple:
         return "invalid profile input-contract collection"
     input_classes = set()
@@ -762,8 +875,34 @@ def _validate_state(
                 type(deadline.phase_evidence) is not str or not deadline.phase_evidence.strip()
             ))
             or ((deadline.phase_order is None) != (deadline.phase_evidence is None))
+            or (deadline.phase_relation_id is not None and (
+                type(deadline.phase_relation_id) is not str or not deadline.phase_relation_id.strip()
+            ))
+            or (deadline.phase_profile is not None and (
+                type(deadline.phase_profile) is not str or not deadline.phase_profile.strip()
+            ))
+            or (deadline.phase_profile_revision is not None and (
+                type(deadline.phase_profile_revision) is not str
+                or not deadline.phase_profile_revision.strip()
+            ))
+            or ((deadline.phase_relation_id is None) != (deadline.phase_profile is None))
+            or ((deadline.phase_relation_id is None) != (deadline.phase_profile_revision is None))
+            or (deadline.phase_relation_id is not None and (
+                deadline.phase_order is None or deadline.phase_evidence is None
+            ))
         ):
             return "invalid deadline descriptor/causal metadata"
+        phase_error = _phase_observation_error(
+            state,
+            relation_id=deadline.phase_relation_id,
+            phase_order=deadline.phase_order,
+            evidence_id=deadline.phase_evidence,
+            phase_profile=deadline.phase_profile,
+            phase_profile_revision=deadline.phase_profile_revision,
+            scope="deadline_watermark_group",
+        )
+        if phase_error is not None:
+            return phase_error
         if not _unique_strings(deadline.committed_effects) or not _unique_strings(deadline.pending_effects):
             return "invalid deadline effect ledger"
         if set(deadline.committed_effects).intersection(deadline.pending_effects):
@@ -817,8 +956,36 @@ def _validate_state(
                 type(cancellation.phase_evidence) is not str or not cancellation.phase_evidence.strip()
             ))
             or ((cancellation.phase_order is None) != (cancellation.phase_evidence is None))
+            or (cancellation.phase_relation_id is not None and (
+                type(cancellation.phase_relation_id) is not str
+                or not cancellation.phase_relation_id.strip()
+            ))
+            or (cancellation.phase_profile is not None and (
+                type(cancellation.phase_profile) is not str
+                or not cancellation.phase_profile.strip()
+            ))
+            or (cancellation.phase_profile_revision is not None and (
+                type(cancellation.phase_profile_revision) is not str
+                or not cancellation.phase_profile_revision.strip()
+            ))
+            or ((cancellation.phase_relation_id is None) != (cancellation.phase_profile is None))
+            or ((cancellation.phase_relation_id is None) != (cancellation.phase_profile_revision is None))
+            or (cancellation.phase_relation_id is not None and (
+                cancellation.phase_order is None or cancellation.phase_evidence is None
+            ))
         ):
             return "invalid pending cancellation descriptor"
+        phase_error = _phase_observation_error(
+            state,
+            relation_id=cancellation.phase_relation_id,
+            phase_order=cancellation.phase_order,
+            evidence_id=cancellation.phase_evidence,
+            phase_profile=cancellation.phase_profile,
+            phase_profile_revision=cancellation.phase_profile_revision,
+            scope="deadline_cancel_claim",
+        )
+        if phase_error is not None:
+            return phase_error
         cancellation_key = (cancellation.identity, cancellation.generation)
         if cancellation_key in pending_cancellation_keys:
             return "duplicate pending cancellation identity/generation"
