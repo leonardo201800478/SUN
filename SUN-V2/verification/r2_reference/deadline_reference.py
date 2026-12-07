@@ -432,11 +432,24 @@ def publish_deadline(
     ) for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "prior generation is not terminal")
+    if not isinstance(state, ReferenceState):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "reference state has an invalid type")
+    # R1 §16.1.15: D<=W is LateInput before participant, phase or microstep checks.
+    if book.watermark_common is not None and at_common <= book.watermark_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "deadline is at or behind the closed global cut")
     state_error = _validate_reference_state(state)
     if state_error is not None:
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_publish", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
     effective_microstep = (
         microstep_level if microstep_level is not None else (1 if microstep else 0)
     )
@@ -445,12 +458,6 @@ def publish_deadline(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
             "deadline microstep exceeds the finite book limit",
         )
-    participants, participant_error, participant_detail = _input_class_domains(
-        state, input_class="deadline_publish", owner=owner
-    )
-    if participant_error is not None:
-        return DeadlineEvaluation(book, participant_error, participant_detail)
-    assert participants is not None
     domain = next(item for item in participants if item.domain_id == owner)
     if not all(_exact(value) for value in (
         domain.local_to_common, domain.common_offset, domain.progress_local
