@@ -1341,20 +1341,49 @@ class R2T11SnapshotTests(unittest.TestCase):
 
 
     def test_deadline_causal_descriptor_and_pending_cancellation_round_trip(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-deadline-order",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group", "deadline_cancel_claim"),
+            source_domains=("vdp",),
+            phases=(1, 2),
+            precedes=((1, 2),),
+        )
+        deadline_binding = PhaseEvidenceBindingRecord(
+            evidence_id="deadline-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
+        cancellation_binding = PhaseEvidenceBindingRecord(
+            evidence_id="cancel-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_cancel_claim",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
         deadline = DeadlineRecord(
             "deadline", 3, Fraction(5), DeadlineState.SCHEDULED,
             owner="vdp", effect_identity="vdp-status-effect",
             commutative=False, phase_order=2,
-            phase_evidence="SMS-profile-causal-order", microstep=1,
+            phase_evidence="deadline-evidence", microstep=1,
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         cancellation = CancellationRecord(
             "vdp", "deadline", 3, Fraction(4),
             microstep_level=0, phase_order=1,
-            phase_evidence="SMS-profile-causal-order",
+            phase_evidence="cancel-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         state = machine(
             watermark=Fraction(3), deadlines=(deadline,),
             pending_cancellations=(cancellation,),
+            phase_relations=(relation,),
+            phase_evidence_bindings=(deadline_binding, cancellation_binding),
         )
         captured = capture(state)
         self.assertEqual(captured.code, SnapshotCode.OK)
@@ -1371,12 +1400,10 @@ class R2T11SnapshotTests(unittest.TestCase):
             DeadlineRecord(
                 "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
                 owner="vdp", effect_identity="effect-old",
-                phase_order=1, phase_evidence="SMS-profile-causal-order",
             ),
             DeadlineRecord(
                 "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
                 owner="vdp", effect_identity="effect-new",
-                phase_order=2, phase_evidence="SMS-profile-causal-order",
             ),
         )
         state = machine(watermark=Fraction(3), deadlines=records)
@@ -1605,10 +1632,29 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(invalid_parent.restore_registry, RestoreRegistry())
 
     def test_deadline_phase_microstep_and_owner_effect_metadata_are_validated(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-single-phase",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source_domains=("vdp",),
+            phases=(1,),
+            precedes=(),
+        )
+        binding = PhaseEvidenceBindingRecord(
+            evidence_id="profile-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
         deadline = DeadlineRecord(
             "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
             owner="vdp", effect_identity="effect-1",
             phase_order=1, phase_evidence="profile-evidence", microstep=1,
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         invalid_records = (
             replace(deadline, owner=""),
@@ -1618,7 +1664,10 @@ class R2T11SnapshotTests(unittest.TestCase):
             replace(deadline, phase_evidence=None),
         )
         for invalid in invalid_records:
-            result = capture(machine(watermark=Fraction(0), deadlines=(invalid,)))
+            result = capture(machine(
+                watermark=Fraction(0), deadlines=(invalid,),
+                phase_relations=(relation,), phase_evidence_bindings=(binding,),
+            ))
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency")
             self.assertIsNone(result.artifact)
 
