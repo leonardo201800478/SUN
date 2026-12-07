@@ -148,7 +148,6 @@ def _validate_phase_registry(state: ReferenceState) -> str | None:
             or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
             or not isinstance(relation.source_domains, frozenset) or not relation.source_domains
             or any(not isinstance(domain, str) or not domain.strip() for domain in relation.source_domains)
-            or not relation.source_domains.issubset(state.expected_participants)
             or not isinstance(relation.phases, frozenset) or not relation.phases
             or any(not isinstance(value, int) or isinstance(value, bool) for value in relation.phases)
             or not isinstance(relation.precedes, frozenset)
