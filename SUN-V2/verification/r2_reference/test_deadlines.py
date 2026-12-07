@@ -3,7 +3,9 @@ from dataclasses import replace
 from fractions import Fraction
 import unittest
 
-from chronos_reference import ClockDomain, Obligation, make_state
+from chronos_reference import (
+    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from deadline_reference import (
     Cancellation,
     Deadline,
@@ -33,6 +35,41 @@ def machine(*, progress=0, watermark=None, participants=("cpu",)):
         domains=domains,
         expected_participants=participants,
         watermark_common=None if watermark is None else Fraction(watermark),
+    )
+
+
+def phase_machine(evidence_ids):
+    base = machine()
+    relation = PhaseRelation(
+        relation_id="sms-deadline-order",
+        profile=base.profile,
+        profile_revision=base.profile_revision,
+        scopes=frozenset({
+            "deadline_watermark_group", "deadline_cancel_claim",
+        }),
+        source_domains=frozenset({"cpu"}),
+        phases=frozenset({1, 2}),
+        precedes=frozenset({(1, 2)}),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation.relation_id,
+            profile=relation.profile,
+            profile_revision=relation.profile_revision,
+            scopes=relation.scopes,
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
+        for evidence_id in evidence_ids
+    )
+    return make_state(
+        profile=base.profile,
+        domains=base.domains,
+        expected_participants=base.expected_participants,
+        profile_revision=base.profile_revision,
+        phase_relations=(relation,),
+        phase_evidence_bindings=bindings,
     )
 
 
@@ -1098,32 +1135,49 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(left[0], (("a", 1), ("b", 1)))
 
     def test_explicit_distinct_phase_orders_tie_without_insertion_precedence(self):
+        state = phase_machine(("phase-earlier", "phase-later"))
+
         def make(order):
             book = DeadlineBook()
-            values = {"later": 2, "earlier": 1}
+            values = {
+                "later": (2, "phase-later"),
+                "earlier": (1, "phase-earlier"),
+            }
             for identity in order:
-                book = publish(
-                    book, machine(), identity=identity, at=10,
-                    phase_order=values[identity],
-                    phase_evidence="synthetic-test-fixture",
-                ).book
-            return close_watermark(book, Fraction(10))
+                phase_order, evidence_id = values[identity]
+                result = publish(
+                    book, state, identity=identity, at=10,
+                    phase_order=phase_order, phase_evidence=evidence_id,
+                    phase_relation_id="sms-deadline-order",
+                )
+                self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+                book = result.book
+            return close_watermark(book, Fraction(10), state)
+
         left = make(("later", "earlier"))
         right = make(("earlier", "later"))
+        self.assertEqual(left.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(right.code, DeadlineCode.ACCEPTED)
         self.assertEqual(left.claimed, right.claimed)
         self.assertEqual(left.claimed, (("earlier", 1), ("later", 1)))
 
     def test_same_phase_noncommutative_tie_remains_indeterminate(self):
-        book = publish(
-            DeadlineBook(), machine(), identity="a", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
-        ).book
-        book = publish(
-            book, machine(), identity="b", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
-        ).book
-        result = close_watermark(book, Fraction(10))
+        state = phase_machine(("same-a", "same-b"))
+        first = publish(
+            DeadlineBook(), state, identity="a", at=10,
+            phase_order=1, phase_evidence="same-a",
+            phase_relation_id="sms-deadline-order",
+        )
+        second = publish(
+            first.book, state, identity="b", at=10,
+            phase_order=1, phase_evidence="same-b",
+            phase_relation_id="sms-deadline-order",
+        )
+        self.assertEqual(first.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+        result = close_watermark(second.book, Fraction(10), state)
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, second.book)
 
 
 class R2BMicrostepTests(unittest.TestCase):
