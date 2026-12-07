@@ -106,7 +106,7 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Status vigente: R1 v0.3.21 APROVADO — 05/12/2026 (PR #1572).**
+**Registro histórico — aprovação declarada em 05/12/2026 (PR #1572), SUPERSEDIDO pelo estado atual do projeto em 07/12/2026: Gate R1 NÃO APROVADO.**
 
 A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
 
@@ -119,7 +119,7 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Gate R1 vigente:** APROVADO em 05/12/2026 sobre v0.3.21; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI aplicável SUCCESS. R2 está em revalidação: automação PASS na CI #47830273489 / SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`; revisão adversarial independente, closeout e aprovação explícita ainda pendentes.
+**Registro histórico:** em 05/12/2026 o Gate R1 foi registrado como APROVADO sobre v0.3.21 (blob `052187cb417d51fd9c3a3b91541a66621f19156e`; merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`). Esse registro está supersedido pelo estado atual do projeto: R1 v0.3.21 é baseline contratual de trabalho, mas Gate R1 NÃO APROVADO; R2–R5 também não aprovados.
 
 ### Fase 2 — modelo de referência independente (R2)
 
