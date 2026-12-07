@@ -54,6 +54,32 @@ class ClockDomain:
 
 
 @dataclass(frozen=True)
+class PhaseRelation:
+    """Profile-owned strict phase relation; it may be a partial order."""
+
+    relation_id: str
+    profile: str
+    profile_revision: str
+    scopes: frozenset[str]
+    source_domains: frozenset[str]
+    phases: frozenset[int]
+    precedes: frozenset[tuple[int, int]]
+
+
+@dataclass(frozen=True)
+class PhaseEvidenceBinding:
+    """Registered provenance binding for one phase observation."""
+
+    evidence_id: str
+    relation_id: str
+    profile: str
+    profile_revision: str
+    scopes: frozenset[str]
+    source: str
+    source_domain: str
+
+
+@dataclass(frozen=True)
 class Obligation:
     """A causal obligation known to the reference model."""
 
@@ -74,6 +100,9 @@ class ReferenceState:
     watermark_common: Fraction | None = None
     obligations: tuple[Obligation, ...] = ()
     input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
+    profile_revision: str = "R1-v0.3.21"
+    phase_relations: tuple[PhaseRelation, ...] = ()
+    phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,6 +127,71 @@ def _is_exact_time(value: object) -> bool:
     return isinstance(value, (int, Fraction)) and not isinstance(value, bool)
 
 
+def _validate_phase_registry(state: ReferenceState) -> str | None:
+    """Validate profile-owned phase relations and their evidence bindings."""
+    if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
+        return "profile revision must be non-empty"
+    if not isinstance(state.phase_relations, tuple) or any(
+        not isinstance(item, PhaseRelation) for item in state.phase_relations
+    ):
+        return "phase relation registry is invalid"
+    relation_ids = [item.relation_id for item in state.phase_relations]
+    if any(not isinstance(item, str) or not item.strip() for item in relation_ids):
+        return "phase relation identity is invalid"
+    if len(relation_ids) != len(set(relation_ids)):
+        return "duplicate phase relation identity"
+    for relation in state.phase_relations:
+        if (
+            relation.profile != state.profile
+            or relation.profile_revision != state.profile_revision
+            or not isinstance(relation.scopes, frozenset) or not relation.scopes
+            or any(not isinstance(scope, str) or not scope.strip() for scope in relation.scopes)
+            or not isinstance(relation.source_domains, frozenset) or not relation.source_domains
+            or any(not isinstance(domain, str) or not domain.strip() for domain in relation.source_domains)
+            or not isinstance(relation.phases, frozenset) or not relation.phases
+            or any(not isinstance(value, int) or isinstance(value, bool) for value in relation.phases)
+            or not isinstance(relation.precedes, frozenset)
+        ):
+            return "phase relation descriptor is invalid for this profile revision"
+        for edge in relation.precedes:
+            if (
+                not isinstance(edge, tuple) or len(edge) != 2
+                or any(not isinstance(value, int) or isinstance(value, bool) for value in edge)
+                or edge[0] not in relation.phases or edge[1] not in relation.phases
+                or edge[0] == edge[1] or (edge[1], edge[0]) in relation.precedes
+            ):
+                return "phase relation is not irreflexive/asymmetric or has an invalid edge"
+        for left, middle in relation.precedes:
+            for start, right in relation.precedes:
+                if middle == start and (left, right) not in relation.precedes:
+                    return "phase relation is not transitive"
+    if not isinstance(state.phase_evidence_bindings, tuple) or any(
+        not isinstance(item, PhaseEvidenceBinding)
+        for item in state.phase_evidence_bindings
+    ):
+        return "phase evidence registry is invalid"
+    evidence_ids = [item.evidence_id for item in state.phase_evidence_bindings]
+    if any(not isinstance(item, str) or not item.strip() for item in evidence_ids):
+        return "phase evidence identity is invalid"
+    if len(evidence_ids) != len(set(evidence_ids)):
+        return "duplicate phase evidence identity"
+    relations_by_id = {item.relation_id: item for item in state.phase_relations}
+    for binding in state.phase_evidence_bindings:
+        relation = relations_by_id.get(binding.relation_id)
+        if (
+            relation is None or binding.profile != state.profile
+            or binding.profile_revision != state.profile_revision
+            or not isinstance(binding.scopes, frozenset) or not binding.scopes
+            or not binding.scopes.issubset(relation.scopes)
+            or any(not isinstance(scope, str) or not scope.strip() for scope in binding.scopes)
+            or not isinstance(binding.source, str) or not binding.source.strip()
+            or not isinstance(binding.source_domain, str) or not binding.source_domain.strip()
+            or binding.source_domain not in relation.source_domains
+        ):
+            return "phase evidence binding is unregistered or incompatible with its profile relation"
+    return None
+
+
 def _validate_state(state: ReferenceState) -> str | None:
     """Return a deterministic invariant/input error, or None when valid."""
     if not isinstance(state, ReferenceState):
@@ -117,6 +211,9 @@ def _validate_state(state: ReferenceState) -> str | None:
         not isinstance(item, Obligation) for item in state.obligations
     ):
         return "obligation collection must contain only Obligation entries"
+    phase_error = _validate_phase_registry(state)
+    if phase_error is not None:
+        return phase_error
     if not isinstance(state.input_participants, tuple):
         return "input participant declarations must be a tuple"
     input_classes: list[str] = []
@@ -424,6 +521,25 @@ def canonical_state(state: ReferenceState) -> tuple:
             (input_class, tuple(sorted(participants)))
             for input_class, participants in sorted(state.input_participants)
         ),
+        state.profile_revision,
+        tuple(
+            (
+                item.relation_id, item.profile, item.profile_revision,
+                tuple(sorted(item.scopes)), tuple(sorted(item.source_domains)),
+                tuple(sorted(item.phases)), tuple(sorted(item.precedes)),
+            )
+            for item in sorted(state.phase_relations, key=lambda value: value.relation_id)
+        ),
+        tuple(
+            (
+                item.evidence_id, item.relation_id, item.profile,
+                item.profile_revision, tuple(sorted(item.scopes)),
+                item.source, item.source_domain,
+            )
+            for item in sorted(
+                state.phase_evidence_bindings, key=lambda value: value.evidence_id
+            )
+        ),
     )
 
 
@@ -440,6 +556,9 @@ def make_state(
     watermark_common: Fraction | None = None,
     obligations: Iterable[Obligation] = (),
     input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
+    profile_revision: str = "R1-v0.3.21",
+    phase_relations: Iterable[PhaseRelation] = (),
+    phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
 ) -> ReferenceState:
     """Create a state with explicit machine and per-input-class participants."""
     domain_tuple = tuple(domains or ())
@@ -467,4 +586,7 @@ def make_state(
         watermark_common=watermark_common,
         obligations=tuple(obligations),
         input_participants=declared_inputs,
+        profile_revision=profile_revision,
+        phase_relations=tuple(phase_relations),
+        phase_evidence_bindings=tuple(phase_evidence_bindings),
     )
