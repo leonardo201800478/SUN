@@ -2,7 +2,7 @@
 **Date:** 07/12/2026
 **Repository:** `leonardo201800478/SUN`
 **Main baseline for this reconciliation:** `27137db560cb8c933a6db2034f7b464d195daf0a`
-**R1 authority:** v0.3.21, approved and unchanged
+**R1 baseline:** v0.3.21, unchanged as working contract; Gate R1 not approved under current project instructions
 **Gate:** R2 remains `BLOCKED / NOT APPROVED`
 ## 1. Evidence boundary
 PR #1580 published the R2 reference candidate at merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. CI #47833816043 is SUCCESS on that executable predecessor: R2 378/378 tests and 57/57 mutants KILLED; R2-B 401/401 tests and 23/23 mutants KILLED; P_d/H_d PASS. The later documentation commit and the correction PRs do not inherit that result.
@@ -10,8 +10,8 @@ The correction cycle below records each exact PR, merged SHA or current head SHA
 ## 2. R1 blob/commit reconciliation
 | Item | Identifier | Meaning |
 |---|---|---|
-| R1 approval commit | `8315d78acb2105be9b02a005d5a2eebb12e2b81a` | Merge commit for PR #1572 |
-| R1 approved normative content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA at the R1 v0.3.21 approval point |
+| Historical R1 approval record | `8315d78acb2105be9b02a005d5a2eebb12e2b81a` | PR #1572; historical record, superseded by current project gate instructions |
+| R1 v0.3.21 working baseline content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA of the recorded v0.3.21 baseline; this correction cycle does not approve Gate R1 |
 | Administrative update | PR #1573, merge SHA `876558c061eeec387a75facb153035f265619b98` | Governance/status synchronization after approval |
 | Current R1 file blob at the correction baseline | `090f9b271f36e59933e645f7c16d1c30862bf64a` | Administrative revision of the approved document |
 The content comparison between recorded baseline blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed in this correction cycle. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains unchanged as a working contract baseline; this document does not approve Gate R1.
