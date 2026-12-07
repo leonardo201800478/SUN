@@ -370,6 +370,22 @@ def _validate_book(book: object) -> str | None:
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
             or ((item.phase_order is None) != (item.phase_evidence is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str)
+                or not item.phase_relation_id.strip()
+            ))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str)
+                or not item.phase_profile_revision.strip()
+            ))
+            or ((item.phase_relation_id is None) != (item.phase_profile is None))
+            or ((item.phase_relation_id is None) != (item.phase_profile_revision is None))
+            or (item.phase_relation_id is not None and (
+                item.phase_order is None or item.phase_evidence is None
+            ))
             or not isinstance(item.microstep, int) or isinstance(item.microstep, bool)
             or item.microstep < 0 or not isinstance(item.status, DeadlineStatus)):
             return "deadline entry is structurally invalid"
@@ -416,7 +432,23 @@ def _validate_book(book: object) -> str | None:
             or (item.phase_evidence is not None and (
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
-            or ((item.phase_order is None) != (item.phase_evidence is None))):
+            or ((item.phase_order is None) != (item.phase_evidence is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str)
+                or not item.phase_relation_id.strip()
+            ))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str)
+                or not item.phase_profile_revision.strip()
+            ))
+            or ((item.phase_relation_id is None) != (item.phase_profile is None))
+            or ((item.phase_relation_id is None) != (item.phase_profile_revision is None))
+            or (item.phase_relation_id is not None and (
+                item.phase_order is None or item.phase_evidence is None
+            ))):
             return "pending cancellation entry is structurally invalid"
         key = (item.identity, item.generation)
         if key in pending_keys:
@@ -442,8 +474,9 @@ def _validate_book(book: object) -> str | None:
 
 def _validate_book_state(
     book: object,
+    state: ReferenceState | None = None,
 ) -> tuple[DeadlineCode, str] | None:
-    """Validate book structure and the temporal order of pending cancellations."""
+    """Validate book structure and pending cancellation order against its profile."""
     structural_error = _validate_book(book)
     if structural_error is not None:
         return DeadlineCode.INVALID_INPUT, structural_error
@@ -477,7 +510,7 @@ def _validate_book_state(
         )
     for request in book.pending_cancellations:
         deadline = _find(book, request.identity, request.generation)
-        assert deadline is not None  # guaranteed by _validate_book()
+        assert deadline is not None
         if request.at_common < deadline.at_common:
             if (
                 book.watermark_common is not None
@@ -497,17 +530,21 @@ def _validate_book_state(
                     DeadlineCode.LATE_INPUT,
                     "pending cancellation at D cannot suppress after W closed D",
                 )
-            precedes = _cancellation_precedes_deadline(request, deadline)
+            precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+                request, deadline, state
+            )
+            if phase_code is not None:
+                return phase_code, phase_detail
             if precedes is True:
                 continue
             if precedes is False:
                 return (
                     DeadlineCode.LATE_INPUT,
-                    "pending cancellation microstep/phase follows the deadline claim",
+                    "pending cancellation follows the profile-owned deadline claim",
                 )
             return (
                 DeadlineCode.INDETERMINATE,
-                "pending cancellation at D has no explicit causal-order relation",
+                "pending cancellation at D has no proven profile-owned causal order",
             )
         return (
             DeadlineCode.LATE_INPUT,
