@@ -554,3 +554,8 @@ A Sprint S1 foi definida como uma Sprint de referência de 10 dias úteis para f
 ### Atualização S1 — resultado automatizado da revalidação R2 (05/12/2026)
 
 A PR #1575 passou na CI #47527021757, run 13107, no SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`: 345/345 em duas execuções determinísticas do runner, 345/345 em `unittest`, 49/49 mutantes KILLED; P_d/H_d 62/62; R2-B 384/384 e 23/23 mutantes KILLED (`first_divergence=null`). Rust workspace Windows x64, PowerShell, isolamento V1 e higiene documental PASS. R3/PSG/workflow validation SKIPPED; Linux executable suites NOT RUN. **R2 permanece NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita.
+
+
+### Atualização S1 — correção e revalidação do executor R2-B (07/12/2026)
+
+A campanha de mutação R2-B foi corrigida para executar somente os testes-alvo fully-qualified declarados por cada mutante, mantendo o classificador estrito. A CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8` terminou SUCCESS: R2 378/378 e 57/57 mutantes KILLED; R2-B 401/401 e 23/23 KILLED; P_d/H_d PASS; zero falhas/erros; worktree CLEAN. Rust, PowerShell, isolamento V1, change-impact e agregador PASS. PSG, R3, workflow validation e docs hygiene SKIPPED. PR #1578 foi incorporada apenas à branch da PR #1575 (merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`). **R2 permanece BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção seguem bloqueados.
