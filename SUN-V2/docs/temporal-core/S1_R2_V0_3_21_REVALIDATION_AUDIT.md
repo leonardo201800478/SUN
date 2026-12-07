@@ -448,12 +448,12 @@ A revisão do runner confirmou que o classificador anterior aceitava um Assertio
 
 ## Addendum — achados R2-AUD-001–008 (07/12/2026)
 
-A publicação #1580 e sua CI pós-merge não encerram os achados adicionais desta rechecagem. Foram abertas correções separadas para R2-AUD-001–007 nas PRs Draft #1582–#1587. No momento deste registro, as correções estão implementadas em branches, mas a CI dos SHAs candidatos permanece pendente; nenhum achado recebe estado CI_VERIFIED. R2-AUD-008 reconcilia a governança documental e os hashes do contrato R1, preservando R1 v0.3.21 sem alterações. A matriz operacional, heads, limites e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). R2 permanece BLOCKED / NÃO APROVADO; auditoria independente e aprovação explícita continuam obrigatórias.
+A publicação #1580 e sua CI pós-merge não encerraram os achados adicionais da rechecagem. As seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia a governança documental e os hashes do contrato R1, preservando R1 v0.3.21 sem alterações. A matriz operacional está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). R2 permanece BLOCKED / NÃO APROVADO; auditoria independente e aprovação explícita continuam obrigatórias.
 
 
 ## Addendum — publicação das correções 07/12/2026
 
-Cinco PRs de correção foram integradas após execução de CI nos SHAs exatos: #1587 (mutation runner), #1582 (deadline generation), #1584 (replay horizon), #1585 (participant taxonomy) e #1586 (snapshot invariants). AUD-002 (#1583) continua em validação e AUD-008 (#1588) reconcilia os registros documentais. Esses merges não aprovam R2. O gate permanece BLOCKED até a validação final de AUD-002, auditoria adversarial independente, closeout e aprovação explícita do responsável.
+Seis PRs de correção foram integradas após execução de CI nos SHAs exatos: #1587 (mutation runner), #1582 (deadline generation), #1583 (replay/resource preflight), #1584 (replay horizon), #1585 (participant taxonomy) e #1586 (snapshot invariants). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os registros documentais. Esses merges não aprovam R2. O gate permanece BLOCKED até auditoria adversarial independente, closeout e aprovação explícita do responsável.
 
 
 ## Addendum — fechamento dos findings funcionais (07/12/2026)
