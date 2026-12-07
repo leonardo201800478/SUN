@@ -8,6 +8,7 @@ from replay_reference import InputContract
 from snapshot_reference import (
     AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
     DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
+    PhaseRelationRecord, PhaseEvidenceBindingRecord,
     InterruptLine, InterruptRecord, InterruptTransition,
     InterruptTransitionState, LineToken, MachineState, ReplayInputEffect,
     PendingMicrostepRecord, ReplayLogEntry, RestoreRegistry, SnapshotArtifact,
@@ -1503,23 +1504,71 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
-    def test_snapshot_preserves_negative_phase_order_without_inventing_domain(self):
+    def test_snapshot_preserves_negative_phase_order_and_provenance(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-deadline-order",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group", "deadline_cancel_claim"),
+            source_domains=("cpu",),
+            phases=(-3, -2),
+            precedes=((-3, -2),),
+        )
+        deadline_binding = PhaseEvidenceBindingRecord(
+            evidence_id="deadline-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
+        cancellation_binding = PhaseEvidenceBindingRecord(
+            evidence_id="cancel-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_cancel_claim",),
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
         deadline = DeadlineRecord(
             "deadline", 1, Fraction(9), DeadlineState.SCHEDULED,
             owner="cpu", effect_identity="effect-1",
-            phase_order=-2, phase_evidence="profile-evidence",
+            phase_order=-2, phase_evidence="deadline-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         cancellation = CancellationRecord(
             "cpu", "deadline", 1, Fraction(17, 2),
-            phase_order=-3, phase_evidence="profile-evidence",
+            phase_order=-3, phase_evidence="cancel-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         state = machine(
-            deadlines=(deadline,), pending_cancellations=(cancellation,),
+            deadlines=(deadline,),
+            pending_cancellations=(cancellation,),
+            phase_relations=(relation,),
+            phase_evidence_bindings=(deadline_binding, cancellation_binding),
         )
         captured = capture(state)
-        self.assertEqual(captured.code, SnapshotCode.OK, "R2-MUTATION: phase_order domain must not be narrowed without R1 support")
-        self.assertEqual(captured.artifact.state.deadlines[0].phase_order, -2)
-        self.assertEqual(captured.artifact.state.pending_cancellations[0].phase_order, -3)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore_operation(
+            machine(), captured.artifact, expected_profile=profile,
+            expected_version="R1-0.3.21",
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        restored_deadline = restored.restored_state.deadlines[0]
+        restored_cancellation = restored.restored_state.pending_cancellations[0]
+        self.assertEqual(restored_deadline.phase_order, -2)
+        self.assertEqual(restored_deadline.phase_relation_id, relation.relation_id)
+        self.assertEqual(restored_deadline.phase_profile_revision, revision)
+        self.assertEqual(restored_cancellation.phase_order, -3)
+        self.assertEqual(restored_cancellation.phase_relation_id, relation.relation_id)
+        self.assertEqual(restored_cancellation.phase_profile_revision, revision)
+
 
     def test_restore_descriptor_precedes_snapshot_compatibility(self):
         active = machine()
