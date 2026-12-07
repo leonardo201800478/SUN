@@ -371,10 +371,6 @@ def main() -> int:
                 "test_cancel_at_deadline_without_causal_relation_is_indeterminate",
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
-                "test_deadlines.R2BCancellationRaceTests."
-                "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
-                "test_partial_order.R2T07PartialOrderTests."
-                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
 
 
@@ -873,10 +869,20 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation"
         },
         {
-            "name": "B_snapshot_drops_deadline_phase_evidence_consistency",
+            "name": "B_snapshot_skips_profile_owned_deadline_phase_evidence_validation",
             "source_relative": "snapshot_reference.py",
-            "old": "or ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
-            "new": "or False and ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "old": (
+                '        phase_error = _phase_observation_error(\\n'
+                '            state,\\n'
+                '            relation_id=deadline.phase_relation_id,\\n'
+                '            phase_order=deadline.phase_order,\\n'
+                '            evidence_id=deadline.phase_evidence,\\n'
+                '            phase_profile=deadline.phase_profile,\\n'
+                '            phase_profile_revision=deadline.phase_profile_revision,\\n'
+                '            scope="deadline_watermark_group",\\n'
+                '        )'
+            ),
+            "new": "        phase_error = None",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
@@ -1031,13 +1037,13 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects"
         },
         {
-            "name": "B_deadline_orders_distinct_phase_evidence",
+            "name": "B_deadline_ignores_profile_owned_strict_phase_edge",
             "source_relative": "deadline_reference.py",
-            "old": "if len({item.phase_evidence for item in same_level}) != 1:",
-            "new": "if False and len({item.phase_evidence for item in same_level}) != 1:",
+            "old": "if (left_order, right_order) in relation.precedes:",
+            "new": "if False and (left_order, right_order) in relation.precedes:",
             "target_test": (
                 "test_partial_order.R2T07PartialOrderTests."
-                "test_phase_order_with_distinct_evidence_does_not_close_watermark"
+                "test_profile_owned_phase_relation_orders_noncommutative_deadlines"
             ),
 
 
