@@ -751,7 +751,7 @@ def _cancellation_admission_frontier(
     book: DeadlineBook, state: ReferenceState, *, owner: str
 ) -> tuple[Fraction | None, DeadlineCode | None, str]:
     """Derive A(E) from all declared participants, including the direct owner, and W."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return None, book_error[0], book_error[1]
     state_error = _validate_reference_state(state)
@@ -786,6 +786,7 @@ def cancel_deadline(
     microstep_level: int | None = None,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
+    phase_relation_id: str | None = None,
 ) -> DeadlineEvaluation:
     """Admit a cancellation only after deriving A(E) and any C=D order."""
     if (
@@ -804,10 +805,16 @@ def cancel_deadline(
             not isinstance(phase_evidence, str) or not phase_evidence.strip()
         ))
         or ((phase_order is None) != (phase_evidence is None))
+        or (phase_relation_id is not None and (
+            not isinstance(phase_relation_id, str) or not phase_relation_id.strip()
+        ))
+        or (phase_relation_id is not None and (
+            phase_order is None or phase_evidence is None
+        ))
     ):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "invalid cancellation descriptor")
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     deadline = _find(book, identity, generation)
@@ -820,6 +827,17 @@ def cancel_deadline(
     if frontier_error is not None:
         return DeadlineEvaluation(book, frontier_error, frontier_detail)
     assert admission_frontier is not None
+    phase_error = _phase_binding_error(
+        state, relation_id=phase_relation_id, phase_order=phase_order,
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if phase_relation_id is not None else None
+        ),
+        scope="deadline_cancel_claim",
+    )
+    if phase_error is not None:
+        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
     if microstep_level is not None and microstep_level > book.max_microsteps:
         return DeadlineEvaluation(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
@@ -835,12 +853,19 @@ def cancel_deadline(
         same_instant_request = Cancellation(
             owner, identity, generation, Fraction(at_common),
             microstep_level, phase_order, phase_evidence,
+            phase_relation_id,
+            state.profile if phase_relation_id is not None else None,
+            state.profile_revision if phase_relation_id is not None else None,
         )
-        precedes = _cancellation_precedes_deadline(same_instant_request, deadline)
+        precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+            same_instant_request, deadline, state
+        )
+        if phase_code is not None:
+            return DeadlineEvaluation(book, phase_code, phase_detail)
         if precedes is None:
             return DeadlineEvaluation(
                 book, DeadlineCode.INDETERMINATE,
-                "C=D requires an explicit profile causal-order or microstep relation",
+                "C=D requires a validated profile-owned phase relation",
             )
         if not precedes:
             return DeadlineEvaluation(
@@ -856,6 +881,9 @@ def cancel_deadline(
     pending = Cancellation(
         owner, identity, generation, Fraction(at_common),
         microstep_level, phase_order, phase_evidence,
+        phase_relation_id,
+        state.profile if phase_relation_id is not None else None,
+        state.profile_revision if phase_relation_id is not None else None,
     )
     updated = replace(deadline, status=DeadlineStatus.CANCEL_PENDING)
     next_book = _replace_deadline(book, updated)
@@ -867,9 +895,11 @@ def cancel_deadline(
                               "cancellation admitted; arbitration pending")
 
 
-def arbitrate_cancellations(book: DeadlineBook) -> DeadlineEvaluation:
+def arbitrate_cancellations(
+    book: DeadlineBook, state: ReferenceState | None = None
+) -> DeadlineEvaluation:
     """Apply only owner/identity/generation-consistent admitted cancellations."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     next_book = book
