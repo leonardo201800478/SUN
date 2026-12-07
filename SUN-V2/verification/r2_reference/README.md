@@ -1,7 +1,7 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece NOT APPROVED / BLOCKED. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados (#1582, #1584, #1585, #1586, #1587) após CI PASS nos SHAs exatos. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. R3–R5 e produção CHRONOS/V2 continuam bloqueados. Consulte [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md).
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece NOT APPROVED / BLOCKED. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados (#1582, #1584, #1585, #1586, #1587) após CI PASS nos SHAs exatos. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) foi integrado no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. R3–R5 e produção CHRONOS/V2 continuam bloqueados. Consulte [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 
 This directory contains an independent, test-only reference model for R2.
