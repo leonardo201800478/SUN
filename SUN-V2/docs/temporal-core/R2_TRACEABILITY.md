@@ -147,3 +147,13 @@ Esta seção atualiza a disposição dos findings da auditoria independente. As 
 - **Commits:** `b4aae79d`, `e0bc60d5`, `5189bfbe`.
 - **Status:** FIXED IN CANDIDATE — CI PENDING. A evidência #47672973587 é do predecessor e não valida AUD-008.
 - **Gate:** R2 BLOCKED / NÃO APROVADO; closeout e revisão adversarial independente final ainda pendentes. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## 8. Revalidação do executor R2-B — 2026-12-07
+
+- O executor de mutação agora carrega exclusivamente os IDs fully-qualified declarados por cada mutante; a suíte integral R2-B é executada separadamente.
+- O classificador permanece estrito: AssertionError no alvo + marcador discriminante exato; erro, skip, falha alheia ou alvo ausente não gera KILLED.
+- Teste de regressão confirma que um teste alheio deliberadamente falho não é executado pelo subprocesso direcionado.
+- CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`: R2 378/378 e 57/57 KILLED; R2-B 401/401 e 23/23 KILLED; P_d/H_d PASS; zero falhas/erros; `first_divergence=null`; worktree CLEAN. Rust/PowerShell/V1 isolation/change-impact/aggregate PASS. PSG, R3, workflow validation e docs hygiene SKIPPED.
+- PR #1578 foi incorporada à branch de revalidação por merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`; não foi mesclada na main.
+- **Gate:** a automação corrigida está validada no SHA da CI acima. R2 continua BLOCKED / NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita. R3–R5 não promovidos.
