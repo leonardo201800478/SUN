@@ -1,15 +1,30 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. As correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) foi integrado, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. Ver [matriz de correções R2](R2_AUDIT_2026-12-07_CORRECTIONS.md). R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — AUDITORIA MANUS:** parecer B — BLOCKED no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 FAIL também em `r2_reference`; correção com teste discriminante em PR #1593. AUD-002 FAIL apenas em R2-B; correção candidate-local em PR #1594. AUD-003 PASS focalizado; AUD-004 e AUD-006 NEEDS CONTRACT INTERPRETATION; AUD-005 BLOCKED somente para equivalência diferencial de snapshot R2-B; AUD-007 PASS focalizado, campanha integral de mutação NOT RUN; AUD-008 FAIL documental. PRs #1593/#1594 ainda não aprovadas/merged; CI em execução. R1 v0.3.21 permanece imutável; R2 continua BLOCKED / NÃO APROVADO. R3–R5 e produção continuam bloqueados.
 
 
-> **Estado vigente — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`, CI pós-merge #47833816043 SUCCESS. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados; AUD-002 (#1583) está integrado após CI PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
+> **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
 **Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21 aprovada:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
+
+## Disposição independente — Manus, 07/12/2026
+
+| Finding | Resultado no SHA auditado | Disposição atual |
+|---|---|---|
+| AUD-001 | FAIL no oracle `r2_reference` e também em R2-B: geração/terminalidade avaliada depois de participantes/tempo | Correção e regressões em PR #1593; aguarda CI e revisão |
+| AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção e regressões candidate-local em PR #1594; não altera R2 |
+| AUD-003 | PASS focalizado (60 testes) | Não equivale à suíte completa |
+| AUD-004 | NEEDS CONTRACT INTERPRETATION | Não alterar R1; requer decisão formal sobre conjunto vazio/owner ausente |
+| AUD-005 | BLOCKED para equivalência diferencial de snapshot R2-B | R2-B não deve alegar cobertura equivalente de T11/T12; escopo reduzido documentado separadamente |
+| AUD-006 | NEEDS CONTRACT INTERPRETATION | R1 não formaliza completamente a prova/proveniência de `phase_order`; manter indeterminado até decisão |
+| AUD-007 | PASS focalizado (19 testes por árvore) | Campanha completa de mutação NOT RUN |
+| AUD-008 | FAIL documental | Atualizar matriz R2-B, marcar v0.3.19 como supersedida e reconciliar WORK_STATE/autoridade |
+
+R2-B é candidato diferencial restrito, derivado de snapshot da referência; não é segundo oracle independente equivalente. Os resultados R2-B não transferem PASS para R2. A auditoria Manus não executou CI integral, suíte completa ou campanha integral de mutação no SHA auditado.
 
 ## 1. Matriz principal
 
