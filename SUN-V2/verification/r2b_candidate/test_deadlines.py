@@ -286,6 +286,27 @@ class R2BPublicationTests(unittest.TestCase):
         self.assertEqual(second.code, DeadlineCode.ACCEPTED)
         self.assertEqual(stale.code, DeadlineCode.INVALID_INPUT)
 
+    def test_generation_error_precedes_participant_and_temporal_errors(self):
+        first = publish(DeadlineBook(), machine(), at=10)
+
+        incomplete = machine(
+            participants=("cpu", "vdp"),
+            publication_participants=("cpu", "vdp"),
+        )
+        incomplete = replace(incomplete, domains=(incomplete.domains[0],))
+        blocked_competitor = publish(
+            first.book, incomplete, identity="evt", generation=1, at=10,
+        )
+        self.assertEqual(blocked_competitor.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(blocked_competitor.book, first.book)
+
+        late_competitor = publish(
+            first.book, machine(progress_by_domain={"cpu": 5}), identity="evt",
+            generation=1, at=4,
+        )
+        self.assertEqual(late_competitor.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(late_competitor.book, first.book)
+
     def test_direct_publication_enforces_finite_microstep_limit(self):
         book = DeadlineBook(max_microsteps=2)
 
