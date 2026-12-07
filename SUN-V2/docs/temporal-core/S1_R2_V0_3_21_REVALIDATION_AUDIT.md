@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. Correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) permanece em validação no head `7981c780e87a224631f641387eb1196cb30b87bc`; AUD-008 (#1588) atualiza a documentação. A auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. Correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) atualiza a documentação. A auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 
 **Data:** 2026-12-05
