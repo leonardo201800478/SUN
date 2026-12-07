@@ -718,6 +718,18 @@ def publish_deadline(
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
+    # R1 §16.12: generation validity is structural and precedes
+    # watermark, participant, phase and temporal admissibility checks.
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "generation must increase monotonically")
+    if any(item.status in (
+        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
+        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "prior generation is not terminal")
     if (
         (book.watermark_common is not None and not _exact(book.watermark_common))
         or (state.watermark_common is not None and not _exact(state.watermark_common))
@@ -771,16 +783,6 @@ def publish_deadline(
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
-    prior = [item for item in book.deadlines if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "generation must increase monotonically")
-    if any(item.status in (
-        DeadlineStatus.SCHEDULED, DeadlineStatus.CANCEL_PENDING,
-        DeadlineStatus.CLAIMED, DeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "prior generation is not terminal")
     deadline = Deadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
