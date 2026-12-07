@@ -1217,7 +1217,7 @@ class R2BMicrostepTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(result.book, book)
 
-    def test_distinct_microsteps_order_noncommutative_same_instant_events(self):
+    def test_distinct_microsteps_do_not_order_noncommutative_same_instant_events(self):
         first = schedule_microstep(
             DeadlineBook(), owner="cpu", identity="root", generation=1,
             at_common=Fraction(5), effect_id="root-effect",
@@ -1228,9 +1228,11 @@ class R2BMicrostepTests(unittest.TestCase):
             at_common=Fraction(5), effect_id="child-effect",
             current_microstep=first.book.deadlines[0].microstep,
         )
-        closed = close_watermark(child.book, Fraction(5))
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(closed.claimed, (("root", 1), ("child", 1)))
+        before_close = child.book
+        closed = close_watermark(before_close, Fraction(5))
+        self.assertEqual(closed.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(closed.book, before_close)
+        self.assertEqual(closed.claimed, ())
 
     def test_microstep_limit_is_explicit_and_does_not_mutate(self):
         book = DeadlineBook(max_microsteps=2)
