@@ -466,12 +466,12 @@ class R2BCancellationRaceTests(unittest.TestCase):
             at_common=Fraction(4),
         )
         self.assertEqual(
-            result.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: empty required participant set is invalid",
+            result.code, DeadlineCode.BLOCKED,
+            "R1 §16.1.10: empty required participant set blocks A(E)",
         )
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_frontier_rejects_undeclared_owner_but_blocks_missing_owner(self):
+    def test_cancel_frontier_blocks_when_owner_is_omitted_from_class_set(self):
         undeclared = machine(participants=("vdp",))
         missing = make_state(
             profile="SMS-NTSC-ABSTRACT",
@@ -486,12 +486,12 @@ class R2BCancellationRaceTests(unittest.TestCase):
             self.initial, missing, owner="cpu", identity="evt",
             generation=1, at_common=Fraction(4),
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.BLOCKED)
         self.assertEqual(rejected.book, self.initial)
         self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
         self.assertEqual(blocked.book, self.initial)
 
-    def test_publication_and_cancellation_share_participant_classification(self):
+    def test_publication_and_cancellation_block_without_complete_owner_sets(self):
         empty = make_state(domains=[], expected_participants=[])
         undeclared = machine(participants=("vdp",))
         incomplete = make_state(
@@ -500,8 +500,8 @@ class R2BCancellationRaceTests(unittest.TestCase):
             expected_participants=("cpu", "vdp"),
         )
         cases = (
-            (empty, DeadlineCode.INVALID_INPUT),
-            (undeclared, DeadlineCode.INVALID_INPUT),
+            (empty, DeadlineCode.BLOCKED),
+            (undeclared, DeadlineCode.BLOCKED),
             (incomplete, DeadlineCode.BLOCKED),
         )
         for state, expected in cases:
