@@ -618,67 +618,29 @@ class R2BCancellationRaceTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_at_deadline_uses_explicit_microstep_or_phase_order(self):
-        earlier_microstep = publish(
+    def test_cancel_at_deadline_requires_profile_owned_phase_relation(self):
+        deadline = publish(
             DeadlineBook(), machine(), at=10,
             microstep=True, microstep_level=2,
         ).book
-        admitted = cancel_deadline(
-            earlier_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=1,
-        )
-        self.assertEqual(admitted.code, DeadlineCode.ACCEPTED)
-        blocked = close_watermark(admitted.book, Fraction(10))
-        self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
-        self.assertEqual(blocked.book, admitted.book)
-        arbitrated = arbitrate_cancellations(admitted.book)
-        self.assertEqual(arbitrated.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(
-            arbitrated.book.deadlines[0].status, DeadlineStatus.CANCELLED
-        )
-        closed = close_watermark(arbitrated.book, Fraction(10))
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(closed.claimed, ())
+        for microstep_level in (1, 2, 3):
+            with self.subTest(microstep_level=microstep_level):
+                result = cancel_deadline(
+                    deadline, machine(progress=2), owner="cpu",
+                    identity="evt", generation=1, at_common=Fraction(10),
+                    microstep_level=microstep_level,
+                )
+                self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+                self.assertEqual(result.book, deadline)
 
-        later_microstep = publish(
-            DeadlineBook(), machine(), at=10,
-            microstep=True, microstep_level=1,
-        ).book
-        late = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
+        unbound_phase = cancel_deadline(
+            deadline, machine(progress=2), owner="cpu",
             identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=2,
+            phase_order=1, phase_evidence="unregistered-evidence",
         )
-        self.assertEqual(late.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(late.book, later_microstep)
+        self.assertEqual(unbound_phase.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(unbound_phase.book, deadline)
 
-        unknown_same_level = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=1,
-        )
-        self.assertEqual(unknown_same_level.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
-        self.assertEqual(unknown_same_level.book, later_microstep)
-
-        phase_deadline = publish(
-            DeadlineBook(), machine(), at=10,
-            phase_order=2, phase_evidence="profile-order-fixture",
-        ).book
-        phase_before = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=1, phase_evidence="profile-order-fixture",
-        )
-        self.assertEqual(phase_before.code, DeadlineCode.ACCEPTED)
-
-        phase_after = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=3, phase_evidence="profile-order-fixture",
-        )
-        self.assertEqual(phase_after.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(phase_after.book, phase_deadline)
 
     def test_cancel_admission_frontier_precedes_same_instant_microstep_order(self):
         deadline = publish(
