@@ -1,13 +1,13 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 05/12/2026:** R1 v0.3.21 está APROVADO. Último predecessor R2 validado: SHA `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS. Candidata atual após AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI NOT RUN. R2 permanece **BLOCKED / NÃO APROVADO** até CI no HEAD atual, revisão adversarial independente, closeout e aprovação explícita. Seções históricas contra R1 v0.3.18 continuam identificadas como históricas.
+> **Estado vigente em 07/12/2026:** R1 v0.3.21 está APROVADO. A candidata R2 foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no predecessor executável (R2 378/378; 57/57 mutantes; R2-B 401/401; 23/23 mutantes; P_d/H_d PASS). AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados nas PRs #1582, #1584, #1585, #1586 e #1587. AUD-002 foi integrado pela PR #1583, CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 permanece na PR #1588. R2 permanece **BLOCKED / NÃO APROVADO** até revalidação dos candidatos, auditoria independente, closeout e aprovação explícita.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
-**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** CI #47590977317 valida o predecessor `464450ea` (R2 367/367; 55/55 mutantes). A candidata `edc734fb` acrescenta AUD-005-R1 e AUD-003, mas ainda não tem CI. R2 continua NÃO APROVADO; nenhum resultado do predecessor é transferido para a candidata atual.
+**Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** publicação #1580 na `main`; as correções AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 estão integradas após CI PASS. AUD-002 (#1583) está integrado após CI PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. Nenhum resultado da CI #47833816043 é transferido para esses novos heads.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
-**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline normativa vigente:** [R1 v0.3.21](R1_TEMPORAL_CONTRACTS.md), blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
+**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21 aprovada:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. **Blob administrativo atual no baseline main:** `090f9b271f36e59933e645f7c16d1c30862bf64a`; a comparação confirma apenas alterações de status/governança, sem alteração de cláusulas normativas. Ver [reconciliação R1/R2 07/12](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 > Este documento define o oráculo de verificação do R2. Não escolhe nem implementa o algoritmo de produção CHRONOS, não cria crate de runtime e não autoriza código de produção antes de R5.
 
@@ -879,3 +879,21 @@ Esta seção é um **overlay de revalidação** sobre as seções históricas an
 ### 9.5. Resultado final de automação da candidata (05/12/2026)
 
 A CI #47527021757 / run 13107 validou o HEAD `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30`. O runner determinístico passou duas vezes (345/345 cada); a execução plain unittest passou 345/345; 49/49 mutantes foram KILLED; `first_divergence=null`; worktree CLEAN. P_d/H_d passou 62/62 e o R2-B isolado passou 384/384 com 23/23 mutantes KILLED e `first_divergence=null`. Os jobs Rust Windows x64, PowerShell, isolamento V1 e higiene documental passaram. R3/PSG/workflow validation ficaram SKIPPED; testes executáveis Linux ficaram NOT RUN. Este resultado valida a candidata, mas não aprova R2: revisão adversarial independente, closeout e aprovação explícita continuam obrigatórios.
+
+
+## Addendum — publicação e ciclo de correção R2 (07/12/2026)
+
+- PR #1580 publicou o modelo de referência e o brief de auditoria na `main`, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. CI pós-merge #47833816043 terminou SUCCESS no predecessor executável: R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS. A documentação posterior não recebe automaticamente essa evidência.
+- A revisão operacional subsequente identificou R2-AUD-001–007. Todas as correções funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 passou em 397/397 testes e 58/58 mutantes KILLED. Os SHAs e critérios de aceite estão em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). AUD-008 (#1588) é a única PR aberta.
+- R1 v0.3.21 permanece imutável. O conteúdo normativo aprovado é o blob `052187cb417d51fd9c3a3b91541a66621f19156e` no merge commit #1572 `8315d78acb2105be9b02a005d5a2eebb12e2b81a`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas; nenhuma cláusula normativa foi alterada.
+- **Disposição:** R2 permanece BLOCKED / NÃO APROVADO. A aprovação formal depende de CI nos SHAs candidatos, revisão independente, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## Addendum — correções R2-AUD-001–008 (07/12/2026)
+
+As PRs #1587, #1582, #1584, #1585 e #1586 foram integradas à main após CI integral PASS. Os SHAs de merge, contagens de teste/mutação e limites de evidência estão na [matriz de correções](R2_AUDIT_2026-12-07_CORRECTIONS.md). AUD-002 (#1583) permanece aberta para corrigir o inventário de mutation testing após a integração de snapshot e validar atomicidade no SHA final. AUD-008 (#1588) reconcilia a documentação e aguarda CI no head atual. **R2 continua BLOCKED / NÃO APROVADO**; a auditoria independente, closeout e aprovação explícita permanecem obrigatórios.
+
+
+## Addendum — AUD-002 integrada (07/12/2026)
+
+A PR #1583 foi integrada à main no merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`. CI #47868687909 terminou SUCCESS no head candidato `7981c780e87a224631f641387eb1196cb30b87bc`: 397/397 testes PASS e 58/58 mutantes KILLED. A cobertura mantém os mutantes anteriores de replay/deadline/snapshot e acrescenta o discriminador de batch preflight. R2 permanece BLOCKED / NÃO APROVADO até a auditoria independente, closeout e aprovação explícita.

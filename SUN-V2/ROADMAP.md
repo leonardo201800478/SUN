@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 com automação validada na `main` pelo merge PR #1580, SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS: R2 378/378 + 57/57 mutantes KILLED; R2-B 401/401 + 23/23 mutantes KILLED; P_d/H_d PASS. R2 permanece BLOCKED / NÃO APROVADO até auditoria adversarial independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.**
+> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado pela PR #1580; CI pós-merge #47833816043 SUCCESS no predecessor executável. AUD-001–007 foram integrados pelas seis PRs #1582–#1587 após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED; AUD-008 (#1588) está em reconciliação documental. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.**
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
-**Status vigente:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` para auditoria independente (PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`), automação PASS na CI pós-merge #47833816043; R2 continua BLOCKED / NÃO APROVADO até auditoria Antigravity independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. `accept_batch()` atômico e `input_cursor` permanecem decisões normativas publicadas. A baseline CHRONOS da PR #1569 continua proposta técnica para R5, não decisão aprovada. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
+**Status vigente:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` pela PR #1580; seis PRs de correção AUD-001–007 (#1582–#1587) integradas após CI PASS, incluindo AUD-002 (#1583; 397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. R2 continua BLOCKED / NÃO APROVADO até auditoria Antigravity independente, closeout e aprovação explícita. R3–R5 NÃO APROVADOS. `accept_batch()` atômico e `input_cursor` permanecem decisões normativas publicadas. A baseline CHRONOS da PR #1569 continua proposta técnica para R5, não decisão aprovada. A primeira fatia vertical SMS continua bloqueada até R5 vigente.
 **Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (07/12/2026):** executar a auditoria adversarial independente completa do código publicado na `main` usando `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md` no Antigravity/VS Code; registrar findings com SHA/linhas/evidências e propor correções em PRs separadas. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (07/12/2026):** concluir a reconciliação documental na PR #1588 e integrar após CI; então gerar novo brief Antigravity no SHA final e executar auditoria adversarial independente. Todas as correções funcionais AUD-001–007 já estão integradas. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
@@ -558,3 +558,8 @@ A candidata de referência R2 e o executor R2-B foram publicados na `main` pela 
 A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/runs/47833816043) terminou SUCCESS no próprio merge SHA: R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS; Windows Rust fmt/Clippy/testes/build Release, PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. PSG, R3 e workflow validation SKIPPED.
 
 **Disposição:** publicação concluída; auditoria Antigravity independente ainda NÃO EXECUTADA. R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## R2 correction cycle — 07/12/2026
+
+A auditoria operacional posterior à publicação #1580 abriu correções para R2-AUD-001–007. Todas as seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os documentos e aguarda CI final. R2 continua BLOCKED / NÃO APROVADO até auditoria independente, closeout e aprovação explícita. Não iniciar R3 nem produção CHRONOS/V2.
