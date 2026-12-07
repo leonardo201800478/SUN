@@ -1,11 +1,12 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. Correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) permanece em validação no head `7981c780e87a224631f641387eb1196cb30b87bc`; AUD-008 (#1588) atualiza a documentação. A auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+
 
 **Data:** 2026-12-05
-**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. Último SHA validado: `464450ea9aa285503b2431db9f036775ce2d46ac`, CI integral #47590977317 SUCCESS. A candidata de continuidade após as correções de AUD-005 e AUD-003 está no HEAD `edc734fb3527908191499ce57947ad5d3ca326c1`; a nova validação CI ainda não foi localizada. AUD-003 foi corrigido na candidata: 56/56 mutantes agora exigem fragmento de asserção discriminante. Nenhum gate foi promovido.
-**Baseline normativa vigente:** R1 v0.3.21 APROVADO, conteúdo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
+**Estado vigente:** R2 **BLOCKED — NÃO APROVADO**. A candidata publicada na main pela PR #1580 passou na CI pós-merge #47833816043 no SHA executável `ff187dd4b59b93593282bd7698078c4faf8df3ea`. A revisão operacional de 07/12 identificou os achados R2-AUD-001–007. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados após CI PASS; AUD-002 permanece em validação na PR #1583. A auditoria independente, closeout e aprovação explícita continuam pendentes. Nenhum gate foi promovido.
+**Baseline normativa vigente:** R1 v0.3.21 APROVADO pela PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` corresponde à atualização administrativa após PR #1573; comparação de conteúdo indica apenas mudanças de status/governança, sem alteração de cláusulas normativas.
 **Baseline de repositório inspecionada:** `main` HEAD `fbbf77b356b9ebd8a74ff5a2a47513c31b94e42c`.
 **Escopo:** somente R2 — modelo de referência independente. Nenhum código de produção CHRONOS/V2 foi alterado ou autorizado.
 
@@ -443,3 +444,13 @@ A revisão do runner confirmou que o classificador anterior aceitava um Assertio
 - **Integridade de evidência:** os relatórios JSON registram o SHA exato `09fd9d1...`, oráculo R2 SHA-256 `3e27b3d387b0af3fa30fd78626e8fd3cc00e1ef289e7b68192c5b3d838a494fb`, runner R2 SHA-256 `84af62a621f27b03dc6670acafb37b740f29282f379eaed0eb0b6296235f0445`; R2-B oracle SHA-256 `a2bb28f3cdfaba81cfad38d4ea17e61794fca948bbdbd00a677d47f1fbb51ae3`, runner SHA-256 `3b9c93719e35659777badc7b1067d7cf2fe17f1879d984f7654775af6ab32e0e`.
 - **Disposição do finding do executor:** FIXED AND AUTOMATED VALIDATION PASS. A validação será repetida no HEAD final da PR #1575 após sincronização documental.
 - **Disposição do gate R2:** continua BLOCKED / NÃO APROVADO. Não há review adversarial independente submetido; a tentativa anterior de Codex Review falhou por limite de uso. Closeout e aprovação explícita R2 permanecem pendentes. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
+
+
+## Addendum — achados R2-AUD-001–008 (07/12/2026)
+
+A publicação #1580 e sua CI pós-merge não encerram os achados adicionais desta rechecagem. Foram abertas correções separadas para R2-AUD-001–007 nas PRs Draft #1582–#1587. No momento deste registro, as correções estão implementadas em branches, mas a CI dos SHAs candidatos permanece pendente; nenhum achado recebe estado CI_VERIFIED. R2-AUD-008 reconcilia a governança documental e os hashes do contrato R1, preservando R1 v0.3.21 sem alterações. A matriz operacional, heads, limites e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). R2 permanece BLOCKED / NÃO APROVADO; auditoria independente e aprovação explícita continuam obrigatórias.
+
+
+## Addendum — publicação das correções 07/12/2026
+
+Cinco PRs de correção foram integradas após execução de CI nos SHAs exatos: #1587 (mutation runner), #1582 (deadline generation), #1584 (replay horizon), #1585 (participant taxonomy) e #1586 (snapshot invariants). AUD-002 (#1583) continua em validação e AUD-008 (#1588) reconcilia os registros documentais. Esses merges não aprovam R2. O gate permanece BLOCKED até a validação final de AUD-002, auditoria adversarial independente, closeout e aprovação explícita do responsável.
