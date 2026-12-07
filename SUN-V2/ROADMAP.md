@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (07/12/2026):** executar a auditoria adversarial independente completa do código publicado na `main` usando `SUN-V2/verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md` no Antigravity/VS Code; registrar findings com SHA/linhas/evidências e propor correções em PRs separadas. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (07/12/2026):** concluir a revalidação dos achados R2-AUD-001–007 nas PRs Draft #1582–#1587, verificar CI e atomicidade nos SHAs exatos e integrar somente após revisão/autorização. Em seguida, gerar novo brief Antigravity no SHA final e executar auditoria adversarial independente. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
@@ -558,3 +558,8 @@ A candidata de referência R2 e o executor R2-B foram publicados na `main` pela 
 A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/runs/47833816043) terminou SUCCESS no próprio merge SHA: R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS; Windows Rust fmt/Clippy/testes/build Release, PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. PSG, R3 e workflow validation SKIPPED.
 
 **Disposição:** publicação concluída; auditoria Antigravity independente ainda NÃO EXECUTADA. R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+
+
+## R2 correction cycle — 07/12/2026
+
+A auditoria operacional posterior à publicação #1580 abriu correções separadas para R2-AUD-001–007 nas PRs Draft #1582–#1587. A CI dessas branches está pendente no momento do registro. A reconciliação de status, hashes R1 e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md). Não iniciar R3, não promover R2 e não gerar brief final antes de integrar as correções aprovadas e identificar o SHA final.
