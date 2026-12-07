@@ -60,7 +60,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 2. Submit the independent Antigravity audit and record findings against that exact SHA.
 3. Resolve any new findings in separate PRs, with CI and evidence.
 4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
-**Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) and documentary reconciliation PR #1588 are merged after CI PASS. PR #1589 synchronized the final status summaries; current main HEAD is `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`. R2 is not approved.
+**Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) and documentary reconciliation PR #1588 are merged after CI PASS. PR #1589 synchronized the final status summaries at merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; PR #1591 made the next audit target resolve the live `main` branch tip. R2 is not approved.
 
 ## 7. Final functional correction integration — 07/12/2026
 
@@ -71,9 +71,14 @@ All audit correction PRs AUD-001–008 are merged: #1582–#1588. PR #1589 synch
 
 ## 8. AUD-008 final integration — 07/12/2026
 
-PR #1588 was merged to main at `516d5c8737d3d03a1ff2aebd08647698d3785183`. CI #47870554968 completed SUCCESS on head `09f939bfe39fb139bebdea22260a2b99f88ec59d`: Windows Rust workspace regression, PowerShell tooling, V1 isolation, change-impact, CHRONOS R2 Python reference suite, documentation patch hygiene and Windows x64 quality/unit regression all PASS. All eight correction PRs #1582–#1588 are integrated. This does not approve R2: the independent Antigravity review, formal R2 closeout and explicit owner approval remain pending. Generate a replacement audit brief from this final main SHA before proceeding.
+PR #1588 was merged to main at `516d5c8737d3d03a1ff2aebd08647698d3785183`. CI #47870554968 completed SUCCESS on head `09f939bfe39fb139bebdea22260a2b99f88ec59d`: Windows Rust workspace regression, PowerShell tooling, V1 isolation, change-impact, CHRONOS R2 Python reference suite, documentation patch hygiene and Windows x64 quality/unit regression all PASS. All eight correction PRs #1582–#1588 are integrated. This does not approve R2: the independent Antigravity review, formal R2 closeout and explicit owner approval remain pending. Generate a replacement audit brief from the current `main` branch tip, resolving its SHA immediately before the audit.
 
 
 ## 9. Final status synchronization PR #1589 — 07/12/2026
 
 PR #1589 was merged at `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; CI #47871410288 SUCCESS on candidate `f85c97accd420e5edea36c4be890c29762b0c0b8`. It corrects the final documentation state after AUD-008 itself was merged by #1588. All eight audit correction PRs #1582–#1588 are integrated, and the post-merge status synchronization #1589 is integrated. R2 remains BLOCKED / NOT APPROVED pending the independent Antigravity audit, formal closeout and explicit owner approval. Generate the new audit brief against the current main branch tip, resolved immediately before the audit.
+
+
+## 10. Dynamic audit target synchronization — 07/12/2026
+
+PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #47872825748 SUCCESS. It removes the stale hardcoded future-audit SHA and requires the next independent Antigravity brief to resolve the live `main` branch tip immediately before execution. The correction PRs AUD-001–008 remain fully integrated. R2 remains BLOCKED / NOT APPROVED until independent audit, formal closeout and explicit owner approval.
