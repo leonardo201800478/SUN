@@ -96,6 +96,11 @@ def _validate(ledger: object) -> str | None:
     return None
 
 
+def validate_resource_ledger(ledger: object) -> str | None:
+    """Validate a resource ledger without reserving capacity or mutating state."""
+    return _validate(ledger)
+
+
 def reserve(
     ledger: ResourceLedger,
     identity: str,
