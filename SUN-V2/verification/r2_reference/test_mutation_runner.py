@@ -1,5 +1,9 @@
 """Regression tests for strict, structured mutation-runner classification."""
+import os
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import run_mutation_tests as runner
@@ -33,6 +37,43 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         return runner._classify_mutation_results(
             result, returncode, set(targets), fragment
         )
+
+    def test_structured_subprocess_executes_only_declared_target_ids(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary)
+            (destination / "test_sample.py").write_text(
+                "import unittest\n"
+                "class SampleTests(unittest.TestCase):\n"
+                "    def test_case(self): self.assertTrue(True)\n"
+                "class OtherTests(unittest.TestCase):\n"
+                "    def test_unrelated(self): self.fail('must not run')\n",
+                encoding="utf-8",
+            )
+            result, returncode, diagnostic = runner._run_structured_unittest(
+                destination, os.environ.copy(), (TARGET,),
+            )
+        self.assertEqual(returncode, 0, diagnostic)
+        self.assertEqual(result["executed_test_ids"], [TARGET])
+        self.assertEqual(result["tests_run"], 1)
+        self.assertEqual(result["failures"], [])
+        self.assertEqual(result["errors"], [])
+
+    def test_nonzero_exit_code_cannot_be_overridden_by_success_report(self):
+        result = self.classify(report(), returncode=1)
+        self.assertEqual(result["status"], "ERROR")
+
+    def test_structured_subprocess_timeout_is_not_a_kill(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.object(
+                runner.subprocess, "run",
+                side_effect=subprocess.TimeoutExpired(cmd="python", timeout=60),
+            ):
+                payload, returncode, diagnostic = runner._run_structured_unittest(
+                    Path(temporary), os.environ.copy(), (TARGET,),
+                )
+        self.assertIsNone(payload)
+        self.assertEqual(returncode, 124)
+        self.assertIn("TimeoutExpired", diagnostic)
 
     def test_exact_target_assertion_message_is_killed(self):
         result = self.classify(report(failures=(failure(),)))

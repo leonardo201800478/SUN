@@ -216,7 +216,10 @@ def _run_structured_unittest(
             text=True,
             capture_output=True,
             check=False,
+            timeout=60,
         )
+    except subprocess.TimeoutExpired as exc:
+        return None, 124, f"TimeoutExpired: {exc}"
     except OSError as exc:
         return None, 1, f"{type(exc).__name__}: {exc}"
     output = completed.stdout + completed.stderr

@@ -1,5 +1,6 @@
 """Regression tests for strict, structured mutation-runner classification."""
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -91,6 +92,10 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "ERROR")
 
+    def test_nonzero_exit_code_cannot_be_overridden_by_success_report(self):
+        result = self.classify(report(), returncode=1)
+        self.assertEqual(result["status"], "ERROR")
+
     def test_runner_process_failure_is_error(self):
         result = self.classify(report(failures=(failure(),)), returncode=1)
         self.assertEqual(result["status"], "ERROR")
@@ -152,6 +157,19 @@ class MutationRunnerClassificationTests(unittest.TestCase):
         self.assertEqual(result["status"], "INVALID")
         execute.assert_not_called()
 
+
+    def test_structured_subprocess_timeout_is_not_a_kill(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.object(
+                runner.subprocess, "run",
+                side_effect=subprocess.TimeoutExpired(cmd="python", timeout=60),
+            ):
+                payload, returncode, diagnostic = runner._run_structured_unittest(
+                    Path(temporary), os.environ.copy(), (TARGET,),
+                )
+        self.assertIsNone(payload)
+        self.assertEqual(returncode, 124)
+        self.assertIn("TimeoutExpired", diagnostic)
 
     def test_mutation_subprocess_executes_only_declared_target_ids(self):
         target = "test_scope.ScopeTests.test_target"
