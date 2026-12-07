@@ -57,7 +57,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence (status atualizado após auditoria Manus)
 1. Reauditar independentemente o HEAD pós-PR #1598; a correção integral AUD-001 foi integrada, mas o parecer Manus original não pode ser promovido a PASS sem nova execução independente.
-2. Registrar decisão explícita do responsável para AUD-004 (classificação de conjunto vazio/owner ausente) e AUD-006 (proveniência/binding de phase_order), sem modificar R1 v0.3.21.
+2. Implementar e validar as decisões ratificadas para AUD-004 (PR #1600) e AUD-006 (PR #1601), sem modificar R1 v0.3.21.
 3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
 4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
 5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
@@ -96,9 +96,9 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 | AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 integrada (CI PASS); follow-up #1598 moveu a guarda também antes da validação de conversões (CI #47894698682 PASS) |
 | AUD-002 | FAIL somente em R2-B: prefixo de lote publicado após falha tardia e ledger de efeitos inconsistente | PR #1596 integrada (CI #47893990469 PASS); PR #1594 foi fechada como substituída |
 | AUD-003 | PASS focalizado, 60 testes | Não promove cobertura integral |
-| AUD-004 | NEEDS CONTRACT INTERPRETATION | Conjunto vazio/owner omitido; decisão do responsável necessária |
+| AUD-004 | RATIFIED; implementation PR #1600 | Conjunto ausente/vazio/incompleto/owner omitido → Blocked, conforme R1 §16.1.9–10; CI/revisão pendentes |
 | AUD-005 | BLOCKED para comparação diferencial snapshot/replay R2-B | Cursor reduzido não equivale a ReplayLog completo; testes são candidate-local |
-| AUD-006 | NEEDS CONTRACT INTERPRETATION | Prova/proveniência de phase_order não está totalmente formalizada no R1 |
+| AUD-006 | RATIFIED; implementation PR #1601 | Relação/evidência profile-owned obrigatória; ausência/incompatibilidade → IndeterminateCausalOrder; CI/revisão pendentes |
 | AUD-007 | PASS focalizado, 19 testes por árvore | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
 
@@ -116,6 +116,7 @@ O responsável ratificou as interpretações AUD-004 e AUD-006 nesta conversa. A
 - Conversão de clock não comparável → `IndeterminateCausalOrder`.
 - `deadline_publish`, `deadline_cancel` e `deadline_replace` têm conjuntos profile-owned distintos. Substituição usa exclusivamente `deadline_replace` e efetua cancelamento/publicação como uma única transição atômica.
 - A precedência `D<=W` permanece anterior à resolução dos participantes, evidência de fase e microstep.
+- Implementação: PR #1600.
 
 ### AUD-006 — prova de precedência de fase
 
@@ -125,5 +126,7 @@ O responsável ratificou as interpretações AUD-004 e AUD-006 nesta conversa. A
 - Descritor malformado → `InvalidInput`.
 - Não fechar watermark nem arbitrar conflitos não comutativos sem ordem estrita validada.
 - Cancelamento em `C=D` exige relation/evidence no escopo `deadline_cancel_claim`.
+- Snapshot/restore preserva relation ID, perfil/revisão e evidence ID.
+- Implementação: PR #1601.
 
-**Implementação:** PR #1600 (AUD-004) e PR #1601 (AUD-006) nesta sequência de branches. Ambas dependem de CI aplicável, revisão do diff, reauditoria independente pós-correção e closeout formal. R2 permanece BLOCKED / NÃO APROVADO até esses gates e aprovação explícita.
+**Status de validação:** as PRs aguardam CI/revisão verificáveis e reauditoria independente pós-correção. R2 permanece BLOCKED / NÃO APROVADO até closeout formal e aprovação explícita.
