@@ -46,6 +46,74 @@ def publish(book, state, *, identity="evt", generation=1, at=10,
 
 
 class R2BPublicationTests(unittest.TestCase):
+    def test_publication_empty_or_owner_omitted_class_set_is_blocked(self):
+        baseline = machine()
+        cases = (
+            (),
+            (("deadline_publish", frozenset()),),
+            (("deadline_publish", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                book = DeadlineBook()
+                result = publish(book, state, at=10)
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, book)
+
+    def test_cancellation_empty_or_owner_omitted_class_set_is_blocked(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2)
+        cases = (
+            (),
+            (("deadline_cancel", frozenset()),),
+            (("deadline_cancel", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                result = cancel_deadline(
+                    initial, state, owner="cpu", identity="evt",
+                    generation=1, at_common=Fraction(4),
+                )
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, initial)
+
+    def test_replacement_uses_its_own_participant_class(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2)
+        declarations = (
+            ("deadline_publish", frozenset({"cpu"})),
+            ("deadline_cancel", frozenset({"cpu", "vdp"})),
+            ("deadline_replace", frozenset({"cpu"})),
+        )
+        state = make_state(
+            profile=baseline.profile,
+            domains=baseline.domains,
+            expected_participants=("cpu", "vdp"),
+            input_participants=declarations,
+        )
+        result = replace_deadline(
+            initial, state, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(15), new_effect_id="effect:evt:2",
+        )
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            [item.status for item in result.book.deadlines],
+            [DeadlineStatus.CANCELLED, DeadlineStatus.SCHEDULED],
+        )
+
     def test_future_deadline_is_owned_and_published(self):
         result = publish(DeadlineBook(), machine(), at=10)
         self.assertEqual(result.code, DeadlineCode.ACCEPTED)
