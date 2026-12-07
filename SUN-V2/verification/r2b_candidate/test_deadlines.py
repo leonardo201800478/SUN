@@ -1450,7 +1450,7 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, new_book)
 
-    def test_partial_profile_relation_cannot_order_noncommutative_pair):
+    def test_partial_profile_relation_cannot_order_noncommutative_pair(self):
         base = phase_fixture()
         partial = PhaseRelation(
             relation_id="sms-partial-order",
