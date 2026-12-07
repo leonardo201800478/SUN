@@ -1569,6 +1569,17 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(restored_cancellation.phase_relation_id, relation.relation_id)
         self.assertEqual(restored_cancellation.phase_profile_revision, revision)
 
+        stale_revision = replace(
+            state,
+            deadlines=(replace(deadline, phase_profile_revision="stale-profile-revision"),),
+        )
+        self.assertEqual(capture(stale_revision).code, SnapshotCode.INVALID_INPUT)
+        missing_binding = replace(
+            state,
+            phase_evidence_bindings=(cancellation_binding,),
+        )
+        self.assertEqual(capture(missing_binding).code, SnapshotCode.INVALID_INPUT)
+
 
     def test_restore_descriptor_precedes_snapshot_compatibility(self):
         active = machine()
