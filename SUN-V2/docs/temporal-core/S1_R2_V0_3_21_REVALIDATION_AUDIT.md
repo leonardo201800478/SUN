@@ -1,7 +1,7 @@
 # SUN V2 — auditoria de revalidação R2 contra R1 v0.3.21
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. Correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) atualiza a documentação. A auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. Correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) foi integrado no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. A auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 
 **Data:** 2026-12-05
@@ -453,9 +453,14 @@ A publicação #1580 e sua CI pós-merge não encerraram os achados adicionais d
 
 ## Addendum — publicação das correções 07/12/2026
 
-Seis PRs de correção foram integradas após execução de CI nos SHAs exatos: #1587 (mutation runner), #1582 (deadline generation), #1583 (replay/resource preflight), #1584 (replay horizon), #1585 (participant taxonomy) e #1586 (snapshot invariants). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os registros documentais. Esses merges não aprovam R2. O gate permanece BLOCKED até auditoria adversarial independente, closeout e aprovação explícita do responsável.
+Seis PRs de correção foram integradas após execução de CI nos SHAs exatos: #1587 (mutation runner), #1582 (deadline generation), #1583 (replay/resource preflight), #1584 (replay horizon), #1585 (participant taxonomy) e #1586 (snapshot invariants). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconciliou os registros documentais e foi integrado. Esses merges não aprovam R2. O gate permanece BLOCKED até auditoria adversarial independente, closeout e aprovação explícita do responsável.
 
 
 ## Addendum — fechamento dos findings funcionais (07/12/2026)
 
 AUD-001–007 foram integrados pelas PRs #1582–#1587. A última correção funcional, AUD-002 (#1583), passou em 397/397 testes e 58/58 mutantes KILLED na CI #47868687909 e foi integrada no merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`. AUD-008 (#1588) atualiza a documentação. Isso não fecha nem aprova o gate R2: auditoria independente, closeout formal e aprovação explícita permanecem obrigatórios.
+
+
+## Addendum — AUD-008 integrada (07/12/2026)
+
+A PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; CI #47870554968 SUCCESS. Todas as correções AUD-001–008 estão publicadas. R2 não está aprovado: permanecem obrigatórios a auditoria independente Antigravity no SHA final, o closeout formal e a aprovação explícita do responsável.
