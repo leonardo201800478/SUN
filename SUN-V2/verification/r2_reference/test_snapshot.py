@@ -1602,12 +1602,18 @@ class R2T11SnapshotTests(unittest.TestCase):
             state,
             deadlines=(replace(deadline, phase_profile_revision="stale-profile-revision"),),
         )
-        self.assertEqual(capture(stale_revision).code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(
+            capture(stale_revision).code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate deadline phase profile revision",
+        )
         missing_binding = replace(
             state,
             phase_evidence_bindings=(cancellation_binding,),
         )
-        self.assertEqual(capture(missing_binding).code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(
+            capture(missing_binding).code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate registered deadline phase evidence",
+        )
 
 
     def test_restore_descriptor_precedes_snapshot_compatibility(self):
