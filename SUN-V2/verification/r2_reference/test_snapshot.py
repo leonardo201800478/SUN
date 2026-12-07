@@ -1585,6 +1585,8 @@ class R2T11SnapshotTests(unittest.TestCase):
         restored = restore_operation(
             machine(), captured.artifact, expected_profile=profile,
             expected_version="R1-0.3.21",
+            restore_operation_id="restore-negative-phase-order",
+            parent_causal_line_id=captured.artifact.state.causal_line_id,
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         restored_deadline = restored.restored_state.deadlines[0]
