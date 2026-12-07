@@ -8,7 +8,7 @@ This directory contains an independent, test-only reference model for R2.
 ## Current gate status (2026-12-05)
 
 - **R1:** APPROVED — v0.3.21 (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`).
-- **R2:** **NOT APPROVED — adversarial audit ongoing.** PR #1575 remains open and unmerged. The authoritative current candidate SHA, exact CI run, AUD-001–AUD-007 findings and evidence are maintained in [S1 R2 revalidation audit](../../docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md) and [R2 traceability](../../docs/temporal-core/R2_TRACEABILITY.md). The numerical validation snapshot and test inventory below are historical and must not be treated as current-head evidence.
+- **R2:** **NOT APPROVED — corrections and independent audit pending.** PR #1580 published the candidate on `main`; CI #47833816043 validates the executable predecessor SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. New findings R2-AUD-001–007 are being addressed in Draft PRs #1582–#1587; their CI is pending. The current correction matrix is in [R2 audit corrections](../../docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md). The numerical validation snapshot and test inventory below are historical and must not be treated as evidence for correction branches.
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
 - This directory remains an independent, test-only oracle; it is not backend/runtime code.
