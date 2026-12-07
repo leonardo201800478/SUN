@@ -864,9 +864,9 @@ def cancel_deadline(
     ):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "invalid cancellation descriptor")
-    book_error = _validate_book_state(book, state)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
     deadline = _find(book, identity, generation)
     if deadline is None or deadline.owner != owner:
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
