@@ -889,7 +889,7 @@ def main() -> int:
             ),
 
 
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency"
+            "expected_failure_fragment": "R2-MUTATION: snapshot must validate deadline phase profile revision"
         },
         {
             "name": "B_snapshot_accepts_missing_required_component_payload",
