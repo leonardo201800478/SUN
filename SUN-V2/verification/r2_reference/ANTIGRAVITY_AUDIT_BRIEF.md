@@ -1,4 +1,4 @@
-> **NOTICE — 07/12/2026:** This brief predates the final integration of AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007, and the completed AUD-002 correction in PR #1583 (397/397 tests and 58/58 mutants PASS). Do not treat it as the final re-audit package. A replacement brief must be generated from the exact final merged SHA after all AUD-001–007 corrections are integrated; documentary reconciliation is in PR #1588. R2 remains BLOCKED / NOT APPROVED.
+> **NOTICE — 07/12/2026:** This brief predates the final integration of AUD-001, AUD-003, AUD-004, AUD-005/006 and AUD-007, and the completed AUD-002 correction in PR #1583 (397/397 tests and 58/58 mutants PASS). Do not treat it as the final re-audit package. A replacement brief must be generated from the exact final merged SHA after all AUD-001–007 corrections are integrated; documentary reconciliation PR #1588 is merged at `516d5c8737d3d03a1ff2aebd08647698d3785183`. R2 remains BLOCKED / NOT APPROVED.
 
 # Antigravity — R2 independent code audit brief
 
@@ -90,3 +90,6 @@ Return the complete review as a Markdown report in the Antigravity response firs
 ## Publication check
 
 Before reviewing, confirm that this file is present on `main`, record the exact checked-out HEAD, and compare the reviewed tree with the CI artifact SHA. If they differ, do not reuse CI results without verifying the changed files.
+
+
+> **FINAL STATUS — 07/12/2026:** AUD-001–008 corrections are merged in main at `516d5c8737d3d03a1ff2aebd08647698d3785183`. This brief remains a superseded pre-correction package. Generate a fresh independent audit brief from that exact final SHA; do not treat green CI as independent approval. R2 remains BLOCKED / NOT APPROVED until the independent review, formal closeout and explicit owner approval.

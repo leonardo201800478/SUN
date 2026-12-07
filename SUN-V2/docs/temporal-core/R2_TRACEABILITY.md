@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. As correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) atualiza a documentação. Ver [matriz de correções R2](R2_AUDIT_2026-12-07_CORRECTIONS.md). R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-07:** R2 permanece BLOCKED / NÃO APROVADO. As correções AUD-001 (#1582), AUD-003 (#1584), AUD-004 (#1585), AUD-005/006 (#1586) e AUD-007 (#1587) foram integradas após CI PASS. AUD-002 (#1583) foi integrado após CI #47868687909 PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) foi integrado, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. Ver [matriz de correções R2](R2_AUDIT_2026-12-07_CORRECTIONS.md). R3–R5 e produção CHRONOS/V2 continuam bloqueados.
 
 
 > **Estado vigente — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`, CI pós-merge #47833816043 SUCCESS. AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados; AUD-002 (#1583) está integrado após CI PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) aguarda CI documental. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
@@ -167,9 +167,14 @@ A revisão operacional identificou R2-AUD-001–008. As seis PRs funcionais #158
 
 ## Addendum — estado das correções 07/12/2026
 
-A rastreabilidade dos achados de auditoria registra os seis PRs funcionais integrados (#1582–#1587). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. A reconciliação documental (#1588) mantém R1 v0.3.21 inalterada e R2 BLOCKED. Os resultados das PRs integradas estão registrados com seus merge SHAs e CI exata em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Não transferir evidência entre SHAs nem promover o gate R2 sem auditoria independente e closeout formal.
+A rastreabilidade dos achados de auditoria registra os seis PRs funcionais integrados (#1582–#1587). AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. A reconciliação documental (#1588) foi integrada, mantendo R1 v0.3.21 inalterada e R2 BLOCKED. Os resultados das PRs integradas estão registrados com seus merge SHAs e CI exata em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Não transferir evidência entre SHAs nem promover o gate R2 sem auditoria independente e closeout formal.
 
 
 ## Addendum — AUD-002 PASS / MERGED (07/12/2026)
 
 PR #1583 foi integrada, merge SHA `27137db560cb8c933a6db2034f7b464d195daf0a`; CI #47868687909 SUCCESS no head exato `7981c780e87a224631f641387eb1196cb30b87bc`. Resultado R2: 397/397 testes PASS e 58/58 mutantes KILLED. AUD-001–007 estão integrados. AUD-008 (#1588) é a única PR documental aberta. R2 continua BLOCKED / NÃO APROVADO até auditoria independente e closeout.
+
+
+## Addendum — AUD-008 MERGED (07/12/2026)
+
+PR #1588 foi integrada no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; CI #47870554968 SUCCESS. Todas as correções AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO somente até auditoria independente, closeout formal e aprovação explícita do responsável. A próxima evidência obrigatória é uma nova auditoria Antigravity no SHA final.
