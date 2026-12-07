@@ -628,9 +628,9 @@ def publish_deadline(
     ):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "invalid deadline descriptor")
-    book_error = _validate_book_state(book, state)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
     # R1 §16.12: generation validity is structural and must be diagnosed
     # before participant resolution or temporal admissibility.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -650,6 +650,11 @@ def publish_deadline(
     if book.watermark_common is not None and at_common <= book.watermark_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "deadline is at or behind the closed global cut")
+    book_state_error = _validate_book_state(book, state)
+    if book_state_error is not None:
+        return DeadlineEvaluation(
+            book, book_state_error[0], book_state_error[1]
+        )
     state_error = _validate_reference_state(state)
     if state_error is not None:
         return DeadlineEvaluation(
