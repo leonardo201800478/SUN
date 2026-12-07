@@ -3,10 +3,10 @@
 
 > **ATUALIZAÇÃO VIGENTE — 2026-12-06 — CI #47670057060 / HEAD `b8e060ad19c43a4445a5644fd726140c55719b4e`:** validação automatizada concluída com SUCCESS neste SHA. Oráculo R2 principal: 370/370 testes PASS e 56/56 mutantes KILLED. Candidato R2-B: 395/395 testes PASS e 23/23 mutantes KILLED. P_d/H_d PASS. Windows Rust workspace (fmt, Clippy, testes e build Release), PowerShell, isolamento V1, change-impact, higiene documental e agregador PASS. Workflow validation, protótipos R3 e gerador PSG ficaram SKIPPED, não PASS. PR #1575 permanece OPEN e não mesclada. **R2 continua BLOCKED / NÃO APROVADO** até revisão adversarial independente, closeout e aprovação explícita; R3–R5 e código de produção CHRONOS/V2 permanecem bloqueados. Resultados são exclusivos do SHA indicado; qualquer atualização documental posterior exige CI vinculada ao novo HEAD.
 
-> **Estado vigente — PR #1575:** último SHA executável validado `464450ea9aa285503b2431db9f036775ce2d46ac`, CI #47590977317 SUCCESS (367/367 R2; 55/55 mutantes; P_d/H_d PASS; R2-B 384/384 e 23/23 mutantes). Candidata atual após correções adversariais AUD-005/AUD-003: `edc734fb3527908191499ce57947ad5d3ca326c1`; CI ainda NOT RUN. A candidata tem 56 mutantes com expected_failure_fragment obrigatório e validação adicional de integridade de reservas. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
+> **Estado vigente — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`, CI pós-merge #47833816043 SUCCESS. Correções adicionais R2-AUD-001–007 em Draft PRs #1582–#1587, aguardando CI e revisão. **R2 permanece BLOCKED / NÃO APROVADO**. Nenhum gate posterior ou produção é autorizado.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Base vigente para o overlay:** R1 v0.3.21 aprovada, blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`, PR #1572 / merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`.
+**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21 aprovada:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
@@ -157,3 +157,8 @@ Esta seção atualiza a disposição dos findings da auditoria independente. As 
 - CI #47830273489 no SHA `09fd9d1554e6b01cb2fe80ceab02da37bd0783f8`: R2 378/378 e 57/57 KILLED; R2-B 401/401 e 23/23 KILLED; P_d/H_d PASS; zero falhas/erros; `first_divergence=null`; worktree CLEAN. Rust/PowerShell/V1 isolation/change-impact/aggregate PASS. PSG, R3, workflow validation e docs hygiene SKIPPED.
 - PR #1578 foi incorporada à branch de revalidação por merge SHA `d9eb58fc7fc8b74ab955e8043e795828aee12294`; não foi mesclada na main.
 - **Gate:** a automação corrigida está validada no SHA da CI acima. R2 continua BLOCKED / NÃO APROVADO até revisão adversarial independente, closeout e aprovação explícita. R3–R5 não promovidos.
+
+
+## Addendum — R2-AUD-001–008 (07/12/2026)
+
+A revisão operacional subsequente identificou oito achados adicionais e abriu PRs de correção separadas. R2-AUD-001–007 estão em Draft nas PRs #1582–#1587, com CI pendente no momento do registro. R2-AUD-008 cobre a reconciliação documental, incluindo a distinção entre o blob normativo aprovado de R1 e seu blob administrativo atual. A matriz de heads, escopo e critérios de aceite está em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). Nenhum achado é considerado CI_VERIFIED até execução no SHA candidato exato. R2 permanece BLOCKED / NÃO APROVADO.
