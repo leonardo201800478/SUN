@@ -902,3 +902,8 @@ A PR #1583 foi integrada à main no merge SHA `27137db560cb8c933a6db2034f7b464d1
 ## Addendum — AUD-008 integrada (07/12/2026)
 
 A reconciliação documental AUD-008 foi integrada pela PR #1588, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; CI #47870554968 SUCCESS no head `09f939bfe39fb139bebdea22260a2b99f88ec59d`. Todas as correções AUD-001–008 estão publicadas. R2 continua BLOCKED / NÃO APROVADO até auditoria independente, closeout formal e aprovação explícita. O brief Antigravity anterior está supersedido; gerar um novo no SHA final antes da revisão independente.
+
+
+## Addendum — final main synchronization (07/12/2026)
+
+PR #1589 corrigiu os resumos pós-merge de AUD-008 e foi integrada no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. Todas as correções AUD-001–008 estão integradas. R2 permanece BLOCKED / NÃO APROVADO até auditoria independente, closeout formal e aprovação explícita. O novo brief Antigravity deve ser gerado contra o SHA atual da main, não contra o SHA anterior de #1588.
