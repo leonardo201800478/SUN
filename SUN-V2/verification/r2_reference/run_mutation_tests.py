@@ -873,13 +873,13 @@ def main() -> int:
             "source_relative": "snapshot_reference.py",
             "old": (
                 '        phase_error = _phase_observation_error(\n'
-                '            state,\\n'
-                '            relation_id=deadline.phase_relation_id,\\n'
-                '            phase_order=deadline.phase_order,\\n'
-                '            evidence_id=deadline.phase_evidence,\\n'
-                '            phase_profile=deadline.phase_profile,\\n'
-                '            phase_profile_revision=deadline.phase_profile_revision,\\n'
-                '            scope="deadline_watermark_group",\\n'
+                '            state,\n'
+                '            relation_id=deadline.phase_relation_id,\n'
+                '            phase_order=deadline.phase_order,\n'
+                '            evidence_id=deadline.phase_evidence,\n'
+                '            phase_profile=deadline.phase_profile,\n'
+                '            phase_profile_revision=deadline.phase_profile_revision,\n'
+                '            scope="deadline_watermark_group",\n'
                 '        )'
             ),
             "new": "        phase_error = None",
