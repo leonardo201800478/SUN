@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (07/12/2026):** gerar novo brief Antigravity no SHA final `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1` e executar auditoria adversarial independente. Todas as correções AUD-001–008 estão integradas; R2 continua BLOCKED até revisão independente, closeout e aprovação explícita. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (07/12/2026):** gerar novo brief Antigravity usando o SHA resolvido da branch `main` no momento da execução e executar auditoria adversarial independente. Todas as correções AUD-001–008 estão integradas; R2 continua BLOCKED até revisão independente, closeout e aprovação explícita. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
