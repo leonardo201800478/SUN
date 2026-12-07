@@ -406,7 +406,11 @@ def _validate_replay_log(log: object, state: "MachineState") -> str | None:
             if type(effect.transaction_identity) is not str or not effect.transaction_identity.strip():
                 return "pending input effect lacks transaction identity"
             transaction = transactions.get(effect.transaction_identity)
-            if transaction is None or effect.effect_identity not in transaction.pending_effects:
+            if (
+                transaction is None
+                or transaction.state in (TransactionState.COMPLETED, TransactionState.CANCELLED)
+                or effect.effect_identity not in transaction.pending_effects
+            ):
                 return "pending input effect is not represented by an active transaction"
     return None
 
@@ -587,7 +591,10 @@ def _optional_nonblank_text(value: object) -> bool:
     return value is None or (type(value) is str and bool(value.strip()))
 
 
-def _validate_state(state: object) -> str | None:
+def _validate_state(
+    state: object, *, allow_missing_replay_log: bool = False,
+    allow_missing_required_components: bool = False,
+) -> str | None:
     """Validate every component and partial-effect ledger before capture/restore."""
     if not isinstance(state, MachineState):
         return "invalid machine state"
@@ -667,7 +674,10 @@ def _validate_state(state: object) -> str | None:
         ):
             return "invalid or incompatible versioned component payload"
         component_ids.add(payload.component_identity)
-    if not set(state.required_components).issubset(component_ids):
+    if (
+        not allow_missing_required_components
+        and not set(state.required_components).issubset(component_ids)
+    ):
         return "required component payload is missing"
     if type(state.input_contracts) is not tuple:
         return "invalid profile input-contract collection"
@@ -712,7 +722,7 @@ def _validate_state(state: object) -> str | None:
             or type(deadline.commutative) is not bool
             or type(deadline.microstep) is not int or deadline.microstep < 0
             or (deadline.phase_order is not None and (
-                type(deadline.phase_order) is not int or deadline.phase_order < 0
+                type(deadline.phase_order) is not int
             ))
             or (deadline.phase_evidence is not None and (
                 type(deadline.phase_evidence) is not str or not deadline.phase_evidence.strip()
@@ -724,8 +734,16 @@ def _validate_state(state: object) -> str | None:
             return "invalid deadline effect ledger"
         if set(deadline.committed_effects).intersection(deadline.pending_effects):
             return "overlapping deadline effect ledger"
-        if deadline.state in (DeadlineState.SCHEDULED, DeadlineState.CLAIMED) and deadline.committed_effects:
+        if deadline.state in (
+            DeadlineState.SCHEDULED, DeadlineState.CLAIMED,
+        ) and deadline.committed_effects:
             return "pre-dispatch deadline contains committed effects"
+        if (
+            state.watermark is not None
+            and deadline.state is DeadlineState.SCHEDULED
+            and deadline.at_common <= state.watermark
+        ):
+            return "scheduled/cancel-pending deadline is at/before closed watermark"
         if deadline.state in (DeadlineState.CANCELLED, DeadlineState.SUPERSEDED) and deadline.committed_effects:
             return "cancelled or superseded deadline contains committed effects"
         if deadline.state is DeadlineState.COMPLETED and deadline.pending_effects:
@@ -746,6 +764,7 @@ def _validate_state(state: object) -> str | None:
             for item in ordered[:-1]
         ):
             return "older deadline generation is not terminal"
+    pending_cancellation_keys = set()
     for cancellation in state.pending_cancellations:
         if (
             not isinstance(cancellation, CancellationRecord)
@@ -758,7 +777,7 @@ def _validate_state(state: object) -> str | None:
                 type(cancellation.microstep_level) is not int or cancellation.microstep_level < 0
             ))
             or (cancellation.phase_order is not None and (
-                type(cancellation.phase_order) is not int or cancellation.phase_order < 0
+                type(cancellation.phase_order) is not int
             ))
             or (cancellation.phase_evidence is not None and (
                 type(cancellation.phase_evidence) is not str or not cancellation.phase_evidence.strip()
@@ -766,18 +785,24 @@ def _validate_state(state: object) -> str | None:
             or ((cancellation.phase_order is None) != (cancellation.phase_evidence is None))
         ):
             return "invalid pending cancellation descriptor"
+        cancellation_key = (cancellation.identity, cancellation.generation)
+        if cancellation_key in pending_cancellation_keys:
+            return "duplicate pending cancellation identity/generation"
+        pending_cancellation_keys.add(cancellation_key)
         deadline = next(
             (item for item in state.deadlines
-             if (item.identity, item.generation) == (cancellation.identity, cancellation.generation)),
+             if (item.identity, item.generation) == cancellation_key),
             None,
         )
         if deadline is None or deadline.owner != cancellation.owner:
             return "pending cancellation does not reference its deadline owner/generation"
-        if (
-            cancellation.at_common <= deadline.at_common
-            and state.watermark is not None
-            and state.watermark >= deadline.at_common
-        ):
+        if deadline.state is not DeadlineState.SCHEDULED:
+            return "pending cancellation references a non-scheduled or terminal deadline"
+        if cancellation.at_common > deadline.at_common:
+            return "pending cancellation occurs after its deadline"
+        if state.watermark is not None and cancellation.at_common <= state.watermark:
+            return "pending cancellation is at/before closed admission watermark"
+        if state.watermark is not None and state.watermark >= deadline.at_common:
             return "watermark closed through an unresolved suppressing cancellation"
     transaction_ids = set()
     for tx in state.transactions:
@@ -843,6 +868,11 @@ def _validate_state(state: object) -> str | None:
                 sample.active is not None for sample in wait.samples
             ):
                 return "UNKNOWN WAIT source was converted to a known signal level"
+            if (
+                (tx.state is TransactionState.WAITING)
+                != (wait.state is WaitCycleState.WAITING)
+            ):
+                return "transaction and WAIT-cycle lifecycle states disagree"
         if not _optional_nonblank_text(tx.error):
             return "invalid transaction error metadata"
         if type(tx.sampled) is not tuple or any(
@@ -871,7 +901,11 @@ def _validate_state(state: object) -> str | None:
             return "cancelled transaction contains committed effects"
         if tx.state is TransactionState.FAILED and (type(tx.error) is not str or not tx.error.strip()):
             return "failed transaction lacks error"
-    replay_error = _validate_replay_log(state.replay_log, state)
+    replay_error = (
+        None
+        if allow_missing_replay_log and state.replay_log is None
+        else _validate_replay_log(state.replay_log, state)
+    )
     if replay_error is not None:
         return replay_error
     irq = state.interrupts
@@ -972,32 +1006,26 @@ def _validate_state(state: object) -> str | None:
 
 
 def capture(state: MachineState) -> SnapshotEvaluation:
-    """Capture a supported immutable cut; unsupported replay composition produces no artifact."""
-    if isinstance(state, MachineState) and state.replay_log is None:
+    """Capture a supported immutable cut after validating its complete structure."""
+    invalid = _validate_state(
+        state, allow_missing_replay_log=True,
+        allow_missing_required_components=True,
+    )
+    if invalid:
+        return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, state, detail=invalid)
+    if state.replay_log is None:
         return SnapshotEvaluation(
             SnapshotCode.UNSUPPORTED, state,
             detail="replay log is unavailable for the requested causal cut",
         )
-    if (
-        isinstance(state, MachineState)
-        and type(state.required_components) is tuple
-        and type(state.component_payloads) is tuple
-        and state.required_components
-        and all(type(name) is str and name.strip() for name in state.required_components)
-    ):
-        present = {
-            item.component_identity for item in state.component_payloads
-            if isinstance(item, ComponentStatePayload)
-            and type(item.component_identity) is str
-        }
-        if not set(state.required_components).issubset(present):
-            return SnapshotEvaluation(
-                SnapshotCode.UNSUPPORTED, state,
-                detail="one or more required component payloads are unavailable",
-            )
-    invalid = _validate_state(state)
-    if invalid:
-        return SnapshotEvaluation(SnapshotCode.INVALID_INPUT, state, detail=invalid)
+    component_ids = {
+        payload.component_identity for payload in state.component_payloads
+    }
+    if not set(state.required_components).issubset(component_ids):
+        return SnapshotEvaluation(
+            SnapshotCode.UNSUPPORTED, state,
+            detail="one or more required component payloads are unavailable",
+        )
     irq = state.interrupts
     ambiguous = irq.acknowledge_active and (
         irq.device_effect_presence is AckPresence.UNKNOWN
@@ -1078,6 +1106,12 @@ def restore(
             detail="restore_operation_id and parent_causal_line_id are required",
             restore_registry=current_registry,
         )
+    if parent_causal_line_id != artifact.state.causal_line_id:
+        return SnapshotEvaluation(
+            SnapshotCode.INVALID_INPUT, active_state,
+            detail="restore parent line does not match snapshot source line",
+            restore_registry=current_registry,
+        )
     if artifact.profile != expected_profile or artifact.model_version != expected_version:
         return SnapshotEvaluation(
             SnapshotCode.INCOMPATIBLE, active_state,
@@ -1129,13 +1163,6 @@ def restore(
             detail="artifact contains an unsupported causal cut",
             restore_registry=current_registry,
         )
-    if parent_causal_line_id != artifact.state.causal_line_id:
-        return SnapshotEvaluation(
-            SnapshotCode.INVALID_INPUT, active_state,
-            detail="restore parent line does not match snapshot source line",
-            restore_registry=current_registry,
-        )
-
     fingerprint = _snapshot_fingerprint(artifact)
     previous = next(
         (item for item in current_registry.operations
