@@ -55,12 +55,13 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R2-B lifecycle-only behavior and non-comparable paths remain explicitly bounded.
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
-## 6. Next sequence
-1. Generate a new Antigravity brief from the current `main` branch tip, resolving its SHA immediately before the audit.
-2. Submit the independent Antigravity audit and record findings against that exact SHA.
-3. Resolve any new findings in separate PRs, with CI and evidence.
-4. Keep R2 BLOCKED until independent review, formal closeout and explicit owner approval.
-**Current recommendation:** `BLOCKED`. All six functional correction PRs (#1582–#1587, AUD-001–007) and documentary reconciliation PR #1588 are merged after CI PASS. PR #1589 synchronized the final status summaries at merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; PR #1591 made the next audit target resolve the live `main` branch tip. R2 is not approved.
+## 6. Next sequence (status atualizado após auditoria Manus)
+1. Concluir CI e revisão das correções abertas #1593 (AUD-001) e #1594 (AUD-002, somente R2-B); nenhum merge antes de CI aplicável PASS e revisão do diff.
+2. Registrar decisão explícita do responsável para AUD-004 (classificação de conjunto vazio/owner ausente) e AUD-006 (proveniência/binding de phase_order), sem modificar R1 v0.3.21.
+3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
+4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
+5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
+**Current recommendation:** `BLOCKED`. PRs #1582–#1589 continuam integradas como histórico; a auditoria Manus reabriu AUD-001 e encontrou AUD-002 em R2-B. PRs #1593 e #1594 são correções pendentes, não integradas.
 
 ## 7. Final functional correction integration — 07/12/2026
 
@@ -82,3 +83,23 @@ PR #1589 was merged at `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`; CI #478714102
 ## 10. Dynamic audit target synchronization — 07/12/2026
 
 PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #47872825748 SUCCESS. It removes the stale hardcoded future-audit SHA and requires the next independent Antigravity brief to resolve the live `main` branch tip immediately before execution. The correction PRs AUD-001–008 remain fully integrated. R2 remains BLOCKED / NOT APPROVED until independent audit, formal closeout and explicit owner approval.
+
+
+## 11. Auditoria independente Manus — 07/12/2026
+
+**Alvo:** `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`.
+**Método declarado:** checkout somente leitura, inspeção estática e testes focalizados; nenhum arquivo rastreado alterado; worktree limpo ao final.
+**Parecer:** **B — BLOCKED**. A auditoria não executou CI integral, suíte completa nem campanha integral de mutação no SHA auditado.
+
+| Finding | Resultado Manus | Tratamento |
+|---|---|---|
+| AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 aberta; validação estrutural movida antes de participantes/tempo e testes discriminantes adicionados |
+| AUD-002 | FAIL somente em R2-B: prefixo de lote publicado após falha tardia e ledger de efeitos inconsistente | PR #1594 aberta; falha retorna estado pré-lote e ledger exige correspondência exata |
+| AUD-003 | PASS focalizado, 60 testes | Não promove cobertura integral |
+| AUD-004 | NEEDS CONTRACT INTERPRETATION | Conjunto vazio/owner omitido; decisão do responsável necessária |
+| AUD-005 | BLOCKED para comparação diferencial snapshot/replay R2-B | Cursor reduzido não equivale a ReplayLog completo; testes são candidate-local |
+| AUD-006 | NEEDS CONTRACT INTERPRETATION | Prova/proveniência de phase_order não está totalmente formalizada no R1 |
+| AUD-007 | PASS focalizado, 19 testes por árvore | Campanha completa de mutação NOT RUN |
+| AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
+
+**Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
