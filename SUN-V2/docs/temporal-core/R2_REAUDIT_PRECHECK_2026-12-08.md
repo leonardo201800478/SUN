@@ -1,7 +1,7 @@
 # R2 final re-audit precheck — 2026-12-08
 
-**Disposition:** PRECHECK ONLY — NOT AN INDEPENDENT AUDIT — R2 BLOCKED / NOT APPROVED  
-**AUD-005:** scope proposal exists; explicit owner ratification remains pending.  
+**Disposition:** PRECHECK ONLY — NOT AN INDEPENDENT AUDIT — R2 BLOCKED / NOT APPROVED
+**AUD-005:** scope proposal exists; explicit owner ratification remains pending.
 **No production code changed.**
 
 ## 1. Exact publication baseline
