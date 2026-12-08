@@ -1524,3 +1524,13 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **Correção adicional de rastreabilidade:** PR #1607 também explicita em `R2_TRACEABILITY.md` que a continuação end-to-end T12 após capture/restore não está demonstrada pelos testes nomeados; o finding R2-RA-001 permanece sujeito à revisão independente.
 
 - **Finding adicional R2-RA-006:** os fixtures de snapshot do R2 primário usam `model_version=R1-0.3.21`; os fixtures R2-B usam `R1-0.3.18`. A matriz AUD-005 só permite comparar versão quando os identificadores coincidem; a evidência atual não demonstra fixtures pareadas com a mesma versão. Classificado MEDIUM / FACT+OBSERVATION; não inferir equivalência.
+
+
+## Ratificação do escopo AUD-005 — 08/12/2026
+
+- **Decisão explícita do responsável:** R2 primário é o único oracle independente. R2-B permanece candidato derivado e não é segundo oracle independente.
+- **AUD-005:** ratificado excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12. Não alegar paridade de snapshot/replay nem inferi-la por igualdade de cursor ou round-trip candidate-local.
+- **Projeção comum:** somente comparações campo a campo com semântica correspondente e fixtures pareadas demonstrando mesmo perfil, versão de modelo e corte causal. Os fixtures default analisados continuam desalinhados (R2 `R1-0.3.21`; R2-B `R1-0.3.18`).
+- **Não resolvido:** R2-RA-001 (composição end-to-end ReplayState → snapshot/capture/restore → retomada) permanece sujeito a revisão independente. A ratificação não aprova R2.
+- **CI PR #1607:** run #48058085256 SUCCESS no HEAD `468c9ae0be8f43fa2079a7bb5c36456e2ad62e2a`; Rust workspace, R2 Python reference, V1 isolation, PowerShell, change-impact, quality/unit e documentação PASS. R3, PSG e workflow validation SKIPPED.
+- **Próximos passos:** atualizar os documentos de decisão, obter auditoria independente read-only no HEAD live e tratar os findings; manter R2 BLOCKED / NÃO APROVADO até closeout e aprovação formal. R1 e R3–R5 permanecem NÃO APROVADOS; nenhuma produção CHRONOS/V2 antes de R5.
