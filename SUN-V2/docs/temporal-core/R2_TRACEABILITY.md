@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
- > **ATUALIZAÇÃO VIGENTE — 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 validado; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) é uma OBSERVATION candidata em investigação na Issue #1624. R2-RA-006 continua NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED / NÃO APROVADO; nenhum resultado é transferido entre SHAs.
+ > **ATUALIZAÇÃO VIGENTE — 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS no SHA exato `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`: R2 primário 425/425 testes, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED; change-impact, doc hygiene e Windows x64 quality/unit regression PASS. PowerShell, Rust workspace, V1 isolation, R3, PSG e workflow validation SKIPPED. R2-RA-008 tecnicamente resolvido no candidato; revisão independente pendente. R2-RA-006 permanece NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 BLOCKED / NÃO APROVADO; não transferir evidência entre SHAs.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -257,3 +257,18 @@ A revisão adversarial interna posterior à composição T11/T12 identificou que
 A PR #1617 introduz `ReplayIdentity` com replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision; a ponte compara os seis campos com o snapshot restaurado, e `restore()` rejeita replay_id divergente. Os testes `test_restore_rejects_active_machine_with_different_replay_id` e `test_restore_bridge_rejects_foreign_admission_identity` cobrem as divergências.
 
 **Estado da evidência:** CI #48169053753 SUCCESS no HEAD `9cde969727a0944640eb8025d4eed46b89271f5e` (R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26). A revisão independente deve desafiar R2-RA-008: identidade da linha causal ausente de `ReplayState` e não comparada pela ponte com a linha de origem do snapshot. Issue #1624. R2 permanece BLOCKED / NÃO APROVADO.
+
+
+## 17. R2-RA-008 — identidade da linha causal (08/12/2026)
+
+**Classificação original:** OBSERVATION. **Disposição técnica no candidato:** RESOLVED TECHNICALLY, sem promoção de gate e sem alegação de revisão independente.
+
+A implementação em `replay_reference.py` adiciona `causal_line_id` a `ReplayState`, com validação de texto não vazio. `machine_from_admission()` projeta essa identidade em `MachineState`. A ponte T11/T12 recebe o snapshot imutável e o `RestoreOperationRecord`, verifica metadados do snapshot, fingerprint, linha pai, derivação determinística da linha filha e correspondência integral do `restored_machine` ao fork esperado. A admissão deve estar na linha pai; o resultado é rebindado à linha filha.
+
+**Casos discriminantes:** (1) mesma admissão e snapshot podem originar dois forks válidos com linhas irmãs distintas; (2) estado de admissão já rebindado à irmã A não pode ser usado na restauração B; (3) `MachineState` com linha divergente é rejeitado. Os dois mutantes dirigidos correspondentes foram KILLED.
+
+**Evidência exata:** SHA `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS — R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. Jobs não executados permanecem SKIPPED, não PASS.
+
+**Limite a ser desafiado na revisão independente:** a ponte confere a consistência de um `RestoreOperationRecord`, mas não recebe `RestoreRegistry` para validar membership/uniqueness global. O caminho `restore()` valida a registry; os fixtures usam os registros retornados por esse caminho. A revisão independente deve decidir se essa fronteira de confiança é suficiente para R1 §16.11.9 ou se a ponte deve exigir a registry. Não classificar essa questão como defeito confirmado sem contraexemplo normativo.
+
+R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial independente, disposição final dos findings, closeout e aprovação explícita.

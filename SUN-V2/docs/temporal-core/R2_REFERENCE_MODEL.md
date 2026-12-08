@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
- > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 validado por CI; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) em investigação na Issue #1624. R2-B permanece candidato derivado, não oracle independente, e sem equivalência diferencial integral sob AUD-005 OWNER-RATIFIED. R2 permanece **BLOCKED / NÃO APROVADO** até revisão independente, closeout e aprovação explícita.
+ > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS no SHA exato `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`: R2 primário 425/425 testes, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED; change-impact, doc hygiene e Windows x64 quality/unit regression PASS. PowerShell, Rust workspace, V1 isolation, R3, PSG e workflow validation SKIPPED. R2-RA-008 tem correção técnica candidata validada, mas revisão independente pendente. R2-B permanece derivado e sem equivalência diferencial integral sob AUD-005 OWNER-RATIFIED. R2 permanece **BLOCKED / NÃO APROVADO** até revisão independente, closeout e aprovação explícita.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
@@ -955,3 +955,11 @@ O oráculo R2 primário está sendo alinhado à baseline normativa aprovada R1 v
 ## R2-RA-007 — replay identity binding (08/12/2026)
 
 A ponte T11/T12 exige `ReplayIdentity` com replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision. A candidata foi validada por CI #48169053753 no HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`: R2 423/423, 81/81 mutantes KILLED; R2-B derivado 411/411, 26/26. A revisão independente ainda deve desafiar R2-RA-008 (identidade da linha causal), registrado na [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624). R2 continua BLOCKED / NÃO APROVADO.
+
+## Addendum — R2-RA-008: identidade causal de replay e snapshot (08/12/2026)
+
+O candidato adiciona `causal_line_id` ao `ReplayState` e o projeta em `MachineState`. A ponte T11/T12 exige o snapshot imutável de origem e um `RestoreOperationRecord`; verifica fingerprint, linha pai, identidade determinística da filha e igualdade do estado restaurado ao fork esperado. O estado de admissão deve pertencer à linha pai e é rebindado à linha filha. O teste positivo demonstra dois forks irmãos legítimos do mesmo snapshot; testes negativos rejeitam admissão rebindada à irmã errada e estado de máquina com linha forjada.
+
+**Validação vinculada ao SHA `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`:** CI #48174462005 SUCCESS; R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED. Não transferir esses resultados para SHAs posteriores.
+
+**Questão de revisão independente:** a ponte valida a consistência do registro de operação com snapshot/linha, mas não recebe `RestoreRegistry` para comprovar membership/uniqueness global do ID. `restore()` aplica essa validação e os testes usam registros emitidos pelo fluxo. A revisão independente deve determinar se a fronteira é suficiente à luz de R1 §16.11.9. R2 permanece BLOCKED / NÃO APROVADO.
