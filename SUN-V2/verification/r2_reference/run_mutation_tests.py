@@ -903,6 +903,14 @@ def main() -> int:
 
 
         {
+            "name": "A_reference_accepts_phase_evidence_from_unregistered_source_domain",
+            "source_relative": "chronos_reference.py",
+            "old": "or binding.source_domain not in relation.source_domains",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence source domain must belong to relation"
+        },
+        {
             "name": "A_reference_accepts_empty_phase_relation_scopes",
             "source_relative": "chronos_reference.py",
             "old": "or not relation.scopes",
@@ -929,24 +937,32 @@ def main() -> int:
         {
             "name": "B_snapshot_accepts_empty_phase_relation_scopes",
             "source_relative": "snapshot_reference.py",
-            "old": "or not _unique_strings(relation.scopes)",
-            "new": "or False and not _unique_strings(relation.scopes)",
+            "old": "or not relation.scopes",
+            "new": "or False",
             "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
             "expected_failure_fragment": "R2-MUTATION: phase relation scopes must be non-empty"
         },
         {
             "name": "B_snapshot_accepts_empty_phase_relation_source_domains",
             "source_relative": "snapshot_reference.py",
-            "old": "or not _unique_strings(relation.source_domains)",
-            "new": "or False and not _unique_strings(relation.source_domains)",
+            "old": "or not relation.source_domains",
+            "new": "or False",
             "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
             "expected_failure_fragment": "R2-MUTATION: phase relation source domains must be non-empty"
         },
         {
+            "name": "B_snapshot_accepts_phase_evidence_from_unregistered_source_domain",
+            "source_relative": "snapshot_reference.py",
+            "old": "or binding.source_domain not in relation.source_domains",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence source domain must belong to relation"
+        },
+        {
             "name": "B_snapshot_accepts_empty_phase_evidence_scopes",
             "source_relative": "snapshot_reference.py",
-            "old": "or not _unique_strings(binding.scopes)",
-            "new": "or False and not _unique_strings(binding.scopes)",
+            "old": "or not binding.scopes",
+            "new": "or False",
             "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
             "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
         },
