@@ -153,6 +153,21 @@ Hardcore é uma política de sessão e de integridade, não apenas uma opção v
 
 Nenhuma sessão deve ser marcada como Hardcore apenas porque uma preferência local está ativada. O indicador precisa refletir o estado confirmado pelo runtime/serviço.
 
+### 4.1 Pausa do emulador durante Hardcore
+
+A pausa solicitada pelo jogador (inclusive a abertura do menu HUD que pausa integralmente a máquina) não é uma proibição absoluta nas regras de Hardcore. Entretanto, o guia oficial de integração `rc_client` estabelece um controle anti-pause-spam que deve ser respeitado:
+
+- Imediatamente antes de atender a uma solicitação de pausa em Hardcore, consultar `rc_client_can_pause()`. Se retornar `false`, negar a pausa e a abertura do HUD naquele instante, mantendo a emulação em execução e informando o jogador. Não consultar a função a cada frame; ela deve ser chamada no momento da solicitação.
+- Enquanto a emulação estiver pausada, não chamar `rc_client_do_frame()`. Chamar `rc_client_idle()` preferencialmente pelo menos uma vez por segundo para manter a comunicação e a presença da sessão RA sem avançar o jogo.
+- Durante a pausa, a imagem deve ficar obscurecida por uma superfície visual. O guia de integração recomenda opacidade de pelo menos 70% para essa superfície; os painéis opacos definidos para o SUN atendem ao requisito de opacidade, preservando o fullscreen e a composição sobre o último frame.
+- A autorização de pausa não libera nenhuma outra ação restrita: load de Save State, Rewind, slowdown, frame advance e cheats continuam bloqueados em Hardcore.
+
+A lista oficial de conformidade Hardcore não classifica a pausa comum como recurso proibido; o limite anti-pause-spam e o ciclo `rc_client_idle()` vêm do guia de integração do runtime. A implementação deve validar a versão atual da API antes de integrar.
+
+Fontes oficiais:
+- [Hardcore Compliance Requirements](https://docs.retroachievements.org/general/hardcore-compliance-requirements.html) — regras de elegibilidade, ações proibidas e troca de modo.
+- [rcheevos rc_client integration guide](https://github.com/RetroAchievements/rcheevos/wiki/rc_client-integration) — seções “Emulator Pause” e “Preventing Pause spam”.
+
 ## 5. Snapshot, Save State, Rewind e SRAM
 
 - A SRAM já funcional na V1 deve ser preservada como evidência; não faz parte de uma reimplementação RA.
