@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 08/12/2026:** R1 v0.3.22 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente Gemini examinou a versão anterior v0.3.21 no commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` (blob `98a010371a13edd8d66f2650044d2d52f3b09b5a`) e encontrou o blocker `TRACE-C16-R2-MAPPING` em R1-EXIT-02. A correção foi integrada; a versão v0.3.22 (contrato blob `24432d1ac733894e4a6ebbb36df1ba279480ba2e`) ainda requer revisão independente desse SHA exato e aprovação explícita. O registro de aprovação de 05/12/2026 permanece histórico e foi supersedido pelo reset de governança de 07/12/2026.
+**Estado vigente em 08/12/2026:** R1 v0.3.22 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente Gemini examinou a versão anterior v0.3.21 no commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` (blob `98a010371a13edd8d66f2650044d2d52f3b09b5a`) e encontrou o blocker `TRACE-C16-R2-MAPPING` em R1-EXIT-02. A correção foi integrada; a versão v0.3.22 ainda requer revisão independente do conteúdo exato atualizado e aprovação explícita. O registro de aprovação de 05/12/2026 permanece histórico e foi supersedido pelo reset de governança de 07/12/2026.
 
 **Projeto:** SUN V2
 
