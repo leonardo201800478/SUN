@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
- > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. PR #1610 integrou a composição T11/T12 (merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`), CI #48079712447 SUCCESS no candidato `d374a89ab3519ef98f5a68a7ac13aff5765bc999` (R2 419/419, 72/72 mutantes; R2-B 411/411, 26/26). A PR #1617 retargetou os identificadores primários para R1 v0.3.22; CI #48125613048 SUCCESS no HEAD `aadb69d53c45b8f1bd2f126722bb64302bb2f33e` (R2 419/419, 72/72 mutantes; R2-B 411/411, 26/26). R2-B permanece candidato derivado, não oracle independente. AUD-005 é OWNER-RATIFIED; revisão adversarial independente, closeout formal e aprovação explícita continuam pendentes; R2 permanece **BLOCKED / NÃO APROVADO**.
+ > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. PR #1610 integrou a composição T11/T12; PR #1617 atualiza a identidade de admissão/snapshot com R2-RA-007. HEAD atual `d37f9411f20fb7728c583d7dc309e5c1755a2428`, CI #48167125396 pendente. A versão anterior de cinco campos passou no CI #48166354653 no SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` (R2 421/421 e 72/72 mutantes; R2-B 411/411 e 26/26); a inclusão de profile_revision não herda esse resultado. R2-B permanece candidato derivado, não oracle independente. AUD-005 é OWNER-RATIFIED; revisão adversarial independente, closeout formal e aprovação explícita continuam pendentes; R2 permanece **BLOCKED / NÃO APROVADO**.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
@@ -950,3 +950,8 @@ R2-B remains a derived candidate and is not an independent oracle. AUD-005 remai
 ## Retarget após aprovação de R1 v0.3.22 — 08/12/2026
 
 O oráculo R2 primário está sendo alinhado à baseline normativa aprovada R1 v0.3.22. O identificador de contrato/modelo dos snapshots primários passa a `R1-v0.3.22` / `R1-0.3.22`; a alteração não muda a semântica do modelo, apenas a identidade contratual vinculada ao snapshot. R2-B preserva seu baseline copiado R1 v0.3.18 e permanece derivado, sem alegação de equivalência diferencial integral. A CI do novo SHA é obrigatória; a evidência anterior não é transferida.
+
+
+## R2-RA-007 — replay identity binding (08/12/2026)
+
+A ponte T11/T12 agora exige `ReplayIdentity` com replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision. `restore()` rejeita replay_id divergente entre máquina ativa e snapshot. O finding está detalhado em [R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md](R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md) e [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624). A CI do HEAD atual permanece pendente; R2 não está aprovado.
