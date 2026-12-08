@@ -576,5 +576,5 @@ Escopo inclui serviço comum de conta/autenticação/sessão, runtime de avalia�
 - O runtime RA não controla o tempo virtual nem altera o hardware; CHRONOS permanece autoridade temporal.
 - A SRAM funcional da V1 é preservada; não será reimplementada neste escopo.
 - Snapshot/Save State/Rewind exigem política explícita de elegibilidade e persistência do estado RA.
-- **Qt:** o requisito explícito de conta/login/configurações no Qt foi registrado. A baseline V2 ainda define Slint como host ativo e mantém Qt como histórico/supersedido; resolver essa divergência arquitetural antes de implementar a camada de apresentação. Não reativar Qt nem trocar a stack por inferência.
+- **Slint:** login, conta e configurações RA serão integrados ao host desktop Slint. O HUD em jogo será composto com a imagem do emulador via pipeline WGPU; Slint 1.18.x oferece renderizadores WGPU para textura, mas o caminho de composição deve ser prototipado e medido.
 - Preparação documental e contratos podem ocorrer antes de R5; nenhuma implementação de produção CHRONOS/V2 antes da aprovação vigente de R5.
