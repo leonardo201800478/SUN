@@ -563,3 +563,18 @@ A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/
 ## R2 correction cycle — 07/12/2026
 
 A auditoria operacional posterior à publicação #1580 abriu correções para R2-AUD-001–007. Todas as seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os documentos e aguarda CI final. R2 continua BLOCKED / NÃO APROVADO até auditoria independente, closeout e aprovação explícita. Não iniciar R3 nem produção CHRONOS/V2.
+
+
+## Integração transversal — RetroAchievements
+
+**Requisito de produto registrado em 08/12/2026:** RetroAchievements deve ser suportado por todas as máquinas Sega do SUN, começando pelo SMS e generalizado conforme cada máquina for estabilizada. A preparação arquitetural ocorre desde já; a implementação funcional deve entrar tão cedo quanto viável, sem comprometer a estabilização do SMS nem os gates temporais.
+
+Escopo inclui serviço comum de conta/autenticação/sessão, runtime de avaliação, adaptadores por máquina, identificação de jogos/conjuntos, conquistas/progresso/desbloqueios, leaderboards e Rich Presence quando suportados, HUD em jogo, notificações, configurações, estado Casual/Hardcore e conformidade com as regras oficiais vigentes.
+
+- Especificação: [RETROACHIEVEMENTS.md](docs/integrations/RETROACHIEVEMENTS.md).
+- Acompanhamento: [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).
+- O runtime RA não controla o tempo virtual nem altera o hardware; CHRONOS permanece autoridade temporal.
+- A SRAM funcional da V1 é preservada; não será reimplementada neste escopo.
+- Snapshot/Save State/Rewind exigem política explícita de elegibilidade e persistência do estado RA.
+- **Qt:** o requisito explícito de conta/login/configurações no Qt foi registrado. A baseline V2 ainda define Slint como host ativo e mantém Qt como histórico/supersedido; resolver essa divergência arquitetural antes de implementar a camada de apresentação. Não reativar Qt nem trocar a stack por inferência.
+- Preparação documental e contratos podem ocorrer antes de R5; nenhuma implementação de produção CHRONOS/V2 antes da aprovação vigente de R5.
