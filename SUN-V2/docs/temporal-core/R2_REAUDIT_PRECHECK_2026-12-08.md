@@ -4,6 +4,8 @@
 **AUD-005:** OWNER-RATIFIED on 2026-12-08 — R2 is the sole independent oracle; R2-B remains derived and is excluded from full snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted.
 **No production code changed.**
 
+> **Historical snapshot:** this precheck records the state inspected before PR #1610. Its preliminary R2-RA-001/RA-006 findings and R1 v0.3.21 baseline statement are superseded by `R2_RA_001_006_RESOLUTION_2026-12-08.md` and the current authority documents. R1 v0.3.22 is the working baseline; Gate R1 remains NOT APPROVED. Compatibility of the R2 candidate evidence with v0.3.22 is not assessed here. This report is not an independent audit or gate approval.
+
 ## 1. Exact publication baseline
 
 - Repository: `leonardo201800478/SUN`

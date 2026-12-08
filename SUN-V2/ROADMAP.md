@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 permanece baseline contratual de trabalho, Gate R1 NÃO APROVADO; R2 continua BLOCKED / NÃO APROVADO. A PR #1605 foi integrada na `main` no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head exato `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 testes e 26/26 mutantes KILLED. Windows Rust workspace regression, quality/unit regression, V1 isolation, PowerShell, change-impact e higiene documental PASS. R3 prototype, PSG diagnostic e workflow validation SKIPPED. AUD-005 continua bloqueando alegação de equivalência diferencial de snapshot/replay R2-B; reauditoria independente, closeout formal e aprovação explícita continuam pendentes. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 é a baseline contratual de trabalho (blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`), Gate R1 NÃO APROVADO e revisão independente pendente. R2 permanece BLOCKED / NÃO APROVADO. PR #1610, candidato `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS: R2 419/419 testes e 72/72 mutantes KILLED. AUD-005 foi ratificado; R2-B é derivado e sem alegação de paridade diferencial integral snapshot/replay. A compatibilidade entre evidência R2 baseada em R1 v0.3.21 e v0.3.22 não foi avaliada. Aprovação de R1, reauditoria independente, closeout formal e aprovação explícita de R2 continuam pendentes. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
-**Status vigente:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado na `main`, ainda BLOCKED / NÃO APROVADO. Follow-up AUD-004/AUD-006 e precedência integrado pela PR #1605 (merge `c995684afcbfce9baa021398cff3941f5b98eab0`); CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415` — R2 416/416, 70/70 mutantes; R2-B derivado 411/411, 26/26 mutantes. Rust workspace/quality, V1 isolation, PowerShell, change-impact e higiene documental PASS; R3/PSG/workflow validation SKIPPED. AUD-005, reauditoria independente, closeout e aprovação explícita permanecem pendentes.
+**Status vigente:** R0 APROVADO; R1 v0.3.22 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado na `main`, ainda BLOCKED / NÃO APROVADO. PR #1610, candidato `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS — R2 419/419, 72/72 mutantes KILLED. AUD-005 está OWNER-RATIFIED; RA-001 tem disposição técnica resolvida e RA-006 está fora do escopo comparável. A compatibilidade com R1 v0.3.22 não foi avaliada. Aprovação R1, reauditoria independente, closeout e aprovação explícita permanecem pendentes.
 **Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -108,7 +108,7 @@ Entregas:
 
 **Registro histórico — aprovação declarada em 05/12/2026 (PR #1572), SUPERSEDIDO pelo estado atual do projeto em 07/12/2026: Gate R1 NÃO APROVADO.**
 
-A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
+A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` foram publicadas na `main`; EXIT-01/02/03 foram registrados como aprovados naquele snapshot. Esse registro foi supersedido: a baseline de trabalho vigente é R1 v0.3.22 e Gate R1 NÃO APROVADO, pendente de avaliação independente e aprovação explícita. Compatibilidade da evidência R2 com essa versão não foi avaliada. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
 
 Entregas:
 - contratos verificáveis de monotonicidade, conversões, progresso local, H_d, watermark e avanço limitado;
@@ -119,11 +119,11 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Registro histórico:** em 05/12/2026 o Gate R1 foi registrado como APROVADO sobre v0.3.21 (blob `052187cb417d51fd9c3a3b91541a66621f19156e`; merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`). Esse registro está supersedido pelo estado atual do projeto: R1 v0.3.21 é baseline contratual de trabalho, mas Gate R1 NÃO APROVADO; R2–R5 também não aprovados.
+**Registro histórico:** em 05/12/2026 o Gate R1 foi registrado como APROVADO sobre v0.3.21 (blob `052187cb417d51fd9c3a3b91541a66621f19156e`; merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`). Esse registro está supersedido: R1 v0.3.22 é baseline contratual de trabalho, Gate R1 NÃO APROVADO; R2–R5 também não aprovados.
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: PUBLICADO NA MAIN — AUDITORIA INDEPENDENTE PENDENTE; GATE BLOCKED / NÃO APROVADO.** PR #1580 merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS: R2 378/378, 57/57 mutantes KILLED, R2-B 401/401, 23/23 mutantes KILLED e P_d/H_d PASS. Consulte [ANTIGRAVITY_AUDIT_BRIEF.md](../../verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md), [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), [R2_TRACEABILITY.md](R2_TRACEABILITY.md) e [S1_R2_V0_3_21_REVALIDATION_AUDIT.md](S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+**Status vigente: PUBLICADO NA MAIN — GATE BLOCKED / NÃO APROVADO.** A evidência técnica mais recente da PR #1610 está no candidato `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS: R2 419/419 e 72/72 mutantes KILLED. Essa evidência antecede a baseline de trabalho R1 v0.3.22; compatibilidade não avaliada. A aprovação de R1 e a reauditoria independente de R2 continuam pendentes. Consulte [ANTIGRAVITY_AUDIT_BRIEF.md](verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md), [R2_REFERENCE_MODEL.md](docs/temporal-core/R2_REFERENCE_MODEL.md), [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md) e [S1_R2_V0_3_21_REVALIDATION_AUDIT.md](docs/temporal-core/S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -131,7 +131,7 @@ Entregas:
 - cenários adversariais com seeds, perfil, entradas, primeira divergência e estado mínimo reproduzível;
 - UNKNOWN físico preservado como indeterminação/restrição, nunca promovido a FACT.
 
-**Gate R2 vigente:** BLOCKED / NÃO APROVADO. A candidata foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 validou R2 378/378 + 57/57 KILLED e R2-B 401/401 + 23/23 KILLED, com P_d/H_d PASS. A auditoria independente, closeout e aprovação explícita ainda pendentes. R3 só começa após aprovação explícita de R2.
+**Gate R2 vigente:** BLOCKED / NÃO APROVADO. A evidência mais recente da PR #1610 validou o candidato R2 419/419 + 72/72 KILLED. R2-B é derivado, sem paridade integral de snapshot/replay sob AUD-005 ratificado. R1 v0.3.22 continua NÃO APROVADO; a compatibilidade do candidato R2 com essa versão não foi avaliada. R3 só começa após a aprovação sequencial de R1 e R2.
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 

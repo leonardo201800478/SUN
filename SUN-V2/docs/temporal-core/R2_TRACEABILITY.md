@@ -1,19 +1,19 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto R1 v0.3.21 estiver NÃO APROVADO e a revisão adversarial independente não estiver registrada.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS e 72/72 mutantes KILLED. R2-RA-001 tem disposição técnica RESOLVED; R2-RA-006 está RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R1 v0.3.22 é baseline de trabalho, Gate R1 NÃO APROVADO. A compatibilidade do candidato R2 associado a R1 v0.3.21 com v0.3.22 não foi avaliada. R2 permanece BLOCKED / NÃO APROVADO até aprovação sequencial de R1, reauditoria independente, closeout formal e aprovação explícita.
 
 
-> **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
+> **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. A auditoria Manus no HEAD `1518fea...` registrou divergências naquele momento; os findings e suas disposições estão nas seções históricas e nos addenda subsequentes.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21:** baseline contratual de trabalho, sem alteração nesta atividade; Gate R1 NÃO APROVADO conforme as instruções atuais do projeto. Os registros de aprovação de 05/12/2026 são históricos e estão supersedidos. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Baseline vigente:** R1 v0.3.22, blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`; é baseline de trabalho e Gate R1 NÃO APROVADO. O candidato R2 descrito acima está associado a R1 v0.3.21; compatibilidade com v0.3.22 não foi avaliada. Os registros de aprovação de 05/12/2026 são históricos e estão supersedidos. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
-## Disposição independente — Manus, 07/12/2026
+## Disposição independente histórica — Manus, 07/12/2026
 
-| Finding | Resultado no SHA auditado | Disposição atual |
+| Finding | Resultado no SHA auditado | Disposição no registro de 07/12 |
 |---|---|---|
 | AUD-001 | FAIL no oracle `r2_reference` e também em R2-B: geração/terminalidade avaliada depois de participantes/tempo | Correção integral integrada por #1593/#1598 (CI #47894698682 PASS); reauditoria independente pós-correção pendente |
 | AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção candidate-local integrada pela PR #1596 (CI PASS); não altera R2 principal |
@@ -199,7 +199,7 @@ PR #1588 foi integrada no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; 
 
 A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. Todas as correções AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até auditoria independente Antigravity, closeout formal e aprovação explícita. A nova auditoria deve usar o SHA atual acima.
 
-## 6. Follow-up crosswalk — PR #1605 (08/12/2026)
+## Follow-up crosswalk histórico — PR #1605 (08/12/2026)
 
 | Finding / invariant | Implemented reference behavior | Directed evidence |
 |---|---|---|
@@ -209,10 +209,10 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 | Deadline effect identity | Effect identity is unique in a deadline book and cannot be reused by publication or replacement; preconstructed invalid books are rejected atomically | `test_deadlines.R2DeadlineEffectIdentityTests`; three R2 and three R2-B mutation cases |
 | Temporal admission precedence | `D<=W` and `C<=A(E)` are classified before phase/microstep evidence; malformed descriptors remain structural errors | R2 deadline regression suite and mutation campaign |
 
-**Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 scope was owner-ratified on 2026-12-08: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. Independent technical re-audit and R2 approval remain pending.
+**Evidence at the PR #1605 snapshot:** candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. Later exact-head evidence and dispositions are recorded in the current status above and the subsequent addenda below.
 
 
-## 10. Reauditoria preliminar e resolução técnica — composição executável T11/T12 (2026-12-08)
+## Reauditoria preliminar e resolução técnica — composição executável T11/T12 (2026-12-08)
 
 **Finding R2-RA-001 — HIGH / OBSERVATION; RESOLVED TECHNICALLY on the exact candidate below.**
 
@@ -228,7 +228,7 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 **Disposição:** R2-RA-001 está **RESOLVED TECHNICALLY**. A revisão adversarial independente continua sendo um critério separado de aprovação do gate; não é motivo para reabrir este finding sem um contraexemplo concreto à projeção documentada.
 
 
-## 10. Ratificação de escopo AUD-005 — 08/12/2026
+## Ratificação de escopo AUD-005 — 08/12/2026
 
 O responsável ratificou explicitamente que **R2 é o único oracle independente**. R2-B permanece candidato derivado e não é um segundo oracle independente.
 
@@ -236,10 +236,10 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 - Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
 - Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
 - Os fixtures default permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. Sob esta ratificação, a dimensão de versão é **NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE**; não é defeito a corrigir por reescrita de fixture e não transfere resultados R2-B para R2.
-- Esta ratificação, isoladamente, não fechava R2-RA-001; a composição foi implementada e validada posteriormente, conforme a seção 10 acima.
-- Gate R2 permanece BLOCKED / NÃO APROVADO até R1 formalmente aprovado, revisão independente do candidato R2, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
+- Esta ratificação, isoladamente, não fechava R2-RA-001; a composição foi implementada e validada posteriormente, conforme o addendum R2-RA-001 acima.
+- Gate R2 permanece BLOCKED / NÃO APROVADO até R1 formalmente aprovado, revisão independente do candidato R2, closeout formal e aprovação explícita. A baseline R1 vigente é v0.3.22; R3–R5 permanecem não aprovados.
 
 
-## 15. Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
+## Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
 
-See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.21 remains baseline only, Gate R1 NOT APPROVED; no gate promotion or production code authorization.
+See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.22 is the current working baseline; Gate R1 NOT APPROVED. Compatibility with the tested R2 candidate has not been assessed. No gate promotion or production code authorization.
