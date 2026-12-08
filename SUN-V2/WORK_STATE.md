@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1610 MERGED:** merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`; candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS. R2 primary: 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela composição ReplayState → MachineState capture/restore → mesma replay() retomada; R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 permanece BLOCKED / NÃO APROVADO somente para promoção formal: R1 v0.3.21 continua baseline, Gate R1 NÃO APROVADO e revisão adversarial independente de R2 ainda pendente. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
+> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1617:** HEAD de código `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS no SHA exato `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`: R2 primário 425/425 testes, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED; change-impact, doc hygiene e Windows x64 quality/unit regression PASS. PowerShell, Rust workspace, V1 isolation, R3, PSG e workflow validation SKIPPED. R2-RA-008: correção técnica candidata validada, revisão independente pendente. Gate R2 permanece BLOCKED / NÃO APROVADO; R3–R5 não aprovados; produção CHRONOS/V2 proibida antes de R5.
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. PR #1607 publicada na main (merge `ffd6af37454b978cfc16376dc48e37985699ee14`), CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. AUD-005 ratificado: R2 é o único oracle independente; R2-B é derivado e sem equivalência diferencial integral de snapshot/replay. R2-RA-001 e R2-RA-006 têm disposições técnicas registradas e PR #1610 está merged. R2 ainda exige revisão adversarial independente do candidato, Gate R1 aprovado e aprovação formal explícita. R3–R5 não aprovados.
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED; R2 permanece BLOCKED / NÃO APROVADO. PR #1617 HEAD de código `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS no SHA exato `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`: R2 primário 425/425 testes, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED; change-impact, doc hygiene e Windows x64 quality/unit regression PASS. PowerShell, Rust workspace, V1 isolation, R3, PSG e workflow validation SKIPPED. R2-RA-008 tem correção candidata e testes discriminantes aprovados por CI; revisão independente, closeout e aprovação explícita continuam pendentes. AUD-005 OWNER-RATIFIED; R2-B permanece derivado e fora da equivalência diferencial integral. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-08
-**Branch desta atualização:** `fix/r2-t11-t12-replay-snapshot-resume-final-20261208`
+**Última atualização:** 2026-12-08 — CI #48174462005 validou o SHA `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; R2-RA-008 possui evidência técnica, mas a revisão adversarial independente continua pendente.
+**Branch ativa de R2:** `fix/r2-retarget-approved-r1-v0322-mainline-20261208` — PR #1617.
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -1560,6 +1560,16 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - CI exata: #48079001769 SUCCESS no SHA `b85ef71dc86555ee54011957c3b5f54a95c65960`; R2 419/419 PASS, 72/72 mutantes KILLED; Rust workspace, PowerShell, V1 isolation e documentação PASS. R2-RA-001 tecnicamente RESOLVED; R2-RA-006 NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE. Revisão independente separada ainda pendente; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO. R2 permanece BLOCKED somente para promoção formal pelos gates dependentes. Nenhum código de produção CHRONOS/V2 foi alterado.
 
 
+## R2-RA-007 — replay identity binding — 08/12/2026
+
+- Finding rastreado na [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624) e documentado em `docs/temporal-core/R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md`.
+- PR #1617 adiciona `ReplayIdentity` ao `ReplayState` primário com seis campos: replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision.
+- A ponte T11/T12 exige/compara os seis campos; `restore()` rejeita replay_id divergente.
+- Testes discriminantes: `test_restore_rejects_active_machine_with_different_replay_id` e `test_restore_bridge_rejects_foreign_admission_identity`.
+- CI #48166354653 SUCCESS no predecessor `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`: R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26. A branch da PR #1617 recebeu commits documentais após o código de seis campos; consultar o HEAD live e sua CI exata antes de revisão. O resultado de qualquer predecessor não é transferido.
+- Disposição: correção candidata; revisão independente deve desafiar especialmente causal-line identity e suficiência dos campos. R2 permanece BLOCKED / NÃO APROVADO.
+
+
 ## Merge closeout — PR #1610 — 08/12/2026
 
 - PR #1610 merged por squash: https://github.com/leonardo201800478/SUN/pull/1610.
@@ -1568,3 +1578,13 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - R2 reference: 419/419 PASS; mutation campaign: 72/72 KILLED; failures/errors: 0.
 - Rust workspace, PowerShell, V1 isolation, change-impact e documentation hygiene: PASS. R3/PSG/workflow validation: SKIPPED.
 - R2-RA-001 e R2-RA-006 tecnicamente encerrados. R2 gate continua BLOCKED por R1 não aprovado e revisão adversarial independente pendente; o merge não promove gate.
+
+
+## R2-RA-008 — resultado técnico e validação exata (08/12/2026)
+
+- **Finding original:** OBSERVATION sobre ausência de identidade causal em `ReplayState` e na ponte T11/T12; contraexemplo refinado para distinguir fork válido de associação cruzada entre linhas irmãs.
+- **Correção candidata no SHA `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`:** `ReplayState.causal_line_id` validado; projeção para `MachineState`; ponte exige snapshot imutável e `RestoreOperationRecord`, confere fingerprint, linha pai, derivação da linha filha e igualdade integral do estado restaurado com o fork esperado; rejeita admissão rebindada à irmã e máquina de linha forjada.
+- **Testes discriminantes:** mesmo snapshot/admissão pode gerar duas linhas filhas distintas; estado já rebindado à filha A não pode ser associado à filha B; máquina com linha causal diferente é rejeitada. Dois mutantes dirigidos foram KILLED.
+- **CI exata:** [#48174462005](https://github.com/leonardo201800478/SUN/actions/runs/48174462005) SUCCESS; R2 425/425 e 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411 e 26/26 mutantes KILLED. Change-impact, doc hygiene e quality/unit PASS; demais jobs listados no cabeçalho ficaram SKIPPED.
+- **Revisão adversarial interna / limite remanescente:** a ponte valida a consistência estrutural do `RestoreOperationRecord` com snapshot e linha filha, mas não recebe a coleção `RestoreRegistry` para verificar membership/uniqueness global do ID. `restore()` valida a registry e os testes passam o registro emitido por ela. A revisão independente deve decidir explicitamente se essa fronteira de confiança é suficiente para R1 §16.11.9 ou se a ponte também deve exigir a registry. Isso não foi tratado como finding confirmado nem como prova de falha.
+- **Disposição:** RESOLVED TECHNICALLY no candidato, sujeito à revisão independente. Não é closeout do finding nem aprovação de R2. Nenhum resultado é transferido para outro SHA.

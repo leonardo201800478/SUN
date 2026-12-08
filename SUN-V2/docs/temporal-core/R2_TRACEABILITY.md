@@ -1,13 +1,13 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto R1 v0.3.21 estiver NÃO APROVADO e a revisão adversarial independente não estiver registrada.
+ > **ATUALIZAÇÃO VIGENTE — 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS no SHA exato `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`: R2 primário 425/425 testes, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26 mutantes KILLED; change-impact, doc hygiene e Windows x64 quality/unit regression PASS. PowerShell, Rust workspace, V1 isolation, R3, PSG e workflow validation SKIPPED. R2-RA-008 tecnicamente resolvido no candidato; revisão independente pendente. R2-RA-006 permanece NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 BLOCKED / NÃO APROVADO; não transferir evidência entre SHAs.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21:** baseline contratual de trabalho, sem alteração nesta atividade; Gate R1 NÃO APROVADO conforme as instruções atuais do projeto. Os registros de aprovação de 05/12/2026 são históricos e estão supersedidos. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+**Base normativa vigente:** R1 v0.3.22, blob normativo aprovado `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`; Gate R1 APROVADO / CLOSED em 08/12/2026. R1 v0.3.21 permanece como baseline histórica da auditoria S1, não como contrato vigente.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
@@ -235,11 +235,40 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 - AUD-005 está **OWNER-RATIFIED**: excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12. R2-RA-006 está **RESOLVED** como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE.
 - Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
 - Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
-- Os fixtures default permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. Sob esta ratificação, a dimensão de versão é **NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE**; não é defeito a corrigir por reescrita de fixture e não transfere resultados R2-B para R2.
+- Os fixtures default permanecem desalinhados: R2 primário agora usa `R1-0.3.22`; R2-B permanece em `R1-0.3.18`. Sob esta ratificação, a dimensão de versão é **NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE**; não é defeito a corrigir por reescrita de fixture e não transfere resultados R2-B para R2.
 - Esta ratificação, isoladamente, não fechava R2-RA-001; a composição foi implementada e validada posteriormente, conforme a seção 10 acima.
 - Gate R2 permanece BLOCKED / NÃO APROVADO até R1 formalmente aprovado, revisão independente do candidato R2, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
 
 
 ## 15. Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
 
-See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.21 remains baseline only, Gate R1 NOT APPROVED; no gate promotion or production code authorization.
+See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.22 is APPROVED / CLOSED; R2 remains BLOCKED pending independent review, closeout and explicit approval. No later gate promotion or production code authorization.
+
+
+## Retarget de R2 para a baseline R1 aprovada — 08/12/2026
+
+A aprovação de R1 v0.3.22 tornou obsoleta a identificação ativa de snapshot/replay como `R1-0.3.21`. A candidata desta branch atualiza `MachineState.contract_version`, fixtures T11 e a composição T11/T12 para `R1-v0.3.22` / `R1-0.3.22`. Isso é uma atualização de identidade contratual, não uma alteração das propriedades temporais do oráculo. A validação do predecessor `d374a89ab3519ef98f5a68a7ac13aff5765bc999` permanece vinculada ao CI #48079712447. O retarget foi validado separadamente no HEAD `aadb69d53c45b8f1bd2f126722bb64302bb2f33e`, CI #48125613048 SUCCESS: R2 419/419, 72/72 mutantes; R2-B 411/411, 26/26. R2-B permanece no baseline histórico `R1-0.3.18` e continua NOT COMPARABLE sob AUD-005.
+
+
+## 16. R2-RA-007 — replay identity binding (08/12/2026)
+
+A revisão adversarial interna posterior à composição T11/T12 identificou que `ReplayState` não carregava a identidade imutável do replay e, por isso, a ponte não podia compará-la integralmente com `MachineState`. Também faltava a comparação explícita de `replay_id` entre a máquina ativa e o snapshot em `restore()`. O finding e a correção candidata estão registrados em [R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md](R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md) e [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624).
+
+A PR #1617 introduz `ReplayIdentity` com replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision; a ponte compara os seis campos com o snapshot restaurado, e `restore()` rejeita replay_id divergente. Os testes `test_restore_rejects_active_machine_with_different_replay_id` e `test_restore_bridge_rejects_foreign_admission_identity` cobrem as divergências.
+
+**Estado da evidência:** CI #48169053753 SUCCESS no HEAD `9cde969727a0944640eb8025d4eed46b89271f5e` (R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26). A revisão independente deve desafiar R2-RA-008: identidade da linha causal ausente de `ReplayState` e não comparada pela ponte com a linha de origem do snapshot. Issue #1624. R2 permanece BLOCKED / NÃO APROVADO.
+
+
+## 17. R2-RA-008 — identidade da linha causal (08/12/2026)
+
+**Classificação original:** OBSERVATION. **Disposição técnica no candidato:** RESOLVED TECHNICALLY, sem promoção de gate e sem alegação de revisão independente.
+
+A implementação em `replay_reference.py` adiciona `causal_line_id` a `ReplayState`, com validação de texto não vazio. `machine_from_admission()` projeta essa identidade em `MachineState`. A ponte T11/T12 recebe o snapshot imutável e o `RestoreOperationRecord`, verifica metadados do snapshot, fingerprint, linha pai, derivação determinística da linha filha e correspondência integral do `restored_machine` ao fork esperado. A admissão deve estar na linha pai; o resultado é rebindado à linha filha.
+
+**Casos discriminantes:** (1) mesma admissão e snapshot podem originar dois forks válidos com linhas irmãs distintas; (2) estado de admissão já rebindado à irmã A não pode ser usado na restauração B; (3) `MachineState` com linha divergente é rejeitado. Os dois mutantes dirigidos correspondentes foram KILLED.
+
+**Evidência exata:** SHA `c8420c98b9f15d5d5fa9c28dc2722d2efaec4ce2`; CI #48174462005 SUCCESS — R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. Jobs não executados permanecem SKIPPED, não PASS.
+
+**Limite a ser desafiado na revisão independente:** a ponte confere a consistência de um `RestoreOperationRecord`, mas não recebe `RestoreRegistry` para validar membership/uniqueness global. O caminho `restore()` valida a registry; os fixtures usam os registros retornados por esse caminho. A revisão independente deve decidir se essa fronteira de confiança é suficiente para R1 §16.11.9 ou se a ponte deve exigir a registry. Não classificar essa questão como defeito confirmado sem contraexemplo normativo.
+
+R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial independente, disposição final dos findings, closeout e aprovação explícita.

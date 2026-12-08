@@ -2,43 +2,44 @@
 
 ## 1. Purpose and review authority
 
-Perform a fresh, read-only, adversarial audit of the published SUN V2 R2 reference model and its verification harness. The preferred independent reviewer is Codex. If Codex is unavailable, record the actual reviewer/tool and do not describe a substitute as a Codex review.
+Perform a fresh, read-only, independent adversarial audit of the R2 primary reference model and its verification harness at the exact candidate HEAD of PR #1617.
+
+**Exact target to review:**
+- Repository: `leonardo201800478/SUN`.
+- PR: #1617, base `main`.
+- Branch: `fix/r2-retarget-approved-r1-v0322-mainline-20261208`.
+- Candidate HEAD: **the live `head.sha` returned by GitHub for PR #1617 at review time**. Do not use a cached SHA from this brief; record the exact live SHA and verify that the CI run being reviewed belongs to that same SHA.
+- The candidate is not merged. Verify the live HEAD before review and stop if it differs.
+
+The preferred independent reviewer is Codex. If Codex is unavailable, record the actual reviewer/tool and do not describe a substitute as a Codex review. The reviewer must be independent of the author who prepared the candidate.
 
 This is a **review-only task**. Do not modify repository files, generate commits, repair findings, approve a gate, or begin R3/R4/R5 work. Return findings and reproducible evidence only. Any correction must be handled in a separate, explicitly authorized PR.
 
 **Current governance is not negotiable by this brief:**
 - R0: APPROVED.
-- R1: v0.3.21 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record dated 05/12/2026 is historical and was superseded by the 07/12/2026 governance reset.
-- R2: **BLOCKED / NOT APPROVED** pending independent re-audit, formal closeout and explicit R2 gate approval. AUD-005 scope is owner-ratified: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
+- R1: v0.3.22 is **APPROVED / CLOSED** on normative blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, commit `75259a747b1b23f9535c5680cd625a6f464c973b`; independent review PASS on R1-EXIT-01/02/03 and explicit owner approval on 08/12/2026.
+- R2: **BLOCKED / NOT APPROVED** pending independent adversarial review of the exact candidate, formal closeout and explicit R2 gate approval. AUD-005 is OWNER-RATIFIED: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
 - R3, R4 and R5: NOT APPROVED.
 - No production CHRONOS/V2 code before current R5 approval.
-
-Do not infer approval from historical closeouts, old README sections, green CI, mutation scores, or this audit brief.
 
 ## 2. Resolve the exact audit target
 
 Immediately before review:
-1. Fetch the live `main` tip and record `git rev-parse HEAD`.
-2. Check out that exact commit in read-only mode.
-3. Record branch, `git status --short`, parent/base SHA and tree SHA.
-4. Record all relevant file blob SHAs and SHA-256 digests for the oracle, candidate, runners and tests.
-5. Compare the checked-out tree with the exact CI heads listed below. Do not transfer a result to a different SHA.
+1. Fetch PR #1617 and record its live `head.sha`. This is the only authoritative target SHA; the branch may advance as documentation is reconciled.
+2. Confirm base branch `main`, base SHA and merge-base; do not audit a stale local checkout.
+3. Check out that exact commit in read-only mode.
+4. Record branch, `git status --short`, parent/base SHA and tree SHA.
+5. Record blob SHAs and SHA-256 digests for the replay oracle, snapshot oracle, bridge, tests, runner and mutation definitions.
+6. Confirm the PR has not been merged or advanced. If the SHA changed, stop and request an updated brief.
 
-Historical publication baseline at initial precheck (superseded):
-- `main`: `56f16df03eb7a197e313a3d860bf1116137840b2`.
-- PR #1605 merge: `c995684afcbfce9baa021398cff3941f5b98eab0`.
-- PR #1605 candidate HEAD validated by CI #47995225770: `75909450313bc01afca4f7b9077e37d3b42a9415`.
-- PR #1606 documentation merge: `56f16df03eb7a197e313a3d860bf1116137840b2`.
-- PR #1606 documentation candidate HEAD: `e0ea4c7eca16186b28be44168cf845792aa56260`, CI #47995948769. R2 test job was SKIPPED in this documentation run.
+**Current candidate evidence:**
+- CI #48166354653 SUCCESS on predecessor SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`, before the addition of `profile_revision` to `ReplayIdentity`: R2 421/421 tests, 72/72 mutants KILLED; R2-B 411/411 tests, 26/26 mutants KILLED; failures/errors 0; change-impact and quality/unit PASS.
+- Code candidate SHA `9cde969727a0944640eb8025d4eed46b89271f5e` includes the six-field ReplayIdentity binding (including profile_revision); exact CI #48169053753 is SUCCESS on this SHA: R2 423/423, 81/81 mutants KILLED, P_d/H_d PASS; derived R2-B 411/411 and 26/26. Rust workspace, PowerShell, V1 isolation, R3, PSG and workflow validation were SKIPPED. Do not transfer these results to later SHAs. Independent review remains mandatory.
+- **Additional mandatory challenge R2-RA-008:** ReplayState has no causal_line_id, while MachineState does and restore creates sibling child lines. Challenge whether restore_replay_state_from_snapshot can associate admission state with the wrong causal line. Execute the sibling-restore counterexample; either prove the association is legitimate and normatively bounded or require a line-origin check and explicit rebind. See Issue #1624.
+- Prior retarget candidate `aadb69d53c45b8f1bd2f126722bb64302bb2f33e`, CI #48125613048 SUCCESS: R2 419/419, 72/72 mutants; R2-B 411/411, 26/26. This is historical evidence for that exact SHA only.
+- R2-B remains derived, not an independent oracle, and is not claimed equivalent for full snapshot/replay under AUD-005.
 
-Latest publication after the owner ratification:
-- PR #1607 merge SHA on `main`: `ffd6af37454b978cfc16376dc48e37985699ee14`.
-- Exact validated PR HEAD: `a6ea15bded08d5a7732a655bce405402c6cf1ff7`.
-- Exact-head CI #48058902866: SUCCESS. R2 reference and R2-B candidate-local suites PASS; Windows Rust workspace, V1 isolation, PowerShell, quality/unit, change-impact and doc hygiene PASS. Workflow validation, R3 prototype and PSG diagnostic SKIPPED.
-- AUD-005 is OWNER-RATIFIED; R2 is the sole independent oracle and R2-B remains derived with no full snapshot/replay parity claim.
-- Current preliminary open findings: R2-RA-001 (primary replay/snapshot composition, HIGH pending independent confirmation) and R2-RA-006 (fixture model-version alignment, MEDIUM).
-
-PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documentary inconsistency. Do not reopen or duplicate them.
+Historical PRs #1600–#1603 are superseded/closed. PR #1622 is closed as superseded by the changes advanced into PR #1617. Do not reopen or duplicate them.
 
 ## 3. Read the current authority sources first
 
@@ -47,14 +48,16 @@ PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documenta
 3. `SUN-V2/ROADMAP.md`
 4. `SUN-V2/WORK_STATE.md`
 5. `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md`
-6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.21 working baseline, NOT an approved gate.
-7. `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
-8. `SUN-V2/docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
+6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — normative v0.3.22, Gate R1 APPROVED / CLOSED.
+7. `SUN-V2/docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`
+8. `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
 9. `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
-10. `SUN-V2/verification/r2_reference/README.md`
-11. `SUN-V2/verification/r2b_candidate/README.md`
+10. `SUN-V2/docs/temporal-core/R2_RA_001_006_RESOLUTION_2026-12-08.md`
+11. `SUN-V2/docs/temporal-core/R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md`
+12. `SUN-V2/verification/r2_reference/README.md`
+13. `SUN-V2/verification/r2b_candidate/README.md`
 
-Where documents conflict, follow the current governance authority in PROJECT_INSTRUCTIONS and the current README/WORK_STATE status; flag the conflict rather than silently resolving normative semantics.
+Where documents conflict, follow the current authority in PROJECT_INSTRUCTIONS and current WORK_STATE; flag any conflict rather than silently resolving normative semantics.
 
 ## 4. Mandatory scope
 
@@ -72,40 +75,44 @@ Audit R2-B only as a derived candidate:
 
 ## 5. AUD-005 — owner decision ratified; verify technical boundary
 
-The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and R2-B remains a derived candidate excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted. A bounded common projection is allowed only for semantics represented in both models and paired fixtures with matching profile, model-version identifiers and causal cut. This ratification settles scope only; it does not approve R2 or resolve the primary T11/T12 composition finding.
+The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and R2-B remains a derived candidate excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted. A bounded common projection is allowed only for semantics represented in both models and paired fixtures with matching profile, model-version identifiers and causal cut.
 
-Verify the candidate's actual represented fields and report all absent or reduced dimensions, including at least:
-- ReplayLog, accepted entries, replay identity, digest, ROM/initial-state/contract identity;
-- exact model-version alignment in paired fixtures (primary R2 snapshot fixtures use R1-0.3.21; R2-B snapshot fixtures use R1-0.3.18);
-- consumed-input prefix, consumed effects and cursor-to-log binding;
-- causal line identity, restore operation identity, RestoreRegistry, forks and token fencing;
+The current primary R2 candidate is retargeted to R1 v0.3.22. R2-B preserves its historical copied baseline R1 v0.3.18. These fixtures are **not** a paired full-equivalence comparison. Verify and report this boundary without rewriting versions or claiming parity.
+
+For the primary model, independently inspect whether identity binding is complete across the admission state, replay log, snapshot artifact, restored machine and resumed replay. At minimum challenge:
+- replay_id;
+- ROM SHA-256 and initial-state SHA-256;
+- profile and profile revision;
+- contract version and model version;
+- replay-log identity/digest and accepted-input prefix;
+- input cursor, consumed IDs and effect ledger;
+- causal line identity, parent/child lineage, restore operation identity, registry, forks and token fencing;
 - versioned component payloads and required-component composition;
-- complete WAIT/TW cycle/sample/budget/next-sample state;
-- IRQ IFF1/IFF2, EI delay, transition history, sample boundary and per-device acknowledge effects;
-- phase relation/evidence provenance and pending microsteps;
-- pending cancellation records and profile/revision-owned input contracts.
+- pending WAIT/TW, IRQ/NMI, deadlines and transactions.
 
-For every dimension distinguish:
-- represented and comparable;
-- represented only as a reduced/subset field;
-- candidate-local only;
-- absent / not comparable;
-- unknown because evidence is insufficient.
+For every dimension distinguish represented/comparable, reduced/subset, candidate-local, absent/not comparable, or UNKNOWN. AUD-005 settles scope only; it does not approve R2 or close the independent audit.
 
-Assess whether the proposed common projection is technically coherent. Verify that any field marked comparable is actually paired with identical profile and model-version identifiers; mere field presence is insufficient. Record the owner ratification as a scope decision. Do not claim snapshot/replay parity, close the independent finding, or change R2 gate governance.
+## 6. Additional adversarial question — primary T11/T12 replay identity
 
-## 6. Additional adversarial question — primary T11/T12 composition
+The original T11/T12 composition from PR #1610 now has a concrete bridge from replay admission through snapshot capture/restore and suffix resume. PR #1617 adds an identity-binding correction candidate after an internal adversarial observation.
 
-Explicitly investigate whether the primary R2 model proves a single causal composition between replay execution and snapshot/restore.
+**Challenge the correction; do not assume it is sufficient:**
+- `ReplayState` now carries `ReplayIdentity` with six fields: replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version and profile revision.
+- `restore_replay_state_from_snapshot` requires the identity and compares all six fields against the restored `MachineState`.
+- `snapshot_reference.restore()` now rejects a different replay_id between active machine and snapshot; its existing profile revision check must remain effective.
+- `test_restore_rejects_active_machine_with_different_replay_id` tests the restore boundary.
+- `test_restore_bridge_rejects_foreign_admission_identity` tests each of the six identity fields.
 
-Initial inspection concern to challenge, not assume:
-- `replay_reference.py` models `ReplayState` with accepted inputs, applied IDs and virtual effects.
-- `snapshot_reference.py` models `MachineState`, `ReplayLog`, `input_cursor`, consumed IDs/effects and restore lineage.
-- `test_snapshot.py` constructs a `ReplayLog` directly for snapshot fixtures.
-- `test_replay.py::test_replay_preserves_accepted_order_after_snapshot_restore` appears to replay an accepted `ReplayState` and compare its accepted/applied order; verify whether it actually calls snapshot capture/restore.
-- Determine whether a tested, deterministic mapping binds the replay engine's accepted/applied state to the snapshot's ReplayLog/cursor/effect ledger and then resumes the same replay after restore.
+Required independent challenges:
+1. Reproduce the original counterexample against the parent/pre-correction SHA and verify that the exact new tests discriminate it.
+2. Verify missing, malformed, non-hex, empty and mismatched identity values fail atomically without changing active state.
+3. Verify identity values are tied to the same ReplayLog and its digest, accepted prefix, cursor and consumed effect ledger; no fixture constants may silently substitute for admission identity.
+4. Challenge whether `causal_line_id` or another lineage dimension must also be carried or compared by the bridge, versus being fully enforced by snapshot restore/registry contracts.
+5. Verify profile revision, profile-owned input contracts and model/contract versions remain aligned across admission, snapshot and restore.
+6. Check replay resume after a successful restore and ensure no duplicate or missing inputs/effects.
+7. Check R2-B only against its permitted candidate-local invariants; do not assert full T11/T12 parity.
 
-Do not accept separate unit coverage as proof of cross-model composition. If no executable bridge/test exists, report the exact gap, contract clauses, a minimal counterexample and the smallest discriminating integration test.
+Do not accept separate unit coverage as proof of full composition. If a gap remains, provide a minimal counterexample, exact contract clause, before/after state and the smallest discriminating test.
 
 ## 7. Contract and invariant checklist
 
@@ -153,13 +160,15 @@ Do not treat Python unit tests as proof of physical SMS silicon behavior. Preser
 ## 9. Required report and disposition
 
 Record:
-- exact audit HEAD, base SHA, tree SHA, clean/dirty worktree;
+- exact live audit HEAD from PR #1617, base SHA, tree SHA and clean/dirty worktree;
 - exact source blob SHAs and SHA-256 digests;
-- CI run IDs, head SHAs, conclusions and SKIPPED jobs;
+- CI #48167125396 status/conclusion for the exact target, plus any jobs marked SKIPPED;
+- predecessor CI #48166354653 only as historical evidence for SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`;
 - tools/environment/reviewer identity and whether the review was genuinely independent.
 
 Finish with:
 - finding register and residual risk register;
+- R2-RA-007 disposition: CONFIRMED, REFUTED, or PARTIALLY RESOLVED, with evidence;
 - AUD-005 disposition: OWNER-RATIFIED scope exclusion; verify all remaining technical comparison boundaries;
 - R2 T11/T12 composition disposition;
 - gate recommendation: PASS FOR OWNER CLOSEOUT, BLOCKED, or NOT RUN.
