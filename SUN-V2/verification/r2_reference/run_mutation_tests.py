@@ -1176,6 +1176,31 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: malformed replacement participant declaration must be invalid"
         },
 
+        {
+            "name": "A_deadline_accepts_duplicate_preconstructed_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if len(effect_ids) != len(set(effect_ids)):",
+            "new": "if False and len(effect_ids) != len(set(effect_ids)):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_preconstructed_duplicate_effect_id_book_is_rejected_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: preconstructed duplicate effect identities must be rejected"
+        },
+        {
+            "name": "A_deadline_publication_reuses_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if any(item.effect_id == effect_id for item in book.deadlines):",
+            "new": "if False and any(item.effect_id == effect_id for item in book.deadlines):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_publication_rejects_duplicate_effect_identity_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: duplicate effect identity must be rejected at publication"
+        },
+        {
+            "name": "A_deadline_replacement_reuses_successor_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if any(item.effect_id == new_effect_id for item in book.deadlines):",
+            "new": "if False and any(item.effect_id == new_effect_id for item in book.deadlines):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_replacement_rejects_duplicate_successor_effect_identity_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: duplicate successor effect identity must be rejected at replacement"
+        },
+
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
