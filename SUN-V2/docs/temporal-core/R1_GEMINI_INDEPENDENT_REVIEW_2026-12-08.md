@@ -1,7 +1,7 @@
 # Revisão técnica independente Gemini — SUN V2 / CHRONOS / Gate R1
 
-**Data do registro:** 08/12/2026  
-**Revisor:** Gemini (revisão independente solicitada pelo responsável do projeto)  
+**Data do registro:** 08/12/2026
+**Revisor:** Gemini (revisão independente solicitada pelo responsável do projeto)
 **Escopo:** auditoria documental do contrato R1, sem execução de hardware ou aprovação de implementação.
 
 ## Alvo imutável auditado
@@ -25,9 +25,9 @@ O resultado PASS dos critérios individuais não comprova comportamento físico 
 
 ## Achado bloqueador
 
-**ID:** `TRACE-C16-R2-MAPPING`  
-**Severidade:** BLOCKER  
-**Requisito:** R1-EXIT-02  
+**ID:** `TRACE-C16-R2-MAPPING`
+**Severidade:** BLOCKER
+**Requisito:** R1-EXIT-02
 **Localização:** §14, linha aproximada 382; §16.15.5, linha 654; §16.17, linhas 679–695; §17.1/C16, linha 740.
 
 A regra geral de §16.15.5 podia ser interpretada como exigindo uma propriedade R2 para cada linha da matriz, enquanto R1-EXIT-02 excluía propriedade R2 artificial para C16 e §17.1 atribuía C16 a benchmarks R3 e medição integrada F6. O agrupamento de C14/C15/C16 em §16.17 reforçava a ambiguidade.
