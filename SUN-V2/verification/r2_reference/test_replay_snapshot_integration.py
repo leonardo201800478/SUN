@@ -153,7 +153,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             step = consume_next_replay_entry(continuous_machine)
             if step.code is ReplayResumeCode.COMPLETE:
                 break
-            self.assertEqual(step.code, ReplayResumeCode.OK, step.detail)
+            self.assertEqual(step.code, ReplayResumeCode.OK, "R2-MUTATION: replay cursor must advance after consumption; consumed input effect must advance with cursor")
             continuous_machine = step.state
 
         # Interrupted execution consumes only the first input before snapshot.
@@ -196,7 +196,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
         self.assertEqual(resumed.entry.identity, "b")
         resumed_machine = resumed.state
         completed = consume_next_replay_entry(resumed_machine)
-        self.assertEqual(completed.code, ReplayResumeCode.COMPLETE)
+        self.assertEqual(completed.code, ReplayResumeCode.COMPLETE, "R2-MUTATION: replay cursor must advance after consumption; consumed input effect must advance with cursor")
         self.assertEqual(completed.state, resumed_machine)
 
         # Compare replay-relevant state. The restore intentionally creates a
