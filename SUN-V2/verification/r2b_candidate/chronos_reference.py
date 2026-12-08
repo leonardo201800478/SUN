@@ -112,7 +112,8 @@ class ReferenceState:
     watermark_common: Fraction | None = None
     obligations: tuple[Obligation, ...] = ()
     input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
-    profile_revision: str = "candidate-r1-0.3.19"
+    profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
+    contract_revision: str = "R1-v0.3.21"
     phase_relations: tuple[PhaseRelation, ...] = ()
     phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
     dispatch_parent_child_relations: tuple[DispatchParentChildRelation, ...] = ()
@@ -178,6 +179,8 @@ def _validate_state(state: ReferenceState) -> str | None:
         return "duplicate input participant class"
     if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
         return "profile revision must be non-empty"
+    if not isinstance(state.contract_revision, str) or not state.contract_revision.strip():
+        return "contract revision must be non-empty"
     if not isinstance(state.phase_relations, tuple) or any(
         not isinstance(item, PhaseRelation) for item in state.phase_relations
     ):
@@ -251,6 +254,8 @@ def _validate_state(state: ReferenceState) -> str | None:
         return "duplicate phase evidence identity"
     relations_by_id = {item.relation_id: item for item in state.phase_relations}
     for binding in state.phase_evidence_bindings:
+        if not isinstance(binding.relation_id, str) or not binding.relation_id.strip():
+            return "phase evidence relation identity is invalid"
         relation = relations_by_id.get(binding.relation_id)
         if (
             relation is None or binding.profile != state.profile
@@ -587,7 +592,8 @@ def make_state(
     watermark_common: Fraction | None = None,
     obligations: Iterable[Obligation] = (),
     input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
-    profile_revision: str = "candidate-r1-0.3.19",
+    profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1",
+    contract_revision: str = "R1-v0.3.21",
     phase_relations: Iterable[PhaseRelation] = (),
     phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
     dispatch_parent_child_relations: Iterable[DispatchParentChildRelation] = (),
@@ -624,6 +630,7 @@ def make_state(
         obligations=tuple(obligations),
         input_participants=declared_inputs,
         profile_revision=profile_revision,
+        contract_revision=contract_revision,
         phase_relations=tuple(phase_relations),
         phase_evidence_bindings=tuple(phase_evidence_bindings),
         dispatch_parent_child_relations=tuple(dispatch_parent_child_relations),

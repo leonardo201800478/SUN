@@ -1,8 +1,8 @@
 # SUN V2 — R2 audit corrections and documentary reconciliation
-**Date:** 07/12/2026
+**Date:** 08/12/2026
 **Repository:** `leonardo201800478/SUN`
 **Main baseline for this reconciliation:** `27137db560cb8c933a6db2034f7b464d195daf0a`
-**R1 authority:** v0.3.21, approved and unchanged
+**R1 baseline:** v0.3.21, unchanged as working contract; Gate R1 not approved under current project instructions
 **Gate:** R2 remains `BLOCKED / NOT APPROVED`
 ## 1. Evidence boundary
 PR #1580 published the R2 reference candidate at merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. CI #47833816043 is SUCCESS on that executable predecessor: R2 378/378 tests and 57/57 mutants KILLED; R2-B 401/401 tests and 23/23 mutants KILLED; P_d/H_d PASS. The later documentation commit and the correction PRs do not inherit that result.
@@ -10,11 +10,11 @@ The correction cycle below records each exact PR, merged SHA or current head SHA
 ## 2. R1 blob/commit reconciliation
 | Item | Identifier | Meaning |
 |---|---|---|
-| R1 approval commit | `8315d78acb2105be9b02a005d5a2eebb12e2b81a` | Merge commit for PR #1572 |
-| R1 approved normative content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA at the R1 v0.3.21 approval point |
+| Historical R1 approval record | `8315d78acb2105be9b02a005d5a2eebb12e2b81a` | PR #1572; historical record, superseded by current project gate instructions |
+| R1 v0.3.21 working baseline content | `052187cb417d51fd9c3a3b91541a66621f19156e` | Git blob SHA of the recorded v0.3.21 baseline; this correction cycle does not approve Gate R1 |
 | Administrative update | PR #1573, merge SHA `876558c061eeec387a75facb153035f265619b98` | Governance/status synchronization after approval |
 | Current R1 file blob at the correction baseline | `090f9b271f36e59933e645f7c16d1c30862bf64a` | Administrative revision of the approved document |
-The content comparison between approved blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains immutable throughout this correction cycle.
+The content comparison between recorded baseline blob `052187...` and current blob `090f9...` shows governance/administrative changes only. No normative R1 clause changed in this correction cycle. These are Git blob SHAs, not commit SHAs or SHA-256 file checksums. R1 v0.3.21 remains unchanged as a working contract baseline; this document does not approve Gate R1.
 ## 3. R2-AUD correction PRs
 | Finding | PR | Final merge SHA / current head SHA | CI evidence | Disposition |
 |---|---:|---|---|---|
@@ -57,7 +57,7 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - No production CHRONOS/V2 code is authorized before R5.
 ## 6. Next sequence (status atualizado após auditoria Manus)
 1. Reauditar independentemente o HEAD pós-PR #1598; a correção integral AUD-001 foi integrada, mas o parecer Manus original não pode ser promovido a PASS sem nova execução independente.
-2. Registrar decisão explícita do responsável para AUD-004 (classificação de conjunto vazio/owner ausente) e AUD-006 (proveniência/binding de phase_order), sem modificar R1 v0.3.21.
+2. Implementar e validar as decisões ratificadas para AUD-004 (PR #1600) e AUD-006 (PR #1601), sem modificar R1 v0.3.21.
 3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
 4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
 5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
@@ -96,29 +96,56 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 | AUD-001 | FAIL no oracle R2 principal e em R2-B: precedência de geração/terminalidade incorreta | PR #1593 integrada (CI PASS); follow-up #1598 moveu a guarda também antes da validação de conversões (CI #47894698682 PASS) |
 | AUD-002 | FAIL somente em R2-B: prefixo de lote publicado após falha tardia e ledger de efeitos inconsistente | PR #1596 integrada (CI #47893990469 PASS); PR #1594 foi fechada como substituída |
 | AUD-003 | PASS focalizado, 60 testes | Não promove cobertura integral |
-| AUD-004 | NEEDS CONTRACT INTERPRETATION | Conjunto vazio/owner omitido; decisão do responsável necessária |
+| AUD-004 | RATIFIED; implementation PR #1600 | Conjunto ausente/vazio/incompleto/owner omitido → Blocked, conforme R1 §16.1.9–10; CI/revisão pendentes |
 | AUD-005 | BLOCKED para comparação diferencial snapshot/replay R2-B | Cursor reduzido não equivale a ReplayLog completo; testes são candidate-local |
-| AUD-006 | NEEDS CONTRACT INTERPRETATION | Prova/proveniência de phase_order não está totalmente formalizada no R1 |
+| AUD-006 | RATIFIED; implementation PR #1601 | Relação/evidência profile-owned obrigatória; ausência/incompatibilidade → IndeterminateCausalOrder; CI/revisão pendentes |
 | AUD-007 | PASS focalizado, 19 testes por árvore | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
 
 **Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
 
 
-## 12. Interpretações propostas para ratificação do responsável (AUD-004/AUD-006)
+## 12. Decisões ratificadas pelo responsável — 07/12/2026
 
-Estas propostas **não alteram R1 v0.3.21** e ainda não são decisão aprovada. Devem ser ratificadas antes de modificar a semântica do oracle.
+O responsável ratificou as interpretações AUD-004 e AUD-006 nesta conversa. A ratificação não altera R1 v0.3.21; define o comportamento do modelo de referência R2.
 
-### AUD-004 — conjunto de participantes esperado
+### AUD-004 — participantes esperados por classe
 
-**Proposta:** tratar o conjunto declarado como parte do descritor da classe de entrada:
-- classe sem declaração, conjunto vazio ou owner fora do conjunto declarado → `InvalidInput` (descritor estruturalmente inválido);
-- conjunto declarado não vazio, owner incluído, mas um ou mais participantes esperados ainda ausentes do estado → `Blocked` (contrato declarado, estado causal ainda incompleto).
+- Classe não declarada, conjunto vazio, incompleto ou sem o owner direto → `Blocked`; não calcular `A(E)` parcial.
+- Descritor/identidade malformados → `InvalidInput`.
+- Conversão de clock não comparável → `IndeterminateCausalOrder`.
+- `deadline_publish`, `deadline_cancel` e `deadline_replace` têm conjuntos profile-owned distintos. Substituição usa exclusivamente `deadline_replace` e efetua cancelamento/publicação como uma única transição atômica.
+- A precedência `D<=W` permanece anterior à resolução dos participantes, evidência de fase e microstep.
+- Implementação: PR #1600.
 
-**Justificativa:** distingue descritor impossível/inválido de dependência transitória ainda não disponível. A proposta é compatível com a taxonomia estrutural/participantes de §16.12, mas R1 não explicita os dois subcasos; requer ratificação.
+### AUD-006 — prova de precedência de fase
 
-### AUD-006 — prova de `phase_order`
+- `phase_order`, igualdade de strings `phase_evidence` e microstep numérico não são prova causal isolada.
+- Exigir registro profile-owned contendo relation ID, perfil, revisão, escopo, domínios-fonte, fases e arestas direcionais; cada observação deve ter evidence ID vinculado ao registro.
+- Ausência de binding, relation desconhecida, incompatibilidade de perfil/revisão/escopo ou ausência de aresta que ordene o par → `IndeterminateCausalOrder`.
+- Descritor malformado → `InvalidInput`.
+- Não fechar watermark nem arbitrar conflitos não comutativos sem ordem estrita validada.
+- Cancelamento em `C=D` exige relation/evidence no escopo `deadline_cancel_claim`.
+- Snapshot/restore preserva relation ID, perfil/revisão e evidence ID.
+- Implementação: PR #1601.
 
-**Proposta:** igualdade de strings `phase_evidence` não é prova suficiente por si só. Uma ordem de fase só pode ser usada quando a evidência estiver vinculada a um registro de relação profile-owned contendo, no mínimo, perfil, revisão do perfil, escopo, identificador da evidência e relação/direção entre as fases. Sem binding válido ou com escopo/revisão incompatível, retornar `IndeterminateCausalOrder`; não fechar watermark nem ordenar conflito não comutativo.
+### AUD-005 — limite formal da comparação diferencial R2-B
 
-**Justificativa:** conserva a proibição de inferir fase física e exige proveniência verificável no modelo R2. A estrutura de dados e o mecanismo de validação são decisões de modelagem R2, não emenda ao texto normativo R1; requer ratificação antes de alterar o oracle principal.
+A inspeção dos modelos confirma que R2-B não representa o mesmo contrato de snapshot/replay do oracle R2. A comparação deve ser limitada por projeção explícita; não se pode inferir equivalência a partir de um cursor escalar.
+
+| Campo/semântica | R2 referência | R2-B candidato | Tratamento |
+|---|---|---|---|
+| Perfil e versão do modelo | Presentes no estado e artefato | Presentes no estado e artefato | Comparável quando os identificadores coincidem |
+| Domínios, progresso e resto exato | Preservados | Preservados | Comparável por igualdade exata |
+| Watermark | Preservado | Preservado | Comparável quando ambos definem o mesmo corte |
+| Deadlines e transações | Identidade, geração, estado, progresso e ledgers | Subconjunto de identidade, geração, estado, progresso e ledgers | Comparar somente campos comuns e estados representáveis nos dois modelos |
+| Interrupções/acknowledge | Estado ampliado, efeitos por dispositivo e fronteiras de commit | Subconjunto de flags, vetor e estado agregado de efeito | Comparação restrita aos campos comuns; sem inferir equivalência do ledger por dispositivo |
+| Cursor de entrada | Associado a consumed IDs/effects e ReplayLog validado | Inteiro `input_cursor` | Não comparável como semântica de replay; igualdade numérica isolada não prova identidade de log |
+| ReplayLog | Identidade, versão, digest, entradas aceitas/consumidas, prefixo, efeitos e contratos | Não representado no SnapshotArtifact R2-B | Fora do escopo diferencial atual |
+| Linha causal, restore registry e payloads versionados de componentes | Representados no R2 | Ausentes no SnapshotArtifact R2-B | Fora do escopo diferencial atual |
+
+**Regra de uso:** R2 permanece o único oracle normativo. R2-B pode fornecer evidência candidate-local e comparação diferencial apenas para a projeção comum acima, com fixtures que demonstrem correspondência de campos e corte. Nenhum resultado candidate-local pode ser promovido a PASS do R2, e nenhuma igualdade de `input_cursor` pode ser apresentada como equivalência de ReplayLog, snapshot ou replay.
+
+**Classificação:** AUD-005 fica `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`. Esta delimitação não fecha o finding nem aprova R2. Para remover o bloqueio, a revisão independente deverá aceitar formalmente a exclusão dos caminhos não representados ou exigir uma futura extensão do candidato com ReplayLog completo e fixtures pareadas. Não ampliar o modelo R2-B nem inventar campos apenas para produzir uma equivalência artificial.
+
+**Status de validação:** as PRs aguardam CI/revisão verificáveis e reauditoria independente pós-correção. R2 permanece BLOCKED / NÃO APROVADO até closeout formal e aprovação explícita.

@@ -3,7 +3,9 @@ from dataclasses import replace
 from fractions import Fraction
 import unittest
 
-from chronos_reference import ClockDomain, Obligation, make_state
+from chronos_reference import (
+    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from deadline_reference import (
     Cancellation,
     Deadline,
@@ -36,6 +38,41 @@ def machine(*, progress=0, watermark=None, participants=("cpu",)):
     )
 
 
+def phase_machine(evidence_ids):
+    base = machine()
+    relation = PhaseRelation(
+        relation_id="sms-deadline-order",
+        profile=base.profile,
+        profile_revision=base.profile_revision,
+        scopes=frozenset({
+            "deadline_watermark_group", "deadline_cancel_claim",
+        }),
+        source_domains=frozenset({"cpu"}),
+        phases=frozenset({1, 2}),
+        precedes=frozenset({(1, 2)}),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation.relation_id,
+            profile=relation.profile,
+            profile_revision=relation.profile_revision,
+            scopes=relation.scopes,
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
+        for evidence_id in evidence_ids
+    )
+    return make_state(
+        profile=base.profile,
+        domains=base.domains,
+        expected_participants=base.expected_participants,
+        profile_revision=base.profile_revision,
+        phase_relations=(relation,),
+        phase_evidence_bindings=bindings,
+    )
+
+
 def publish(book, state, *, identity="evt", generation=1, at=10,
             owner="cpu", **kwargs):
     return publish_deadline(
@@ -46,6 +83,97 @@ def publish(book, state, *, identity="evt", generation=1, at=10,
 
 
 class R2BPublicationTests(unittest.TestCase):
+    def test_publication_retroactivity_precedes_unbound_phase_relation(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain(
+                    "cpu", Fraction(1), progress_local=Fraction(0),
+                    horizon_local=Fraction(100),
+                ),
+                ClockDomain(
+                    "vdp", Fraction(1), progress_local=Fraction(5),
+                    horizon_local=Fraction(100),
+                ),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        book = DeadlineBook()
+        result = publish(
+            book, state, at=Fraction(4),
+            phase_order=1, phase_evidence="unregistered-evidence",
+        )
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, book)
+
+    def test_publication_empty_or_owner_omitted_class_set_is_blocked(self):
+        baseline = machine(participants=("cpu", "vdp"))
+        cases = (
+            (),
+            (("deadline_publish", frozenset()),),
+            (("deadline_publish", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                book = DeadlineBook()
+                result = publish(book, state, at=10)
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, book)
+
+    def test_cancellation_empty_or_owner_omitted_class_set_is_blocked(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        cases = (
+            (),
+            (("deadline_cancel", frozenset()),),
+            (("deadline_cancel", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                result = cancel_deadline(
+                    initial, state, owner="cpu", identity="evt",
+                    generation=1, at_common=Fraction(4),
+                )
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, initial)
+
+    def test_replacement_uses_its_own_participant_class(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        declarations = (
+            ("deadline_publish", frozenset({"cpu"})),
+            ("deadline_cancel", frozenset({"cpu", "vdp"})),
+            ("deadline_replace", frozenset({"cpu"})),
+        )
+        state = make_state(
+            profile=baseline.profile,
+            domains=baseline.domains,
+            expected_participants=("cpu", "vdp"),
+            input_participants=declarations,
+        )
+        result = replace_deadline(
+            initial, state, owner="cpu", identity="evt", generation=1,
+            cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(15), new_effect_id="effect:evt:2",
+        )
+        self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(
+            [item.status for item in result.book.deadlines],
+            [DeadlineStatus.CANCELLED, DeadlineStatus.SCHEDULED],
+        )
+
     def test_future_deadline_is_owned_and_published(self):
         result = publish(DeadlineBook(), machine(), at=10)
         self.assertEqual(result.code, DeadlineCode.ACCEPTED)
@@ -398,12 +526,12 @@ class R2BCancellationRaceTests(unittest.TestCase):
             at_common=Fraction(4),
         )
         self.assertEqual(
-            result.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: empty required participant set is invalid",
+            result.code, DeadlineCode.BLOCKED,
+            "R1 §16.1.10: empty required participant set blocks A(E)",
         )
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_frontier_rejects_undeclared_owner_but_blocks_missing_owner(self):
+    def test_cancel_frontier_blocks_when_owner_is_omitted_from_class_set(self):
         undeclared = machine(participants=("vdp",))
         missing = make_state(
             profile="SMS-NTSC-ABSTRACT",
@@ -418,12 +546,12 @@ class R2BCancellationRaceTests(unittest.TestCase):
             self.initial, missing, owner="cpu", identity="evt",
             generation=1, at_common=Fraction(4),
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.BLOCKED)
         self.assertEqual(rejected.book, self.initial)
         self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
         self.assertEqual(blocked.book, self.initial)
 
-    def test_publication_and_cancellation_share_participant_classification(self):
+    def test_publication_and_cancellation_block_without_complete_owner_sets(self):
         empty = make_state(domains=[], expected_participants=[])
         undeclared = machine(participants=("vdp",))
         incomplete = make_state(
@@ -432,8 +560,8 @@ class R2BCancellationRaceTests(unittest.TestCase):
             expected_participants=("cpu", "vdp"),
         )
         cases = (
-            (empty, DeadlineCode.INVALID_INPUT),
-            (undeclared, DeadlineCode.INVALID_INPUT),
+            (empty, DeadlineCode.BLOCKED),
+            (undeclared, DeadlineCode.BLOCKED),
             (incomplete, DeadlineCode.BLOCKED),
         )
         for state, expected in cases:
@@ -541,6 +669,15 @@ class R2BCancellationRaceTests(unittest.TestCase):
         )
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
 
+    def test_cancel_retroactivity_precedes_unbound_phase_relation(self):
+        result = cancel_deadline(
+            self.initial, machine(progress=2), owner="cpu", identity="evt",
+            generation=1, at_common=Fraction(2),
+            phase_order=1, phase_evidence="unregistered-evidence",
+        )
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, self.initial)
+
     def test_cancel_at_deadline_without_causal_relation_is_indeterminate(self):
         state = machine(progress=2)
         result = cancel_deadline(
@@ -550,67 +687,29 @@ class R2BCancellationRaceTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
         self.assertEqual(result.book, self.initial)
 
-    def test_cancel_at_deadline_uses_explicit_microstep_or_phase_order(self):
-        earlier_microstep = publish(
+    def test_cancel_at_deadline_requires_profile_owned_phase_relation(self):
+        deadline = publish(
             DeadlineBook(), machine(), at=10,
             microstep=True, microstep_level=2,
         ).book
-        admitted = cancel_deadline(
-            earlier_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=1,
-        )
-        self.assertEqual(admitted.code, DeadlineCode.ACCEPTED)
-        blocked = close_watermark(admitted.book, Fraction(10))
-        self.assertEqual(blocked.code, DeadlineCode.BLOCKED)
-        self.assertEqual(blocked.book, admitted.book)
-        arbitrated = arbitrate_cancellations(admitted.book)
-        self.assertEqual(arbitrated.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(
-            arbitrated.book.deadlines[0].status, DeadlineStatus.CANCELLED
-        )
-        closed = close_watermark(arbitrated.book, Fraction(10))
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(closed.claimed, ())
+        for microstep_level in (1, 2, 3):
+            with self.subTest(microstep_level=microstep_level):
+                result = cancel_deadline(
+                    deadline, machine(progress=2), owner="cpu",
+                    identity="evt", generation=1, at_common=Fraction(10),
+                    microstep_level=microstep_level,
+                )
+                self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+                self.assertEqual(result.book, deadline)
 
-        later_microstep = publish(
-            DeadlineBook(), machine(), at=10,
-            microstep=True, microstep_level=1,
-        ).book
-        late = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
+        unbound_phase = cancel_deadline(
+            deadline, machine(progress=2), owner="cpu",
             identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=2,
+            phase_order=1, phase_evidence="unregistered-evidence",
         )
-        self.assertEqual(late.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(late.book, later_microstep)
+        self.assertEqual(unbound_phase.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(unbound_phase.book, deadline)
 
-        unknown_same_level = cancel_deadline(
-            later_microstep, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            microstep_level=1,
-        )
-        self.assertEqual(unknown_same_level.code, DeadlineCode.INDETERMINATE, "R2-MUTATION: C_equals_D_unknown_is_not_late_input")
-        self.assertEqual(unknown_same_level.book, later_microstep)
-
-        phase_deadline = publish(
-            DeadlineBook(), machine(), at=10,
-            phase_order=2, phase_evidence="profile-order-fixture",
-        ).book
-        phase_before = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=1, phase_evidence="profile-order-fixture",
-        )
-        self.assertEqual(phase_before.code, DeadlineCode.ACCEPTED)
-
-        phase_after = cancel_deadline(
-            phase_deadline, machine(progress=2), owner="cpu",
-            identity="evt", generation=1, at_common=Fraction(10),
-            phase_order=3, phase_evidence="profile-order-fixture",
-        )
-        self.assertEqual(phase_after.code, DeadlineCode.LATE_INPUT)
-        self.assertEqual(phase_after.book, phase_deadline)
 
     def test_cancel_admission_frontier_precedes_same_instant_microstep_order(self):
         deadline = publish(
@@ -1068,32 +1167,49 @@ class R2BCausalTieTests(unittest.TestCase):
         self.assertEqual(left[0], (("a", 1), ("b", 1)))
 
     def test_explicit_distinct_phase_orders_tie_without_insertion_precedence(self):
+        state = phase_machine(("phase-earlier", "phase-later"))
+
         def make(order):
             book = DeadlineBook()
-            values = {"later": 2, "earlier": 1}
+            values = {
+                "later": (2, "phase-later"),
+                "earlier": (1, "phase-earlier"),
+            }
             for identity in order:
-                book = publish(
-                    book, machine(), identity=identity, at=10,
-                    phase_order=values[identity],
-                    phase_evidence="synthetic-test-fixture",
-                ).book
-            return close_watermark(book, Fraction(10))
+                phase_order, evidence_id = values[identity]
+                result = publish(
+                    book, state, identity=identity, at=10,
+                    phase_order=phase_order, phase_evidence=evidence_id,
+                    phase_relation_id="sms-deadline-order",
+                )
+                self.assertEqual(result.code, DeadlineCode.ACCEPTED)
+                book = result.book
+            return close_watermark(book, Fraction(10), state)
+
         left = make(("later", "earlier"))
         right = make(("earlier", "later"))
+        self.assertEqual(left.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(right.code, DeadlineCode.ACCEPTED)
         self.assertEqual(left.claimed, right.claimed)
         self.assertEqual(left.claimed, (("earlier", 1), ("later", 1)))
 
     def test_same_phase_noncommutative_tie_remains_indeterminate(self):
-        book = publish(
-            DeadlineBook(), machine(), identity="a", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
-        ).book
-        book = publish(
-            book, machine(), identity="b", at=10,
-            phase_order=1, phase_evidence="synthetic-test-fixture",
-        ).book
-        result = close_watermark(book, Fraction(10))
+        state = phase_machine(("same-a", "same-b"))
+        first = publish(
+            DeadlineBook(), state, identity="a", at=10,
+            phase_order=1, phase_evidence="same-a",
+            phase_relation_id="sms-deadline-order",
+        )
+        second = publish(
+            first.book, state, identity="b", at=10,
+            phase_order=1, phase_evidence="same-b",
+            phase_relation_id="sms-deadline-order",
+        )
+        self.assertEqual(first.code, DeadlineCode.ACCEPTED)
+        self.assertEqual(second.code, DeadlineCode.ACCEPTED)
+        result = close_watermark(second.book, Fraction(10), state)
         self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(result.book, second.book)
 
 
 class R2BMicrostepTests(unittest.TestCase):
@@ -1133,7 +1249,7 @@ class R2BMicrostepTests(unittest.TestCase):
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
         self.assertEqual(result.book, book)
 
-    def test_distinct_microsteps_order_noncommutative_same_instant_events(self):
+    def test_distinct_microsteps_do_not_order_noncommutative_same_instant_events(self):
         first = schedule_microstep(
             DeadlineBook(), owner="cpu", identity="root", generation=1,
             at_common=Fraction(5), effect_id="root-effect",
@@ -1144,9 +1260,11 @@ class R2BMicrostepTests(unittest.TestCase):
             at_common=Fraction(5), effect_id="child-effect",
             current_microstep=first.book.deadlines[0].microstep,
         )
-        closed = close_watermark(child.book, Fraction(5))
-        self.assertEqual(closed.code, DeadlineCode.ACCEPTED)
-        self.assertEqual(closed.claimed, (("root", 1), ("child", 1)))
+        before_close = child.book
+        closed = close_watermark(before_close, Fraction(5))
+        self.assertEqual(closed.code, DeadlineCode.INDETERMINATE)
+        self.assertEqual(closed.book, before_close)
+        self.assertEqual(closed.claimed, ())
 
     def test_microstep_limit_is_explicit_and_does_not_mutate(self):
         book = DeadlineBook(max_microsteps=2)
@@ -1468,3 +1586,98 @@ class R2T06DispatcherRaceClosureTests(unittest.TestCase):
         completed = complete_deadline(dispatched.book, identity="evt", generation=1)
         self.assertEqual(completed.code, DeadlineCode.ACCEPTED)
         self.assertEqual(completed.book.deadlines[0].status, DeadlineStatus.COMPLETED)
+
+class R2AUD004ReplacementParticipantClassTests(unittest.TestCase):
+    def test_replacement_blocks_when_its_own_participant_set_is_absent_or_incomplete(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        cases = (
+            (),
+            (("deadline_replace", frozenset()),),
+            (("deadline_replace", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                result = replace_deadline(
+                    initial, state, owner="cpu", identity="evt", generation=1,
+                    new_generation=2, cancel_at=Fraction(4),
+                    new_at_common=Fraction(12), new_effect_id="effect:evt:2",
+                )
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, initial)
+
+    def test_malformed_replacement_participant_declaration_is_invalid(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        malformed_states = (
+            replace(
+                baseline,
+                input_participants=[("deadline_replace", frozenset({"cpu", "vdp"}))],
+            ),
+            replace(
+                baseline,
+                input_participants=(("deadline_replace", ("cpu", "vdp")),),
+            ),
+        )
+        for malformed in malformed_states:
+            with self.subTest(input_participants=malformed.input_participants):
+                result = replace_deadline(
+                    initial, malformed, owner="cpu", identity="evt", generation=1,
+                    new_generation=2, cancel_at=Fraction(4),
+                    new_at_common=Fraction(12), new_effect_id="effect:evt:2",
+                )
+                self.assertEqual(
+                    result.code, DeadlineCode.INVALID_INPUT,
+                    "R2-MUTATION: malformed replacement participant declaration must be invalid",
+                )
+                self.assertEqual(result.book, initial)
+
+
+class R2DeadlineEffectIdentityTests(unittest.TestCase):
+    def test_publication_rejects_duplicate_effect_identity_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        result = publish_deadline(
+            initial, machine(progress=2), owner="cpu", identity="other",
+            generation=1, at_common=Fraction(20), effect_id="effect:evt:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate effect identity must be rejected at publication",
+        )
+        self.assertEqual(result.book, initial)
+
+    def test_replacement_rejects_duplicate_successor_effect_identity_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        initial = publish(initial, machine(), identity="other", at=11).book
+        result = replace_deadline(
+            initial, machine(progress=2), owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="effect:other:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate successor effect identity must be rejected at replacement",
+        )
+        self.assertEqual(result.book, initial)
+
+    def test_preconstructed_duplicate_effect_id_book_is_rejected_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        duplicate = replace(
+            initial.deadlines[0], identity="other", effect_id="effect:evt:1",
+        )
+        malformed = replace(initial, deadlines=initial.deadlines + (duplicate,))
+        result = publish_deadline(
+            malformed, machine(), owner="cpu", identity="next", generation=1,
+            at_common=Fraction(20), effect_id="effect:next:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: preconstructed duplicate effect identities must be rejected",
+        )
+        self.assertEqual(result.book, malformed)

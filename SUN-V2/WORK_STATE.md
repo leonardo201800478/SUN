@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — auditoria independente Manus:** alvo auditado `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`; parecer **B — BLOCKED**. AUD-001 FAIL no oracle principal e R2-B; correção inicial e regressões integradas pela PR #1593 (merge `66bb3560c2f45bdd0a88cd4f2da346224e8c95ae`; CI #47893017695 SUCCESS); follow-up para precedência sobre conversões inválidas integrado pela PR #1598 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). AUD-002 FAIL somente em R2-B; atomicidade de lote e consistência do ledger corrigidas em R2-B pela PR #1596 (merge `1787a176010d065e4b89e71dc6b7238eb2c81e4f`; CI #47893990469 SUCCESS). PR #1594 foi fechada como substituída. AUD-003 PASS focalizado (60 testes), AUD-007 PASS focalizado (19 testes por árvore), sem suíte/CI integral ou campanha completa de mutação nesta auditoria. AUD-004/AUD-006 exigem interpretação contratual; AUD-005 bloqueia equivalência diferencial de snapshot R2-B; AUD-008 exige reconciliação documental. R1 v0.3.21 permanece aprovado e imutável. R2 continua BLOCKED / NÃO APROVADO; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — auditoria independente Manus:** alvo auditado `main` SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`; parecer **B — BLOCKED**. AUD-001 FAIL no oracle principal e R2-B; correção inicial e regressões integradas pela PR #1593 (merge `66bb3560c2f45bdd0a88cd4f2da346224e8c95ae`; CI #47893017695 SUCCESS); follow-up para precedência sobre conversões inválidas integrado pela PR #1598 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). AUD-002 FAIL somente em R2-B; atomicidade de lote e consistência do ledger corrigidas em R2-B pela PR #1596 (merge `1787a176010d065e4b89e71dc6b7238eb2c81e4f`; CI #47893990469 SUCCESS). PR #1594 foi fechada como substituída. AUD-003 PASS focalizado (60 testes), AUD-007 PASS focalizado (19 testes por árvore), sem suíte/CI integral ou campanha completa de mutação nesta auditoria. AUD-004/AUD-006 foram ratificadas pelo responsável; consolidadas na PR #1605 contra `main`; CI final pendente; PRs #1600–#1602 encerradas como supersedidas; AUD-005 bloqueia equivalência diferencial de snapshot R2-B; AUD-008 reconciliada documentalmente pela PR #1599 (CI #47895689967 SUCCESS); reauditoria independente pendente. R1 v0.3.21 permanece sem alteração nesta atividade; o Gate R1 ainda NÃO está aprovado conforme as instruções atuais do projeto. R2 continua BLOCKED / NÃO APROVADO; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` pela PR #1580; cinco PRs de correção (#1582, #1584, #1585, #1586, #1587) integradas após CI PASS. AUD-002 (#1583) foi integrada após CI PASS; AUD-008 (#1588) também foi integrada; todas as PRs de correção AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado na `main` pela PR #1580; implementações iniciais dos AUDs integradas pelas PRs #1582–#1588 após CI PASS; AUD-008 foi reconciliada documentalmente por #1599 (CI PASS). A auditoria Manus reabriu AUD-001/AUD-004/AUD-006; follow-ups AUD-004/AUD-006 e precedência estão consolidados na PR #1605; CI final pendente. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-07
-**Branch desta atualização:** `docs/r2-antigravity-publication-closeout`
+**Última atualização:** 2026-12-08
+**Branch desta atualização:** `fix/chronos-r2-aud006-admission-precedence-20261208`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -1046,14 +1046,14 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Produção:** NO CODE CHANGE. Nenhuma mudança em PSG, CHRONOS, mixer, CPAL, VDP ou YM2413; `BlockUnresolved` preservado; nenhum gate promovido.
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
-- **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+- **Governança (nota informativa histórica, não normativa; SUPERSEDIDA):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 divergia de documentos então versionados. Essa divergência foi posteriormente resolvida pelo reset vigente de 07/12/2026: R1 v0.3.21 é baseline de trabalho, Gate R1 NÃO APROVADO; R2–R5 não aprovados. Não utilizar esta anotação histórica para determinar o estado atual.
 
 
 ---
 
 ## Reset de governança dos gates temporais — 2026-12-04 (REGISTRO HISTÓRICO SUPERSEDIDO)
 
-**Decisão do responsável em 04/12/2026 — HISTÓRICA, não vigente:** naquele momento R0 permanecia APROVADO e R1/R2–R5 estavam NÃO APROVADOS. Esta decisão foi supersedida pela aprovação explícita de R1 v0.3.21 em 05/12/2026 (PR #1572). O estado vigente é o resumo executivo no início deste arquivo: R0/R1 APROVADOS; R2 BLOCKED / NÃO APROVADO após auditoria independente Manus; R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Decisão do responsável em 04/12/2026 — HISTÓRICA, não vigente:** naquele momento R0 permanecia APROVADO e R1/R2–R5 estavam NÃO APROVADOS. O registro de aprovação de R1 em 05/12/2026 (PR #1572) também é histórico e está supersedido pelas instruções atuais do projeto em 07/12/2026. O estado vigente é o resumo executivo no início deste arquivo: R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 BLOCKED / NÃO APROVADO após auditoria independente Manus; R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 - Branch de documentação: `governance/reset-r1-r5-status-2026-12-04`.
 - A atualização preserva os registros históricos, SHAs, CI runs, closeouts e decisões anteriores; não apaga commits, não reescreve fatos passados e não reverte automaticamente o código já publicado.
@@ -1487,7 +1487,16 @@ PR #1588 foi integrada na main, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785
 - **AUD-006:** NEEDS CONTRACT INTERPRETATION para prova/proveniência de `phase_order`; não inferir fase física.
 - **AUD-007:** PASS focalizado (19 testes por árvore); campanha integral de mutação NOT RUN.
 - **AUD-008:** FAIL documental; esta reconciliação marca R1 v0.3.19 como supersedida, atualiza a matriz R2-B e identifica a decisão de 04/12 como histórica.
-- **Próximas ações:** executar reauditoria independente no HEAD pós-#1598 após ratificação de AUD-004/AUD-006; registrar uma decisão explícita do responsável para AUD-004/AUD-006; manter R2 bloqueado até reauditoria, closeout e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
+- **Próximas ações:** concluir CI/revisão das PRs #1600/#1601 e executar reauditoria independente no HEAD pós-correções; manter R2 bloqueado até reauditoria, closeout e aprovação explícita. Nenhuma produção CHRONOS/V2 antes de R5.
+
+## Continuação pós-auditoria Manus — 07/12/2026
+
+- **Ratificação do responsável:** AUD-004 e AUD-006 aprovadas como interpretações do modelo R2, sem alterar R1 v0.3.21.
+- **AUD-004:** PR #1600 adiciona conjuntos profile-owned separados para `deadline_publish`, `deadline_cancel` e `deadline_replace`; ausência/vazio/incompleto/owner omitido resulta em `Blocked`; substituição é atômica e usa somente o conjunto próprio.
+- **AUD-006:** implementação em PR #1601 adiciona relation/evidence registry profile-owned, exige escopo/revisão compatíveis, remove microstep numérico/string equality como prova de ordem e preserva provenance em snapshots.
+- **CI/revisão:** ainda não há resultado de CI verificável para as novas PRs nesta atualização. Não declarar PASS, não fazer merge e não promover finding a fechado até CI e revisão aplicáveis.
+- **Refs exatas no GitHub:** base `main` SHA `379161b2d5745e468786090dd3a58a1a11fd5e5a`; PR #1600 head `487b7f6e5e1c8af75ba48bc9ec6b44ba050f9184` (base `main`, mergeable=true); PR #1601 está stacked sobre PR #1600 (mergeable=true); seu head SHA vigente deve ser lido diretamente no GitHub para evitar referência autorreferencial neste arquivo. A consulta de workflow runs/status para ambos os SHAs não retornou execuções/statuses; CI permanece NOT OBSERVED, não PASS.
+- **Gate:** R2 continua BLOCKED / NÃO APROVADO. AUD-005 mantém R2-B fora da equivalência diferencial integral; reauditoria independente pós-correção, closeout e aprovação explícita continuam obrigatórios. R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
 
 ## Sincronização documental final — 07/12/2026
 

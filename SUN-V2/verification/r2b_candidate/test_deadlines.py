@@ -61,7 +61,7 @@ def machine(
             ("deadline_publish", publication_set),
             ("deadline_replace", replacement_set),
         ),
-        profile_revision="candidate-r1-0.3.19",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         phase_relations=phase_relations,
         phase_evidence_bindings=phase_evidence_bindings,
     )
@@ -71,7 +71,7 @@ def phase_fixture(*, progress=0, watermark=None, participants=("cpu",)):
     relation = PhaseRelation(
         relation_id="sms-deadline-order",
         profile="SMS-NTSC-ABSTRACT",
-        profile_revision="candidate-r1-0.3.19",
+        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
         source_domains=frozenset({"cpu"}),
         phases=frozenset({1, 2, 3}),
@@ -1238,7 +1238,7 @@ class R2BReplacementTests(unittest.TestCase):
             new_phase_relation_id="unknown-relation",
             new_phase_order=2, new_phase_evidence="deadline-b",
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, self.initial)
 
     def test_rejected_replacement_does_not_cancel_original_generation(self):
@@ -1384,7 +1384,7 @@ class R2BCausalTieTests(unittest.TestCase):
         relation_b = PhaseRelation(
             relation_id="sms-other-order",
             profile="SMS-NTSC-ABSTRACT",
-            profile_revision="candidate-r1-0.3.19",
+            profile_revision="SMS-NTSC-ABSTRACT-R2-1",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
             source_domains=frozenset({"vdp"}),
             phases=frozenset({1, 2, 3}),
@@ -1424,7 +1424,7 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_relation_id="sms-deadline-order",
             phase_order=1, phase_evidence="deadline-a",
         ).book
-        new_revision = "candidate-r1-0.3.20"
+        new_revision = "SMS-NTSC-ABSTRACT-PROFILE-2"
         new_relation = replace(
             old_state.phase_relations[0], profile_revision=new_revision
         )
@@ -1447,7 +1447,7 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_order=2, phase_evidence="deadline-b",
         ).book
         result = close_watermark(new_book, Fraction(10), new_state)
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(result.book, new_book)
 
     def test_partial_profile_relation_cannot_order_noncommutative_pair(self):
@@ -1455,7 +1455,7 @@ class R2BCausalTieTests(unittest.TestCase):
         partial = PhaseRelation(
             relation_id="sms-partial-order",
             profile="SMS-NTSC-ABSTRACT",
-            profile_revision="candidate-r1-0.3.19",
+            profile_revision="SMS-NTSC-ABSTRACT-R2-1",
             scopes=frozenset({"deadline_watermark_group", "deadline_cancel_claim"}),
             source_domains=frozenset({"cpu"}),
             phases=frozenset({1, 2, 3}),
@@ -1517,7 +1517,7 @@ class R2BCausalTieTests(unittest.TestCase):
             phase_relation_id="not-registered",
             phase_order=2, phase_evidence="deadline-b",
         )
-        self.assertEqual(rejected.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, book)
 
 
@@ -1929,3 +1929,47 @@ class R2T06DispatcherRaceClosureTests(unittest.TestCase):
         completed = complete_deadline(dispatched.book, identity="evt", generation=1)
         self.assertEqual(completed.code, DeadlineCode.ACCEPTED)
         self.assertEqual(completed.book.deadlines[0].status, DeadlineStatus.COMPLETED)
+
+
+class R2DeadlineEffectIdentityTests(unittest.TestCase):
+    def test_publication_rejects_duplicate_effect_identity_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        result = publish_deadline(
+            initial, machine(progress=2), owner="cpu", identity="other",
+            generation=1, at_common=Fraction(20), effect_id="effect:evt:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate effect identity must be rejected at publication",
+        )
+        self.assertEqual(result.book, initial)
+
+    def test_replacement_rejects_duplicate_successor_effect_identity_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        initial = publish(initial, machine(), identity="other", at=11).book
+        result = replace_deadline(
+            initial, machine(progress=2), owner="cpu", identity="evt",
+            generation=1, cancel_at=Fraction(4), new_generation=2,
+            new_at_common=Fraction(12), new_effect_id="effect:other:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate successor effect identity must be rejected at replacement",
+        )
+        self.assertEqual(result.book, initial)
+
+    def test_preconstructed_duplicate_effect_id_book_is_rejected_without_mutation(self):
+        initial = publish(DeadlineBook(), machine(), identity="evt", at=10).book
+        duplicate = replace(
+            initial.deadlines[0], identity="other", effect_id="effect:evt:1",
+        )
+        malformed = replace(initial, deadlines=initial.deadlines + (duplicate,))
+        result = publish_deadline(
+            malformed, machine(), owner="cpu", identity="next", generation=1,
+            at_common=Fraction(20), effect_id="effect:next:1",
+        )
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: preconstructed duplicate effect identities must be rejected",
+        )
+        self.assertEqual(result.book, malformed)

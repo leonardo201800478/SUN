@@ -117,12 +117,24 @@ def _phase_binding_error(
     phase_profile_revision: str | None,
     scope: str,
 ) -> tuple[DeadlineCode, str] | None:
-    """Validate one phase observation against its profile/revision registry."""
+    """Validate a phase observation against its profile/revision registry."""
     if (
         relation_id is None and phase_order is None and evidence_id is None
         and phase_profile is None and phase_profile_revision is None
     ):
         return None
+    if relation_id is None:
+        if (
+            isinstance(phase_order, int) and not isinstance(phase_order, bool)
+            and isinstance(evidence_id, str) and evidence_id.strip()
+            and phase_profile is None and phase_profile_revision is None
+        ):
+            return DeadlineCode.INDETERMINATE, (
+                "phase order/evidence has no profile-owned relation binding"
+            )
+        return DeadlineCode.INVALID_INPUT, (
+            "phase relation, order and evidence must be supplied together"
+        )
     if (
         not isinstance(relation_id, str) or not relation_id.strip()
         or not isinstance(phase_order, int) or isinstance(phase_order, bool)
@@ -130,13 +142,17 @@ def _phase_binding_error(
         or not isinstance(phase_profile, str) or not phase_profile.strip()
         or not isinstance(phase_profile_revision, str) or not phase_profile_revision.strip()
     ):
-        return DeadlineCode.INVALID_INPUT, "phase relation, order and evidence must be supplied together"
+        return DeadlineCode.INVALID_INPUT, (
+            "phase relation, order, evidence, profile and revision must be supplied together"
+        )
     relation = next(
         (item for item in state.phase_relations if item.relation_id == relation_id),
         None,
     )
     if relation is None:
-        return DeadlineCode.INVALID_INPUT, "phase relation is not registered by the profile"
+        return DeadlineCode.INDETERMINATE, (
+            "phase relation is not registered by the profile"
+        )
     if (
         phase_profile != state.profile
         or phase_profile_revision != state.profile_revision
@@ -145,21 +161,27 @@ def _phase_binding_error(
         or scope not in relation.scopes
         or phase_order not in relation.phases
     ):
-        return DeadlineCode.INVALID_INPUT, "phase relation revision, scope or value is incompatible"
+        return DeadlineCode.INDETERMINATE, (
+            "phase relation revision, scope or value is incompatible"
+        )
     binding = next(
         (item for item in state.phase_evidence_bindings
          if item.evidence_id == evidence_id),
         None,
     )
     if binding is None:
-        return DeadlineCode.INVALID_INPUT, "phase evidence is not registered"
+        return DeadlineCode.INDETERMINATE, (
+            "phase evidence is not registered"
+        )
     if (
         binding.relation_id != relation_id
         or binding.profile != state.profile
         or binding.profile_revision != state.profile_revision
         or scope not in binding.scopes
     ):
-        return DeadlineCode.INVALID_INPUT, "phase evidence binding is incompatible with the relation"
+        return DeadlineCode.INDETERMINATE, (
+            "phase evidence binding is incompatible with the relation"
+        )
     return None
 
 
@@ -240,6 +262,8 @@ def _validate_reference_state(state: object) -> str | None:
         return "reference state has an invalid type"
     if not isinstance(state.profile, str) or not state.profile.strip():
         return "reference profile must be non-empty"
+    if not isinstance(state.contract_revision, str) or not state.contract_revision.strip():
+        return "contract revision must be non-empty"
     if not isinstance(state.profile_revision, str) or not state.profile_revision.strip():
         return "profile revision must be non-empty"
     if not isinstance(state.phase_relations, tuple) or any(
@@ -437,6 +461,7 @@ def _validate_book(book: object) -> str | None:
         or book.max_microsteps <= 0):
         return "maximum microsteps must be a positive integer"
     keys = []
+    effect_ids = []
     for item in book.deadlines:
         if not isinstance(item, Deadline):
             return "deadline collection contains an invalid object"
@@ -471,8 +496,11 @@ def _validate_book(book: object) -> str | None:
         if item.microstep > book.max_microsteps:
             return "deadline microstep exceeds maximum book limit"
         keys.append((item.identity, item.generation))
+        effect_ids.append(item.effect_id)
     if len(keys) != len(set(keys)):
         return "deadline identity/generation pair is duplicated"
+    if len(effect_ids) != len(set(effect_ids)):
+        return "deadline effect identity is duplicated"
     latest_generation: dict[str, int] = {}
     for item in book.deadlines:
         latest_generation[item.identity] = max(
@@ -715,6 +743,10 @@ def publish_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if any(item.effect_id == effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "deadline effect identity is already used"
+        )
     # R1 §16.12: generation validity is structural and precedes participant
     # resolution, clock-conversion validation and temporal admissibility.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -1062,6 +1094,16 @@ def close_watermark(
         item for item in book.deadlines
         if item.status is DeadlineStatus.SCHEDULED and item.at_common <= target_common
     ]
+    if state is None and any(
+        item.phase_order is not None
+        or item.phase_evidence is not None
+        or item.phase_relation_id is not None
+        for item in due
+    ):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "phase metadata cannot be validated without its profile-owned registry",
+        )
     instants = sorted({item.at_common for item in due})
     for instant in instants:
         group = [item for item in due if item.at_common == instant]
@@ -1155,6 +1197,10 @@ def replace_deadline(
     book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if any(item.effect_id == new_effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "replacement effect identity is already used"
+        )
     state_error = _validate_reference_state(state)
     if state_error is not None:
         return DeadlineEvaluation(book, _reference_state_error_code(state_error), state_error)

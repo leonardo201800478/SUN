@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO (PR #1572; merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`) e imutável. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 exigem interpretação contratual formal; AUD-005 delimita snapshot/replay R2-B; AUD-008 requer reconciliação documental. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. A aprovação R1 cobre somente contratos temporais e EXIT-01/02/03; não autoriza código de produção.**
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 permanece como baseline contratual de trabalho, sem alteração nesta atividade, mas o Gate R1 ainda NÃO está aprovado. R2 permanece BLOCKED / NÃO APROVADO após auditoria independente Manus B no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 correção inicial integrada pela PR #1593 (CI PASS), complemento integrado pela PR #1598 (CI PASS); reauditoria independente pendente; AUD-002 candidate-local corrigido pela PR #1596 (CI PASS); AUD-004/AUD-006 foram ratificadas pelo responsável; consolidação das correções AUD-004/AUD-006 e precedência temporal em PR #1605 contra main; CI final pendente; PRs #1600–#1602 foram encerradas como supersedidas; AUD-005 delimita snapshot/replay R2-B; AUD-008 foi reconciliada documentalmente pela PR #1599 (CI #47895689967 SUCCESS); reauditoria independente pendente. AUD-003/AUD-007 foram PASS apenas nos testes focalizados reportados. R3–R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. O baseline R1 em elaboração cobre contratos temporais e EXIT-01/02/03; Gate R1 não aprovado não autoriza código de produção.**
 
 ## 1. Papel, missão e escopo
 
@@ -36,7 +36,7 @@ O V2 deve permanecer independente do código de runtime V1: não adicionar depen
 O **CHRONOS / Temporal Core** é o componente previsto para governar o tempo virtual e a coordenação causal no V2. A baseline técnica atual está consolidada em `docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md`: híbrido conservador, tempo exato `MachineTime(u128)` com resto/fase racional, avanço limitado, sincronização causal sob demanda, agenda seletiva de deadlines e coordenação single-thread inicial. Essa baseline foi publicada para deliberação R5; é proposta técnica, não aprovação vigente. ADR-0004/0005 permanecem registros históricos e não substituem os gates atuais. Até aprovação vigente de R5, não há autorização para iniciar ou ampliar código de produção CHRONOS/V2.
 
 - Nenhum dispositivo ou host avança um relógio de máquina independente.
-- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem obedecer aos contratos R1 v0.3.21 aprovados. A aprovação R1 não escolhe representação/algoritmo nem autoriza produção; essas decisões continuam condicionadas aos gates R2–R5.
+- Avanço limitado, safe horizon, sincronização sob demanda, deadlines seletivos, eventos simultâneos, transações retomáveis, WAIT, IRQ/NMI e snapshot/restore devem usar R1 v0.3.21 como baseline contratual em elaboração, ainda não aprovado no Gate R1. A aprovação R1 não escolhe representação/algoritmo nem autoriza produção; essas decisões continuam condicionadas aos gates R2–R5.
 - Preservar resto/fase nas conversões de domínio; não usar ponto flutuante como fonte de verdade temporal.
 - Não inventar fases físicas, precedência elétrica, WAIT interno ou microtiming sem evidência.
 - Distinguir TW automático do Z80, WAIT externo e WAIT injetado por fixture.
@@ -62,12 +62,12 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 aprovado; R2 publicado e ainda BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; todas as PRs de correção AUD-001–008 estão publicadas na main. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
+A ordem R0–R5 continua mandatória. O estado vigente em 08/12/2026 é: R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal está na PR #1605, CI final pendente no SHA exato. PRs #1600–#1602 foram encerradas como supersedidas. A aprovação de R2 exige ainda reauditoria independente, closeout e aprovação explícita.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
-| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.21 em 05/12/2026.** EXIT-01/02/03 = PASS; findings C06/W ausente e NMI resolvidos; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; CI #47516641020 SUCCESS. R2 foi publicado pela PR #1580 e permanece BLOCKED / NÃO APROVADO; AUD-001–007 estão integrados e AUD-008 (#1588) aguarda CI documental. Consulte `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. |
+| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **EM ELABORAÇÃO — v0.3.21 é baseline de trabalho; Gate R1 NÃO APROVADO.** O registro de aprovação de 05/12/2026 (PR #1572/CI #47516641020) é histórico e está supersedido pelo reset de governança vigente em 07/12/2026. Nenhuma alteração do contrato R1 é feita por esta atividade. Consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` e o registro histórico `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **PUBLICADO NA MAIN — BLOCKED / NÃO APROVADO.** PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no predecessor executável (R2 378/378, 57/57 mutantes KILLED; R2-B 401/401, 23/23 mutantes KILLED; P_d/H_d PASS). AUD-001–007 (#1582–#1587) foram integrados após CI PASS; AUD-002 teve 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) foi integrado com CI #47870554968 SUCCESS; todas as correções AUD-001–008 estão publicadas. Auditoria independente, closeout e aprovação explícita continuam pendentes. Consulte `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **NÃO APROVADO.** Os pacotes históricos P-A/P-D/P-E e seus closeouts são evidência de pesquisa, não seleção de candidato nem aprovação vigente. Replanejar após R1 e R2 atuais. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
@@ -276,9 +276,9 @@ O responsável aceitou a arquitetura CHRONOS híbrida mínima, a política semâ
 
 P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame pacing e snapshot integral SMS não estão validados por este closeout. SG-1000 permanece posterior à estabilização SMS. Nenhum resultado SKIPPED/NOT RUN pode ser contado como PASS.
 
-## Atualização normativa de implementação pós-R5 — 01/12/2026
+## Registro histórico de implementação pós-R5 — 01/12/2026 (SUPERSEDED)
 
-Este registro é a atualização vigente e prevalece sobre addenda históricos anteriores que ainda indiquem R4/R5 IN PROGRESS, R5 BLOCKED ou proibição de produção.
+Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 não aprovado; R2 em elaboração/bloqueado; R3–R5 não aprovados.
 
 - **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.
@@ -288,7 +288,7 @@ Este registro é a atualização vigente e prevalece sobre addenda históricos a
 - **Limite:** #1368 não entrega a máquina SMS integrada nem conclui F2. Não declara precisão elétrica, compatibilidade de ROM, IRQ/NMI, VDP/PSG, frame pacing ou performance.
 - **Próxima atividade:** coordenador CHRONOS e integração da máquina SMS, incluindo mapa/decode, memória/cartucho e snapshot composto; depois VDP SMS1 e PSG SN76489. SG-1000, YM2413 e otimizações continuam fora desta etapa.
 
-As instruções históricas que dizem "não iniciar produção antes de R5" devem ser interpretadas como condição já satisfeita, não como bloqueio vigente. Nenhum gate técnico restante é dispensado por esta atualização.
+**Regra vigente:** o registro histórico de R5 fechado não autoriza novas implementações de produção CHRONOS/V2. R5 NÃO está aprovado no estado atual do projeto. Nenhum código de produção CHRONOS/V2 pode ser iniciado até aprovação formal do R5 vigente.
 
 ## Fechamento da consolidação GitHub — pós-merge
 

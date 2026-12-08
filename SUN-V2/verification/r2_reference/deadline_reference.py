@@ -10,7 +10,9 @@ from enum import Enum
 from fractions import Fraction
 from typing import Iterable
 
-from chronos_reference import ClockDomain, Obligation, ReferenceState
+from chronos_reference import (
+    ClockDomain, Obligation, ReferenceState, _validate_phase_registry,
+)
 
 
 class DeadlineStatus(str, Enum):
@@ -46,6 +48,9 @@ class Deadline:
     phase_evidence: str | None = None
     microstep: int = 0
     status: DeadlineStatus = DeadlineStatus.SCHEDULED
+    phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,9 @@ class Cancellation:
     microstep_level: int | None = None
     phase_order: int | None = None
     phase_evidence: str | None = None
+    phase_relation_id: str | None = None
+    phase_profile: str | None = None
+    phase_profile_revision: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,22 +106,150 @@ def _find(book: DeadlineBook, identity: str, generation: int) -> Deadline | None
     )
 
 
-def _cancellation_precedes_deadline(
-    request: Cancellation, deadline: Deadline
-) -> bool | None:
-    """Return explicit same-instant order; None means causal order is UNKNOWN."""
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+def _phase_binding_error(
+    state: ReferenceState,
+    *,
+    relation_id: str | None,
+    phase_order: int | None,
+    evidence_id: str | None,
+    phase_profile: str | None,
+    phase_profile_revision: str | None,
+    scope: str,
+) -> tuple[DeadlineCode, str] | None:
+    """Validate a phase observation against the profile-owned evidence registry."""
     if (
-        request.phase_order is not None
-        and deadline.phase_order is not None
-        and request.phase_evidence == deadline.phase_evidence
-        and request.phase_order != deadline.phase_order
+        relation_id is None and phase_order is None and evidence_id is None
+        and phase_profile is None and phase_profile_revision is None
     ):
-        return request.phase_order < deadline.phase_order
+        return None
+    if relation_id is None:
+        return DeadlineCode.INDETERMINATE, (
+            "phase order/evidence has no profile-owned relation binding"
+        )
+    if (
+        not isinstance(relation_id, str) or not relation_id.strip()
+        or not isinstance(phase_order, int) or isinstance(phase_order, bool)
+        or not isinstance(evidence_id, str) or not evidence_id.strip()
+        or not isinstance(phase_profile, str) or not phase_profile.strip()
+        or not isinstance(phase_profile_revision, str) or not phase_profile_revision.strip()
+    ):
+        return DeadlineCode.INVALID_INPUT, (
+            "phase relation, order, evidence, profile and revision must be supplied together"
+        )
+    relation = next(
+        (item for item in state.phase_relations if item.relation_id == relation_id),
+        None,
+    )
+    if relation is None:
+        return DeadlineCode.INDETERMINATE, "phase relation is not registered by the profile"
+    if (
+        phase_profile != state.profile
+        or phase_profile_revision != state.profile_revision
+        or relation.profile != state.profile
+        or relation.profile_revision != state.profile_revision
+        or scope not in relation.scopes
+        or phase_order not in relation.phases
+    ):
+        return DeadlineCode.INDETERMINATE, (
+            "phase relation profile revision, scope or phase is incompatible"
+        )
+    binding = next(
+        (item for item in state.phase_evidence_bindings
+         if item.evidence_id == evidence_id),
+        None,
+    )
+    if binding is None:
+        return DeadlineCode.INDETERMINATE, "phase evidence is not registered"
+    if (
+        binding.relation_id != relation_id
+        or binding.profile != state.profile
+        or binding.profile_revision != state.profile_revision
+        or scope not in binding.scopes
+    ):
+        return DeadlineCode.INDETERMINATE, (
+            "phase evidence binding is incompatible with the profile relation"
+        )
     return None
 
+
+def _compare_phase(
+    state: ReferenceState,
+    *,
+    left_relation_id: str | None,
+    left_order: int | None,
+    left_evidence: str | None,
+    left_profile: str | None,
+    left_profile_revision: str | None,
+    right_relation_id: str | None,
+    right_order: int | None,
+    right_evidence: str | None,
+    right_profile: str | None,
+    right_profile_revision: str | None,
+    scope: str,
+) -> tuple[bool | None, DeadlineCode | None, str]:
+    """Compare observations only through one registered profile-owned relation."""
+    left_error = _phase_binding_error(
+        state, relation_id=left_relation_id, phase_order=left_order,
+        evidence_id=left_evidence, phase_profile=left_profile,
+        phase_profile_revision=left_profile_revision, scope=scope,
+    )
+    if left_error is not None:
+        return None, left_error[0], left_error[1]
+    right_error = _phase_binding_error(
+        state, relation_id=right_relation_id, phase_order=right_order,
+        evidence_id=right_evidence, phase_profile=right_profile,
+        phase_profile_revision=right_profile_revision, scope=scope,
+    )
+    if right_error is not None:
+        return None, right_error[0], right_error[1]
+    if (
+        left_relation_id is None or right_relation_id is None
+        or left_order is None or right_order is None
+    ):
+        return None, DeadlineCode.INDETERMINATE, (
+            "profile-owned phase relation is absent for a required non-commutative pair"
+        )
+    if left_relation_id != right_relation_id:
+        return None, DeadlineCode.INDETERMINATE, (
+            "phase observations use incompatible profile relations"
+        )
+    relation = next(
+        item for item in state.phase_relations
+        if item.relation_id == left_relation_id
+    )
+    if (left_order, right_order) in relation.precedes:
+        return True, None, "profile-owned strict phase order"
+    if (right_order, left_order) in relation.precedes:
+        return False, None, "profile-owned strict phase order"
+    return None, DeadlineCode.INDETERMINATE, (
+        "profile relation does not order this phase pair"
+    )
+
+
+def _cancellation_precedes_deadline(
+    request: Cancellation,
+    deadline: Deadline,
+    state: ReferenceState | None,
+) -> tuple[bool | None, DeadlineCode | None, str]:
+    """Return profile-owned C=D order; numeric microsteps alone are not proof."""
+    if not isinstance(state, ReferenceState):
+        return None, DeadlineCode.INDETERMINATE, (
+            "profile-owned relation is required for C=D arbitration"
+        )
+    return _compare_phase(
+        state,
+        left_relation_id=request.phase_relation_id,
+        left_order=request.phase_order,
+        left_evidence=request.phase_evidence,
+        left_profile=request.phase_profile,
+        left_profile_revision=request.phase_profile_revision,
+        right_relation_id=deadline.phase_relation_id,
+        right_order=deadline.phase_order,
+        right_evidence=deadline.phase_evidence,
+        right_profile=deadline.phase_profile,
+        right_profile_revision=deadline.phase_profile_revision,
+        scope="deadline_cancel_claim",
+    )
 
 
 def _validate_reference_state(state: object) -> str | None:
@@ -122,6 +258,11 @@ def _validate_reference_state(state: object) -> str | None:
         return "reference state has an invalid type"
     if not isinstance(state.profile, str) or not state.profile.strip():
         return "reference profile must be non-empty"
+    if not isinstance(state.contract_revision, str) or not state.contract_revision.strip():
+        return "contract revision must be non-empty"
+    phase_error = _validate_phase_registry(state)
+    if phase_error is not None:
+        return phase_error
     if not isinstance(state.domains, tuple) or not isinstance(state.expected_participants, frozenset):
         return "participant containers have invalid types"
     if any(not isinstance(item, ClockDomain) for item in state.domains):
@@ -129,6 +270,23 @@ def _validate_reference_state(state: object) -> str | None:
     if any(not isinstance(item, str) or not item.strip()
            for item in state.expected_participants):
         return "expected participant identity is invalid"
+    if not isinstance(state.input_participants, tuple):
+        return "input participant declarations must be a tuple"
+    input_classes: list[str] = []
+    for declaration in state.input_participants:
+        if (
+            not isinstance(declaration, tuple) or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or not isinstance(declaration[1], frozenset)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return "input participant declaration is invalid"
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(state.expected_participants):
+            return "input participant set contains an undeclared machine participant"
+    if len(input_classes) != len(set(input_classes)):
+        return "duplicate input participant class"
     if state.watermark_common is not None and not _exact(state.watermark_common):
         return "watermark is not exact"
     if any(not isinstance(item.domain_id, str) or not item.domain_id.strip()
@@ -215,6 +373,7 @@ def _validate_book(book: object) -> str | None:
         or book.max_microsteps <= 0):
         return "maximum microsteps must be a positive integer"
     keys = []
+    effect_ids = []
     for item in book.deadlines:
         if not isinstance(item, Deadline):
             return "deadline collection contains an invalid object"
@@ -231,14 +390,33 @@ def _validate_book(book: object) -> str | None:
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
             or ((item.phase_order is None) != (item.phase_evidence is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str)
+                or not item.phase_relation_id.strip()
+            ))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str)
+                or not item.phase_profile_revision.strip()
+            ))
+            or ((item.phase_relation_id is None) != (item.phase_profile is None))
+            or ((item.phase_relation_id is None) != (item.phase_profile_revision is None))
+            or (item.phase_relation_id is not None and (
+                item.phase_order is None or item.phase_evidence is None
+            ))
             or not isinstance(item.microstep, int) or isinstance(item.microstep, bool)
             or item.microstep < 0 or not isinstance(item.status, DeadlineStatus)):
             return "deadline entry is structurally invalid"
         if item.microstep > book.max_microsteps:
             return "deadline microstep exceeds maximum book limit"
         keys.append((item.identity, item.generation))
+        effect_ids.append(item.effect_id)
     if len(keys) != len(set(keys)):
         return "deadline identity/generation pair is duplicated"
+    if len(effect_ids) != len(set(effect_ids)):
+        return "deadline effect identity is duplicated"
     latest_generation: dict[str, int] = {}
     for item in book.deadlines:
         latest_generation[item.identity] = max(
@@ -277,7 +455,23 @@ def _validate_book(book: object) -> str | None:
             or (item.phase_evidence is not None and (
                 not isinstance(item.phase_evidence, str) or not item.phase_evidence.strip()
             ))
-            or ((item.phase_order is None) != (item.phase_evidence is None))):
+            or ((item.phase_order is None) != (item.phase_evidence is None))
+            or (item.phase_relation_id is not None and (
+                not isinstance(item.phase_relation_id, str)
+                or not item.phase_relation_id.strip()
+            ))
+            or (item.phase_profile is not None and (
+                not isinstance(item.phase_profile, str) or not item.phase_profile.strip()
+            ))
+            or (item.phase_profile_revision is not None and (
+                not isinstance(item.phase_profile_revision, str)
+                or not item.phase_profile_revision.strip()
+            ))
+            or ((item.phase_relation_id is None) != (item.phase_profile is None))
+            or ((item.phase_relation_id is None) != (item.phase_profile_revision is None))
+            or (item.phase_relation_id is not None and (
+                item.phase_order is None or item.phase_evidence is None
+            ))):
             return "pending cancellation entry is structurally invalid"
         key = (item.identity, item.generation)
         if key in pending_keys:
@@ -303,12 +497,41 @@ def _validate_book(book: object) -> str | None:
 
 def _validate_book_state(
     book: object,
+    state: ReferenceState | None = None,
 ) -> tuple[DeadlineCode, str] | None:
-    """Validate book structure and the temporal order of pending cancellations."""
+    """Validate book structure and pending cancellation order against its profile."""
     structural_error = _validate_book(book)
     if structural_error is not None:
         return DeadlineCode.INVALID_INPUT, structural_error
     assert isinstance(book, DeadlineBook)
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return _reference_state_error_code(state_error), state_error
+        for deadline in book.deadlines:
+            phase_error = _phase_binding_error(
+                state,
+                relation_id=deadline.phase_relation_id,
+                phase_order=deadline.phase_order,
+                evidence_id=deadline.phase_evidence,
+                phase_profile=deadline.phase_profile,
+                phase_profile_revision=deadline.phase_profile_revision,
+                scope="deadline_watermark_group",
+            )
+            if phase_error is not None:
+                return phase_error
+        for request in book.pending_cancellations:
+            phase_error = _phase_binding_error(
+                state,
+                relation_id=request.phase_relation_id,
+                phase_order=request.phase_order,
+                evidence_id=request.phase_evidence,
+                phase_profile=request.phase_profile,
+                phase_profile_revision=request.phase_profile_revision,
+                scope="deadline_cancel_claim",
+            )
+            if phase_error is not None:
+                return phase_error
     if book.watermark_common is not None and any(
         item.status is DeadlineStatus.SCHEDULED
         and item.at_common <= book.watermark_common
@@ -338,7 +561,7 @@ def _validate_book_state(
         )
     for request in book.pending_cancellations:
         deadline = _find(book, request.identity, request.generation)
-        assert deadline is not None  # guaranteed by _validate_book()
+        assert deadline is not None
         if request.at_common < deadline.at_common:
             if (
                 book.watermark_common is not None
@@ -358,17 +581,21 @@ def _validate_book_state(
                     DeadlineCode.LATE_INPUT,
                     "pending cancellation at D cannot suppress after W closed D",
                 )
-            precedes = _cancellation_precedes_deadline(request, deadline)
+            precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+                request, deadline, state
+            )
+            if phase_code is not None:
+                return phase_code, phase_detail
             if precedes is True:
                 continue
             if precedes is False:
                 return (
                     DeadlineCode.LATE_INPUT,
-                    "pending cancellation microstep/phase follows the deadline claim",
+                    "pending cancellation follows the profile-owned deadline claim",
                 )
             return (
                 DeadlineCode.INDETERMINATE,
-                "pending cancellation at D has no explicit causal-order relation",
+                "pending cancellation at D has no proven profile-owned causal order",
             )
         return (
             DeadlineCode.LATE_INPUT,
@@ -390,6 +617,7 @@ def publish_deadline(
     commutative: bool = False,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
+    phase_relation_id: str | None = None,
     microstep_level: int | None = None,
 ) -> DeadlineEvaluation:
     """Admit a deadline after structural, participant, and temporal validation."""
@@ -409,6 +637,12 @@ def publish_deadline(
             not isinstance(phase_evidence, str) or not phase_evidence.strip()
         ))
         or ((phase_order is None) != (phase_evidence is None))
+        or (phase_relation_id is not None and (
+            not isinstance(phase_relation_id, str) or not phase_relation_id.strip()
+        ))
+        or (phase_relation_id is not None and (
+            phase_order is None or phase_evidence is None
+        ))
         or (microstep_level is not None and (
             not isinstance(microstep_level, int) or isinstance(microstep_level, bool)
             or microstep_level <= 0
@@ -417,9 +651,13 @@ def publish_deadline(
     ):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "invalid deadline descriptor")
-    book_error = _validate_book_state(book)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "deadline effect identity is already used"
+        )
     # R1 §16.12: generation validity is structural and must be diagnosed
     # before participant resolution or temporal admissibility.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -432,32 +670,30 @@ def publish_deadline(
     ) for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "prior generation is not terminal")
+    if not isinstance(state, ReferenceState):
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
+                                  "reference state has an invalid type")
+    # R1 §16.1.15: D<=W is LateInput before participant, phase or microstep checks.
+    if book.watermark_common is not None and at_common <= book.watermark_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "deadline is at or behind the closed global cut")
+    book_state_error = _validate_book_state(book, state)
+    if book_state_error is not None:
+        return DeadlineEvaluation(
+            book, book_state_error[0], book_state_error[1]
+        )
     state_error = _validate_reference_state(state)
     if state_error is not None:
         return DeadlineEvaluation(
             book, _reference_state_error_code(state_error), state_error
         )
-    effective_microstep = (
-        microstep_level if microstep_level is not None else (1 if microstep else 0)
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_publish", owner=owner
     )
-    if effective_microstep > book.max_microsteps:
-        return DeadlineEvaluation(
-            book, DeadlineCode.RESOURCE_EXHAUSTED,
-            "deadline microstep exceeds the finite book limit",
-        )
-    participant_ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    domain_ids = set(participant_ids)
-    if domain_ids - expected:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "unexpected temporal participant")
-    if expected - domain_ids:
-        return DeadlineEvaluation(book, DeadlineCode.BLOCKED,
-                                  "participant set incomplete; A(E) unavailable")
-    domain = next((item for item in state.domains if item.domain_id == owner), None)
-    if domain is None:
-        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
-                                  "deadline owner is not a temporal participant")
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    domain = next(item for item in participants if item.domain_id == owner)
     if not all(_exact(value) for value in (
         domain.local_to_common, domain.common_offset, domain.progress_local
     )) or domain.local_to_common <= 0:
@@ -474,7 +710,7 @@ def publish_deadline(
                                   "deadline and reference watermarks disagree")
     # R1 C06: D may equal P_owner only under the explicit microstep rule,
     # but it must be strictly later than every non-owner participant.
-    for participant in state.domains:
+    for participant in participants:
         if participant.domain_id == owner:
             continue
         if at_common <= participant.progress_common():
@@ -491,6 +727,27 @@ def publish_deadline(
     if at_common == progress and not microstep:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "D=P_d requires an explicit microstep")
+    # R1 §16.1.15: classify temporal admission before phase evidence and
+    # microstep capacity; phase metadata is relevant only after D is admissible.
+    effective_microstep = (
+        microstep_level if microstep_level is not None else (1 if microstep else 0)
+    )
+    if effective_microstep > book.max_microsteps:
+        return DeadlineEvaluation(
+            book, DeadlineCode.RESOURCE_EXHAUSTED,
+            "deadline microstep exceeds the finite book limit",
+        )
+    phase_error = _phase_binding_error(
+        state, relation_id=phase_relation_id, phase_order=phase_order,
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if phase_relation_id is not None else None
+        ),
+        scope="deadline_watermark_group",
+    )
+    if phase_error is not None:
+        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
@@ -505,6 +762,11 @@ def publish_deadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
         (microstep_level if microstep_level is not None else (1 if microstep else 0)),
+        phase_relation_id=phase_relation_id,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if phase_relation_id is not None else None
+        ),
     )
     return DeadlineEvaluation(
         replace(book, deadlines=book.deadlines + (deadline,)),
@@ -513,11 +775,45 @@ def publish_deadline(
     )
 
 
+def _input_class_domains(
+    state: ReferenceState, *, input_class: str, owner: str
+) -> tuple[tuple[ClockDomain, ...] | None, DeadlineCode | None, str]:
+    """Resolve the complete profile-declared participant set for one input class."""
+    declarations = dict(state.input_participants)
+    expected = declarations.get(input_class)
+    if expected is None:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is not declared by the profile"
+        )
+    if not expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set is empty; A(E) unavailable"
+        )
+    if owner not in expected:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set omits the direct owner; A(E) unavailable"
+        )
+    by_id = {domain.domain_id: domain for domain in state.domains}
+    missing = expected - set(by_id)
+    if missing:
+        return None, DeadlineCode.BLOCKED, (
+            f"{input_class} participant set incomplete; missing {sorted(missing)}"
+        )
+    selected = tuple(by_id[item] for item in sorted(expected))
+    if any(not all(_exact(value) for value in (
+        domain.local_to_common, domain.common_offset, domain.progress_local
+    )) or domain.local_to_common <= 0 for domain in selected):
+        return None, DeadlineCode.INDETERMINATE, (
+            f"{input_class} participant clock conversion is not comparable"
+        )
+    return selected, None, "complete input-class participant set"
+
+
 def _cancellation_admission_frontier(
     book: DeadlineBook, state: ReferenceState, *, owner: str
 ) -> tuple[Fraction | None, DeadlineCode | None, str]:
     """Derive A(E) from all declared participants, including the direct owner, and W."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return None, book_error[0], book_error[1]
     state_error = _validate_reference_state(state)
@@ -526,33 +822,16 @@ def _cancellation_admission_frontier(
     if state.watermark_common != book.watermark_common:
         return None, DeadlineCode.INDETERMINATE, "deadline and reference watermarks disagree"
 
-    ids = [item.domain_id for item in state.domains]
-    expected = set(state.expected_participants)
-    actual = set(ids)
-    if actual - expected:
-        return None, DeadlineCode.INVALID_INPUT, "unexpected temporal participant"
-    if not expected:
-        return None, DeadlineCode.INVALID_INPUT, (
-            "required participant set is empty"
-        )
-    if owner not in expected:
-        return None, DeadlineCode.INVALID_INPUT, (
-            "deadline owner is not declared as a causal participant"
-        )
-    if expected - actual:
-        return None, DeadlineCode.BLOCKED, (
-            "participant set incomplete, including a missing deadline owner; A(E) unavailable"
-        )
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_cancel", owner=owner
+    )
+    if participant_error is not None:
+        return None, participant_error, participant_detail
+    assert participants is not None
 
-    progresses: list[Fraction] = []
-    for domain in state.domains:
-        if not all(_exact(value) for value in (
-            domain.local_to_common, domain.common_offset, domain.progress_local
-        )) or domain.local_to_common <= 0:
-            return None, DeadlineCode.INDETERMINATE, (
-                f"participant {domain.domain_id} clock conversion is not comparable"
-            )
-        progresses.append(Fraction(domain.progress_common()))
+    progresses: list[Fraction] = [
+        Fraction(domain.progress_common()) for domain in participants
+    ]
     if book.watermark_common is not None:
         progresses.append(Fraction(book.watermark_common))
     return max(progresses, default=Fraction(0)), None, "complete admission frontier"
@@ -569,6 +848,7 @@ def cancel_deadline(
     microstep_level: int | None = None,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
+    phase_relation_id: str | None = None,
 ) -> DeadlineEvaluation:
     """Admit a cancellation only after deriving A(E) and any C=D order."""
     if (
@@ -587,12 +867,18 @@ def cancel_deadline(
             not isinstance(phase_evidence, str) or not phase_evidence.strip()
         ))
         or ((phase_order is None) != (phase_evidence is None))
+        or (phase_relation_id is not None and (
+            not isinstance(phase_relation_id, str) or not phase_relation_id.strip()
+        ))
+        or (phase_relation_id is not None and (
+            phase_order is None or phase_evidence is None
+        ))
     ):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "invalid cancellation descriptor")
-    book_error = _validate_book_state(book)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
     deadline = _find(book, identity, generation)
     if deadline is None or deadline.owner != owner:
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
@@ -603,6 +889,14 @@ def cancel_deadline(
     if frontier_error is not None:
         return DeadlineEvaluation(book, frontier_error, frontier_detail)
     assert admission_frontier is not None
+    # R1 §16.1.10–11 / R2-T06: finish admission-frontier classification
+    # before consulting phase evidence for the C=D causal tie.
+    if at_common <= admission_frontier:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C<=A(E) is retroactive")
+    if at_common > deadline.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C>D cannot suppress the deadline")
     if microstep_level is not None and microstep_level > book.max_microsteps:
         return DeadlineEvaluation(
             book, DeadlineCode.RESOURCE_EXHAUSTED,
@@ -611,34 +905,49 @@ def cancel_deadline(
     if deadline.status is not DeadlineStatus.SCHEDULED:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "deadline is no longer cancellable")
-    if at_common <= admission_frontier:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C<=A(E) is retroactive")
+    phase_error = _phase_binding_error(
+        state, relation_id=phase_relation_id, phase_order=phase_order,
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if phase_relation_id is not None else None
+        ),
+        scope="deadline_cancel_claim",
+    )
+    if phase_error is not None:
+        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
     if at_common == deadline.at_common:
         same_instant_request = Cancellation(
             owner, identity, generation, Fraction(at_common),
             microstep_level, phase_order, phase_evidence,
+            phase_relation_id,
+            state.profile if phase_relation_id is not None else None,
+            state.profile_revision if phase_relation_id is not None else None,
         )
-        precedes = _cancellation_precedes_deadline(same_instant_request, deadline)
+        precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+            same_instant_request, deadline, state
+        )
+        if phase_code is not None:
+            return DeadlineEvaluation(book, phase_code, phase_detail)
         if precedes is None:
             return DeadlineEvaluation(
                 book, DeadlineCode.INDETERMINATE,
-                "C=D requires an explicit profile causal-order or microstep relation",
+                "C=D requires a validated profile-owned phase relation",
             )
         if not precedes:
             return DeadlineEvaluation(
                 book, DeadlineCode.LATE_INPUT,
                 "same-instant cancellation follows the deadline claim",
             )
-    if at_common > deadline.at_common:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C>D cannot suppress the deadline")
     if book.watermark_common is not None and book.watermark_common >= deadline.at_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "W already closed the deadline instant")
     pending = Cancellation(
         owner, identity, generation, Fraction(at_common),
         microstep_level, phase_order, phase_evidence,
+        phase_relation_id,
+        state.profile if phase_relation_id is not None else None,
+        state.profile_revision if phase_relation_id is not None else None,
     )
     updated = replace(deadline, status=DeadlineStatus.CANCEL_PENDING)
     next_book = _replace_deadline(book, updated)
@@ -650,9 +959,11 @@ def cancel_deadline(
                               "cancellation admitted; arbitration pending")
 
 
-def arbitrate_cancellations(book: DeadlineBook) -> DeadlineEvaluation:
+def arbitrate_cancellations(
+    book: DeadlineBook, state: ReferenceState | None = None
+) -> DeadlineEvaluation:
     """Apply only owner/identity/generation-consistent admitted cancellations."""
-    book_error = _validate_book_state(book)
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
     next_book = book
@@ -669,30 +980,110 @@ def arbitrate_cancellations(book: DeadlineBook) -> DeadlineEvaluation:
                               "all admitted cancellations arbitrated")
 
 
-def _causal_order_is_known(group: list[Deadline]) -> bool:
-    """Check each logical microstep independently; no insertion-order physics."""
-    levels = sorted({item.microstep for item in group})
-    for level in levels:
-        same_level = [item for item in group if item.microstep == level]
-        if len(same_level) < 2 or all(item.commutative for item in same_level):
-            continue
-        if any(
-            item.phase_order is None or item.phase_evidence is None
-            for item in same_level
-        ):
-            return False
-        if len({item.phase_evidence for item in same_level}) != 1:
-            return False
-        if len({item.phase_order for item in same_level}) != len(same_level):
-            return False
-    return True
+def _causal_order_error(
+    group: list[Deadline], state: ReferenceState | None
+) -> tuple[DeadlineCode, str] | None:
+    """Require a registered profile relation for every non-commutative pair."""
+    if len(group) < 2 or all(item.commutative for item in group):
+        return None
+    if not isinstance(state, ReferenceState):
+        return (
+            DeadlineCode.INDETERMINATE,
+            "profile-owned phase relation is required for non-commutative events",
+        )
+    for index, left in enumerate(group):
+        for right in group[index + 1:]:
+            if left.commutative and right.commutative:
+                continue
+            precedes, code, detail = _compare_phase(
+                state,
+                left_relation_id=left.phase_relation_id,
+                left_order=left.phase_order,
+                left_evidence=left.phase_evidence,
+                left_profile=left.phase_profile,
+                left_profile_revision=left.phase_profile_revision,
+                right_relation_id=right.phase_relation_id,
+                right_order=right.phase_order,
+                right_evidence=right.phase_evidence,
+                right_profile=right.phase_profile,
+                right_profile_revision=right.phase_profile_revision,
+                scope="deadline_watermark_group",
+            )
+            if code is not None:
+                return code, detail
+            if precedes is None:
+                return (
+                    DeadlineCode.INDETERMINATE,
+                    detail or "profile relation does not prove a strict event order",
+                )
+    return None
 
 
-def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEvaluation:
-    """Close W only after cancellation arbitration and causal tie validation."""
-    book_error = _validate_book_state(book)
+def _order_deadline_group(
+    group: list[Deadline], state: ReferenceState | None
+) -> list[Deadline] | None:
+    """Topologically order strict profile edges; identity breaks commuting ties."""
+    remaining = list(group)
+    ordered: list[Deadline] = []
+    while remaining:
+        minima: list[Deadline] = []
+        for candidate in remaining:
+            has_predecessor = False
+            for other in remaining:
+                if other is candidate or (other.commutative and candidate.commutative):
+                    continue
+                if not isinstance(state, ReferenceState):
+                    return None
+                precedes, code, _ = _compare_phase(
+                    state,
+                    left_relation_id=other.phase_relation_id,
+                    left_order=other.phase_order,
+                    left_evidence=other.phase_evidence,
+                    left_profile=other.phase_profile,
+                    left_profile_revision=other.phase_profile_revision,
+                    right_relation_id=candidate.phase_relation_id,
+                    right_order=candidate.phase_order,
+                    right_evidence=candidate.phase_evidence,
+                    right_profile=candidate.phase_profile,
+                    right_profile_revision=candidate.phase_profile_revision,
+                    scope="deadline_watermark_group",
+                )
+                if code is not None:
+                    return None
+                if precedes is True:
+                    has_predecessor = True
+                    break
+            if not has_predecessor:
+                minima.append(candidate)
+        if not minima:
+            return None
+        minima.sort(key=lambda item: item.identity)
+        chosen = minima[0]
+        ordered.append(chosen)
+        remaining.remove(chosen)
+    return ordered
+
+
+def close_watermark(
+    book: DeadlineBook,
+    target_common: Fraction,
+    state: ReferenceState | None = None,
+) -> DeadlineEvaluation:
+    """Close W only after cancellation arbitration and profile-owned causal ordering."""
+    book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if state is not None:
+        state_error = _validate_reference_state(state)
+        if state_error is not None:
+            return DeadlineEvaluation(
+                book, _reference_state_error_code(state_error), state_error
+            )
+        if state.watermark_common != book.watermark_common:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "deadline and reference watermarks disagree",
+            )
     if not _exact(target_common):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
                                   "watermark target must be exact")
@@ -703,27 +1094,35 @@ def close_watermark(book: DeadlineBook, target_common: Fraction) -> DeadlineEval
         deadline = _find(book, request.identity, request.generation)
         if deadline is not None and deadline.at_common <= target_common:
             return DeadlineEvaluation(book, DeadlineCode.BLOCKED,
-                                      "admitted C<D cancellation must be arbitrated before W closes D")
+                                      "admitted cancellation must be arbitrated before W closes D")
     due = [
         item for item in book.deadlines
         if item.status is DeadlineStatus.SCHEDULED and item.at_common <= target_common
     ]
+    if state is None and any(
+        item.phase_order is not None
+        or item.phase_evidence is not None
+        or item.phase_relation_id is not None
+        for item in due
+    ):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "phase metadata cannot be validated without its profile-owned registry",
+        )
     instants = sorted({item.at_common for item in due})
-    for instant in instants:
-        group = [item for item in due if item.at_common == instant]
-        if not _causal_order_is_known(group):
-            return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
-                                      "simultaneous non-commutative events have no proven causal order")
     ordered: list[Deadline] = []
     for instant in instants:
         group = [item for item in due if item.at_common == instant]
-        for level in sorted({item.microstep for item in group}):
-            same_level = [item for item in group if item.microstep == level]
-            if len(same_level) > 1 and not all(item.commutative for item in same_level):
-                same_level.sort(key=lambda item: item.phase_order)
-            else:
-                same_level.sort(key=lambda item: item.identity)
-            ordered.extend(same_level)
+        order_error = _causal_order_error(group, state)
+        if order_error is not None:
+            return DeadlineEvaluation(book, order_error[0], order_error[1])
+        group_ordered = _order_deadline_group(group, state)
+        if group_ordered is None:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "profile-owned phase relation does not provide an acyclic strict order",
+            )
+        ordered.extend(group_ordered)
     next_book = book
     for item in ordered:
         next_book = _replace_deadline(
@@ -749,60 +1148,148 @@ def replace_deadline(
     new_effect_id: str,
     microstep: bool = False,
     commutative: bool = False,
+    cancel_phase_relation_id: str | None = None,
+    cancel_phase_order: int | None = None,
+    cancel_phase_evidence: str | None = None,
+    new_phase_relation_id: str | None = None,
+    new_phase_order: int | None = None,
+    new_phase_evidence: str | None = None,
 ) -> DeadlineEvaluation:
-    """Atomically replace a generation without backdating the new deadline.
-
-    The replacement is one causal operation at cancel_at. A new deadline
-    strictly before that instant is retroactive (LateInput); equality has no
-    profile causal/microstep relation in this API (Indeterminate).
-    """
+    """Atomically replace a deadline using the profile's deadline_replace set."""
     if (
         not isinstance(owner, str) or not owner.strip()
         or not isinstance(identity, str) or not identity.strip()
         or not isinstance(generation, int) or isinstance(generation, bool)
         or generation < 0
         or not isinstance(new_generation, int) or isinstance(new_generation, bool)
-        or new_generation < 0 or new_generation <= generation
+        or new_generation < 0
         or not _exact(cancel_at) or not _exact(new_at_common)
         or not isinstance(new_effect_id, str) or not new_effect_id.strip()
         or not isinstance(microstep, bool)
         or not isinstance(commutative, bool)
+        or any(
+            value is not None and (
+                not isinstance(value, str) or not value.strip()
+            )
+            for value in (
+                cancel_phase_relation_id, cancel_phase_evidence,
+                new_phase_relation_id, new_phase_evidence,
+            )
+        )
+        or any(
+            value is not None and (
+                not isinstance(value, int) or isinstance(value, bool)
+            )
+            for value in (cancel_phase_order, new_phase_order)
+        )
+        or ((cancel_phase_order is None) != (cancel_phase_evidence is None))
+        or ((new_phase_order is None) != (new_phase_evidence is None))
+        or (cancel_phase_relation_id is not None and cancel_phase_order is None)
+        or (new_phase_relation_id is not None and new_phase_order is None)
     ):
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT, "invalid replacement descriptor"
         )
-    book_error = _validate_book_state(book)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return DeadlineEvaluation(book, book_error[0], book_error[1])
+        return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == new_effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "replacement effect identity is already used"
+        )
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(
             book, DeadlineCode.INVALID_INPUT,
             "replacement generation must increase monotonically",
         )
-    cancelled = cancel_deadline(
-        book, state, owner=owner, identity=identity, generation=generation,
-        at_common=cancel_at,
-    )
-    if cancelled.code is not DeadlineCode.ACCEPTED:
-        return cancelled
-    arbitrated = arbitrate_cancellations(cancelled.book)
-    if arbitrated.code is not DeadlineCode.ACCEPTED:
-        return DeadlineEvaluation(book, arbitrated.code, arbitrated.detail)
-    published = publish_deadline(
-        arbitrated.book, state, owner=owner, identity=identity,
-        generation=new_generation, at_common=new_at_common,
-        effect_id=new_effect_id, microstep=microstep,
-        commutative=commutative,
-    )
-    if published.code is not DeadlineCode.ACCEPTED:
-        # The replacement is one logical operation: no half-cancellation.
+    if new_generation <= generation:
         return DeadlineEvaluation(
-            book, published.code,
-            f"replacement rejected atomically: {published.detail}",
+            book, DeadlineCode.INVALID_INPUT,
+            "replacement generation must increase",
         )
-    # Validate the new publication descriptor and its owner/W admission first.
-    # Only then classify its ordering relative to the replacement's C instant.
+    predecessor = _find(book, identity, generation)
+    if predecessor is None or predecessor.owner != owner:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT,
+            "unknown owner, identity, or generation",
+        )
+    if predecessor.status is not DeadlineStatus.SCHEDULED:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "deadline is no longer replaceable",
+        )
+    state_error = _validate_reference_state(state)
+    if state_error is not None:
+        return DeadlineEvaluation(
+            book, _reference_state_error_code(state_error), state_error
+        )
+    book_state_error = _validate_book_state(book, state)
+    if book_state_error is not None:
+        return DeadlineEvaluation(
+            book, book_state_error[0], book_state_error[1]
+        )
+    if state.watermark_common != book.watermark_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.INDETERMINATE,
+            "deadline and reference watermarks disagree",
+        )
+    participants, participant_error, participant_detail = _input_class_domains(
+        state, input_class="deadline_replace", owner=owner
+    )
+    if participant_error is not None:
+        return DeadlineEvaluation(book, participant_error, participant_detail)
+    assert participants is not None
+    frontier_values = [Fraction(item.progress_common()) for item in participants]
+    if book.watermark_common is not None:
+        frontier_values.append(Fraction(book.watermark_common))
+    admission_frontier = max(frontier_values)
+    if cancel_at <= admission_frontier:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "replacement C<=A(E_replace) is retroactive",
+        )
+    if cancel_at > predecessor.at_common:
+        return DeadlineEvaluation(
+            book, DeadlineCode.LATE_INPUT,
+            "replacement cancellation is after the predecessor deadline",
+        )
+    if cancel_at == predecessor.at_common:
+        cancel_phase_error = _phase_binding_error(
+            state,
+            relation_id=cancel_phase_relation_id,
+            phase_order=cancel_phase_order,
+            evidence_id=cancel_phase_evidence,
+            phase_profile=state.profile if cancel_phase_relation_id is not None else None,
+            phase_profile_revision=(
+                state.profile_revision if cancel_phase_relation_id is not None else None
+            ),
+            scope="deadline_cancel_claim",
+        )
+        if cancel_phase_error is not None:
+            return DeadlineEvaluation(book, cancel_phase_error[0], cancel_phase_error[1])
+        request = Cancellation(
+            owner, identity, generation, Fraction(cancel_at),
+            None, cancel_phase_order, cancel_phase_evidence,
+            cancel_phase_relation_id,
+            state.profile if cancel_phase_relation_id is not None else None,
+            state.profile_revision if cancel_phase_relation_id is not None else None,
+        )
+        precedes, phase_code, phase_detail = _cancellation_precedes_deadline(
+            request, predecessor, state
+        )
+        if phase_code is not None:
+            return DeadlineEvaluation(book, phase_code, phase_detail)
+        if precedes is None:
+            return DeadlineEvaluation(
+                book, DeadlineCode.INDETERMINATE,
+                "replacement C=D has no proven profile-owned causal order",
+            )
+        if not precedes:
+            return DeadlineEvaluation(
+                book, DeadlineCode.LATE_INPUT,
+                "replacement cancellation follows the predecessor claim",
+            )
     if new_at_common < cancel_at:
         return DeadlineEvaluation(
             book, DeadlineCode.LATE_INPUT,
@@ -811,10 +1298,49 @@ def replace_deadline(
     if new_at_common == cancel_at:
         return DeadlineEvaluation(
             book, DeadlineCode.INDETERMINATE,
-            "replacement deadline coincides with cancellation without an explicit causal relation",
+            "replacement deadline must be strictly later than cancellation",
         )
+    new_phase_error = _phase_binding_error(
+        state,
+        relation_id=new_phase_relation_id,
+        phase_order=new_phase_order,
+        evidence_id=new_phase_evidence,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if new_phase_relation_id is not None else None
+        ),
+        scope="deadline_watermark_group",
+    )
+    if new_phase_error is not None:
+        return DeadlineEvaluation(book, new_phase_error[0], new_phase_error[1])
+    effective_microstep = 1 if microstep else 0
+    if effective_microstep > book.max_microsteps:
+        return DeadlineEvaluation(
+            book, DeadlineCode.RESOURCE_EXHAUSTED,
+            "replacement microstep exceeds the finite book limit",
+        )
+    successor = Deadline(
+        owner, identity, new_generation, Fraction(new_at_common),
+        new_effect_id, commutative, new_phase_order, new_phase_evidence,
+        effective_microstep,
+        phase_relation_id=new_phase_relation_id,
+        phase_profile=state.profile if new_phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if new_phase_relation_id is not None else None
+        ),
+    )
+    # The predecessor cancellation and successor publication are one commit.
+    next_book = replace(
+        book,
+        deadlines=tuple(
+            replace(item, status=DeadlineStatus.CANCELLED)
+            if (item.identity, item.generation) == (identity, generation)
+            else item
+            for item in book.deadlines
+        ) + (successor,),
+    )
     return DeadlineEvaluation(
-        published.book, DeadlineCode.ACCEPTED,
+        next_book, DeadlineCode.ACCEPTED,
         "old generation cancelled and replacement published atomically",
     )
 

@@ -8,6 +8,7 @@ from replay_reference import InputContract
 from snapshot_reference import (
     AckCommit, AckPresence, CancellationRecord, ComponentStatePayload,
     DeadlineRecord, DeadlineState, DeviceAckEffect, DomainState,
+    PhaseRelationRecord, PhaseEvidenceBindingRecord,
     InterruptLine, InterruptRecord, InterruptTransition,
     InterruptTransitionState, LineToken, MachineState, ReplayInputEffect,
     PendingMicrostepRecord, ReplayLogEntry, RestoreRegistry, SnapshotArtifact,
@@ -1340,20 +1341,49 @@ class R2T11SnapshotTests(unittest.TestCase):
 
 
     def test_deadline_causal_descriptor_and_pending_cancellation_round_trip(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-deadline-order",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group", "deadline_cancel_claim"),
+            source_domains=("vdp",),
+            phases=(1, 2),
+            precedes=((1, 2),),
+        )
+        deadline_binding = PhaseEvidenceBindingRecord(
+            evidence_id="deadline-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
+        cancellation_binding = PhaseEvidenceBindingRecord(
+            evidence_id="cancel-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_cancel_claim",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
         deadline = DeadlineRecord(
             "deadline", 3, Fraction(5), DeadlineState.SCHEDULED,
             owner="vdp", effect_identity="vdp-status-effect",
             commutative=False, phase_order=2,
-            phase_evidence="SMS-profile-causal-order", microstep=1,
+            phase_evidence="deadline-evidence", microstep=1,
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         cancellation = CancellationRecord(
             "vdp", "deadline", 3, Fraction(4),
             microstep_level=0, phase_order=1,
-            phase_evidence="SMS-profile-causal-order",
+            phase_evidence="cancel-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         state = machine(
             watermark=Fraction(3), deadlines=(deadline,),
             pending_cancellations=(cancellation,),
+            phase_relations=(relation,),
+            phase_evidence_bindings=(deadline_binding, cancellation_binding),
         )
         captured = capture(state)
         self.assertEqual(captured.code, SnapshotCode.OK)
@@ -1370,12 +1400,10 @@ class R2T11SnapshotTests(unittest.TestCase):
             DeadlineRecord(
                 "deadline", 1, Fraction(5), DeadlineState.SUPERSEDED,
                 owner="vdp", effect_identity="effect-old",
-                phase_order=1, phase_evidence="SMS-profile-causal-order",
             ),
             DeadlineRecord(
                 "deadline", 2, Fraction(8), DeadlineState.SCHEDULED,
                 owner="vdp", effect_identity="effect-new",
-                phase_order=2, phase_evidence="SMS-profile-causal-order",
             ),
         )
         state = machine(watermark=Fraction(3), deadlines=records)
@@ -1503,23 +1531,90 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertIsNone(result.artifact)
             self.assertEqual(result.active_state, state)
 
-    def test_snapshot_preserves_negative_phase_order_without_inventing_domain(self):
+    def test_snapshot_preserves_negative_phase_order_and_provenance(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-deadline-order",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group", "deadline_cancel_claim"),
+            source_domains=("cpu",),
+            phases=(-3, -2),
+            precedes=((-3, -2),),
+        )
+        deadline_binding = PhaseEvidenceBindingRecord(
+            evidence_id="deadline-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
+        cancellation_binding = PhaseEvidenceBindingRecord(
+            evidence_id="cancel-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_cancel_claim",),
+            source="synthetic profile fixture",
+            source_domain="cpu",
+        )
         deadline = DeadlineRecord(
             "deadline", 1, Fraction(9), DeadlineState.SCHEDULED,
             owner="cpu", effect_identity="effect-1",
-            phase_order=-2, phase_evidence="profile-evidence",
+            phase_order=-2, phase_evidence="deadline-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         cancellation = CancellationRecord(
             "cpu", "deadline", 1, Fraction(17, 2),
-            phase_order=-3, phase_evidence="profile-evidence",
+            phase_order=-3, phase_evidence="cancel-evidence",
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         state = machine(
-            deadlines=(deadline,), pending_cancellations=(cancellation,),
+            deadlines=(deadline,),
+            pending_cancellations=(cancellation,),
+            phase_relations=(relation,),
+            phase_evidence_bindings=(deadline_binding, cancellation_binding),
         )
         captured = capture(state)
-        self.assertEqual(captured.code, SnapshotCode.OK, "R2-MUTATION: phase_order domain must not be narrowed without R1 support")
-        self.assertEqual(captured.artifact.state.deadlines[0].phase_order, -2)
-        self.assertEqual(captured.artifact.state.pending_cancellations[0].phase_order, -3)
+        self.assertEqual(captured.code, SnapshotCode.OK)
+        restored = restore_operation(
+            machine(), captured.artifact, expected_profile=profile,
+            expected_version="R1-0.3.21",
+            restore_operation_id="restore-negative-phase-order",
+            parent_causal_line_id=captured.artifact.state.causal_line_id,
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK)
+        restored_deadline = restored.restored_state.deadlines[0]
+        restored_cancellation = restored.restored_state.pending_cancellations[0]
+        self.assertEqual(restored_deadline.phase_order, -2)
+        self.assertEqual(restored_deadline.phase_relation_id, relation.relation_id)
+        self.assertEqual(restored_deadline.phase_profile_revision, revision)
+        self.assertEqual(restored_cancellation.phase_order, -3)
+        self.assertEqual(restored_cancellation.phase_relation_id, relation.relation_id)
+        self.assertEqual(restored_cancellation.phase_profile_revision, revision)
+
+        stale_revision = replace(
+            state,
+            deadlines=(replace(deadline, phase_profile_revision="stale-profile-revision"),),
+        )
+        self.assertEqual(
+            capture(stale_revision).code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate deadline phase profile revision",
+        )
+        missing_binding = replace(
+            state,
+            phase_evidence_bindings=(cancellation_binding,),
+        )
+        self.assertEqual(
+            capture(missing_binding).code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate registered deadline phase evidence",
+        )
+
 
     def test_restore_descriptor_precedes_snapshot_compatibility(self):
         active = machine()
@@ -1545,10 +1640,29 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(invalid_parent.restore_registry, RestoreRegistry())
 
     def test_deadline_phase_microstep_and_owner_effect_metadata_are_validated(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-single-phase",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source_domains=("vdp",),
+            phases=(1,),
+            precedes=(),
+        )
+        binding = PhaseEvidenceBindingRecord(
+            evidence_id="profile-evidence", relation_id=relation.relation_id,
+            profile=profile, profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic profile fixture", source_domain="vdp",
+        )
         deadline = DeadlineRecord(
             "deadline", 1, Fraction(5), DeadlineState.SCHEDULED,
             owner="vdp", effect_identity="effect-1",
             phase_order=1, phase_evidence="profile-evidence", microstep=1,
+            phase_relation_id=relation.relation_id,
+            phase_profile=profile, phase_profile_revision=revision,
         )
         invalid_records = (
             replace(deadline, owner=""),
@@ -1558,10 +1672,83 @@ class R2T11SnapshotTests(unittest.TestCase):
             replace(deadline, phase_evidence=None),
         )
         for invalid in invalid_records:
-            result = capture(machine(watermark=Fraction(0), deadlines=(invalid,)))
+            result = capture(machine(
+                watermark=Fraction(0), deadlines=(invalid,),
+                phase_relations=(relation,), phase_evidence_bindings=(binding,),
+            ))
             self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency")
             self.assertIsNone(result.artifact)
 
+        stale_revision = replace(
+            deadline, phase_profile_revision="SMS-NTSC-ABSTRACT-R2-STALE",
+        )
+        stale_result = capture(machine(
+            watermark=Fraction(0), deadlines=(stale_revision,),
+            phase_relations=(relation,), phase_evidence_bindings=(binding,),
+        ))
+        self.assertEqual(
+            stale_result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: snapshot must validate deadline phase profile revision",
+        )
+        self.assertIsNone(stale_result.artifact)
+
+
+
+    def test_phase_registry_requires_nonempty_scopes_and_source_domains(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-phase-registry",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source_domains=("cpu",),
+            phases=(1, 2),
+            precedes=((1, 2),),
+        )
+        binding = PhaseEvidenceBindingRecord(
+            evidence_id="phase-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic registry validation fixture",
+            source_domain="cpu",
+        )
+        cases = (
+            (
+                replace(relation, scopes=()),
+                None,
+                "R2-MUTATION: phase relation scopes must be non-empty",
+            ),
+            (
+                replace(relation, source_domains=()),
+                None,
+                "R2-MUTATION: phase relation source domains must be non-empty",
+            ),
+            (
+                relation,
+                replace(binding, scopes=()),
+                "R2-MUTATION: phase evidence binding scopes must be non-empty",
+            ),
+            (
+                relation,
+                replace(binding, source_domain="vdp"),
+                "R2-MUTATION: phase evidence source domain must belong to relation",
+            ),
+        )
+        for invalid_relation, invalid_binding, message in cases:
+            with self.subTest(message=message):
+                state = machine(
+                    phase_relations=(invalid_relation,),
+                    phase_evidence_bindings=(
+                        () if invalid_binding is None else (invalid_binding,)
+                    ),
+                )
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, message)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
 
     def test_required_component_payloads_round_trip_as_opaque_versioned_records(self):
         state = machine()

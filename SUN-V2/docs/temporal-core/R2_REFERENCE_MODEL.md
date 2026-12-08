@@ -1,13 +1,13 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 07/12/2026:** R1 v0.3.21 está APROVADO. A candidata R2 foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no predecessor executável (R2 378/378; 57/57 mutantes; R2-B 401/401; 23/23 mutantes; P_d/H_d PASS). AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integrados nas PRs #1582, #1584, #1585, #1586 e #1587. AUD-002 foi integrado pela PR #1583, CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 foi integrado pela PR #1588, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. R2 permanece **BLOCKED / NÃO APROVADO** até revalidação dos candidatos, auditoria independente, closeout e aprovação explícita.
+> **Estado vigente em 08/12/2026:** R1 v0.3.21 é o baseline contratual de trabalho, mas Gate R1 NÃO APROVADO. A candidata R2 foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS no predecessor executável (R2 378/378; 57/57 mutantes; R2-B 401/401; 23/23 mutantes; P_d/H_d PASS). As implementações iniciais de AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 foram integradas nas PRs #1582, #1584, #1585, #1586 e #1587; Manus reabriu AUD-001/AUD-004/AUD-006 e os follow-ups atuais estão consolidados na PR #1605. AUD-002 foi integrado pela PR #1583, CI #47868687909 SUCCESS (397/397 testes; 58/58 mutantes KILLED); AUD-008 foi integrado pela PR #1588, merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`, CI #47870554968 SUCCESS. AUD-008 foi reconciliada pela #1599 (CI #47895689967 SUCCESS); AUD-004/AUD-006 e a precedência temporal estão consolidadas na PR #1605; CI final pendente. R2 permanece **BLOCKED / NÃO APROVADO** até CI, revalidação independente, closeout e aprovação explícita.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
 **Gate:** R2 — modelo de referência independente
 **Status histórico:** implementação executável R2-T01–T15 e CI #10798 foram concluídas contra R1 v0.3.18; PR #1283 foi aprovada na sequência anterior. **Status vigente:** publicação #1580 na `main`; as correções AUD-001, AUD-003, AUD-004, AUD-005/006 e AUD-007 estão integradas após CI PASS. AUD-002 (#1583) está integrado após CI PASS (397/397 testes; 58/58 mutantes KILLED); AUD-008 (#1588) foi integrado após CI documental #47870554968 SUCCESS. Nenhum resultado da CI #47833816043 é transferido para esses novos heads.
 **Issue:** [#1282 — modelo de referência independente do CHRONOS](https://github.com/leonardo201800478/SUN/issues/1282)
-**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21 aprovada:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, conteúdo normativo aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`. **Blob administrativo atual no baseline main:** `090f9b271f36e59933e645f7c16d1c30862bf64a`; a comparação confirma apenas alterações de status/governança, sem alteração de cláusulas normativas. Ver [reconciliação R1/R2 07/12](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+**Baseline normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Registro histórico de aprovação declarada para R1 v0.3.21:** PR #1572, merge commit SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, blob `052187cb417d51fd9c3a3b91541a66621f19156e`. Esse registro foi supersedido pelo reset de governança de 07/12/2026: v0.3.21 permanece baseline de trabalho e Gate R1 NÃO APROVADO. **Blob administrativo atual no baseline main:** `090f9b271f36e59933e645f7c16d1c30862bf64a`; a comparação confirma apenas alterações de status/governança, sem alteração de cláusulas normativas. Ver [reconciliação R1/R2 07/12](R2_AUDIT_2026-12-07_CORRECTIONS.md).
 
 > Este documento define o oráculo de verificação do R2. Não escolhe nem implementa o algoritmo de produção CHRONOS, não cria crate de runtime e não autoriza código de produção antes de R5.
 
@@ -109,7 +109,7 @@ Uma sequência estável pode ordenar a apresentação do trace ou operações co
 
 Cada obrigação contém proprietário, identidade estável, geração, instante causal, classe de efeito e estado. Cancelamento/substituição invalida a geração anterior. A varredura integral do conjunto de obrigações substitui qualquer agenda eficiente: o oráculo escolhe somente obrigações cuja precedência esteja demonstrada.
 
-A corrida cancelamento (C<D) segue o corte causal aprovado em R1: cancelamento admitido deve ser arbitrado antes de (W) fechar (D); atraso operacional de dispatch não muda o resultado lógico. O modelo registra separadamente admissão, arbitragem, claim e aplicação do efeito.
+A corrida cancelamento (C<D) segue o corte causal descrito no baseline R1 em elaboração: cancelamento admitido deve ser arbitrado antes de (W) fechar (D); atraso operacional de dispatch não muda o resultado lógico. O modelo registra separadamente admissão, arbitragem, claim e aplicação do efeito.
 
 ### 3.5 Transações
 
@@ -290,6 +290,36 @@ Esta evidência valida somente os casos implementados em T01–T04. Não aprova 
 
 A implementação não pertence ao backend e não pode ser importada pelo runtime Rust. Nenhum crate de produção foi criado.
 
+## 8.2 AUD-004 — participantes por classe de entrada
+
+**Interpretação ratificada pelo responsável em 07/12/2026, subordinada a R1 v0.3.21 §16.1.9–10 e §16.1.15–16:**
+
+- O conjunto global de participantes temporais não substitui os conjuntos profile-owned por classe de entrada.
+- O estado de referência declara separadamente `deadline_publish`, `deadline_cancel` e `deadline_replace`.
+- Classe sem declaração, conjunto vazio, conjunto incompleto ou sem o owner direto → `Blocked`; não se calcula `A(E)` parcial.
+- Descritor/identidade malformados → `InvalidInput`. Conversão de clock não comparável → `IndeterminateCausalOrder`.
+- A fronteira de admissão usa somente os participantes da classe aplicável, mais o watermark global quando existente.
+- Substituição é uma transição atômica usando exclusivamente `deadline_replace`; não compõe implicitamente as classes `deadline_cancel` e `deadline_publish`.
+- Para publicação, `D<=W` é classificado como `LateInput` antes de resolver participantes, evidência de fase ou capacidade de microstep.
+
+O oracle primário e o candidato R2-B possuem testes separados para esses casos. Nenhum resultado R2-B é transferido ao oracle R2.
+
+## 8.3 AUD-006 — evidência de ordem de fase profile-owned
+
+**Interpretação ratificada pelo responsável em 07/12/2026; decisão de modelagem R2, sem emenda a R1:**
+
+- `phase_order` numérico, igualdade de `phase_evidence` ou nível numérico de microstep, isoladamente, não provam precedência causal.
+- Uma observação de fase utilizável exige `PhaseRelation` profile-owned com identidade, perfil, revisão, escopos, domínios-fonte, fases e relação estrita `precedes`.
+- Cada observação deve apontar para `PhaseEvidenceBinding` registrado, vinculando evidence ID, relation ID, perfil/revisão, escopo, fonte e domínio-fonte.
+- `profile_revision` identifica a revisão do perfil de hardware/modelo; `contract_revision` identifica separadamente o baseline R1. Não confundir revisão do perfil com versão do contrato.
+- Relação/evidência ausente, não registrada, incompatível com perfil/revisão/escopo ou que não ordene o par → `IndeterminateCausalOrder`; não fecha watermark nem arbitra conflito não comutativo.
+- Descritor estruturalmente malformado → `InvalidInput`.
+- Grupos simultâneos não comutativos são ordenados topologicamente apenas pelas arestas profile-owned. Pares comutativos podem usar identidade apenas para canonicalização.
+- Cancelamento em `C=D` exige binding válido no escopo `deadline_cancel_claim`; microstep numérico sozinho não autoriza supressão.
+- Snapshot/restore preserva relation ID, perfil/revisão e evidence ID nos registros de deadline/cancelamento, além do registry profile-owned.
+
+A referência R2 e R2-B mantêm validação independente. A equivalência diferencial integral de snapshot/replay R2-B continua fora de escopo e bloqueada pela AUD-005.
+
 ## 9. Critérios de saída R2
 
 R2 só pode ser aprovado quando:
@@ -314,7 +344,7 @@ R2 só pode ser aprovado quando:
 | 2026-11-24 | R1 v0.3.18; aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; merge `88e105d6495f7f5105502e53666a7b0d29f77572` | Responsável aprovou publicação da PR #1281 e autorizou início de R2 | R1 APROVADO; R2 iniciado |
 | 2026-11-24 | R2 v0.1 | Estrutura inicial do oráculo, independência, matriz de propriedades e sequência R2-A–R2-E | Rascunho; requer revisão e execução |
 
-Este documento é um plano executável de verificação em evolução. Não altera retroativamente os contratos normativos aprovados em R1.
+Este documento é um plano executável de verificação em evolução. Não altera o baseline contratual R1, que permanece em elaboração e sem aprovação do Gate R1.
 
 
 ### 8.1.1 Reexecução após findings Codex — HEAD `a8cef1bcc39e284729a7a55fc16e27deb9fb4b22`
@@ -513,7 +543,7 @@ A revisão do HEAD `ff57ca2d2500906cbfefe3ca43d8b35745a5a97b` identificou quatro
 - **P2 — instante da nova geração em substituição atômica:** a API `replace_deadline()` representa uma única operação causal em `cancel_at`. Após validar o cancelamento e o descritor/admissão da nova publicação, `new_at_common < cancel_at` é rejeitado como `LateInput`; `new_at_common == cancel_at` retorna `IndeterminateCausalOrder`, pois a API não fornece relação causal/microstep explícita entre a substituição e a nova geração. Ambas as rejeições devolvem o livro original, sem cancelamento parcial. Esta é uma restrição conservadora do modelo de referência para a operação atômica; não é afirmação física nem alteração do texto normativo R1.
 - **P2 — igualdade explícita D=W no fechamento:** foi adicionado teste discriminante para deadline ainda `Scheduled` com `D == W) já fechado; `close_watermark()` rejeita sem reivindicar o evento nem mutar o livro.
 
-A documentação geral foi reconciliada: o README da raiz e `SUN-V2/README.md` agora indicam R1 APROVADO em 24/11/2026, R2 EM ANDAMENTO e R3–R5 BLOQUEADOS. O README do oráculo identifica explicitamente a execução de 80 testes no HEAD anterior como histórica e registra a evidência do novo candidato.
+Registro histórico: uma reconciliação documental anterior indicou R1 APROVADO e R2 EM ANDAMENTO. Esse estado foi supersedido pelo reset de governança vigente em 07/12/2026: R1 v0.3.21 é baseline de trabalho, Gate R1 NÃO APROVADO; R2 permanece BLOCKED / NÃO APROVADO; R3–R5 não aprovados.
 
 **Evidência vinculada — CI #10681:** [run](https://github.com/leonardo201800478/SUN/actions/runs/45530977080) — **SUCCESS** no HEAD `8c466dcaa1b5d5b4d6e9f076a03a1df9f0a2f2ab`. CHRONOS R2: **89/89 PASS**, runner dedicado em duas execuções e comando literal `python -m unittest -v`; worktree CLEAN. Python 3.14.4 / Linux x86_64. SHA-256: `chronos_reference.py` = `d972005df827412bed74f0d1cc655e64fdad2aae3325f1f8842e4d4b5b531edb`; `deadline_reference.py` = `4a3999f3c0fa800a0feca4e35ffa5297e34a0eea0e6562014005f6b22496e942`; runner = `a22448b28fb8a37e033c17bcc0c47e4aa9c8997a9109dea1afee70f5a9019fa6`; `test_deadlines.py` = `fb33bda1923ca1d026fdb70a1c4a9ef11adb6a71b0fe8357a4ff2cc46a6ca9c7`; `test_temporal_core.py` = `c9fce1e6e3d247e9811d3a0c252066a91af8e81cc2ae2e08a32cf4a13ee03770`. Actionlint, higiene documental e supervisor de qualidade Rust: PASS. Workspace Rust, Windows e hardware: SKIPPED, não PASS.
 
@@ -669,12 +699,12 @@ Commits:
 A matriz executável R2-T14 agora cobre os quatro grupos normativos: resolução de obrigação e emissão no próximo microstep; repetição sem progresso -> Blocked sem mutação; permutação de obrigações independentes/comutativas; ciclo de emissão no mesmo instante limitado por ResourceExhausted sem mutação parcial. A matriz R2-T07 também tem caso executável de conflito não comutativo UNKNOWN que impede fechamento de W. Ambos aguardam revalidação independente; R2-T06 continua parcial. R2 permanece EM ANDAMENTO; R3–R5 BLOQUEADOS. Nenhum código de produção CHRONOS/V2 foi introduzido.
 ### 8.1.20 Arbitragem explícita de cancelamento e claim no mesmo instante — 25/11/2026
 
-R1 §16.5.1 e §16.5.13 permitem decidir C=D somente quando o perfil declara relação causal/microstep explícita; sem essa relação, o resultado permanece IndeterminateCausalOrder. O oráculo anterior sempre retornava indeterminado em C=D e não conseguia representar a alternativa explicitamente ordenada.
+**Registro histórico — comportamento de 25/11/2026, SUPERSEDIDO pela decisão AUD-006 de 07/12/2026.** A implementação/validação abaixo tratava microstep numérico ou igualdade de `phase_evidence` como suficiente em alguns casos. Essa interpretação não é mais normativa e não deve ser usada para aprovar o Gate R2. A seção 8.3 define a regra vigente: somente uma relação profile-owned e evidence binding válidos provam ordem; microstep numérico e igualdade de strings não bastam.
 
-Correção em deadline_reference.py:
-- Cancellation agora preserva microstep_level, phase_order e phase_evidence opcionais.
-- _cancellation_precedes_deadline() compara microsteps lógicos distintos; no mesmo microstep, só compara phase_order quando ambos os lados têm a mesma evidência e posições distintas.
-- cancel_deadline() mantém a precedência C<=A(E) -> LateInput antes da arbitragem C/D. Com C=D e relação explícita anterior ao claim, admite o cancelamento; relação posterior -> LateInput; relação ausente/ambígua -> IndeterminateCausalOrder.
+Correção histórica em deadline_reference.py:
+- Cancellation preservava microstep_level, phase_order e phase_evidence opcionais.
+- A comparação de microsteps distintos e phase_order com evidência textual comum era a regra histórica, agora removida/substituída pela validação de relation ID, perfil/revisão, escopo e evidence binding.
+- cancel_deadline() mantém a precedência C<=A(E) -> LateInput antes da arbitragem C/D. C=D só é decidido com relation/evidence profile-owned no escopo `deadline_cancel_claim`; relação posterior -> LateInput; ausência/ambiguidade -> IndeterminateCausalOrder.
 - _validate_book_state() aplica a mesma relação a cancelamentos pendentes pré-construídos/restaurados. W>=D continua sendo LateInput; cancelamento admitido no mesmo instante precisa ser arbitrado antes de W fechar D.
 - Publicação D=P_d com W<D foi acrescentada à matriz: microstep explícito admite; sem microstep permanece indeterminada.
 
@@ -838,7 +868,7 @@ Regressão: `test_causal.py::R2T05CausalSynchronizationTests.test_preapplied_cau
 
 Esta seção é um **overlay de revalidação** sobre as seções históricas anteriores; não reescreve retroativamente a evidência R1 v0.3.18 e não equivale à aprovação R2.
 
-**Baseline:** R1 v0.3.21 aprovada (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`).
+**Baseline registrada historicamente:** R1 v0.3.21 foi declarada aprovada em 05/12/2026 (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob administrativo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`). Esse registro foi supersedido pelo reset de governança de 07/12/2026: R1 v0.3.21 é baseline de trabalho em elaboração; Gate R1 NÃO APROVADO.
 
 ### 9.1. Correções do oráculo candidato
 
@@ -885,7 +915,7 @@ A CI #47527021757 / run 13107 validou o HEAD `5fa3ee235b646b36cc5fab47a59c88de0f
 
 - PR #1580 publicou o modelo de referência e o brief de auditoria na `main`, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. CI pós-merge #47833816043 terminou SUCCESS no predecessor executável: R2 378/378 testes e 57/57 mutantes KILLED; R2-B 401/401 testes e 23/23 mutantes KILLED; P_d/H_d PASS. A documentação posterior não recebe automaticamente essa evidência.
 - A revisão operacional subsequente identificou R2-AUD-001–007. Todas as correções funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 passou em 397/397 testes e 58/58 mutantes KILLED. Os SHAs e critérios de aceite estão em [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md). AUD-008 (#1588) é a única PR aberta.
-- R1 v0.3.21 permanece imutável. O conteúdo normativo aprovado é o blob `052187cb417d51fd9c3a3b91541a66621f19156e` no merge commit #1572 `8315d78acb2105be9b02a005d5a2eebb12e2b81a`. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas; nenhuma cláusula normativa foi alterada.
+- Registro histórico: o conteúdo R1 v0.3.21 foi declarado aprovado no PR #1572 (merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`, blob `052187cb417d51fd9c3a3b91541a66621f19156e`). Esse registro foi supersedido pelo reset de governança vigente em 07/12/2026: v0.3.21 permanece baseline de trabalho; Gate R1 NÃO APROVADO. O blob `090f9b271f36e59933e645f7c16d1c30862bf64a` contém alterações administrativas, sem alteração normativa nesta atividade.
 - **Disposição:** R2 permanece BLOCKED / NÃO APROVADO. A aprovação formal depende de CI nos SHAs candidatos, revisão independente, closeout e aprovação explícita. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
 
 

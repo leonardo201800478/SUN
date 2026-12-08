@@ -359,22 +359,18 @@ def main() -> int:
         {
             "name": "C_equals_D_unknown_is_not_late_input",
             "old": (
-                'book, DeadlineCode.INDETERMINATE,\n'
-                '                "C=D requires an explicit profile causal-order or microstep relation",'
+                'return None, DeadlineCode.INDETERMINATE, (\n'
+                '            "profile-owned phase relation is absent for a required non-commutative pair"'
             ),
             "new": (
-                'book, DeadlineCode.LATE_INPUT,\n'
-                '                "C=D requires an explicit profile causal-order or microstep relation",'
+                'return None, DeadlineCode.LATE_INPUT, (\n'
+                '            "profile-owned phase relation is absent for a required non-commutative pair"'
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_without_causal_relation_is_indeterminate",
                 "test_deadlines.R2BCancellationRaceTests."
                 "test_cancel_at_deadline_before_watermark_without_causal_relation_is_indeterminate",
-                "test_deadlines.R2BCancellationRaceTests."
-                "test_cancel_at_deadline_uses_explicit_microstep_or_phase_order",
-                "test_partial_order.R2T07PartialOrderTests."
-                "test_phase_order_without_matching_evidence_does_not_create_precedence",
             ),
 
 
@@ -873,17 +869,93 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: B_snapshot_closes_watermark_through_pending_cancellation"
         },
         {
-            "name": "B_snapshot_drops_deadline_phase_evidence_consistency",
+            "name": "B_snapshot_skips_profile_owned_deadline_phase_evidence_validation",
             "source_relative": "snapshot_reference.py",
-            "old": "or ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
-            "new": "or False and ((deadline.phase_order is None) != (deadline.phase_evidence is None))",
+            "old": (
+                '        phase_error = _phase_observation_error(\n'
+                '            state,\n'
+                '            relation_id=deadline.phase_relation_id,\n'
+                '            phase_order=deadline.phase_order,\n'
+                '            evidence_id=deadline.phase_evidence,\n'
+                '            phase_profile=deadline.phase_profile,\n'
+                '            phase_profile_revision=deadline.phase_profile_revision,\n'
+                '            scope="deadline_watermark_group",\n'
+                '        )'
+            ),
+            "new": "        phase_error = None",
             "target_test": (
                 "test_snapshot.R2T11SnapshotTests."
                 "test_deadline_phase_microstep_and_owner_effect_metadata_are_validated"
             ),
 
 
-            "expected_failure_fragment": "R2-MUTATION: B_snapshot_drops_deadline_phase_evidence_consistency"
+            "expected_failure_fragment": "R2-MUTATION: snapshot must validate deadline phase profile revision"
+        },
+
+
+        {
+            "name": "A_reference_accepts_phase_evidence_from_unregistered_source_domain",
+            "source_relative": "chronos_reference.py",
+            "old": "or binding.source_domain not in relation.source_domains",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence source domain must belong to relation"
+        },
+        {
+            "name": "A_reference_accepts_empty_phase_relation_scopes",
+            "source_relative": "chronos_reference.py",
+            "old": "or not relation.scopes",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation scopes must be non-empty"
+        },
+        {
+            "name": "A_reference_accepts_empty_phase_relation_source_domains",
+            "source_relative": "chronos_reference.py",
+            "old": "or not relation.source_domains",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation source domains must be non-empty"
+        },
+        {
+            "name": "A_reference_accepts_empty_phase_evidence_scopes",
+            "source_relative": "chronos_reference.py",
+            "old": "or not isinstance(binding.scopes, frozenset) or not binding.scopes",
+            "new": "or not isinstance(binding.scopes, frozenset) or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
+        },
+        {
+            "name": "B_snapshot_accepts_empty_phase_relation_scopes",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not relation.scopes",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation scopes must be non-empty"
+        },
+        {
+            "name": "B_snapshot_accepts_empty_phase_relation_source_domains",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not relation.source_domains",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation source domains must be non-empty"
+        },
+        {
+            "name": "B_snapshot_accepts_phase_evidence_from_unregistered_source_domain",
+            "source_relative": "snapshot_reference.py",
+            "old": "or binding.source_domain not in relation.source_domains",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence source domain must belong to relation"
+        },
+        {
+            "name": "B_snapshot_accepts_empty_phase_evidence_scopes",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not binding.scopes",
+            "new": "or False",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
         },
         {
             "name": "B_snapshot_accepts_missing_required_component_payload",
@@ -1031,17 +1103,17 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: cancelled transaction cannot retain committed effects"
         },
         {
-            "name": "B_deadline_orders_distinct_phase_evidence",
+            "name": "B_deadline_ignores_profile_owned_strict_phase_edge",
             "source_relative": "deadline_reference.py",
-            "old": "if len({item.phase_evidence for item in same_level}) != 1:",
-            "new": "if False and len({item.phase_evidence for item in same_level}) != 1:",
+            "old": "if (left_order, right_order) in relation.precedes:",
+            "new": "if False and (left_order, right_order) in relation.precedes:",
             "target_test": (
                 "test_partial_order.R2T07PartialOrderTests."
-                "test_phase_order_with_distinct_evidence_does_not_close_watermark"
+                "test_profile_owned_phase_relation_orders_noncommutative_deadlines"
             ),
 
 
-            "expected_failure_fragment": "R2-MUTATION: distinct phase evidence cannot establish order"
+            "expected_failure_fragment": "R2-MUTATION: profile-owned strict phase edge must order non-commutative deadlines"
         },
         {
             "name": "B_replay_batch_skips_full_batch_prevalidation",
@@ -1095,6 +1167,40 @@ def main() -> int:
             ),
             "expected_failure_fragment": "R2-MUTATION: reservation effects must be represented exactly once",
         },
+        {
+            "name": "A_deadline_accepts_malformed_input_participant_declaration",
+            "source_relative": "deadline_reference.py",
+            "old": "if not isinstance(state.input_participants, tuple):",
+            "new": "if False and not isinstance(state.input_participants, tuple):",
+            "target_test": "test_deadlines.R2AUD004ReplacementParticipantClassTests.test_malformed_replacement_participant_declaration_is_invalid",
+            "expected_failure_fragment": "R2-MUTATION: malformed replacement participant declaration must be invalid"
+        },
+
+        {
+            "name": "A_deadline_accepts_duplicate_preconstructed_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if len(effect_ids) != len(set(effect_ids)):",
+            "new": "if False and len(effect_ids) != len(set(effect_ids)):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_preconstructed_duplicate_effect_id_book_is_rejected_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: preconstructed duplicate effect identities must be rejected"
+        },
+        {
+            "name": "A_deadline_publication_reuses_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if any(item.effect_id == effect_id for item in book.deadlines):",
+            "new": "if False and any(item.effect_id == effect_id for item in book.deadlines):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_publication_rejects_duplicate_effect_identity_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: duplicate effect identity must be rejected at publication"
+        },
+        {
+            "name": "A_deadline_replacement_reuses_successor_effect_identity",
+            "source_relative": "deadline_reference.py",
+            "old": "if any(item.effect_id == new_effect_id for item in book.deadlines):",
+            "new": "if False and any(item.effect_id == new_effect_id for item in book.deadlines):",
+            "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_replacement_rejects_duplicate_successor_effect_identity_without_mutation",
+            "expected_failure_fragment": "R2-MUTATION: duplicate successor effect identity must be rejected at replacement"
+        },
+
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
