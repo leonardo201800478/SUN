@@ -360,11 +360,11 @@ def main() -> int:
             "name": "C_equals_D_unknown_is_not_late_input",
             "old": (
                 'return None, DeadlineCode.INDETERMINATE, (\n'
-                '            "profile-owned relation is required for C=D arbitration"'
+                '            "profile-owned phase relation is absent for a required non-commutative pair"'
             ),
             "new": (
                 'return None, DeadlineCode.LATE_INPUT, (\n'
-                '            "profile-owned relation is required for C=D arbitration"'
+                '            "profile-owned phase relation is absent for a required non-commutative pair"'
             ),
             "target_test": (
                 "test_deadlines.R2BCancellationRaceTests."
