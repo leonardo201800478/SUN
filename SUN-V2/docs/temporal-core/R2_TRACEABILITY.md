@@ -232,10 +232,10 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 
 O responsável ratificou explicitamente que **R2 é o único oracle independente**. R2-B permanece candidato derivado e não é um segundo oracle independente.
 
-- AUD-005 está **OWNER-RATIFIED**: excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12.
+- AUD-005 está **OWNER-RATIFIED**: excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12. R2-RA-006 está **RESOLVED** como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE.
 - Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
 - Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
-- Os fixtures default inspecionados permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. A comparabilidade dessa dimensão não está demonstrada.
+- Os fixtures default permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. Sob esta ratificação, a dimensão de versão é **NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE**; não é defeito a corrigir por reescrita de fixture e não transfere resultados R2-B para R2.
 - Esta ratificação, isoladamente, não fechava R2-RA-001; a composição foi implementada e validada posteriormente, conforme a seção 10 acima.
 - Gate R2 permanece BLOCKED / NÃO APROVADO até R1 formalmente aprovado, revisão independente do candidato R2, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
 
