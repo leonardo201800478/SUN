@@ -638,7 +638,9 @@ def _phase_registry_error(state: MachineState) -> str | None:
             or relation.relation_id in relation_ids
             or relation.profile != state.profile
             or relation.profile_revision != state.profile_revision
+            or not relation.scopes
             or not _unique_strings(relation.scopes)
+            or not relation.source_domains
             or not _unique_strings(relation.source_domains)
             or type(relation.phases) is not tuple
             or not relation.phases
@@ -679,6 +681,7 @@ def _phase_registry_error(state: MachineState) -> str | None:
             or binding.evidence_id in evidence_ids
             or binding.profile != state.profile
             or binding.profile_revision != state.profile_revision
+            or not binding.scopes
             or not _unique_strings(binding.scopes)
             or not set(binding.scopes).issubset(relation.scopes)
             or type(binding.source) is not str or not binding.source.strip()
