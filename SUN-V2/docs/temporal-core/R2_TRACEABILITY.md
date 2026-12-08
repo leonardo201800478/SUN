@@ -239,3 +239,8 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 - Os fixtures default inspecionados permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. A comparabilidade dessa dimensão não está demonstrada.
 - Esta ratificação não fecha R2-RA-001: a composição end-to-end entre ReplayState e snapshot/restore no próprio R2 continua sob investigação independente.
 - Gate R2 permanece BLOCKED / NÃO APROVADO até auditoria independente, tratamento dos findings, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
+
+
+## 15. Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
+
+See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 remains pending exact-head CI and adversarial review until those results are recorded. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.21 remains baseline only, Gate R1 NOT APPROVED; no gate promotion or production code authorization.
