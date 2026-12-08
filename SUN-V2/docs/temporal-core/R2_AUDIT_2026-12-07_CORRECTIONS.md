@@ -102,7 +102,7 @@ PR #1591 was merged at `6e052615619c2348c4bf720a7bdf0827d3cc6240`; CI #478728257
 | AUD-007 | PASS focalizado, 19 testes por árvore | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL | Matriz R2-B e WORK_STATE continham autoridade/status conflitantes; correção documental nesta branch |
 
-**Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece imutável. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
+**Limite arquitetural:** R2 continua sendo o único oracle de referência. R2-B é candidato derivado e diferencial restrito; resultados, testes e CI não são transferidos entre árvores/SHAs. R1 v0.3.21 permanece baseline de trabalho em elaboração, Gate R1 NÃO APROVADO; esta atividade não alterou o contrato R1. R3–R5 e código de produção CHRONOS/V2 continuam bloqueados.
 
 
 ## 12. Decisões ratificadas pelo responsável — 07/12/2026
