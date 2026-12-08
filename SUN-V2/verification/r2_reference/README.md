@@ -144,9 +144,9 @@ PR #1387 merged as `9d15b4494e8e73a27612fd6f69e8ee285e353db9`. CI #46579877617 v
 **Latest automated candidate evidence (2026-12-05):** CI #47527021757 on SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` — deterministic runner 345/345 twice; plain unittest 345/345; 49/49 mutants KILLED; P_d/H_d 62/62; R2-B 384/384 and 23/23 mutants KILLED; `first_divergence=null`; worktree CLEAN. Environment Windows Server 2025 x64 / Python 3.14.4. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation SKIPPED; executable Linux suites NOT RUN.
 
 
-## Current adversarial candidate — validation pending
+## Historical candidate — AUD-005-R1 / AUD-003 (2026-12-05; superseded)
 
-- Last fully validated predecessor: SHA 464450ea9aa285503b2431db9f036775ce2d46ac, CI #47590977317 SUCCESS (R2 367/367; 55/55 mutants; P_d/H_d PASS; R2-B 384/384 and 23/23 mutants).
-- Current code/test candidate: SHA edc734fb3527908191499ce57947ad5d3ca326c1. This candidate adds exact ResourceLedger reservation/effect partition validation and makes assertion-specific expected_failure_fragment mandatory for all 56 mutants.
-- The candidate has not yet been validated by CI. Do not transfer predecessor results to this SHA.
+- Last validated predecessor at that time: SHA 464450ea9aa285503b2431db9f036775ce2d46ac, CI #47590977317 SUCCESS (R2 367/367; 55/55 mutants; P_d/H_d PASS; R2-B 384/384 and 23/23 mutants).
+- Historical code/test candidate: SHA edc734fb3527908191499ce57947ad5d3ca326c1. It added exact ResourceLedger reservation/effect partition validation and assertion-specific expected_failure_fragment for all 56 mutants.
+- At the time of this historical record, that candidate had not yet been validated. This status is retained for provenance only; it is not the current candidate or current CI status. See the current gate-status section above and the live PR #1626 for current candidate evidence.
 - R2 remains BLOCKED / NOT APPROVED. The oracle is test-only; no production CHRONOS/V2 code is authorized before R5.
