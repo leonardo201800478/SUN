@@ -1552,7 +1552,7 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 
 ## Execução de resolução R2-RA-001 / R2-RA-006 — 08/12/2026
 
-- Branch: `fix/r2-t11-t12-replay-snapshot-resume-20261208`.
+- Branch: `fix/r2-t11-t12-replay-snapshot-resume-final-20261208`.
 - Criado `verification/r2_reference/replay_resume_reference.py` para validar o ReplayLog/cursor/ledger do snapshot restaurado contra o estado de admissão e reconstruir `applied_ids`/`virtual_effects` a partir do artefato.
 - Criado `test_replay_snapshot_integration.py`: admissão real via `replay()`, corte após prefixo, T11 capture/restore, ponte de volta ao `ReplayState` e retomada do mesmo `replay()` sobre o sufixo; compara o `ReplayState` integral com execução contínua e rejeita cursor/log forjados.
 - A fronteira é explícita: `MachineState` persiste ReplayLog, cursor, efeitos consumidos, identidade e progresso/W; a ponte recebe o `ReplayState` de admissão no mesmo corte para preservar horizontes e metadados de lote que não existem no schema do snapshot. O fixture exige obrigações/recalculation resolvidas.
