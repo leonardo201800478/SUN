@@ -8,7 +8,7 @@ Perform a fresh, read-only, independent adversarial audit of the R2 primary refe
 - Repository: `leonardo201800478/SUN`.
 - PR: #1617, base `main`.
 - Branch: `fix/r2-retarget-approved-r1-v0322-mainline-20261208`.
-- Candidate HEAD: `d37f9411f20fb7728c583d7dc309e5c1755a2428`.
+- Candidate HEAD: **the live `head.sha` returned by GitHub for PR #1617 at review time**. Do not use a cached SHA from this brief; record the exact live SHA and verify that the CI run being reviewed belongs to that same SHA.
 - The candidate is not merged. Verify the live HEAD before review and stop if it differs.
 
 The preferred independent reviewer is Codex. If Codex is unavailable, record the actual reviewer/tool and do not describe a substitute as a Codex review. The reviewer must be independent of the author who prepared the candidate.
@@ -25,7 +25,7 @@ This is a **review-only task**. Do not modify repository files, generate commits
 ## 2. Resolve the exact audit target
 
 Immediately before review:
-1. Fetch PR #1617 and confirm its live head is exactly `d37f9411f20fb7728c583d7dc309e5c1755a2428`.
+1. Fetch PR #1617 and record its live `head.sha`. This is the only authoritative target SHA; the branch may advance as documentation is reconciled.
 2. Confirm base branch `main`, base SHA and merge-base; do not audit a stale local checkout.
 3. Check out that exact commit in read-only mode.
 4. Record branch, `git status --short`, parent/base SHA and tree SHA.
@@ -34,7 +34,7 @@ Immediately before review:
 
 **Current candidate evidence:**
 - CI #48166354653 SUCCESS on predecessor SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`, before the addition of `profile_revision` to `ReplayIdentity`: R2 421/421 tests, 72/72 mutants KILLED; R2-B 411/411 tests, 26/26 mutants KILLED; failures/errors 0; change-impact and quality/unit PASS.
-- Current candidate SHA `d37f9411f20fb7728c583d7dc309e5c1755a2428` adds `profile_revision` to the six-field replay identity and its adversarial mismatch test. CI #48167125396 was pending when this brief was written. **Do not transfer the predecessor result to this SHA.**
+- Code candidate SHA `d37f9411f20fb7728c583d7dc309e5c1755a2428` added `profile_revision` to the six-field replay identity and its adversarial mismatch test; CI #48167125396 was pending at that time. Subsequent documentation reconciliation advanced PR #1617 beyond that code SHA. **The live HEAD therefore requires its own CI; do not transfer any predecessor result.**
 - Prior retarget candidate `aadb69d53c45b8f1bd2f126722bb64302bb2f33e`, CI #48125613048 SUCCESS: R2 419/419, 72/72 mutants; R2-B 411/411, 26/26. This is historical evidence for that exact SHA only.
 - R2-B remains derived, not an independent oracle, and is not claimed equivalent for full snapshot/replay under AUD-005.
 
@@ -159,7 +159,7 @@ Do not treat Python unit tests as proof of physical SMS silicon behavior. Preser
 ## 9. Required report and disposition
 
 Record:
-- exact audit HEAD `d37f9411f20fb7728c583d7dc309e5c1755a2428`, base SHA, tree SHA and clean/dirty worktree;
+- exact live audit HEAD from PR #1617, base SHA, tree SHA and clean/dirty worktree;
 - exact source blob SHAs and SHA-256 digests;
 - CI #48167125396 status/conclusion for the exact target, plus any jobs marked SKIPPED;
 - predecessor CI #48166354653 only as historical evidence for SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`;
