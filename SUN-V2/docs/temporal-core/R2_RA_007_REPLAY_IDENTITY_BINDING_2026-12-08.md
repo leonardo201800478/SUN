@@ -46,7 +46,7 @@ O objeto não incorpora `causal_line_id) neste momento. A revisão independente 
 
 A versão inicial dos testes (cinco campos, antes de incluir profile revision) foi validada no SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`, CI #48166354653 SUCCESS: R2 421/421 testes, 72/72 mutantes KILLED; R2-B 411/411 testes, 26/26 mutantes KILLED; falhas/erros zero; change-impact e quality/unit PASS. Essa evidência **não é transferida** para a versão atual.
 
-A versão atual acrescenta `profile_revision` à identidade e ao teste discriminante. HEAD atual da PR #1617: `d37f9411f20fb7728c583d7dc309e5c1755a2428`; CI #48167125396 ainda pendente no momento deste registro. O resultado final deve ser atualizado somente após conclusão no SHA exato.
+A versão atual acrescenta `profile_revision` à identidade e ao teste discriminante. HEAD atual da PR #1617: `d37f9411f20fb7728c583d7dc309e5c1755a2428`; a CI do HEAD live da PR #1617 ainda deve ser verificada no momento deste registro. O resultado final deve ser atualizado somente após conclusão no SHA exato.
 
 R2-B continua derivado, com escopo não comparável para equivalência diferencial integral de snapshot/replay conforme AUD-005 OWNER-RATIFIED. Nenhuma alegação de paridade é permitida.
 
