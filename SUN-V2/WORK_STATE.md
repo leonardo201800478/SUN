@@ -1546,3 +1546,5 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **R2-RA-001:** finding HIGH preliminar: a composição end-to-end do estado real de ReplayState com o ReplayLog/cursor do snapshot e a retomada pós-restore não está demonstrada pelo teste nomeado. A revisão/experimento independente deve confirmar se existe bridge em outros módulos e se o contrato exige essa composição.
 - **R2-RA-006:** fixtures default R2/R2-B usam model_version R1-0.3.21/R1-0.3.18. Não alterar versão histórica para fabricar comparabilidade; classificar a dimensão como não comparável ou demonstrar fixtures pareadas semanticamente válidas.
 - **Estado:** documentação publicada; R2 continua BLOCKED / NÃO APROVADO. O CI desta PR não é auditoria independente e não aprova gate.
+
+- **Prompt Manus:** `SUN-V2/verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md` — handoff para resolver R2-RA-001/R2-RA-006 em branch/PR isolada, sem alterar gates ou código de produção.
