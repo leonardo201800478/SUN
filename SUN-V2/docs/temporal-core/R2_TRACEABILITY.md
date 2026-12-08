@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 continua BLOCKED para equivalência diferencial de snapshot/replay R2-B. R2 permanece BLOCKED / NÃO APROVADO até ratificação de escopo, reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 scope OWNER-RATIFIED em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. R2 permanece BLOCKED / NÃO APROVADO até reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -19,7 +19,7 @@
 | AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção candidate-local integrada pela PR #1596 (CI PASS); não altera R2 principal |
 | AUD-003 | PASS focalizado (60 testes) | Não equivale à suíte completa |
 | AUD-004 | Interpretação ratificada conforme R1 §16.1.9–10: conjunto ausente/vazio/incompleto/owner omitido → Blocked | Implementação no oracle primário em PR #1600; classes publish/cancel/replace separadas; CI e reauditoria pendentes |
-| AUD-005 | BLOCKED para equivalência diferencial de snapshot R2-B | R2-B não deve alegar cobertura equivalente de T11/T12; escopo reduzido documentado separadamente |
+| AUD-005 | OWNER-RATIFIED: exclusão da equivalência diferencial integral de snapshot/replay R2-B | R2-B é derivado; não alegar paridade T11/T12; projeção comum somente com semântica e fixtures pareadas comprovadas |
 | AUD-006 | Interpretação ratificada: somente relação/evidência profile-owned prova ordem; ausência/incompatibilidade → IndeterminateCausalOrder | Implementação R2 + snapshot e alinhamento R2-B em PR #1601; CI e reauditoria pendentes |
 | AUD-007 | PASS focalizado (19 testes por árvore) | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL documental | Atualizar matriz R2-B, marcar v0.3.19 como supersedida e reconciliar WORK_STATE/autoridade |
@@ -227,3 +227,15 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 **Discriminador mínimo exigido:** admitir entradas em `ReplayState`, aplicar prefixo estrito, compor o `MachineState`/ReplayLog a partir desse estado real, capturar/restaurar, retomar a sequência restante e comparar com replay contínuo, incluindo cursor, prefixo, identidade, efeitos e transações pendentes. Adicionar mutações para cursor deslocado, entrada omitida, payload/efeito divergente e identidade de replay incorreta.
 
 **Disposição:** não declarar T11/T12 composition PASS; manter R2 BLOCKED até teste/prova executável e revisão independente. Este finding não ratifica nem resolve AUD-005.
+
+
+## 10. Ratificação de escopo AUD-005 — 08/12/2026
+
+O responsável ratificou explicitamente que **R2 é o único oracle independente**. R2-B permanece candidato derivado e não é um segundo oracle independente.
+
+- AUD-005 está **OWNER-RATIFIED**: excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12.
+- Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
+- Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
+- Os fixtures default inspecionados permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. A comparabilidade dessa dimensão não está demonstrada.
+- Esta ratificação não fecha R2-RA-001: a composição end-to-end entre ReplayState e snapshot/restore no próprio R2 continua sob investigação independente.
+- Gate R2 permanece BLOCKED / NÃO APROVADO até auditoria independente, tratamento dos findings, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
