@@ -1565,17 +1565,25 @@ class R2AUD004ReplacementParticipantClassTests(unittest.TestCase):
     def test_malformed_replacement_participant_declaration_is_invalid(self):
         initial = publish(DeadlineBook(), machine(), at=10).book
         baseline = machine(progress=2, participants=("cpu", "vdp"))
-        malformed = replace(
-            baseline,
-            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        malformed_states = (
+            replace(
+                baseline,
+                input_participants=[("deadline_replace", frozenset({"cpu", "vdp"}))],
+            ),
+            replace(
+                baseline,
+                input_participants=(("deadline_replace", ("cpu", "vdp")),),
+            ),
         )
-        result = replace_deadline(
-            initial, malformed, owner="cpu", identity="evt", generation=1,
-            new_generation=2, cancel_at=Fraction(4),
-            new_at_common=Fraction(12), new_effect_id="effect:evt:2",
-        )
-        self.assertEqual(
-            result.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: malformed replacement participant declaration must be invalid",
-        )
-        self.assertEqual(result.book, initial)
+        for malformed in malformed_states:
+            with self.subTest(input_participants=malformed.input_participants):
+                result = replace_deadline(
+                    initial, malformed, owner="cpu", identity="evt", generation=1,
+                    new_generation=2, cancel_at=Fraction(4),
+                    new_at_common=Fraction(12), new_effect_id="effect:evt:2",
+                )
+                self.assertEqual(
+                    result.code, DeadlineCode.INVALID_INPUT,
+                    "R2-MUTATION: malformed replacement participant declaration must be invalid",
+                )
+                self.assertEqual(result.book, initial)
