@@ -1,9 +1,9 @@
 # R2-RA-007 — vínculo integral da identidade do replay
 
-**Data:** 08/12/2026  
-**Classificação inicial:** OBSERVATION confirmada por inspeção adversarial interna; revisão independente pendente.  
-**Severidade:** HIGH até revisão independente.  
-**Estado da correção:** implementada como candidata na PR #1617; CI final do HEAD com `profile_revision` ainda pendente.  
+**Data:** 08/12/2026
+**Classificação inicial:** OBSERVATION confirmada por inspeção adversarial interna; revisão independente pendente.
+**Severidade:** HIGH até revisão independente.
+**Estado da correção:** implementada como candidata na PR #1617; CI final do HEAD com `profile_revision` ainda pendente.
 **Rastreabilidade:** [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624) · [PR #1617](https://github.com/leonardo201800478/SUN/pull/1617).
 
 ## 1. Observação e contraexemplo
