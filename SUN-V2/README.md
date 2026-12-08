@@ -72,6 +72,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
 - [Precheck da reauditoria R2 — 08/12/2026](docs/temporal-core/R2_REAUDIT_PRECHECK_2026-12-08.md) — evidência, ratificação AUD-005 e findings preliminares ainda abertos.
 - [Brief de auditoria independente R2](verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md) — escopo e método de revisão adversarial.
+- [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
 - [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 é baseline contratual de trabalho; Gate R1 NÃO APROVADO. O registro de aprovação da PR #1572 (05/12/2026) é histórico e foi supersedido pelo reset de governança de 07/12/2026.
 
 ## Estrutura
