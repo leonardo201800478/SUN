@@ -101,12 +101,12 @@ class R2T07PartialOrderTests(unittest.TestCase):
         cases = (
             (
                 replace(relation, scopes=frozenset()),
-                binding,
+                None,
                 "R2-MUTATION: phase relation scopes must be non-empty",
             ),
             (
                 replace(relation, source_domains=frozenset()),
-                binding,
+                None,
                 "R2-MUTATION: phase relation source domains must be non-empty",
             ),
             (
@@ -128,7 +128,9 @@ class R2T07PartialOrderTests(unittest.TestCase):
                     expected_participants=base.expected_participants,
                     profile_revision=base.profile_revision,
                     phase_relations=(invalid_relation,),
-                    phase_evidence_bindings=(invalid_binding,),
+                    phase_evidence_bindings=(
+                        () if invalid_binding is None else (invalid_binding,)
+                    ),
                 )
                 result = publish_deadline(
                     DeadlineBook(), state, owner="cpu", identity="evt",
