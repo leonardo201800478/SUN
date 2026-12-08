@@ -505,7 +505,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 restore_registry=restore_registry,
             )
         except ValueError as exc:
-            self.assertIn("authenticated snapshot fork", str(exc))
+            self.assertIn("registry-backed snapshot fork", str(exc))
         else:
             self.fail(
                 "R2-MUTATION: bridge must reject machine state from another causal line",
