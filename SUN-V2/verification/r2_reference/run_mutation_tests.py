@@ -74,15 +74,6 @@ def _classify_mutation_results(
     unrelated_failures = [
         item for item in failures
         if not isinstance(item, dict) or item.get("test_id") not in target_ids
-        {
-            "name": "A_deadline_accepts_malformed_input_participant_declaration",
-            "source_relative": "deadline_reference.py",
-            "old": "if not isinstance(state.input_participants, tuple):",
-            "new": "if False and not isinstance(state.input_participants, tuple):",
-            "target_test": "test_deadlines.R2AUD004ReplacementParticipantClassTests.test_malformed_replacement_participant_declaration_is_invalid",
-            "expected_failure_fragment": "R2-MUTATION: malformed replacement participant declaration must be invalid"
-        },
-
     ]
     failed_target_ids = {item["test_id"] for item in target_failures}
     expected_target_failures = all(
@@ -1104,6 +1095,15 @@ def main() -> int:
             ),
             "expected_failure_fragment": "R2-MUTATION: reservation effects must be represented exactly once",
         },
+        {
+            "name": "A_deadline_accepts_malformed_input_participant_declaration",
+            "source_relative": "deadline_reference.py",
+            "old": "if not isinstance(state.input_participants, tuple):",
+            "new": "if False and not isinstance(state.input_participants, tuple):",
+            "target_test": "test_deadlines.R2AUD004ReplacementParticipantClassTests.test_malformed_replacement_participant_declaration_is_invalid",
+            "expected_failure_fragment": "R2-MUTATION: malformed replacement participant declaration must be invalid"
+        },
+
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
