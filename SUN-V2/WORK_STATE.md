@@ -5,7 +5,16 @@
 > **GOVERNANÇA VIGENTE — 07/12/2026:** R0 APROVADO; R1 v0.3.21 APROVADO; R2 publicado na `main` pela PR #1580; cinco PRs de correção (#1582, #1584, #1585, #1586, #1587) integradas após CI PASS. AUD-002 (#1583) foi integrada após CI PASS; AUD-008 (#1588) também foi integrada; todas as PRs de correção AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até CI final, auditoria independente, closeout e aprovação explícita; R3–R5 não aprovados. O estado corrente deste arquivo prevalece sobre addenda anteriores; resultados de CI permanecem vinculados aos SHAs exatos.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-07
+**Última atualização:** 2026-12-08
+
+## Atualização operacional — 08/12/2026 (R2 follow-up)
+
+- **R1 v0.3.21 permanece APROVADO e imutável.** A referência antiga, dentro do registro histórico, ao reset de 04/12 com “R1 em elaboração” descreve apenas o estado naquele dia e foi supersedida pela aprovação de 05/12/2026.
+- **R2 permanece BLOCKED / NÃO APROVADO.** PR #1600 (AUD-004) está aberta no HEAD `487b7f6e5e1c8af75ba48bc9ec6b44ba050f9184`, sem workflow run `pull_request` associado a esse SHA. PR #1601 (AUD-006) está aberta no HEAD `a7f32aedc5ae3b5766cd53088306486b63c507d1`; CI #47955746385 concluiu SUCCESS nesse SHA. PR #1602, follow-up de precedência temporal, está aberta no HEAD `6cdffd79fc00bd970a79d886708bb74abf62d3b4`; CI #47989647395 concluiu SUCCESS nesse SHA.
+- **CI #47989647395:** oracle primário R2 = 409/409 testes, 0 falhas/erros e 58/58 mutantes KILLED; candidato R2-B = 408/408 testes, 0 falhas/erros e 23/23 mutantes KILLED. Os dois relatórios identificam o mesmo HEAD `6cdffd79...`, perfil abstrato SMS-NTSC e worktree CLEAN. R2-B continua candidato derivado, não segundo oracle independente.
+- Nos mesmos jobs, PSG, validação de workflow, hygiene documental e protótipos R3 foram SKIPPED; não são PASS. A campanha executada não valida runtime, hardware físico, frame pacing nem produção CHRONOS.
+- As três PRs (#1600–#1602) permanecem abertas e sem merge. Não há reviews formais nem threads independentes registradas. A revisão independente do conjunto R2, a delimitação/ratificação de AUD-005, o closeout e a aprovação explícita do gate continuam pendentes.
+- Nenhum código de produção CHRONOS/V2 foi autorizado; R3 formal permanece bloqueado até aprovação R2. Não transferir resultados entre SHAs.
 **Branch desta atualização:** `docs/r2-antigravity-publication-closeout`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
