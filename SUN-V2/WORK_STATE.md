@@ -1522,3 +1522,5 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **Próximos passos:** validar a PR documental; obter ratificação explícita de AUD-005; executar auditoria independente no HEAD live; resolver a composição T11/T12 se o finding for confirmado; manter R2 BLOCKED até closeout e aprovação explícita.
 
 - **Correção adicional de rastreabilidade:** PR #1607 também explicita em `R2_TRACEABILITY.md` que a continuação end-to-end T12 após capture/restore não está demonstrada pelos testes nomeados; o finding R2-RA-001 permanece sujeito à revisão independente.
+
+- **Finding adicional R2-RA-006:** os fixtures de snapshot do R2 primário usam `model_version=R1-0.3.21`; os fixtures R2-B usam `R1-0.3.18`. A matriz AUD-005 só permite comparar versão quando os identificadores coincidem; a evidência atual não demonstra fixtures pareadas com a mesma versão. Classificado MEDIUM / FACT+OBSERVATION; não inferir equivalência.
