@@ -1548,3 +1548,13 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **Estado:** documentação publicada; R2 continua BLOCKED / NÃO APROVADO. O CI desta PR não é auditoria independente e não aprova gate.
 
 - **Prompt Manus:** `SUN-V2/verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md` — handoff para resolver R2-RA-001/R2-RA-006 em branch/PR isolada, sem alterar gates ou código de produção.
+
+
+## Execução de resolução R2-RA-001 / R2-RA-006 — 08/12/2026
+
+- Branch: `fix/r2-t11-t12-replay-snapshot-resume-20261208`.
+- Criado `verification/r2_reference/replay_resume_reference.py` para consumir a próxima entrada aceita do ReplayLog com avanço atômico do cursor e dos ledgers; fim do log é no-op idempotente.
+- Criado `test_replay_snapshot_integration.py`: admissão real via ReplayState, corte após prefixo, T11 capture/restore, retomada do sufixo, comparação com execução contínua, rejeição de cursor/prefixo forjado e retry no fim do log.
+- O teste explicita a fronteira semântica: ReplayState é o modelo de admissão; MachineState persiste ReplayLog, cursor e efeitos consumidos. A projeção não afirma serializar accepted_batches, recalculate_required ou obrigações de fixture não resolvidas.
+- R2-RA-006: fixtures R2 v0.3.21 e R2-B v0.3.18 não são pareadas; sob AUD-005 ratificado, ficam NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE. Nenhum fixture histórico será adulterado e nenhum resultado R2-B será transferido ao R2.
+- Evidência de CI e revisão independente ainda pendentes nesta branch. R1 v0.3.21 permanece baseline de trabalho; Gate R1 NÃO APROVADO. R2 permanece BLOCKED até R1, CI exato, revisão independente e closeout. Nenhum código de produção CHRONOS/V2 foi alterado.
