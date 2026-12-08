@@ -70,7 +70,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Fechamento R0](docs/temporal-core/R0_CLOSEOUT.md) — evidências, incertezas e limites da aprovação documental.
 - [Fechamento da implementação R2](docs/temporal-core/R2_CLOSEOUT.md) — matriz de critérios de saída, limitações e estado do gate.
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
-- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 APROVADA em 05/12/2026; PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; issue #1270 encerrada. A aprovação é documental e não autoriza produção antes de R5.
+- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 é baseline contratual de trabalho; Gate R1 NÃO APROVADO. O registro de aprovação da PR #1572 (05/12/2026) é histórico e foi supersedido pelo reset de governança de 07/12/2026.
 
 ## Estrutura
 
