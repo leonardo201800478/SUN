@@ -1046,7 +1046,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **Produção:** NO CODE CHANGE. Nenhuma mudança em PSG, CHRONOS, mixer, CPAL, VDP ou YM2413; `BlockUnresolved` preservado; nenhum gate promovido.
 - **CI remota existente:** ares-only build #47314790123 PASS; SUN V2 CI #47315608561 PASS. R2/R3, gerador de ROM diagnóstica e validação de workflow foram SKIPPED nesta execução; não contam como PASS.
 - **Próxima tarefa única:** `PSG-PCM-001` — capturar saída PCM dos fixtures GEAR-005 white e GEAR-006 nas duas implementações, preservando sample rate, filtros, ganho, canais, tap e hashes originais; comparar silêncio muted, primeira saída pós-unmute, transições e polaridade sem exigir hashes PCM iguais.
-- **Governança (nota informativa, não normativa):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 declara R1 em elaboração e R2–R5 não aprovados; `PROJECT_INSTRUCTIONS.md`/`ROADMAP.md` na main registram R1/R2 APROVADOS, R3 FECHADO — NO CANDIDATE SELECTED e R4/R5 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. Esta anotação não altera, substitui ou adjudica os documentos de autoridade, nem promove/revoga gates. O responsável deve reconciliar a divergência nos documentos versionados antes de trabalhos futuros cujo escopo dependa do status disputado.
+- **Governança (nota informativa histórica, não normativa; SUPERSEDIDA):** o contexto de continuidade fornecido pelo responsável em 04/12/2026 divergia de documentos então versionados. Essa divergência foi posteriormente resolvida pelo reset vigente de 07/12/2026: R1 v0.3.21 é baseline de trabalho, Gate R1 NÃO APROVADO; R2–R5 não aprovados. Não utilizar esta anotação histórica para determinar o estado atual.
 
 
 ---
