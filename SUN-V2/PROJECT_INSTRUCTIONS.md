@@ -332,3 +332,16 @@ Esta fundação não seleciona estrutura física de agenda, não despacha evento
 - Se o ganho não atingir o critério aplicável, ou se o custo/risco for desproporcional, manter o interpretador como padrão e encerrar/deferir o JIT sem prejuízo ao roadmap SMS.
 
 A política detalhada e a matriz de decisão ficam em `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`.
+
+
+## RetroAchievements — requisito transversal de produto
+
+RetroAchievements é requisito transversal para todas as máquinas Sega suportadas pelo SUN. Preparar contratos e pontos de extensão desde a arquitetura V2; implementar o serviço e os adaptadores tão cedo quanto viável, sem atrasar a estabilização SMS.
+
+O escopo inclui serviço de conta/autenticação/sessão, runtime de conquistas, adaptadores por máquina, identificação de jogos, avaliação/progresso/desbloqueios, leaderboards e Rich Presence quando suportados, HUD, notificações, login/logout, configurações e conformidade Hardcore. O runtime RA não controla o tempo virtual, não executa instruções e não altera o hardware. CHRONOS permanece a autoridade temporal.
+
+Preservar a SRAM já funcional na V1; não reimplementá-la como parte do RA. Definir explicitamente a interação com Snapshot, Save State e Rewind, incluindo prevenção de desbloqueios duplicados e respeito às regras oficiais de elegibilidade.
+
+A interface desktop V2 permanece em **Slint**. Login, conta e configurações RA serão integrados ao Slint. O HUD em jogo deverá ser composto com a imagem do emulador pelo pipeline WGPU, mantendo a apresentação fora do VDP e do caminho temporal. O Slint 1.18.x oferece renderizadores WGPU capazes de renderizar a cena em textura; a integração concreta deve ser prototipada, medida e validada antes de ser adotada. O SUN também terá um menu de jogo próprio em HUD, sem copiar a interface do RetroArch: painéis de fundo opaco, tipografia pixel art, ícones e organização por abas. O direcional navega, o botão Menu abre/fecha, Confirmar aciona, Voltar retorna/fecha e L/R alternam abas. As telas têm rolagem vertical e rolagem horizontal quando o conteúdo exceder a largura disponível. O jogo permanece em fullscreen. Abrir o HUD pausa integralmente a emulação: CPU, dispositivos e CHRONOS não avançam; o último frame fica congelado; o áudio é silenciado e a fila pendente descartada; os inputs de gameplay são bloqueados. Apenas a UI continua ativa. Retomar restaura a execução do mesmo estado lógico, sem acumular tempo virtual ou entregar eventos atrasados. A transição usa o lifecycle coarse-grained pause/resume do backend; Slint/WGPU não controlam ciclos. A conformidade da pausa com Hardcore deve ser verificada contra as regras oficiais vigentes.
+
+Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5 nem autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5.
