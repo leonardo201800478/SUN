@@ -266,6 +266,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 prefix.state, forged,
                 source_snapshot=artifact,
                 restore_operation=restore_operation,
+                restore_registry=restore_registry,
             )
         self.assertEqual(restored_machine.replay_log.entries[1].payload, "payload-b")
 
@@ -501,6 +502,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 prefix.state, forged_machine,
                 source_snapshot=artifact,
                 restore_operation=restore_operation,
+                restore_registry=restore_registry,
             )
         except ValueError as exc:
             self.assertIn("authenticated snapshot fork", str(exc))
