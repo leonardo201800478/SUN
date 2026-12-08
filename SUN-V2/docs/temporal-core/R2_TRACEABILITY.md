@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-07 — AUDITORIA MANUS:** parecer B — BLOCKED no SHA `1518fea3c79a88bea6762c90ce60cb87bdf36b3e`. AUD-001 FAIL também em `r2_reference`; correção inicial integrada pela PR #1593 (merge `66bb3560c2f45bdd0a88cd4f2da346224e8c95ae`; CI #47893017695 PASS); complemento de precedência sobre conversões inválidas integrado pela PR #1598 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 PASS). AUD-002 FAIL apenas em R2-B; correção candidate-local integrada pela PR #1596 (merge `1787a176010d065e4b89e71dc6b7238eb2c81e4f`; CI #47893990469 PASS). AUD-003 PASS focalizado; AUD-004 e AUD-006 ratificadas pelo responsável; PRs #1600/#1601 abertas, CI/revisão pendentes; AUD-005 BLOCKED somente para equivalência diferencial de snapshot R2-B; AUD-007 PASS focalizado, campanha integral de mutação NOT RUN; AUD-008 reconciliada documentalmente pela PR #1599 (merge `379161b2d5745e468786090dd3a58a1a11fd5e5a`; CI #47895689967 SUCCESS), aguardando reauditoria independente. PR #1593 e PR #1596 integradas após CI PASS; PR #1598 integrada após CI PASS; reauditoria independente pós-correção ainda pendente. PRs substituídas #1594/#1597 foram fechadas. R1 v0.3.21 permanece imutável; R2 continua BLOCKED / NÃO APROVADO. R3–R5 e produção continuam bloqueados.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 continua BLOCKED para equivalência diferencial de snapshot/replay R2-B. R2 permanece BLOCKED / NÃO APROVADO até ratificação de escopo, reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -198,3 +198,15 @@ PR #1588 foi integrada no merge SHA `516d5c8737d3d03a1ff2aebd08647698d3785183`; 
 ## Addendum — status final pós-merge (07/12/2026)
 
 A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`, CI #47871410288 SUCCESS. Todas as correções AUD-001–008 estão na main. R2 permanece BLOCKED / NÃO APROVADO até auditoria independente Antigravity, closeout formal e aprovação explícita. A nova auditoria deve usar o SHA atual acima.
+
+## 6. Follow-up crosswalk — PR #1605 (08/12/2026)
+
+| Finding / invariant | Implemented reference behavior | Directed evidence |
+|---|---|---|
+| AUD-004 — input participant classes | Separate `deadline_publish`, `deadline_cancel` and `deadline_replace` participant sets; absent/empty/owner-omitting class is `Blocked`; malformed descriptor/container is `InvalidInput`; replacement validates and commits atomically using its own class | `test_deadlines.R2AUD004ReplacementParticipantClassTests`; malformed-container mutation in the R2 campaign |
+| AUD-006 — phase provenance | Phase order is usable only with a profile/revision-owned relation and evidence binding; relation scopes/source domains and binding scopes are non-empty; evidence source domain must belong to the relation | `test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains`; corresponding snapshot registry test and four provenance mutations |
+| Snapshot consistency | The snapshot model validates the same relation/evidence registry invariants and preserves the profile-owned provenance records | `test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains`; snapshot mutation cases |
+| Deadline effect identity | Effect identity is unique in a deadline book and cannot be reused by publication or replacement; preconstructed invalid books are rejected atomically | `test_deadlines.R2DeadlineEffectIdentityTests`; three R2 and three R2-B mutation cases |
+| Temporal admission precedence | `D<=W` and `C<=A(E)` are classified before phase/microstep evidence; malformed descriptors remain structural errors | R2 deadline regression suite and mutation campaign |
+
+**Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 remains pending independent scope ratification; R2 is not approved.
