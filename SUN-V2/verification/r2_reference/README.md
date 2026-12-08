@@ -74,8 +74,8 @@ The table below is a historical inventory snapshot (345 tests / 17 modules) and 
 
 ### Current branch delta — 2026-12-08
 
-- New module: `replay_resume_reference.py`; it records consumption of the next already-admitted ReplayLog entry by atomically advancing the cursor and consumed-effect ledger. It does not execute hardware/device effects or re-admit inputs.
-- New module: `test_replay_snapshot_integration.py`; three tests cover T11 capture/restore and T12 suffix continuation, forged cursor-prefix rejection, and idempotent end-of-log behavior.
+- New module: `replay_resume_reference.py`; it validates the restored T11 ReplayLog/cursor/effect prefix against the actual T12 admission state and reconstructs the replay cursor/effects from the snapshot.
+- New module: `test_replay_snapshot_integration.py`; three tests cover actual `ReplayState` admission, T11 capture/restore, resuming the same `replay()` implementation from the restored suffix, forged cursor/log rejection, and idempotent completion.
 - Two mutation targets discriminate failure to advance the cursor and failure to append the consumed-effect record.
 - Expected totals relative to the latest validated baseline: 419 tests and 72 mutants. Exact-head CI is required before reporting PASS.
 
