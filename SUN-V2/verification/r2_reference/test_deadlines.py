@@ -1646,7 +1646,10 @@ class R2DeadlineEffectIdentityTests(unittest.TestCase):
             initial, machine(progress=2), owner="cpu", identity="other",
             generation=1, at_common=Fraction(20), effect_id="effect:evt:1",
         )
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate effect identity must be rejected at publication",
+        )
         self.assertEqual(result.book, initial)
 
     def test_replacement_rejects_duplicate_successor_effect_identity_without_mutation(self):
@@ -1657,7 +1660,10 @@ class R2DeadlineEffectIdentityTests(unittest.TestCase):
             generation=1, cancel_at=Fraction(4), new_generation=2,
             new_at_common=Fraction(12), new_effect_id="effect:other:1",
         )
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: duplicate successor effect identity must be rejected at replacement",
+        )
         self.assertEqual(result.book, initial)
 
     def test_preconstructed_duplicate_effect_id_book_is_rejected_without_mutation(self):
@@ -1670,6 +1676,9 @@ class R2DeadlineEffectIdentityTests(unittest.TestCase):
             malformed, machine(), owner="cpu", identity="next", generation=1,
             at_common=Fraction(20), effect_id="effect:next:1",
         )
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: preconstructed duplicate effect identities must be rejected",
+        )
         self.assertEqual(result.book, malformed)
 
