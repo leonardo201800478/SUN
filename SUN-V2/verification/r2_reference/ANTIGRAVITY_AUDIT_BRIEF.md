@@ -9,7 +9,7 @@ This is a **review-only task**. Do not modify repository files, generate commits
 **Current governance is not negotiable by this brief:**
 - R0: APPROVED.
 - R1: v0.3.21 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record dated 05/12/2026 is historical and was superseded by the 07/12/2026 governance reset.
-- R2: **BLOCKED / NOT APPROVED** pending AUD-005 owner ratification, independent re-audit, formal closeout and explicit owner approval.
+- R2: **BLOCKED / NOT APPROVED** pending independent re-audit, formal closeout and explicit R2 gate approval. AUD-005 scope is owner-ratified: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
 - R3, R4 and R5: NOT APPROVED.
 - No production CHRONOS/V2 code before current R5 approval.
 
@@ -63,9 +63,9 @@ Audit R2-B only as a derived candidate:
 - Never call it an independent oracle.
 - Never transfer PASS, mutation, or CI results between R2 and R2-B.
 
-## 5. AUD-005 — owner decision is still pending
+## 5. AUD-005 — owner decision ratified; verify technical boundary
 
-The current published proposal limits differential comparison to an explicit common projection. It excludes any parity claim for properties absent from R2-B. **The owner has not yet explicitly ratified that proposal in this audit context. Do not assume ratification.**
+The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and R2-B remains a derived candidate excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted. A bounded common projection is allowed only for semantics represented in both models and paired fixtures with matching profile, model-version identifiers and causal cut. This ratification settles scope only; it does not approve R2 or resolve the primary T11/T12 composition finding.
 
 Verify the candidate's actual represented fields and report all absent or reduced dimensions, including at least:
 - ReplayLog, accepted entries, replay identity, digest, ROM/initial-state/contract identity;
@@ -85,7 +85,7 @@ For every dimension distinguish:
 - absent / not comparable;
 - unknown because evidence is insufficient.
 
-Assess whether the proposed common projection is technically coherent. Verify that any field marked comparable is actually paired with identical profile and model-version identifiers; mere field presence is insufficient. State what additional owner decision is required. Do not close AUD-005 or change R2 governance.
+Assess whether the proposed common projection is technically coherent. Verify that any field marked comparable is actually paired with identical profile and model-version identifiers; mere field presence is insufficient. Record the owner ratification as a scope decision. Do not claim snapshot/replay parity, close the independent finding, or change R2 gate governance.
 
 ## 6. Additional adversarial question — primary T11/T12 composition
 
@@ -153,7 +153,7 @@ Record:
 
 Finish with:
 - finding register and residual risk register;
-- AUD-005 disposition: RATIFICATION REQUIRED / technically rejected / technically coherent but unratified;
+- AUD-005 disposition: OWNER-RATIFIED scope exclusion; verify all remaining technical comparison boundaries;
 - R2 T11/T12 composition disposition;
 - gate recommendation: PASS FOR OWNER CLOSEOUT, BLOCKED, or NOT RUN.
 
