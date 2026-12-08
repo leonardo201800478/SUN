@@ -1718,12 +1718,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         cases = (
             (
                 replace(relation, scopes=()),
-                binding,
+                None,
                 "R2-MUTATION: phase relation scopes must be non-empty",
             ),
             (
                 replace(relation, source_domains=()),
-                binding,
+                None,
                 "R2-MUTATION: phase relation source domains must be non-empty",
             ),
             (
@@ -1741,7 +1741,9 @@ class R2T11SnapshotTests(unittest.TestCase):
             with self.subTest(message=message):
                 state = machine(
                     phase_relations=(invalid_relation,),
-                    phase_evidence_bindings=(invalid_binding,),
+                    phase_evidence_bindings=(
+                        () if invalid_binding is None else (invalid_binding,)
+                    ),
                 )
                 result = capture(state)
                 self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, message)
