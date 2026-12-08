@@ -1201,20 +1201,20 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: duplicate successor effect identity must be rejected at replacement"
         },
         {
-            "name": "B_replay_resume_does_not_advance_cursor",
+            "name": "B_replay_restore_ignores_snapshot_cursor",
             "source_relative": "replay_resume_reference.py",
-            "old": "input_cursor=state.input_cursor + 1,",
-            "new": "input_cursor=state.input_cursor,",
-            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_suffix_resume",
-            "expected_failure_fragment": "R2-MUTATION: replay cursor must advance after consumption"
+            "old": "applied_ids=consumed_ids,",
+            "new": "applied_ids=(),",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume",
+            "expected_failure_fragment": "R2-MUTATION: restored replay cursor must bind the consumed log prefix"
         },
         {
-            "name": "B_replay_resume_drops_consumed_effect_ledger",
+            "name": "B_replay_restore_ignores_snapshot_effect_ledger",
             "source_relative": "replay_resume_reference.py",
-            "old": "consumed_input_effects=state.consumed_input_effects + (effect,),",
-            "new": "consumed_input_effects=state.consumed_input_effects,",
-            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_suffix_resume",
-            "expected_failure_fragment": "R2-MUTATION: consumed input effect must advance with cursor"
+            "old": "virtual_effects=virtual_effects,",
+            "new": "virtual_effects=(),",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume",
+            "expected_failure_fragment": "R2-MUTATION: restored effect ledger must bind the consumed log prefix"
         },
 
     )
