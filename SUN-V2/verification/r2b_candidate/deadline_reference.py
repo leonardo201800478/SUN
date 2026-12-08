@@ -461,6 +461,7 @@ def _validate_book(book: object) -> str | None:
         or book.max_microsteps <= 0):
         return "maximum microsteps must be a positive integer"
     keys = []
+    effect_ids = []
     for item in book.deadlines:
         if not isinstance(item, Deadline):
             return "deadline collection contains an invalid object"
@@ -495,8 +496,11 @@ def _validate_book(book: object) -> str | None:
         if item.microstep > book.max_microsteps:
             return "deadline microstep exceeds maximum book limit"
         keys.append((item.identity, item.generation))
+        effect_ids.append(item.effect_id)
     if len(keys) != len(set(keys)):
         return "deadline identity/generation pair is duplicated"
+    if len(effect_ids) != len(set(effect_ids)):
+        return "deadline effect identity is duplicated"
     latest_generation: dict[str, int] = {}
     for item in book.deadlines:
         latest_generation[item.identity] = max(
@@ -739,6 +743,10 @@ def publish_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if any(item.effect_id == effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "deadline effect identity is already used"
+        )
     # R1 §16.12: generation validity is structural and precedes participant
     # resolution, clock-conversion validation and temporal admissibility.
     prior = [item for item in book.deadlines if item.identity == identity]
@@ -1189,6 +1197,10 @@ def replace_deadline(
     book_error = _validate_book_state(book, state)
     if book_error is not None:
         return DeadlineEvaluation(book, book_error[0], book_error[1])
+    if any(item.effect_id == new_effect_id for item in book.deadlines):
+        return DeadlineEvaluation(
+            book, DeadlineCode.INVALID_INPUT, "replacement effect identity is already used"
+        )
     state_error = _validate_reference_state(state)
     if state_error is not None:
         return DeadlineEvaluation(book, _reference_state_error_code(state_error), state_error)
