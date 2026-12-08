@@ -44,7 +44,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The historical 302-test R2 reference baseline is extended in this candidate with **31 additional T11 snapshot-composition tests**, **6 T12 replay-log/batch tests**, **2 T06 deadline-frontier tests** and **1 T15 cross-subsystem atomicity test**, bringing this checkout to **419 deterministic tests** across 18 modules (including the new 3-case T11/T12 replay-snapshot composition suite). Three new T11 regressions cover same-instant replay-log ordering, binding ROM/initial-state/contract identity, and rejecting restore into a machine with a different replay identity. The existing 70 mutation targets plus two replay-resume cursor/effect discriminators are inventoried separately (72 total); neither inventory count is a PASS claim. The 16 Z80-INT-002B boundary-handshake auxiliary tests are already included in the historical 302-test baseline. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The table below is a historical inventory snapshot (345 tests / 17 modules) and is not the current execution count. The latest exact-head baseline before this branch is CI #48058902866 on `a6ea15bded08d5a7732a655bce405402c6cf1ff7`: R2 416/416 tests and 70/70 mutants KILLED. This branch adds three T11/T12 composition tests and two targeted replay-resume mutants. Therefore the expected candidate totals are **419 tests / 72 mutants**, pending exact-head CI; these expected totals are not a PASS claim. The suites remain test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -71,6 +71,13 @@ The historical 302-test R2 reference baseline is extended in this candidate with
 
 
 
+
+### Current branch delta — 2026-12-08
+
+- New module: `replay_resume_reference.py`; it records consumption of the next already-admitted ReplayLog entry by atomically advancing the cursor and consumed-effect ledger. It does not execute hardware/device effects or re-admit inputs.
+- New module: `test_replay_snapshot_integration.py`; three tests cover T11 capture/restore and T12 suffix continuation, forged cursor-prefix rejection, and idempotent end-of-log behavior.
+- Two mutation targets discriminate failure to advance the cursor and failure to append the consumed-effect record.
+- Expected totals relative to the latest validated baseline: 419 tests and 72 mutants. Exact-head CI is required before reporting PASS.
 
 **Z80-INT-002B boundary-handshake auxiliary model (2026-12-03):** 16 tests distinguish reaching a temporal edge from granting CPU consumption of the T-state. They cover safe-horizon stops, pre-edge obligations, endpoint ties as an unordered set, partial/full resolution, same-edge release without double-advance, stale grants, LateInput and rejection of fractional edges. The model is independent Python using exact `Fraction`; it does not implement admission, global W, deadlines lifecycle, WAIT, IRQ/NMI, I/O, snapshot composition or production Rust. These cases are auxiliary evidence for the already implemented bridge handshake and do not reopen R3 or promote a gate.
 
