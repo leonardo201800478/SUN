@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 08/12/2026:** R1 v0.3.22 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente Gemini examinou a versão anterior v0.3.21 no commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` (blob `98a010371a13edd8d66f2650044d2d52f3b09b5a`) e encontrou o blocker `TRACE-C16-R2-MAPPING` em R1-EXIT-02. A correção foi integrada; a versão v0.3.22 ainda requer revisão independente do conteúdo exato atualizado e aprovação explícita. O registro de aprovação de 05/12/2026 permanece histórico e foi supersedido pelo reset de governança de 07/12/2026.
+**Estado vigente em 08/12/2026:** R1 v0.3.22 **APROVADO — Gate R1 CLOSED** por decisão explícita do responsável do projeto em 08/12/2026, vinculada ao blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc` no commit `75259a747b1b23f9535c5680cd625a6f464c973b`. A revisão independente complementar examinou exatamente esse commit/blob e concluiu PASS em R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03, sem achados normativos. A correção C16 da PR #1613 permanece incorporada. Esta aprovação é documental e limitada ao contrato R1; não aprova R2–R5, não comprova comportamento físico nem execução das propriedades de R2 e não autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5. O registro histórico de 05/12/2026 continua preservado como decisão anterior supersedida; a aprovação vigente é a decisão de 08/12/2026 sobre v0.3.22.
 
 **Projeto:** SUN V2
 
@@ -8,9 +8,9 @@
 
 **Gate:** R1 — especificação verificável
 
-**Baseline contratual de trabalho:** v0.3.22. Preserva as regras de v0.3.21 e incorpora a correção de rastreabilidade C16 da PR #1613. A aprovação de 05/12/2026 é histórica e está supersedida; a revisão independente da versão v0.3.22 e a aprovação explícita continuam pendentes; Gate R1 permanece NÃO APROVADO.
+**Baseline contratual aprovada:** v0.3.22, blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, commit de referência `75259a747b1b23f9535c5680cd625a6f464c973b`. A correção de rastreabilidade C16 foi integrada pela PR #1613. Revisão independente complementar: PASS em R1-EXIT-01/02/03, sem achados. Aprovação explícita do responsável: 08/12/2026. Gate R1: **APROVADO / CLOSED**.
 
-**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: NÃO APROVADO; v0.3.22 é baseline de trabalho.**
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: APROVADO sobre a v0.3.22**, conforme closeout de 08/12/2026.
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
@@ -19,6 +19,10 @@
 **Escopo:** contratos normativos, independentes da estrutura de dados e da representação temporal final
 
 > Este documento define o que o CHRONOS deve garantir. Não escolhe heap, vetor, timing wheel, corrotinas, quantum, tipo inteiro, largura de timestamp, epoch ou fase elétrica. A aprovação de R1 não autoriza produção: código de produção CHRONOS/V2 continua condicionado à aprovação de R5.
+
+## Closeout formal R1 v0.3.22 — 08/12/2026
+
+**Gate R1: APROVADO / CLOSED.** O responsável aprovou explicitamente a versão v0.3.22 em 08/12/2026, vinculada ao blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc` no commit de referência `75259a747b1b23f9535c5680cd625a6f464c973b`. A revisão independente complementar examinou esse objeto exato e concluiu PASS em R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03, sem achados normativos. O escopo é documental: não comprova comportamento físico nem execução das propriedades R2; não aprova gates posteriores nem autoriza código de produção antes de R5 vigente. O registro completo está em [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md).
 
 ## 1. Objetivo e fronteiras
 
@@ -816,7 +820,7 @@ Limites da revisão:
 ## 20. Próximos passos
 
 
-**Atualização v0.3.22 — 08/12/2026:** revisão independente Gemini do commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` / contrato blob `98a010371a13edd8d66f2650044d2d52f3b09b5a` concluiu BLOCKED por `TRACE-C16-R2-MAPPING` (R1-EXIT-02). EXIT-01 e EXIT-03 receberam PASS no escopo documental da revisão. A correção de C16 foi integrada pela PR #1613 no merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`; a versão corrigida v0.3.22 aguarda revisão independente do conteúdo exato atualizado. A validação CI #48102083988 concluiu SUCCESS no merge SHA; jobs de Rust, PowerShell, R2, R3 e PSG foram SKIPPED por não serem pertinentes às alterações. SKIPPED não equivale a PASS. Esta atualização não aprova o Gate R1, não libera R2 e não autoriza código de produção antes de R5.
+**Atualização v0.3.22 — revisão independente complementar e decisão formal (08/12/2026):** o relatório independente examinou exatamente o commit `75259a747b1b23f9535c5680cd625a6f464c973b` e confirmou o blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. Resultado: R1-EXIT-01 PASS, R1-EXIT-02 PASS e R1-EXIT-03 PASS; nenhum achado normativo. O responsável aprovou explicitamente a versão exata em 08/12/2026. **Gate R1: APROVADO / CLOSED.** O parecer é documental: não demonstra comportamento físico, não substitui a execução das propriedades R2 e não aprova gates posteriores.
 
 **Aprovação R1 v0.3.21 — 05/12/2026:** R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03 aprovados após resolução dos findings R1-S1-001 (C06/W ausente) e R1-S1-002 (fronteira NMI). PR #1572 integrada por squash no commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; CI #47516641020 SUCCESS. A autoridade para conduzir e registrar esta decisão foi delegada pelo responsável do projeto em 05/12/2026. R2 torna-se o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção é autorizado antes de R5.
 
