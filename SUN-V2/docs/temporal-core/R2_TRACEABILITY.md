@@ -212,21 +212,20 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 **Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 scope was owner-ratified on 2026-12-08: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. Independent technical re-audit and R2 approval remain pending.
 
 
-## 10. Reauditoria preliminar — composição executável T11/T12 (2026-12-08)
+## 10. Reauditoria preliminar e resolução técnica — composição executável T11/T12 (2026-12-08)
 
-**Finding R2-RA-001 — HIGH / OBSERVATION; gate disposition BLOCKED pending independent confirmation.**
+**Finding R2-RA-001 — HIGH / OBSERVATION; RESOLVED TECHNICALLY on the exact candidate below.**
 
-- **FACT:** `verification/r2_reference/replay_reference.py` define `ReplayState` com `accepted`, `applied_ids`, `virtual_effects` e `accepted_batches`.
-- **FACT:** `verification/r2_reference/snapshot_reference.py` define `MachineState` com `input_cursor`, `ReplayLog`, `consumed_input_ids`, `consumed_input_effects`, `causal_line_id` e dados de restore.
-- **FACT:** `test_snapshot.py` importa somente `InputContract` de `replay_reference.py`; o fixture cria `ReplayLog` diretamente e exercita `capture()/restore()` sobre `MachineState`.
-- **FACT:** `test_replay.py::test_replay_preserves_accepted_order_after_snapshot_restore` chama `accept_batch()` e `replay()`, mas não chama `capture()` nem `restore()`.
-- **OBSERVATION:** a afirmação anterior da linha T12 “Replay contínuo e após restore” excedia a cobertura demonstrada pelos testes nomeados. A matriz foi corrigida para identificar a continuação end-to-end como **NÃO DEMONSTRADA**.
-- **HYPOTHESIS / INFERENCE:** a separação pode deixar sem prova que o cursor/log/efeitos restaurados correspondem ao estado efetivamente produzido pelo motor de replay.
-- **UNKNOWN:** se existe uma integração equivalente fora dos módulos e testes examinados. A revisão independente deve procurá-la antes de confirmar o finding.
+- **FACT histórico:** `ReplayState` e `MachineState` são abstrações distintas; os testes antigos não compunham `capture()/restore()` com a continuação do replay.
+- **Correção:** `replay_resume_reference.py::restore_replay_state_from_snapshot` valida o log aceito entry-by-entry, perfil, contratos, watermark/progresso, cursor/prefixo e ledger de efeitos; reconstitui o estado de replay do prefixo restaurado.
+- **Teste discriminador:** `test_replay_snapshot_integration.py::R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume` admite entradas via `replay()`, captura/restaura o corte T11, reconstrói o prefixo a partir do snapshot e retoma a mesma implementação `replay()` sobre o sufixo. O `ReplayState` final é igual ao replay contínuo.
+- **Regressões negativas:** cursor/prefixo forjado e payload/log divergente são rejeitados sem mutação.
+- **Mutação:** dois mutantes discriminadores verificam que cursor restaurado e ledger de efeitos são efetivamente usados.
+- **Limite explícito:** a ponte recebe o `ReplayState` de admissão do mesmo corte para reter metadados de horizonte e fronteiras de lote que não existem no schema de `MachineState`; o fixture não tem obrigações pendentes nem recálculo de horizonte. Não se afirma serialização integral de campos auxiliares não representados no contrato do snapshot.
 
-**Discriminador mínimo exigido:** admitir entradas em `ReplayState`, aplicar prefixo estrito, compor o `MachineState`/ReplayLog a partir desse estado real, capturar/restaurar, retomar a sequência restante e comparar com replay contínuo, incluindo cursor, prefixo, identidade, efeitos e transações pendentes. Adicionar mutações para cursor deslocado, entrada omitida, payload/efeito divergente e identidade de replay incorreta.
+**Evidência exata:** PR #1610, SHA `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769 SUCCESS; 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0. Ver [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md).
 
-**Disposição:** não declarar T11/T12 composition PASS; manter R2 BLOCKED até teste/prova executável e revisão independente. Este finding não ratifica nem resolve AUD-005.
+**Disposição:** R2-RA-001 está **RESOLVED TECHNICALLY**. A revisão adversarial independente continua sendo um critério separado de aprovação do gate; não é motivo para reabrir este finding sem um contraexemplo concreto à projeção documentada.
 
 
 ## 10. Ratificação de escopo AUD-005 — 08/12/2026
@@ -237,8 +236,8 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 - Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
 - Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
 - Os fixtures default inspecionados permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. A comparabilidade dessa dimensão não está demonstrada.
-- Esta ratificação não fecha R2-RA-001: a composição end-to-end entre ReplayState e snapshot/restore no próprio R2 continua sob investigação independente.
-- Gate R2 permanece BLOCKED / NÃO APROVADO até auditoria independente, tratamento dos findings, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
+- Esta ratificação, isoladamente, não fechava R2-RA-001; a composição foi implementada e validada posteriormente, conforme a seção 10 acima.
+- Gate R2 permanece BLOCKED / NÃO APROVADO até R1 formalmente aprovado, revisão independente do candidato R2, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.
 
 
 ## 15. Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
