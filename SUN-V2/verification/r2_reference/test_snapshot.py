@@ -1731,6 +1731,11 @@ class R2T11SnapshotTests(unittest.TestCase):
                 replace(binding, scopes=()),
                 "R2-MUTATION: phase evidence binding scopes must be non-empty",
             ),
+            (
+                relation,
+                replace(binding, source_domain="vdp"),
+                "R2-MUTATION: phase evidence source domain must belong to relation",
+            ),
         )
         for invalid_relation, invalid_binding, message in cases:
             with self.subTest(message=message):
