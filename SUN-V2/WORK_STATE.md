@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — reauditoria R2 publicada:** PR #1607 merged na `main`, merge SHA `ffd6af37454b978cfc16376dc48e37985699ee14`; CI #48058902866 SUCCESS no HEAD exato `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. Windows Rust workspace (fmt/clippy/test/release), R2 Python reference, R2-B candidate-local, V1 isolation, PowerShell, change-impact, quality/unit e documentação PASS; workflow validation, R3 prototype e PSG SKIPPED. AUD-005 OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado, excluído da equivalência integral snapshot/replay, sem alegação de paridade. R2 permanece BLOCKED / NÃO APROVADO por reauditoria técnica independente, findings R2-RA-001 (composição T11/T12 primária) e R2-RA-006 (fixtures de versão não pareadas), closeout formal e aprovação explícita. R1 NÃO APROVADO; R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
+> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — resolução técnica R2 em PR #1610:** PR #1607 permanece integrada na `main` (merge `ffd6af37454b978cfc16376dc48e37985699ee14`; CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`: R2 416/416 e 70/70 mutantes). PR #1610 acrescenta a ponte validada `ReplayState` → `MachineState` restaurado → `replay()` retomado, três testes T11/T12 e dois mutantes discriminadores; CI exata da nova candidata ainda pendente. R2-RA-006: NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 ratificado (R2 v0.3.21 vs R2-B v0.3.18). R2 permanece BLOCKED / NÃO APROVADO até CI exata, revisão independente, closeout e aprovação formal; R1 v0.3.21 continua baseline, Gate R1 NÃO APROVADO. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
 
 > **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. PR #1607 publicada na main (merge `ffd6af37454b978cfc16376dc48e37985699ee14`), CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. AUD-005 ratificado: R2 é o único oracle independente; R2-B é derivado e sem equivalência diferencial integral de snapshot/replay. R2 ainda exige auditoria independente, tratamento de R2-RA-001/R2-RA-006, closeout e aprovação explícita. R3–R5 não aprovados.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-08
-**Branch desta atualização:** `fix/chronos-r2-aud006-admission-precedence-20261208`
+**Branch desta atualização:** `fix/r2-t11-t12-replay-snapshot-resume-final-20261208`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -1553,8 +1553,8 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 ## Execução de resolução R2-RA-001 / R2-RA-006 — 08/12/2026
 
 - Branch: `fix/r2-t11-t12-replay-snapshot-resume-20261208`.
-- Criado `verification/r2_reference/replay_resume_reference.py` para consumir a próxima entrada aceita do ReplayLog com avanço atômico do cursor e dos ledgers; fim do log é no-op idempotente.
-- Criado `test_replay_snapshot_integration.py`: admissão real via ReplayState, corte após prefixo, T11 capture/restore, retomada do sufixo, comparação com execução contínua, rejeição de cursor/prefixo forjado e retry no fim do log.
-- O teste explicita a fronteira semântica: ReplayState é o modelo de admissão; MachineState persiste ReplayLog, cursor e efeitos consumidos. A projeção não afirma serializar accepted_batches, recalculate_required ou obrigações de fixture não resolvidas.
+- Criado `verification/r2_reference/replay_resume_reference.py` para validar o ReplayLog/cursor/ledger do snapshot restaurado contra o estado de admissão e reconstruir `applied_ids`/`virtual_effects` a partir do artefato.
+- Criado `test_replay_snapshot_integration.py`: admissão real via `replay()`, corte após prefixo, T11 capture/restore, ponte de volta ao `ReplayState` e retomada do mesmo `replay()` sobre o sufixo; compara o `ReplayState` integral com execução contínua e rejeita cursor/log forjados.
+- A fronteira é explícita: `MachineState` persiste ReplayLog, cursor, efeitos consumidos, identidade e progresso/W; a ponte recebe o `ReplayState` de admissão no mesmo corte para preservar horizontes e metadados de lote que não existem no schema do snapshot. O fixture exige obrigações/recalculation resolvidas.
 - R2-RA-006: fixtures R2 v0.3.21 e R2-B v0.3.18 não são pareadas; sob AUD-005 ratificado, ficam NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE. Nenhum fixture histórico será adulterado e nenhum resultado R2-B será transferido ao R2.
 - Evidência de CI e revisão independente ainda pendentes nesta branch. R1 v0.3.21 permanece baseline de trabalho; Gate R1 NÃO APROVADO. R2 permanece BLOCKED até R1, CI exato, revisão independente e closeout. Nenhum código de produção CHRONOS/V2 foi alterado.
