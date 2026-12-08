@@ -892,6 +892,31 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: snapshot must validate deadline phase profile revision"
         },
 
+
+        {
+            "name": "A_reference_accepts_empty_phase_relation_scopes",
+            "source_relative": "chronos_reference.py",
+            "old": "or not relation.scopes",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation scopes must be non-empty"
+        },
+        {
+            "name": "A_reference_accepts_empty_phase_relation_source_domains",
+            "source_relative": "chronos_reference.py",
+            "old": "or not relation.source_domains",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation source domains must be non-empty"
+        },
+        {
+            "name": "A_reference_accepts_empty_phase_evidence_scopes",
+            "source_relative": "chronos_reference.py",
+            "old": "or not binding.scopes",
+            "new": "or False",
+            "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
+        },
         {
             "name": "B_snapshot_accepts_empty_phase_relation_scopes",
             "source_relative": "snapshot_reference.py",
