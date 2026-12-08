@@ -1330,6 +1330,7 @@ def restore(
     if (
         active_state.profile != artifact.profile
         or active_state.model_version != artifact.model_version
+        or active_state.replay_id != artifact.state.replay_id
         or active_state.rom_sha256 != artifact.state.rom_sha256
         or active_state.initial_state_sha256 != artifact.state.initial_state_sha256
         or active_state.contract_version != artifact.state.contract_version
