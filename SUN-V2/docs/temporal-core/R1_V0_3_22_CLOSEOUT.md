@@ -1,11 +1,11 @@
 # SUN V2 — CHRONOS R1 v0.3.22 — Closeout formal
 
-**Estado:** R1 CLOSED — APPROVED  
-**Data da decisão:** 08/12/2026  
-**Responsável pela decisão:** responsável do projeto SUN V2 (aprovação explícita registrada na conversa e na issue #1270)  
-**Contrato aprovado:** `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`  
-**Versão:** R1 v0.3.22  
-**Blob SHA-1 aprovado:** `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`  
+**Estado:** R1 CLOSED — APPROVED
+**Data da decisão:** 08/12/2026
+**Responsável pela decisão:** responsável do projeto SUN V2 (aprovação explícita registrada na conversa e na issue #1270)
+**Contrato aprovado:** `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
+**Versão:** R1 v0.3.22
+**Blob SHA-1 aprovado:** `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`
 **Commit de referência auditado:** `75259a747b1b23f9535c5680cd625a6f464c973b`
 
 ## 1. Base da decisão
