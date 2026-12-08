@@ -1,7 +1,7 @@
 # R2 final re-audit precheck — 2026-12-08
 
 **Disposition:** PRECHECK ONLY — NOT AN INDEPENDENT AUDIT — R2 BLOCKED / NOT APPROVED
-**AUD-005:** scope proposal exists; explicit owner ratification remains pending.
+**AUD-005:** OWNER-RATIFIED on 2026-12-08 — R2 is the sole independent oracle; R2-B remains derived and is excluded from full snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted.
 **No production code changed.**
 
 ## 1. Exact publication baseline
@@ -65,7 +65,7 @@ Blob SHAs are Git object identities, not SHA-256 file digests. The independent r
 - **Evidence:** `r2b_candidate/snapshot_reference.py` defines `MachineState` with only profile, model version, domains, watermark, deadlines, transactions, interrupts and integer `input_cursor`; `SnapshotArtifact` contains only profile, model version and state.
 - **Absent from this candidate snapshot:** complete ReplayLog and entries; replay ID, ROM/initial-state/contract identity and digest; consumed input IDs/effects; causal line; restore operation ID, registry, forks and token fencing; required component list and typed/versioned payloads; profile revision; pending microsteps; phase relation/evidence registry; separate pending cancellation records; full WAIT/TW cycle/sample/budget/next-sample representation; full IRQ IFF1/IFF2, EI delay, transition history, sample boundary and per-device effect ledger.
 - **Reduced fields:** `TransactionRecord.wait_source` is not a full WAIT/TW cycle record; aggregate acknowledge fields are not per-device acknowledge effects; `input_cursor` alone is not replay-log identity or prefix semantics.
-- **AUD-005 boundary:** the existing correction document already excludes full T11/T12 parity and forbids inferring replay equivalence from cursor equality. The explicit owner ratification requested by the project remains pending.
+- **AUD-005 boundary:** the existing correction document already excludes full T11/T12 parity and forbids inferring replay equivalence from cursor equality. The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and that AUD-005 remains excluded from full R2-B snapshot/replay differential equivalence. This ratification does not establish parity or close the separate T11/T12 composition finding.
 - **Disposition:** no parity claim. Do not close AUD-005 without owner ratification.
 
 ### R2-RA-003 — R1 gate status contradicts the current governance authority
@@ -98,17 +98,15 @@ Blob SHAs are Git object identities, not SHA-256 file digests. The independent r
 - **Evidence:** the primary R2 `test_snapshot.py` fixture uses `model_version="R1-0.3.21"` and restores with `expected_version="R1-0.3.21"`. The R2-B `test_snapshot.py` fixture uses `model_version="R1-0.3.18"` and restores with `expected_version="R1-0.3.18"`. The R2-B README records its copied baseline as `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.
 - **Impact:** the AUD-005 common-projection table says profile/model-version fields are comparable only when identifiers coincide. The default snapshot fixtures do not demonstrate that precondition; field presence alone is not paired differential evidence.
 - **Minimal discriminator:** create explicitly paired R2/R2-B fixtures with identical declared profile and model-version identifiers for the common projection, or classify the model-version row as not comparable for the current evidence. Do not rewrite historical model versions silently.
-- **Disposition:** BLOCKED for any claim that this row is currently differentially validated; owner ratification and independent review remain pending.
+- **Disposition:** BLOCKED for any claim that this row is currently differentially validated; owner ratification is complete; independent review remains pending.
 
 ## 4. AUD-005 decision boundary
 
-The current technical evidence supports this statement: R2-B does not represent the complete snapshot/replay contract and therefore cannot support full T11/T12 differential equivalence. A bounded common projection may be technically coherent, but this precheck does not ratify it on the owner's behalf.
+The owner explicitly ratified on 2026-12-08: **R2 is the sole independent oracle**. R2-B remains a derived candidate and is excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted.
 
-Required explicit owner decision:
-- Ratify exclusion of AUD-005 from R2-B differential equivalence, with no snapshot/replay parity claim; or
-- Reject the exclusion and require a future candidate extension with complete ReplayLog/restore semantics and paired fixtures.
+A bounded common projection remains usable only where each compared field is actually represented in both models and the fixtures demonstrate identical profile and model-version identifiers plus the same causal cut. The current default fixtures do not satisfy the model-version alignment condition (R2 uses R1-0.3.21; R2-B uses R1-0.3.18), so that row remains not differentially validated. Owner ratification defines the scope boundary; it does not prove the projection's individual comparisons or resolve R2-RA-001.
 
-Until then: `AUD-005 = BLOCKED — SCOPE PROPOSAL, OWNER RATIFICATION PENDING`.
+**Disposition:** `AUD-005 = OWNER-RATIFIED — FULL R2-B SNAPSHOT/REPLAY EQUIVALENCE EXCLUDED; NO PARITY CLAIM`.
 
 ## 5. Gate disposition
 
@@ -116,10 +114,10 @@ Until then: `AUD-005 = BLOCKED — SCOPE PROPOSAL, OWNER RATIFICATION PENDING`.
 |---|---|
 | R0 | APPROVED (existing authority) |
 | R1 | NOT APPROVED; v0.3.21 working baseline |
-| AUD-005 | BLOCKED — owner ratification pending |
+| AUD-005 | OWNER-RATIFIED — full R2-B snapshot/replay differential equivalence excluded; no parity claim |
 | R2 T11/T12 composition | BLOCKED pending independent verification |
 | Independent Codex review | NOT RUN |
-| R2 | BLOCKED / NOT APPROVED |
+| R2 | BLOCKED / NOT APPROVED — independent audit, T11/T12 composition disposition, formal closeout and explicit gate approval remain outstanding |
 | R3–R5 | NOT APPROVED |
 
 This report is a source-based precheck, not an independent review, not a complete execution of tests, and not a gate closeout. No production CHRONOS/V2 code is authorized.
