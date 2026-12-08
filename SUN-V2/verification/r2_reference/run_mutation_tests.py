@@ -920,8 +920,8 @@ def main() -> int:
         {
             "name": "A_reference_accepts_empty_phase_evidence_scopes",
             "source_relative": "chronos_reference.py",
-            "old": "or not binding.scopes",
-            "new": "or False",
+            "old": "or not isinstance(binding.scopes, frozenset) or not binding.scopes",
+            "new": "or not isinstance(binding.scopes, frozenset) or False",
             "target_test": "test_partial_order.R2T07PartialOrderTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
             "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
         },
