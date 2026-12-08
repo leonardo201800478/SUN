@@ -121,3 +121,15 @@ A bounded common projection remains usable only where each compared field is act
 | R3–R5 | NOT APPROVED |
 
 This report is a source-based precheck, not an independent review, not a complete execution of tests, and not a gate closeout. No production CHRONOS/V2 code is authorized.
+
+
+## 6. Publication after owner ratification — 2026-12-08
+
+- **PR #1607:** merged to `main` by squash; merge SHA `ffd6af37454b978cfc16376dc48e37985699ee14`.
+- **Exact PR HEAD:** `a6ea15bded08d5a7732a655bce405402c6cf1ff7`.
+- **Exact-head CI:** [#48058902866](https://github.com/leonardo201800478/SUN/actions/runs/48058902866) — SUCCESS.
+- **PASS:** Windows Rust workspace regression (format, clippy, tests and release build), CHRONOS R2 Python reference suite, isolated R2-B candidate suites (candidate-local only), V1 isolation, PowerShell tooling, change-impact classification, Windows x64 quality/unit regression and documentation patch hygiene.
+- **SKIPPED, not PASS:** GitHub Actions workflow validation, R3 disposable prototype and SMS1 PSG diagnostic.
+- **AUD-005:** owner ratification is complete. R2 is the sole independent oracle; R2-B remains derived and is excluded from full snapshot/replay differential equivalence. No parity claim is permitted.
+- **Open technical work:** R2-RA-001 remains a HIGH preliminary composition finding pending independent confirmation; R2-RA-006 remains a MEDIUM comparability limitation because default fixture versions differ (R1-0.3.21 vs R1-0.3.18).
+- **Governance:** this publication is documentation/precheck only. It is not an independent audit, does not close findings, does not approve R2, and does not authorize R3 or production CHRONOS/V2 code.
