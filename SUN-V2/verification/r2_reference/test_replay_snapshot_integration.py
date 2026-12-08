@@ -252,7 +252,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
     def test_restore_bridge_rejects_replay_log_payload_drift(self):
         prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
         self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
-        artifact, restored_machine, restore_operation = restored_fixture(
+        artifact, restored_machine, restore_operation, restore_registry = restored_fixture(
             prefix.state, "r2-log-drift-restore",
         )
         forged_entry = replace(restored_machine.replay_log.entries[1], payload="tampered")
@@ -493,7 +493,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
     def test_restore_bridge_rejects_machine_from_other_causal_line(self):
         prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
         self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
-        artifact, restored_machine, restore_operation = restored_fixture(
+        artifact, restored_machine, restore_operation, restore_registry = restored_fixture(
             prefix.state, "r2-forged-line-restore",
         )
         forged_machine = replace(restored_machine, causal_line_id="line-forged-child")
