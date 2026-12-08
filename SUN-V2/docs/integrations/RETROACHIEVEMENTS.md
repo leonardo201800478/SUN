@@ -83,7 +83,35 @@ O HUD deve permitir exibir:
 
 Preferências visuais incluem ativar/desativar HUD, categorias de notificação, duração, posição, escala e opacidade. A camada visual nunca pode sobrepor-se às regras de elegibilidade do serviço.
 
-### 3.5 Configurações e interface Slint
+
+### 3.5 Menu de jogo em HUD e navegação por controle
+
+Além das notificações contextuais, o SUN terá um **menu de jogo sobreposto à imagem em execução**, inspirado no conceito de menu rápido do RetroArch, mas deliberadamente menor e restrito às funções realmente necessárias.
+
+Requisitos de experiência:
+
+- O jogo permanece em **fullscreen**; abrir o menu não troca para uma janela desktop, não altera o modo de vídeo e não encerra/recria a sessão gráfica.
+- O menu é uma camada HUD/overlay transparente ou translúcida, composta sobre o frame do jogo pelo pipeline WGPU. O jogo continua reconhecível ao fundo e a área ocupada pelo menu deve ser contida.
+- A navegação primária é pelo controle: direcional para mover o foco, botão principal para confirmar e botão secundário para voltar/fechar. O mapeamento concreto deve respeitar o dispositivo e ser configurável; não assumir nomes/posições universais de botões.
+- Deve existir uma ação de controle configurável para abrir/fechar o menu, com tratamento de borda/consumo do input para impedir que o mesmo pressionamento seja entregue também ao jogo.
+- O foco, seleção e estado de navegação pertencem ao host de apresentação. Ao fechar, o foco retorna ao jogo e os estados de botões não podem gerar pressionamentos presos ou ações duplicadas.
+- O menu deve ser rápido, previsível e não intrusivo: animações discretas, sem transições longas, sem bloquear o thread de emulação e sem operações de rede síncronas.
+- A política de pausa ao abrir o menu ainda será definida como opção explícita; não presumir pausa automática nem permitir que a apresentação altere diretamente o tempo virtual.
+
+Escopo inicial enxuto do menu:
+
+1. **Retomar jogo** — fechar o overlay e devolver o controle ao jogo.
+2. **RetroAchievements** — estado da sessão, modo efetivo, conquistas recentes e acesso à lista/progresso quando disponível.
+3. **Controles** — visualizar/configurar mapeamento e atalho do menu.
+4. **Vídeo e HUD** — opções essenciais de escala/posição/opacidade do HUD, sem substituir as configurações completas do host.
+5. **Estado da sessão** — título/identificação do jogo, sistema, região/perfil e conectividade.
+6. **Sair do jogo** — solicitar encerramento de forma explícita e segura.
+
+Save State, Rewind, cheats, fast-forward e outras funções potencialmente incompatíveis com Hardcore não devem ser adicionadas como atalhos irrestritos. Qualquer ação futura desse tipo depende da matriz oficial de elegibilidade e de bloqueio no backend; esconder um item na UI não substitui a política.
+
+O menu de jogo é uma superfície de apresentação do host Slint, não um subsistema de emulação. A composição WGPU não recebe autoridade sobre CPU, barramentos, dispositivos ou CHRONOS. Falhas de renderização do overlay devem degradar para jogo sem menu, nunca interromper o runtime.
+
+### 3.6 Configurações e interface Slint
 
 A interface desktop do SUN V2 usa **Slint**. O suporte RA deve ser integrado a essa interface para:
 
@@ -93,7 +121,7 @@ A interface desktop do SUN V2 usa **Slint**. O suporte RA deve ser integrado a e
 - opções de conquistas, leaderboards e Rich Presence quando suportadas;
 - diagnóstico de conexão e identificação do jogo.
 
-A camada Slint deve apresentar login/logout, configurações de conta, modo, HUD, notificações e telas de conquistas. O Slint oferece elementos nativos de texto e imagem, layouts, retângulos, widgets e bindings para atualização de estado. Para o HUD sobre o jogo, a integração gráfica deve compor a saída do emulador e a camada Slint no pipeline WGPU; a UI não deve ser desenhada dentro do VDP nem receber controle do tempo virtual. No Slint 1.18.x há APIs de renderização WGPU para renderizar a cena em textura (incluindo FemtoVGWGPURenderer e SkiaWGPU30Renderer, conforme features habilitadas), permitindo uma etapa de composição WGPU. Isso exige implementação e validação do host; não é um HUD de emulador pronto que se habilita por configuração.
+A camada Slint deve apresentar login/logout, configurações de conta, modo, HUD, notificações, telas de conquistas e o menu de jogo navegável pelo controle descrito na seção 3.5. O Slint oferece elementos nativos de texto e imagem, layouts, retângulos, widgets e bindings para atualização de estado. Para o HUD sobre o jogo, a integração gráfica deve compor a saída do emulador e a camada Slint no pipeline WGPU; a UI não deve ser desenhada dentro do VDP nem receber controle do tempo virtual. No Slint 1.18.x há APIs de renderização WGPU para renderizar a cena em textura (incluindo FemtoVGWGPURenderer e SkiaWGPU30Renderer, conforme features habilitadas), permitindo uma etapa de composição WGPU. Isso exige implementação e validação do host; não é um HUD de emulador pronto que se habilita por configuração.
 
 ## 4. Hardcore e elegibilidade
 
