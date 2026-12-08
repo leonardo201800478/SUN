@@ -685,25 +685,6 @@ def publish_deadline(
     if participant_error is not None:
         return DeadlineEvaluation(book, participant_error, participant_detail)
     assert participants is not None
-    phase_error = _phase_binding_error(
-        state, relation_id=phase_relation_id, phase_order=phase_order,
-        evidence_id=phase_evidence,
-        phase_profile=state.profile if phase_relation_id is not None else None,
-        phase_profile_revision=(
-            state.profile_revision if phase_relation_id is not None else None
-        ),
-        scope="deadline_watermark_group",
-    )
-    if phase_error is not None:
-        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
-    effective_microstep = (
-        microstep_level if microstep_level is not None else (1 if microstep else 0)
-    )
-    if effective_microstep > book.max_microsteps:
-        return DeadlineEvaluation(
-            book, DeadlineCode.RESOURCE_EXHAUSTED,
-            "deadline microstep exceeds the finite book limit",
-        )
     domain = next(item for item in participants if item.domain_id == owner)
     if not all(_exact(value) for value in (
         domain.local_to_common, domain.common_offset, domain.progress_local
@@ -738,6 +719,27 @@ def publish_deadline(
     if at_common == progress and not microstep:
         return DeadlineEvaluation(book, DeadlineCode.INDETERMINATE,
                                   "D=P_d requires an explicit microstep")
+    # R1 §16.1.15: classify temporal admission before phase evidence and
+    # microstep capacity; phase metadata is relevant only after D is admissible.
+    effective_microstep = (
+        microstep_level if microstep_level is not None else (1 if microstep else 0)
+    )
+    if effective_microstep > book.max_microsteps:
+        return DeadlineEvaluation(
+            book, DeadlineCode.RESOURCE_EXHAUSTED,
+            "deadline microstep exceeds the finite book limit",
+        )
+    phase_error = _phase_binding_error(
+        state, relation_id=phase_relation_id, phase_order=phase_order,
+        evidence_id=phase_evidence,
+        phase_profile=state.profile if phase_relation_id is not None else None,
+        phase_profile_revision=(
+            state.profile_revision if phase_relation_id is not None else None
+        ),
+        scope="deadline_watermark_group",
+    )
+    if phase_error is not None:
+        return DeadlineEvaluation(book, phase_error[0], phase_error[1])
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return DeadlineEvaluation(book, DeadlineCode.INVALID_INPUT,
@@ -879,6 +881,22 @@ def cancel_deadline(
     if frontier_error is not None:
         return DeadlineEvaluation(book, frontier_error, frontier_detail)
     assert admission_frontier is not None
+    # R1 §16.1.10–11 / R2-T06: finish admission-frontier classification
+    # before consulting phase evidence for the C=D causal tie.
+    if at_common <= admission_frontier:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C<=A(E) is retroactive")
+    if at_common > deadline.at_common:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "C>D cannot suppress the deadline")
+    if microstep_level is not None and microstep_level > book.max_microsteps:
+        return DeadlineEvaluation(
+            book, DeadlineCode.RESOURCE_EXHAUSTED,
+            "cancellation microstep exceeds the finite book limit",
+        )
+    if deadline.status is not DeadlineStatus.SCHEDULED:
+        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
+                                  "deadline is no longer cancellable")
     phase_error = _phase_binding_error(
         state, relation_id=phase_relation_id, phase_order=phase_order,
         evidence_id=phase_evidence,
@@ -890,17 +908,6 @@ def cancel_deadline(
     )
     if phase_error is not None:
         return DeadlineEvaluation(book, phase_error[0], phase_error[1])
-    if microstep_level is not None and microstep_level > book.max_microsteps:
-        return DeadlineEvaluation(
-            book, DeadlineCode.RESOURCE_EXHAUSTED,
-            "cancellation microstep exceeds the finite book limit",
-        )
-    if deadline.status is not DeadlineStatus.SCHEDULED:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "deadline is no longer cancellable")
-    if at_common <= admission_frontier:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C<=A(E) is retroactive")
     if at_common == deadline.at_common:
         same_instant_request = Cancellation(
             owner, identity, generation, Fraction(at_common),
