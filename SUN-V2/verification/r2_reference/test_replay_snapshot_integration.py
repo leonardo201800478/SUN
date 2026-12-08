@@ -352,7 +352,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
         )
         self.assertEqual(
             result.code,
-            ReplayCode.INVALID_STATE,
+            ReplayCode.INVALID_INPUT,
             "R2-MUTATION: malformed replay identity must be invalid",
         )
         self.assertIn("invalid replay identity", result.detail)
