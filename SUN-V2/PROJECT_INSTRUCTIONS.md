@@ -203,7 +203,18 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 **Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
-> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o reset de governança no início deste arquivo: R0 aprovado; R1 em elaboração; R2–R5 não aprovados; sem nova produção antes de R5 vigente.
+> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Esse reset descrevia o estado em 04/12/2026; foi supersedido pela aprovação de R1 v0.3.21 em 05/12/2026, registrada no cabeçalho e na tabela vigente. O estado atual de R2–R5 continua conforme a governança no início deste arquivo.
+
+## Atualização operacional — 08/12/2026 (R2 follow-up)
+
+- **R1 v0.3.21 permanece APROVADO e imutável.** A referência antiga, dentro do registro histórico, ao reset de 04/12 com “R1 em elaboração” descreve apenas o estado naquele dia e foi supersedida pela aprovação de 05/12/2026.
+- **R2 permanece BLOCKED / NÃO APROVADO.** PR #1600 (AUD-004) está aberta no HEAD `487b7f6e5e1c8af75ba48bc9ec6b44ba050f9184`, sem workflow run `pull_request` associado a esse SHA. PR #1601 (AUD-006) está aberta no HEAD `a7f32aedc5ae3b5766cd53088306486b63c507d1`; CI #47955746385 concluiu SUCCESS nesse SHA. PR #1602, follow-up de precedência temporal, está aberta no HEAD `6cdffd79fc00bd970a79d886708bb74abf62d3b4`; CI #47989647395 concluiu SUCCESS nesse SHA.
+- **CI #47989647395:** oracle primário R2 = 409/409 testes, 0 falhas/erros e 58/58 mutantes KILLED; candidato R2-B = 408/408 testes, 0 falhas/erros e 23/23 mutantes KILLED. Os dois relatórios identificam o mesmo HEAD `6cdffd79...`, perfil abstrato SMS-NTSC e worktree CLEAN. R2-B continua candidato derivado, não segundo oracle independente.
+- Nos mesmos jobs, PSG, validação de workflow, hygiene documental e protótipos R3 foram SKIPPED; não são PASS. A campanha executada não valida runtime, hardware físico, frame pacing nem produção CHRONOS.
+- As três PRs (#1600–#1602) permanecem abertas e sem merge. Não há reviews formais nem threads independentes registradas. A revisão independente do conjunto R2, a delimitação/ratificação de AUD-005, o closeout e a aprovação explícita do gate continuam pendentes.
+- Nenhum código de produção CHRONOS/V2 foi autorizado; R3 formal permanece bloqueado até aprovação R2. Não transferir resultados entre SHAs.
+
+
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 
