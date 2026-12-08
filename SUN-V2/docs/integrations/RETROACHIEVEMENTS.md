@@ -86,30 +86,47 @@ Preferências visuais incluem ativar/desativar HUD, categorias de notificação,
 
 ### 3.5 Menu de jogo em HUD e navegação por controle
 
-Além das notificações contextuais, o SUN terá um **menu de jogo sobreposto à imagem em execução**, inspirado no conceito de menu rápido do RetroArch, mas deliberadamente menor e restrito às funções realmente necessárias.
+Além das notificações contextuais, o SUN terá um **menu de jogo em HUD**, inspirado apenas no conceito de menu rápido do RetroArch — não uma reprodução de sua interface. A identidade visual e a organização serão próprias do SUN.
 
-Requisitos de experiência:
+Requisitos visuais e de organização:
 
-- O jogo permanece em **fullscreen**; abrir o menu não troca para uma janela desktop, não altera o modo de vídeo e não encerra/recria a sessão gráfica.
-- O menu é uma camada HUD/overlay transparente ou translúcida, composta sobre o frame do jogo pelo pipeline WGPU. O jogo continua reconhecível ao fundo e a área ocupada pelo menu deve ser contida.
-- A navegação primária é pelo controle: direcional para mover o foco, botão principal para confirmar e botão secundário para voltar/fechar. O mapeamento concreto deve respeitar o dispositivo e ser configurável; não assumir nomes/posições universais de botões.
-- Deve existir uma ação de controle configurável para abrir/fechar o menu, com tratamento de borda/consumo do input para impedir que o mesmo pressionamento seja entregue também ao jogo.
-- O foco, seleção e estado de navegação pertencem ao host de apresentação. Ao fechar, o foco retorna ao jogo e os estados de botões não podem gerar pressionamentos presos ou ações duplicadas.
-- O menu deve ser rápido, previsível e não intrusivo: animações discretas, sem transições longas, sem bloquear o thread de emulação e sem operações de rede síncronas.
-- A política de pausa ao abrir o menu ainda será definida como opção explícita; não presumir pausa automática nem permitir que a apresentação altere diretamente o tempo virtual.
+- O jogo permanece em **fullscreen**; abrir o menu não troca para janela desktop, não altera o modo de vídeo nem recria a sessão gráfica.
+- O menu usa **painéis de fundo opaco**, com composição visual própria. Não usar como padrão um painel translúcido que deixe o gameplay atravessar o fundo do conteúdo.
+- Tipografia em **pixel art**, coerente com a identidade retrô do SUN, e uso consistente de ícones junto aos rótulos para facilitar leitura rápida.
+- Organização por **abas**. Os botões **L/R** do controle alternam entre abas, com indicação visual clara da aba ativa.
+- Cada aba apresenta uma tela com **rolagem vertical**. Quando uma linha, lista ou conteúdo exceder a largura disponível, deve haver **rolagem horizontal** para acessar o conteúdo restante; o overflow não pode cortar informação sem uma forma de navegação.
+- A área do menu deve respeitar a resolução e a área segura da imagem, sem forçar mudança de fullscreen. A escala de fonte, ícones e painéis deve preservar legibilidade em resoluções suportadas.
 
-Escopo inicial enxuto do menu:
+Navegação por controle:
 
-1. **Retomar jogo** — fechar o overlay e devolver o controle ao jogo.
-2. **RetroAchievements** — estado da sessão, modo efetivo, conquistas recentes e acesso à lista/progresso quando disponível.
-3. **Controles** — visualizar/configurar mapeamento e atalho do menu.
-4. **Vídeo e HUD** — opções essenciais de escala/posição/opacidade do HUD, sem substituir as configurações completas do host.
-5. **Estado da sessão** — título/identificação do jogo, sistema, região/perfil e conectividade.
-6. **Sair do jogo** — solicitar encerramento de forma explícita e segura.
+- **Direcional:** mover foco e navegar pelos itens; em áreas com conteúdo rolável, controlar a rolagem vertical/horizontal conforme o contexto e o foco.
+- **Botão Menu:** abrir/fechar o HUD. A associação física deve ser configurável e o evento deve ser consumido pelo host.
+- **Confirmar:** acionar o item focado.
+- **Voltar:** retornar à tela/aba anterior ou fechar o HUD a partir do nível principal.
+- **L/R:** alternar para a aba anterior/próxima, preservando uma regra consistente de foco e posição de rolagem por aba.
+- Os comandos do HUD são roteados exclusivamente para a interface enquanto ela estiver aberta; não podem chegar simultaneamente ao jogo. Ao retomar, limpar/reconciliar estados de botões para evitar input preso, repetição ou ação duplicada.
 
-Save State, Rewind, cheats, fast-forward e outras funções potencialmente incompatíveis com Hardcore não devem ser adicionadas como atalhos irrestritos. Qualquer ação futura desse tipo depende da matriz oficial de elegibilidade e de bloqueio no backend; esconder um item na UI não substitui a política.
+**Pausa integral da emulação:** ao abrir o HUD, a sessão do jogo deve entrar em estado pausado por completo, e não apenas congelar a CPU ou ocultar a imagem:
 
-O menu de jogo é uma superfície de apresentação do host Slint, não um subsistema de emulação. A composição WGPU não recebe autoridade sobre CPU, barramentos, dispositivos ou CHRONOS. Falhas de renderização do overlay devem degradar para jogo sem menu, nunca interromper o runtime.
+- suspender a execução da CPU e de todos os dispositivos da máquina, incluindo VDP, PSG, timers, DMA quando aplicável e geração/entrega de interrupções;
+- congelar a autoridade temporal virtual: CHRONOS não avança enquanto a sessão estiver pausada, e nenhum deadline/evento da máquina é consumido nesse intervalo;
+- congelar a imagem do jogo no último frame apresentado. O host continua renderizando o HUD sobre esse frame estático;
+- interromper a saída audível imediatamente, descartando ou silenciando amostras pendentes na fila de áudio para que não haja áudio residual durante o menu; a retomada não deve introduzir estalos nem avanço retroativo do áudio;
+- impedir que os comandos direcionais/confirmar/voltar/L/R usados no HUD sejam entregues como controles de gameplay;
+- manter serviços externos não temporais, como rede/conta RA, livres para concluir operações assíncronas sem avançar ou modificar o estado da máquina.
+
+A abertura/fechamento deve usar os comandos coarse-grained de lifecycle do host (pausar/retomar), sem callbacks por instrução e sem transferir à GUI a autoridade temporal. O estado pausado pertence à sessão/backend; a interface apenas solicita a transição e apresenta o resultado. Ao selecionar **Retomar jogo**, a máquina continua do mesmo estado lógico, sem perder ciclos, acumular tempo virtual ou gerar eventos atrasados artificialmente.
+
+Escopo inicial enxuto do menu, organizado em abas:
+
+1. **Jogo:** retomar, identificação do jogo, sistema, região/perfil e sair do jogo.
+2. **RetroAchievements:** estado da sessão, modo efetivo, conquistas recentes e lista/progresso quando disponível.
+3. **Controles:** visualizar/configurar mapeamento e atalho do menu.
+4. **Vídeo e HUD:** opções essenciais de escala, posição e opacidade dos elementos do HUD, sem substituir as configurações completas do host.
+
+Save State, Rewind, cheats, fast-forward e outras funções potencialmente incompatíveis com Hardcore não devem ser adicionadas como atalhos irrestritos. Qualquer ação futura desse tipo depende da matriz oficial de elegibilidade e de bloqueio no backend; esconder um item na UI não substitui a política. A pausa integral também deve ser validada contra as regras oficiais de elegibilidade do RetroAchievements antes de ser apresentada como compatível com Hardcore.
+
+O menu de jogo é uma superfície de apresentação do host Slint, não um subsistema de emulação. A composição WGPU não recebe autoridade sobre CPU, barramentos, dispositivos ou CHRONOS. Falhas de renderização do HUD não podem corromper o estado da máquina; o host deve manter um caminho seguro para retomar ou encerrar a sessão.
 
 ### 3.6 Configurações e interface Slint
 
@@ -190,6 +207,8 @@ A preparação documental e o inventário de interfaces podem ocorrer antes de R
 - **FACT do projeto:** SUN V2 prioriza SMS e mantém CHRONOS como autoridade temporal.
 - **DECISÃO de produto do responsável:** RetroAchievements deve estar disponível em todas as máquinas suportadas; HUD, conta/login e configurações fazem parte do escopo.
 - **DECISÃO de arquitetura do projeto:** Slint é o host desktop da V2; a integração RA de interface será feita nele.
-- **PENDENTE:** protótipo e validação do caminho de composição Slint + WGPU para o HUD em jogo.
+- **PENDENTE:** protótipo e validação do caminho de composição Slint + WGPU para o HUD em jogo, incluindo painéis opacos, fontes pixel art, ícones, abas e rolagem bidimensional.
+- **DECISÃO DE PRODUTO:** abrir o HUD pausa integralmente a sessão de emulação (CPU, dispositivos, tempo virtual, vídeo, áudio e input de gameplay); a UI permanece ativa sobre o último frame congelado.
+- **PENDENTE:** validar a conformidade da pausa integral com as regras atuais de elegibilidade Hardcore do RetroAchievements.
 - **PENDENTE:** seleção de biblioteca, API, protocolo, contratos finais, política de Snapshot/Replay e matriz atual de Hardcore.
 - **FORA DE ESCOPO desta especificação:** implementação de produção CHRONOS antes de R5, alteração dos gates R0–R5 e reimplementação da SRAM V1.
