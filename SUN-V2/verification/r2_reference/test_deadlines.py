@@ -1536,3 +1536,43 @@ class R2T06DispatcherRaceClosureTests(unittest.TestCase):
         completed = complete_deadline(dispatched.book, identity="evt", generation=1)
         self.assertEqual(completed.code, DeadlineCode.ACCEPTED)
         self.assertEqual(completed.book.deadlines[0].status, DeadlineStatus.COMPLETED)
+
+class R2AUD004ReplacementParticipantClassTests(unittest.TestCase):
+    def test_replacement_blocks_when_its_own_participant_set_is_absent_or_incomplete(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        cases = (
+            (),
+            (("deadline_replace", frozenset()),),
+            (("deadline_replace", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                state = make_state(
+                    profile=baseline.profile,
+                    domains=baseline.domains,
+                    expected_participants=baseline.expected_participants,
+                    input_participants=declarations,
+                )
+                result = replace_deadline(
+                    initial, state, owner="cpu", identity="evt", generation=1,
+                    new_generation=2, cancel_at=Fraction(4),
+                    new_at_common=Fraction(12), new_effect_id="effect:evt:2",
+                )
+                self.assertEqual(result.code, DeadlineCode.BLOCKED)
+                self.assertEqual(result.book, initial)
+
+    def test_malformed_replacement_participant_declaration_is_invalid(self):
+        initial = publish(DeadlineBook(), machine(), at=10).book
+        baseline = machine(progress=2, participants=("cpu", "vdp"))
+        malformed = replace(
+            baseline,
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        result = replace_deadline(
+            initial, malformed, owner="cpu", identity="evt", generation=1,
+            new_generation=2, cancel_at=Fraction(4),
+            new_at_common=Fraction(12), new_effect_id="effect:evt:2",
+        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, initial)
