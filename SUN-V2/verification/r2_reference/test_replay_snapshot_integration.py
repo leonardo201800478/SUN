@@ -1,20 +1,17 @@
-"""End-to-end R2-T11/T12 replay-log snapshot/restore/resume composition."""
+"""End-to-end R2-T11/T12 replay admission, snapshot, restore and resume."""
 import unittest
 from dataclasses import replace
 from fractions import Fraction
 
 from replay_reference import (
-    ExternalInput, InputContract, Participant, ReplayCode, ReplayState,
-    accept_batch, advance_to, recalculate_horizon,
+    ExternalInput, InputContract, Participant, ReplayCode, ReplayState, replay,
 )
 from snapshot_reference import (
-    DomainState, InterruptRecord, MachineState,
-    ReplayInputEffect, ReplayLogEntry, SnapshotCode, build_component_payload,
-    build_replay_log, capture, restore, RestoreRegistry,
+    DomainState, InterruptRecord, MachineState, ReplayInputEffect,
+    ReplayLogEntry, SnapshotCode, build_component_payload, build_replay_log,
+    capture, restore, RestoreRegistry,
 )
-from replay_resume_reference import (
-    ReplayResumeCode, consume_next_replay_entry,
-)
+from replay_resume_reference import restore_replay_state_from_snapshot
 
 
 def replay_initial():
@@ -36,14 +33,19 @@ def event(identity, at, order):
     )
 
 
-def machine_from_admission(replay_state):
-    """Project only T11/T12's accepted log, consumed prefix and exact P_d/W.
+def accepted_inputs():
+    return event("a", 5, 1), event("b", 6, 2)
 
-    This is intentionally not a serializer for all ReplayState fields:
-    horizons, pending obligations and batch-reservation metadata have their
-    own admission-model semantics and are not represented by MachineState.
-    The fixture below requires those admission obligations to be resolved.
-    """
+
+def replay_to(target):
+    result = replay(replay_initial(), accepted_inputs(), target=Fraction(target))
+    if result.code is not ReplayCode.OK:
+        raise AssertionError(result.detail)
+    return result.state
+
+
+def machine_from_admission(replay_state):
+    """Project the shared T11/T12 replay state into the snapshot model."""
     if replay_state.recalculate_required or replay_state.pending_obligations:
         raise AssertionError("fixture must be at a resumable causal cut")
     if any(
@@ -126,39 +128,16 @@ def machine_from_admission(replay_state):
     )
 
 
-def admit_and_apply_prefix(target):
-    state = replay_initial()
-    admitted = accept_batch(state, (event("a", 5, 1), event("b", 6, 2)))
-    if admitted.code is not ReplayCode.OK:
-        raise AssertionError(admitted.detail)
-    state = admitted.state
-    for name in tuple(state.recalculate_required):
-        participant = next(item for item in state.participants if item.name == name)
-        result = recalculate_horizon(state, name, participant.horizon_common)
-        if result.code is not ReplayCode.OK:
-            raise AssertionError(result.detail)
-        state = result.state
-    advanced = advance_to(state, Fraction(target))
-    if advanced.code is not ReplayCode.OK:
-        raise AssertionError(advanced.detail)
-    return advanced.state
-
-
 class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
-    def test_accepted_replay_prefix_survives_capture_restore_and_suffix_resume(self):
-        # Reference execution consumes both accepted inputs without interruption.
-        continuous_admission = admit_and_apply_prefix(7)
-        continuous_machine = machine_from_admission(continuous_admission)
-        while True:
-            step = consume_next_replay_entry(continuous_machine)
-            if step.code is ReplayResumeCode.COMPLETE:
-                break
-            self.assertEqual(step.code, ReplayResumeCode.OK, "R2-MUTATION: replay cursor must advance after consumption; consumed input effect must advance with cursor")
-            continuous_machine = step.state
+    def test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume(self):
+        # Continuous oracle execution is the reference result.
+        continuous = replay(replay_initial(), accepted_inputs(), target=Fraction(7))
+        self.assertEqual(continuous.code, ReplayCode.OK, continuous.detail)
 
-        # Interrupted execution consumes only the first input before snapshot.
-        prefix_admission = admit_and_apply_prefix(5)
-        prefix_machine = machine_from_admission(prefix_admission)
+        # The interrupted oracle reaches the causal cut after only input "a".
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        prefix_machine = machine_from_admission(prefix.state)
         self.assertEqual(prefix_machine.input_cursor, 1)
         self.assertEqual(prefix_machine.consumed_input_ids, ("a",))
 
@@ -178,56 +157,59 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             registry=RestoreRegistry(),
         )
         self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
-        resumed_machine = restored.restored_state
-        self.assertIsNotNone(resumed_machine)
+        restored_machine = restored.restored_state
+        self.assertIsNotNone(restored_machine)
+        self.assertNotEqual(restored_machine.causal_line_id, prefix_machine.causal_line_id)
+        self.assertEqual(restored_machine.replay_log, prefix_machine.replay_log)
+        self.assertEqual(restored_machine.input_cursor, 1)
+        self.assertEqual(restored_machine.consumed_input_ids, ("a",))
 
-        # Restore must retain the immutable suffix and exact consumed prefix.
-        self.assertEqual(resumed_machine.replay_log, continuous_machine.replay_log)
-        self.assertEqual(resumed_machine.input_cursor, 1)
-        self.assertEqual(resumed_machine.consumed_input_ids, ("a",))
-        self.assertEqual(
-            tuple(item.identity for item in resumed_machine.replay_log.entries[1:]),
-            ("b",),
+        # Rebind the actual R2 ReplayState cursor/effect prefix from the restored
+        # snapshot, then invoke the same replay() implementation for the suffix.
+        resumed_admission = restore_replay_state_from_snapshot(
+            prefix.state, restored_machine,
         )
-
-        # Resume consumes the suffix once, in its accepted sequence order.
-        resumed = consume_next_replay_entry(resumed_machine)
-        self.assertEqual(resumed.code, ReplayResumeCode.OK, resumed.detail)
-        self.assertEqual(resumed.entry.identity, "b")
-        resumed_machine = resumed.state
-        completed = consume_next_replay_entry(resumed_machine)
-        self.assertEqual(completed.code, ReplayResumeCode.COMPLETE, "R2-MUTATION: replay cursor must advance after consumption; consumed input effect must advance with cursor")
-        self.assertEqual(completed.state, resumed_machine)
-
-        # Compare replay-relevant state. The restore intentionally creates a
-        # new causal line, so only that lineage field is excluded.
-        self.assertEqual(resumed_machine.replay_log, continuous_machine.replay_log)
-        self.assertEqual(resumed_machine.input_cursor, continuous_machine.input_cursor)
-        self.assertEqual(resumed_machine.consumed_input_ids, continuous_machine.consumed_input_ids)
         self.assertEqual(
-            resumed_machine.consumed_input_effects,
-            continuous_machine.consumed_input_effects,
+            resumed_admission.applied_ids,
+            prefix.state.applied_ids,
+            "R2-MUTATION: restored replay cursor must bind the consumed log prefix",
         )
-        self.assertNotEqual(resumed_machine.causal_line_id, continuous_machine.causal_line_id)
+        self.assertEqual(
+            resumed_admission.virtual_effects,
+            prefix.state.virtual_effects,
+            "R2-MUTATION: restored effect ledger must bind the consumed log prefix",
+        )
+        resumed = replay(resumed_admission, (), target=Fraction(7))
+        self.assertEqual(resumed.code, ReplayCode.OK, resumed.detail)
+        self.assertEqual(resumed.state, continuous.state)
 
-    def test_resume_rejects_forged_cursor_prefix_without_mutation(self):
-        state = machine_from_admission(admit_and_apply_prefix(5))
-        forged = replace(state, consumed_input_ids=())
-        result = consume_next_replay_entry(forged)
-        self.assertEqual(result.code, ReplayResumeCode.INVALID_INPUT)
-        self.assertEqual(result.state, forged)
+        # Repeating the same completed target is an idempotent replay no-op.
+        retried = replay(resumed.state, (), target=Fraction(7))
+        self.assertEqual(retried.code, ReplayCode.OK, retried.detail)
+        self.assertEqual(retried.state, resumed.state)
 
-    def test_end_of_log_is_idempotent(self):
-        state = machine_from_admission(admit_and_apply_prefix(7))
-        while True:
-            result = consume_next_replay_entry(state)
-            if result.code is ReplayResumeCode.COMPLETE:
-                break
-            self.assertEqual(result.code, ReplayResumeCode.OK, result.detail)
-            state = result.state
-        retry = consume_next_replay_entry(state)
-        self.assertEqual(retry.code, ReplayResumeCode.COMPLETE)
-        self.assertEqual(retry.state, state)
+    def test_restore_bridge_rejects_forged_cursor_prefix_without_mutation(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        machine = machine_from_admission(prefix.state)
+        forged = replace(machine, consumed_input_ids=())
+        with self.assertRaises(ValueError):
+            restore_replay_state_from_snapshot(prefix.state, forged)
+        self.assertEqual(forged.consumed_input_ids, ())
+
+    def test_restore_bridge_rejects_replay_log_payload_drift(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        machine = machine_from_admission(prefix.state)
+        forged_entry = replace(machine.replay_log.entries[1], payload="tampered")
+        forged_log = replace(
+            machine.replay_log,
+            entries=(machine.replay_log.entries[0], forged_entry),
+        )
+        forged = replace(machine, replay_log=forged_log)
+        with self.assertRaises(ValueError):
+            restore_replay_state_from_snapshot(prefix.state, forged)
+        self.assertEqual(machine.replay_log.entries[1].payload, "payload-b")
 
 
 if __name__ == "__main__":
