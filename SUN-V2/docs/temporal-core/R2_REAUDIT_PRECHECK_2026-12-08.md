@@ -53,10 +53,10 @@ Blob SHAs are Git object identities, not SHA-256 file digests. The independent r
   - `r2_reference/snapshot_reference.py` defines a separate `MachineState` with `input_cursor`, `replay_id`, `causal_line_id`, `consumed_input_ids`, `consumed_input_effects`, `replay_log`, component payloads, phase registries and restore state.
   - `test_snapshot.py` imports `MachineState`, `ReplayLogEntry`, `build_replay_log`, `capture` and `restore_operation`; its fixture constructs a ReplayLog directly.
   - `test_replay.py::test_replay_preserves_accepted_order_after_snapshot_restore` accepts a batch, calls `replay(accepted, (), target=...)`, then checks `applied_ids` and `accepted`. It does not invoke snapshot capture or restore.
-- **R1 relationship:** §16.10.13 requires cursor, consumed prefix, log digest and machine state to describe the same causal cut; §16.11 requires snapshot/restore composition.
+- **R1 relationship:** §16.10.13 requires cursor, consumed prefix, log digest and machine state to describe the same causal cut; §16.11 requires snapshot/restore composition. The current T12 row in `R2_TRACEABILITY.md` (line 44 at inspected base) claimed “Replay contínuo e após restore”; the named test does not demonstrate that claim.
 - **Gap:** the inspected T11 tests validate a separately constructed snapshot log, while T12 tests validate a separate replay state. No executable integration test was found that maps the actual replay engine state into the snapshot representation, captures/restores it, and resumes the same replay with exact effect/cursor correspondence.
 - **Minimal discriminator:** accept a batch in `ReplayState`; advance only a strict prefix; derive the canonical snapshot/log from that exact state; capture and restore; resume remaining entries; compare accepted sequence, cursor, consumed IDs, effects, pending transactions and final state against uninterrupted replay. Mutate the bridge mapping (cursor off by one, omitted accepted suffix, changed payload/effect, wrong replay identity) and require target-specific kills.
-- **Disposition:** BLOCKED pending independent verification and an executable bridge test or proof that an existing equivalent integration path was missed.
+- **Disposition:** BLOCKED pending independent verification and an executable bridge test or proof that an existing equivalent integration path was missed. `R2_TRACEABILITY.md` was updated in this PR to mark the end-to-end continuation property NOT DEMONSTRATED rather than implying coverage.
 
 ### R2-RA-002 — R2-B snapshot representation is materially reduced
 
