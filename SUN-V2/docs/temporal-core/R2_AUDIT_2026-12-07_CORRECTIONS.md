@@ -160,3 +160,18 @@ A inspeção dos modelos confirma que R2-B não representa o mesmo contrato de s
 - **Explicitly skipped:** CHRONOS R3 disposable prototype, PSG diagnostic ROM generator, GitHub Actions workflow validation. SKIPPED is not PASS.
 - **Corrections integrated:** (a) profile-owned participant classes for publish/cancel/replace, structural validation before participant resolution, and no exception on malformed containers; (b) preserved temporal precedence for (D\leq W) and (C\leq A(E)); (c) profile-owned phase relation/evidence registry with non-empty scopes/source domains and source-domain binding validation in the R2 reference and snapshot model; (d) unique deadline effect identity across preconstructed books, publication and replacement in the R2 reference and R2-B candidate.
 - **Governance boundary:** no R1 contract or production CHRONOS/V2 code changed. R1 v0.3.21 remains a working baseline; Gate R1 is NOT APPROVED. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; no snapshot/replay equivalence claim is made for the unrepresented R2-B fields. R2 remains **BLOCKED / NOT APPROVED** pending AUD-005 scope ratification, final independent re-audit, formal closeout and explicit owner approval. No R3/R4/R5 promotion.
+
+
+## 14. AUD-005 owner ratification — 08/12/2026
+
+The responsible owner explicitly ratified the following decision in the project conversation on 2026-12-08:
+
+- **R2 primary is the sole independent oracle.**
+- **R2-B remains a derived candidate**, not a second independent oracle.
+- AUD-005 is excluded from full R2-B differential equivalence for snapshot/replay (T11/T12).
+- No snapshot/replay parity claim may be made from reduced cursor equality, candidate-local round trips, or fields absent from R2-B.
+- A bounded common projection is permitted only field-by-field where both models represent the same semantics and paired fixtures demonstrate identical profile, model-version identifiers and causal cut. The currently inspected default fixtures use R1-0.3.21 in R2 and R1-0.3.18 in R2-B; this does not satisfy the version-alignment precondition.
+
+This ratification settles the **scope decision only**. It does not establish full parity, validate every common-projection row, resolve R2-RA-001 (T11/T12 composition in the primary oracle), constitute an independent audit, close R2, or approve any gate.
+
+**Current disposition:** `AUD-005 = OWNER-RATIFIED — FULL R2-B SNAPSHOT/REPLAY EQUIVALENCE EXCLUDED; NO PARITY CLAIM`. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, resolution/disposition of findings, formal closeout and explicit R2 gate approval. R1 remains NOT APPROVED; R3–R5 remain NOT APPROVED; no production CHRONOS/V2 code is authorized before R5.
