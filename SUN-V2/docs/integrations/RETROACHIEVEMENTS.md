@@ -1,7 +1,7 @@
 # RetroAchievements — integração transversal no SUN V2
 
-**Status:** requisito de produto aceito para planejamento; arquitetura detalhada e implementação funcional pendentes.  
-**Rastreabilidade:** [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).  
+**Status:** requisito de produto aceito para planejamento; arquitetura detalhada e implementação funcional pendentes.
+**Rastreabilidade:** [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).
 **Escopo inicial:** Sega Master System; generalização para todas as máquinas Sega suportadas.
 
 ## 1. Decisão de produto
