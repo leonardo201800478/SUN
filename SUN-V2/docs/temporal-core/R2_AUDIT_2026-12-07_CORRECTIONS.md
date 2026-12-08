@@ -1,5 +1,5 @@
 # SUN V2 — R2 audit corrections and documentary reconciliation
-**Date:** 07/12/2026
+**Date:** 08/12/2026
 **Repository:** `leonardo201800478/SUN`
 **Main baseline for this reconciliation:** `27137db560cb8c933a6db2034f7b464d195daf0a`
 **R1 baseline:** v0.3.21, unchanged as working contract; Gate R1 not approved under current project instructions
