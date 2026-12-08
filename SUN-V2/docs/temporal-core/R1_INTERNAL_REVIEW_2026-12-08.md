@@ -75,9 +75,9 @@ The reviewed clauses distinguish supported cuts from ambiguous cuts, require `Un
 
 These are not confirmed blockers. An independent reviewer should explicitly accept or reject them with a concrete counterexample or a reasoned no-issue disposition.
 
-1. **NMI marker granularity:** §7.5 names “observation and acceptance” in one row while describing sampling at the INT observation point and recognition at the end of the current instruction. Confirm that the combined row sufficiently identifies both semantic boundaries for EXIT-03, or recommend separate named markers without inventing an electrical phase.
-2. **Idempotent advance at T=F_d:** §16.1.6 permits a no-op only for the same already-satisfied request with no new causal input or pending obligation. Confirm whether semantic equality of request parameters is sufficiently defined without prescribing an API/request-ID representation, or whether a stable request identity is normatively required.
-3. **Historical approval wording:** §20 retains the 2026-12-05 v0.3.21 approval statement while the document header and PROJECT_INSTRUCTIONS say that approval is superseded for the current gate. The current governance is unambiguous when read together, but the local section could be labelled more explicitly as historical. No contract edit was made here.
+1. **NMI marker granularity — contract line 246 (§7.5):** the row names “observation and acceptance” together, while the evidence text places NMI sampling at the INT observation point and recognition at the end of the current instruction. Confirm whether this combined marker is sufficiently precise for EXIT-03, or recommend separate semantic markers without inventing an electrical phase.
+2. **Idempotent advance at T=F_d — contract line 429 (§16.1, item 6):** the no-op condition refers to the “same request already satisfied” but does not define how sameness is identified. Confirm whether semantic equality of request parameters is sufficient without prescribing an API/request-ID representation, or whether a stable request identity is normatively required.
+3. **Historical approval wording — contract lines 3 and 816 (§20):** the header says R1 is NOT APPROVED on 08/12/2026, but §20 still states that R1 v0.3.21 was approved on 05/12/2026 without labelling that entry as superseded/historical. The current project governance supersedes it, but the document itself has an avoidable status contradiction. Recommend a clearly historical/superseded label in a later contract revision; do not alter the reviewed blob before independent review.
 
 ## 5. Exact CI evidence for the reviewed main commit
 
@@ -126,3 +126,16 @@ The following task is intended for a genuinely independent reviewer (for example
 ## 8. Change boundary
 
 This record is documentation-only. It does not alter the normative R1 contract, the R2 oracle, production CHRONOS/V2 code, CPU, bus, VDP, PSG, audio, GUI or host. It does not authorize R2/R3 work or production implementation.
+
+
+## 9. Review automation and exact-CI status
+
+The GitHub Codex review automation was triggered automatically when PR #1612 was opened, but it did **not** complete a review. The bot reported:
+- Code review status: FAILED / could not complete.
+- Follow-up reason: the account had reached its Codex usage limit for code reviews.
+
+This is an execution/availability failure, not a PASS, not a finding-free review, and not an independent audit. No review submission was recorded.
+
+For the final PR head `ada15d082299305610393011aa27fb4bca403b1e`, the GitHub connector returned no workflow run for either `pull_request` or `push`, and no combined commit status. Therefore the PR's documentation checks are **NOT RUN / UNVERIFIED**; the baseline main CI cited in §5 does not substitute for checks on this PR head. The workflow configuration in `.github/workflows/ci.yml` includes a pull-request trigger and a documentation hygiene job, but this execution could not be initiated through the currently available GitHub actions.
+
+Do not merge PR #1612 until its applicable checks are present and successful. Do not treat the failed Codex automation as a completed independent review. A separate reviewer must inspect the exact contract SHA in §1, either after Code Review usage becomes available or through another independent reviewer such as Gemini.
