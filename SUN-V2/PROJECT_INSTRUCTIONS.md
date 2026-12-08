@@ -62,7 +62,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 08/12/2026 é: R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal está na PR #1605, CI final pendente no SHA exato. PRs #1600–#1602 foram encerradas como supersedidas. A aprovação de R2 exige ainda reauditoria independente, closeout e aprovação explícita.
+A ordem R0–R5 continua mandatória. O estado vigente em 08/12/2026 é: R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal foi integrado pela PR #1605 (merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`), após CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 e 70/70 mutantes; R2-B derivado 411/411 e 26/26. AUD-005, reauditoria independente, closeout e aprovação explícita continuam pendentes.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
@@ -175,7 +175,7 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 - `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
 - `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
 - `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — registro histórico do trabalho R2; aprovação vigente depende da sequência de gates reiniciada em 04/12/2026.
-- `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — autoridade normativa vigente R1 v0.3.21 APROVADA em 05/12/2026 (PR #1572; blob normativo `052187cb417d51fd9c3a3b91541a66621f19156e`). R1 permanece imutável nesta auditoria; a aprovação não aprova R2–R5 nem autoriza produção antes de R5.
+- **R1 v0.3.21 — baseline de trabalho em elaboração; Gate R1 NÃO APROVADO.** O registro de aprovação declarado na PR #1572 em 05/12/2026 é histórico e foi supersedido pelo reset de governança de 07/12/2026. O contrato R1 não foi alterado pela PR #1605; consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` para o texto vigente.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
 - `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
