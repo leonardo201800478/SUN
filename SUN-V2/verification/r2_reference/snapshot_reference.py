@@ -1270,10 +1270,10 @@ def restore(
     expected_version: str,
     restore_operation_id: str | None = None,
     parent_causal_line_id: str | None = None,
-    registry: RestoreRegistry | None = None,
+    registry: RestoreRegistry,
 ) -> SnapshotEvaluation:
     """Atomically restore as an idempotent operation or a distinct causal-line fork."""
-    current_registry = registry if registry is not None else RestoreRegistry()
+    current_registry = registry
     if not isinstance(current_registry, RestoreRegistry):
         return SnapshotEvaluation(
             SnapshotCode.INVALID_INPUT, active_state,
