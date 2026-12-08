@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769 SUCCESS: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto R1 v0.3.21 estiver NÃO APROVADO e a revisão adversarial independente não estiver registrada.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto R1 v0.3.21 estiver NÃO APROVADO e a revisão adversarial independente não estiver registrada.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -223,7 +223,7 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 - **Mutação:** dois mutantes discriminadores verificam que cursor restaurado e ledger de efeitos são efetivamente usados.
 - **Limite explícito:** a ponte recebe o `ReplayState` de admissão do mesmo corte para reter metadados de horizonte e fronteiras de lote que não existem no schema de `MachineState`; o fixture não tem obrigações pendentes nem recálculo de horizonte. Não se afirma serialização integral de campos auxiliares não representados no contrato do snapshot.
 
-**Evidência exata:** PR #1610, SHA `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769 SUCCESS; 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0. Ver [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md).
+**Evidência exata:** PR #1610, SHA `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merged as `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`; 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0. Ver [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md).
 
 **Disposição:** R2-RA-001 está **RESOLVED TECHNICALLY**. A revisão adversarial independente continua sendo um critério separado de aprovação do gate; não é motivo para reabrir este finding sem um contraexemplo concreto à projeção documentada.
 
