@@ -24,12 +24,19 @@ Immediately before review:
 4. Record all relevant file blob SHAs and SHA-256 digests for the oracle, candidate, runners and tests.
 5. Compare the checked-out tree with the exact CI heads listed below. Do not transfer a result to a different SHA.
 
-Current known publication baseline at brief preparation:
+Historical publication baseline at initial precheck (superseded):
 - `main`: `56f16df03eb7a197e313a3d860bf1116137840b2`.
 - PR #1605 merge: `c995684afcbfce9baa021398cff3941f5b98eab0`.
 - PR #1605 candidate HEAD validated by CI #47995225770: `75909450313bc01afca4f7b9077e37d3b42a9415`.
 - PR #1606 documentation merge: `56f16df03eb7a197e313a3d860bf1116137840b2`.
 - PR #1606 documentation candidate HEAD: `e0ea4c7eca16186b28be44168cf845792aa56260`, CI #47995948769. R2 test job was SKIPPED in this documentation run.
+
+Latest publication after the owner ratification:
+- PR #1607 merge SHA on `main`: `ffd6af37454b978cfc16376dc48e37985699ee14`.
+- Exact validated PR HEAD: `a6ea15bded08d5a7732a655bce405402c6cf1ff7`.
+- Exact-head CI #48058902866: SUCCESS. R2 reference and R2-B candidate-local suites PASS; Windows Rust workspace, V1 isolation, PowerShell, quality/unit, change-impact and doc hygiene PASS. Workflow validation, R3 prototype and PSG diagnostic SKIPPED.
+- AUD-005 is OWNER-RATIFIED; R2 is the sole independent oracle and R2-B remains derived with no full snapshot/replay parity claim.
+- Current preliminary open findings: R2-RA-001 (primary replay/snapshot composition, HIGH pending independent confirmation) and R2-RA-006 (fixture model-version alignment, MEDIUM).
 
 PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documentary inconsistency. Do not reopen or duplicate them.
 

@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 scope OWNER-RATIFIED em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. R2 permanece BLOCKED / NÃO APROVADO até reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1607 integrada:** merge SHA `ffd6af37454b978cfc16376dc48e37985699ee14`; CI #48058902866 SUCCESS no head `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. A PR #1605 permanece como baseline de correções funcionais, CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 scope OWNER-RATIFIED em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. R2 permanece BLOCKED / NÃO APROVADO até reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -209,7 +209,7 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 | Deadline effect identity | Effect identity is unique in a deadline book and cannot be reused by publication or replacement; preconstructed invalid books are rejected atomically | `test_deadlines.R2DeadlineEffectIdentityTests`; three R2 and three R2-B mutation cases |
 | Temporal admission precedence | `D<=W` and `C<=A(E)` are classified before phase/microstep evidence; malformed descriptors remain structural errors | R2 deadline regression suite and mutation campaign |
 
-**Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 remains pending independent scope ratification; R2 is not approved.
+**Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 scope was owner-ratified on 2026-12-08: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. Independent technical re-audit and R2 approval remain pending.
 
 
 ## 10. Reauditoria preliminar — composição executável T11/T12 (2026-12-08)
