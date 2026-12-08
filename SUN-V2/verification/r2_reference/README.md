@@ -8,6 +8,8 @@ This directory contains an independent, test-only reference model for R2.
 
 ## Current gate status (2026-12-08)
 
+> Audit brief refreshed for the cumulative live candidate in PRs #1617 + #1626; reviewers must resolve the current PR #1626 HEAD and exact-head CI at review time.
+
 - **R1:** v0.3.22 is **APPROVED / CLOSED** on normative blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, by explicit owner decision on 08/12/2026 and independent PASS for R1-EXIT-01/02/03.
 - **R2:** **BLOCKED / NOT APPROVED.** PR #1617 HEAD `c4c4c39405cdcbe1f8ade153013774d405bdacbf`, CI #48177150417 SUCCESS: R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. PR #1626 (stacked) código HEAD `6b143368ade5d9cbd94b73497b5ca0d51693fe04`, CI #48182157412 SUCCESS: R2 427/427, 85/85 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. R2-RA-009 RestoreRegistry continuity/membership está validado por CI no SHA exato, mas aguarda revisão independente. Resultados CI não promovem gate. R2-B não é segundo oracle independente.
 - **AUD-005:** differential T11/T12 snapshot/replay equivalence for R2-B remains outside the documented common projection; the scope decision is **OWNER-RATIFIED**: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. No parity claim is permitted for absent candidate fields. The retargeted primary R2 fixtures identify R1-0.3.22; R2-B remains on its historical R1-0.3.18 candidate. This is still NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under AUD-005.
