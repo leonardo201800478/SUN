@@ -4,7 +4,9 @@ ReplayState owns admission metadata; MachineState owns the snapshot's immutable
 accepted log, consumed prefix, effect ledger and causal-line identity. This
 bridge validates their common projection before restoring the replay cursor.
 It does not pretend that MachineState serializes admission-only batch/horizon
-bookkeeping which is not part of its schema.
+bookkeeping which is not part of its schema. The caller must thread forward the
+immutable registry returned by `restore()`; this bridge checks the operation's
+membership and the registry's global identity constraints.
 """
 from __future__ import annotations
 
@@ -98,7 +100,7 @@ def restore_replay_state_from_snapshot(
         ),
     )
     if restored_machine != expected_restored_machine:
-        raise ValueError("restored machine does not match the authenticated snapshot fork")
+        raise ValueError("restored machine does not match the registry-backed snapshot fork")
 
     log = restored_machine.replay_log
     if log is None:
