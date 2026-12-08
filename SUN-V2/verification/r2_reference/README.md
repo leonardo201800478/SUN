@@ -1,7 +1,7 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED (blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`). R2 permanece BLOCKED / NÃO APROVADO. PR #1617 HEAD atual `d37f9411f20fb7728c583d7dc309e5c1755a2428` inclui a correção candidata R2-RA-007 e aguarda CI #48167125396; a evidência anterior #48166354653 aplica-se somente ao SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` (R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26). A versão atual adiciona profile_revision e não herda esses resultados. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral. R2-RA-007 está rastreado na Issue #1624; revisão adversarial independente e closeout continuam pendentes.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED (blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`). R2 permanece BLOCKED / NÃO APROVADO. PR #1617 HEAD live da PR #1617 (resolver SHA no GitHub) inclui a correção candidata R2-RA-007 e aguarda CI #48167125396; a evidência anterior #48166354653 aplica-se somente ao SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` (R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26). A versão atual adiciona profile_revision e não herda esses resultados. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral. R2-RA-007 está rastreado na Issue #1624; revisão adversarial independente e closeout continuam pendentes.
 
 
 This directory contains an independent, test-only reference model for R2.
