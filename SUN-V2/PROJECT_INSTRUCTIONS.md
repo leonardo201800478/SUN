@@ -342,6 +342,6 @@ O escopo inclui serviço de conta/autenticação/sessão, runtime de conquistas,
 
 Preservar a SRAM já funcional na V1; não reimplementá-la como parte do RA. Definir explicitamente a interação com Snapshot, Save State e Rewind, incluindo prevenção de desbloqueios duplicados e respeito às regras oficiais de elegibilidade.
 
-O responsável solicitou suporte de conta/login/configurações no **Qt**. Como a baseline V2 atualmente define Slint como host ativo e trata Qt como histórico/supersedido, qualquer reativação ou mudança de host exige decisão arquitetural explícita; não alterar a stack por inferência. Até essa decisão, manter serviço e contratos RA independentes do host.
+A interface desktop V2 permanece em **Slint**. Login, conta e configurações RA serão integrados ao Slint. O HUD em jogo deverá ser composto com a imagem do emulador pelo pipeline WGPU, mantendo a apresentação fora do VDP e do caminho temporal. O Slint 1.18.x oferece renderizadores WGPU capazes de renderizar a cena em textura; a integração concreta deve ser prototipada, medida e validada antes de ser adotada.
 
 Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5 nem autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5.
