@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. Follow-up AUD-004/AUD-006 e precedência temporal integrado na `main` pela PR #1605, merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. R2-B permanece candidato derivado, não oracle independente. AUD-005 (escopo diferencial de snapshot/replay), reauditoria independente, closeout formal e aprovação explícita continuam pendentes; R2 permanece **BLOCKED / NÃO APROVADO**.
+> **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. Follow-up AUD-004/AUD-006 e precedência temporal integrado pela PR #1605; composição T11/T12 integrada pela PR #1610 (merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`); CI #48079712447 SUCCESS no head `d374a89ab3519ef98f5a68a7ac13aff5765bc999`: R2 419/419 testes e 72/72 mutantes KILLED; R2-B derivado 411/411 e 26/26. R2-B permanece candidato derivado, não oracle independente. AUD-005 (escopo diferencial de snapshot/replay), reauditoria independente, closeout formal e aprovação explícita continuam pendentes; R2 permanece **BLOCKED / NÃO APROVADO**.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
