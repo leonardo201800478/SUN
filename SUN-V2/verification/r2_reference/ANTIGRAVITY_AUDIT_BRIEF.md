@@ -69,6 +69,7 @@ The current published proposal limits differential comparison to an explicit com
 
 Verify the candidate's actual represented fields and report all absent or reduced dimensions, including at least:
 - ReplayLog, accepted entries, replay identity, digest, ROM/initial-state/contract identity;
+- exact model-version alignment in paired fixtures (primary R2 snapshot fixtures use R1-0.3.21; R2-B snapshot fixtures use R1-0.3.18);
 - consumed-input prefix, consumed effects and cursor-to-log binding;
 - causal line identity, restore operation identity, RestoreRegistry, forks and token fencing;
 - versioned component payloads and required-component composition;
@@ -84,7 +85,7 @@ For every dimension distinguish:
 - absent / not comparable;
 - unknown because evidence is insufficient.
 
-Assess whether the proposed common projection is technically coherent. State what additional owner decision is required. Do not close AUD-005 or change R2 governance.
+Assess whether the proposed common projection is technically coherent. Verify that any field marked comparable is actually paired with identical profile and model-version identifiers; mere field presence is insufficient. State what additional owner decision is required. Do not close AUD-005 or change R2 governance.
 
 ## 6. Additional adversarial question — primary T11/T12 composition
 
