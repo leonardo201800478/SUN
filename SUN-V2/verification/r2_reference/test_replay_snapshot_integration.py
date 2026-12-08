@@ -72,7 +72,7 @@ def restored_fixture(admission_state, restore_operation_id):
     if restored.code is not SnapshotCode.OK:
         raise AssertionError(restored.detail)
     record = restored.restore_registry.operations[0]
-    return captured.artifact, restored.restored_state, record
+    return captured.artifact, restored.restored_state, record, restored.restore_registry
 
 
 def machine_from_admission(replay_state):
@@ -207,6 +207,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             restored_machine,
             source_snapshot=artifact,
             restore_operation=restore_operation,
+            restore_registry=restored.restore_registry,
         )
         self.assertEqual(
             resumed_admission.applied_ids,
@@ -235,7 +236,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
     def test_restore_bridge_rejects_forged_cursor_prefix_without_mutation(self):
         prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
         self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
-        artifact, restored_machine, restore_operation = restored_fixture(
+        artifact, restored_machine, restore_operation, restore_registry = restored_fixture(
             prefix.state, "r2-forged-cursor-restore",
         )
         forged = replace(restored_machine, consumed_input_ids=())
@@ -244,6 +245,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 prefix.state, forged,
                 source_snapshot=artifact,
                 restore_operation=restore_operation,
+                restore_registry=restore_registry,
             )
         self.assertEqual(forged.consumed_input_ids, ())
 
@@ -339,6 +341,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                         restored.restored_state,
                         source_snapshot=captured.artifact,
                         restore_operation=restored.restore_registry.operations[0],
+                        restore_registry=restored.restore_registry,
                     )
                 except ValueError as exc:
                     self.assertIn("replay identity differs", str(exc))
@@ -377,6 +380,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 restored.restored_state,
                 source_snapshot=captured.artifact,
                 restore_operation=restored.restore_registry.operations[0],
+                restore_registry=restored.restore_registry,
             )
         except ValueError as exc:
             self.assertIn("no immutable replay identity", str(exc))
@@ -387,6 +391,38 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             )
         else:
             self.fail("R2-MUTATION: bridge must reject missing replay identity")
+
+    def test_restore_bridge_requires_registry_membership(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        artifact, restored_machine, restore_operation, registry = restored_fixture(
+            prefix.state, "r2-registry-membership-restore",
+        )
+
+        try:
+            restore_replay_state_from_snapshot(
+                prefix.state, restored_machine,
+                source_snapshot=artifact,
+                restore_operation=restore_operation,
+                restore_registry=RestoreRegistry(),
+            )
+        except ValueError as exc:
+            self.assertIn("not a member", str(exc))
+        else:
+            self.fail(
+                "R2-MUTATION: bridge must require restore registry membership",
+            )
+
+        duplicate_registry = RestoreRegistry(
+            registry.operations + registry.operations,
+        )
+        with self.assertRaisesRegex(ValueError, "invalid restore registry"):
+            restore_replay_state_from_snapshot(
+                prefix.state, restored_machine,
+                source_snapshot=artifact,
+                restore_operation=restore_operation,
+                restore_registry=duplicate_registry,
+            )
 
     def test_restore_bridge_forks_admission_state_onto_distinct_causal_lines(self):
         prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
@@ -429,10 +465,12 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
         resumed_a = restore_replay_state_from_snapshot(
             prefix.state, first.restored_state,
             source_snapshot=artifact, restore_operation=first_record,
+            restore_registry=second.restore_registry,
         )
         resumed_b = restore_replay_state_from_snapshot(
             prefix.state, second.restored_state,
             source_snapshot=artifact, restore_operation=second_record,
+            restore_registry=second.restore_registry,
         )
         self.assertEqual(resumed_a.causal_line_id, first.restored_state.causal_line_id)
         self.assertEqual(resumed_b.causal_line_id, second.restored_state.causal_line_id)
@@ -442,6 +480,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             restore_replay_state_from_snapshot(
                 resumed_a, second.restored_state,
                 source_snapshot=artifact, restore_operation=second_record,
+                restore_registry=second.restore_registry,
             )
         except ValueError as exc:
             self.assertIn("causal line", str(exc))
