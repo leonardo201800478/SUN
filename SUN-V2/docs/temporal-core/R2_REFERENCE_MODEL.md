@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
- > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`, CI #48169053753 SUCCESS: R2 423/423 testes e 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411 e 26/26 mutantes KILLED. R2-RA-007 validado por CI; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) em investigação na Issue #1624. R2-B permanece candidato derivado, não oracle independente, e sem equivalência diferencial integral sob AUD-005 OWNER-RATIFIED. R2 permanece **BLOCKED / NÃO APROVADO** até revisão independente, closeout e aprovação explícita.
+ > **Estado vigente em 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 validado por CI; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) em investigação na Issue #1624. R2-B permanece candidato derivado, não oracle independente, e sem equivalência diferencial integral sob AUD-005 OWNER-RATIFIED. R2 permanece **BLOCKED / NÃO APROVADO** até revisão independente, closeout e aprovação explícita.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)

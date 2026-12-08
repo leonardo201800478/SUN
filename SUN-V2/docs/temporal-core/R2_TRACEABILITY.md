@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
- > **ATUALIZAÇÃO VIGENTE — 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`, CI #48169053753 SUCCESS: R2 primário 423/423 e 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411 e 26/26 mutantes KILLED. R2-RA-007 validado no SHA exato; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) é uma OBSERVATION candidata em investigação na Issue #1624. R2-RA-006 continua NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED / NÃO APROVADO; nenhum resultado é transferido entre SHAs.
+ > **ATUALIZAÇÃO VIGENTE — 08/12/2026:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 validado; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) é uma OBSERVATION candidata em investigação na Issue #1624. R2-RA-006 continua NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED / NÃO APROVADO; nenhum resultado é transferido entre SHAs.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
