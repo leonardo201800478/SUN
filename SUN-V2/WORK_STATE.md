@@ -1,8 +1,8 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1610 validada:** candidato `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769 SUCCESS. R2 primary: 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela composição ReplayState → MachineState capture/restore → mesma replay() retomada; R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 permanece BLOCKED / NÃO APROVADO apenas para promoção formal: R1 v0.3.21 continua baseline, Gate R1 NÃO APROVADO, e revisão adversarial independente ainda pendente. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
+> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1610 MERGED:** merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`; candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS. R2 primary: 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela composição ReplayState → MachineState capture/restore → mesma replay() retomada; R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 permanece BLOCKED / NÃO APROVADO somente para promoção formal: R1 v0.3.21 continua baseline, Gate R1 NÃO APROVADO e revisão adversarial independente de R2 ainda pendente. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. PR #1607 publicada na main (merge `ffd6af37454b978cfc16376dc48e37985699ee14`), CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. AUD-005 ratificado: R2 é o único oracle independente; R2-B é derivado e sem equivalência diferencial integral de snapshot/replay. R2 ainda exige auditoria independente, tratamento de R2-RA-001/R2-RA-006, closeout e aprovação explícita. R3–R5 não aprovados.
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. PR #1607 publicada na main (merge `ffd6af37454b978cfc16376dc48e37985699ee14`), CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. AUD-005 ratificado: R2 é o único oracle independente; R2-B é derivado e sem equivalência diferencial integral de snapshot/replay. R2-RA-001 e R2-RA-006 têm disposições técnicas registradas e PR #1610 está merged. R2 ainda exige revisão adversarial independente do candidato, Gate R1 aprovado e aprovação formal explícita. R3–R5 não aprovados.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-08
@@ -1558,3 +1558,13 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - A fronteira é explícita: `MachineState` persiste ReplayLog, cursor, efeitos consumidos, identidade e progresso/W; a ponte recebe o `ReplayState` de admissão no mesmo corte para preservar horizontes e metadados de lote que não existem no schema do snapshot. O fixture exige obrigações/recalculation resolvidas.
 - R2-RA-006: fixtures R2 v0.3.21 e R2-B v0.3.18 não são pareadas; sob AUD-005 ratificado, ficam NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE. Nenhum fixture histórico será adulterado e nenhum resultado R2-B será transferido ao R2.
 - CI exata: #48079001769 SUCCESS no SHA `b85ef71dc86555ee54011957c3b5f54a95c65960`; R2 419/419 PASS, 72/72 mutantes KILLED; Rust workspace, PowerShell, V1 isolation e documentação PASS. R2-RA-001 tecnicamente RESOLVED; R2-RA-006 NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE. Revisão independente separada ainda pendente; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO. R2 permanece BLOCKED somente para promoção formal pelos gates dependentes. Nenhum código de produção CHRONOS/V2 foi alterado.
+
+
+## Merge closeout — PR #1610 — 08/12/2026
+
+- PR #1610 merged por squash: https://github.com/leonardo201800478/SUN/pull/1610.
+- Merge SHA na `main`: `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`.
+- Candidate head validado: `d374a89ab3519ef98f5a68a7ac13aff5765bc999`; CI #48079712447 SUCCESS.
+- R2 reference: 419/419 PASS; mutation campaign: 72/72 KILLED; failures/errors: 0.
+- Rust workspace, PowerShell, V1 isolation, change-impact e documentation hygiene: PASS. R3/PSG/workflow validation: SKIPPED.
+- R2-RA-001 e R2-RA-006 tecnicamente encerrados. R2 gate continua BLOCKED por R1 não aprovado e revisão adversarial independente pendente; o merge não promove gate.
