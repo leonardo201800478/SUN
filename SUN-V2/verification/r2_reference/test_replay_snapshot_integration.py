@@ -191,11 +191,11 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
         )
 
         # Resume consumes the suffix once, in its accepted sequence order.
-        resumed = apply_next_replay_input(resumed_machine)
+        resumed = consume_next_replay_entry(resumed_machine)
         self.assertEqual(resumed.code, ReplayResumeCode.OK, resumed.detail)
         self.assertEqual(resumed.entry.identity, "b")
         resumed_machine = resumed.state
-        completed = apply_next_replay_input(resumed_machine)
+        completed = consume_next_replay_entry(resumed_machine)
         self.assertEqual(completed.code, ReplayResumeCode.COMPLETE)
         self.assertEqual(completed.state, resumed_machine)
 
@@ -213,19 +213,19 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
     def test_resume_rejects_forged_cursor_prefix_without_mutation(self):
         state = machine_from_admission(admit_and_apply_prefix(5))
         forged = replace(state, consumed_input_ids=())
-        result = apply_next_replay_input(forged)
+        result = consume_next_replay_entry(forged)
         self.assertEqual(result.code, ReplayResumeCode.INVALID_INPUT)
         self.assertEqual(result.state, forged)
 
     def test_end_of_log_is_idempotent(self):
         state = machine_from_admission(admit_and_apply_prefix(7))
         while True:
-            result = apply_next_replay_input(state)
+            result = consume_next_replay_entry(state)
             if result.code is ReplayResumeCode.COMPLETE:
                 break
             self.assertEqual(result.code, ReplayResumeCode.OK, result.detail)
             state = result.state
-        retry = apply_next_replay_input(state)
+        retry = consume_next_replay_entry(state)
         self.assertEqual(retry.code, ReplayResumeCode.COMPLETE)
         self.assertEqual(retry.state, state)
 
