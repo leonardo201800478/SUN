@@ -34,7 +34,8 @@ Immediately before review:
 
 **Current candidate evidence:**
 - CI #48166354653 SUCCESS on predecessor SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`, before the addition of `profile_revision` to `ReplayIdentity`: R2 421/421 tests, 72/72 mutants KILLED; R2-B 411/411 tests, 26/26 mutants KILLED; failures/errors 0; change-impact and quality/unit PASS.
-- Code candidate SHA `d37f9411f20fb7728c583d7dc309e5c1755a2428` added `profile_revision` to the six-field replay identity and its adversarial mismatch test; CI #48167125396 was pending at that time. Subsequent documentation reconciliation advanced PR #1617 beyond that code SHA. **The live HEAD therefore requires its own CI; do not transfer any predecessor result.**
+- Code candidate SHA `9cde969727a0944640eb8025d4eed46b89271f5e` includes the six-field ReplayIdentity binding (including profile_revision); exact CI #48169053753 is SUCCESS on this SHA: R2 423/423, 81/81 mutants KILLED, P_d/H_d PASS; derived R2-B 411/411 and 26/26. Rust workspace, PowerShell, V1 isolation, R3, PSG and workflow validation were SKIPPED. Do not transfer these results to later SHAs. Independent review remains mandatory.
+- **Additional mandatory challenge R2-RA-008:** ReplayState has no causal_line_id, while MachineState does and restore creates sibling child lines. Challenge whether restore_replay_state_from_snapshot can associate admission state with the wrong causal line. Execute the sibling-restore counterexample; either prove the association is legitimate and normatively bounded or require a line-origin check and explicit rebind. See Issue #1624.
 - Prior retarget candidate `aadb69d53c45b8f1bd2f126722bb64302bb2f33e`, CI #48125613048 SUCCESS: R2 419/419, 72/72 mutants; R2-B 411/411, 26/26. This is historical evidence for that exact SHA only.
 - R2-B remains derived, not an independent oracle, and is not claimed equivalent for full snapshot/replay under AUD-005.
 

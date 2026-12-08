@@ -1,11 +1,11 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED (blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, commit `75259a747b1b23f9535c5680cd625a6f464c973b`). R2 permanece BLOCKED / NÃO APROVADO. PR #1617 retargeta o oráculo para R1 v0.3.22 e adiciona R2-RA-007, com ReplayIdentity de seis campos e testes de mismatch; HEAD da PR #1617: resolver o SHA ao consultar a PR e exigir CI associado exatamente a esse SHA; o código de seis campos foi inicialmente registrado em `d37f9411f20fb7728c583d7dc309e5c1755a2428`, mas commits documentais posteriores avançaram a branch. Resultados anteriores não são transferidos. O predecessor de cinco campos `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` passou no CI #48166354653: R2 421/421 e 72/72 mutantes; R2-B 411/411 e 26/26. Não transferir evidência. AUD-005 permanece OWNER-RATIFIED; R2-B é derivado e não tem alegação de paridade diferencial integral. Revisão independente, closeout formal e aprovação explícita de R2 pendentes. Nenhum código de produção CHRONOS/V2 antes de R5.
+> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 **APROVADO / CLOSED** no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. R2 permanece **BLOCKED / NÃO APROVADO**. PR #1617 HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`, CI #48169053753 SUCCESS: R2 primário 423/423 testes e 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411 e 26/26 mutantes KILLED. Jobs Rust workspace, PowerShell, V1 isolation, R3, PSG e workflow validation SKIPPED (não contam como PASS). R2-RA-007 tem CI validada neste SHA; revisão adversarial independente e closeout continuam pendentes. R2-RA-008 (identidade da linha causal) está em investigação na Issue #1624. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e sem alegação de paridade integral. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada na `main` pela PR #1569 (merge SHA `038604d2925cc832d04cff47fe0af1077e2a1114`); proposta para deliberação R5, não aprovação de R5.
-**Status vigente:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED; R2 publicado na `main`, mas BLOCKED / NÃO APROVADO. PR #1617 inclui R2-RA-007; HEAD da PR #1617: resolver o SHA ao consultar a PR e exigir CI associado exatamente a esse SHA; o código de seis campos foi inicialmente registrado em `d37f9411f20fb7728c583d7dc309e5c1755a2428`, mas commits documentais posteriores avançaram a branch. Resultados anteriores não são transferidos. O predecessor de cinco campos foi validado no CI #48166354653 (R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26), sem transferência de resultado. A revisão independente deve desafiar a suficiência dos seis campos e a identidade da linha causal. R2-RA-007: [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624). AUD-005 continua OWNER-RATIFIED; R2-B não é segundo oracle. Revisão independente, closeout e aprovação explícita permanecem pendentes.
+**Status vigente:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED; R2 publicado na main, mas BLOCKED / NÃO APROVADO. PR #1617 HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`; CI #48169053753 SUCCESS (R2 423/423, 81/81 mutantes; P_d/H_d PASS; R2-B derivado 411/411, 26/26). R2-RA-007 validado por CI. R2-RA-008 — identidade da linha causal — em investigação na Issue #1624. Revisão independente, closeout e aprovação explícita de R2 continuam pendentes.
 **Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
@@ -24,7 +24,7 @@
 
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
-| Dias 1–2 | **R1 — fechamento (registro histórico)** | **Status histórico de 05/12:** revisão da candidata v0.3.20 e alterações publicadas na v0.3.21. O registro EXIT-01/02/03 e PR #1572 foi supersedido pelo reset de governança de 07/12. | **GATE APROVADO:** v0.3.22 recebeu PASS independente em R1-EXIT-01/02/03 e aprovação explícita do responsável em 08/12/2026. O closeout vigente é `R1_V0_3_22_CLOSEOUT.md`; o registro v0.3.21 permanece histórico. |
+| Dias 1–2 | **R1 — fechamento (registro histórico)** | **Status histórico de 05/12:** revisão da candidata v0.3.20 e alterações publicadas na v0.3.21. O registro EXIT-01/02/03 e PR #1572 foi supersedido pelo reset de governança de 07/12. | **NÃO É GATE APROVADO:** v0.3.21 permanece baseline de trabalho; R1 EM ELABORAÇÃO — NÃO APROVADO. O closeout `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md` e CI #47516641020 são evidência histórica, não aprovação vigente. |
 | Dias 3–4 | **R2 — revalidação direcionada** | **PUBLICADO NA MAIN:** PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS — R2 378/378 e 57/57 mutantes KILLED; R2-B 401/401 e 23/23 mutantes KILLED; P_d/H_d PASS. | Próxima etapa: auditoria adversarial independente pelo Antigravity/VS Code. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. |
 | Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
@@ -106,7 +106,7 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Registro histórico — aprovação v0.3.21 em 05/12/2026 (PR #1572), SUPERSEDIDO pela aprovação formal vigente de v0.3.22 em 08/12/2026.**
+**Registro histórico — aprovação declarada em 05/12/2026 (PR #1572), SUPERSEDIDO pelo estado atual do projeto em 07/12/2026: Gate R1 NÃO APROVADO.**
 
 A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
 
@@ -119,7 +119,7 @@ Entregas:
 - classificação FACT/OBSERVATION/HYPOTHESIS/INFERENCE/UNKNOWN e rastreabilidade;
 - revisão adversarial e critérios formais de saída.
 
-**Registro histórico:** em 05/12/2026 o Gate R1 foi registrado como APROVADO sobre v0.3.21 (blob `052187cb417d51fd9c3a3b91541a66621f19156e`; merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`). Esse registro foi supersedido pela aprovação formal de v0.3.22 em 08/12/2026; o evento anterior permanece preservado para rastreabilidade.
+**Registro histórico:** em 05/12/2026 o Gate R1 foi registrado como APROVADO sobre v0.3.21 (blob `052187cb417d51fd9c3a3b91541a66621f19156e`; merge `8315d78acb2105be9b02a005d5a2eebb12e2b81a`). Esse registro está supersedido pelo estado atual do projeto: R1 v0.3.21 é baseline contratual de trabalho, mas Gate R1 NÃO APROVADO; R2–R5 também não aprovados.
 
 ### Fase 2 — modelo de referência independente (R2)
 
@@ -317,8 +317,8 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0 APROVADO.
-- R1 v0.3.22 **APROVADO / CLOSED** em 08/12/2026; decisão vinculada ao blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`.
-- R2 **BLOCKED / NÃO APROVADO** até reauditoria independente, closeout e aprovação explícita; R3, R4 e R5 permanecem NÃO APROVADOS na sequência vigente.
+- R1 EM ELABORAÇÃO — NÃO APROVADO.
+- R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente; closeouts/ADRs anteriores permanecem históricos.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
 - R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (08/12/2026):** concluir CI #48125321226 no HEAD `c94765c7a1d517c87da60e4f2c17a90cba6eba16` da PR #1617, que alinha snapshots/replay primários à R1 v0.3.22 aprovada. Após PASS no SHA exato, executar reauditoria adversarial independente (brief e critérios registrados na issue #1282), fechar findings e publicar closeout R2 para decisão explícita do responsável. R2-RA-001 está tecnicamente resolvido; R2-RA-006 está NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R3–R5 permanecem bloqueados pela sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (08/12/2026):** concluir a revisão adversarial independente do HEAD `9cde969727a0944640eb8025d4eed46b89271f5e` da PR #1617, incluindo o candidato R2-RA-008 (identidade da linha causal) registrado na Issue #1624. A CI #48169053753 validou exatamente esse SHA: R2 423/423, 81/81 mutantes KILLED, P_d/H_d PASS e R2-B derivado 411/411, 26/26. Não transferir evidência para commits posteriores. Resolver R2-RA-008 com teste discriminante ou justificativa normativa, reconciliar a rastreabilidade, publicar closeout e aguardar aprovação explícita do responsável. R3–R5 e produção CHRONOS/V2 permanecem bloqueados até seus gates.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
@@ -563,3 +563,19 @@ A CI pós-merge [#47833816043](https://github.com/leonardo201800478/SUN/actions/
 ## R2 correction cycle — 07/12/2026
 
 A auditoria operacional posterior à publicação #1580 abriu correções para R2-AUD-001–007. Todas as seis PRs funcionais #1582–#1587 foram integradas após CI PASS; AUD-002 (#1583) passou em 397/397 testes e 58/58 mutantes KILLED. AUD-008 (#1588) reconcilia os documentos e aguarda CI final. R2 continua BLOCKED / NÃO APROVADO até auditoria independente, closeout e aprovação explícita. Não iniciar R3 nem produção CHRONOS/V2.
+
+
+## Integração transversal — RetroAchievements
+
+**Requisito de produto registrado em 08/12/2026:** RetroAchievements deve ser suportado por todas as máquinas Sega do SUN, começando pelo SMS e generalizado conforme cada máquina for estabilizada. A preparação arquitetural ocorre desde já; a implementação funcional deve entrar tão cedo quanto viável, sem comprometer a estabilização do SMS nem os gates temporais.
+
+Escopo inclui serviço comum de conta/autenticação/sessão, runtime de avaliação, adaptadores por máquina, identificação de jogos/conjuntos, conquistas/progresso/desbloqueios, leaderboards e Rich Presence quando suportados, HUD em jogo, notificações, configurações, estado Casual/Hardcore e conformidade com as regras oficiais vigentes.
+
+- Especificação: [RETROACHIEVEMENTS.md](docs/integrations/RETROACHIEVEMENTS.md).
+- Acompanhamento: [Issue #1619](https://github.com/leonardo201800478/SUN/issues/1619).
+- O runtime RA não controla o tempo virtual nem altera o hardware; CHRONOS permanece autoridade temporal.
+- A SRAM funcional da V1 é preservada; não será reimplementada neste escopo.
+- Snapshot/Save State/Rewind exigem política explícita de elegibilidade e persistência do estado RA.
+- **Slint:** login, conta e configurações RA serão integrados ao host desktop Slint. O HUD em jogo será composto com a imagem do emulador via pipeline WGPU; Slint 1.18.x oferece renderizadores WGPU para textura, mas o caminho de composição deve ser prototipado e medido.
+- **Menu de jogo:** HUD próprio do SUN, com painéis opacos, fontes pixel art, ícones e abas; direcional navega, botão Menu abre/fecha, Confirmar/Voltar executam ações e L/R alternam abas. Cada aba oferece rolagem vertical e conteúdo com overflow horizontal navegável. O jogo permanece em fullscreen. **Abrir o HUD pausa integralmente a emulação**: CPU/dispositivos/CHRONOS param, frame de jogo congela, áudio é silenciado/limpo e input de gameplay é bloqueado; apenas a UI permanece ativa. Retomar continua do mesmo estado. A compatibilidade dessa pausa com Hardcore deve ser verificada nas regras oficiais vigentes.
+- Preparação documental e contratos podem ocorrer antes de R5; nenhuma implementação de produção CHRONOS/V2 antes da aprovação vigente de R5.

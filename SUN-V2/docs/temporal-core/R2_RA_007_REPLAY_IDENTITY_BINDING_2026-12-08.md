@@ -3,7 +3,7 @@
 **Data:** 08/12/2026
 **Classificação inicial:** OBSERVATION confirmada por inspeção adversarial interna; revisão independente pendente.
 **Severidade:** HIGH até revisão independente.
-**Estado da correção:** implementada como candidata na PR #1617; CI final do HEAD com `profile_revision` ainda pendente.
+**Estado da correção:** candidata de seis campos validada por CI #48169053753 no HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`; revisão adversarial independente ainda pendente.
 **Rastreabilidade:** [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624) · [PR #1617](https://github.com/leonardo201800478/SUN/pull/1617).
 
 ## 1. Observação e contraexemplo
@@ -46,7 +46,7 @@ O objeto não incorpora `causal_line_id) neste momento. A revisão independente 
 
 A versão inicial dos testes (cinco campos, antes de incluir profile revision) foi validada no SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`, CI #48166354653 SUCCESS: R2 421/421 testes, 72/72 mutantes KILLED; R2-B 411/411 testes, 26/26 mutantes KILLED; falhas/erros zero; change-impact e quality/unit PASS. Essa evidência **não é transferida** para a versão atual.
 
-A versão atual acrescenta `profile_revision` à identidade e ao teste discriminante. HEAD atual da PR #1617: `d37f9411f20fb7728c583d7dc309e5c1755a2428`; a CI do HEAD live da PR #1617 ainda deve ser verificada no momento deste registro. O resultado final deve ser atualizado somente após conclusão no SHA exato.
+A versão de seis campos (incluindo `profile_revision`) foi validada no HEAD `9cde969727a0944640eb8025d4eed46b89271f5e`, CI #48169053753 SUCCESS: R2 423/423 testes, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411 testes, 26/26 mutantes KILLED. Jobs Rust workspace, PowerShell, V1 isolation, R3, PSG e workflow validation foram SKIPPED. A evidência é exclusiva desse SHA. R2 permanece BLOCKED / NOT APPROVED até revisão adversarial independente, disposição dos findings, closeout e aprovação explícita.
 
 R2-B continua derivado, com escopo não comparável para equivalência diferencial integral de snapshot/replay conforme AUD-005 OWNER-RATIFIED. Nenhuma alegação de paridade é permitida.
 
@@ -56,3 +56,24 @@ R2-B continua derivado, com escopo não comparável para equivalência diferenci
 - Revisão independente ainda deve tentar refutar o vínculo, incluindo causal-line identity, profile revision, replay-log digest, cursor, consumed prefix/effects, restore lineage e outras dimensões de R1 §16.10/§16.11.
 - R2 permanece **BLOCKED / NOT APPROVED** até CI no HEAD final, revisão adversarial independente, closeout e aprovação explícita.
 - Nenhum gate R0–R5 foi promovido. Nenhuma autorização de produção CHRONOS/V2 foi concedida.
+
+
+## 6. Validação final da candidata de seis campos — 08/12/2026
+
+- HEAD exato: `9cde969727a0944640eb8025d4eed46b89271f5e`.
+- CI #48169053753: **SUCCESS** no SHA exato.
+- R2 primário: 423/423 testes, zero failures/errors; 81/81 mutantes KILLED.
+- P_d/H_d: PASS.
+- R2-B derivado: 411/411 testes, zero failures/errors; 26/26 mutantes KILLED. Isso não cria equivalência integral nem segundo oracle.
+- Change-impact, documentação patch hygiene e quality/unit regression: PASS.
+- Rust workspace, PowerShell, V1 isolation, R3, PSG e workflow validation: SKIPPED, não PASS.
+- Artefatos: R2 Windows SHA-256 `c9a90ac64e2ec97b6e035e43d8de2b9ebcf5c04ded0203809ca550258f6e7509`; R2-B Windows SHA-256 `cefaa227b5afcf43b38ef1dca1d87b46e77f54cade00b19cbf40e1563c992c79`.
+- Revisão adversarial independente não concluída; CI não aprova o Gate R2.
+
+## 7. Observação complementar — identidade da linha causal (R2-RA-008 candidato)
+
+A revisão do HEAD `9cde969727a0944640eb8025d4eed46b89271f5e` identificou uma possível lacuna de representação: `ReplayState` não contém `causal_line_id`, enquanto `MachineState` contém e `restore()` gera linhas filhas distintas por `restore_operation_id`. A ponte `restore_replay_state_from_snapshot()` compara identidade de replay, log, cursor e efeitos, mas não recebe a linha de origem nem demonstra que o estado de admissão pertence à linha do snapshot. O fixture `machine_from_admission()` usa `causal_line_id="line-root"` como constante.
+
+A observação foi registrada na [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624). O contraexemplo a executar deve criar duas restaurações irmãs do mesmo snapshot e desafiar a associação do mesmo estado de admissão a ambas, distinguindo compartilhamento legítimo de log imutável de associação indevida de estado causal. R1 §16.11.9 exige preservar a identidade da linha e escopar entradas/transações à linha.
+
+**Classificação:** OBSERVATION / investigação pendente; não é finding independente nem disposição final. R2 permanece BLOCKED / NOT APPROVED. Não há promoção de gate nem autorização de código de produção.
