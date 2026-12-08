@@ -1301,10 +1301,7 @@ class R2BStructuralValidationTests(unittest.TestCase):
             initial, state, owner="cpu", identity="evt", generation=1,
             at_common=Fraction(4),
         )
-        self.assertEqual(
-            result.code, DeadlineCode.INVALID_INPUT,
-            "R2-MUTATION: malformed replacement participant declaration must be invalid",
-        )
+        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
         self.assertEqual(result.book, initial)
 
     def test_cancellation_rejects_malformed_expected_participant_container(self):
@@ -1577,5 +1574,8 @@ class R2AUD004ReplacementParticipantClassTests(unittest.TestCase):
             new_generation=2, cancel_at=Fraction(4),
             new_at_common=Fraction(12), new_effect_id="effect:evt:2",
         )
-        self.assertEqual(result.code, DeadlineCode.INVALID_INPUT)
+        self.assertEqual(
+            result.code, DeadlineCode.INVALID_INPUT,
+            "R2-MUTATION: malformed replacement participant declaration must be invalid",
+        )
         self.assertEqual(result.book, initial)
