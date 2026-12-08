@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 05/12/2026:** **R1 APROVADO — v0.3.21.** A candidata foi revisada nos critérios EXIT-01/02/03, os findings R1-S1-001/R1-S1-002 foram resolvidos, a CI aplicável da PR #1572 concluiu SUCCESS e a aprovação foi registrada sob a delegação de autoridade técnica concedida pelo responsável do projeto nesta conversa. A aprovação cobre somente R1; R2–R5 permanecem não aprovados.
+**Estado vigente em 08/12/2026:** R1 v0.3.21 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. O registro de aprovação de 05/12/2026 (PR #1572) é histórico e foi supersedido pelo reset de governança de 07/12/2026, conforme `SUN-V2/PROJECT_INSTRUCTIONS.md`. Esta atualização corrige somente o metadado de governança; não altera cláusulas normativas do baseline.
 
 **Projeto:** SUN V2
 
@@ -8,9 +8,9 @@
 
 **Gate:** R1 — especificação verificável
 
-**Versão aprovada do contrato R1:** v0.3.21 — APROVADA em 05/12/2026. Incorpora a emenda de deadline publication (PR #1408/issue #1409), clarificações de snapshot/replay e as correções de rastreabilidade C06/NMI da PR #1572. Esta aprovação não aprova R2–R5 nem autoriza código de produção antes de R5.
+**Baseline contratual de trabalho:** v0.3.21. Incorpora a emenda de deadline publication (PR #1408/issue #1409), clarificações de snapshot/replay e as correções de rastreabilidade C06/NMI registradas na PR #1572. A declaração de aprovação daquela PR é histórica e está supersedida; Gate R1 permanece NÃO APROVADO.
 
-**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do gate R1: APROVADO em 05/12/2026 sobre a candidata v0.3.21.**
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: NÃO APROVADO; v0.3.21 é baseline de trabalho.**
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
