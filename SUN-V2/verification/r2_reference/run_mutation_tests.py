@@ -1216,6 +1216,78 @@ def main() -> int:
             "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume",
             "expected_failure_fragment": "R2-MUTATION: restored effect ledger must bind the consumed log prefix"
         },
+        {
+            "name": "B_snapshot_restore_ignores_active_replay_id",
+            "source_relative": "snapshot_reference.py",
+            "old": "or active_state.replay_id != artifact.state.replay_id",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_rejects_active_machine_with_different_replay_id",
+            "expected_failure_fragment": "R2-MUTATION: restore must reject a snapshot from another replay ID"
+        },
+        {
+            "name": "B_replay_bridge_accepts_missing_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "if identity is None:",
+            "new": "if False and identity is None:",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_missing_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject missing replay identity"
+        },
+        {
+            "name": "A_replay_accepts_malformed_replay_identity",
+            "source_relative": "replay_reference.py",
+            "old": "if identity is not None:",
+            "new": "if False and identity is not None:",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_replay_rejects_malformed_identity",
+            "expected_failure_fragment": "R2-MUTATION: malformed replay identity must be invalid"
+        },
+        {
+            "name": "B_replay_bridge_ignores_replay_id_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "identity.replay_id != restored_machine.replay_id",
+            "new": "False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
+        {
+            "name": "B_replay_bridge_ignores_rom_hash_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "or identity.rom_sha256 != restored_machine.rom_sha256",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
+        {
+            "name": "B_replay_bridge_ignores_initial_state_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "or identity.initial_state_sha256 != restored_machine.initial_state_sha256",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
+        {
+            "name": "B_replay_bridge_ignores_contract_version_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "or identity.contract_version != restored_machine.contract_version",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
+        {
+            "name": "B_replay_bridge_ignores_model_version_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "or identity.model_version != restored_machine.model_version",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
+        {
+            "name": "B_replay_bridge_ignores_profile_revision_identity",
+            "source_relative": "replay_resume_reference.py",
+            "old": "or identity.profile_revision != restored_machine.profile_revision",
+            "new": "or False",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_foreign_admission_identity",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject"
+        },
 
     )
     results = [run_mutant(**mutant) for mutant in mutants]
