@@ -5,8 +5,8 @@
 > **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED (blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`); R2 publicado e BLOCKED / NÃO APROVADO. PR #1610 integrou a composição T11/T12; PR #1617 retargeta a baseline e trata R2-RA-007. CI #48166354653 validou o predecessor de cinco campos; CI #48167125396 do HEAD atual está pendente. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e sem alegação de paridade integral. A revisão independente do candidato final, closeout e aprovação formal R2 continuam pendentes.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-08 — retarget R2 para R1 v0.3.22 validado por CI #48125613048; revisão independente pendente
-**Branch ativa de retarget R2:** `fix/r2-retarget-approved-r1-v0322-mainline-20261208`
+**Última atualização:** 2026-12-08 — R2-RA-007 implementado como candidato; HEAD d37f9411f20fb7728c583d7dc309e5c1755a2428, CI #48167125396 pendente.
+**Branch ativa de R2:** `fix/r2-retarget-approved-r1-v0322-mainline-20261208` — PR #1617.
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
