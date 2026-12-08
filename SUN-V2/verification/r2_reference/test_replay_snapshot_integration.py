@@ -290,12 +290,72 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
                 foreign_admission = replace(
                     prefix.state, replay_identity=foreign_identity,
                 )
-                with self.assertRaisesRegex(
-                    ValueError, "replay identity differs",
-                ):
+                try:
                     restore_replay_state_from_snapshot(
                         foreign_admission, restored.restored_state,
                     )
+                except ValueError as exc:
+                    self.assertIn("replay identity differs", str(exc))
+                except Exception as exc:
+                    self.fail(
+                        f"R2-MUTATION: bridge must reject {field} mismatch; "
+                        f"unexpected {type(exc).__name__}",
+                    )
+                else:
+                    self.fail(f"R2-MUTATION: bridge must reject {field} mismatch")
+
+
+    def test_restore_bridge_rejects_missing_identity(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        captured = capture(machine_from_admission(prefix.state))
+        self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
+        restored = restore(
+            machine_from_admission(replay_initial()),
+            captured.artifact,
+            expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.22",
+            restore_operation_id="r2-missing-identity-restore",
+            parent_causal_line_id=captured.artifact.state.causal_line_id,
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
+        self.assertIsNotNone(restored.restored_state)
+
+        admission_without_identity = replace(
+            prefix.state, replay_identity=None,
+        )
+        try:
+            restore_replay_state_from_snapshot(
+                admission_without_identity, restored.restored_state,
+            )
+        except ValueError as exc:
+            self.assertIn("no immutable replay identity", str(exc))
+        except Exception as exc:
+            self.fail(
+                "R2-MUTATION: bridge must reject missing replay identity; "
+                f"unexpected {type(exc).__name__}",
+            )
+        else:
+            self.fail("R2-MUTATION: bridge must reject missing replay identity")
+
+    def test_replay_rejects_malformed_identity(self):
+        invalid_identity = replace(
+            replay_initial().replay_identity,
+            rom_sha256="not-a-sha256",
+        )
+        invalid_state = replace(
+            replay_initial(), replay_identity=invalid_identity,
+        )
+        result = replay(
+            invalid_state, accepted_inputs(), target=Fraction(5),
+        )
+        self.assertEqual(
+            result.code,
+            ReplayCode.INVALID_STATE,
+            "R2-MUTATION: malformed replay identity must be invalid",
+        )
+        self.assertIn("invalid replay identity", result.detail)
 
 
 if __name__ == "__main__":
