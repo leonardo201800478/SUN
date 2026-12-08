@@ -332,3 +332,16 @@ Esta fundação não seleciona estrutura física de agenda, não despacha evento
 - Se o ganho não atingir o critério aplicável, ou se o custo/risco for desproporcional, manter o interpretador como padrão e encerrar/deferir o JIT sem prejuízo ao roadmap SMS.
 
 A política detalhada e a matriz de decisão ficam em `SUN-V2/docs/performance/JIT_ADOPTION_POLICY.md`.
+
+
+## RetroAchievements — requisito transversal de produto
+
+RetroAchievements é requisito transversal para todas as máquinas Sega suportadas pelo SUN. Preparar contratos e pontos de extensão desde a arquitetura V2; implementar o serviço e os adaptadores tão cedo quanto viável, sem atrasar a estabilização SMS.
+
+O escopo inclui serviço de conta/autenticação/sessão, runtime de conquistas, adaptadores por máquina, identificação de jogos, avaliação/progresso/desbloqueios, leaderboards e Rich Presence quando suportados, HUD, notificações, login/logout, configurações e conformidade Hardcore. O runtime RA não controla o tempo virtual, não executa instruções e não altera o hardware. CHRONOS permanece a autoridade temporal.
+
+Preservar a SRAM já funcional na V1; não reimplementá-la como parte do RA. Definir explicitamente a interação com Snapshot, Save State e Rewind, incluindo prevenção de desbloqueios duplicados e respeito às regras oficiais de elegibilidade.
+
+O responsável solicitou suporte de conta/login/configurações no **Qt**. Como a baseline V2 atualmente define Slint como host ativo e trata Qt como histórico/supersedido, qualquer reativação ou mudança de host exige decisão arquitetural explícita; não alterar a stack por inferência. Até essa decisão, manter serviço e contratos RA independentes do host.
+
+Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5 nem autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5.
