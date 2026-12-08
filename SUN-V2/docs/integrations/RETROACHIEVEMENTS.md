@@ -83,9 +83,9 @@ O HUD deve permitir exibir:
 
 Preferências visuais incluem ativar/desativar HUD, categorias de notificação, duração, posição, escala e opacidade. A camada visual nunca pode sobrepor-se às regras de elegibilidade do serviço.
 
-### 3.5 Configurações e interface Qt
+### 3.5 Configurações e interface Slint
 
-O requisito de produto inclui suporte explícito no **Qt** para:
+A interface desktop do SUN V2 usa **Slint**. O suporte RA deve ser integrado a essa interface para:
 
 - login/logout e estado da conta;
 - seleção e configuração do modo Casual/Hardcore;
@@ -93,7 +93,7 @@ O requisito de produto inclui suporte explícito no **Qt** para:
 - opções de conquistas, leaderboards e Rich Presence quando suportadas;
 - diagnóstico de conexão e identificação do jogo.
 
-**Reconciliação arquitetural obrigatória:** a baseline atualmente registrada para SUN V2 define Slint 1.18.x como host desktop ativo; a documentação Qt encontrada no repositório contém registros históricos/supersedidos. O pedido de suporte no Qt está registrado, mas a implementação não deve reativar silenciosamente o host Qt nem alterar a stack V2. Antes da implementação da camada de apresentação, o responsável deve decidir se Qt será reativado/substituirá o host V2 ou se o requisito se refere a outro frontend Qt ainda mantido. O serviço e os contratos RA devem permanecer independentes dessa decisão.
+A camada Slint deve apresentar login/logout, configurações de conta, modo, HUD, notificações e telas de conquistas. O Slint oferece elementos nativos de texto e imagem, layouts, retângulos, widgets e bindings para atualização de estado. Para o HUD sobre o jogo, a integração gráfica deve compor a saída do emulador e a camada Slint no pipeline WGPU; a UI não deve ser desenhada dentro do VDP nem receber controle do tempo virtual. No Slint 1.18.x há APIs de renderização WGPU para renderizar a cena em textura (incluindo FemtoVGWGPURenderer e SkiaWGPU30Renderer, conforme features habilitadas), permitindo uma etapa de composição WGPU. Isso exige implementação e validação do host; não é um HUD de emulador pronto que se habilita por configuração.
 
 ## 4. Hardcore e elegibilidade
 
@@ -161,7 +161,7 @@ A preparação documental e o inventário de interfaces podem ocorrer antes de R
 
 - **FACT do projeto:** SUN V2 prioriza SMS e mantém CHRONOS como autoridade temporal.
 - **DECISÃO de produto do responsável:** RetroAchievements deve estar disponível em todas as máquinas suportadas; HUD, conta/login e configurações fazem parte do escopo.
-- **DECISÃO de produto do responsável:** existe requisito explícito de suporte no Qt.
-- **PENDENTE:** reconciliação do Qt solicitado com o host V2 documentado como Slint.
+- **DECISÃO de arquitetura do projeto:** Slint é o host desktop da V2; a integração RA de interface será feita nele.
+- **PENDENTE:** protótipo e validação do caminho de composição Slint + WGPU para o HUD em jogo.
 - **PENDENTE:** seleção de biblioteca, API, protocolo, contratos finais, política de Snapshot/Replay e matriz atual de Hardcore.
 - **FORA DE ESCOPO desta especificação:** implementação de produção CHRONOS antes de R5, alteração dos gates R0–R5 e reimplementação da SRAM V1.
