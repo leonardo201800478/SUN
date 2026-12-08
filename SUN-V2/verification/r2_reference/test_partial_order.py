@@ -77,6 +77,64 @@ class R2T07PartialOrderTests(unittest.TestCase):
         self.assertEqual(rejected.code, DeadlineCode.INDETERMINATE)
         self.assertEqual(rejected.book, book)
 
+
+    def test_phase_registry_requires_nonempty_scopes_and_source_domains(self):
+        base = machine()
+        relation = PhaseRelation(
+            relation_id="sms-phase-registry",
+            profile=base.profile,
+            profile_revision=base.profile_revision,
+            scopes=frozenset({"deadline_watermark_group"}),
+            source_domains=frozenset({"cpu"}),
+            phases=frozenset({1, 2}),
+            precedes=frozenset({(1, 2)}),
+        )
+        binding = PhaseEvidenceBinding(
+            evidence_id="phase-evidence",
+            relation_id=relation.relation_id,
+            profile=base.profile,
+            profile_revision=base.profile_revision,
+            scopes=frozenset({"deadline_watermark_group"}),
+            source="synthetic registry validation fixture",
+            source_domain="cpu",
+        )
+        cases = (
+            (
+                replace(relation, scopes=frozenset()),
+                binding,
+                "R2-MUTATION: phase relation scopes must be non-empty",
+            ),
+            (
+                replace(relation, source_domains=frozenset()),
+                binding,
+                "R2-MUTATION: phase relation source domains must be non-empty",
+            ),
+            (
+                relation,
+                replace(binding, scopes=frozenset()),
+                "R2-MUTATION: phase evidence binding scopes must be non-empty",
+            ),
+        )
+        for invalid_relation, invalid_binding, message in cases:
+            with self.subTest(message=message):
+                state = make_state(
+                    profile=base.profile,
+                    domains=base.domains,
+                    expected_participants=base.expected_participants,
+                    profile_revision=base.profile_revision,
+                    phase_relations=(invalid_relation,),
+                    phase_evidence_bindings=(invalid_binding,),
+                )
+                result = publish_deadline(
+                    DeadlineBook(), state, owner="cpu", identity="evt",
+                    generation=1, at_common=Fraction(10),
+                    effect_id="effect:evt:1", phase_order=1,
+                    phase_evidence="phase-evidence",
+                    phase_relation_id=relation.relation_id,
+                )
+                self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, message)
+                self.assertEqual(result.book, DeadlineBook())
+
     def test_phase_metadata_cannot_close_without_profile_registry(self):
         deadline = Deadline(
             owner="cpu", identity="unbound", generation=1,
