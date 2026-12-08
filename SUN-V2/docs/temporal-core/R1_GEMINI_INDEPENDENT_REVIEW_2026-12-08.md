@@ -58,7 +58,7 @@ CI pós-merge: [#48102083988](https://github.com/leonardo201800478/SUN/actions/r
 
 A auditoria Gemini examinou o commit antigo indicado no início deste relatório. Ela **não revisou o SHA/blob produzido após a correção**. Portanto, o BLOCKED é o veredito correto para o alvo v0.3.21 auditado; a correção integrada não altera retroativamente esse resultado.
 
-A versão corrigida foi identificada como candidata documental R1 v0.3.22, com contrato blob SHA-1 `24432d1ac733894e4a6ebbb36df1ba279480ba2e` na branch da PR #1614. Esse é o objeto exato a ser submetido a revisão independente complementar. Até essa revisão e aprovação explícita:
+A versão corrigida foi identificada como candidata documental R1 v0.3.22, com contrato blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc` na branch da PR #1614. Esse é o objeto exato a ser submetido a revisão independente complementar. Até essa revisão e aprovação explícita:
 
 - Gate R1: **NÃO APROVADO**.
 - R2: **BLOCKED / NÃO APROVADO**.
