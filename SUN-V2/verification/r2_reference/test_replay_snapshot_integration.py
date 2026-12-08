@@ -73,8 +73,8 @@ def machine_from_admission(replay_state):
         rom_sha256="1" * 64,
         profile=replay_state.profile,
         initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.21",
-        model_version="R1-0.3.21",
+        contract_version="R1-v0.3.22",
+        model_version="R1-0.3.22",
         entries=entries,
     )
     consumed = tuple(replay_state.applied_ids)
@@ -103,7 +103,7 @@ def machine_from_admission(replay_state):
     )
     return MachineState(
         profile=replay_state.profile,
-        model_version="R1-0.3.21",
+        model_version="R1-0.3.22",
         domains=tuple(
             DomainState(item.name, item.progress_common, Fraction(0))
             for item in replay_state.participants
@@ -120,7 +120,7 @@ def machine_from_admission(replay_state):
         replay_log=log,
         rom_sha256="1" * 64,
         initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.21",
+        contract_version="R1-v0.3.22",
         profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         required_components=required,
         component_payloads=payloads,
@@ -151,7 +151,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             machine_from_admission(replay_initial()),
             artifact,
             expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
             restore_operation_id="r2-t11-t12-resume",
             parent_causal_line_id=artifact.state.causal_line_id,
             registry=RestoreRegistry(),
