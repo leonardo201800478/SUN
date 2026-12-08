@@ -58,6 +58,7 @@ def restore_replay_state_from_snapshot(
         or identity.initial_state_sha256 != restored_machine.initial_state_sha256
         or identity.contract_version != restored_machine.contract_version
         or identity.model_version != restored_machine.model_version
+        or identity.profile_revision != restored_machine.profile_revision
     ):
         raise ValueError("restored snapshot replay identity differs from admission state")
 
