@@ -42,7 +42,7 @@ As fronteiras classificadas como `UNKNOWN` no contrato permanecem UNKNOWN e mant
 
 - R0: APROVADO.
 - R1 v0.3.22: **APROVADO / CLOSED**.
-- R2: próximo gate permitido pela sequência, mas continua **BLOCKED / NÃO APROVADO** até concluir AUD-005 dentro de seus limites, reauditoria independente aplicável, closeout e aprovação explícita.
+- R2: próximo gate permitido pela sequência, mas continua **BLOCKED / NÃO APROVADO** AUD-005 está OWNER-RATIFIED dentro dos limites registrados; reauditoria independente aplicável, closeout e aprovação formal de R2 continuam pendentes.
 - R3–R5: seguem bloqueados pela sequência mandatória e devem ser avaliados sobre os artefatos vigentes.
 - A aprovação R1 não autoriza produção CHRONOS/V2; permanece obrigatória a aprovação vigente de R5 antes de qualquer novo código de produção.
 
