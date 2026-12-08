@@ -1,5 +1,7 @@
 # MANUS — resolução das lacunas finais da auditoria CHRONOS R2
 
+> **PROMPT HISTÓRICO — NÃO EXECUTAR COMO TAREFA ATIVA:** as disposições técnicas de R2-RA-001 e R2-RA-006 foram registradas pela PR #1610 em `R2_RA_001_006_RESOLUTION_2026-12-08.md`. R1 v0.3.22 é a baseline de trabalho e Gate R1 permanece NÃO APROVADO. Este prompt não autoriza reabrir ou validar R2; qualquer revisão independente é uma atividade separada, após a sequência de gates aplicável e autorização explícita.
+
 ## Missão
 
 Atue como engenheiro de verificação e auditor técnico do SUN V2. Sua missão é **confirmar e tentar resolver as lacunas técnicas finais da auditoria R2**, trabalhando em branch isolada e entregando uma PR revisável. Não basta produzir um parecer: quando a lacuna for confirmada e a correção puder ser feita sem violar a governança, implemente o menor ajuste necessário no modelo de referência/test harness R2, acrescente testes discriminantes e mutações e valide tudo no SHA exato.

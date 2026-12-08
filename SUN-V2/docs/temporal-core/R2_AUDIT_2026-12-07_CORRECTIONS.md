@@ -55,13 +55,13 @@ Update the project status, R1 blob identity, R2 publication history, correction 
 - R2-B lifecycle-only behavior and non-comparable paths remain explicitly bounded.
 - R3 remains blocked. R4 and R5 remain not approved.
 - No production CHRONOS/V2 code is authorized before R5.
-## 6. Next sequence (status atualizado após auditoria Manus)
+## 6. Historical next sequence (snapshot after the 07/12 Manus audit; superseded by later addenda)
 1. Reauditar independentemente o HEAD pós-PR #1598; a correção integral AUD-001 foi integrada, mas o parecer Manus original não pode ser promovido a PASS sem nova execução independente.
 2. Implementar e validar as decisões ratificadas para AUD-004 (PR #1600) e AUD-006 (PR #1601), sem modificar R1 v0.3.21.
 3. Delimitar formalmente os caminhos comparáveis e não comparáveis de R2-B para AUD-005; R2-B não é segundo oracle equivalente.
 4. Reauditar o oracle R2 no SHA pós-correções, executar as suítes/mutações aplicáveis e documentar SHA/artefatos/CI.
 5. Manter R2 BLOCKED até revisão independente, closeout e aprovação explícita do responsável.
-**Current recommendation:** `BLOCKED`. PR #1593 integrou a correção inicial AUD-001 (CI #47893017695 SUCCESS); PR #1596 integrou AUD-002 candidate-local (CI #47893990469 SUCCESS). PR #1598 integrou o follow-up de AUD-001 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). PRs #1594/#1597 foram fechadas como substituídas.
+**Recommendation at that snapshot:** `BLOCKED`. PR #1593 integrou a correção inicial AUD-001 (CI #47893017695 SUCCESS); PR #1596 integrou AUD-002 candidate-local (CI #47893990469 SUCCESS). PR #1598 integrou o follow-up de AUD-001 (merge `a87403b79ee0a2e81b6086d787c42f539a99b175`; CI #47894698682 SUCCESS). PRs #1594/#1597 foram fechadas como substituídas. Os próximos passos foram substituídos pelas disposições registradas nas seções posteriores.
 
 ## 7. Final functional correction integration — 07/12/2026
 
@@ -172,6 +172,14 @@ The responsible owner explicitly ratified the following decision in the project 
 - No snapshot/replay parity claim may be made from reduced cursor equality, candidate-local round trips, or fields absent from R2-B.
 - A bounded common projection is permitted only field-by-field where both models represent the same semantics and paired fixtures demonstrate identical profile, model-version identifiers and causal cut. The currently inspected default fixtures use R1-0.3.21 in R2 and R1-0.3.18 in R2-B; this does not satisfy the version-alignment precondition.
 
-This ratification settles the **scope decision only**. It does not establish full parity, validate every common-projection row, resolve R2-RA-001 (T11/T12 composition in the primary oracle), constitute an independent audit, close R2, or approve any gate.
+At the time of this ratification, it settled the **scope decision only**. It did not establish full parity, validate every common-projection row, resolve R2-RA-001 (T11/T12 composition in the primary oracle), constitute an independent audit, close R2, or approve any gate. The later technical dispositions are recorded in section 15 below.
 
-**Current disposition:** `AUD-005 = OWNER-RATIFIED — FULL R2-B SNAPSHOT/REPLAY EQUIVALENCE EXCLUDED; NO PARITY CLAIM`. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, resolution/disposition of findings, formal closeout and explicit R2 gate approval. R1 remains NOT APPROVED; R3–R5 remain NOT APPROVED; no production CHRONOS/V2 code is authorized before R5.
+**Disposition at ratification snapshot (before the later RA-001/RA-006 addendum):** `AUD-005 = OWNER-RATIFIED — FULL R2-B SNAPSHOT/REPLAY EQUIVALENCE EXCLUDED; NO PARITY CLAIM`. See the later addendum below for the current technical dispositions and exact-head evidence.
+
+## 15. Later technical dispositions — PR #1610 (08/12/2026)
+
+PR #1610 was merged at `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`. Its exact candidate `d374a89ab3519ef98f5a68a7ac13aff5765bc999` passed CI #48079712447: R2 419/419 tests PASS and 72/72 mutants KILLED. The results are bound to that candidate SHA.
+
+R2-RA-001 is technically RESOLVED by the composed snapshot/restore and same-replay resume test. R2-RA-006 is RESOLVED as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005. R2-B remains a derived candidate; no full snapshot/replay parity claim is permitted.
+
+R1 v0.3.22 is the current working baseline and Gate R1 is NOT APPROVED. The R2 candidate above is associated with R1 v0.3.21; compatibility with v0.3.22 has not been assessed. R2 remains BLOCKED / NOT APPROVED pending sequential R1 approval, independent adversarial review, formal closeout and explicit owner approval. No R3–R5 promotion or production CHRONOS/V2 code is authorized.

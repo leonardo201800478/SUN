@@ -1,17 +1,18 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.21 é baseline de trabalho, Gate R1 NÃO APROVADO; R2 permanece BLOCKED / NÃO APROVADO. PR #1605 integrada no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no HEAD candidato `75909450313bc01afca4f7b9077e37d3b42a9415` (R2 416/416 e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26). PR #1606 é atualização documental no merge SHA `56f16df03eb7a197e313a3d860bf1116137840b2`; CI #47995948769 validou o HEAD documental `e0ea4c7eca16186b28be44168cf845792aa56260`, com suíte R2 SKIPPED. AUD-005 foi ratificado pelo responsável em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e não participa da equivalência diferencial integral de snapshot/replay. Reauditoria independente, closeout e aprovação explícita continuam pendentes.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.22 é baseline de trabalho, Gate R1 NÃO APROVADO; R2 permanece BLOCKED / NÃO APROVADO. PR #1610 validou o candidato R2 `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS: 419/419 testes PASS e 72/72 mutantes KILLED. AUD-005 foi ratificado: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. R2-RA-001 tem disposição técnica resolvida; R2-RA-006 está fora do escopo comparável. Compatibilidade da evidência associada a R1 v0.3.21 com a baseline v0.3.22 não foi avaliada. Aprovação R1, reauditoria independente, closeout e aprovação explícita permanecem pendentes.
 
 
 This directory contains an independent, test-only reference model for R2.
 
 ## Current gate status (2026-12-08)
 
-- **R1:** v0.3.21 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record dated 05/12/2026 is historical and was superseded by the 07/12/2026 governance reset.
-- **R2:** **PUBLISHED ON MAIN — BLOCKED / NOT APPROVED.** PR #1605 merged at `c995684afcbfce9baa021398cff3941f5b98eab0`; exact candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`, CI #47995225770 SUCCESS: R2 416/416 tests and 70/70 mutants KILLED; derived R2-B 411/411 tests and 26/26 mutants KILLED. R2-B is not a second independent oracle.
+- **R1:** v0.3.22 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record is historical and was superseded by the governance reset.
+- **R2:** **PUBLISHED ON MAIN — BLOCKED / NOT APPROVED.** PR #1610 candidate `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS: R2 419/419 tests and 72/72 mutants KILLED. These results are tied to the candidate; compatibility with the R1 v0.3.22 baseline has not been assessed.
 - **AUD-005:** differential T11/T12 snapshot/replay equivalence for R2-B remains outside the documented common projection; the scope decision is **OWNER-RATIFIED**: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. No parity claim is permitted for absent candidate fields. The current default fixtures also do not demonstrate matching model-version identifiers (R1-0.3.21 vs R1-0.3.18).
-- **Independent audit / closeout:** pending. The existing Antigravity brief was stale and is being replaced with a current review-only brief. A successful CI is not an independent audit or gate approval.
+- **R2-RA-001 / R2-RA-006:** technical disposition is recorded in `R2_RA_001_006_RESOLUTION_2026-12-08.md`; independent adversarial review and formal closeout remain separate pending gate items.
+- **Independent audit / closeout:** pending. The current review-only brief is `ANTIGRAVITY_AUDIT_BRIEF.md`. A successful CI is not an independent audit or gate approval.
 - **PR #1606:** documentary synchronization merged at `56f16df03eb7a197e313a3d860bf1116137840b2`; CI #47995948769 validates its pre-merge documentation HEAD `e0ea4c7eca16186b28be44168cf845792aa56260`. R2 tests were SKIPPED in that run.
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
@@ -44,7 +45,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The table below is a historical inventory snapshot (345 tests / 17 modules) and is not the current execution count. The latest exact-head baseline before this branch is CI #48058902866 on `a6ea15bded08d5a7732a655bce405402c6cf1ff7`: R2 416/416 tests and 70/70 mutants KILLED. This branch adds three T11/T12 composition tests and two targeted replay-resume mutants. Therefore the expected candidate totals are **419 tests / 72 mutants**, pending exact-head CI; these expected totals are not a PASS claim. The suites remain test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The table below is a historical inventory snapshot (345 tests / 17 modules) and is not the current execution count. PR #1610 exact-head CI #48079712447 validated candidate `d374a89ab3519ef98f5a68a7ac13aff5765bc999`: R2 419/419 tests PASS and 72/72 mutants KILLED. These results are bound to that SHA; they do not establish compatibility with the current R1 v0.3.22 baseline. The suites remain test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -77,7 +78,7 @@ The table below is a historical inventory snapshot (345 tests / 17 modules) and 
 - New module: `replay_resume_reference.py`; it validates the restored T11 ReplayLog/cursor/effect prefix against the actual T12 admission state and reconstructs the replay cursor/effects from the snapshot.
 - New module: `test_replay_snapshot_integration.py`; three tests cover actual `ReplayState` admission, T11 capture/restore, resuming the same `replay()` implementation from the restored suffix, forged cursor/log rejection, and idempotent completion.
 - Two mutation targets discriminate a bridge that ignores the restored cursor and a bridge that ignores the restored consumed-effect ledger.
-- Exact-head validation on `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769: **419/419 tests PASS, 72/72 mutants KILLED**, failures 0, errors 0 (Windows x64, Python 3.14.4). Rust workspace, PowerShell, V1 isolation, change-impact and documentation hygiene also PASS. R3, PSG and workflow validation were SKIPPED, not counted as PASS.
+- Intermediate pre-merge validation on `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769: **419/419 tests PASS, 72/72 mutants KILLED**, failures 0, errors 0 (Windows x64, Python 3.14.4). The final merged candidate was separately validated by CI #48079712447 on `d374a89ab3519ef98f5a68a7ac13aff5765bc999`; see the current status above. Rust workspace, PowerShell, V1 isolation, change-impact and documentation hygiene also PASS in the intermediate run. R3, PSG and workflow validation were SKIPPED, not counted as PASS.
 
 **Z80-INT-002B boundary-handshake auxiliary model (2026-12-03):** 16 tests distinguish reaching a temporal edge from granting CPU consumption of the T-state. They cover safe-horizon stops, pre-edge obligations, endpoint ties as an unordered set, partial/full resolution, same-edge release without double-advance, stale grants, LateInput and rejection of fractional edges. The model is independent Python using exact `Fraction`; it does not implement admission, global W, deadlines lifecycle, WAIT, IRQ/NMI, I/O, snapshot composition or production Rust. These cases are auxiliary evidence for the already implemented bridge handshake and do not reopen R3 or promote a gate.
 

@@ -8,8 +8,8 @@ This is a **review-only task**. Do not modify repository files, generate commits
 
 **Current governance is not negotiable by this brief:**
 - R0: APPROVED.
-- R1: v0.3.21 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record dated 05/12/2026 is historical and was superseded by the 07/12/2026 governance reset.
-- R2: **BLOCKED / NOT APPROVED** pending independent re-audit, formal closeout and explicit R2 gate approval. AUD-005 scope is owner-ratified: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
+- R1: v0.3.22 is the working contractual baseline; Gate R1 is **NOT APPROVED** pending its own independent review and explicit approval. The R2 candidate evidence listed below is associated with R1 v0.3.21; compatibility with v0.3.22 has not been assessed.
+- R2: **BLOCKED / NOT APPROVED** pending sequential R1 approval, independent R2 re-audit, formal closeout and explicit R2 gate approval. AUD-005 scope is owner-ratified: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
 - R3, R4 and R5: NOT APPROVED.
 - No production CHRONOS/V2 code before current R5 approval.
 
@@ -31,12 +31,12 @@ Historical publication baseline at initial precheck (superseded):
 - PR #1606 documentation merge: `56f16df03eb7a197e313a3d860bf1116137840b2`.
 - PR #1606 documentation candidate HEAD: `e0ea4c7eca16186b28be44168cf845792aa56260`, CI #47995948769. R2 test job was SKIPPED in this documentation run.
 
-Latest publication after the owner ratification:
-- PR #1607 merge SHA on `main`: `ffd6af37454b978cfc16376dc48e37985699ee14`.
-- Exact validated PR HEAD: `a6ea15bded08d5a7732a655bce405402c6cf1ff7`.
-- Exact-head CI #48058902866: SUCCESS. R2 reference and R2-B candidate-local suites PASS; Windows Rust workspace, V1 isolation, PowerShell, quality/unit, change-impact and doc hygiene PASS. Workflow validation, R3 prototype and PSG diagnostic SKIPPED.
-- AUD-005 is OWNER-RATIFIED; R2 is the sole independent oracle and R2-B remains derived with no full snapshot/replay parity claim.
-- Current preliminary open findings: R2-RA-001 (primary replay/snapshot composition, HIGH pending independent confirmation) and R2-RA-006 (fixture model-version alignment, MEDIUM).
+Latest technical publication:
+- PR #1610 merge SHA on `main`: `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`.
+- Exact validated candidate HEAD: `d374a89ab3519ef98f5a68a7ac13aff5765bc999`.
+- Exact-head CI #48079712447: SUCCESS; R2 419/419 tests PASS and 72/72 mutants KILLED. Results apply only to this candidate SHA.
+- R2-RA-001 has a technical resolution through the composed snapshot/restore and replay-resume test. R2-RA-006 is NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005.
+- The independent adversarial review and formal R2 closeout remain pending. The reviewer should independently challenge the recorded technical dispositions without changing gate status.
 
 PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documentary inconsistency. Do not reopen or duplicate them.
 
@@ -47,7 +47,7 @@ PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documenta
 3. `SUN-V2/ROADMAP.md`
 4. `SUN-V2/WORK_STATE.md`
 5. `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md`
-6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.21 working baseline, NOT an approved gate.
+6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.22 working baseline, NOT an approved gate.
 7. `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
 8. `SUN-V2/docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
 9. `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
@@ -62,7 +62,7 @@ Audit the R2 primary oracle as the sole independent reference:
 - `SUN-V2/verification/r2_reference/`
 - R2 tests, mutation inventory, runners, fixtures and vectors.
 - Contract-to-test-to-mutation traceability T01–T15.
-- All post-publication corrections in PR #1605 and the documentary synchronization in PR #1606.
+- The exact-head R2 corrections in PR #1605 and #1610, the documentary sync in #1606, and the R1 v0.3.22 C16 correction in PR #1613 as a compatibility boundary only. Do not modify or approve R1.
 
 Audit R2-B only as a derived candidate:
 - `SUN-V2/verification/r2b_candidate/`
@@ -72,7 +72,7 @@ Audit R2-B only as a derived candidate:
 
 ## 5. AUD-005 — owner decision ratified; verify technical boundary
 
-The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and R2-B remains a derived candidate excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted. A bounded common projection is allowed only for semantics represented in both models and paired fixtures with matching profile, model-version identifiers and causal cut. This ratification settles scope only; it does not approve R2 or resolve the primary T11/T12 composition finding.
+The owner explicitly ratified on 2026-12-08 that R2 is the sole independent oracle and R2-B remains a derived candidate excluded from full T11/T12 snapshot/replay differential equivalence. No snapshot/replay parity claim is permitted. A bounded common projection is allowed only for semantics represented in both models and paired fixtures with matching profile, model-version identifiers and causal cut. The ratification settled scope only and did not itself approve R2 or resolve R2-RA-001; a later PR #1610 addendum records that finding's technical disposition, which this independent review must assess separately.
 
 Verify the candidate's actual represented fields and report all absent or reduced dimensions, including at least:
 - ReplayLog, accepted entries, replay identity, digest, ROM/initial-state/contract identity;
