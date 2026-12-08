@@ -1693,6 +1693,56 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(stale_result.artifact)
 
 
+
+    def test_phase_registry_requires_nonempty_scopes_and_source_domains(self):
+        profile = "SMS-NTSC"
+        revision = "SMS-NTSC-ABSTRACT-R2-1"
+        relation = PhaseRelationRecord(
+            relation_id="sms-phase-registry",
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source_domains=("cpu",),
+            phases=(1, 2),
+            precedes=((1, 2),),
+        )
+        binding = PhaseEvidenceBindingRecord(
+            evidence_id="phase-evidence",
+            relation_id=relation.relation_id,
+            profile=profile,
+            profile_revision=revision,
+            scopes=("deadline_watermark_group",),
+            source="synthetic registry validation fixture",
+            source_domain="cpu",
+        )
+        cases = (
+            (
+                replace(relation, scopes=()),
+                binding,
+                "R2-MUTATION: phase relation scopes must be non-empty",
+            ),
+            (
+                replace(relation, source_domains=()),
+                binding,
+                "R2-MUTATION: phase relation source domains must be non-empty",
+            ),
+            (
+                relation,
+                replace(binding, scopes=()),
+                "R2-MUTATION: phase evidence binding scopes must be non-empty",
+            ),
+        )
+        for invalid_relation, invalid_binding, message in cases:
+            with self.subTest(message=message):
+                state = machine(
+                    phase_relations=(invalid_relation,),
+                    phase_evidence_bindings=(invalid_binding,),
+                )
+                result = capture(state)
+                self.assertEqual(result.code, SnapshotCode.INVALID_INPUT, message)
+                self.assertIsNone(result.artifact)
+                self.assertEqual(result.active_state, state)
+
     def test_required_component_payloads_round_trip_as_opaque_versioned_records(self):
         state = machine()
         captured = capture(state)
