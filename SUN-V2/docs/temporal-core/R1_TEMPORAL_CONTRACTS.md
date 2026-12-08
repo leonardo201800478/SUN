@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 08/12/2026:** R1 v0.3.21 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. O registro de aprovação de 05/12/2026 (PR #1572) é histórico e foi supersedido pelo reset de governança de 07/12/2026, conforme `SUN-V2/PROJECT_INSTRUCTIONS.md`. Esta atualização corrige somente o metadado de governança; não altera cláusulas normativas do baseline.
+**Estado vigente em 08/12/2026:** R1 v0.3.22 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente Gemini examinou a versão anterior v0.3.21 no commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` (blob `98a010371a13edd8d66f2650044d2d52f3b09b5a`) e encontrou o blocker `TRACE-C16-R2-MAPPING` em R1-EXIT-02. A correção foi integrada; a versão v0.3.22 ainda requer revisão independente do conteúdo exato atualizado e aprovação explícita. O registro de aprovação de 05/12/2026 permanece histórico e foi supersedido pelo reset de governança de 07/12/2026.
 
 **Projeto:** SUN V2
 
@@ -8,9 +8,9 @@
 
 **Gate:** R1 — especificação verificável
 
-**Baseline contratual de trabalho:** v0.3.21. Incorpora a emenda de deadline publication (PR #1408/issue #1409), clarificações de snapshot/replay e as correções de rastreabilidade C06/NMI registradas na PR #1572. A declaração de aprovação daquela PR é histórica e está supersedida; Gate R1 permanece NÃO APROVADO.
+**Baseline contratual de trabalho:** v0.3.22. Preserva as regras de v0.3.21 e incorpora a correção de rastreabilidade C16 da PR #1613. A aprovação de 05/12/2026 é histórica e está supersedida; a revisão independente da versão v0.3.22 e a aprovação explícita continuam pendentes; Gate R1 permanece NÃO APROVADO.
 
-**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: NÃO APROVADO; v0.3.21 é baseline de trabalho.**
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: NÃO APROVADO; v0.3.22 é baseline de trabalho.**
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
@@ -802,6 +802,7 @@ Esta seção preserva o histórico das revisões anteriores. A v0.3.10 incorpora
 | P2 — distinção entre chegada à coordenada e conclusão semântica | A orientação geral da §3.2 dizia que o chamador não deveria assumir que o alvo foi alcançado quando houvesse parada, sem ressalvar `StoppedAt(T)` | v0.3.18 explicita: `StoppedAt(T)` confirma chegada à coordenada, mas não conclusão semântica nem resolução da obrigação pendente; `StoppedAt(B<T)` não alcança T; `Reached(T)` confirma ambos; R2-T04 testa a interpretação do chamador | Correção proposta; requer revisão independente do SHA candidato |
 | BLOCKER — cálculo parcial de A(E) | §16.1.10 definia o máximo, mas não tornava verificável a completude do conjunto/conversões nem proibia máximo parcial | v0.3.16 exige conjunto completo e P_d conhecido/conversível para todos; conjunto incompleto -> `Blocked`; conversão inválida -> `IndeterminateCausalOrder`; máximo parcial proibido | Correção proposta; requer revisão independente do SHA candidato |
 | DECISÃO — cancelamento C<D versus fechamento de W em D | §16.5.13 condicionava supressão a registro antes de W fechar D, mas não impedia fechar W enquanto cancelamento admitido aguardava arbitragem/dispatcher | v0.3.16 escolhe o corte causal: cancelamento admitido C<D deve ser arbitrado antes de W fechar D; atraso operacional do dispatcher não altera a decisão lógica | Correção proposta; requer revisão independente do SHA candidato |
+| BLOCKER — R1-EXIT-02: rastreabilidade de C16 entre etapas | v0.3.21 permitia conflito entre a regra geral de propriedade R2 (§16.15.5), o agrupamento C14/C15/C16 (§16.17) e o mapeamento específico C16 (§17.1) | v0.3.22 limita propriedades R2 aos requisitos cuja validação executável pertence ao modelo R2 e separa C16 para benchmarks R3/F6, conforme PR #1613 | Correção integrada; revisão independente do SHA exato v0.3.22 pendente |
 
 Limites da revisão:
 - A base v0.3.1 fornecida pelo parecer é histórica; o confronto foi feito contra o conteúdo atual v0.3.2 e R0 aprovado.
@@ -813,6 +814,9 @@ Limites da revisão:
 - A regra LateInput é uma decisão normativa do contrato de replay/watermark, não uma afirmação física de hardware.
 
 ## 20. Próximos passos
+
+
+**Atualização v0.3.22 — 08/12/2026:** revisão independente Gemini do commit `29b1667801a9c7130c354c2cfa11e7295f35ceea` / contrato blob `98a010371a13edd8d66f2650044d2d52f3b09b5a` concluiu BLOCKED por `TRACE-C16-R2-MAPPING` (R1-EXIT-02). EXIT-01 e EXIT-03 receberam PASS no escopo documental da revisão. A correção de C16 foi integrada pela PR #1613 no merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`; a versão corrigida v0.3.22 aguarda revisão independente do conteúdo exato atualizado. A validação CI #48102083988 concluiu SUCCESS no merge SHA; jobs de Rust, PowerShell, R2, R3 e PSG foram SKIPPED por não serem pertinentes às alterações. SKIPPED não equivale a PASS. Esta atualização não aprova o Gate R1, não libera R2 e não autoriza código de produção antes de R5.
 
 **Aprovação R1 v0.3.21 — 05/12/2026:** R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03 aprovados após resolução dos findings R1-S1-001 (C06/W ausente) e R1-S1-002 (fronteira NMI). PR #1572 integrada por squash no commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; CI #47516641020 SUCCESS. A autoridade para conduzir e registrar esta decisão foi delegada pelo responsável do projeto em 05/12/2026. R2 torna-se o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção é autorizado antes de R5.
 
