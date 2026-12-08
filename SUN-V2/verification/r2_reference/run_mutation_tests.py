@@ -1200,6 +1200,22 @@ def main() -> int:
             "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_replacement_rejects_duplicate_successor_effect_identity_without_mutation",
             "expected_failure_fragment": "R2-MUTATION: duplicate successor effect identity must be rejected at replacement"
         },
+        {
+            "name": "B_replay_resume_does_not_advance_cursor",
+            "source_relative": "replay_resume_reference.py",
+            "old": "input_cursor=state.input_cursor + 1,",
+            "new": "input_cursor=state.input_cursor,",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_suffix_resume",
+            "expected_failure_fragment": "R2-MUTATION: replay cursor must advance after consumption"
+        },
+        {
+            "name": "B_replay_resume_drops_consumed_effect_ledger",
+            "source_relative": "replay_resume_reference.py",
+            "old": "consumed_input_effects=state.consumed_input_effects + (effect,),",
+            "new": "consumed_input_effects=state.consumed_input_effects,",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_suffix_resume",
+            "expected_failure_fragment": "R2-MUTATION: consumed input effect must advance with cursor"
+        },
 
     )
     results = [run_mutant(**mutant) for mutant in mutants]
