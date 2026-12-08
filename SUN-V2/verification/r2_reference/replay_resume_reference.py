@@ -48,6 +48,19 @@ def restore_replay_state_from_snapshot(
         raise ValueError("restored snapshot has no replay log")
     if restored_machine.profile != admission_state.profile:
         raise ValueError("restored snapshot profile differs from admission state")
+
+    identity = admission_state.replay_identity
+    if identity is None:
+        raise ValueError("admission state has no immutable replay identity")
+    if (
+        identity.replay_id != restored_machine.replay_id
+        or identity.rom_sha256 != restored_machine.rom_sha256
+        or identity.initial_state_sha256 != restored_machine.initial_state_sha256
+        or identity.contract_version != restored_machine.contract_version
+        or identity.model_version != restored_machine.model_version
+    ):
+        raise ValueError("restored snapshot replay identity differs from admission state")
+
     if restored_machine.input_contracts != admission_state.contracts:
         raise ValueError("restored snapshot input contracts differ from admission state")
     if restored_machine.watermark != admission_state.watermark:
