@@ -577,4 +577,5 @@ Escopo inclui serviço comum de conta/autenticação/sessão, runtime de avalia�
 - A SRAM funcional da V1 é preservada; não será reimplementada neste escopo.
 - Snapshot/Save State/Rewind exigem política explícita de elegibilidade e persistência do estado RA.
 - **Slint:** login, conta e configurações RA serão integrados ao host desktop Slint. O HUD em jogo será composto com a imagem do emulador via pipeline WGPU; Slint 1.18.x oferece renderizadores WGPU para textura, mas o caminho de composição deve ser prototipado e medido.
+- **Menu de jogo:** overlay HUD enxuto, acionado e navegado pelo controle, mantendo o jogo em fullscreen (sem troca para janela desktop). Inclui retomar, RetroAchievements, controles, opções essenciais de vídeo/HUD, estado da sessão e sair. O roteamento do input deve consumir os comandos do menu sem vazá-los ao jogo; política de pausa ao abrir permanece pendente de decisão.
 - Preparação documental e contratos podem ocorrer antes de R5; nenhuma implementação de produção CHRONOS/V2 antes da aprovação vigente de R5.
