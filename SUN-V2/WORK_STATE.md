@@ -6,7 +6,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-08 — retarget R2 para R1 v0.3.22 em validação
-**Branch ativa de retarget R2:** `fix/r2-retarget-approved-r1-v0322-20261208`
+**Branch ativa de retarget R2:** `fix/r2-retarget-approved-r1-v0322-mainline-20261208`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
