@@ -122,3 +122,23 @@ Estas propostas **não alteram R1 v0.3.21** e ainda não são decisão aprovada.
 **Proposta:** igualdade de strings `phase_evidence` não é prova suficiente por si só. Uma ordem de fase só pode ser usada quando a evidência estiver vinculada a um registro de relação profile-owned contendo, no mínimo, perfil, revisão do perfil, escopo, identificador da evidência e relação/direção entre as fases. Sem binding válido ou com escopo/revisão incompatível, retornar `IndeterminateCausalOrder`; não fechar watermark nem ordenar conflito não comutativo.
 
 **Justificativa:** conserva a proibição de inferir fase física e exige proveniência verificável no modelo R2. A estrutura de dados e o mecanismo de validação são decisões de modelagem R2, não emenda ao texto normativo R1; requer ratificação antes de alterar o oracle principal.
+
+
+## 13. R2 follow-up — AUD-004/AUD-006 and admission precedence (08/12/2026)
+
+The follow-up PRs are open and must be evaluated on their exact heads:
+
+| PR | Scope | HEAD | CI | Current disposition |
+|---|---|---|---|---|
+| [#1600](https://github.com/leonardo201800478/SUN/pull/1600) | AUD-004 — per-input participant classes | `487b7f6e5e1c8af75ba48bc9ec6b44ba050f9184` | No `pull_request` workflow run found for this SHA | OPEN; CI evidence missing |
+| [#1601](https://github.com/leonardo201800478/SUN/pull/1601) | AUD-006 — profile-owned phase relations | `a7f32aedc5ae3b5766cd53088306486b63c507d1` | #47955746385 SUCCESS | OPEN; independent review pending |
+| [#1602](https://github.com/leonardo201800478/SUN/pull/1602) | Admission precedence before phase validation | `6cdffd79fc00bd970a79d886708bb74abf62d3b4` | #47989647395 SUCCESS | OPEN; independent review pending |
+
+CI #47989647395 is tied to the exact HEAD `6cdffd79fc00bd970a79d886708bb74abf62d3b4` and produced:
+
+- Primary R2 reference oracle: 409 tests, 0 failures, 0 errors; 58/58 mutation targets KILLED; no first divergence; worktree CLEAN before and after.
+- R2-B candidate: 408 tests, 0 failures, 0 errors; 23/23 mutation targets KILLED; no first divergence; worktree CLEAN before and after.
+- Environment: Windows Server 2025, Python 3.14.4, abstract `SMS-NTSC` profile. The JSON reports identify the same HEAD. Artifacts: `chronos-r2-windows-47989647395` and `chronos-r2b-candidate-windows-47989647395`.
+- PSG diagnostics, workflow validation, documentation patch hygiene and R3 disposable prototypes were SKIPPED. They are not PASS and are not covered by this result.
+
+The R2-B report remains candidate-local/derived evidence; it is not a second independent oracle. The reduced snapshot/replay cursor does not establish full `ReplayLog` equivalence for T11/T12; classify the complete differential claim as `NOT COMPARABLE`, not PASS. AUD-005 still requires explicit scope ratification. No formal reviews or review threads were present on PRs #1600–#1602 at this update. R2 remains BLOCKED / NOT APPROVED pending CI for #1600, independent review/re-audit, AUD-005 ratification, formal closeout and explicit owner approval. No PR in this sequence has been merged; no R3 or production CHRONOS/V2 work is authorized.
