@@ -1,7 +1,7 @@
 # SUN V2 — R2 audit corrections and documentary reconciliation
 **Date:** 08/12/2026
 **Repository:** `leonardo201800478/SUN`
-**Main baseline for this reconciliation:** `27137db560cb8c933a6db2034f7b464d195daf0a`
+**Main baseline for this reconciliation:** `c995684afcbfce9baa021398cff3941f5b98eab0` (PR #1605 squash merge)
 **R1 baseline:** v0.3.21, unchanged as working contract; Gate R1 not approved under current project instructions
 **Gate:** R2 remains `BLOCKED / NOT APPROVED`
 ## 1. Evidence boundary
@@ -149,3 +149,14 @@ A inspeção dos modelos confirma que R2-B não representa o mesmo contrato de s
 **Classificação:** AUD-005 fica `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`. Esta delimitação não fecha o finding nem aprova R2. Para remover o bloqueio, a revisão independente deverá aceitar formalmente a exclusão dos caminhos não representados ou exigir uma futura extensão do candidato com ReplayLog completo e fixtures pareadas. Não ampliar o modelo R2-B nem inventar campos apenas para produzir uma equivalência artificial.
 
 **Status de validação:** as PRs aguardam CI/revisão verificáveis e reauditoria independente pós-correção. R2 permanece BLOCKED / NÃO APROVADO até closeout formal e aprovação explícita.
+
+## 13. Follow-up R2 corrections integrated — PR #1605 (08/12/2026)
+
+- **Implementation PR:** [#1605](https://github.com/leonardo201800478/SUN/pull/1605), base `main`, exact candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`, squash merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`.
+- **Exact-head CI:** [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) — **SUCCESS**.
+- **R2 primary reference:** 416/416 tests PASS; 70/70 mutation cases KILLED; no recorded divergence, 0 failures and 0 errors.
+- **R2-B derived candidate:** 411/411 tests PASS; 26/26 mutation cases KILLED. This is candidate-local evidence only, not a second independent oracle.
+- **Other required checks:** Windows Rust workspace regression PASS; Windows x64 quality/unit regression PASS; V1 isolation guard PASS; PowerShell tooling PASS; change-impact classification PASS; documentation patch hygiene PASS.
+- **Explicitly skipped:** CHRONOS R3 disposable prototype, PSG diagnostic ROM generator, GitHub Actions workflow validation. SKIPPED is not PASS.
+- **Corrections integrated:** (a) profile-owned participant classes for publish/cancel/replace, structural validation before participant resolution, and no exception on malformed containers; (b) preserved temporal precedence for (D\leq W) and (C\leq A(E)); (c) profile-owned phase relation/evidence registry with non-empty scopes/source domains and source-domain binding validation in the R2 reference and snapshot model; (d) unique deadline effect identity across preconstructed books, publication and replacement in the R2 reference and R2-B candidate.
+- **Governance boundary:** no R1 contract or production CHRONOS/V2 code changed. R1 v0.3.21 remains a working baseline; Gate R1 is NOT APPROVED. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; no snapshot/replay equivalence claim is made for the unrepresented R2-B fields. R2 remains **BLOCKED / NOT APPROVED** pending AUD-005 scope ratification, final independent re-audit, formal closeout and explicit owner approval. No R3/R4/R5 promotion.
