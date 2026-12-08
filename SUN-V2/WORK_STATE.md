@@ -1520,3 +1520,5 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **Inconsistências documentais identificadas:** cabeçalho de `R1_TEMPORAL_CONTRACTS.md`, seção de status de `verification/r2_reference/README.md`, `verification/r2b_candidate/README.md`, brief Antigravity antigo e item de índice no `SUN-V2/README.md) continham status de R1/PRs supersedidos. Correção documental proposta em branch separada; nenhuma cláusula normativa R1 será alterada.
 - **Revisão Codex:** ferramenta de revisão Codex não está disponível no conjunto de ações conectado desta sessão. Não contabilizar revisão substituta como Codex.
 - **Próximos passos:** validar a PR documental; obter ratificação explícita de AUD-005; executar auditoria independente no HEAD live; resolver a composição T11/T12 se o finding for confirmado; manter R2 BLOCKED até closeout e aprovação explícita.
+
+- **Correção adicional de rastreabilidade:** PR #1607 também explicita em `R2_TRACEABILITY.md` que a continuação end-to-end T12 após capture/restore não está demonstrada pelos testes nomeados; o finding R2-RA-001 permanece sujeito à revisão independente.
