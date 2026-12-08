@@ -1681,4 +1681,3 @@ class R2DeadlineEffectIdentityTests(unittest.TestCase):
             "R2-MUTATION: preconstructed duplicate effect identities must be rejected",
         )
         self.assertEqual(result.book, malformed)
-
