@@ -65,7 +65,7 @@ The table below is a historical inventory snapshot (345 tests / 17 modules) and 
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| `test_replay_snapshot_integration.py` | 3 | T11/T12: real ReplayState admission projection, capture/restore, suffix resume, cursor/effect atomicity and end-of-log idempotence |\n| **Total** | **419** | Historical 302-test baseline plus 34 T11 snapshot-composition, 6 T12 replay-log/batch, 2 T06 deadline-frontier, 1 T15 atomicity and 3 T11/T12 composition tests. The 36 snapshot/restore mutants, 10 replay mutants, three deadline mutants and two replay-resume composition mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **345** | Historical inventory only; do not use as the current test count. |
 
 
 
