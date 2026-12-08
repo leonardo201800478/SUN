@@ -30,6 +30,7 @@ def replay_initial():
             initial_state_sha256="2" * 64,
             contract_version="R1-v0.3.22",
             model_version="R1-0.3.22",
+            profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         ),
     )
 
@@ -133,7 +134,7 @@ def machine_from_admission(replay_state):
         rom_sha256=identity.rom_sha256,
         initial_state_sha256=identity.initial_state_sha256,
         contract_version=identity.contract_version,
-        profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+        profile_revision=identity.profile_revision,
         required_components=required,
         component_payloads=payloads,
         input_contracts=replay_state.contracts,
@@ -281,6 +282,7 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
             ("initial_state_sha256", "4" * 64),
             ("contract_version", "R1-v0.3.999"),
             ("model_version", "R2-foreign-model"),
+            ("profile_revision", "SMS-NTSC-FOREIGN-REVISION"),
         )
         for field, value in foreign_values:
             with self.subTest(field=field):
