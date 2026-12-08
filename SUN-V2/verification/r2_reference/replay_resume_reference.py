@@ -17,6 +17,10 @@ from replay_reference import (
 from snapshot_reference import (
     MachineState,
     ReplayInputEffect,
+    RestoreOperationRecord,
+    SnapshotArtifact,
+    _restored_line_id,
+    _snapshot_fingerprint,
     _validate_state as _validate_machine_state,
 )
 
@@ -24,6 +28,9 @@ from snapshot_reference import (
 def restore_replay_state_from_snapshot(
     admission_state: ReplayState,
     restored_machine: MachineState,
+    *,
+    source_snapshot: SnapshotArtifact,
+    restore_operation: RestoreOperationRecord,
 ) -> ReplayState:
     """Rebind the T12 replay cursor/effect prefix from a restored T11 snapshot.
 
@@ -42,6 +49,47 @@ def restore_replay_state_from_snapshot(
         raise ValueError("invalid restored machine state: " + machine_error)
     if admission_state.recalculate_required or admission_state.pending_obligations:
         raise ValueError("admission state is not at a resumable causal cut")
+
+    if not isinstance(source_snapshot, SnapshotArtifact):
+        raise ValueError("restore bridge requires the immutable source snapshot")
+    source_error = _validate_machine_state(source_snapshot.state)
+    if source_error is not None:
+        raise ValueError("invalid source snapshot state: " + source_error)
+    if (
+        source_snapshot.profile != source_snapshot.state.profile
+        or source_snapshot.model_version != source_snapshot.state.model_version
+        or source_snapshot.profile_revision != source_snapshot.state.profile_revision
+        or source_snapshot.replay_log != source_snapshot.state.replay_log
+    ):
+        raise ValueError("source snapshot metadata disagrees with its immutable state")
+    if not isinstance(restore_operation, RestoreOperationRecord):
+        raise ValueError("restore bridge requires an authenticated restore operation record")
+    if (
+        type(restore_operation.restore_operation_id) is not str
+        or not restore_operation.restore_operation_id.strip()
+        or restore_operation.snapshot_fingerprint != _snapshot_fingerprint(source_snapshot)
+        or restore_operation.parent_causal_line_id != source_snapshot.state.causal_line_id
+    ):
+        raise ValueError("restore operation does not identify the supplied source snapshot and parent line")
+    expected_child_line = _restored_line_id(
+        restore_operation.restore_operation_id,
+        source_snapshot.state.causal_line_id,
+        restore_operation.snapshot_fingerprint,
+    )
+    if restore_operation.restored_causal_line_id != expected_child_line:
+        raise ValueError("restore operation child line is not derived from its source identity")
+    if admission_state.causal_line_id != source_snapshot.state.causal_line_id:
+        raise ValueError("admission state causal line differs from snapshot source line")
+    expected_restored_machine = replace(
+        source_snapshot.state,
+        causal_line_id=expected_child_line,
+        pending_microsteps=tuple(
+            replace(item, causal_line_id=expected_child_line)
+            for item in source_snapshot.state.pending_microsteps
+        ),
+    )
+    if restored_machine != expected_restored_machine:
+        raise ValueError("restored machine does not match the authenticated snapshot fork")
 
     log = restored_machine.replay_log
     if log is None:
@@ -123,4 +171,5 @@ def restore_replay_state_from_snapshot(
         admission_state,
         applied_ids=consumed_ids,
         virtual_effects=virtual_effects,
+        causal_line_id=restored_machine.causal_line_id,
     )

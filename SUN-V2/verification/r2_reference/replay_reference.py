@@ -78,6 +78,7 @@ class ReplayState:
     virtual_effects: tuple[tuple[str, str], ...] = ()
     accepted_batches: tuple[tuple[str, ...], ...] = ()
     replay_identity: ReplayIdentity | None = None
+    causal_line_id: str = "line-root"
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,8 @@ def _validate_state(state: object) -> str | None:
     """Validate participant contracts, admitted sequence, and replay ledgers."""
     if not isinstance(state, ReplayState) or type(state.profile) is not str or not state.profile.strip():
         return "invalid replay state/profile"
+    if type(state.causal_line_id) is not str or not state.causal_line_id.strip():
+        return "invalid causal line identity"
     identity = state.replay_identity
     if identity is not None:
         if (

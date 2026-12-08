@@ -1289,6 +1289,22 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: bridge must reject"
         },
 
+        {
+            "name": "B_replay_bridge_accepts_sibling_line_admission_state",
+            "source_relative": "replay_resume_reference.py",
+            "old": "if admission_state.causal_line_id != source_snapshot.state.causal_line_id:",
+            "new": "if False and admission_state.causal_line_id != source_snapshot.state.causal_line_id:",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_forks_admission_state_onto_distinct_causal_lines",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject admission state rebound to a sibling causal line"
+        },
+        {
+            "name": "B_replay_bridge_accepts_machine_from_wrong_causal_line",
+            "source_relative": "replay_resume_reference.py",
+            "old": "if restored_machine != expected_restored_machine:",
+            "new": "if False:",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_restore_bridge_rejects_machine_from_other_causal_line",
+            "expected_failure_fragment": "R2-MUTATION: bridge must reject machine state from another causal line"
+        },
     )
     results = [run_mutant(**mutant) for mutant in mutants]
     report = {
