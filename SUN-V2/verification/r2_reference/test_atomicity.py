@@ -40,15 +40,15 @@ def temporal_state(
 
 
 def snapshot_state(*, watermark=0, interrupts=None):
-    """Build a valid R1 v0.3.21 snapshot fixture with an immutable empty replay log."""
+    """Build a valid R1 v0.3.22 snapshot fixture with an immutable empty replay log."""
     replay_id = "atomicity-replay"
-    model_version = "R1-0.3.21"
+    model_version = "R1-0.3.22"
     replay_log = build_replay_log(
         replay_id=replay_id,
         rom_sha256="1" * 64,
         profile="SMS-NTSC",
         initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.21",
+        contract_version="R1-v0.3.22",
         model_version=model_version,
         entries=(),
     )
@@ -58,7 +58,7 @@ def snapshot_state(*, watermark=0, interrupts=None):
         replay_id, "line-root", (), (), replay_log,
         rom_sha256="1" * 64,
         initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.21",
+        contract_version="R1-v0.3.22",
         profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         required_components=(
             "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
@@ -179,7 +179,7 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         artifact = capture(source).artifact
         active = snapshot_state(watermark=5)
         result = restore(
-            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21",
+            active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.22",
             restore_operation_id="atomicity-restore",
             parent_causal_line_id="line-root",
             registry=RestoreRegistry(),
@@ -208,7 +208,7 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
         valid_artifact = capture(base).artifact
         seeded = restore(
             active, valid_artifact,
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.22",
             restore_operation_id="seed-restore",
             parent_causal_line_id="line-root",
             registry=RestoreRegistry(),
@@ -254,7 +254,7 @@ class R2T15CrossSubsystemAtomicityTests(unittest.TestCase):
 
             restored = restore(
                 active, artifact, expected_profile="SMS-NTSC",
-                expected_version="R1-0.3.21",
+                expected_version="R1-0.3.22",
                 restore_operation_id=f"reject-{index}",
                 parent_causal_line_id="line-root",
                 registry=registry_before,
