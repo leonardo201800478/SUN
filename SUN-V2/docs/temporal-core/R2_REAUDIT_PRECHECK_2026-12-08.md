@@ -80,7 +80,7 @@ Blob SHAs are Git object identities, not SHA-256 file digests. The independent r
 
 - **Severity:** MEDIUM.
 - **Classification:** FACT.
-- **Evidence:** `verification/r2_reference/README.md` still lists R1 APPROVED and says AUD-008/#1588 is pending; `verification/r2b_candidate/README.md` says R1 v0.3.21 is approved; the old Antigravity brief says the R1 contract is approved and explicitly marks itself superseded; `SUN-V2/README.md` contains a resource index entry saying v0.3.21 APROVADA.
+- **Evidence at inspected main base SHA:** `verification/r2_reference/README.md` listed R1 APPROVED and AUD-008/#1588 as pending; `verification/r2b_candidate/README.md` said R1 v0.3.21 was approved; the old Antigravity brief described R1 as approved and marked itself superseded; `SUN-V2/README.md` had a resource index entry saying v0.3.21 APROVADA. This documentation PR corrects those current-status statements; historical entries remain explicitly historical.
 - **Disposition:** synchronize status metadata with current project authority; preserve historical records as historical.
 
 ### R2-RA-005 — Codex independent review not executed in this session
