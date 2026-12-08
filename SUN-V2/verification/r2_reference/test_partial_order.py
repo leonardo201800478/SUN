@@ -135,9 +135,7 @@ class R2T07PartialOrderTests(unittest.TestCase):
                 result = publish_deadline(
                     DeadlineBook(), state, owner="cpu", identity="evt",
                     generation=1, at_common=Fraction(10),
-                    effect_id="effect:evt:1", phase_order=1,
-                    phase_evidence="phase-evidence",
-                    phase_relation_id=relation.relation_id,
+                    effect_id="effect:evt:1",
                 )
                 self.assertEqual(result.code, DeadlineCode.INVALID_INPUT, message)
                 self.assertEqual(result.book, DeadlineBook())
