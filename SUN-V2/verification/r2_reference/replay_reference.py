@@ -36,6 +36,17 @@ class InputContract:
 
 
 @dataclass(frozen=True)
+class ReplayIdentity:
+    """Immutable identity binding the admission state to one replay session."""
+
+    replay_id: str
+    rom_sha256: str
+    initial_state_sha256: str
+    contract_version: str
+    model_version: str
+
+
+@dataclass(frozen=True)
 class ExternalInput:
     identity: str
     input_class: str
@@ -65,6 +76,7 @@ class ReplayState:
     recalculate_required: tuple[str, ...] = ()
     virtual_effects: tuple[tuple[str, str], ...] = ()
     accepted_batches: tuple[tuple[str, ...], ...] = ()
+    replay_identity: ReplayIdentity | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +148,21 @@ def _validate_state(state: object) -> str | None:
     """Validate participant contracts, admitted sequence, and replay ledgers."""
     if not isinstance(state, ReplayState) or type(state.profile) is not str or not state.profile.strip():
         return "invalid replay state/profile"
+    identity = state.replay_identity
+    if identity is not None:
+        if (
+            not isinstance(identity, ReplayIdentity)
+            or any(type(value) is not str or not value.strip() for value in (
+                identity.replay_id, identity.contract_version, identity.model_version,
+            ))
+            or any(
+                type(value) is not str
+                or len(value) != 64
+                or any(char not in "0123456789abcdef" for char in value)
+                for value in (identity.rom_sha256, identity.initial_state_sha256)
+            )
+        ):
+            return "invalid replay identity"
     if type(state.participants) is not tuple or type(state.contracts) is not tuple or type(state.accepted) is not tuple:
         return "invalid replay collections"
     if (
