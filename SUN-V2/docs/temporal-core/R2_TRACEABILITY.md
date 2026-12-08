@@ -1,7 +1,7 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 continua BLOCKED para equivalência diferencial de snapshot/replay R2-B. R2 permanece BLOCKED / NÃO APROVADO até ratificação de escopo, reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1605 integrada:** merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`. R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-004/AUD-006 e precedência corrigidas; AUD-005 scope OWNER-RATIFIED em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. R2 permanece BLOCKED / NÃO APROVADO até reauditoria independente, closeout e aprovação explícita. R1 v0.3.21 permanece baseline de trabalho, Gate R1 NÃO APROVADO.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
@@ -19,7 +19,7 @@
 | AUD-002 | FAIL somente em R2-B: falha tardia em `accept_batch()` publica prefixo e ledger permite efeitos reservados ausentes | Correção candidate-local integrada pela PR #1596 (CI PASS); não altera R2 principal |
 | AUD-003 | PASS focalizado (60 testes) | Não equivale à suíte completa |
 | AUD-004 | Interpretação ratificada conforme R1 §16.1.9–10: conjunto ausente/vazio/incompleto/owner omitido → Blocked | Implementação no oracle primário em PR #1600; classes publish/cancel/replace separadas; CI e reauditoria pendentes |
-| AUD-005 | BLOCKED para equivalência diferencial de snapshot R2-B | R2-B não deve alegar cobertura equivalente de T11/T12; escopo reduzido documentado separadamente |
+| AUD-005 | OWNER-RATIFIED: exclusão da equivalência diferencial integral de snapshot/replay R2-B | R2-B é derivado; não alegar paridade T11/T12; projeção comum somente com semântica e fixtures pareadas comprovadas |
 | AUD-006 | Interpretação ratificada: somente relação/evidência profile-owned prova ordem; ausência/incompatibilidade → IndeterminateCausalOrder | Implementação R2 + snapshot e alinhamento R2-B em PR #1601; CI e reauditoria pendentes |
 | AUD-007 | PASS focalizado (19 testes por árvore) | Campanha completa de mutação NOT RUN |
 | AUD-008 | FAIL documental | Atualizar matriz R2-B, marcar v0.3.19 como supersedida e reconciliar WORK_STATE/autoridade |
@@ -41,7 +41,7 @@ R2-B é candidato diferencial restrito, derivado de snapshot da referência; nã
 | **T09 WAIT** | §8, 16.8 | C09 | `test_wait.py::R2T09WaitTests` | TW automático e WAIT ativo amostrado em T2/TWs | UNKNOWN → Blocked sem TW especulativo; fixture não é promovida a FACT | Cada TW adicional reamostra; ciclo não conclui antes do orçamento automático | Orçamento TW finito e excesso rejeitado | Não aplicável; amostragem segue os pontos definidos pelo contrato |
 | **T10 IRQ/NMI/acknowledge** | §9, 16.9 | C10 | `test_irq.py::R2T10InterruptTests`; apoio de `test_atomicity.py` | INT boundary, NMI falling edge, EI delay, vetor amostrado uma vez | Linha tardia, borda incorreta, conflito simultâneo UNKNOWN; UnsupportedSnapshot quando commit é UNKNOWN | Antes/depois do ponto de amostragem; acknowledge e commit do dispositivo independentes | Não aplicável à linha de interrupção abstrata | Empate conflitante é indeterminado; nenhuma ordem de inserção vira precedência |
 | **T11 Snapshot/restore** | §11, 16.10 | C11 | `test_snapshot.py::R2T11SnapshotTests` | Round-trip de todos os estados suportados, ledger e cursor | UnsupportedSnapshot/IncompatibleSnapshot e restore inválido sem substituição parcial | Corte entre sample/commit, acknowledge e deadlines em cada estado | Estado Failed e ledger parcial preservados; recursos finitos em T15 | Não aplicável: restauração compara o corte e a sequência exatos |
-| **T12 Replay/admissão** | §12, 16.1, 16.11–16.12 | C13, C11 | `test_replay.py::R2T12ReplayTests`; apoio de `test_snapshot.py` | Replay contínuo e após restore; entrada T>A(E) aceita | T<=A(E) → LateInput; conjunto incompleto → Blocked; conversão inválida → Indeterminate; ID divergente → InvalidInput | T=F_d idempotente só sem nova entrada/obrigação; nova entrada no mesmo instante é LateInput; H_d invalidado exige recálculo | Sequência/ledger não pode ser truncada; capacidade geral em T15 | Permutação de lote usa ordem lógica; empates comutativos têm ordem canônica; não comutativos sem ordem são UNKNOWN |
+| **T12 Replay/admissão** | §12, 16.1, 16.11–16.12 | C13, C11 | `test_replay.py::R2T12ReplayTests`; `test_snapshot.py` cobre snapshot separadamente, sem integração demonstrada com `ReplayState` | Replay contínuo e admissão são cobertos; **continuação end-to-end após capture/restore NÃO DEMONSTRADA** | T<=A(E) → LateInput; conjunto incompleto → Blocked; conversão inválida → Indeterminate; ID divergente → InvalidInput | T=F_d idempotente só sem nova entrada/obrigação; nova entrada no mesmo instante é LateInput; H_d invalidado exige recálculo | Sequência/ledger não pode ser truncada; capacidade geral em T15 | Permutação de lote usa ordem lógica; empates comutativos têm ordem canônica; não comutativos sem ordem são UNKNOWN |
 | **T13 Independência do host** | §§10, 16.13 | C12 | `test_host.py::R2T13HostIndependenceTests` | Core gera sequência digital independente da fila host | Drop/duplicação/overrun não retrocede nem altera o core | Diferentes tamanhos de bloco, drain, atraso, buffer cheio e recriação de dispositivo | Fila host tem capacidade finita e overrun explícito | Particionamento de blocos preserva sequência; ordem de consumo host não altera tempo virtual |
 | **T14 Microstep finito** | §§5–6, 16.6, 16.14 | C06, C07, C14 | `test_microsteps.py::R2T14MicrostepCycleTests`; `test_deadlines.py::R2BMicrostepTests` | Filho no mesmo instante usa próximo microstep e resolve obrigação identificável | Repetição sem progresso/ciclo → Blocked ou ResourceExhausted, sem mutação parcial | Limite máximo inclusivo e tentativa excedente; estado repetido não conta como progresso | **Excesso de microsteps** e ciclo finito testados explicitamente | Permutação de obrigações comutativas não altera resultado; UNKNOWN não é ordenado |
 | **T15 Overflow, erro e atomicidade** | §§12.1, 16.12, 16.14 | C01, C02, C04, C06, C08, C11, C14, C15, C16 | `test_resource.py::R2T15ResourceTests`; `test_atomicity.py::R2T15CrossSubsystemAtomicityTests`; casos de erro nos demais módulos | Reserva exatamente na capacidade, validação antes de admissão, recuperação explícita | InvalidInput/Blocked/Indeterminate/LateInput/InvariantViolation/UnsupportedSnapshot com estado preservado | Capacidade exatamente cheia vs excedida; cancelamento após commit; fronteiras W/D/P_d | **ResourceExhausted** atômico; aritmética do oráculo usa inteiros/Fraction ilimitados, logo overflow de máquina é limitação a comparar em R3, não simulado como wrap | Ordem de efeitos/ledger é explícita; não se usa ordem de inserção para desempate físico |
@@ -210,3 +210,32 @@ A PR #1589 sincronizou os resumos documentais após o merge de AUD-008. Merge SH
 | Temporal admission precedence | `D<=W` and `C<=A(E)` are classified before phase/microstep evidence; malformed descriptors remain structural errors | R2 deadline regression suite and mutation campaign |
 
 **Exact evidence:** PR #1605 candidate HEAD `75909450313bc01afca4f7b9077e37d3b42a9415`; merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS. R2 416/416 + 70/70 mutants; R2-B derived 411/411 + 26/26 mutants. R2-B is not an independent oracle. AUD-005 remains pending independent scope ratification; R2 is not approved.
+
+
+## 10. Reauditoria preliminar — composição executável T11/T12 (2026-12-08)
+
+**Finding R2-RA-001 — HIGH / OBSERVATION; gate disposition BLOCKED pending independent confirmation.**
+
+- **FACT:** `verification/r2_reference/replay_reference.py` define `ReplayState` com `accepted`, `applied_ids`, `virtual_effects` e `accepted_batches`.
+- **FACT:** `verification/r2_reference/snapshot_reference.py` define `MachineState` com `input_cursor`, `ReplayLog`, `consumed_input_ids`, `consumed_input_effects`, `causal_line_id` e dados de restore.
+- **FACT:** `test_snapshot.py` importa somente `InputContract` de `replay_reference.py`; o fixture cria `ReplayLog` diretamente e exercita `capture()/restore()` sobre `MachineState`.
+- **FACT:** `test_replay.py::test_replay_preserves_accepted_order_after_snapshot_restore` chama `accept_batch()` e `replay()`, mas não chama `capture()` nem `restore()`.
+- **OBSERVATION:** a afirmação anterior da linha T12 “Replay contínuo e após restore” excedia a cobertura demonstrada pelos testes nomeados. A matriz foi corrigida para identificar a continuação end-to-end como **NÃO DEMONSTRADA**.
+- **HYPOTHESIS / INFERENCE:** a separação pode deixar sem prova que o cursor/log/efeitos restaurados correspondem ao estado efetivamente produzido pelo motor de replay.
+- **UNKNOWN:** se existe uma integração equivalente fora dos módulos e testes examinados. A revisão independente deve procurá-la antes de confirmar o finding.
+
+**Discriminador mínimo exigido:** admitir entradas em `ReplayState`, aplicar prefixo estrito, compor o `MachineState`/ReplayLog a partir desse estado real, capturar/restaurar, retomar a sequência restante e comparar com replay contínuo, incluindo cursor, prefixo, identidade, efeitos e transações pendentes. Adicionar mutações para cursor deslocado, entrada omitida, payload/efeito divergente e identidade de replay incorreta.
+
+**Disposição:** não declarar T11/T12 composition PASS; manter R2 BLOCKED até teste/prova executável e revisão independente. Este finding não ratifica nem resolve AUD-005.
+
+
+## 10. Ratificação de escopo AUD-005 — 08/12/2026
+
+O responsável ratificou explicitamente que **R2 é o único oracle independente**. R2-B permanece candidato derivado e não é um segundo oracle independente.
+
+- AUD-005 está **OWNER-RATIFIED**: excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12.
+- Não alegar paridade de snapshot/replay, nem inferi-la por igualdade de `input_cursor`, round-trip candidate-local ou campos reduzidos.
+- Comparação por projeção comum somente é admissível campo a campo, quando a semântica é equivalente e fixtures pareadas comprovam o mesmo perfil, versão de modelo e corte causal.
+- Os fixtures default inspecionados permanecem desalinhados: R2 usa `R1-0.3.21`; R2-B usa `R1-0.3.18`. A comparabilidade dessa dimensão não está demonstrada.
+- Esta ratificação não fecha R2-RA-001: a composição end-to-end entre ReplayState e snapshot/restore no próprio R2 continua sob investigação independente.
+- Gate R2 permanece BLOCKED / NÃO APROVADO até auditoria independente, tratamento dos findings, closeout formal e aprovação explícita. R1 e R3–R5 permanecem inalterados.

@@ -1510,3 +1510,27 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - AUD-004/AUD-006 implementation follow-up, temporal admission precedence, phase provenance/snapshot validation and deadline effect identity invariants are integrated.
 - PRs #1600–#1602 were closed as superseded by #1605; #1603 was closed because its draft contained a stale R1 approval claim.
 - R1 v0.3.21 remains a working baseline; Gate R1 NOT APPROVED. R2 remains BLOCKED / NOT APPROVED pending AUD-005 scope ratification, independent re-audit, formal closeout and explicit owner approval.
+
+## Reauditoria R2 — precheck adversarial e reconciliação documental (08/12/2026)
+
+- **Base consultada:** `main` SHA `56f16df03eb7a197e313a3d860bf1116137840b2`; PR #1605/#1606 e CI exatas foram reconsultadas. Nenhuma alteração de código de produção foi realizada.
+- **Governança:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 BLOCKED / NÃO APROVADO. A ratificação de AUD-005 não foi presumida.
+- **Finding preliminar R2-RA-001 (HIGH / OBSERVATION):** T11/T12 usam estruturas distintas (`MachineState`/ReplayLog no `snapshot_reference.py`; `ReplayState` no `replay_reference.py`). Os testes de snapshot constroem ReplayLog diretamente; o teste `test_replay_preserves_accepted_order_after_snapshot_restore` apenas executa `replay()` e compara accepted/applied IDs, sem chamar capture/restore. Não foi localizado, na inspeção inicial, um teste de integração que conecte o estado real do replay ao cursor/ledger do snapshot e retome o mesmo replay após restore. Confirmar em revisão independente; não declarar defeito fechado.
+- **Limite R2-B:** `r2b_candidate/snapshot_reference.py` tem modelo reduzido (MachineState com perfil/versão/domínios/watermark/deadlines/transactions/interrupts/input_cursor; SnapshotArtifact com perfil/versão/state). Não representa ReplayLog completo, identidade/digest, linha causal, RestoreRegistry, payloads versionados ou estado completo de WAIT/IRQ. O README identifica corretamente a não comparabilidade integral, mas ainda continha metadados de R1 aprovado.
+- **Inconsistências documentais identificadas:** cabeçalho de `R1_TEMPORAL_CONTRACTS.md`, seção de status de `verification/r2_reference/README.md`, `verification/r2b_candidate/README.md`, brief Antigravity antigo e item de índice no `SUN-V2/README.md) continham status de R1/PRs supersedidos. Correção documental proposta em branch separada; nenhuma cláusula normativa R1 será alterada.
+- **Revisão Codex:** ferramenta de revisão Codex não está disponível no conjunto de ações conectado desta sessão. Não contabilizar revisão substituta como Codex.
+- **Próximos passos:** validar a PR documental; obter ratificação explícita de AUD-005; executar auditoria independente no HEAD live; resolver a composição T11/T12 se o finding for confirmado; manter R2 BLOCKED até closeout e aprovação explícita.
+
+- **Correção adicional de rastreabilidade:** PR #1607 também explicita em `R2_TRACEABILITY.md` que a continuação end-to-end T12 após capture/restore não está demonstrada pelos testes nomeados; o finding R2-RA-001 permanece sujeito à revisão independente.
+
+- **Finding adicional R2-RA-006:** os fixtures de snapshot do R2 primário usam `model_version=R1-0.3.21`; os fixtures R2-B usam `R1-0.3.18`. A matriz AUD-005 só permite comparar versão quando os identificadores coincidem; a evidência atual não demonstra fixtures pareadas com a mesma versão. Classificado MEDIUM / FACT+OBSERVATION; não inferir equivalência.
+
+
+## Ratificação do escopo AUD-005 — 08/12/2026
+
+- **Decisão explícita do responsável:** R2 primário é o único oracle independente. R2-B permanece candidato derivado e não é segundo oracle independente.
+- **AUD-005:** ratificado excluir R2-B da equivalência diferencial integral de snapshot/replay T11/T12. Não alegar paridade de snapshot/replay nem inferi-la por igualdade de cursor ou round-trip candidate-local.
+- **Projeção comum:** somente comparações campo a campo com semântica correspondente e fixtures pareadas demonstrando mesmo perfil, versão de modelo e corte causal. Os fixtures default analisados continuam desalinhados (R2 `R1-0.3.21`; R2-B `R1-0.3.18`).
+- **Não resolvido:** R2-RA-001 (composição end-to-end ReplayState → snapshot/capture/restore → retomada) permanece sujeito a revisão independente. A ratificação não aprova R2.
+- **CI PR #1607:** run #48058085256 SUCCESS no HEAD `468c9ae0be8f43fa2079a7bb5c36456e2ad62e2a`; Rust workspace, R2 Python reference, V1 isolation, PowerShell, change-impact, quality/unit e documentação PASS. R3, PSG e workflow validation SKIPPED.
+- **Próximos passos:** atualizar os documentos de decisão, obter auditoria independente read-only no HEAD live e tratar os findings; manter R2 BLOCKED / NÃO APROVADO até closeout e aprovação formal. R1 e R3–R5 permanecem NÃO APROVADOS; nenhuma produção CHRONOS/V2 antes de R5.
