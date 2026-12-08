@@ -317,8 +317,8 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0 APROVADO.
-- R1 EM ELABORAÇÃO — NÃO APROVADO.
-- R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente; closeouts/ADRs anteriores permanecem históricos.
+- R1 v0.3.22 **APROVADO / CLOSED** em 08/12/2026; decisão vinculada ao blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`.
+- R2 **BLOCKED / NÃO APROVADO** até reauditoria independente, closeout e aprovação explícita; R3, R4 e R5 permanecem NÃO APROVADOS na sequência vigente.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
 - R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (07/12/2026):** gerar novo brief Antigravity usando o SHA resolvido da branch `main` no momento da execução e executar auditoria adversarial independente. Todas as correções AUD-001–008 estão integradas; R2 continua BLOCKED até revisão independente, closeout e aprovação explícita. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (08/12/2026):** concluir CI #48125321226 no HEAD `c94765c7a1d517c87da60e4f2c17a90cba6eba16` da PR #1617, que alinha snapshots/replay primários à R1 v0.3.22 aprovada. Após PASS no SHA exato, executar reauditoria adversarial independente (brief e critérios registrados na issue #1282), fechar findings e publicar closeout R2 para decisão explícita do responsável. R2-RA-001 está tecnicamente resolvido; R2-RA-006 está NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R3–R5 permanecem bloqueados pela sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
