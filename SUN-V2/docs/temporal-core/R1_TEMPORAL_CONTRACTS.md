@@ -651,7 +651,7 @@ Regras:
 2. Uma propriedade demonstrada no modelo R2 não se converte automaticamente em FACT físico.
 3. Resultado de outro emulador é OBSERVATION de implementação/referência, não prova isolada do hardware.
 4. UNKNOWN não pode ser preenchido por default, conveniência de implementação ou ordem incidental.
-5. Toda linha da matriz de rastreabilidade deve apontar para a origem do requisito e para a propriedade R2 que poderá falsificá-lo.
+5. Toda linha da matriz de rastreabilidade deve apontar para a origem do requisito e para a etapa de validação aplicável. Quando houver validação executável do modelo abstrato em R2, deve identificar a propriedade R2 correspondente; requisitos atribuídos a R3 ou F6 não exigem propriedade R2 artificial.
 6. Se fontes discordarem, registrar a divergência e restringir o perfil/alegação até existir evidência discriminante.
 
 ### 16.16 Proveniência interna e limites das fontes
@@ -676,9 +676,9 @@ Regras adicionais de proveniência:
 6. Referências MAME, ares, Gearsystem, JGenesis, BlastEm, MEKA e Genesis Plus GX são comparações de implementação; registrar revisão/commit e nunca usá-las como prova física isolada.
 7. O fato de uma fonte não mencionar um comportamento não prova sua ausência física; classificar como UNKNOWN quando a pesquisa não o resolver.
 
-### 16.17 Mapeamento de lacunas normativas para validação R2
+### 16.17 Mapeamento de lacunas normativas para validação nas etapas aplicáveis
 
-| Lacuna fechada | Contratos | Propriedade R2 associada |
+| Lacuna fechada | Contratos | Propriedade/validação na etapa aplicável |
 |---|---|---|
 | Progresso local, horizonte e watermark global | C01, C04, C05 | T01, T04, T05 |
 | Fronteira de admissão A(E), progresso dos participantes e invalidação de H_d | C04, C06, C13 | T04, T06, T12 |
@@ -691,7 +691,8 @@ Regras adicionais de proveniência:
 | Linha, borda, latch e acknowledge | C10, C11 | T10, T11 |
 | Corte causal e restore atômico | C11, C13, C15 | T11, T12, T15 |
 | Ordem de ingestão, atomicidade de lote e concorrência | C07, C13 | T06, T12, T13, T15 |
-| Saturação e observabilidade sem perturbação | C14, C15, C16 | T14, T15 e benchmarks R3 |
+| Progresso finito e tratamento de erros de recursos | C14, C15 | T14, T15 |
+| Custo previsível e contenção de alocações em hot paths | C16 | Benchmarks R3; medição integrada da primeira fatia (F6) |
 | Independência do host de áudio/vídeo | C12 | T13 |
 
 ## 17. Matriz de rastreabilidade dos contratos
