@@ -109,7 +109,7 @@ Uma sequência estável pode ordenar a apresentação do trace ou operações co
 
 Cada obrigação contém proprietário, identidade estável, geração, instante causal, classe de efeito e estado. Cancelamento/substituição invalida a geração anterior. A varredura integral do conjunto de obrigações substitui qualquer agenda eficiente: o oráculo escolhe somente obrigações cuja precedência esteja demonstrada.
 
-A corrida cancelamento (C<D) segue o corte causal aprovado em R1: cancelamento admitido deve ser arbitrado antes de (W) fechar (D); atraso operacional de dispatch não muda o resultado lógico. O modelo registra separadamente admissão, arbitragem, claim e aplicação do efeito.
+A corrida cancelamento (C<D) segue o corte causal descrito no baseline R1 em elaboração: cancelamento admitido deve ser arbitrado antes de (W) fechar (D); atraso operacional de dispatch não muda o resultado lógico. O modelo registra separadamente admissão, arbitragem, claim e aplicação do efeito.
 
 ### 3.5 Transações
 
@@ -344,7 +344,7 @@ R2 só pode ser aprovado quando:
 | 2026-11-24 | R1 v0.3.18; aprovado em `ac912f342ff303b3fdc554b90d00e85b23d86c76`; merge `88e105d6495f7f5105502e53666a7b0d29f77572` | Responsável aprovou publicação da PR #1281 e autorizou início de R2 | R1 APROVADO; R2 iniciado |
 | 2026-11-24 | R2 v0.1 | Estrutura inicial do oráculo, independência, matriz de propriedades e sequência R2-A–R2-E | Rascunho; requer revisão e execução |
 
-Este documento é um plano executável de verificação em evolução. Não altera retroativamente os contratos normativos aprovados em R1.
+Este documento é um plano executável de verificação em evolução. Não altera o baseline contratual R1, que permanece em elaboração e sem aprovação do Gate R1.
 
 
 ### 8.1.1 Reexecução após findings Codex — HEAD `a8cef1bcc39e284729a7a55fc16e27deb9fb4b22`
@@ -543,7 +543,7 @@ A revisão do HEAD `ff57ca2d2500906cbfefe3ca43d8b35745a5a97b` identificou quatro
 - **P2 — instante da nova geração em substituição atômica:** a API `replace_deadline()` representa uma única operação causal em `cancel_at`. Após validar o cancelamento e o descritor/admissão da nova publicação, `new_at_common < cancel_at` é rejeitado como `LateInput`; `new_at_common == cancel_at` retorna `IndeterminateCausalOrder`, pois a API não fornece relação causal/microstep explícita entre a substituição e a nova geração. Ambas as rejeições devolvem o livro original, sem cancelamento parcial. Esta é uma restrição conservadora do modelo de referência para a operação atômica; não é afirmação física nem alteração do texto normativo R1.
 - **P2 — igualdade explícita D=W no fechamento:** foi adicionado teste discriminante para deadline ainda `Scheduled` com `D == W) já fechado; `close_watermark()` rejeita sem reivindicar o evento nem mutar o livro.
 
-A documentação geral foi reconciliada: o README da raiz e `SUN-V2/README.md` agora indicam R1 APROVADO em 24/11/2026, R2 EM ANDAMENTO e R3–R5 BLOQUEADOS. O README do oráculo identifica explicitamente a execução de 80 testes no HEAD anterior como histórica e registra a evidência do novo candidato.
+Registro histórico: uma reconciliação documental anterior indicou R1 APROVADO e R2 EM ANDAMENTO. Esse estado foi supersedido pelo reset de governança vigente em 07/12/2026: R1 v0.3.21 é baseline de trabalho, Gate R1 NÃO APROVADO; R2 permanece BLOCKED / NÃO APROVADO; R3–R5 não aprovados.
 
 **Evidência vinculada — CI #10681:** [run](https://github.com/leonardo201800478/SUN/actions/runs/45530977080) — **SUCCESS** no HEAD `8c466dcaa1b5d5b4d6e9f076a03a1df9f0a2f2ab`. CHRONOS R2: **89/89 PASS**, runner dedicado em duas execuções e comando literal `python -m unittest -v`; worktree CLEAN. Python 3.14.4 / Linux x86_64. SHA-256: `chronos_reference.py` = `d972005df827412bed74f0d1cc655e64fdad2aae3325f1f8842e4d4b5b531edb`; `deadline_reference.py` = `4a3999f3c0fa800a0feca4e35ffa5297e34a0eea0e6562014005f6b22496e942`; runner = `a22448b28fb8a37e033c17bcc0c47e4aa9c8997a9109dea1afee70f5a9019fa6`; `test_deadlines.py` = `fb33bda1923ca1d026fdb70a1c4a9ef11adb6a71b0fe8357a4ff2cc46a6ca9c7`; `test_temporal_core.py` = `c9fce1e6e3d247e9811d3a0c252066a91af8e81cc2ae2e08a32cf4a13ee03770`. Actionlint, higiene documental e supervisor de qualidade Rust: PASS. Workspace Rust, Windows e hardware: SKIPPED, não PASS.
 
