@@ -1604,6 +1604,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             expected_version="R1-0.3.22",
             restore_operation_id="restore-negative-phase-order",
             parent_causal_line_id=captured.artifact.state.causal_line_id,
+            registry=RestoreRegistry(),
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         restored_deadline = restored.restored_state.deadlines[0]
