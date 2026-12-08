@@ -4,7 +4,8 @@ from dataclasses import replace
 from fractions import Fraction
 
 from replay_reference import (
-    ExternalInput, InputContract, Participant, ReplayCode, ReplayState, replay,
+    ExternalInput, InputContract, Participant, ReplayCode, ReplayIdentity,
+    ReplayState, replay,
 )
 from snapshot_reference import (
     DomainState, InterruptRecord, MachineState, ReplayInputEffect,
@@ -23,6 +24,13 @@ def replay_initial():
         ),
         (InputContract("port-write", ("cpu", "vdp")),),
         Fraction(2),
+        replay_identity=ReplayIdentity(
+            replay_id="r2-t12-replay",
+            rom_sha256="1" * 64,
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.22",
+            model_version="R1-0.3.22",
+        ),
     )
 
 
@@ -54,6 +62,10 @@ def machine_from_admission(replay_state):
     ):
         raise AssertionError("fixture requires complete exact participant progress")
 
+    identity = replay_state.replay_identity
+    if identity is None:
+        raise AssertionError("fixture requires an immutable replay identity")
+
     entries = tuple(
         ReplayLogEntry(
             sequence=item.sequence,
@@ -69,12 +81,12 @@ def machine_from_admission(replay_state):
         for item in replay_state.accepted
     )
     log = build_replay_log(
-        replay_id="r2-t12-replay",
-        rom_sha256="1" * 64,
+        replay_id=identity.replay_id,
+        rom_sha256=identity.rom_sha256,
         profile=replay_state.profile,
-        initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.22",
-        model_version="R1-0.3.22",
+        initial_state_sha256=identity.initial_state_sha256,
+        contract_version=identity.contract_version,
+        model_version=identity.model_version,
         entries=entries,
     )
     consumed = tuple(replay_state.applied_ids)
@@ -103,7 +115,7 @@ def machine_from_admission(replay_state):
     )
     return MachineState(
         profile=replay_state.profile,
-        model_version="R1-0.3.22",
+        model_version=identity.model_version,
         domains=tuple(
             DomainState(item.name, item.progress_common, Fraction(0))
             for item in replay_state.participants
@@ -113,14 +125,14 @@ def machine_from_admission(replay_state):
         transactions=(),
         interrupts=InterruptRecord(),
         input_cursor=len(consumed),
-        replay_id="r2-t12-replay",
+        replay_id=identity.replay_id,
         causal_line_id="line-root",
         consumed_input_ids=consumed,
         consumed_input_effects=effects,
         replay_log=log,
-        rom_sha256="1" * 64,
-        initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.22",
+        rom_sha256=identity.rom_sha256,
+        initial_state_sha256=identity.initial_state_sha256,
+        contract_version=identity.contract_version,
         profile_revision="SMS-NTSC-ABSTRACT-R2-1",
         required_components=required,
         component_payloads=payloads,
@@ -210,6 +222,78 @@ class R2T11T12ReplaySnapshotCompositionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             restore_replay_state_from_snapshot(prefix.state, forged)
         self.assertEqual(machine.replay_log.entries[1].payload, "payload-b")
+
+
+    def test_restore_rejects_active_machine_with_different_replay_id(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        prefix_machine = machine_from_admission(prefix.state)
+        captured = capture(prefix_machine)
+        self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
+
+        foreign_identity = replace(
+            replay_initial().replay_identity,
+            replay_id="r2-foreign-replay",
+        )
+        foreign_active = machine_from_admission(
+            replace(replay_initial(), replay_identity=foreign_identity),
+        )
+        result = restore(
+            foreign_active,
+            captured.artifact,
+            expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.22",
+            restore_operation_id="r2-cross-replay-restore",
+            parent_causal_line_id=captured.artifact.state.causal_line_id,
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(
+            result.code,
+            SnapshotCode.INCOMPATIBLE,
+            "R2-MUTATION: restore must reject a snapshot from another replay ID",
+        )
+        self.assertIsNone(result.restored_state)
+        self.assertEqual(result.active_state, foreign_active)
+
+    def test_restore_bridge_rejects_foreign_admission_identity(self):
+        prefix = replay(replay_initial(), accepted_inputs(), target=Fraction(5))
+        self.assertEqual(prefix.code, ReplayCode.OK, prefix.detail)
+        prefix_machine = machine_from_admission(prefix.state)
+        captured = capture(prefix_machine)
+        self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
+
+        restored = restore(
+            machine_from_admission(replay_initial()),
+            captured.artifact,
+            expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.22",
+            restore_operation_id="r2-identity-bridge-restore",
+            parent_causal_line_id=captured.artifact.state.causal_line_id,
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
+        self.assertIsNotNone(restored.restored_state)
+
+        identity = prefix.state.replay_identity
+        foreign_values = (
+            ("replay_id", "r2-foreign-replay"),
+            ("rom_sha256", "3" * 64),
+            ("initial_state_sha256", "4" * 64),
+            ("contract_version", "R1-v0.3.999"),
+            ("model_version", "R2-foreign-model"),
+        )
+        for field, value in foreign_values:
+            with self.subTest(field=field):
+                foreign_identity = replace(identity, **{field: value})
+                foreign_admission = replace(
+                    prefix.state, replay_identity=foreign_identity,
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "replay identity differs",
+                ):
+                    restore_replay_state_from_snapshot(
+                        foreign_admission, restored.restored_state,
+                    )
 
 
 if __name__ == "__main__":
