@@ -83,6 +83,29 @@ def publish(book, state, *, identity="evt", generation=1, at=10,
 
 
 class R2BPublicationTests(unittest.TestCase):
+    def test_publication_retroactivity_precedes_unbound_phase_relation(self):
+        state = make_state(
+            profile="SMS-NTSC-ABSTRACT",
+            domains=(
+                ClockDomain(
+                    "cpu", Fraction(1), progress_local=Fraction(0),
+                    horizon_local=Fraction(100),
+                ),
+                ClockDomain(
+                    "vdp", Fraction(1), progress_local=Fraction(5),
+                    horizon_local=Fraction(100),
+                ),
+            ),
+            expected_participants=("cpu", "vdp"),
+        )
+        book = DeadlineBook()
+        result = publish(
+            book, state, at=Fraction(4),
+            phase_order=1, phase_evidence="unregistered-evidence",
+        )
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, book)
+
     def test_publication_empty_or_owner_omitted_class_set_is_blocked(self):
         baseline = machine(participants=("cpu", "vdp"))
         cases = (
@@ -645,6 +668,15 @@ class R2BCancellationRaceTests(unittest.TestCase):
             at_common=Fraction(2),
         )
         self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+
+    def test_cancel_retroactivity_precedes_unbound_phase_relation(self):
+        result = cancel_deadline(
+            self.initial, machine(progress=2), owner="cpu", identity="evt",
+            generation=1, at_common=Fraction(2),
+            phase_order=1, phase_evidence="unregistered-evidence",
+        )
+        self.assertEqual(result.code, DeadlineCode.LATE_INPUT)
+        self.assertEqual(result.book, self.initial)
 
     def test_cancel_at_deadline_without_causal_relation_is_indeterminate(self):
         state = machine(progress=2)
