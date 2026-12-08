@@ -1588,3 +1588,14 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **CI exata:** [#48174462005](https://github.com/leonardo201800478/SUN/actions/runs/48174462005) SUCCESS; R2 425/425 e 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411 e 26/26 mutantes KILLED. Change-impact, doc hygiene e quality/unit PASS; demais jobs listados no cabeçalho ficaram SKIPPED.
 - **Revisão adversarial interna / limite remanescente:** a ponte valida a consistência estrutural do `RestoreOperationRecord` com snapshot e linha filha, mas não recebe a coleção `RestoreRegistry` para verificar membership/uniqueness global do ID. `restore()` valida a registry e os testes passam o registro emitido por ela. A revisão independente deve decidir explicitamente se essa fronteira de confiança é suficiente para R1 §16.11.9 ou se a ponte também deve exigir a registry. Isso não foi tratado como finding confirmado nem como prova de falha.
 - **Disposição:** RESOLVED TECHNICALLY no candidato, sujeito à revisão independente. Não é closeout do finding nem aprovação de R2. Nenhum resultado é transferido para outro SHA.
+
+
+## R2-RA-009 — continuidade da RestoreRegistry e membership T11/T12 (08/12/2026)
+
+- **Finding:** OBSERVATION / hardening candidate na Issue [#1625](https://github.com/leonardo201800478/SUN/issues/1625), derivada da fronteira de confiança apontada na Issue #1624.
+- **Risco sob avaliação:** `restore()` aceitava `registry=None` e sintetizava uma registry vazia; a ponte T11/T12 não verificava se o `RestoreOperationRecord` pertencia à registry validada nem se o histórico global continha IDs duplicados.
+- **Branch de correção:** `fix/r2-restore-registry-provenance-20261208`, criada a partir do HEAD documental `c4c4c39405cdcbe1f8ade153013774d405bdacbf` da PR #1617.
+- **Mudanças candidatas:** registry explícita obrigatória em `restore()`; registry também obrigatória na ponte; validação integral da registry e membership do registro; documentação de que o chamador deve transportar o valor imutável retornado por cada restore.
+- **Testes adicionados:** registry ausente rejeitada sem mutação; registro válido estruturalmente mas ausente da registry rejeitado; registry duplicada rejeitada. Mutantes dirigidos cobrem fallback implícito e bypass de membership.
+- **Validação:** ainda não executada no HEAD final desta branch. Nenhum resultado de CI anterior foi transferido. O CI deve validar o SHA exato depois da abertura da PR empilhada.
+- **Governança:** R2-RA-008 permanece RESOLVED TECHNICALLY no candidato anterior, sujeito à revisão independente. R2-RA-009 aguarda CI e revisão independente. R2 permanece BLOCKED / NÃO APROVADO; R3–R5 e produção CHRONOS/V2 permanecem bloqueados.
