@@ -1200,6 +1200,22 @@ def main() -> int:
             "target_test": "test_deadlines.R2DeadlineEffectIdentityTests.test_replacement_rejects_duplicate_successor_effect_identity_without_mutation",
             "expected_failure_fragment": "R2-MUTATION: duplicate successor effect identity must be rejected at replacement"
         },
+        {
+            "name": "B_replay_restore_ignores_snapshot_cursor",
+            "source_relative": "replay_resume_reference.py",
+            "old": "applied_ids=consumed_ids,",
+            "new": "applied_ids=(),",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume",
+            "expected_failure_fragment": "R2-MUTATION: restored replay cursor must bind the consumed log prefix"
+        },
+        {
+            "name": "B_replay_restore_ignores_snapshot_effect_ledger",
+            "source_relative": "replay_resume_reference.py",
+            "old": "virtual_effects=virtual_effects,",
+            "new": "virtual_effects=(),",
+            "target_test": "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests.test_accepted_replay_prefix_survives_capture_restore_and_same_replay_resume",
+            "expected_failure_fragment": "R2-MUTATION: restored effect ledger must bind the consumed log prefix"
+        },
 
     )
     results = [run_mutant(**mutant) for mutant in mutants]

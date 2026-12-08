@@ -44,7 +44,7 @@ No third-party dependencies are required. The model uses exact rational arithmet
 
 ## Declared test inventory (execution status must be bound to a SHA)
 
-The historical 302-test R2 reference baseline is extended in this candidate with **31 additional T11 snapshot-composition tests**, **6 T12 replay-log/batch tests**, **2 T06 deadline-frontier tests** and **1 T15 cross-subsystem atomicity test**, bringing this checkout to **345 deterministic tests** across 17 modules. Three new T11 regressions cover same-instant replay-log ordering, binding ROM/initial-state/contract identity, and rejecting restore into a machine with a different replay identity. The 49 mutation targets are inventoried separately; neither inventory count is a PASS claim. The 16 Z80-INT-002B boundary-handshake auxiliary tests are already included in the historical 302-test baseline. These counts describe the files currently inventoried; they do not establish that this suite passed on the current main HEAD or conforms to R1 v0.3.21. The suites are test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
+The table below is a historical inventory snapshot (345 tests / 17 modules) and is not the current execution count. The latest exact-head baseline before this branch is CI #48058902866 on `a6ea15bded08d5a7732a655bce405402c6cf1ff7`: R2 416/416 tests and 70/70 mutants KILLED. This branch adds three T11/T12 composition tests and two targeted replay-resume mutants. Therefore the expected candidate totals are **419 tests / 72 mutants**, pending exact-head CI; these expected totals are not a PASS claim. The suites remain test-only, use exact rational/integer coordinates, and do not import production CHRONOS/V2 code.
 
 | Test module | Cases | R2 coverage |
 |---|---:|---|
@@ -65,12 +65,19 @@ The historical 302-test R2 reference baseline is extended in this candidate with
 | `test_coordinator_conformance.py` | 1 | Coordinator shared vectors: cross-checks candidate advance semantics against the independent reference |
 | `test_candidate_clock_vectors.py` | 2 | Candidate bridge: regenerates 96 exact clock/phase/future-edge vectors from the independent R2 oracle; not a new R2 semantic property |
 | `test_candidate_clock_boundary_vectors.py` | 2 | Candidate boundary fixture integrity: regenerates nine exact u64/u128 edge and overflow vectors from the independent R2 Fraction model; not a new R2 semantic property |
-| **Total** | **345** | Historical 302-test baseline plus 34 T11 snapshot-composition, 6 T12 replay-log/batch, 2 T06 deadline-frontier and 1 T15 atomicity tests. The 36 snapshot/restore mutants, 10 replay mutants and three deadline mutants must be KILLED by their named target assertions; this is additive reference coverage, not gate promotion. |
+| **Total** | **345** | Historical inventory only; do not use as the current test count. |
 
 
 
 
 
+
+### Current branch delta — 2026-12-08
+
+- New module: `replay_resume_reference.py`; it validates the restored T11 ReplayLog/cursor/effect prefix against the actual T12 admission state and reconstructs the replay cursor/effects from the snapshot.
+- New module: `test_replay_snapshot_integration.py`; three tests cover actual `ReplayState` admission, T11 capture/restore, resuming the same `replay()` implementation from the restored suffix, forged cursor/log rejection, and idempotent completion.
+- Two mutation targets discriminate a bridge that ignores the restored cursor and a bridge that ignores the restored consumed-effect ledger.
+- Exact-head validation on `b85ef71dc86555ee54011957c3b5f54a95c65960`, CI #48079001769: **419/419 tests PASS, 72/72 mutants KILLED**, failures 0, errors 0 (Windows x64, Python 3.14.4). Rust workspace, PowerShell, V1 isolation, change-impact and documentation hygiene also PASS. R3, PSG and workflow validation were SKIPPED, not counted as PASS.
 
 **Z80-INT-002B boundary-handshake auxiliary model (2026-12-03):** 16 tests distinguish reaching a temporal edge from granting CPU consumption of the T-state. They cover safe-horizon stops, pre-edge obligations, endpoint ties as an unordered set, partial/full resolution, same-edge release without double-advance, stale grants, LateInput and rejection of fractional edges. The model is independent Python using exact `Fraction`; it does not implement admission, global W, deadlines lifecycle, WAIT, IRQ/NMI, I/O, snapshot composition or production Rust. These cases are auxiliary evidence for the already implemented bridge handshake and do not reopen R3 or promote a gate.
 

@@ -1,0 +1,112 @@
+"""R2 bridge from a restored T11 MachineState to T12 replay continuation.
+
+ReplayState owns admission metadata; MachineState owns the snapshot's immutable
+accepted log, consumed prefix, effect ledger and causal-line identity. This
+bridge validates their common projection before restoring the replay cursor.
+It does not pretend that MachineState serializes admission-only batch/horizon
+bookkeeping which is not part of its schema.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+from replay_reference import (
+    ReplayState,
+    _validate_state as _validate_replay_state,
+)
+from snapshot_reference import (
+    MachineState,
+    ReplayInputEffect,
+    _validate_state as _validate_machine_state,
+)
+
+
+def restore_replay_state_from_snapshot(
+    admission_state: ReplayState,
+    restored_machine: MachineState,
+) -> ReplayState:
+    """Rebind the T12 replay cursor/effect prefix from a restored T11 snapshot.
+
+    The admission state supplies only the R2 admission-model metadata that
+    MachineState does not represent (participant horizons and accepted-batch
+    reservation history). Before using it, this function proves that profile,
+    contracts, watermark, participant progress and every accepted log entry
+    agree with the restored snapshot. The snapshot alone supplies applied_ids
+    and virtual_effects; the function never trusts the pre-snapshot cursor.
+    """
+    admission_error = _validate_replay_state(admission_state)
+    machine_error = _validate_machine_state(restored_machine)
+    if admission_error is not None:
+        raise ValueError("invalid admission state: " + admission_error)
+    if machine_error is not None:
+        raise ValueError("invalid restored machine state: " + machine_error)
+    if admission_state.recalculate_required or admission_state.pending_obligations:
+        raise ValueError("admission state is not at a resumable causal cut")
+
+    log = restored_machine.replay_log
+    if log is None:
+        raise ValueError("restored snapshot has no replay log")
+    if restored_machine.profile != admission_state.profile:
+        raise ValueError("restored snapshot profile differs from admission state")
+    if restored_machine.input_contracts != admission_state.contracts:
+        raise ValueError("restored snapshot input contracts differ from admission state")
+    if restored_machine.watermark != admission_state.watermark:
+        raise ValueError("restored snapshot watermark differs from admission state")
+
+    participant_progress = {
+        item.name: item.progress_common for item in admission_state.participants
+    }
+    domain_progress = {
+        item.name: item.progress_common for item in restored_machine.domains
+    }
+    if participant_progress != domain_progress:
+        raise ValueError("restored snapshot participant progress differs from admission state")
+
+    accepted = admission_state.accepted
+    if len(log.entries) != len(accepted):
+        raise ValueError("restored replay log length differs from accepted admission log")
+    for accepted_item, log_item in zip(accepted, log.entries):
+        event = accepted_item.event
+        if (
+            accepted_item.sequence != log_item.sequence
+            or event.identity != log_item.identity
+            or event.input_class != log_item.input_class
+            or event.owner != log_item.owner
+            or event.at_common != log_item.at_common
+            or event.payload != log_item.payload
+            or event.participants != log_item.participants
+            or event.logical_order != log_item.logical_order
+            or event.commutative != log_item.commutative
+        ):
+            raise ValueError("restored replay log differs from accepted admission sequence")
+
+    cursor = restored_machine.input_cursor
+    consumed_ids = tuple(restored_machine.consumed_input_ids)
+    if cursor != len(consumed_ids) or not 0 <= cursor <= len(log.entries):
+        raise ValueError("restored replay cursor is not the consumed log prefix")
+    expected_prefix = tuple(item.identity for item in log.entries[:cursor])
+    if consumed_ids != expected_prefix:
+        raise ValueError("restored consumed IDs do not match the accepted log prefix")
+
+    expected_effects = tuple(
+        ReplayInputEffect(
+            input_identity=item.identity,
+            effect_identity=f"replay-input:{restored_machine.profile}:{item.identity}",
+            disposition="committed",
+            transaction_identity=None,
+        )
+        for item in log.entries[:cursor]
+    )
+    if restored_machine.consumed_input_effects != expected_effects:
+        raise ValueError("restored effect ledger does not match the consumed log prefix")
+
+    # These fields are reconstructed from the restored artifact, not copied
+    # from the pre-snapshot ReplayState. replay() then advances the same log.
+    virtual_effects = tuple(
+        (item.identity, item.payload) for item in log.entries[:cursor]
+    )
+    return replace(
+        admission_state,
+        applied_ids=consumed_ids,
+        virtual_effects=virtual_effects,
+    )
