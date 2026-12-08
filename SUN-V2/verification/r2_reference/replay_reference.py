@@ -44,6 +44,7 @@ class ReplayIdentity:
     initial_state_sha256: str
     contract_version: str
     model_version: str
+    profile_revision: str
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,8 @@ def _validate_state(state: object) -> str | None:
         if (
             not isinstance(identity, ReplayIdentity)
             or any(type(value) is not str or not value.strip() for value in (
-                identity.replay_id, identity.contract_version, identity.model_version,
+                identity.replay_id, identity.contract_version,
+                identity.model_version, identity.profile_revision,
             ))
             or any(
                 type(value) is not str
