@@ -90,6 +90,16 @@ Blob SHAs are Git object identities, not SHA-256 file digests. The independent r
 - **Evidence:** no Codex code-review action is exposed in the connected tool inventory. The previous attempt was reported as blocked by the review usage limit.
 - **Disposition:** NOT RUN. Do not label this precheck or a self-review as Codex review.
 
+
+### R2-RA-006 — model-version alignment for the proposed common snapshot projection
+
+- **Severity:** MEDIUM; blocks any comparison that requires matching model-version identifiers.
+- **Classification:** FACT for the checked-in default fixtures; OBSERVATION for the lack of paired fixtures in the reviewed tests.
+- **Evidence:** the primary R2 `test_snapshot.py` fixture uses `model_version="R1-0.3.21"` and restores with `expected_version="R1-0.3.21"`. The R2-B `test_snapshot.py` fixture uses `model_version="R1-0.3.18"` and restores with `expected_version="R1-0.3.18"`. The R2-B README records its copied baseline as `92b4359bf08056cfbc9e4a124e307f6cef628dc3`.
+- **Impact:** the AUD-005 common-projection table says profile/model-version fields are comparable only when identifiers coincide. The default snapshot fixtures do not demonstrate that precondition; field presence alone is not paired differential evidence.
+- **Minimal discriminator:** create explicitly paired R2/R2-B fixtures with identical declared profile and model-version identifiers for the common projection, or classify the model-version row as not comparable for the current evidence. Do not rewrite historical model versions silently.
+- **Disposition:** BLOCKED for any claim that this row is currently differentially validated; owner ratification and independent review remain pending.
+
 ## 4. AUD-005 decision boundary
 
 The current technical evidence supports this statement: R2-B does not represent the complete snapshot/replay contract and therefore cannot support full T11/T12 differential equivalence. A bounded common projection may be technically coherent, but this precheck does not ratify it on the owner's behalf.
