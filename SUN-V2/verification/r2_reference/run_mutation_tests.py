@@ -891,6 +891,31 @@ def main() -> int:
 
             "expected_failure_fragment": "R2-MUTATION: snapshot must validate deadline phase profile revision"
         },
+
+        {
+            "name": "B_snapshot_accepts_empty_phase_relation_scopes",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not _unique_strings(relation.scopes)",
+            "new": "or False and not _unique_strings(relation.scopes)",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation scopes must be non-empty"
+        },
+        {
+            "name": "B_snapshot_accepts_empty_phase_relation_source_domains",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not _unique_strings(relation.source_domains)",
+            "new": "or False and not _unique_strings(relation.source_domains)",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase relation source domains must be non-empty"
+        },
+        {
+            "name": "B_snapshot_accepts_empty_phase_evidence_scopes",
+            "source_relative": "snapshot_reference.py",
+            "old": "or not _unique_strings(binding.scopes)",
+            "new": "or False and not _unique_strings(binding.scopes)",
+            "target_test": "test_snapshot.R2T11SnapshotTests.test_phase_registry_requires_nonempty_scopes_and_source_domains",
+            "expected_failure_fragment": "R2-MUTATION: phase evidence binding scopes must be non-empty"
+        },
         {
             "name": "B_snapshot_accepts_missing_required_component_payload",
             "source_relative": "snapshot_reference.py",
