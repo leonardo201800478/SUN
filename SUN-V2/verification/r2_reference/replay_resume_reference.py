@@ -11,9 +11,6 @@ from __future__ import annotations
 from dataclasses import replace
 
 from replay_reference import (
-    ReplayInputEffect as _UnusedReplayInputEffect,
-)
-from replay_reference import (
     ReplayState,
     _validate_state as _validate_replay_state,
 )
