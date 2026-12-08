@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 08/12/2026:** R1 v0.3.21 permanece **baseline contratual de trabalho; Gate R1 NÃO APROVADO**. O registro de aprovação de 05/12/2026 (PR #1572) é histórico e foi supersedido pelo reset de governança de 07/12/2026, conforme `SUN-V2/PROJECT_INSTRUCTIONS.md`. Esta atualização corrige somente o metadado de governança; não altera cláusulas normativas do baseline.
+**Estado vigente em 08/12/2026:** R1 v0.3.22 **APROVADO — Gate R1 CLOSED** por decisão explícita do responsável do projeto em 08/12/2026, vinculada ao blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc` no commit `75259a747b1b23f9535c5680cd625a6f464c973b`. A revisão independente complementar examinou exatamente esse commit/blob e concluiu PASS em R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03, sem achados normativos. A correção C16 da PR #1613 permanece incorporada. Esta aprovação é documental e limitada ao contrato R1; não aprova R2–R5, não comprova comportamento físico nem execução das propriedades de R2 e não autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5. O registro histórico de 05/12/2026 continua preservado como decisão anterior supersedida; a aprovação vigente é a decisão de 08/12/2026 sobre v0.3.22.
 
 **Projeto:** SUN V2
 
@@ -8,9 +8,9 @@
 
 **Gate:** R1 — especificação verificável
 
-**Baseline contratual de trabalho:** v0.3.21. Incorpora a emenda de deadline publication (PR #1408/issue #1409), clarificações de snapshot/replay e as correções de rastreabilidade C06/NMI registradas na PR #1572. A declaração de aprovação daquela PR é histórica e está supersedida; Gate R1 permanece NÃO APROVADO.
+**Baseline contratual aprovada:** v0.3.22, blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, commit de referência `75259a747b1b23f9535c5680cd625a6f464c973b`. A correção de rastreabilidade C16 foi integrada pela PR #1613. Revisão independente complementar: PASS em R1-EXIT-01/02/03, sem achados. Aprovação explícita do responsável: 08/12/2026. Gate R1: **APROVADO / CLOSED**.
 
-**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: NÃO APROVADO; v0.3.21 é baseline de trabalho.**
+**Status histórico da versão v0.3.18:** aprovada à época em 2026-11-24 e publicada pela PR #1281 (merge SHA `88e105d6495f7f5105502e53666a7b0d29f77572`); conteúdo histórico SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **Status vigente do Gate R1: APROVADO sobre a v0.3.22**, conforme closeout de 08/12/2026.
 
 **Issue:** [#1270 — contratos temporais R1](https://github.com/leonardo201800478/SUN/issues/1270)
 
@@ -19,6 +19,10 @@
 **Escopo:** contratos normativos, independentes da estrutura de dados e da representação temporal final
 
 > Este documento define o que o CHRONOS deve garantir. Não escolhe heap, vetor, timing wheel, corrotinas, quantum, tipo inteiro, largura de timestamp, epoch ou fase elétrica. A aprovação de R1 não autoriza produção: código de produção CHRONOS/V2 continua condicionado à aprovação de R5.
+
+## Closeout formal R1 v0.3.22 — 08/12/2026
+
+**Gate R1: APROVADO / CLOSED.** O responsável aprovou explicitamente a versão v0.3.22 em 08/12/2026, vinculada ao blob SHA-1 `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc` no commit de referência `75259a747b1b23f9535c5680cd625a6f464c973b`. A revisão independente complementar examinou esse objeto exato e concluiu PASS em R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03, sem achados normativos. O escopo é documental: não comprova comportamento físico nem execução das propriedades R2; não aprova gates posteriores nem autoriza código de produção antes de R5 vigente. O registro completo está em [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md).
 
 ## 1. Objetivo e fronteiras
 
@@ -651,7 +655,7 @@ Regras:
 2. Uma propriedade demonstrada no modelo R2 não se converte automaticamente em FACT físico.
 3. Resultado de outro emulador é OBSERVATION de implementação/referência, não prova isolada do hardware.
 4. UNKNOWN não pode ser preenchido por default, conveniência de implementação ou ordem incidental.
-5. Toda linha da matriz de rastreabilidade deve apontar para a origem do requisito e para a propriedade R2 que poderá falsificá-lo.
+5. Toda linha da matriz de rastreabilidade deve apontar para a origem do requisito e para a etapa de validação aplicável. Quando houver validação executável do modelo abstrato em R2, deve identificar a propriedade R2 correspondente; requisitos atribuídos a R3 ou F6 não exigem propriedade R2 artificial.
 6. Se fontes discordarem, registrar a divergência e restringir o perfil/alegação até existir evidência discriminante.
 
 ### 16.16 Proveniência interna e limites das fontes
@@ -676,9 +680,9 @@ Regras adicionais de proveniência:
 6. Referências MAME, ares, Gearsystem, JGenesis, BlastEm, MEKA e Genesis Plus GX são comparações de implementação; registrar revisão/commit e nunca usá-las como prova física isolada.
 7. O fato de uma fonte não mencionar um comportamento não prova sua ausência física; classificar como UNKNOWN quando a pesquisa não o resolver.
 
-### 16.17 Mapeamento de lacunas normativas para validação R2
+### 16.17 Mapeamento de lacunas normativas para validação nas etapas aplicáveis
 
-| Lacuna fechada | Contratos | Propriedade R2 associada |
+| Lacuna fechada | Contratos | Propriedade/validação na etapa aplicável |
 |---|---|---|
 | Progresso local, horizonte e watermark global | C01, C04, C05 | T01, T04, T05 |
 | Fronteira de admissão A(E), progresso dos participantes e invalidação de H_d | C04, C06, C13 | T04, T06, T12 |
@@ -691,7 +695,8 @@ Regras adicionais de proveniência:
 | Linha, borda, latch e acknowledge | C10, C11 | T10, T11 |
 | Corte causal e restore atômico | C11, C13, C15 | T11, T12, T15 |
 | Ordem de ingestão, atomicidade de lote e concorrência | C07, C13 | T06, T12, T13, T15 |
-| Saturação e observabilidade sem perturbação | C14, C15, C16 | T14, T15 e benchmarks R3 |
+| Progresso finito e tratamento de erros de recursos | C14, C15 | T14, T15 |
+| Custo previsível e contenção de alocações em hot paths | C16 | Benchmarks R3; medição integrada da primeira fatia (F6) |
 | Independência do host de áudio/vídeo | C12 | T13 |
 
 ## 17. Matriz de rastreabilidade dos contratos
@@ -801,6 +806,7 @@ Esta seção preserva o histórico das revisões anteriores. A v0.3.10 incorpora
 | P2 — distinção entre chegada à coordenada e conclusão semântica | A orientação geral da §3.2 dizia que o chamador não deveria assumir que o alvo foi alcançado quando houvesse parada, sem ressalvar `StoppedAt(T)` | v0.3.18 explicita: `StoppedAt(T)` confirma chegada à coordenada, mas não conclusão semântica nem resolução da obrigação pendente; `StoppedAt(B<T)` não alcança T; `Reached(T)` confirma ambos; R2-T04 testa a interpretação do chamador | Correção proposta; requer revisão independente do SHA candidato |
 | BLOCKER — cálculo parcial de A(E) | §16.1.10 definia o máximo, mas não tornava verificável a completude do conjunto/conversões nem proibia máximo parcial | v0.3.16 exige conjunto completo e P_d conhecido/conversível para todos; conjunto incompleto -> `Blocked`; conversão inválida -> `IndeterminateCausalOrder`; máximo parcial proibido | Correção proposta; requer revisão independente do SHA candidato |
 | DECISÃO — cancelamento C<D versus fechamento de W em D | §16.5.13 condicionava supressão a registro antes de W fechar D, mas não impedia fechar W enquanto cancelamento admitido aguardava arbitragem/dispatcher | v0.3.16 escolhe o corte causal: cancelamento admitido C<D deve ser arbitrado antes de W fechar D; atraso operacional do dispatcher não altera a decisão lógica | Correção proposta; requer revisão independente do SHA candidato |
+| BLOCKER — R1-EXIT-02: rastreabilidade de C16 entre etapas | v0.3.21 permitia conflito entre a regra geral de propriedade R2 (§16.15.5), o agrupamento C14/C15/C16 (§16.17) e o mapeamento específico C16 (§17.1) | v0.3.22 limita propriedades R2 aos requisitos cuja validação executável pertence ao modelo R2 e separa C16 para benchmarks R3/F6, conforme PR #1613 | Correção integrada; revisão independente do SHA exato v0.3.22 pendente |
 
 Limites da revisão:
 - A base v0.3.1 fornecida pelo parecer é histórica; o confronto foi feito contra o conteúdo atual v0.3.2 e R0 aprovado.
@@ -812,6 +818,9 @@ Limites da revisão:
 - A regra LateInput é uma decisão normativa do contrato de replay/watermark, não uma afirmação física de hardware.
 
 ## 20. Próximos passos
+
+
+**Atualização v0.3.22 — revisão independente complementar e decisão formal (08/12/2026):** o relatório independente examinou exatamente o commit `75259a747b1b23f9535c5680cd625a6f464c973b` e confirmou o blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. Resultado: R1-EXIT-01 PASS, R1-EXIT-02 PASS e R1-EXIT-03 PASS; nenhum achado normativo. O responsável aprovou explicitamente a versão exata em 08/12/2026. **Gate R1: APROVADO / CLOSED.** O parecer é documental: não demonstra comportamento físico, não substitui a execução das propriedades R2 e não aprova gates posteriores.
 
 **Aprovação R1 v0.3.21 — 05/12/2026:** R1-EXIT-01, R1-EXIT-02 e R1-EXIT-03 aprovados após resolução dos findings R1-S1-001 (C06/W ausente) e R1-S1-002 (fronteira NMI). PR #1572 integrada por squash no commit `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato aprovado blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`; CI #47516641020 SUCCESS. A autoridade para conduzir e registrar esta decisão foi delegada pelo responsável do projeto em 05/12/2026. R2 torna-se o próximo gate permitido, mas não foi iniciado nesta etapa. Nenhum código de produção é autorizado antes de R5.
 
