@@ -62,7 +62,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 07/12/2026 é: R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As seis PRs funcionais AUD-001–007 (#1582–#1587) foram integradas após CI PASS; AUD-008 (#1588) foi integrado; as implementações iniciais AUD-001–008 estão publicadas na main; achados reabertos pela auditoria Manus estão em #1600/#1601 e exigem reauditoria. A aprovação de R2 exige ainda auditoria independente, closeout e aprovação explícita.
+A ordem R0–R5 continua mandatória. O estado vigente em 08/12/2026 é: R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal está na PR #1605, CI final pendente no SHA exato. PRs #1600–#1602 foram encerradas como supersedidas. A aprovação de R2 exige ainda reauditoria independente, closeout e aprovação explícita.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
