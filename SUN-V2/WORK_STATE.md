@@ -31,7 +31,7 @@
 **HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **HEAD da main após PR #1547:** `00203221ba4cf223528644f3386beee5f8076bcd` (auditoria diferencial PSG SMS1 GEAR-001–006 e probes ares v148).
 **HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
-**HEAD da main após PR #1572:** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 aprovada; findings C06/NMI resolvidos).
+**Registro histórico — HEAD da main após PR #1572 (05/12/2026):** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 foi declarado aprovado à época; esse status foi supersedido em 07/12/2026. Gate R1 atualmente NÃO APROVADO).
 **HEAD da main após PR #1573:** `876558c061eeec387a75facb153035f265619b98` (sincronização de governança da Sprint S1).
 **HEAD da main após PR #1580:** `ff187dd4b59b93593282bd7698078c4faf8df3ea` (candidata R2 e brief Antigravity publicados; CI pós-merge #47833816043 SUCCESS).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
