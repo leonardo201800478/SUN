@@ -248,3 +248,12 @@ See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08
 ## Retarget de R2 para a baseline R1 aprovada — 08/12/2026
 
 A aprovação de R1 v0.3.22 tornou obsoleta a identificação ativa de snapshot/replay como `R1-0.3.21`. A candidata desta branch atualiza `MachineState.contract_version`, fixtures T11 e a composição T11/T12 para `R1-v0.3.22` / `R1-0.3.22`. Isso é uma atualização de identidade contratual, não uma alteração das propriedades temporais do oráculo. A validação do predecessor `d374a89ab3519ef98f5a68a7ac13aff5765bc999` permanece vinculada ao CI #48079712447. O retarget foi validado separadamente no HEAD `aadb69d53c45b8f1bd2f126722bb64302bb2f33e`, CI #48125613048 SUCCESS: R2 419/419, 72/72 mutantes; R2-B 411/411, 26/26. R2-B permanece no baseline histórico `R1-0.3.18` e continua NOT COMPARABLE sob AUD-005.
+
+
+## 16. R2-RA-007 — replay identity binding (08/12/2026)
+
+A revisão adversarial interna posterior à composição T11/T12 identificou que `ReplayState` não carregava a identidade imutável do replay e, por isso, a ponte não podia compará-la integralmente com `MachineState`. Também faltava a comparação explícita de `replay_id` entre a máquina ativa e o snapshot em `restore()`. O finding e a correção candidata estão registrados em [R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md](R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md) e [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624).
+
+A PR #1617 introduz `ReplayIdentity` com replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision; a ponte compara os seis campos com o snapshot restaurado, e `restore()` rejeita replay_id divergente. Os testes `test_restore_rejects_active_machine_with_different_replay_id` e `test_restore_bridge_rejects_foreign_admission_identity` cobrem as divergências.
+
+**Estado da evidência:** CI #48166354653 SUCCESS no predecessor de cinco campos `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` (R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26). A inclusão de `profile_revision` gerou o HEAD `d37f9411f20fb7728c583d7dc309e5c1755a2428`; CI #48167125396 está pendente e o resultado anterior não é transferido. A revisão independente deve desafiar também causal-line identity e outras dimensões de §16.10/§16.11. R2 permanece BLOCKED / NÃO APROVADO.
