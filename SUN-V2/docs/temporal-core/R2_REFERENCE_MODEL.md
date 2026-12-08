@@ -868,7 +868,7 @@ Regressão: `test_causal.py::R2T05CausalSynchronizationTests.test_preapplied_cau
 
 Esta seção é um **overlay de revalidação** sobre as seções históricas anteriores; não reescreve retroativamente a evidência R1 v0.3.18 e não equivale à aprovação R2.
 
-**Baseline:** R1 v0.3.21 aprovada (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`).
+**Baseline registrada historicamente:** R1 v0.3.21 foi declarada aprovada em 05/12/2026 (PR #1572, merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; blob administrativo SHA `090f9b271f36e59933e645f7c16d1c30862bf64a`). Esse registro foi supersedido pelo reset de governança de 07/12/2026: R1 v0.3.21 é baseline de trabalho em elaboração; Gate R1 NÃO APROVADO.
 
 ### 9.1. Correções do oráculo candidato
 
