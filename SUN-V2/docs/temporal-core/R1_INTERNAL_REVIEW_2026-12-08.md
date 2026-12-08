@@ -1,7 +1,9 @@
 # SUN V2 — R1 internal adversarial review and external handoff
 
-**Date:** 2026-12-08  
-**Disposition:** INTERNAL REVIEW COMPLETED — NO GATE APPROVAL  
+**Date:** 2026-12-08
+
+**Disposition:** INTERNAL REVIEW COMPLETED — NO GATE APPROVAL
+
 **Current gate:** R1 v0.3.21 = working contractual baseline; Gate R1 = NOT APPROVED.
 
 ## 1. Immutable review target
