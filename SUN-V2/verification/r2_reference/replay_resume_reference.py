@@ -31,12 +31,13 @@ class ReplayResumeEvaluation:
     detail: str = ""
 
 
-def apply_next_replay_input(state: MachineState) -> ReplayResumeEvaluation:
-    """Consume exactly the next accepted log entry without re-admission.
+def consume_next_replay_entry(state: MachineState) -> ReplayResumeEvaluation:
+    """Record consumption of the next accepted log entry after its abstract effect has committed.
 
-    The cursor is the zero-based count of the already-consumed one-based log
-    prefix. The immutable log and consumed-effect ledger are updated together
-    in one frozen-state replacement. Reaching the end is an idempotent no-op.
+    The caller owns the device/transaction effect. This operation records its
+    committed disposition by atomically advancing the zero-based cursor and
+    consumed identity/effect ledgers. It does not execute a device side effect,
+    re-admit, reorder, or reinterpret an input. End-of-log is an idempotent no-op.
     """
     invalid = _validate_state(state)
     if invalid is not None:
