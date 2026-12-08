@@ -931,9 +931,6 @@ def cancel_deadline(
                 book, DeadlineCode.LATE_INPUT,
                 "same-instant cancellation follows the deadline claim",
             )
-    if at_common > deadline.at_common:
-        return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
-                                  "C>D cannot suppress the deadline")
     if book.watermark_common is not None and book.watermark_common >= deadline.at_common:
         return DeadlineEvaluation(book, DeadlineCode.LATE_INPUT,
                                   "W already closed the deadline instant")
