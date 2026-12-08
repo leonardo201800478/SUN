@@ -1,11 +1,11 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1617 EM VALIDAÇÃO:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 mantém R2 BLOCKED / NÃO APROVADO e agora inclui a correção candidata R2-RA-007 para vínculo integral de replay identity. HEAD atual: `d37f9411f20fb7728c583d7dc309e5c1755a2428`; CI #48167125396 pendente. A versão anterior de cinco campos no SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` passou no CI #48166354653: R2 421/421 testes e 72/72 mutantes KILLED; R2-B 411/411 e 26/26. Esses resultados não são transferidos ao HEAD atual, que adicionou profile_revision. R2-RA-007 está rastreado na Issue #1624 e no addendum documental; revisão adversarial independente, closeout e aprovação formal R2 continuam pendentes. R2-B permanece derivado e fora da equivalência diferencial integral sob AUD-005. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
+> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1617 EM VALIDAÇÃO:** R1 v0.3.22 APROVADO / CLOSED. PR #1617 mantém R2 BLOCKED / NÃO APROVADO e agora inclui a correção candidata R2-RA-007 para vínculo integral de replay identity. HEAD atual: `d37f9411f20fb7728c583d7dc309e5c1755a2428`; CI exata do HEAD live da PR #1617 pendente/por confirmar. A versão anterior de cinco campos no SHA `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f` passou no CI #48166354653: R2 421/421 testes e 72/72 mutantes KILLED; R2-B 411/411 e 26/26. Esses resultados não são transferidos ao HEAD atual, que adicionou profile_revision. R2-RA-007 está rastreado na Issue #1624 e no addendum documental; revisão adversarial independente, closeout e aprovação formal R2 continuam pendentes. R2-B permanece derivado e fora da equivalência diferencial integral sob AUD-005. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
 
 > **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED (blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`); R2 publicado e BLOCKED / NÃO APROVADO. PR #1610 integrou a composição T11/T12; PR #1617 retargeta a baseline e trata R2-RA-007. CI #48166354653 validou o predecessor de cinco campos; CI #48167125396 do HEAD atual está pendente. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e sem alegação de paridade integral. A revisão independente do candidato final, closeout e aprovação formal R2 continuam pendentes.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-08 — R2-RA-007 implementado como candidato; HEAD d37f9411f20fb7728c583d7dc309e5c1755a2428, CI #48167125396 pendente.
+**Última atualização:** 2026-12-08 — R2-RA-007 implementado como candidato; HEAD d37f9411f20fb7728c583d7dc309e5c1755a2428, CI exata do HEAD live da PR #1617 pendente/por confirmar.
 **Branch ativa de R2:** `fix/r2-retarget-approved-r1-v0322-mainline-20261208` — PR #1617.
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
@@ -1566,7 +1566,7 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - PR #1617 adiciona `ReplayIdentity` ao `ReplayState` primário com seis campos: replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version e profile revision.
 - A ponte T11/T12 exige/compara os seis campos; `restore()` rejeita replay_id divergente.
 - Testes discriminantes: `test_restore_rejects_active_machine_with_different_replay_id` e `test_restore_bridge_rejects_foreign_admission_identity`.
-- CI #48166354653 SUCCESS no predecessor `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`: R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26. O HEAD atual `d37f9411f20fb7728c583d7dc309e5c1755a2428` inclui profile_revision e aguarda CI #48167125396; não transferir resultados.
+- CI #48166354653 SUCCESS no predecessor `8e07cb21ca33ff6a0a61d310e02e017f309e8b9f`: R2 421/421, 72/72 mutantes; R2-B 411/411, 26/26. A branch da PR #1617 recebeu commits documentais após o código de seis campos; consultar o HEAD live e sua CI exata antes de revisão. O resultado de qualquer predecessor não é transferido.
 - Disposição: correção candidata; revisão independente deve desafiar especialmente causal-line identity e suficiência dos campos. R2 permanece BLOCKED / NÃO APROVADO.
 
 
