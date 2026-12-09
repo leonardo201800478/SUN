@@ -392,3 +392,10 @@ Dos 40 pontos, 38 são comparáveis com saída equivalente (18 P-D, 18 P-E e doi
 Os protótipos/scripts não mudaram entre esses SHAs; os resultados variam entre execuções. A causa não foi isolada. Essa variabilidade impede alegação de vencedor universal e recomenda tratar os benchmarks como observações sintéticas localizadas, não como evidência de desempenho de produção.
 
 CPU-time permanece `SKIPPED_COARSE_RESOLUTION` (15.625.000 ns vs limite 10.000 ns). `tracemalloc` não mede heap nativo/RSS/churn. Sem hardware SMS, runtime Rust, frame pacing ou input-to-photon. Nenhum candidato selecionado.
+
+
+## 12. W05 microstep-chain functional follow-up — CI #48409063344 (09/12/2026)
+
+The W05 corpus was regenerated on executable HEAD `b917a2b634b116013ae335f4ac89e832706a37ae`, CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) SUCCESS. The added `schedule_microstep()` chain test is now selected by the W05 emitter and covered by the Linux/Windows x64 byte-identical corpus (8 tests, 88 fixtures, 117 cuts; JSON SHA-256 `cbd3742b9eddde827598257074a92b7f62421669775e56016ad1bcf5f0b36342`).
+
+This is **functional evidence only**. `schedule_microstep()` remains excluded from the paired C16 performance matrix. No performance conclusion, native allocation claim, Rust runtime result, hardware SMS timing, frame pacing or 60 FPS evidence is inferred from the added test. Existing C16 reference campaign e2cdeeb and its measurement limits remain unchanged; the new W05 run does not replace or silently rerun that benchmark campaign.

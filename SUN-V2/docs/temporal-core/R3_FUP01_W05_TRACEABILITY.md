@@ -462,3 +462,20 @@ Cada par foi baixado e comparado byte a byte: igualdade confirmada e `git_head=e
 - Rejection is atomic: each result returns the identical input-state object and an equal full state; normalized P-A/P-D projections also remain equal.
 - The W05 emitter records the post-rejection P-A/P-D projection as a deterministic property cut, not as an independent R2 differential. The R2 oracle remains independent; P-D still uses P-A as comparator.
 - Scope is only this chain/limit behavior. This does not prove every malformed descriptor, physical delta-cycle ordering, or production CHRONOS equivalence.
+
+
+## 22. W05 microstep-chain corpus — CI #48409063344 (09/12/2026)
+
+**Validated executable HEAD:** `b917a2b634b116013ae335f4ac89e832706a37ae` — CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) SUCCESS.
+
+| Corpus | Linux artifact | Windows x64 artifact | Tests | Fixtures | Cuts | Differential / property | SHA-256 JSON (both platforms) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| W05 crosswalk | 16336592394 | 16338335600 | 8 | 88 | 117 | 33 / 84 | `cbd3742b9eddde827598257074a92b7f62421669775e56016ad1bcf5f0b36342` |
+
+**Trace digest:** `e86ada12c0e207f0f1496914fb500049ee70a2b2aa04a38266a703a7ab667f27`.
+
+The Linux and Windows x64 JSON artifacts were downloaded from this run and compared byte-for-byte; both declare `git_head=b917a2b634b116013ae335f4ac89e832706a37ae`, `all_equal=true`, 8 selected tests, 88 fixtures and 117 cuts. The added chain test is explicitly selected by the W05 emitter. Its cut is a deterministic P-A/P-D property projection after rejection; it is **not** an independent R2 differential. Direct differential claims remain bounded by the operations and descriptors represented by the P-A/R2 and P-D/P-A APIs.
+
+The chain test validates `0 → 1 → 2` with `max_microsteps=2`; a further request returns exactly `ResourceExhausted` in both models, and the rejected result preserves the identical input-state object and full state. This closes the missing chained-boundary test for this operation, not all malformed-descriptor parity or physical delta-cycle semantics.
+
+**Disposition:** W05 metadata and corpus selection are reconciled. FUP-01 remains **PARTIAL** because Failed, wrappers/conversions not represented by P-D, candidate-local claim-without-W, W06/W07 and W09 retain their existing classifications. No gate is promoted.
