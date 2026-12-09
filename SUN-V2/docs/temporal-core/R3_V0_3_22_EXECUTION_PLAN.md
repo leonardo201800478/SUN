@@ -3,7 +3,7 @@
 **Gate:** R3 — disposable temporal prototypes and comparative evidence
 **Status:** IN PROGRESS — NOT APPROVED
 **Tracking:** [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631)
-**Work branch:** `research/r3-r1-v0322-c16-20261209b`
+**Work branch:** `research/r3-r1-v0322-c16-20261209c`
 **Base main:** `5bb5c1b8ef7411dcd25b240da2446cd1665db461`
 **Current R3 work must remain disposable and isolated under `SUN-V2/benchmarks/r3/`.**
 
