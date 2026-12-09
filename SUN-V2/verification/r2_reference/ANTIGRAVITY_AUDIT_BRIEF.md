@@ -8,7 +8,7 @@ This is a **review-only task**. Do not modify repository files, generate commits
 
 **Current governance is not negotiable by this brief:**
 - R0: APPROVED.
-- R1: v0.3.21 is the working contractual baseline; Gate R1 is **NOT APPROVED**. The PR #1572 approval record dated 05/12/2026 is historical and was superseded by the 07/12/2026 governance reset.
+- R1: v0.3.22 is the approved contractual baseline, as recorded by `R1_V0_3_22_CLOSEOUT.md`; its approval does not promote R2.
 - R2: **BLOCKED / NOT APPROVED** pending independent re-audit, formal closeout and explicit R2 gate approval. AUD-005 scope is owner-ratified: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence.
 - R3, R4 and R5: NOT APPROVED.
 - No production CHRONOS/V2 code before current R5 approval.
@@ -47,7 +47,7 @@ PRs #1600, #1601 and #1602 are superseded/closed; #1603 was closed for documenta
 3. `SUN-V2/ROADMAP.md`
 4. `SUN-V2/WORK_STATE.md`
 5. `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md`
-6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.21 working baseline, NOT an approved gate.
+6. `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` — v0.3.22 approved baseline; do not infer R2 approval from R1 approval.
 7. `SUN-V2/docs/temporal-core/R2_REFERENCE_MODEL.md`
 8. `SUN-V2/docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`
 9. `SUN-V2/docs/temporal-core/R2_TRACEABILITY.md`
@@ -76,7 +76,7 @@ The owner explicitly ratified on 2026-12-08 that R2 is the sole independent orac
 
 Verify the candidate's actual represented fields and report all absent or reduced dimensions, including at least:
 - ReplayLog, accepted entries, replay identity, digest, ROM/initial-state/contract identity;
-- exact model-version alignment in paired fixtures (primary R2 snapshot fixtures use R1-0.3.21; R2-B snapshot fixtures use R1-0.3.18);
+- exact model-version alignment in paired fixtures (primary R2 snapshot fixtures use R1-0.3.22; R2-B snapshot fixtures use R1-0.3.18);
 - consumed-input prefix, consumed effects and cursor-to-log binding;
 - causal line identity, restore operation identity, RestoreRegistry, forks and token fencing;
 - versioned component payloads and required-component composition;

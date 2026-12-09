@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 08/12/2026:** R1 v0.3.21 é baseline contratual de trabalho, Gate R1 NÃO APROVADO. Follow-up AUD-004/AUD-006 e precedência temporal integrado na `main` pela PR #1605, merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. R2-B permanece candidato derivado, não oracle independente. AUD-005 (escopo diferencial de snapshot/replay), reauditoria independente, closeout formal e aprovação explícita continuam pendentes; R2 permanece **BLOCKED / NÃO APROVADO**.
+> **Estado vigente em 09/12/2026:** R1 v0.3.22 está APROVADA no closeout do commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, blob contratual `d77f30b96a6f34840e1f052a48022f8c43988560`. R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente do SHA exato, closeout formal e aprovação explícita. R2 é o único oracle independente; R2-B é derivado e não reivindica equivalência integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5 vigente.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
@@ -944,4 +944,8 @@ PR #1605 was integrated into `main` at merge SHA `c995684afcbfce9baa021398cff394
 
 The follow-up closes the implementation gaps in AUD-004 (participant-class declarations and malformed input validation), AUD-006 (profile-owned phase relation/evidence provenance and snapshot validation), temporal admission precedence, and deadline effect identity uniqueness. These are verification/reference-model corrections only. No production CHRONOS/V2 code was added and R1 was not modified.
 
-R2-B remains a derived candidate and is not an independent oracle. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; do not claim differential snapshot/replay equivalence for fields absent from R2-B. R1 v0.3.21 is a working baseline and Gate R1 is NOT APPROVED. R2 remains BLOCKED / NOT APPROVED pending AUD-005 ratification, independent re-audit, formal closeout and explicit owner approval.
+**Registro histórico da candidata de 08/12/2026 — supersedido pela seção seguinte:** R2-B remains a derived candidate and is not an independent oracle. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; do not claim differential snapshot/replay equivalence for fields absent from R2-B. R1 v0.3.21 is a working baseline and Gate R1 is NOT APPROVED. R2 remains BLOCKED / NOT APPROVED pending AUD-005 ratification, independent re-audit, formal closeout and explicit owner approval.
+
+## Current authority supersession — R1 v0.3.22 (09/12/2026)
+
+The preceding sentence is historical context for the 08/12/2026 candidate and is superseded by `R1_V0_3_22_CLOSEOUT.md`: R1 v0.3.22 is the approved contractual baseline. This does not approve R2, which remains BLOCKED / NOT APPROVED until the independent adversarial review, formal closeout, exact-SHA CI evidence and explicit R2 approval are complete. AUD-005 remains owner-ratified; R2 is the sole independent oracle and R2-B remains derived with no full snapshot/replay equivalence claim. No production CHRONOS/V2 code is authorized before R5.

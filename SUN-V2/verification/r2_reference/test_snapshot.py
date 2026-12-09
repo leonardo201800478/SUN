@@ -22,7 +22,7 @@ from snapshot_reference import (
 def machine(**changes):
     values = dict(
         profile="SMS-NTSC",
-        model_version="R1-0.3.21",
+        model_version="R1-0.3.22",
         domains=(DomainState("cpu", Fraction(10), Fraction(1, 3)),),
         watermark=Fraction(8),
         deadlines=(),
@@ -32,7 +32,7 @@ def machine(**changes):
         replay_id="replay-default",
         rom_sha256="1" * 64,
         initial_state_sha256="2" * 64,
-        contract_version="R1-v0.3.21",
+        contract_version="R1-v0.3.22",
         causal_line_id="line-root",
         consumed_input_ids=(),
         consumed_input_effects=(),
@@ -58,8 +58,8 @@ def machine(**changes):
             rom_sha256="1" * 64,
             profile="SMS-NTSC",
             initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21",
-            model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22",
+            model_version="R1-0.3.22",
             entries=(),
         ),
     )
@@ -89,7 +89,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             state = machine(deadlines=(deadline,))
             artifact = capture(state)
             self.assertEqual(artifact.code, SnapshotCode.OK)
-            restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+            restored = restore(machine(), artifact.artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.22")
             self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id), "R2-MUTATION: B_snapshot_restore_discards_failed_deadline_state")
 
     def test_ready_transaction_requires_a_reached_next_marker_atomically(self):
@@ -103,10 +103,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -132,10 +132,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -155,10 +155,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -177,10 +177,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -205,10 +205,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -223,7 +223,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact,
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(
@@ -261,7 +261,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(artifact.code, SnapshotCode.OK)
             restored = restore(
                 machine(), artifact.artifact,
-                expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+                expected_profile="SMS-NTSC", expected_version="R1-0.3.22",
             )
             self.assertEqual(
                 restored.restored_state,
@@ -292,10 +292,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -323,10 +323,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -360,10 +360,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -383,10 +383,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -407,10 +407,10 @@ class R2T11SnapshotTests(unittest.TestCase):
                 self.assertIsNone(captured.artifact)
                 self.assertEqual(captured.active_state, invalid_state)
 
-                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 restored = restore(
                     active, forged, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(restored.active_state, active)
@@ -437,10 +437,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -455,7 +455,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact,
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state, replace(state, causal_line_id=restored.restored_state.causal_line_id))
@@ -471,10 +471,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             active, forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(restored.active_state, active)
@@ -558,7 +558,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         source = machine()
         artifact = capture(source).artifact
         active = machine(watermark=Fraction(9))
-        result = restore(active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.21")
+        result = restore(active, artifact, expected_profile="SG-1000", expected_version="R1-0.3.22")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -600,7 +600,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=(entry,),
         )
         invalid_state = machine(replay_log=log)
@@ -609,10 +609,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertIsNone(captured.artifact)
         self.assertEqual(captured.active_state, invalid_state)
 
-        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        forged = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         restored = restore(
             machine(), forged, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
         self.assertIsNone(restored.restored_state)
@@ -628,7 +628,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             log = build_replay_log(
                 replay_id="replay-default", rom_sha256="1" * 64,
                 profile="SMS-NTSC", initial_state_sha256="2" * 64,
-                contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+                contract_version="R1-v0.3.22", model_version="R1-0.3.22",
                 entries=(entry,),
             )
             state = machine(replay_log=log)
@@ -641,7 +641,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=(reordered,),
         )
         self.assertEqual(capture(machine(replay_log=log)).code, SnapshotCode.OK)
@@ -649,7 +649,7 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_restore_rejects_profile_input_contract_drift_atomically(self):
         artifact = capture(machine()).artifact
         active = machine(input_contracts=(InputContract("port-write", ("cpu",)),))
-        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.22")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE, "R2-MUTATION: restore must match active profile input contracts")
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -666,7 +666,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=entries,
         )
         state = machine(
@@ -681,7 +681,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         restored = restore(
             machine(), capture(state).artifact,
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.21",
+            expected_profile="SMS-NTSC", expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.restored_state.input_cursor, 123)
         self.assertEqual(restored.restored_state.consumed_input_ids, state.consumed_input_ids)
@@ -696,7 +696,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=entries,
         )
         invalid_states = (
@@ -719,7 +719,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=(entry,),
         )
         missing_effect = machine(
@@ -743,7 +743,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.consumed_input_effects, (pending_effect,))
@@ -756,7 +756,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=(entry,),
         )
         cancelled = TransactionRecord(
@@ -784,7 +784,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         valid_log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=(entry,),
         )
         forged_digest = replace(valid_log, digest="0" * 64)
@@ -819,7 +819,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             log = build_replay_log(
                 replay_id="replay-default", rom_sha256="1" * 64,
                 profile="SMS-NTSC", initial_state_sha256="2" * 64,
-                contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+                contract_version="R1-v0.3.22", model_version="R1-0.3.22",
                 entries=entries,
             )
             state = machine(replay_log=log)
@@ -835,7 +835,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         valid_log = build_replay_log(
             replay_id="replay-default", rom_sha256="1" * 64,
             profile="SMS-NTSC", initial_state_sha256="2" * 64,
-            contract_version="R1-v0.3.21", model_version="R1-0.3.21",
+            contract_version="R1-v0.3.22", model_version="R1-0.3.22",
             entries=ordered,
         )
         self.assertEqual(capture(machine(replay_log=valid_log)).code, SnapshotCode.OK)
@@ -863,17 +863,17 @@ class R2T11SnapshotTests(unittest.TestCase):
         for changes in identities:
             rom = changes.get("rom_sha256", "1" * 64)
             initial = changes.get("initial_state_sha256", "2" * 64)
-            contract = changes.get("contract_version", "R1-v0.3.21")
+            contract = changes.get("contract_version", "R1-v0.3.22")
             active_log = build_replay_log(
                 replay_id="replay-default", rom_sha256=rom,
                 profile="SMS-NTSC", initial_state_sha256=initial,
-                contract_version=contract, model_version="R1-0.3.21",
+                contract_version=contract, model_version="R1-0.3.22",
                 entries=(),
             )
             active = machine(**changes, replay_log=active_log)
             result = restore(
                 active, artifact, expected_profile="SMS-NTSC",
-                expected_version="R1-0.3.21",
+                expected_version="R1-0.3.22",
             )
             with self.subTest(changes=changes):
                 self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
@@ -894,7 +894,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine(watermark=Fraction(9))
         result = restore(
             active, divergent, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
@@ -934,10 +934,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         for invalid_state in invalid_states:
             with self.subTest(state=invalid_state):
-                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+                artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
                 result = restore(
                     active, artifact, expected_profile="SMS-NTSC",
-                    expected_version="R1-0.3.21",
+                    expected_version="R1-0.3.22",
                 )
                 self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
                 self.assertEqual(result.active_state, active)
@@ -958,10 +958,10 @@ class R2T11SnapshotTests(unittest.TestCase):
         invalid_state = machine(transactions=(TransactionRecord(
             "tx", 1, TransactionState.IN_PROGRESS, Fraction(5), next_marker=[],
         ),))
-        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
         result = restore(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
@@ -980,8 +980,8 @@ class R2T11SnapshotTests(unittest.TestCase):
     def test_invalid_artifact_does_not_partially_replace_active_state(self):
         active = machine(watermark=Fraction(9))
         invalid_state = machine(deadlines=(DeadlineRecord("d", -1, Fraction(1), DeadlineState.SCHEDULED),))
-        invalid_artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", invalid_state)
-        result = restore(active, invalid_artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+        invalid_artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", invalid_state)
+        result = restore(active, invalid_artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.22")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -996,8 +996,8 @@ class R2T11SnapshotTests(unittest.TestCase):
                 "VDP", "ack-unknown", AckPresence.UNKNOWN, AckCommit.UNKNOWN,
             ),),
         ))
-        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.21", ambiguous)
-        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.21")
+        artifact = SnapshotArtifact("SMS-NTSC", "R1-0.3.22", ambiguous)
+        result = restore(active, artifact, expected_profile="SMS-NTSC", expected_version="R1-0.3.22")
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
@@ -1007,7 +1007,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         artifact = capture(machine()).artifact
         result = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", registry=RestoreRegistry(),
+            expected_version="R1-0.3.22", registry=RestoreRegistry(),
         )
         self.assertEqual(result.code, SnapshotCode.INVALID_INPUT)
         self.assertEqual(result.active_state, machine())
@@ -1018,12 +1018,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine(watermark=Fraction(9))
         first = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-1",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         retry = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-1",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
         self.assertEqual(first.code, SnapshotCode.OK)
@@ -1038,7 +1038,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine()
         first = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-1",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         changed_artifact = capture(
@@ -1046,12 +1046,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         ).artifact
         divergent_snapshot = restore_operation(
             active, changed_artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-1",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
         divergent_parent = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-1",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-1",
             parent_causal_line_id="other-parent", registry=first.restore_registry,
         )
         for result in (divergent_snapshot, divergent_parent):
@@ -1065,7 +1065,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine()
         first = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-forged",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-forged",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         original = first.restore_registry.operations[0]
@@ -1073,7 +1073,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         forged_registry = RestoreRegistry((forged,))
         result = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-forged",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-forged",
             parent_causal_line_id="line-root", registry=forged_registry,
         )
         self.assertEqual(
@@ -1089,12 +1089,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine()
         first = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-A",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         second = restore_operation(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-B",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
         self.assertEqual(first.code, SnapshotCode.OK)
@@ -1110,12 +1110,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         artifact = capture(machine()).artifact
         first = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-A",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-A",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         second = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op-B",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op-B",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
         first_state = first.restored_state
@@ -1157,7 +1157,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             self.assertEqual(captured.code, SnapshotCode.OK)
             restored = restore(
                 machine(), captured.artifact, expected_profile="SMS-NTSC",
-                expected_version="R1-0.3.21",
+                expected_version="R1-0.3.22",
             )
             self.assertEqual(restored.code, SnapshotCode.OK)
             self.assertEqual(restored.restored_state.transactions[0].wait_cycle, cycle)
@@ -1177,7 +1177,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.restored_state.transactions[0].wait_cycle.samples[0].active, None)
 
@@ -1242,7 +1242,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.restored_state.interrupts, irq)
 
@@ -1308,7 +1308,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.restored_state.interrupts.device_effects, irq.device_effects)
 
@@ -1389,7 +1389,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.deadlines, (deadline,))
@@ -1411,7 +1411,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.restored_state.deadlines, records)
 
@@ -1584,7 +1584,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore_operation(
             machine(), captured.artifact, expected_profile=profile,
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
             restore_operation_id="restore-negative-phase-order",
             parent_causal_line_id=captured.artifact.state.causal_line_id,
         )
@@ -1623,7 +1623,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         invalid_operation = restore_operation(
             active, incompatible, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="",
+            expected_version="R1-0.3.22", restore_operation_id="",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         self.assertEqual(invalid_operation.code, SnapshotCode.INVALID_INPUT)
@@ -1632,7 +1632,7 @@ class R2T11SnapshotTests(unittest.TestCase):
 
         invalid_parent = restore_operation(
             active, incompatible, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="restore-op",
+            expected_version="R1-0.3.22", restore_operation_id="restore-op",
             parent_causal_line_id="wrong-parent", registry=RestoreRegistry(),
         )
         self.assertEqual(invalid_parent.code, SnapshotCode.INVALID_INPUT)
@@ -1760,7 +1760,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         )
         restored = restore(
             machine(), captured.artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.component_payloads, state.component_payloads)
@@ -1804,7 +1804,7 @@ class R2T11SnapshotTests(unittest.TestCase):
         active = machine(profile_revision=revision, component_payloads=payloads)
         result = restore(
             active, artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21",
+            expected_version="R1-0.3.22",
         )
         self.assertEqual(result.code, SnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
@@ -1820,12 +1820,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         artifact = capture(state).artifact
         first = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-a",
+            expected_version="R1-0.3.22", restore_operation_id="microstep-fork-a",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         second = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="microstep-fork-b",
+            expected_version="R1-0.3.22", restore_operation_id="microstep-fork-b",
             parent_causal_line_id="line-root", registry=RestoreRegistry(),
         )
         self.assertNotEqual(first.restored_state.causal_line_id, second.restored_state.causal_line_id)
@@ -1871,12 +1871,12 @@ class R2T11SnapshotTests(unittest.TestCase):
         registry = RestoreRegistry()
         first = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            expected_version="R1-0.3.22", restore_operation_id="microstep-restore",
             parent_causal_line_id="line-root", registry=registry,
         )
         retry = restore_operation(
             machine(), artifact, expected_profile="SMS-NTSC",
-            expected_version="R1-0.3.21", restore_operation_id="microstep-restore",
+            expected_version="R1-0.3.22", restore_operation_id="microstep-restore",
             parent_causal_line_id="line-root", registry=first.restore_registry,
         )
         self.assertEqual(retry.restored_state, first.restored_state, "R2-MUTATION: B_snapshot_restore_drops_pending_microsteps")

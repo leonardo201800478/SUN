@@ -101,7 +101,7 @@ class ReferenceState:
     obligations: tuple[Obligation, ...] = ()
     input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
     profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
-    contract_revision: str = "R1-v0.3.21"
+    contract_revision: str = "R1-v0.3.22"
     phase_relations: tuple[PhaseRelation, ...] = ()
     phase_evidence_bindings: tuple[PhaseEvidenceBinding, ...] = ()
 
@@ -563,7 +563,7 @@ def make_state(
     obligations: Iterable[Obligation] = (),
     input_participants: Iterable[tuple[str, Iterable[str]]] | None = None,
     profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1",
-    contract_revision: str = "R1-v0.3.21",
+    contract_revision: str = "R1-v0.3.22",
     phase_relations: Iterable[PhaseRelation] = (),
     phase_evidence_bindings: Iterable[PhaseEvidenceBinding] = (),
 ) -> ReferenceState:

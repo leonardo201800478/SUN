@@ -28,7 +28,7 @@ Leia primeiro, na versão live de `main`:
 
 Estado de governança que não pode ser alterado por inferência:
 - R0: APROVADO.
-- R1 v0.3.21: baseline de trabalho; Gate R1 **NÃO APROVADO**.
+- R1 v0.3.22: baseline de trabalho; Gate R1 **NÃO APROVADO**.
 - R2: **BLOCKED / NÃO APROVADO** até reauditoria independente, disposição dos findings, closeout formal e aprovação explícita do responsável.
 - R3, R4 e R5: **NÃO APROVADOS**.
 - Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
@@ -69,7 +69,7 @@ A inspeção preliminar encontrou que `ReplayState` e `MachineState` são modelo
 
 ### Trabalho obrigatório
 
-1. Pesquise toda a árvore R2 e os documentos normativos para determinar se T11/T12 exigem composição causal entre replay executado e snapshot/restore, ou se os contratos permitem modelos/testes separados. Cite cláusulas exatas de R1 v0.3.21 e linhas T11/T12.
+1. Pesquise toda a árvore R2 e os documentos normativos para determinar se T11/T12 exigem composição causal entre replay executado e snapshot/restore, ou se os contratos permitem modelos/testes separados. Cite cláusulas exatas de R1 v0.3.22 e linhas T11/T12.
 2. Procure qualquer bridge, adapter, serializer, replay cursor binding ou teste integrado fora dos arquivos inicialmente inspecionados. Verifique imports, runners e descoberta de testes. Não baseie conclusão em nomes de teste isolados.
 3. Se a composição for exigida e estiver ausente, implemente o menor bridge explícito e determinístico entre o estado real do replay e a representação snapshot. Não misture as duas autoridades: R2 continua sendo o único modelo independente; o bridge deve ser uma transformação verificável, não um segundo motor.
 4. O bridge deve falhar fechado quando não houver metadados necessários. Não fabrique `replay_id`, digest, ROM SHA-256, initial-state SHA-256, profile, contract/model version ou causal identity. A origem desses valores deve ser explícita e validada.
@@ -102,11 +102,11 @@ Não crie adapter desnecessário. Produza uma prova de escopo: cláusula por cl�
 
 ## 4. Finding R2-RA-006 — comparabilidade das versões dos fixtures
 
-**Severidade preliminar:** MEDIUM. Os fixtures default de snapshot inspecionados usam `model_version=R1-0.3.21` no R2 primário e `R1-0.3.18` no R2-B. A matriz AUD-005 condiciona comparabilidade à coincidência dos identificadores.
+**Severidade preliminar:** MEDIUM. Os fixtures default de snapshot inspecionados usam `model_version=R1-0.3.22` no R2 primário e `R1-0.3.18` no R2-B. A matriz AUD-005 condiciona comparabilidade à coincidência dos identificadores.
 
 Faça o seguinte:
 1. Confirme os valores no HEAD live e identifique exatamente os fixtures e suas origens/histórico.
-2. Não altere silenciosamente versões históricas, nem reetiquete R2-B como R1-0.3.21 sem evidência de que a semântica e a proveniência do fixture correspondem.
+2. Não altere silenciosamente versões históricas, nem reetiquete R2-B como R1-0.3.22 sem evidência de que a semântica e a proveniência do fixture correspondem.
 3. Para cada campo comum de AUD-005, determine se a comparação é válida com as versões atuais.
 4. Se houver uma projeção comum realmente comparável, crie fixtures pareadas com o mesmo profile, model-version e causal cut, mantendo explícita a proveniência e sem afirmar equivalência integral de snapshot/replay.
 5. Se isso não for tecnicamente legítimo, classifique `model_version` como NOT COMPARABLE para a evidência atual, retire essa dimensão da projeção comum validada e documente a limitação. Não é obrigatório modificar R2-B para forçar comparação.
