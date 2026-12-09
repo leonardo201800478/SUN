@@ -1637,3 +1637,14 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **Próxima validação:** executar CI no novo HEAD documental da branch de consolidação e vincular os resultados ao SHA exato. O resultado do run #48336647816 não é transferido para o novo SHA.
 - **Estado preservado:** FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; NO CANDIDATE SELECTED; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.
 - **Restrições:** sem alteração de R1/R2, protótipos/testes executáveis ou código Rust de produção CHRONOS/V2; sem merge ou fechamento da PR #1634/Issue #1631.
+
+
+## CI da consolidação documental R3 — HEAD 608a305 (09/12/2026)
+
+- PR complementar: [#1636](https://github.com/leonardo201800478/SUN/pull/1636), branch `research/r3-doc-closeout-20261209`.
+- SHA validado: `608a305d1e7d9c1d464829afad89c06fd0c357b9`.
+- CI [#48374960574](https://github.com/leonardo201800478/SUN/actions/runs/48374960574): **SUCCESS**.
+- **PASS (3):** V2 change impact classification; Documentation patch hygiene; SUN V2 quality and unit regression (cross-platform temporal validation) meta-gate.
+- **SKIPPED (10):** CHRONOS R3 disposable prototype tests (Windows/Linux); CHRONOS R2 Python reference tests (Windows/Linux); SMS1 PSG diagnostic ROM generator; GitHub Actions workflow validation; Windows PowerShell tooling; V1 legacy isolation guard; Windows Rust workspace regression; R3 Linux/Windows corpus byte equivalence.
+- Esta execução validou o delta documental no SHA indicado. Os jobs funcionais acima listados como SKIPPED não foram reexecutados e não contam como PASS; a evidência funcional permanece vinculada aos SHAs e runs próprios já registrados.
+- A higiene documental corrigida não altera a disposição do gate: FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Sem seleção de candidato, merge ou código de produção.
