@@ -408,12 +408,26 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             (AParticipant("cpu", Fraction(0), Fraction(100), Fraction(0)),),
             frozenset({"cpu"}),
         )
-        result = self.publish(
-            book=first.book, context=invalid, owner="cpu",
+        actual = publish_deadline(
+            first.book, invalid, owner="cpu",
             identity="generation-conversion", generation=1,
             at_common=Fraction(10), effect_id="generation-conversion-2",
         )
-        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        invalid_state = make_state(
+            profile="R3-P-A-DEADLINE-ABSTRACT",
+            domains=(ClockDomain(
+                "cpu", Fraction(0), progress_local=Fraction(0),
+                horizon_local=Fraction(100),
+            ),),
+            expected_participants=("cpu",),
+        )
+        expected = r2_publish_deadline(
+            to_r2_book(first.book), invalid_state,
+            owner="cpu", identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-2",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
 
     def test_duplicate_effect_identity_is_rejected_at_publication_matches_r2(self):
         first = self.publish(
