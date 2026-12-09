@@ -248,3 +248,51 @@ Dos 40 pontos pareados, 38 tiveram saída equivalente nas comparações definida
 - Todos os resultados continuam `SYNTHETIC_EXPERIMENT`; não demonstram performance Rust, temporização física SMS, frame pacing, input-to-photon ou 60 FPS.
 
 **Conclusão C16:** há comparações localizadas com saídas equivalentes e quantis reproduzíveis, mas os dados não selecionam P-A, P-D ou P-E como arquitetura vencedora. O conjunto é suficiente para registrar limites e submeter uma decisão com ressalvas, não para inferir desempenho de produção.
+
+
+## 9. Rerun C16 vinculado ao HEAD 9abb33f (09/12/2026)
+
+**Execução:** CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430), SUCCESS no HEAD `9abb33f44f46c6ac532bdb71a906ec9b50406730`. Este addendum supersede os números e IDs de artefatos do §8 quando houver divergência; os valores do §8 permanecem como registro histórico da execução 4b1dc24.
+
+### Artefatos desta execução
+
+| Artefato | ID Actions |
+|---|---:|
+| P-A baseline | 16290131938 |
+| P-A deadlines | 16290726278 |
+| P-A causal | 16290191390 |
+| W06 | 16290541392 |
+| W07 | 16290906299 |
+| W08 | 16291101939 |
+| W09 | 16291486718 |
+| P-D/P-E pareado | 16290481422 |
+| P-A trace Linux / Windows | 16291066182 / 16290196324 |
+| P-A replayable Linux / Windows | 16290316268 / 16291006745 |
+| W05 Linux / Windows | 16290861184 / 16290196320 |
+
+Todos os JSONs listados declaram `git_head=9abb33f44f46c6ac532bdb71a906ec9b50406730`.
+
+### Resultados pareados atualizados
+
+Recalculados a partir dos 40 pontos do artefato P-D/P-E, usando a mediana das razões P50 candidato/P-A em cada um dos 18 pontos por família:
+
+| Família | Pontos | Mediana da razão P50 | Pontos com P50 candidato inferior |
+|---|---:|---:|---:|
+| P-D / P-A — basic watermark close | 18 | 0,8275 | 14/18 |
+| P-E / P-A — causal synchronization | 18 | 0,8767 | 13/18 |
+
+Intervalos observados das razões por ponto: P-D 0,4653–1,3474; P-E 0,2454–1,1474. Portanto, existem workloads em que os candidatos são mais lentos; a mediana agregada não constitui superioridade universal.
+
+No ponto W08 shared TransactionBook lifecycle (14 operações, saída equivalente no escopo medido), P50: P-A 127.300 ns; P-D 469.850 ns; P-E 488.000 ns. O bridge ResourceLedger/TransactionBook e IncomparableRecovery permanecem excluídos. No W08 standalone ResourceLedger, R2 P50 34.150 ns e R3 P50 30.100 ns; esse resultado cobre apenas reserve/commit/fail/recover abstratos, sem a composição bridge.
+
+A matriz contém 38 pontos comparáveis com saída equivalente (18 P-D, 18 P-E e dois W08); os dois pontos W09 permanecem candidate-local e não cross-comparáveis.
+
+### Limites mantidos
+
+- Python 3.14.10, Windows Server 2025 x64, warmup 5, 30 amostras por ponto, quantis Hyndman-Fan Type 7.
+- `thread_time_ns` resolução observada 15.625.000 ns, acima do limite 10.000 ns: CPU-time `SKIPPED_COARSE_RESOLUTION`.
+- `tracemalloc` continua probe Python separado, não heap nativo/RSS/churn.
+- Medição sintética, não runtime Rust, hardware SMS, frame pacing ou input-to-photon.
+- W06/W07 continuam testes de conformidade, não benchmark temporal físico; W09 permanece candidate-local.
+
+**Disposição:** o rerun atualiza as observações C16, mas não muda a conclusão: nenhum candidato é selecionado e os benchmarks não provam desempenho de produção.
