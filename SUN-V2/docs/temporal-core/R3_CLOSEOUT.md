@@ -458,3 +458,22 @@ CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327
 A campanha 9abb33f apresentou razões 0,8275/0,8767 e TransactionBook P50 127.300/469.850/488.000 ns. A variação entre execuções ocorreu sem mudança nos protótipos/benchmarks entre esses SHAs; a causa não foi isolada. Isso reforça a limitação de inferência de desempenho, não constitui regressão funcional demonstrada.
 
 CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; não há benchmark pareado de `schedule_microstep()`, medição física SMS ou evidência de runtime Rust. Nenhum candidato é selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem.
+
+## 15. Campanha C16 de referência e2cdeeb (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. A campanha e2cdeeb é a referência consolidada deste dossiê.
+
+CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) — SUCCESS no HEAD `e2cdeebfd23008a9b885b3fe59ddde20f496af63`.
+
+- R3 537/537 Linux/Windows.
+- R2 independente 419/419 Linux/Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado 411/411 Linux/Windows; mutation checks PASS; worktree CLEAN.
+- Corpora P-A trace/replayable e W05 byte-idênticos Linux/Windows.
+- C16 P-D/P-A: mediana 0,8292; P50 inferior em 13/18 pontos.
+- C16 P-E/P-A: mediana 0,8824; P50 inferior em 14/18 pontos.
+- W08 TransactionBook P50: P-A 129.300 ns, P-D 476.800 ns, P-E 492.700 ns.
+- 38 pontos comparáveis com saída equivalente; dois W09 candidate-local.
+
+A variabilidade observada entre campanhas 9abb33f, e603087 e e2cdeeb não permite inferir superioridade universal. CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; nenhuma medição física SMS ou de runtime Rust foi feita.
+
+FUP-01 continua PARTIAL; Failed/Claimed/wrappers/conversão local-para-comum permanecem NOT COMPARABLE/CANDIDATE-LOCAL conforme a matriz; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. Nenhum candidato é selecionado.

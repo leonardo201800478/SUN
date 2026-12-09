@@ -440,3 +440,15 @@ CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327
 | W05 crosswalk | 16297469495 | 16299691470 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `1a00e472703428459aaa268b7a4c10f0279bb2a7728fc696337bb8b36ee8e0cf` |
 
 Os três pares foram baixados e comparados byte a byte; cada par é idêntico e declara `git_head=e603087d37842b95fabfdbc87a12add6e36649df`. Digests lógicos e contagens permanecem estáveis entre as campanhas 4b1dc24, 9abb33f e e603087. As quatro divergências replayable W06/W07/W09 permanecem preservadas. A variação de SHA-256 entre campanhas corresponde aos bytes JSON e não a divergência intra-campanha.
+
+## 21. Corpora no HEAD e2cdeeb (09/12/2026)
+
+CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) — SUCCESS.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16298054325 | 16300177910 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `8be01a0bd49fb61d20edda1473620def22cdd3b0ed2f3665ab08f2e9147600b9` |
+| P-A replayable | 16300592277 | 16300502636 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `b6a1a1c1fc053d623cd76638b2f9cce2a04abd82b9928f281b31a3fbff466cc3` |
+| W05 crosswalk | 16298288584 | 16298253699 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `4655635f19cb601ffb6f0043f80baa3d84a4836fda826270be67f1cf9e8ca4f8` |
+
+Cada par foi baixado e comparado byte a byte: igualdade confirmada e `git_head=e2cdeebfd23008a9b885b3fe59ddde20f496af63` em ambos. Digests e contagens mantêm-se; W06/W07/W09 divergentes permanecem explicitamente preservados.

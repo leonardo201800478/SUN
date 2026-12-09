@@ -1617,3 +1617,12 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - Artefatos e hashes atuais estão nos §§10 e 20 de `R3_C16_RESOURCE_AUDIT.md` e `R3_FUP01_W05_TRACEABILITY.md`.
 - A variação frente à campanha 9abb33f ocorreu sem alteração nos protótipos/benchmarks entre esses SHAs, que diferem por documentação. É observação de variabilidade entre execuções; não atribuir causa específica nem inferir regressão funcional.
 - FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum contrato R1/R2, teste executável ou código de produção foi alterado neste incremento.
+
+## R3 — campanha C16 de referência e2cdeeb (09/12/2026)
+
+- HEAD: `e2cdeebfd23008a9b885b3fe59ddde20f496af63`; CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) SUCCESS.
+- R3 537/537 Linux/Windows; R2 independente 419/419 Linux/Windows; R2-B derivado 411/411 Linux/Windows; mutation checks, worktree CLEAN e equivalência de corpora PASS.
+- C16 e2cde: P-D/P-A mediana da razão P50 0,8292 (13/18 pontos com P-D inferior); P-E/P-A 0,8824 (14/18 inferiores). W08 TransactionBook P50: P-A 129.300 ns, P-D 476.800 ns, P-E 492.700 ns.
+- Artefatos e hashes atuais estão nos §§11 e 21 de `R3_C16_RESOURCE_AUDIT.md` e `R3_FUP01_W05_TRACEABILITY.md`.
+- A campanha e2cde é a campanha de referência consolidada para a decisão R3. Reruns incidentais de validação documental não substituem automaticamente a campanha sem revisão explícita de proveniência.
+- FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.

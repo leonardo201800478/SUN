@@ -345,3 +345,50 @@ A diferença demonstra variabilidade entre execuções no ambiente medido; a evi
 Windows Server 2025 x64, Python 3.14.10, warmup 5, 30 amostras por ponto, Hyndman-Fan Type 7. `thread_time_ns` teve resolução de 15.625.000 ns frente ao limite de 10.000 ns: CPU-time `SKIPPED_COARSE_RESOLUTION`. `tracemalloc` não mede heap nativo/RSS/churn. Os resultados continuam sintéticos, não runtime Rust nem hardware SMS; W06/W07 são testes de conformidade, não medições físicas; W09 permanece candidate-local.
 
 **Disposição:** nenhum candidato é selecionado. C16 é evidência comparativa localizada com variabilidade observada, não benchmark de produção.
+
+## 11. Campanha C16 de referência — HEAD e2cdeeb (09/12/2026)
+
+**Execução:** CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949), SUCCESS no HEAD `e2cdeebfd23008a9b885b3fe59ddde20f496af63`. Esta é a campanha de referência consolidada para a decisão R3; §§8–10 permanecem como histórico das campanhas anteriores.
+
+### Artefatos
+
+| Artefato | ID Actions |
+|---|---:|
+| P-A baseline | 16298383658 |
+| P-A deadlines | 16298538608 |
+| P-A causal | 16300367751 |
+| W06 | 16300332859 |
+| W07 | 16300602460 |
+| W08 | 16300607479 |
+| W09 | 16300597572 |
+| P-D/P-E pareado | 16300372829 |
+| P-A trace Linux / Windows | 16298054325 / 16300177910 |
+| P-A replayable Linux / Windows | 16300592277 / 16300502636 |
+| W05 Linux / Windows | 16298288584 / 16298253699 |
+
+Os JSONs de benchmark/corpus declaram `git_head=e2cdeebfd23008a9b885b3fe59ddde20f496af63`.
+
+### Resultados C16
+
+Razão = P50 do candidato dividido pelo P50 P-A por ponto; reporta-se a mediana das 18 razões:
+
+| Família | Pontos | Mediana da razão P50 | Pontos com P50 candidato inferior |
+|---|---:|---:|---:|
+| P-D / P-A — basic watermark close | 18 | 0,8292 | 13/18 |
+| P-E / P-A — causal synchronization | 18 | 0,8824 | 14/18 |
+
+Intervalos das razões por ponto: P-D 0,4683–1,3341; P-E 0,2444–1,1686.
+
+W08 shared TransactionBook lifecycle (14 operações): P50 P-A 129.300 ns, P-D 476.800 ns, P-E 492.700 ns; saída equivalente no escopo medido. W08 standalone ResourceLedger: P50 R2 34.500 ns e R3 30.100 ns, somente operações abstratas isoladas. Bridge e IncomparableRecovery seguem excluídos.
+
+Dos 40 pontos, 38 são comparáveis com saída equivalente (18 P-D, 18 P-E e dois W08); os dois W09 são candidate-local e não cross-comparáveis.
+
+### Variabilidade entre campanhas
+
+- 9abb33f: P-D/P-A 0,8275 (14/18 inferiores); P-E/P-A 0,8767 (13/18); TransactionBook 127.300/469.850/488.000 ns.
+- e603087: P-D/P-A 0,8531 (12/18); P-E/P-A 0,8576 (14/18); TransactionBook 184.900/766.550/790.250 ns.
+- e2cdeeb: P-D/P-A 0,8292 (13/18); P-E/P-A 0,8824 (14/18); TransactionBook 129.300/476.800/492.700 ns.
+
+Os protótipos/scripts não mudaram entre esses SHAs; os resultados variam entre execuções. A causa não foi isolada. Essa variabilidade impede alegação de vencedor universal e recomenda tratar os benchmarks como observações sintéticas localizadas, não como evidência de desempenho de produção.
+
+CPU-time permanece `SKIPPED_COARSE_RESOLUTION` (15.625.000 ns vs limite 10.000 ns). `tracemalloc` não mede heap nativo/RSS/churn. Sem hardware SMS, runtime Rust, frame pacing ou input-to-photon. Nenhum candidato selecionado.

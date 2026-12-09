@@ -194,3 +194,12 @@ O rerun não altera a classificação FUP-01 nem a recomendação do closeout. N
 - Corpora mantêm digests/contagens; SHA-256 da campanha e603087 registrados no §20 de FUP-01.
 - CPU-time SKIPPED por resolução grosseira; benchmarks continuam sintéticos e não demonstram runtime Rust/hardware SMS.
 - FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum código de produção ou contrato R1/R2 alterado.
+
+## 12. Campanha C16 de referência e2cdeeb (09/12/2026)
+
+- HEAD: `e2cdeebfd23008a9b885b3fe59ddde20f496af63`; CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) SUCCESS.
+- R3 537/537 Linux/Windows; R2 419/419; R2-B 411/411; mutation checks, worktree CLEAN e corpus equivalence PASS.
+- C16 P-D/P-A 0,8292 (13/18 inferiores); P-E/P-A 0,8824 (14/18 inferiores); TransactionBook P50 P-A/P-D/P-E 129.300/476.800/492.700 ns.
+- Corpora com digests/contagens estáveis e igualdade byte a byte Linux/Windows; hashes atuais no §21 de FUP-01.
+- As campanhas 9abb33f, e603087 e e2cdeeb variaram sem alteração de código dos protótipos/benchmarks entre SHAs; causa não isolada. Não usar como benchmark de produção.
+- FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Sem código de produção ou alteração de contratos R1/R2.
