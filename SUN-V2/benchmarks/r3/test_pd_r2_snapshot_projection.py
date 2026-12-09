@@ -72,8 +72,6 @@ def r2_machine_state(**changes):
         initial_state_sha256="2" * 64,
         contract_version="R1-v0.3.22",
         causal_line_id="line-root",
-        consumed_input_ids=(),
-        consumed_input_effects=(),
         profile_revision=profile_revision,
         input_contracts=contracts,
         consumed_input_ids=tuple(f"event-{sequence}" for sequence in range(1, cursor + 1)),
@@ -133,7 +131,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         # This R2 fixture is a projection envelope, not a claim that absent
         # P-D machine fields (domains, transactions, IRQ and replay cursor)
         # are semantically equivalent to empty R2 fields.
-        r2_state = MachineState(
+        r2_state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -328,7 +326,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         )
 
     def test_r2_unknown_int_ack_cut_is_unsupported_without_artifact_or_mutation(self):
-        state = MachineState(
+        state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -350,7 +348,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
 
 
     def test_r2_restore_rejects_forged_unknown_int_ack_artifact_atomically(self):
-        active = MachineState(
+        active = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -360,7 +358,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             interrupts=InterruptRecord(),
             input_cursor=2,
         )
-        unsupported_cut = MachineState(
+        unsupported_cut = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -402,7 +400,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             model_version="R1-0.3.18",
             domains=(),
             watermark=projection.watermark,
-            deadlines=projection.deadlines,
+            deadlines=r2_deadlines,
             transactions=(),
             interrupts=InterruptRecord(),
             input_cursor=0,
