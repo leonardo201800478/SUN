@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. Ela é proposta documental para revisão. R0 está aprovado; R1 v0.3.22 é a baseline de trabalho e permanece NÃO APROVADO; R2–R5 também permanecem NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
+> **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. R0 e R1 v0.3.22 estão aprovados; R2 permanece BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. O closeout R1 está em [R1_V0_3_22_CLOSEOUT.md](temporal-core/R1_V0_3_22_CLOSEOUT.md), no commit exato `9b74a1f3f8c9ec24e3f93fcaf76a66b1df9b5894`. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 é a baseline de trabalho, Gate R1 NÃO APROVADO; R2–R5 permanecem NÃO APROVADOS. A correção C16 foi integrada pela PR #1613; a revisão independente e a aprovação explícita da v0.3.22 ainda estão pendentes. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 e R1 v0.3.22 estão APROVADOS; R2 permanece BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-09
-**Branch desta atualização:** `fix/r2-t11-t12-replay-snapshot-resume-final-20261208`
+**Branch desta atualização:** `docs/r1-v0.3.22-closeout-20261209`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
