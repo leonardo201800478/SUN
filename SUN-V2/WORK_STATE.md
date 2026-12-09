@@ -1626,3 +1626,14 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - Artefatos e hashes atuais estão nos §§11 e 21 de `R3_C16_RESOURCE_AUDIT.md` e `R3_FUP01_W05_TRACEABILITY.md`.
 - A campanha e2cde é a campanha de referência consolidada para a decisão R3. Reruns incidentais de validação documental não substituem automaticamente a campanha sem revisão explícita de proveniência.
 - FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.
+
+
+## Retomada documental R3 — auditoria do HEAD 99bb07f (09/12/2026)
+
+- **Origem:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, HEAD auditado `99bb07f7cfd577dc5fc53bd4903f9d931bb5c85d`.
+- **Registro de aceitação:** `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`, aprovado documentalmente pelo responsável; aceitação dos limites FUP-01/C16 não equivale à aprovação formal do Gate R3.
+- **CI do HEAD 99bb07f:** run [#48336647816](https://github.com/leonardo201800478/SUN/actions/runs/48336647816) — FAILURE. A verificação Documentation patch hygiene falhou por trailing whitespace nas linhas 3–8 do registro de aceitação; o quality/unit regression meta-gate também terminou FAILURE em consequência da higiene documental. Os jobs R2 independente Linux/Windows, R3 protótipos Linux/Windows, corpus byte-equivalence, V1 isolation, change-impact e workflow validation passaram. Jobs não aplicáveis permanecem SKIPPED.
+- **Correção preparada:** remoção exclusiva de whitespace final no registro de aceitação; nenhuma alteração semântica.
+- **Próxima validação:** executar CI no novo HEAD documental da branch de consolidação e vincular os resultados ao SHA exato. O resultado do run #48336647816 não é transferido para o novo SHA.
+- **Estado preservado:** FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; NO CANDIDATE SELECTED; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.
+- **Restrições:** sem alteração de R1/R2, protótipos/testes executáveis ou código Rust de produção CHRONOS/V2; sem merge ou fechamento da PR #1634/Issue #1631.
