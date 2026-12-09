@@ -1131,7 +1131,12 @@ def _ordered_same_instant(
             relation = declared_relation(first_id, second_id)
             if relation is PairRelation.UNKNOWN:
                 relation = _phase_relation(first, second)
-            if relation is PairRelation.UNKNOWN and first.commutative and second.commutative:
+            pair_key = frozenset((first_id, second_id))
+            if (
+                relation is PairRelation.UNKNOWN
+                and pair_key not in relation_index
+                and first.commutative and second.commutative
+            ):
                 relation = PairRelation.COMMUTATIVE
             if relation is PairRelation.UNKNOWN:
                 return None

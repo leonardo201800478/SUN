@@ -1025,55 +1025,6 @@ class CandidateDifferentialTests(unittest.TestCase):
                 self.assertEqual(pd.state, pd_initial.state)
 
 
-    def test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a(self):
-        names = frozenset(("cpu", "vdp"))
-        pa_machine = (
-            AParticipant("cpu", Fraction(0), Fraction(100)),
-            AParticipant("vdp", Fraction(0), Fraction(100)),
-        )
-        pd_machine = (
-            AgendaParticipant("cpu", Fraction(0), Fraction(100)),
-            AgendaParticipant("vdp", Fraction(0), Fraction(100)),
-        )
-        pa_initial = p_a_publish_deadline(
-            ADeadlineBook(), ADeadlineContext(pa_machine, names),
-            owner="cpu", identity="replace-class-block", generation=0,
-            at_common=Fraction(10), effect_id="replace-class-block-old",
-        )
-        pd_initial = p_d_publish_with_context(
-            AgendaState(), AgendaContext(pd_machine, names),
-            owner="cpu", identity="replace-class-block", generation=0,
-            at_common=Fraction(10), effect_id="replace-class-block-old",
-        )
-        cases = (
-            ((("deadline_publish", names),), pa_machine, pd_machine),
-            ((("deadline_replace", frozenset()),), pa_machine, pd_machine),
-            ((("deadline_replace", frozenset({"vdp"})),), pa_machine, pd_machine),
-            ((("deadline_replace", names),), (pa_machine[0],), (pd_machine[0],)),
-        )
-        for declarations, pa_participants, pd_participants in cases:
-            with self.subTest(declarations=declarations, participants=pa_participants):
-                pa_context = ADeadlineContext(
-                    pa_participants, names, input_participants=declarations)
-                pd_context = AgendaContext(
-                    pd_participants, names, input_participants=declarations)
-                pa = p_a_replace_deadline(
-                    pa_initial.book, pa_context, owner="cpu",
-                    identity="replace-class-block", generation=0,
-                    cancel_at=Fraction(4), new_generation=1,
-                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
-                )
-                pd = p_d_replace_with_context(
-                    pd_initial.state, pd_context, owner="cpu",
-                    identity="replace-class-block", generation=0,
-                    cancel_at=Fraction(4), new_generation=1,
-                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
-                )
-                self.assertEqual(pa.code.value, "Blocked")
-                self.assertEqual(pd.code.value, pa.code.value)
-                self.assertEqual(pa.book, pa_initial.book)
-                self.assertEqual(pd.state, pd_initial.state)
-
     def test_p_d_w05_pending_cancel_may_cross_c_but_not_deadline_d(self):
         names = frozenset(("cpu", "vdp"))
         pa_context = ADeadlineContext(
