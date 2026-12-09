@@ -1573,8 +1573,8 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 ## Reconciliação documental final antes do closeout R2 — 09/12/2026
 
 - O registro acima é histórico e não define a autoridade atual. A autoridade vigente é R1 v0.3.22 APROVADO, conforme `R1_V0_3_22_CLOSEOUT.md`; R1 v0.3.21 e R1 v0.3.18 permanecem apenas como linhagens históricas/derivadas.
-- PR #1629 permanece na branch `audit/r2-v0-3-22-closeout-20261209`. SHA documental final auditado: `d217fbed6432cab88435065769c182d8f32acca3`.
-- CI exato do SHA final: run `48207680050` SUCCESS — 5 checks PASS, 6 SKIPPED, 0 falhas/cancelamentos/pendências. O job Windows R2 e o Windows quality gate PASS; SKIPPED não entra na contagem de PASS.
+- PR #1629 permanece na branch `audit/r2-v0-3-22-closeout-20261209`. Último SHA documental validado antes deste delta: `60acb9ba39af1af3c51d0a0a5cfb3ec6b0266b25`.
+- CI exato desse SHA: run `48208325250` SUCCESS — 5 checks PASS, 6 SKIPPED, 0 falhas/cancelamentos/pendências. O job Windows R2 e o Windows quality gate PASS; SKIPPED não entra na contagem de PASS. O commit documental corrente será validado por um novo run e registrado no closeout.
 - Evidência local preservada do oracle rebaseado: 419/419 testes PASS, 72/72 mutantes KILLED, 0 falhas/erros e worktree limpo. A campanha de mutação é evidência local separada; o CI não é descrito como executor dessa campanha.
 - O README R2-B foi reconciliado: R1 v0.3.22 é a autoridade vigente; R2-B continua derivado, experimental e fora da equivalência integral de snapshot/replay. Nenhum resultado R2-B é transferido para R2.
 - A revisão independente final anterior encontrou esses blockers documentais e foi `BLOCKED`; eles foram corrigidos neste delta. A revisão independente deve ser repetida no SHA final deste delta antes da decisão formal. R2 continua BLOCKED / NÃO APROVADO; nenhum código de produção CHRONOS/V2 foi alterado.
