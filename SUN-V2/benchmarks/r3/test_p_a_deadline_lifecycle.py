@@ -746,6 +746,30 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(actual.book, parent)
 
+
+    def test_schedule_microstep_invalid_descriptors_are_rejected_without_mutation_matches_r2(self):
+        for overrides in (
+            {"current_microstep": True},
+            {"current_microstep": -1},
+            {"at_common": 1.5},
+            {"effect_id": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                arguments = {
+                    "owner": "cpu", "identity": "microstep-invalid",
+                    "generation": 0, "at_common": Fraction(10),
+                    "effect_id": "microstep-invalid-effect",
+                    "current_microstep": 0,
+                }
+                arguments.update(overrides)
+                actual = schedule_microstep(self.empty, **arguments)
+                expected = r2_schedule_microstep(
+                    to_r2_book(self.empty), **arguments
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                self.assertEqual(actual.book, self.empty)
+
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
             owner="cpu", identity="irq", generation=0,

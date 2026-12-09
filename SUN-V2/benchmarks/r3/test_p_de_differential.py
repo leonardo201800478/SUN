@@ -1025,6 +1025,29 @@ class CandidateDifferentialTests(unittest.TestCase):
                 self.assertEqual(pd.state, pd_initial.state)
 
 
+
+    def test_p_d_w05_schedule_microstep_invalid_descriptors_match_p_a(self):
+        for overrides in (
+            {"current_microstep": True},
+            {"current_microstep": -1},
+            {"at_common": 1.5},
+            {"effect_id": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                arguments = {
+                    "owner": "cpu", "identity": "microstep-invalid",
+                    "generation": 0, "at_common": Fraction(10),
+                    "effect_id": "microstep-invalid-effect",
+                    "current_microstep": 0,
+                }
+                arguments.update(overrides)
+                pa = p_a_schedule_microstep(ADeadlineBook(), **arguments)
+                pd = p_d_schedule_microstep(AgendaState(), **arguments)
+                self.assertEqual(pa.code.value, "InvalidInput")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, ADeadlineBook())
+                self.assertEqual(pd.state, AgendaState())
+
     def test_p_d_w05_pending_cancel_may_cross_c_but_not_deadline_d(self):
         names = frozenset(("cpu", "vdp"))
         pa_context = ADeadlineContext(
