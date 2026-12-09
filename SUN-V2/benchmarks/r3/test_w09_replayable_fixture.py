@@ -166,6 +166,8 @@ def _p_a_state(data):
                 tuple(item["committed_effects"]),
                 tuple(item["pending_effects"]),
                 item["error"],
+                owner="",
+                effect_identity="",
             )
             for item in data["deadlines"]
         ),
@@ -679,16 +681,10 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
     def test_w09_generations_and_partial_effect_ledgers_survive_restore(self):
         deadlines = (
             PADeadlineRecord(
-                "old-generation",
-                1,
-                Fraction(5),
-                PADeadlineState.SUPERSEDED,
+                "old-generation", 1, Fraction(5), PADeadlineState.SUPERSEDED,
             ),
             PADeadlineRecord(
-                "new-generation",
-                2,
-                Fraction(11),
-                PADeadlineState.SCHEDULED,
+                "new-generation", 2, Fraction(11), PADeadlineState.SCHEDULED,
             ),
             PADeadlineRecord(
                 "failed-deadline",
@@ -746,72 +742,27 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             interrupts=PAInterruptRecord(nmi_level=False),
             input_cursor=99,
         )
-        initial = {
-            "source_state": _state_data(source),
-            "active_state": _state_data(active),
-            "artifact": None,
-            "restored_state": None,
-        }
-        operations = (
-            {"sequence": 0, "name": "capture", "args": {}},
-            {
-                "sequence": 1,
-                "name": "restore",
-                "args": {
-                    "expected_profile": "SMS-NTSC",
-                    "expected_version": "R1-0.3.18",
-                },
-            },
-        )
-        fixture = capture_differential_fixture(
-            fixture_id="W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_SURVIVE_RESTORE",
-            provenance={
-                "gate": "R3",
-                "workload": "W09",
-                "classification": "OBSERVATION",
-                "scenario": (
-                    "snapshot restore preserves superseded and scheduled deadline "
-                    "generations, failed deadline partial effects, sampled-but-pending "
-                    "transaction effects, and failed transaction committed/pending ledgers"
-                ),
-                "scope": "synthetic P-A/R2 snapshot model comparison",
-                "limitation": (
-                    "Not evidence of physical SMS deadline generations, bus transaction "
-                    "recovery, or device-side partial commit behavior."
-                ),
-            },
-            initial_state=initial,
-            operations=operations,
-            left_step=_p_a_step,
-            right_step=_r2_step,
-        )
-        record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
-        self.assertIsNone(fixture["first_divergence"])
-        self.assertEqual(len(fixture["cuts"]), len(operations))
-        expected_source = normalize(initial["source_state"])
-        expected_active = normalize(initial["active_state"])
-        for side in ("left_state", "right_state"):
-            final = fixture["cuts"][-1][side]
-            self.assertEqual(final["code"], "Ok")
-            self.assertEqual(
-                final["restored_state"]["deadlines"],
-                expected_source["deadlines"],
-            )
-            self.assertEqual(
-                final["restored_state"]["transactions"],
-                expected_source["transactions"],
-            )
-            self.assertEqual(final["active_state"], expected_active)
-        self.assertEqual(
-            len(replay_fixture_side(fixture, step=_p_a_step, side="left")),
-            len(operations),
+        captured = p_a_capture(source)
+        self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
+        restored = p_a_restore(
+            active,
+            captured.artifact,
+            expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
         )
-        self.assertEqual(
-            len(replay_fixture_side(fixture, step=_r2_step, side="right")),
-            len(operations),
-        )
+        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
+        self.assertEqual(restored.active_state, active)
+        self.assertEqual(restored.restored_state, source)
+        self.assertEqual(restored.restored_state.deadlines, deadlines)
+        self.assertEqual(restored.restored_state.transactions, transactions)
+
+        r2_candidate = _r2_state(_state_data(source))
+        r2_result = r2_capture(r2_candidate)
+        self.assertEqual(r2_result.code, SnapshotCode.INVALID_INPUT)
+        self.assertIn("deadline identity/owner/effect", r2_result.detail)
+        self.assertIs(r2_result.active_state, r2_candidate)
+        self.assertIsNone(r2_result.artifact)
 
     def test_w09_aggregate_ack_snapshot_remains_candidate_local_without_r2_device_ledger(self):
         source = PAMachineState(
