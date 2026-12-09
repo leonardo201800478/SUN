@@ -206,7 +206,7 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 **Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
-> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o cabeçalho e a tabela de gates no início deste arquivo: R0 e R1 v0.3.22 aprovados; R2–R5 não aprovados; sem nova produção antes de R5 vigente.
+> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o cabeçalho e a tabela de gates no início deste arquivo: R0, R1 v0.3.22 e R2 v0.3.22 aprovados; R3 não aprovado; R4 não iniciado; R5 não aprovado; sem nova produção antes de R5 vigente.
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 
@@ -281,7 +281,7 @@ P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame
 
 ## Registro histórico de implementação pós-R5 — 01/12/2026 (SUPERSEDED)
 
-Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 não aprovado; R2 em elaboração/bloqueado; R3–R5 não aprovados.
+Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 e R2 v0.3.22 aprovados; R3 não aprovado; R4 não iniciado; R5 não aprovado.
 
 - **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.
