@@ -900,6 +900,7 @@ def request_cancel(
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.CANCEL_PENDING, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     events = tuple(
         updated_event if (item.identity, item.generation) == (identity, generation) else item
@@ -944,6 +945,7 @@ def arbitrate_cancellations(state: AgendaState) -> AgendaResult:
             event.identity, event.generation, event.owner, event.at_common,
             event.effect_id, EventStatus.CANCELLED, event.microstep,
             event.phase_order, event.phase_evidence, event.phase_basis,
+            event.commutative,
         )
     events = tuple(
         replacements.get((item.identity, item.generation), item)
@@ -1077,6 +1079,7 @@ def cancel(state: AgendaState, identity: str, generation: int) -> AgendaResult:
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.CANCELLED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, updated_event)
     heap = list(updated.heap)
@@ -1229,6 +1232,7 @@ def claim_next(state: AgendaState, target_common: int | Fraction) -> AgendaResul
         selected.at_common, selected.effect_id, EventStatus.CLAIMED,
         selected.microstep, selected.phase_order,
         selected.phase_evidence, selected.phase_basis,
+        selected.commutative,
     )
     events = tuple(
         claimed if (item.identity, item.generation) ==
@@ -1368,6 +1372,7 @@ def dispatch_event(state: AgendaState, identity: str, generation: int) -> Agenda
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.DISPATCHED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, dispatched)
     return AgendaResult(updated, AgendaCode.ACCEPTED, dispatched, "claimed event dispatched exactly once")
@@ -1390,6 +1395,7 @@ def complete(state: AgendaState, identity: str, generation: int) -> AgendaResult
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.COMPLETED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, completed)
     return AgendaResult(updated, AgendaCode.ACCEPTED, completed)
