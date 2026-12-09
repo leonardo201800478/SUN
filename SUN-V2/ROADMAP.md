@@ -24,7 +24,7 @@
 
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
-| Dias 1–2 | **R1 — fechamento** | Revisar a baseline v0.3.22, confirmar C16, executar revisão complementar no objeto exato e registrar EXIT-01/02/03. | **APROVADO:** closeout `R1_V0_3_22_CLOSEOUT.md`, commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` e blob `d77f30b96a6f34840e1f052a48022f8c43988560`. R2 é o próximo gate e permanece BLOCKED até seu próprio closeout. |
+| Dias 1–2 | **R1 — concluído** | Preservar o closeout R1 v0.3.22 e seus contratos aprovados; não reabrir sem defeito ou evidência nova. | **APROVADO:** `R1_V0_3_22_CLOSEOUT.md`, commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, blob `d77f30b96a6f34840e1f052a48022f8c43988560`. |
 | Dias 3–4 | **R2 — concluído** | Reutilizar a evidência revalidada no closeout v0.3.22; preservar R2 como oracle independente e R2-B como modelo derivado. | **APROVADO:** closeout `R2_CLOSEOUT_V0_3_22_20261209.md`, base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800, PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. |
 | Dias 5–6 | **R3 — fechamento focado** | Corrigir apenas lacunas materiais já demonstradas; reconciliar proveniência e evidência existente. Não repetir campanha Python ou benchmark sem hipótese nova. | Dossiê suficiente para decisão formal, com limites e UNKNOWNs preservados; aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
