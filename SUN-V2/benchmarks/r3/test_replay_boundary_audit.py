@@ -45,6 +45,7 @@ def r2_replay_state(profile="SMS-NTSC"):
         participants=(Participant("cpu", Fraction(1), Fraction(4)),),
         contracts=(InputContract("button", ("cpu",)),),
         accepted=(AcceptedInput(1, event),),
+        accepted_batches=(("input-1",),),
     )
 
 
