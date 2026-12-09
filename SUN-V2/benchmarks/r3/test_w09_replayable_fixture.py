@@ -813,7 +813,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             len(operations),
         )
 
-    def test_w09_ack_vector_and_device_commit_ledger_restore_independently(self):
+    def test_w09_aggregate_ack_snapshot_remains_candidate_local_without_r2_device_ledger(self):
         source = PAMachineState(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
@@ -855,31 +855,22 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             "artifact": None,
             "restored_state": None,
         }
-        operations = (
-            {"sequence": 0, "name": "capture", "args": {}},
-            {
-                "sequence": 1,
-                "name": "restore",
-                "args": {
-                    "expected_profile": "SMS-NTSC",
-                    "expected_version": "R1-0.3.18",
-                },
-            },
-        )
+        operations = ({"sequence": 0, "name": "capture", "args": {}},)
         fixture = capture_differential_fixture(
-            fixture_id="W09_ACK_VECTOR_AND_DEVICE_COMMIT_LEDGER_INDEPENDENCE",
+            fixture_id="W09_AGGREGATE_ACK_STATE_IS_NOT_R2_PER_DEVICE_COMPARABLE",
             provenance={
                 "gate": "R3",
                 "workload": "W09",
                 "classification": "OBSERVATION",
                 "scenario": (
-                    "snapshot preserves the sampled interrupt vector independently "
-                    "from a still-pending device acknowledge commit and its coordinate"
+                    "P-A captures its aggregate pending acknowledge state, while "
+                    "R2 requires a per-device acknowledge effect ledger that this "
+                    "candidate state does not provide."
                 ),
-                "scope": "synthetic P-A/R2 snapshot model comparison",
+                "scope": "candidate-local P-A aggregate acknowledge snapshot boundary",
                 "limitation": (
-                    "Not evidence of physical SMS acknowledge timing, vector sampling "
-                    "phase, or device-side commit boundary."
+                    "No device identity or per-device commit record is inferred; "
+                    "this is not a physical SMS acknowledge trace."
                 ),
             },
             initial_state=initial,
@@ -889,28 +880,13 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
-        self.assertIsNone(fixture["first_divergence"])
-        self.assertEqual(len(fixture["cuts"]), len(operations))
-        expected_active = normalize(initial["active_state"])
-        expected_interrupts = {
-            "int_level": True,
-            "nmi_level": False,
-            "nmi_edge_pending": False,
-            "accepted": "INT",
-            "acknowledge_active": True,
-            "vector_sampled": "0x38",
-            "device_effect_presence": "Present",
-            "device_effect_commit": "Pending",
-            "commit_at_common": {"$fraction": [12, 1]},
-        }
-        for side in ("left_state", "right_state"):
-            final = fixture["cuts"][-1][side]
-            self.assertEqual(final["code"], "Ok")
-            self.assertEqual(final["active_state"], expected_active)
-            self.assertEqual(
-                final["restored_state"]["interrupts"], expected_interrupts
-            )
+        self.assertFalse(fixture["all_equal"])
+        self.assertEqual(fixture["first_divergence"]["sequence"], 0)
+        left = fixture["cuts"][0]["left_state"]
+        right = fixture["cuts"][0]["right_state"]
+        self.assertEqual(left["code"], "Ok")
+        self.assertEqual(right["code"], "InvalidInput")
+        self.assertIn("per-device ledger", right["detail"])
         self.assertEqual(
             len(replay_fixture_side(fixture, step=_p_a_step, side="left")),
             len(operations),
