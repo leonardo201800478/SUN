@@ -1,9 +1,9 @@
 # R3 — C16 resource-probe audit (historical artifacts)
 
-**Classification:** OBSERVATION  
-**Workflow:** [CI #46217265563](https://github.com/leonardo201800478/SUN/actions/runs/46217265563)  
-**Executed R3 HEAD:** `e10fb58a8304bf449001ec74e1997a21077ed13d`  
-**Workflow branch:** `research/chronos-r3-fup05-benchmarks`  
+**Classification:** OBSERVATION
+**Workflow:** [CI #46217265563](https://github.com/leonardo201800478/SUN/actions/runs/46217265563)
+**Executed R3 HEAD:** `e10fb58a8304bf449001ec74e1997a21077ed13d`
+**Workflow branch:** `research/chronos-r3-fup05-benchmarks`
 **Purpose:** establish exactly what the historical artifacts already measured before deciding what must be rerun under R1 v0.3.22.
 
 These artifacts predate the current R1 v0.3.22 closeout. They are not a fresh C16 closeout and do not approve R3.
