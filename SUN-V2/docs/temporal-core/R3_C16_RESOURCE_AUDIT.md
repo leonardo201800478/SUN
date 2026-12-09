@@ -97,4 +97,6 @@ The visible failure families in the retained report include P-A snapshot tests, 
 
 The first report retained only the last 12,000 output characters, so the complete list of 38 failure and 4 error names was not available. The R3 validation runner has now been changed to emit structured `failure_cases`, counts and a 50,000-character output tail. A fresh PR CI run is required to obtain the full failure inventory on the updated runner. Until then, the exact distribution of all failures remains UNKNOWN.
 
+**Corrective work in the follow-up branch:** P-A snapshot unit tests no longer assert full R2 snapshot equivalence; they validate candidate-local round-trips. P-D/P-E/transaction projection fixtures now supply a valid synthetic R2 replay log and restore-operation identity. Replay-boundary fixtures supply accepted-input batch partitions. P-A/W06 phase fixtures register synthetic profile-owned relations and evidence bindings rather than bypassing R2's validation. W09 now builds a synthetic replay identity/log aligned to the input cursor and accepted batches; comparisons remain limited to shared projections and do not claim physical replay equivalence.
+
 **Disposition:** the allocation-probe implementation has not yet been exercised by the benchmark matrices. No C16 completion claim, candidate ranking or R3 approval is supported by CI #48217219048.
