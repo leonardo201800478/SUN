@@ -426,6 +426,60 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(pa_cancel.book, pa.book)
         self.assertEqual(pd_cancel.state, pd.state)
 
+
+    def test_p_d_w05_replacement_uses_its_own_participant_class_like_p_a(self):
+        machine_names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(0), Fraction(100)),
+                AParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            machine_names,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            machine_names,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(
+                pa_context.participants, machine_names),
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_context.participants, machine_names),
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        )
+        self.assertEqual(pa_first.code.value, "Accepted")
+        self.assertEqual(pd_first.code.value, "Accepted")
+        pa = p_a_replace_deadline(
+            pa_first.book, pa_context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        pd = p_d_replace_with_context(
+            pd_first.state, pd_context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
     def test_p_d_w05_pending_cancel_may_cross_c_but_not_deadline_d(self):
         names = frozenset(("cpu", "vdp"))
         pa_context = ADeadlineContext(

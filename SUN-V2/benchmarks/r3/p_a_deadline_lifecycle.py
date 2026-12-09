@@ -87,6 +87,7 @@ class ADeadlineContext:
     expected_participants: frozenset[str]
     obligations: tuple[AObligation, ...] = ()
     watermark_common: Fraction | None = None
+    input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,23 @@ def _validate_context(context: object) -> str | None:
         return "obligation collection is invalid"
     if context.watermark_common is not None and not _exact(context.watermark_common):
         return "watermark is not exact"
+    if not isinstance(context.input_participants, tuple):
+        return "input participant declarations must be a tuple"
+    input_classes: list[str] = []
+    for declaration in context.input_participants:
+        if (
+            not isinstance(declaration, tuple) or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or not isinstance(declaration[1], frozenset)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return "input participant declaration is invalid"
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(context.expected_participants):
+            return "input participant set contains an undeclared machine participant"
+    if len(input_classes) != len(set(input_classes)):
+        return "duplicate input participant class"
     ids = [item.name for item in context.participants]
     if len(ids) != len(set(ids)):
         return "duplicate temporal participant"
@@ -209,6 +227,41 @@ def _validate_context(context: object) -> str | None:
     ):
         return "unresolved obligation lies behind the confirmed machine frontier"
     return None
+
+
+def _input_class_context(
+    context: ADeadlineContext, *, input_class: str, owner: str
+) -> tuple[ADeadlineContext | None, ADeadlineCode | None, str]:
+    """Project one profile-declared input class without using a partial participant set."""
+    error = _validate_context(context)
+    if error is not None:
+        return None, _context_error_code(error), error
+    declarations = (
+        dict(context.input_participants)
+        if context.input_participants
+        else {
+            "deadline_publish": context.expected_participants,
+            "deadline_cancel": context.expected_participants,
+            "deadline_replace": context.expected_participants,
+        }
+    )
+    expected = declarations.get(input_class)
+    if expected is None:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is not declared"
+    if not expected:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is empty; A(E) unavailable"
+    if owner not in expected:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set omits the direct owner"
+    actual = {item.name for item in context.participants}
+    if expected - actual:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is incomplete"
+    selected = tuple(item for item in context.participants if item.name in expected)
+    return replace(
+        context,
+        participants=selected,
+        expected_participants=expected,
+        input_participants=(),
+    ), None, "complete input-class participant set"
 
 
 def _validate_book(book: object) -> str | None:
@@ -389,14 +442,19 @@ def _context_error_code(detail: str) -> ADeadlineCode:
 
 
 def _admission_frontier(
-    book: ADeadlineBook, context: ADeadlineContext, *, owner: str
+    book: ADeadlineBook, context: ADeadlineContext, *, owner: str,
+    input_class: str = "deadline_cancel",
 ) -> tuple[Fraction | None, ADeadlineCode | None, str]:
     book_error = _validate_book_state(book)
     if book_error is not None:
         return None, book_error[0], book_error[1]
-    context_error = _validate_context(context)
-    if context_error is not None:
-        return None, _context_error_code(context_error), context_error
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class=input_class, owner=owner
+    )
+    if class_error is not None:
+        return None, class_error, class_detail
+    assert scoped is not None
+    context = scoped
     if context.watermark_common != book.watermark_common:
         return None, ADeadlineCode.INDETERMINATE, "deadline and reference watermarks disagree"
 
@@ -468,9 +526,13 @@ def publish_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
-    context_error = _validate_context(context)
-    if context_error is not None:
-        return ADeadlineResult(book, _context_error_code(context_error), context_error)
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class="deadline_publish", owner=owner
+    )
+    if class_error is not None:
+        return ADeadlineResult(book, class_error, class_detail)
+    assert scoped is not None
+    context = scoped
     effective_microstep = microstep_level if microstep_level is not None else (1 if microstep else 0)
     if effective_microstep > book.max_microsteps:
         return ADeadlineResult(book, ADeadlineCode.RESOURCE_EXHAUSTED, "deadline microstep exceeds finite book limit")
@@ -543,7 +605,9 @@ def cancel_deadline(
     deadline = _find(book, identity, generation)
     if deadline is None or deadline.owner != owner:
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "unknown owner, identity, or generation")
-    frontier, frontier_error, detail = _admission_frontier(book, context, owner=owner)
+    frontier, frontier_error, detail = _admission_frontier(
+        book, context, owner=owner, input_class="deadline_cancel"
+    )
     if frontier_error is not None:
         return ADeadlineResult(book, frontier_error, detail)
     assert frontier is not None
@@ -726,8 +790,14 @@ def replace_deadline(
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class="deadline_replace", owner=owner
+    )
+    if class_error is not None:
+        return ADeadlineResult(book, class_error, class_detail)
+    assert scoped is not None
     cancelled = cancel_deadline(
-        book, context, owner=owner, identity=identity, generation=generation,
+        book, scoped, owner=owner, identity=identity, generation=generation,
         at_common=cancel_at,
     )
     if cancelled.code is not ADeadlineCode.ACCEPTED:
@@ -736,7 +806,7 @@ def replace_deadline(
     if arbitrated.code is not ADeadlineCode.ACCEPTED:
         return ADeadlineResult(book, arbitrated.code, arbitrated.detail)
     published = publish_deadline(
-        arbitrated.book, context, owner=owner, identity=identity,
+        arbitrated.book, scoped, owner=owner, identity=identity,
         generation=new_generation, at_common=new_at_common,
         effect_id=new_effect_id, microstep=microstep, commutative=commutative,
     )

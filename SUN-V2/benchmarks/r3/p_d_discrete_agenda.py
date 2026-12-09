@@ -109,6 +109,7 @@ class AgendaContext:
     expected_participants: frozenset[str]
     watermark_common: Fraction | None = None
     obligations: tuple[AgendaObligation, ...] = ()
+    input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,14 +188,16 @@ def _phase_relation(first: AgendaEvent, second: AgendaEvent) -> PairRelation:
 
 
 def _context_view(
-    state: AgendaState, context: AgendaContext
+    state: AgendaState, context: AgendaContext, *,
+    input_class: str = "deadline_publish",
 ) -> tuple[AgendaCode | None, str, dict[str, AgendaParticipant], Fraction, Fraction]:
-    """Validate the participant contract and derive admission/safe frontiers."""
+    """Validate machine participants, then derive one input-class admission frontier."""
     if (
         not isinstance(context, AgendaContext)
         or type(context.participants) is not tuple
         or type(context.expected_participants) is not frozenset
         or type(context.obligations) is not tuple
+        or type(context.input_participants) is not tuple
         or any(not isinstance(item, str) or not item.strip()
                for item in context.expected_participants)
         or (
@@ -205,6 +208,21 @@ def _context_view(
         return AgendaCode.INVALID_INPUT, "invalid temporal context", {}, Fraction(0), Fraction(0)
     if context.watermark_common != state.watermark_common:
         return AgendaCode.INDETERMINATE, "context watermark differs from agenda watermark", {}, Fraction(0), Fraction(0)
+    input_classes: list[str] = []
+    for declaration in context.input_participants:
+        if (
+            type(declaration) is not tuple or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or type(declaration[1]) is not frozenset
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return AgendaCode.INVALID_INPUT, "invalid input participant declaration", {}, Fraction(0), Fraction(0)
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(context.expected_participants):
+            return AgendaCode.INVALID_INPUT, "input participant set contains undeclared machine participant", {}, Fraction(0), Fraction(0)
+    if len(input_classes) != len(set(input_classes)):
+        return AgendaCode.INVALID_INPUT, "duplicate input participant class", {}, Fraction(0), Fraction(0)
     obligation_ids = set()
     for item in context.obligations:
         if (
@@ -237,7 +255,27 @@ def _context_view(
         participants[item.identity] = item
     missing = context.expected_participants - participants.keys()
     if missing:
-        return AgendaCode.BLOCKED, "required participant progress is incomplete", participants, Fraction(0), Fraction(0)
+        return AgendaCode.BLOCKED, "required machine participant progress is incomplete", participants, Fraction(0), Fraction(0)
+    declarations = (
+        dict(context.input_participants)
+        if context.input_participants
+        else {
+            "deadline_publish": context.expected_participants,
+            "deadline_cancel": context.expected_participants,
+            "deadline_replace": context.expected_participants,
+        }
+    )
+    class_expected = declarations.get(input_class)
+    if class_expected is None:
+        return AgendaCode.BLOCKED, f"{input_class} participant set is not declared", {}, Fraction(0), Fraction(0)
+    if not class_expected:
+        return AgendaCode.BLOCKED, f"{input_class} participant set is empty", {}, Fraction(0), Fraction(0)
+    if not class_expected.issubset(context.expected_participants):
+        return AgendaCode.INVALID_INPUT, "input participant set contains undeclared machine participant", {}, Fraction(0), Fraction(0)
+    class_missing = class_expected - participants.keys()
+    if class_missing:
+        return AgendaCode.BLOCKED, f"{input_class} participant progress is incomplete", {}, Fraction(0), Fraction(0)
+    participants = {name: participants[name] for name in class_expected}
     progress = max(item.progress_common for item in participants.values())
     frontier = max(
         progress,
@@ -669,11 +707,13 @@ def publish_with_context(
         EventStatus.CLAIMED, EventStatus.DISPATCHED,
     ) for item in prior):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="prior generation is not terminal")
-    code, detail, participants, _, _ = _context_view(state, context)
+    code, detail, participants, _, _ = _context_view(
+        state, context, input_class="deadline_publish"
+    )
     if code is not None:
         return AgendaResult(state, code, detail=detail)
-    if owner not in context.expected_participants:
-        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline owner is not declared")
+    if owner not in participants:
+        return AgendaResult(state, AgendaCode.BLOCKED, detail="deadline owner is absent from the deadline_publish participant set")
     participant = participants.get(owner)
     if participant is None:
         return AgendaResult(state, AgendaCode.BLOCKED, detail="deadline owner progress is missing")
@@ -749,13 +789,15 @@ def request_cancel(
     invalid = _validate(state)
     if invalid is not None:
         return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
-    code, detail, participants, frontier, _ = _context_view(state, context)
+    code, detail, participants, frontier, _ = _context_view(
+        state, context, input_class="deadline_cancel"
+    )
     if code is not None:
         return AgendaResult(state, code, detail=detail)
     if not isinstance(owner, str) or not owner.strip():
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid cancellation owner")
-    if owner not in context.expected_participants:
-        return AgendaResult(state, AgendaCode.BLOCKED, detail="cancellation owner is absent from the declared participant set")
+    if owner not in participants:
+        return AgendaResult(state, AgendaCode.BLOCKED, detail="cancellation owner is absent from the deadline_cancel participant set")
     if (
         not isinstance(identity, str) or not identity.strip()
         or type(generation) is not int or generation < 0
@@ -920,8 +962,24 @@ def replace_with_context(
             detail="replacement generation must increase monotonically",
         )
 
+    code, detail, replace_participants, _, _ = _context_view(
+        state, context, input_class="deadline_replace"
+    )
+    if code is not None:
+        return AgendaResult(state, code, detail=detail)
+    if owner not in replace_participants:
+        return AgendaResult(
+            state, AgendaCode.BLOCKED,
+            detail="replacement owner is absent from the deadline_replace participant set",
+        )
+    replacement_context = AgendaContext(
+        tuple(replace_participants.values()),
+        frozenset(replace_participants),
+        context.watermark_common,
+        context.obligations,
+    )
     cancelled = request_cancel(
-        state, context, owner=owner, identity=identity,
+        state, replacement_context, owner=owner, identity=identity,
         generation=generation, at_common=cancel_at,
     )
     if cancelled.code is not AgendaCode.ACCEPTED:
@@ -934,7 +992,7 @@ def replace_with_context(
         return AgendaResult(state, arbitrated.code, detail=arbitrated.detail)
 
     published = publish_with_context(
-        arbitrated.state, context, owner=owner, identity=identity,
+        arbitrated.state, replacement_context, owner=owner, identity=identity,
         generation=new_generation, at_common=new_at_common,
         effect_id=new_effect_id, microstep=1 if microstep else 0,
     )

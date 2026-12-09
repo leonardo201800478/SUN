@@ -82,6 +82,7 @@ def to_r2_context(
             for item in context.obligations
         ),
         watermark_common=context.watermark_common,
+        input_participants=context.input_participants or None,
     )
     phase_orders = set()
     evidence_ids = set()
@@ -457,6 +458,129 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(result.book, second.book)
+
+
+    def test_publish_input_class_empty_missing_or_owner_omitted_is_blocked_matches_r2(self):
+        cases = (
+            (("deadline_publish", frozenset()),),
+            (("deadline_cancel", frozenset({"cpu"})),),
+            (("deadline_publish", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                result = self.publish(
+                    context=context, owner="cpu", identity="class-publish",
+                    generation=0, at_common=Fraction(10),
+                    effect_id="class-publish-effect",
+                )
+                self.assertEqual(result.code, ADeadlineCode.BLOCKED)
+
+    def test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-cancel", generation=0,
+            at_common=Fraction(10), effect_id="class-cancel-effect",
+        ).book
+        for declarations in (
+            (("deadline_cancel", frozenset()),),
+            (("deadline_cancel", frozenset({"vdp"})),),
+            (("deadline_publish", frozenset({"cpu", "vdp"})),),
+        ):
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                actual = cancel_deadline(
+                    initial, context, owner="cpu", identity="class-cancel",
+                    generation=0, at_common=Fraction(4),
+                )
+                expected = r2_cancel_deadline(
+                    to_r2_book(initial), to_r2_context(context, initial),
+                    owner="cpu", identity="class-cancel", generation=0,
+                    at_common=Fraction(4),
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+
+    def test_replacement_uses_its_own_input_participant_class_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        ).book
+        context = replace(
+            self.context,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        actual = replace_deadline(
+            initial, context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(initial), to_r2_context(context, initial),
+            owner="cpu", identity="class-replace", generation=0,
+            cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+
+    def test_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace-block", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-block-old",
+        ).book
+        cases = (
+            (("deadline_publish", frozenset({"cpu", "vdp"})),),
+            (("deadline_replace", frozenset()),),
+            (("deadline_replace", frozenset({"vdp"})),),
+            (("deadline_replace", frozenset({"cpu", "vdp", "missing"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                actual = replace_deadline(
+                    initial, context, owner="cpu", identity="class-replace-block",
+                    generation=0, cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="class-replace-block-new",
+                )
+                expected = r2_replace_deadline(
+                    to_r2_book(initial), to_r2_context(context, initial),
+                    owner="cpu", identity="class-replace-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="class-replace-block-new",
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+
+    def test_malformed_replacement_input_participant_declaration_is_invalid(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace-malformed", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-malformed-old",
+        ).book
+        malformed = replace(
+            self.context,
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        actual = replace_deadline(
+            initial, malformed, owner="cpu", identity="class-replace-malformed",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-malformed-new",
+        )
+        invalid_state = replace(
+            to_r2_context(self.context, initial),
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(initial), invalid_state,
+            owner="cpu", identity="class-replace-malformed", generation=0,
+            cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-malformed-new",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
 
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
