@@ -369,6 +369,8 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             transactions=(),
             interrupts=InterruptRecord(
                 acknowledge_active=True,
+                acknowledge_started=True,
+                accepted="INT",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
@@ -397,7 +399,11 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         result = project_pd_shared_state(source)
         self.assertEqual(result.code, ProjectionCode.OK)
         projection = result.projection
-        state = MachineState(
+        r2_deadlines = tuple(
+            replace(item, effect_identity=f"pd-projection:{item.identity}:{item.generation}")
+            for item in projection.deadlines
+        )
+        state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
