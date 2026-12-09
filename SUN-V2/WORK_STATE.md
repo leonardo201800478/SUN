@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO OPERACIONAL VIGENTE — 09/12/2026 (fonte de continuidade):** HEAD de referência da `main` antes desta atualização documental: `7c120094e907f46824fde248b2d7a42101ee79ca`. R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. **Gate ativo: R3 — IN PROGRESS / HOLD / NÃO APROVADO.** R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado. Nenhuma nova produção CHRONOS/V2 autorizada antes de R5 vigente.
+> **ESTADO OPERACIONAL VIGENTE — 09/12/2026 (fonte de continuidade):** HEAD de referência da `main` antes desta atualização documental: `7c120094e907f46824fde248b2d7a42101ee79ca`. R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. **Gate ativo: R3 — HOLD / NÃO APROVADO; correções e reconciliação em andamento.** R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado. Nenhuma nova produção CHRONOS/V2 autorizada antes de R5 vigente.
 >
 > **Próximo trabalho obrigatório:** concluir as disposições AUD-W05-01 (metadado `schedule_microstep`), AUD-W05-02 (cadeia de microsteps e limite sem mutação), alinhar os casos de descritores malformados entre R2/P-A/P-D ou restringir a alegação, regenerar W05 na plataforma normativa Windows x64, e reconciliar FUP-01/proveniência no SHA exato. Preservar W06/W07/W09 e C16 nas classificações atuais. PRs #1634 e #1636 permanecem abertas/draft; verificar HEAD/base/CI antes de alterar sua topologia. Não reexecutar runtime Linux.
 >
