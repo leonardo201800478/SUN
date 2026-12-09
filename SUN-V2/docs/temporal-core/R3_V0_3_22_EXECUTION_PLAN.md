@@ -203,3 +203,19 @@ O rerun não altera a classificação FUP-01 nem a recomendação do closeout. N
 - Corpora com digests/contagens estáveis e igualdade byte a byte Linux/Windows; hashes atuais no §21 de FUP-01.
 - As campanhas 9abb33f, e603087 e e2cdeeb variaram sem alteração de código dos protótipos/benchmarks entre SHAs; causa não isolada. Não usar como benchmark de produção.
 - FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Sem código de produção ou alteração de contratos R1/R2.
+
+
+## 13. Consolidação documental após aceitação dos limites — 09/12/2026
+
+O responsável aceitou explicitamente os limites residuais FUP-01/C16 e aprovou a alteração documental que os registra em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`. A aceitação é de limites e escopo, não aprovação formal de R3.
+
+- HEAD de origem: `99bb07f7cfd577dc5fc53bd4903f9d931bb5c85d`.
+- CI do HEAD de origem: [#48336647816](https://github.com/leonardo201800478/SUN/actions/runs/48336647816) — FAILURE por trailing whitespace nas linhas 3–8 do registro de aceitação; o quality/unit regression meta-gate também falhou.
+- A atualização documental remove somente whitespace final no registro de aceitação e sincroniza WORK_STATE/closeout. Nenhum protótipo, teste executável, contrato R1/R2 ou código Rust de produção foi alterado.
+- A nova branch de consolidação deriva exatamente do HEAD 99bb07f. A CI deverá validar o novo SHA; checks de SHA anterior não serão herdados.
+
+### Estado e limites
+
+FUP-01 permanece PARTIAL; NOT COMPARABLE/CANDIDATE-LOCAL permanecem sem equivalência fabricada; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. C16 permanece evidência sintética Python e não demonstra runtime Rust, heap nativo/RSS/churn, hardware SMS, frame pacing ou gameplay. e2cdeeb permanece a campanha C16 de referência. Nenhum candidato selecionado.
+
+R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A aceitação dos limites não libera produção, não altera R1/R2 e não autoriza merge ou fechamento. A próxima decisão de gate exige revisão do dossiê consolidado e autorização explícita no SHA exato.
