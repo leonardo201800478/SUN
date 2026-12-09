@@ -31,20 +31,20 @@
 **HEAD da main após PR #1530:** `906fb4e88bcfaff3efb8613086134f32ad6df3f5` (benchmark de todos os modos de ruído do PSG SMS1).
 **HEAD da main após PR #1547:** `00203221ba4cf223528644f3386beee5f8076bcd` (auditoria diferencial PSG SMS1 GEAR-001–006 e probes ares v148).
 **HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
-**Registro histórico — HEAD da main após PR #1572 (05/12/2026):** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 foi declarado aprovado à época; esse status foi supersedido em 07/12/2026. Gate R1 atualmente NÃO APROVADO).
+**Registro histórico — HEAD da main após PR #1572 (05/12/2026):** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 foi declarado aprovado à época; esse status foi supersedido pela aprovação R1 v0.3.22 em 09/12/2026).
 **HEAD da main após PR #1573:** `876558c061eeec387a75facb153035f265619b98` (sincronização de governança da Sprint S1).
 **HEAD da main após PR #1580:** `ff187dd4b59b93593282bd7698078c4faf8df3ea` (candidata R2 e brief Antigravity publicados; CI pós-merge #47833816043 SUCCESS).
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
-## Atualização operacional — 2026-12-05
+## Atualização operacional — 2026-12-05 (registro histórico; supersedido)
 
-- **Sprint S1, dias 1–2 / R1: CONCLUÍDOS.** Candidata aprovada: R1 v0.3.21.
+- **Sprint S1, dias 1–2 / R1: CONCLUÍDOS à época.** A candidata v0.3.21 foi supersedida pela R1 v0.3.22 aprovada em 09/12/2026.
 - R1-EXIT-01/02/03: PASS. R1-S1-001 (C06 com W ausente) e R1-S1-002 (fronteira de observação NMI) resolvidos.
 - PR #1572 integrada: merge SHA `8315d78acb2105be9b02a005d5a2eebb12e2b81a`; contrato blob SHA `052187cb417d51fd9c3a3b91541a66621f19156e`.
 - CI #47516641020: SUCCESS — fmt, Clippy, testes do workspace, build Release Windows x64, PowerShell, isolamento V1, change-impact, documentação e quality/unit regression. R2/R3/PSG/workflow validation SKIPPED, não tratados como PASS.
 - Relatório: `docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`. Issue #1270 encerrada após aprovação.
 - PR #1571 fechada sem merge por trailing whitespace no relatório v0.3.20; nenhuma alteração normativa foi perdida. O relatório final da v0.3.21 foi publicado pela PR #1572.
-- R2 é o próximo gate permitido, mas **não iniciado** nesta execução. R2–R5 continuam não aprovados. Nenhum código de produção CHRONOS/V2 foi alterado; a implementação continua bloqueada até R5.
+- R2 era o próximo gate permitido naquele corte. Esse estado foi supersedido: R2 foi aprovado pelo closeout v0.3.22 em 09/12/2026; R3 é agora o gate ativo. Nenhum código de produção CHRONOS/V2 foi alterado; a implementação continua bloqueada até R5.
 
 ## Atualização operacional — 2026-12-04
 
@@ -62,8 +62,8 @@
 **Fase ativa (snapshot histórico anterior ao reset de 04/12/2026):** primeira fatia vertical SMS — fechamento de clock/profile e write-acceptance para PSG. Este estado foi supersedido pelo reset vigente. PR #1515 e revisão #1517 integradas; clock-domain Z80/PSG documentado; seleção de frequência regional e write-acceptance de $7F ainda pendentes.
 **Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan; escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN. O crate `sun-sms-psg` foi integrado ao workspace pela PR #1515, com estado digital explícito e avanço por ciclos inteiros; ainda não está integrado ao CHRONOS/máquina. A revisão `PSG_SMS1_CORE_REVIEW_001.md` aceita apenas o limite device-local; frequência regional e bus commit continuam pré-requisitos para integração. SMS Power documenta CPU e PSG no mesmo domínio de clock de sistema; sem conversão externa Z80→PSG.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
-**Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
-**Autoridade temporal (snapshot histórico supersedido em 04/12/2026):** R1 v0.3.18/R2 aprovados e R3–R5 fechados eram o status anterior. O reset vigente revogou essa autorização para a sequência atual: R0 APROVADO; R1 v0.3.19 EM ELABORAÇÃO — NÃO APROVADO; R2–R5 NÃO APROVADOS.
+**Estado do oracle de referência:** R2 APROVADO/PASS no escopo abstrato pelo closeout v0.3.22, base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800. R2-B é derivado e não constitui segundo oracle.
+**Autoridade temporal vigente (09/12/2026):** R0 APROVADO; R1 v0.3.22 APROVADO; R2 APROVADO; R3 IN PROGRESS — NÃO APROVADO; R4/R5 NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes de R5.
 **Próxima fatia (registro histórico, não autorização vigente):** integração SMS sob o R5 anterior. Após o reset de 04/12/2026, nenhuma nova implementação de produção CHRONOS/V2 está autorizada antes de R5 vigente.
 **Gate F2:** `NOT RUN / BLOCKED`. Não declarar máquina SMS integrada, compatibilidade de jogos, 60 FPS ou frame pacing sem as validações correspondentes.
 
@@ -71,10 +71,10 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente é o reset de 04/12/2026 em PROJECT_INSTRUCTIONS.md; R0 aprovado e R1–R5 conforme sequência atual |
+| R0–R5 | R0/R1 v0.3.22/R2 APROVADOS; R3 IN PROGRESS — NÃO APROVADO; R4/R5 NÃO APROVADOS | Cada gate exige closeout e aprovação explícita no SHA exato; produção só após R5 |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
-| R2 reference oracle histórico | Evidência histórica de testes | Não representa aprovação vigente de R2; revalidar após R1 atual aprovado |
+| R2 reference oracle | APROVADO/PASS no escopo abstrato | R2 é o único oracle independente; R2-B é derivado e não é segundo oracle |
 | R2-B candidate reference model | `PASS` experimental no SHA validado | 384/384 testes, 23/23 mutantes KILLED, Windows x64; isolado em `verification/r2b_candidate/`, sem autoridade normativa |
 | P_d/H_d candidate model | `PASS` experimental no SHA validado | 62/62 testes, Windows x64; isolado em `verification/candidates/progress_horizon/`, sem autoridade normativa |
 | Z80 core | `PASS` na fatia mínima | M1, NOP, LD A,n e LD (HL),A; não é CPU completa |
