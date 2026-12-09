@@ -1586,4 +1586,4 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - Decisão: **R2 APROVADO / PASS** no escopo do modelo independente SMS-NTSC.
 - Base auditada: `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI de publicação: [#48209502800](https://github.com/leonardo201800478/SUN/actions/runs/48209502800) SUCCESS, 5 checks PASS, 6 SKIPPED, sem falhas, cancelamentos ou pendências.
 - Revisão independente final: PASS; blockers de proveniência e classificação histórica resolvidos. T01–T15, replay/snapshot/restore/retomada, R2-B derivado e barreira de produção foram confirmados no escopo declarado.
-- R3 é o próximo gate. R3–R5 continuam NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 foi autorizado antes de R5. Merge da PR #1629 e SHA de merge ainda devem ser registrados após integração controlada.
+- R3 é o próximo gate. R3–R5 continuam NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 foi autorizado antes de R5. PR #1629 foi integrada por squash na `main`; merge SHA: `fae7501cb2b56149211ad9f525e7b98f1ff09e41`.
