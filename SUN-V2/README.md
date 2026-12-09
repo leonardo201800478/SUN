@@ -1,6 +1,6 @@
 # SUN V2
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 NÃO APROVADO/HOLD; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a [política proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 é o gate ativo (HOLD / NÃO APROVADO; correções e reconciliação em andamento); R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a [política proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
