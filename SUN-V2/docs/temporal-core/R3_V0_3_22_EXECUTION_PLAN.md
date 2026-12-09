@@ -172,3 +172,16 @@ Os jobs PowerShell tooling, Windows Rust workspace regression e SMS1 PSG diagnos
 FUP-01 permanece PARTIAL, com os casos não comparáveis/candidate-local e os UNKNOWNs W06/W07/W09 explicitamente preservados. Os dois casos T15 de admissão de replay e avanço geral foram reclassificados como OUT OF SCOPE para W05 após inspeção dos métodos R2.
 
 Não adicionar novos testes apenas para elevar contagens. Não escolher candidato. R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi introduzido.
+
+
+## 10. Rerun C16 e proveniência atual (09/12/2026)
+
+- HEAD documental e executável do rerun: `9abb33f44f46c6ac532bdb71a906ec9b50406730`.
+- CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430): SUCCESS.
+- P-D/P-A: razão P50 mediana 0,8275; P50 inferior em 14/18 pontos.
+- P-E/P-A: razão P50 mediana 0,8767; P50 inferior em 13/18 pontos.
+- W08 TransactionBook: P50 127.300 ns (P-A), 469.850 ns (P-D), 488.000 ns (P-E).
+- Corpora P-A trace, replayable e W05 permanecem com os mesmos digests/contagens e igualdade byte a byte Linux/Windows; SHA-256 dos JSONs foi atualizado no §19 de FUP-01.
+- CPU-time segue SKIPPED por resolução grosseira; nenhum benchmark é evidência de runtime Rust ou hardware SMS.
+
+O rerun não altera a classificação FUP-01 nem a recomendação do closeout. Não adicionar testes para elevar contagem, não selecionar candidato e não iniciar R4/R5.
