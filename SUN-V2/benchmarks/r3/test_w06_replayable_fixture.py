@@ -382,6 +382,56 @@ def _p_a_step(data, name, args):
     return _p_a_result_data(result, context, phase_bases)
 
 
+def _r2_context_for_publish(context, book, args):
+    """Bind the synthetic R2 phase relation for this declarative publication."""
+    phase_orders = {
+        item.phase_order for item in book.deadlines
+        if item.phase_order is not None
+    }
+    evidence_sources = {
+        (item.phase_evidence, item.owner)
+        for item in book.deadlines
+        if item.phase_order is not None and item.phase_evidence is not None
+    }
+    phase_orders.add(args["phase_order"])
+    evidence_sources.add((
+        f"{args['phase_evidence']}:{args['owner']}",
+        args["owner"],
+    ))
+    relation_id = "w06-r2-synthetic-profile-phase-relation"
+    scopes = frozenset({"deadline_watermark_group"})
+    relation = PhaseRelation(
+        relation_id=relation_id,
+        profile=context.profile,
+        profile_revision=context.profile_revision,
+        scopes=scopes,
+        source_domains=frozenset(context.expected_participants),
+        phases=frozenset(phase_orders),
+        precedes=frozenset(
+            (left, right)
+            for left in phase_orders for right in phase_orders
+            if left < right
+        ),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation_id,
+            profile=context.profile,
+            profile_revision=context.profile_revision,
+            scopes=scopes,
+            source="synthetic-w06-fixture",
+            source_domain=source_domain,
+        )
+        for evidence_id, source_domain in sorted(evidence_sources)
+    )
+    return replace(
+        context,
+        phase_relations=(relation,),
+        phase_evidence_bindings=bindings,
+    )
+
+
 def _r2_step(data, name, args):
     """Apply one operation through R2; basis sidecars do not affect R2 semantics."""
     context, book = _r2_models(data)
@@ -389,6 +439,7 @@ def _r2_step(data, name, args):
         data = data["state"]
     phase_bases = list(data["phase_basis_descriptors"])
     if name == "publish":
+        context = _r2_context_for_publish(context, book, args)
         result = r2_publish_deadline(
             book, context,
             owner=args["owner"],
@@ -398,13 +449,16 @@ def _r2_step(data, name, args):
             effect_id=args["effect_id"],
             commutative=args["commutative"],
             phase_order=args["phase_order"],
-            phase_evidence=args["phase_evidence"],
+            phase_evidence=f"{args['phase_evidence']}:{args['owner']}",
+            phase_relation_id="w06-r2-synthetic-profile-phase-relation",
         )
         phase_bases.append(
             _basis_descriptor(args["identity"], args["generation"], args["phase_basis"])
         )
     elif name == "close_watermark":
-        result = r2_close_watermark(book, _fraction(args["target_common"]))
+        result = r2_close_watermark(
+            book, _fraction(args["target_common"]), state=context
+        )
     else:
         raise ValueError(f"unsupported W06 operation: {name}")
     return _r2_result_data(result, context, phase_bases)
