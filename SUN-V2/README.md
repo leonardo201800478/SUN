@@ -1,6 +1,6 @@
 # SUN V2
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 permanece baseline contratual de trabalho, Gate R1 NÃO APROVADO; R2 continua BLOCKED / NÃO APROVADO. A PR #1605 foi integrada na `main` no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head exato `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 testes e 26/26 mutantes KILLED. Windows Rust workspace regression, quality/unit regression, V1 isolation, PowerShell, change-impact e higiene documental PASS. R3 prototype, PSG diagnostic e workflow validation SKIPPED. AUD-005 foi ratificado em 08/12/2026: R2 é o único oracle independente; R2-B é derivado e está excluído da equivalência diferencial integral de snapshot/replay, sem alegação de paridade. Reauditoria independente, closeout formal e aprovação explícita de R2 continuam pendentes. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 APROVADOS; R3 IN PROGRESS — NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A PR [#1634](https://github.com/leonardo201800478/SUN/pull/1634) e a Issue [#1631](https://github.com/leonardo201800478/SUN/issues/1631) acompanham a R3 na branch `research/r3-r1-v0322-c16-20261209c`. Revalidação exata no HEAD `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, CI [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) SUCCESS: R3 537/537 Linux/Windows, R2 independente 419/419, R2-B derivado 411/411, mutation checks e equivalência de corpora PASS; três verificações SKIPPED por aplicabilidade. FUP-01 permanece PARTIAL e C16 é evidência sintética, não benchmark de runtime Rust ou hardware SMS. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -8,13 +8,13 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado, mas **BLOCKED / NÃO APROVADO**. PR #1605 integrada no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415` (R2 416/416, 70/70 mutantes; R2-B derivado 411/411, 26/26). AUD-005 está OWNER-RATIFIED como exclusão da equivalência diferencial integral de snapshot/replay R2-B; R2 é o único oracle independente. Reauditoria independente, closeout e aprovação explícita permanecem pendentes. R3–R5 e produção CHRONOS/V2 continuam bloqueados.
+**Fase atual:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO; R3 IN PROGRESS — NÃO APROVADO (HOLD); R4 NÃO INICIADO; R5 NÃO APROVADO. A validação R3 mais recente está vinculada ao HEAD `4b1dc24e544451389ae5a0e4d9d77ed0567c257a` e CI #48304610521. FUP-01 permanece PARTIAL; os resíduos W06/W07/W09 não são promovidos a equivalência.
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
-- **R1:** **EM ELABORAÇÃO — v0.3.21 como baseline de trabalho; Gate R1 NÃO APROVADO.** O registro de aprovação de 05/12/2026 (PR #1572/CI #47516641020) é histórico e está supersedido pelo reset vigente de 07/12/2026. O contrato R1 não foi alterado nesta atividade. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) e o [registro histórico](docs/temporal-core/S1_R1_V0_3_21_CLOSEOUT_REVIEW.md).
-- **R2:** **PUBLICADO NA MAIN — BLOCKED / NÃO APROVADO.** PR #1580 publicou a candidata; follow-up AUD-004/AUD-006 e precedência foi integrado pela PR [#1605](https://github.com/leonardo201800478/SUN/pull/1605), merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`. CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 testes e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26. AUD-005 foi ratificado: R2 é o único oracle independente; R2-B permanece derivado e não pode alegar equivalência diferencial integral de snapshot/replay. Reauditoria independente, closeout e aprovação explícita continuam pendentes.
-- **R3:** **NÃO APROVADO** na sequência atual. O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; limitações W05/W06/W07/W09 permanecem registradas e devem ser reavaliadas após R1/R2 vigentes. Evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
-- **R4:** **NÃO APROVADO** na sequência atual. O relatório anterior, waivers e limitações aceitas permanecem históricos; nova revisão depende da sequência R1–R3 vigente. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
+- **R1:** **APROVADO — v0.3.22.** O closeout vigente e os contratos aprovados permanecem inalterados nesta atividade. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md).
+x
+- **R3:** **IN PROGRESS — HOLD / NÃO APROVADO.** P-A/P-D/P-E continuam protótipos descartáveis; FUP-01 PARTIAL. A evidência atual e as limitações estão em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md), [R3_FUP01_W05_TRACEABILITY.md](docs/temporal-core/R3_FUP01_W05_TRACEABILITY.md) e [R3_C16_RESOURCE_AUDIT.md](docs/temporal-core/R3_C16_RESOURCE_AUDIT.md).
+- **R4:** **NÃO INICIADO.** A revisão adversarial depende da conclusão e aprovação formal da R3; nenhum relatório histórico substitui essa autorização.
 - **R5:** **NÃO APROVADO** na sequência atual. ADR-0004/0005 e o dossiê R5 anterior permanecem históricos. A baseline proposta do CHRONOS híbrido conservador está em [CHRONOS_IMPLEMENTATION_BASELINE.md](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada pela PR #1569 para deliberação R5; não autoriza produção.
 - **Produção:** nenhum novo código CHRONOS/V2 está autorizado antes de R5 vigente. A PR #1368 e demais componentes já publicados permanecem preservados como baseline histórica; não são removidos automaticamente. A máquina SMS integrada continua incompleta: faltam integração coordenada, agenda/dispatcher operacional, admission/watermark global, mapa/decode SMS, snapshot composto, VDP e PSG.
 - **PRs legadas:** PRs abertas anteriores ao V2 foram encerradas sem merge, preservando histórico e branches. O trabalho legado não será incorporado automaticamente à V2.
@@ -49,7 +49,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: arquitetura híbrida mínima permanece proposta para R5; R1 está em elaboração e não aprovado. Avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração de produção dependem da aprovação sequencial dos gates R1–R5 e, para produção, de R5.
+- CHRONOS: arquitetura híbrida mínima permanece proposta para deliberação R5; R1 v0.3.22 e R2 estão aprovados, enquanto R3 segue em avaliação e R4/R5 permanecem bloqueados. Avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração de produção dependem da aprovação sequencial dos gates e, para produção, de R5.
 
 ## Roadmap e decisões
 
@@ -68,12 +68,12 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Avaliação estratégica](docs/temporal-core/CHRONOS_STRATEGIC_ASSESSMENT.md) — SWOT, stakeholders, riscos e roadmap.
 - [Plano de pesquisa e especificação](docs/temporal-core/RESEARCH_AND_DESIGN_PLAN.md) — perguntas, entregáveis, provas e gates.
 - [Fechamento R0](docs/temporal-core/R0_CLOSEOUT.md) — evidências, incertezas e limites da aprovação documental.
-- [Fechamento da implementação R2](docs/temporal-core/R2_CLOSEOUT.md) — matriz de critérios de saída, limitações e estado do gate.
+- [Fechamento R2 v0.3.22](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md) — matriz de critérios de saída, limitações e aprovação vigente.
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
 - [Precheck da reauditoria R2 — 08/12/2026](docs/temporal-core/R2_REAUDIT_PRECHECK_2026-12-08.md) — evidência, ratificação AUD-005 e findings preliminares ainda abertos.
 - [Brief de auditoria independente R2](verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md) — escopo e método de revisão adversarial.
 - [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
-- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 é baseline contratual de trabalho; Gate R1 NÃO APROVADO. O registro de aprovação da PR #1572 (05/12/2026) é histórico e foi supersedido pelo reset de governança de 07/12/2026.
+- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.22 APROVADO; o texto normativo permanece estável durante a R3.
 
 ## Estrutura
 

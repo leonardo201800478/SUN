@@ -200,3 +200,51 @@ P-A trace and W05 report `all_equal=true`. Linux/Windows corpus equivalence pass
 P-A replayable preserves the same four divergences: `W06_DISTINCT_SYNTHETIC_PHASE_BASES_KEEP_P_A_UNKNOWN`, `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE`, `W09_AGGREGATE_ACK_STATE_IS_NOT_R2_PER_DEVICE_COMPARABLE`, and `W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_CANDIDATE_LOCAL`.
 
 **Disposition:** all measurements remain `SYNTHETIC_EXPERIMENT`. No candidate winner or adoption decision is selected. No Rust runtime performance, SMS hardware timing, native memory, frame pacing, input-to-photon latency or 60 FPS result is established. The new P-D `schedule_microstep` operation is covered by functional tests but explicitly excluded from the paired benchmark matrix. R3 remains HOLD / NOT APPROVED; FUP-01 remains PARTIAL.
+
+
+## 8. Revalidação dos artefatos C16 no HEAD 4b1dc24 (09/12/2026)
+
+**HEAD:** `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`.
+**CI:** [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) — SUCCESS. A execução anterior #48303873664 permanece válida para o SHA executável `9b03993a1e70671fc0caba684dd974fc6ef95b38`; #48304610521 repetiu os jobs pertinentes no HEAD documental 4b1dc24.
+
+### Artefatos e corpora
+
+| Artefato | ID Actions | Conteúdo |
+|---|---:|---|
+| P-A baseline Windows | 16285805043 | 75 pontos, 30 amostras |
+| P-A deadlines Windows | 16285780074 | 180 pontos, 30 amostras |
+| P-A causal Windows | 16285044701 | 30 pontos, 30 amostras |
+| W06 Windows | 16285402966 | 24 pontos |
+| W07 Windows | 16285299841 | 12 pontos |
+| W08 Windows | 16285389785 | 10 pontos |
+| W09 Windows | 16285394620 | 20 pontos |
+| P-D/P-E pareado Windows | 16285384822 | 40 pontos |
+| P-A trace Linux / Windows | 16283708780 / 16284784789 | 199 fixtures / 1.660 cuts |
+| P-A replayable Linux / Windows | 16283189470 / 16284788298 | 30 fixtures / 141 cuts |
+| W05 Linux / Windows | 16283139619 / 16283988398 | 87 fixtures / 116 cuts |
+| Equivalência de corpora | 16285795332 | Comparação dos três pares |
+
+Os JSONs de trace, replayable e W05 foram baixados dos artefatos e comparados byte a byte. Seus SHA-256 idênticos entre Linux/Windows são, respectivamente, `5f21c5c3e741a7b22b9fc4824386c10085b69c9d02fe07f3b08280be7376d26e`, `5b34f51c350538aa184242a55b5c4014ee65c263747f572bed1d8414fdecae42` e `136423fabadc40413b3481d18484004f40e313e9447aee76351835073a0189b9`. Todos os JSONs identificam o HEAD 4b1dc24.
+
+### Observações de desempenho pareado
+
+Os ratios abaixo são a mediana, entre 18 pontos de workload comparáveis, da razão entre os P50 de wall-time do candidato e do P-A no mesmo ponto. Não são throughput nem prova de ganho no runtime:
+
+| Matriz | Mediana das razões P50 | Pontos com wall-time P50 menor |
+|---|---:|---:|
+| P-D / P-A — basic watermark close | 0,823 | 15/18 |
+| P-E / P-A — causal synchronization | 0,879 | 13/18 |
+
+A dispersão importa: a razão P50 variou de 0,464 a 1,341 para P-D e de 0,246 a 1,155 para P-E. Há workloads em que cada candidato foi mais lento que P-A. No único ponto compartilhado TransactionBook, P50 foi 128.150 ns para P-A, 474.800 ns para P-D e 495.300 ns para P-E. Esse ponto isolado não sustenta generalização, mas impede alegar vantagem universal.
+
+Dos 40 pontos pareados, 38 tiveram saída equivalente nas comparações definidas (18 P-D, 18 P-E e dois W08); os dois pontos W09 são candidate-local e não cross-comparáveis. O escopo P-D continua limitado ao basic atomic `close_watermark`; participant-context checks, cancelamento/arbitragem, `claim_next()` sem W e `schedule_microstep()` não entram na comparação pareada.
+
+### Limitações e disposição
+
+- Ambiente: Windows Server 2025 x64, Python 3.14.10, 30 amostras por ponto, quantis Hyndman-Fan Type 7.
+- A resolução de `thread_time_ns` foi 15.625.000 ns, acima do limite de 10.000 ns; CPU-time permanece `SKIPPED_COARSE_RESOLUTION`. Somente wall-time foi considerado.
+- `tracemalloc` é probe separado de memória Python; não mede heap nativo Rust, RSS nem churn total.
+- Outliers de wall-time podem refletir o scheduler do host.
+- Todos os resultados continuam `SYNTHETIC_EXPERIMENT`; não demonstram performance Rust, temporização física SMS, frame pacing, input-to-photon ou 60 FPS.
+
+**Conclusão C16:** há comparações localizadas com saídas equivalentes e quantis reproduzíveis, mas os dados não selecionam P-A, P-D ou P-E como arquitetura vencedora. O conjunto é suficiente para registrar limites e submeter uma decisão com ressalvas, não para inferir desempenho de produção.

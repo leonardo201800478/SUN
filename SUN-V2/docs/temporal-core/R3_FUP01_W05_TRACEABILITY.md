@@ -370,3 +370,46 @@ R2 `test_atomicity.py` currently contains **11 methods**. W05-applicable cases r
 **Current validation:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, code/test HEAD `9b03993a1e70671fc0caba684dd974fc6ef95b38`; CI [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) SUCCESS. R3 537/537 Linux and Windows; independent R2 419/419 Linux and Windows; R2-B candidate 411/411 Linux and Windows; mutation checks PASS; P-A trace/replayable/W05 corpora byte-identical across Linux/Windows. The detailed C16 evidence is in the updated `R3_C16_RESOURCE_AUDIT.md`.
 
 **Gate disposition:** the four original FUP-01 gaps and the newly inventoried R2-T06 cases now have explicit executable mappings or technically justified non-comparable/candidate-local dispositions. The overall FUP-01 remains **PARTIAL** because the residuals above are intentionally not promoted to equivalence and the W06/W07/W09 physical/candidate-local boundaries remain unresolved. **R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED.** No merge or production CHRONOS/V2 implementation is authorized.
+
+
+## 18. Auditoria semântica T15 e revalidação no HEAD 4b1dc24 (09/12/2026)
+
+**HEAD documental e de execução CI:** `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`.
+**Último SHA com alterações executáveis:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`; o commit 4b1dc24 contém somente Markdown e a CI foi novamente executada no HEAD 4b1dc24.
+**CI exata:** [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) — SUCCESS.
+
+### Reclassificação de dois casos T15
+
+A inspeção dos corpos de teste em `verification/r2_reference/test_atomicity.py` demonstra que duas linhas historicamente classificadas como PARTIAL na tabela §3 não são operações W05:
+
+1. `test_missing_participant_blocks_before_partial_late_frontier` constrói `ReplayState`, `InputContract` e `ExternalInput`, chama `accept_input()` e verifica bloqueio sem mutação. É admissão de entrada de replay, não publicação, cancelamento ou arbitragem de deadline. O teste P-A `test_cancel_blocks_when_declared_participant_is_missing` executa `cancel_deadline()`; o mesmo resultado `BLOCKED` não demonstra equivalência semântica entre operações diferentes. **Classificação corrigida para OUT OF SCOPE em FUP-01/W05.**
+2. `test_retrograde_advance_and_internal_regression_have_distinct_results` chama `advance()` e verifica `LateInput` versus `InvariantViolation`. O teste P-D de regressão de safe horizon cobre uma taxonomia relacionada, mas não uma operação W05 de deadline. **Classificação corrigida para OUT OF SCOPE em FUP-01/W05.**
+
+Com isso, o subconjunto T15 diretamente aplicável a W05 contém três casos DIRECT: precedência de descriptor inválido sobre retroatividade, igualdade deadline/watermark fechado mesmo com microstep e owner-progress equality sem microstep. Os outros oito métodos T15 permanecem fora do W05, sob replay, avanço geral, transações ou W09 conforme suas operações reais.
+
+Nenhum teste adicional é justificado por essas duas linhas: os contratos exercitados pertencem a outras superfícies e não devem ser simulados por um teste de cancelamento de deadline.
+
+### Inventário e resíduos atuais
+
+- R2 `test_deadlines.py`: 93 métodos atuais; cinco identificadores históricos retirados; dezoito métodos atuais reconciliados. Os 18 têm comparação direta P-A/R2; P-D tem comparação com P-A para 17 e um caso NOT COMPARABLE por não possuir conversão local-para-comum.
+- P-D `schedule_microstep()`: DIRECT para os comportamentos funcionais explicitamente testados; o benchmark pareado C16 não mede essa operação.
+- `Failed`: NOT COMPARABLE; não há transição W05 definida por R1.
+- `Claimed` sem watermark: CANDIDATE-LOCAL / NOT COMPARABLE.
+- Wrappers R2 sem tipo/API correspondente em P-D: NOT COMPARABLE.
+- Conversão local-para-comum em P-D: NOT COMPARABLE.
+- W06: UNKNOWN — fase física não demonstrada.
+- W07: UNKNOWN/BLOCKED — relação física B/C não demonstrada; pending sibling overtake permanece.
+- W09: CANDIDATE-LOCAL — não fabricar ledger de acknowledge por dispositivo nem identidade owner/effect ausente.
+
+### Revalidação e artefatos exatos
+
+- R3: 537/537 PASS Linux e Windows.
+- R2 independente: 419/419 PASS Linux e Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado: 411/411 PASS Linux e Windows; mutation checks PASS.
+- 10 verificações PASS e 3 SKIPPED por aplicabilidade; SKIPPED não é PASS.
+- P-A trace: 199 fixtures / 1.660 cuts; digest `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7`.
+- P-A replayable: 30 fixtures / 141 cuts; digest `817234d9c762695d97ca117c2c0cb76b6f16bd0e8d105f769dfb5772e892399e`.
+- W05: 87 fixtures / 116 cuts; digest `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a`.
+- SHA-256 dos JSONs Linux/Windows, respectivamente: P-A trace `5f21c5c3e741a7b22b9fc4824386c10085b69c9d02fe07f3b08280be7376d26e`; P-A replayable `5b34f51c350538aa184242a55b5c4014ee65c263747f572bed1d8414fdecae42`; W05 `136423fabadc40413b3481d18484004f40e313e9447aee76351835073a0189b9`. Os arquivos correspondentes são byte-idênticos entre plataformas.
+
+**Disposição:** FUP-01 permanece **PARTIAL**, não por ausência de novos testes para essas duas linhas T15, mas porque as fronteiras NOT COMPARABLE, CANDIDATE-LOCAL e UNKNOWN/BLOCKED não são equivalências e dependem de aceitação explícita ou evidência pertencente a outros contratos. Nenhum gate é promovido por este addendum.

@@ -149,3 +149,26 @@ Matrizes Windows x64 executadas: P-A baseline 75; deadlines 180; causal 30; W06 
 - R5: NÃO APROVADO.
 
 Os jobs PowerShell tooling, Windows Rust workspace regression e SMS1 PSG diagnostic ROM generator foram SKIPPED por aplicabilidade; SKIPPED não é PASS. Nenhum código de produção Rust/CHRONOS/V2, oracle R2 ou contrato R1 foi alterado. Não selecionar candidato, não promover R4/R5 e não realizar merge.
+
+
+## 9. Revalidação documental e execução exata no HEAD 4b1dc24 (09/12/2026)
+
+- **Branch:** `research/r3-r1-v0322-c16-20261209c`.
+- **HEAD:** `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`; commit documental, sem alteração executável.
+- **SHA executável imediatamente anterior:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`.
+- **CI no HEAD atual:** [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) — SUCCESS.
+
+### Resultado exato
+
+- R3: 537/537 PASS Linux e Windows.
+- R2 independente: 419/419 PASS Linux e Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado: 411/411 PASS Linux e Windows; mutation checks PASS.
+- P-A trace, P-A replayable e W05: JSONs byte-idênticos Linux/Windows.
+- 10 verificações PASS; Rust workspace regression, PowerShell tooling e SMS1 PSG diagnostic generator SKIPPED por aplicabilidade.
+- O runner legado `run_r4_validation.py` executa a suíte R3 de protótipos; não é início da revisão adversarial R4.
+
+### Disposição da execução
+
+FUP-01 permanece PARTIAL, com os casos não comparáveis/candidate-local e os UNKNOWNs W06/W07/W09 explicitamente preservados. Os dois casos T15 de admissão de replay e avanço geral foram reclassificados como OUT OF SCOPE para W05 após inspeção dos métodos R2.
+
+Não adicionar novos testes apenas para elevar contagens. Não escolher candidato. R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi introduzido.

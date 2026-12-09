@@ -312,3 +312,113 @@ As matrizes Windows x64 e o probe Python `tracemalloc` estão atualizados em `R3
 - R5: NÃO APROVADO.
 
 Nenhum candidato foi selecionado. Nenhum código de produção Rust/CHRONOS/V2 foi criado. Não promover R4/R5, não aprovar R3 automaticamente e não realizar merge. Uma nova decisão depende de revisão e autorização explícita do responsável no SHA exato.
+
+
+## Dossiê de decisão formal — R3 sob R1 v0.3.22 (09/12/2026)
+
+**Estado deste documento:** recomendação técnica para decisão do responsável; não é aprovação do gate.
+
+### 1. Objetivo e escopo
+
+Avaliar os protótipos descartáveis P-A, P-D e P-E contra os contratos R1 v0.3.22 e o oracle independente R2, consolidar FUP-01/W05 e a observabilidade C16. Nenhuma implementação CHRONOS/V2 de produção faz parte da R3.
+
+### 2. Estado dos gates anteriores e atual
+
+- R0: APROVADO.
+- R1 v0.3.22: APROVADO.
+- R2 v0.3.22: APROVADO no escopo abstrato do oracle independente.
+- R3: HOLD / NÃO APROVADO.
+- R4: NÃO INICIADO.
+- R5: NÃO APROVADO.
+
+R1 e R2 não são reabertos por esta decisão.
+
+### 3. Modelos avaliados
+
+- **P-A:** deadline lifecycle, causal synchronization e catch-up; referência experimental comparada diretamente com R2 nos casos explicitamente identificados.
+- **P-D:** discrete agenda e watermark; comparação diferencial com P-A, com limites de representação e operações candidate-local.
+- **P-E:** modelo experimental complementar para sincronização causal e transações.
+
+Os três são modelos Python descartáveis. Nenhum foi selecionado como arquitetura definitiva.
+
+### 4. Testes e evidências executáveis
+
+No HEAD documental `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, CI #48304610521 SUCCESS:
+- R3 537/537 Linux e Windows.
+- R2 independente 419/419 Linux e Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado 411/411 Linux e Windows; mutation checks PASS.
+- Corpora P-A trace, P-A replayable e W05 byte-idênticos entre plataformas.
+- 10 verificações PASS e três SKIPPED por aplicabilidade: Rust workspace regression, PowerShell tooling e gerador de ROM diagnóstica SMS1 PSG.
+
+P-A trace: 199 fixtures / 1.660 cuts; P-A replayable: 30 fixtures / 141 cuts; W05: 87 fixtures / 116 cuts. Digests e hashes completos estão no addendum §18 de FUP-01 e §8 do relatório C16.
+
+### 5. Comparação de comportamento e desempenho
+
+O crosswalk atual de R2-T06 contém 93 métodos atuais, com 18 métodos recém-reconciliados: P-A/R2 direto nos 18; P-D/P-A nos 17 representáveis e um NOT COMPARABLE por ausência de conversão local-para-comum.
+
+P-D e P-E apresentaram saídas equivalentes nos 38 pontos pareados comparáveis; dois pontos W09 foram excluídos por serem candidate-local. Nos 18 pontos W05 de watermark close, a mediana da razão P-D/P-A para P50 foi 0,823; nos 18 pontos de causal synchronization, a mediana P-E/P-A foi 0,879. A dispersão inclui casos em que o candidato é mais lento; o único ponto TransactionBook compartilhado também foi mais lento em P-D/P-E que em P-A.
+
+Esses números são observações de workloads sintéticos e não constituem classificação universal de desempenho.
+
+### 6. Limitações dos benchmarks
+
+As matrizes Windows x64 usam Python 3.14.10, 30 amostras por ponto e wall-time. A resolução de `thread_time_ns` foi 15.625.000 ns, portanto CPU-time é SKIPPED_COARSE_RESOLUTION. O probe `tracemalloc` é separado e não mede heap nativo Rust, RSS ou churn total. O benchmark pareado exclui participant-context checks, cancelamento/arbitragem completos, claim sem W e `schedule_microstep()`. Nenhum resultado mede hardware SMS, gameplay, frame pacing ou input-to-photon.
+
+### 7. Divergências W06, W07 e W09
+
+- **W06:** fase física UNKNOWN; bases de fase sintéticas não constituem medição.
+- **W07:** relação física B/C UNKNOWN/BLOCKED; preservar `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE`, sem precedência por ordem de inserção.
+- **W09:** snapshots, gerações e ledgers parciais permanecem candidate-local quando não há identidade owner/effect ou ledger individual de acknowledge. Não fabricar equivalência por dispositivo.
+
+### 8. Pendências FUP-01
+
+- `Failed` sem transição W05 em P-D: NOT COMPARABLE.
+- `Claimed` sem watermark em P-D: CANDIDATE-LOCAL / NOT COMPARABLE.
+- Wrappers R2 sem representação P-D: NOT COMPARABLE.
+- Conversão local-para-comum em P-D: NOT COMPARABLE.
+- W06: UNKNOWN.
+- W07: UNKNOWN/BLOCKED.
+- W09: CANDIDATE-LOCAL.
+- `schedule_microstep()`: DIRECT nos casos funcionais testados; sem benchmark pareado.
+- T15 `missing_participant_blocks_before_partial_late_frontier` e `retrograde_advance_and_internal_regression_have_distinct_results`: OUT OF SCOPE para W05, pois exercitam admissão de replay e avanço geral, não operações de deadline.
+- Os três casos T15 diretamente aplicáveis a W05 são DIRECT; os oito restantes pertencem a replay, avanço geral, transações ou W09.
+
+FUP-01 permanece PARTIAL porque os resíduos explicitamente não comparáveis, candidate-local e desconhecidos não foram promovidos a equivalência.
+
+### 9. Classificações consolidadas
+
+| Classificação | Disposição |
+|---|---|
+| DIRECT | Somente para as operações, precondições e estados explicitamente comparados |
+| PARTIAL | Cobertura relacionada sem equivalência integral; não contar como DIRECT |
+| NOT COMPARABLE | Sem operação/representação semântica correspondente |
+| CANDIDATE-LOCAL | Primitiva exclusiva do protótipo, sem equivalência lógica R2/P-A |
+| UNKNOWN | Evidência física ou causal insuficiente |
+| BLOCKED | Depende de informação/medição externa ou decisão do responsável |
+
+### 10. Riscos técnicos remanescentes
+
+1. Não há evidência física para as relações de fase W06 e B/C W07.
+2. W09 não oferece equivalência integral de snapshot/acknowledge/ledger por dispositivo.
+3. C16 não mede CPU-time confiável nem memória nativa/churn.
+4. A comparação de desempenho é parcial, sintética e sensível a outliers.
+5. `schedule_microstep()` possui evidência funcional, mas não medição pareada.
+6. O FUP-01 continua PARTIAL até a aceitação explícita dos limites ou surgimento de evidência contratual/externa apropriada.
+
+### 11. Recomendação fundamentada
+
+**RECOMENDAÇÃO: R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL.**
+
+A evidência executável e documental está consolidada no SHA atual, e não identifiquei justificativa para acrescentar novos testes W05 apenas para aumentar cobertura. Entretanto, FUP-01 permanece PARTIAL e C16 contém limites de medição que impedem selecionar um candidato ou alegar desempenho de produção.
+
+A R3 pode ser submetida novamente à decisão quando o responsável avaliar e aceitar explicitamente esses limites como restrições da etapa, sem convertê-los em equivalência física ou em PASS.
+
+### 12. Decisões reservadas ao responsável pelo projeto
+
+1. Aceitar ou rejeitar os limites NOT COMPARABLE/CANDIDATE-LOCAL de FUP-01 como limitações explícitas da R3.
+2. Aceitar ou exigir complementação da evidência C16, especialmente CPU-time, memória nativa e medição de `schedule_microstep()`.
+3. Determinar se a ausência de evidência física W06/W07 e os limites W09 são aceitáveis para encerrar a R3 sem alegação de equivalência.
+4. Aprovar ou rejeitar formalmente o encerramento da R3 no SHA exato.
+5. Autorizar separadamente o início de R4 somente após a decisão formal da R3.
+
+**Este dossiê não aprova R3, não inicia R4/R5, não seleciona candidato e não autoriza merge ou implementação de produção.**

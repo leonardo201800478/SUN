@@ -12,7 +12,9 @@
 - **Escopo:** revalidar P-A/P-D/P-E sob R1 v0.3.22 e fechar observabilidade C16, preservando W06/W07 UNKNOWN e limites candidate-local W09.
 - **Instrumentação:** `allocation_probe.py` registra peak/current Python-traced bytes e net-positive retained blocks/bytes fora da região cronometrada. Não mede churn total, memória nativa ou RSS.
 - **Documentos:** `docs/temporal-core/R3_V0_3_22_EXECUTION_PLAN.md` e `R3_C16_RESOURCE_AUDIT.md`.
-- **Validação inicial:** CI #48217219048 no SHA `b7c309f9f97bde4eebafb9e4e099808356d8e019` — R3 suite 493 tests, 38 failures, 4 errors; benchmark matrices SKIPPED. A documentação e o runner foram corrigidos/expandidos; nova CI no HEAD `ceec4b33b462753ab75dd41f10bb691f6e3ed2bb` ainda pendente. R3 continua NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi alterado.
+- **Validação inicial histórica (superada):** CI #48217219048 no SHA `b7c309f9f97bde4eebafb9e4e099808356d8e019` — R3 suite 493 testes, 38 falhas e 4 erros; matrizes de benchmark SKIPPED. Esse resultado motivou correções e não representa o estado atual.
+- **Último SHA executável anterior à atualização documental:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`, CI #48303873664 SUCCESS — R3 537/537 Linux/Windows; R2 independente 419/419; R2-B 411/411; mutation checks e corpora byte-equivalence PASS.
+- **Revalidação no HEAD documental atual:** `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, CI [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) SUCCESS — R3 537/537 Linux/Windows; R2 419/419; R2-B 411/411; mutation checks, isolamento V1, higiene documental, workflow e equivalência dos corpora PASS. Rust workspace, PowerShell e gerador SMS1 PSG ficaram SKIPPED por aplicabilidade. FUP-01 permanece PARTIAL; R3 permanece HOLD / NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi alterado.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-09 — retomada R3/C16
