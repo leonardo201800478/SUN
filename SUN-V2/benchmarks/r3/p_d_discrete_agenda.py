@@ -263,9 +263,7 @@ def _cancellation_precedes(
     request: AgendaCancellation, deadline: AgendaEvent
 ) -> bool | None:
     """Return whether a same-instant cancellation is proven before its deadline."""
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+    # Numeric microsteps alone do not establish a profile-owned C=D relation.
     if (
         request.phase_order is not None
         and request.phase_evidence is not None
@@ -353,6 +351,7 @@ def _validate(state: object) -> str | None:
     if type(state.heap) is not tuple or type(state.events) is not tuple:
         return "agenda collections must be immutable tuples"
     keys: set[tuple[str, int]] = set()
+    effect_ids: set[str] = set()
     max_generation: dict[str, int] = {}
     scheduled: set[tuple[Fraction, str, int]] = set()
     for event in state.events:
@@ -381,6 +380,9 @@ def _validate(state: object) -> str | None:
         if key in keys:
             return "duplicate event generation"
         keys.add(key)
+        if event.effect_id in effect_ids:
+            return "duplicate deadline effect identity"
+        effect_ids.add(event.effect_id)
         max_generation[event.identity] = max(
             event.generation, max_generation.get(event.identity, -1)
         )
@@ -577,6 +579,16 @@ def publish(
         ))
     ):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid publish descriptor")
+    if any(item.effect_id == effect_id for item in state.events):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline effect identity is already used")
+    prior = [item for item in state.events if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
+    if any(item.status in (
+        EventStatus.SCHEDULED, EventStatus.CANCEL_PENDING,
+        EventStatus.CLAIMED, EventStatus.DISPATCHED,
+    ) for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="prior generation is not terminal")
     if microstep > state.max_microsteps:
         return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="microstep limit exceeded")
     if (
@@ -586,9 +598,6 @@ def publish(
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind the closed watermark")
     if len(state.events) >= state.max_events:
         return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="agenda capacity exhausted")
-    prior = [item for item in state.events if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
     if any(item.status is EventStatus.CANCEL_PENDING for item in prior):
         return AgendaResult(
             state, AgendaCode.INVALID_INPUT,
@@ -641,6 +650,25 @@ def publish_with_context(
     invalid = _validate(state)
     if invalid is not None:
         return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
+    if (
+        not isinstance(identity, str) or not identity.strip()
+        or not isinstance(owner, str) or not owner.strip()
+        or type(generation) is not int or generation < 0
+        or not _exact(at_common)
+        or type(microstep) is not int or microstep < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid publish descriptor")
+    if any(item.effect_id == effect_id for item in state.events):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline effect identity is already used")
+    prior = tuple(item for item in state.events if item.identity == identity)
+    if prior and generation <= max(item.generation for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
+    if any(item.status in (
+        EventStatus.SCHEDULED, EventStatus.CANCEL_PENDING,
+        EventStatus.CLAIMED, EventStatus.DISPATCHED,
+    ) for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="prior generation is not terminal")
     code, detail, participants, _, _ = _context_view(state, context)
     if code is not None:
         return AgendaResult(state, code, detail=detail)
@@ -660,6 +688,12 @@ def publish_with_context(
         and Fraction(at_common) <= state.watermark_common
     ):
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind the closed watermark")
+    if any(
+        Fraction(at_common) <= item.progress_common
+        for name, item in participants.items()
+        if name != owner
+    ):
+        return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind a non-owner participant frontier")
     if Fraction(at_common) < participant.progress_common:
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is behind owner progress")
     if Fraction(at_common) == participant.progress_common and microstep == 0:
@@ -874,6 +908,11 @@ def replace_with_context(
             detail="invalid replacement descriptor",
         )
 
+    if any(item.effect_id == new_effect_id for item in state.events):
+        return AgendaResult(
+            state, AgendaCode.INVALID_INPUT,
+            detail="replacement effect identity is already used",
+        )
     prior = tuple(item for item in state.events if item.identity == identity)
     if prior and new_generation <= max(item.generation for item in prior):
         return AgendaResult(

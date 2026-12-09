@@ -228,6 +228,7 @@ def _validate_book(book: object) -> str | None:
         return "maximum microsteps must be a positive integer"
 
     keys: list[tuple[str, int]] = []
+    effect_ids: list[str] = []
     latest: dict[str, int] = {}
     for item in book.deadlines:
         if not isinstance(item, ADeadline):
@@ -257,9 +258,12 @@ def _validate_book(book: object) -> str | None:
         if item.microstep > book.max_microsteps:
             return "deadline microstep exceeds maximum book limit"
         keys.append((item.identity, item.generation))
+        effect_ids.append(item.effect_id)
         latest[item.identity] = max(latest.get(item.identity, item.generation), item.generation)
     if len(keys) != len(set(keys)):
         return "deadline identity/generation pair is duplicated"
+    if len(effect_ids) != len(set(effect_ids)):
+        return "deadline effect identity is duplicated"
 
     active = {
         ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
@@ -320,9 +324,7 @@ def _validate_book(book: object) -> str | None:
 
 
 def _precedes(request: ACancellation, deadline: ADeadline) -> bool | None:
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+    # A numeric microstep is not, by itself, a profile-owned C=D relation.
     if (
         request.phase_order is not None
         and deadline.phase_order is not None
@@ -450,6 +452,19 @@ def publish_deadline(
         or (microstep_level is not None and not microstep)
     ):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid deadline descriptor")
+    book_error = _validate_book(book)
+    if book_error is not None:
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == effect_id for item in book.deadlines):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "deadline effect identity is already used")
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "generation must increase monotonically")
+    if any(item.status in (
+        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
+        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
@@ -474,16 +489,14 @@ def publish_deadline(
         book.watermark_common is not None and at_common <= book.watermark_common
     ):
         return ADeadlineResult(book, ADeadlineCode.LATE_INPUT, "deadline is behind confirmed progress or closed W")
+    if any(
+        at_common <= participant.progress
+        for participant in context.participants
+        if participant.name != owner
+    ):
+        return ADeadlineResult(book, ADeadlineCode.LATE_INPUT, "deadline is at or behind a non-owner participant frontier")
     if at_common == domain.progress and not microstep:
         return ADeadlineResult(book, ADeadlineCode.INDETERMINATE, "D=P_d requires an explicit microstep")
-    prior = [item for item in book.deadlines if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "generation must increase monotonically")
-    if any(item.status in (
-        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
-        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     deadline = ADeadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
@@ -697,12 +710,22 @@ def replace_deadline(
         or not isinstance(microstep, bool) or not isinstance(commutative, bool)
     ):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid replacement descriptor")
-    book_error = _validate_book_state(book)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return ADeadlineResult(book, book_error[0], book_error[1])
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == new_effect_id for item in book.deadlines):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "replacement effect identity is already used")
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "replacement generation must increase monotonically")
+    if any(item.status in (
+        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
+        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
+    book_error = _validate_book_state(book)
+    if book_error is not None:
+        return ADeadlineResult(book, book_error[0], book_error[1])
     cancelled = cancel_deadline(
         book, context, owner=owner, identity=identity, generation=generation,
         at_common=cancel_at,

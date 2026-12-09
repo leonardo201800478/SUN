@@ -315,6 +315,135 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             book = result.book
         return book
 
+
+    def test_publication_retroactivity_precedes_unbound_phase_relation_matches_r2(self):
+        context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(5), Fraction(100)),),
+            frozenset({"cpu"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="phase-late", generation=0,
+            at_common=Fraction(4), effect_id="phase-late-effect",
+            phase_order=1, phase_evidence="unregistered-phase",
+        )
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_cancel_retroactivity_precedes_unbound_phase_relation_matches_r2(self):
+        deadline = self.publish(
+            owner="cpu", identity="cancel-phase-late", generation=0,
+            at_common=Fraction(10), effect_id="cancel-phase-late-effect",
+        ).book
+        result = cancel_deadline(
+            deadline, self.context, owner="cpu", identity="cancel-phase-late",
+            generation=0, at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        expected = r2_cancel_deadline(
+            to_r2_book(deadline), to_r2_context(self.context, deadline),
+            owner="cpu", identity="cancel-phase-late", generation=0,
+            at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        self.compare(result, expected)
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_cancel_at_deadline_microstep_numbers_are_not_profile_owned_order_matches_r2(self):
+        deadline = self.publish(
+            owner="cpu", identity="cancel-tie", generation=0,
+            at_common=Fraction(10), effect_id="cancel-tie-effect",
+            microstep=True, microstep_level=2,
+        ).book
+        for level in (1, 2, 3):
+            with self.subTest(microstep_level=level):
+                result = cancel_deadline(
+                    deadline, self.context, owner="cpu", identity="cancel-tie",
+                    generation=0, at_common=Fraction(10),
+                    microstep_level=level,
+                )
+                expected = r2_cancel_deadline(
+                    to_r2_book(deadline), to_r2_context(self.context, deadline),
+                    owner="cpu", identity="cancel-tie", generation=0,
+                    at_common=Fraction(10), microstep_level=level,
+                )
+                self.compare(result, expected)
+                self.assertEqual(result.code, ADeadlineCode.INDETERMINATE)
+
+    def test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline_matches_r2(self):
+        context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(5), Fraction(100)),
+            ),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="owner-microstep",
+            generation=0, at_common=Fraction(5),
+            effect_id="owner-microstep-effect", microstep=True,
+        )
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_generation_error_precedes_incomplete_participant_and_temporal_errors_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-1",
+        )
+        incomplete = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            book=first.book, context=incomplete, owner="cpu",
+            identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-2",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+
+    def test_generation_error_precedes_invalid_participant_conversion_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-1",
+        )
+        invalid = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100), Fraction(0)),),
+            frozenset({"cpu"}),
+        )
+        result = self.publish(
+            book=first.book, context=invalid, owner="cpu",
+            identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-2",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+
+    def test_duplicate_effect_identity_is_rejected_at_publication_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-first", generation=0,
+            at_common=Fraction(10), effect_id="effect-unique",
+        )
+        result = self.publish(
+            book=first.book, owner="cpu", identity="effect-second",
+            generation=0, at_common=Fraction(20), effect_id="effect-unique",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, first.book)
+
+    def test_duplicate_successor_effect_identity_is_rejected_atomically_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-replace", generation=0,
+            at_common=Fraction(10), effect_id="effect-original",
+        )
+        second = self.publish(
+            book=first.book, owner="cpu", identity="effect-other",
+            generation=0, at_common=Fraction(11), effect_id="effect-other",
+        )
+        result = replace_deadline(
+            second.book, self.context, owner="cpu", identity="effect-replace",
+            generation=0, cancel_at=Fraction(2), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="effect-other",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, second.book)
+
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
             owner="cpu", identity="irq", generation=0,
