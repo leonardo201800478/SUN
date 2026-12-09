@@ -1,13 +1,13 @@
 # R2 — matriz de rastreabilidade T01–T15
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto R1 v0.3.21 estiver NÃO APROVADO e a revisão adversarial independente não estiver registrada.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08 — PR #1610 validada:** candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS, merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`: R2 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela integração real de ReplayState → snapshot/restore → mesma replay() retomada. R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005 OWNER-RATIFIED. R2 permanece BLOCKED para aprovação formal enquanto a revisão adversarial independente, o closeout e a aprovação explícita não estiverem registrados; R1 v0.3.22 está aprovada no closeout vigente.
 
 
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa histórica:** R1 v0.3.18, SHA `ac912f342ff303b3fdc554b90d00e85b23d86c76`. **R1 v0.3.21:** baseline contratual de trabalho, sem alteração nesta atividade; Gate R1 NÃO APROVADO conforme as instruções atuais do projeto. Os registros de aprovação de 05/12/2026 são históricos e estão supersedidos. O blob atual `090f9b271f36e59933e645f7c16d1c30862bf64a` contém apenas atualizações administrativas/governança; cláusulas normativas inalteradas. Ver [R2_AUDIT_2026-12-07_CORRECTIONS.md](R2_AUDIT_2026-12-07_CORRECTIONS.md).
+**Base normativa vigente:** R1 v0.3.22, contrato auditado no commit `5846937a26059f322519090b88d9c4ba93099466`, blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; Gate R1 APROVADO no closeout vigente. **Histórico:** R1 v0.3.18 e v0.3.21 permanecem registrados nas seções históricas e não são a base da decisão atual.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 
@@ -69,11 +69,11 @@ Esses testes validam a independência da ordem incidental de apresentação. Nã
 
 ---
 
-## 4. Overlay de rastreabilidade — R1 v0.3.21 / Sprint S1 (2026-12-05)
+## 4. Overlay histórico de rastreabilidade — R1 v0.3.21 / Sprint S1 (2026-12-05)
 
 Este overlay prevalece sobre descrições históricas quando houver diferença. A classificação **FIXED IN CANDIDATE** indica que o oráculo/testes foram alterados na branch da PR #1575; não significa PASS de CI nem aprovação R2.
 
-| Finding | Contrato R1 v0.3.21 | Modelo / arquivos | Regressões discriminantes | Estado candidato |
+| Finding | Contrato histórico R1 v0.3.21 | Modelo / arquivos | Regressões discriminantes | Estado histórico |
 |---|---|---|---|---|
 | R2-S1-001 — fronteira de deadline não proprietário | §3.4 / C06 | `deadline_reference.py::publish_deadline` | `test_deadlines.py::R2BPublicationTests.test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline`; caso P_d<D | FIXED IN CANDIDATE |
 | R2-S1-002 — lote atômico | §16.11.10 | `replay_reference.py::accept_batch`; `ReplayState.accepted_batches` | falha posterior sem prefixo; duplicidade intra-lote; retry parcial, subconjunto e retry integral; mutation tests T12 | FIXED IN CANDIDATE |
@@ -243,3 +243,5 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 ## 15. Re-audit resolution addendum — R2-RA-001 / R2-RA-006 (08/12/2026)
 
 See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.21 remains baseline only, Gate R1 NOT APPROVED; no gate promotion or production code authorization.
+
+**Current authority supersession (09/12/2026):** the preceding paragraph is a historical record of the 08/12/2026 candidate. `R1_V0_3_22_CLOSEOUT.md` is now the governing R1 baseline and records R1 v0.3.22 as APPROVED. The primary R2 fixtures and oracle were rebaselined to R1 v0.3.22; R2-B remains on its derived v0.3.18 lineage and is not a second oracle. This supersession does not approve R2: independent adversarial review, exact-final-SHA Windows x64 CI, formal closeout and explicit R2 approval remain required.

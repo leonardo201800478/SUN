@@ -37,7 +37,7 @@ class R2T07PartialOrderTests(unittest.TestCase):
         relation = PhaseRelation(
             relation_id="sms-deadline-order",
             profile="SMS-NTSC-ABSTRACT",
-            profile_revision="R1-v0.3.21",
+            profile_revision="R1-v0.3.22",
             scopes=frozenset({
                 "deadline_watermark_group", "deadline_cancel_claim",
             }),
@@ -62,7 +62,7 @@ class R2T07PartialOrderTests(unittest.TestCase):
             profile=base.profile,
             domains=base.domains,
             expected_participants=base.expected_participants,
-            profile_revision="R1-v0.3.21",
+            profile_revision="R1-v0.3.22",
             phase_relations=(relation,),
             phase_evidence_bindings=bindings,
         )

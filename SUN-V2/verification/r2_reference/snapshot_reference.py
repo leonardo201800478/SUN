@@ -492,7 +492,7 @@ class MachineState:
     replay_log: ReplayLog | None = None
     rom_sha256: str = "1111111111111111111111111111111111111111111111111111111111111111"
     initial_state_sha256: str = "2222222222222222222222222222222222222222222222222222222222222222"
-    contract_version: str = "R1-v0.3.21"
+    contract_version: str = "R1-v0.3.22"
     pending_cancellations: tuple[CancellationRecord, ...] = ()
     profile_revision: str = "SMS-NTSC-ABSTRACT-R2-1"
     required_components: tuple[str, ...] = (
