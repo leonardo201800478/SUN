@@ -1599,3 +1599,12 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - Base auditada: `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI de publicação: [#48209502800](https://github.com/leonardo201800478/SUN/actions/runs/48209502800) SUCCESS, 5 checks PASS, 6 SKIPPED, sem falhas, cancelamentos ou pendências.
 - Revisão independente final: PASS; blockers de proveniência e classificação histórica resolvidos. T01–T15, replay/snapshot/restore/retomada, R2-B derivado e barreira de produção foram confirmados no escopo declarado.
 - R3 é o próximo gate. R3–R5 continuam NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 foi autorizado antes de R5. PR #1629 foi integrada por squash na `main`; merge SHA: `fae7501cb2b56149211ad9f525e7b98f1ff09e41`.
+
+
+## R3 — revalidação final de corpora e C16 (09/12/2026)
+
+- HEAD: `9abb33f44f46c6ac532bdb71a906ec9b50406730`; CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430) SUCCESS.
+- Corpora P-A trace, P-A replayable e W05 foram extraídos dos artefatos do Actions; os pares Linux/Windows são byte-idênticos. Os SHA-256 atuais estão no §19 de `R3_FUP01_W05_TRACEABILITY.md`; os digests lógicos e contagens não mudaram.
+- C16 rerun: P-D/P-A mediana da razão P50 0,8275 (14/18 pontos com P-D inferior); P-E/P-A 0,8767 (13/18). W08 TransactionBook P50: P-A 127.300 ns, P-D 469.850 ns, P-E 488.000 ns.
+- CPU-time SKIPPED por resolução de 15.625.000 ns; benchmarks permanecem sintéticos e não demonstram runtime Rust/hardware SMS.
+- FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum contrato R1/R2, teste executável ou código de produção foi alterado neste incremento.
