@@ -13,7 +13,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from pathlib import Path
 
@@ -225,10 +225,9 @@ def run_point(domains: int, deadlines: int, density: str, operation: str,
         elif current_digest != final_digest or result.claimed != final_claimed:
             raise RuntimeError("P-A deadline operation produced non-deterministic output")
 
-    tracemalloc.start()
-    allocation_result = invoke(operation, book, context, operation_args)
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    allocation_result, allocation_metrics = measure_traced_allocations(
+        lambda: invoke(operation, book, context, operation_args)
+    )
     if digest(allocation_result.book) != final_digest:
         raise RuntimeError("allocation probe changed the deterministic deadline result")
 
@@ -258,7 +257,7 @@ def run_point(domains: int, deadlines: int, density: str, operation: str,
             "max": max(samples_cpu_ns),
             "mean": statistics.fmean(samples_cpu_ns),
         } if cpu_time_enabled else None),
-        "peak_tracemalloc_bytes_separate_probe": peak_bytes,
+        **allocation_metrics,
         "result": final_code,
         "claimed": final_claimed,
         "output_digest": repr(final_digest),
