@@ -1,12 +1,22 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. R0, R1 v0.3.22 e R2 estão aprovados nos closeouts vigentes; R3–R5 permanecem NÃO APROVADOS. O closeout R2 está em [R2_CLOSEOUT_V0_3_22_20261209.md](temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), com base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231` e CI #48209502800. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
+> **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. R0, R1 v0.3.22 e R2 estão aprovados nos closeouts vigentes; R3 IN PROGRESS — NÃO APROVADO; R4/R5 permanecem NÃO APROVADOS. O closeout R2 está em [R2_CLOSEOUT_V0_3_22_20261209.md](temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), com base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231` e CI #48209502800. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 estão APROVADOS; R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 estão APROVADOS; R3 IN PROGRESS — NÃO APROVADO; R4/R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+## R3 — retomada sob R1 v0.3.22 (09/12/2026)
+
+- **Issue:** [#1631](https://github.com/leonardo201800478/SUN/issues/1631).
+- **Branch:** `research/r3-r1-v0322-c16-20261209`; base `main` em `5bb5c1b8ef7411dcd25b240da2446cd1665db461`.
+- **HEAD da branch antes da PR:** `cad4be36cfc68ad8aa25c4b81f86a90e5036c825`.
+- **Escopo:** revalidar P-A/P-D/P-E sob R1 v0.3.22 e fechar observabilidade C16, preservando W06/W07 UNKNOWN e limites candidate-local W09.
+- **Instrumentação:** `allocation_probe.py` registra peak/current Python-traced bytes e net-positive retained blocks/bytes fora da região cronometrada. Não mede churn total, memória nativa ou RSS.
+- **Documentos:** `docs/temporal-core/R3_V0_3_22_EXECUTION_PLAN.md` e `R3_C16_RESOURCE_AUDIT.md`.
+- **Validação da branch:** NOT RUN até a CI da PR; R3 continua NÃO APROVADO. Nenhum código de produção CHRONOS/V2 foi alterado.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-09
-**Branch desta atualização:** `docs/r1-v0.3.22-closeout-20261209`
+**Última atualização:** 2026-12-09 — retomada R3/C16
+**Branch desta atualização:** `research/r3-r1-v0322-c16-20261209`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
@@ -33,7 +43,7 @@
 **HEAD da main após PR #1548:** `af426831dfaa15c43228fb1da4d6c31b233c0452` (workflow de referência ares-only; MAME source-only).
 **Registro histórico — HEAD da main após PR #1572 (05/12/2026):** `8315d78acb2105be9b02a005d5a2eebb12e2b81a` (R1 v0.3.21 foi declarado aprovado à época; esse status foi supersedido pela aprovação R1 v0.3.22 em 09/12/2026).
 **HEAD da main após PR #1573:** `876558c061eeec387a75facb153035f265619b98` (sincronização de governança da Sprint S1).
-**HEAD da main após PR #1580:** `ff187dd4b59b93593282bd7698078c4faf8df3ea` (candidata R2 e brief Antigravity publicados; CI pós-merge #47833816043 SUCCESS).
+**HEAD da main após PR #1580:** `ff187dd4b59b93593282bd7698078c4faf8df3ea` (candidata R2). **HEAD após closeout R2/PR #1630:** `5bb5c1b8ef7411dcd25b240da2446cd1665db461`; R2 APROVADO, R3 liberado como próximo gate.
 **Regra:** este registro operacional não substitui contratos, ADRs, closeouts, código ou evidências vinculadas a SHA. A governança normativa V2 versionada em `SUN-V2/PROJECT_INSTRUCTIONS.md` prevalece sobre instruções históricas da V1.
 
 ## Atualização operacional — 2026-12-05 (registro histórico; supersedido)
