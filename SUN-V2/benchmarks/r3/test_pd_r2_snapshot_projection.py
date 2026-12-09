@@ -372,6 +372,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                 acknowledge_active=True,
                 acknowledge_started=True,
                 accepted="INT",
+                vector_sampled="0x38",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
