@@ -27,6 +27,7 @@ from p_a_snapshots import (  # noqa: E402
     PATransactionRecord,
     PATransactionState,
     PASnapshotArtifact,
+    PASnapshotCode,
     _artifact_state,
     _encode_state,
     capture as p_a_capture,
@@ -795,14 +796,14 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
         )
 
         captured = p_a_capture(source)
-        self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
+        self.assertEqual(captured.code, PASnapshotCode.OK, captured.detail)
         restored = p_a_restore(
             active,
             captured.artifact,
             expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
         )
-        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
+        self.assertEqual(restored.code, PASnapshotCode.OK, restored.detail)
         self.assertEqual(restored.active_state, active)
         self.assertEqual(restored.restored_state, source)
         self.assertEqual(restored.restored_state.deadlines, deadlines)
