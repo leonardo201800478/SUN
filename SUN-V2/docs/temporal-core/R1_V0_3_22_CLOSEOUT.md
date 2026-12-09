@@ -8,9 +8,9 @@
 ## Identidade imutável
 
 - Repositório: `leonardo201800478/SUN`
-- Commit auditado: `5846937a26059f322519090b88d9c4ba93099466`
+- Commit auditado: `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`
 - Contrato auditado: `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
-- Blob SHA-1 do contrato: `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`
+- Blob SHA-1 do contrato: `d77f30b96a6f34840e1f052a48022f8c43988560`
 - Baseline: R1 v0.3.22
 - Correção C16 incorporada anteriormente: PR #1613, merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`
 

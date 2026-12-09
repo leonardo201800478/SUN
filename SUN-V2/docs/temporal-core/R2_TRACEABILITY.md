@@ -7,7 +7,7 @@
 > **Registro histórico — main após PR #1580:** merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI #47833816043 validou aquele predecessor executável. As correções documentais/funcionais #1582–#1589 foram integradas depois, mas a auditoria Manus no HEAD `1518fea...` encontrou divergências residuais descritas no bloco vigente acima.
 
 **Estado:** matriz de cobertura executável do candidato R2; não é aprovação do gate.
-**Base normativa vigente:** R1 v0.3.22, contrato auditado no commit `5846937a26059f322519090b88d9c4ba93099466`, blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; Gate R1 APROVADO no closeout vigente. **Histórico:** R1 v0.3.18 e v0.3.21 permanecem registrados nas seções históricas e não são a base da decisão atual.
+**Base normativa vigente:** R1 v0.3.22, contrato auditado no commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, blob `d77f30b96a6f34840e1f052a48022f8c43988560`; Gate R1 APROVADO no closeout vigente. **Histórico:** R1 v0.3.18 e v0.3.21 permanecem registrados nas seções históricas e não são a base da decisão atual.
 **Fontes normativas de rastreabilidade:** R1 §13 (propriedades R2), §16.17 (lacunas → propriedades), §17.1 (contratos C01–C16 e proprietário/condições).
 **Código:** `SUN-V2/verification/r2_reference/`; oráculo de teste isolado, sem dependência da V1 ou de código de produção CHRONOS.
 

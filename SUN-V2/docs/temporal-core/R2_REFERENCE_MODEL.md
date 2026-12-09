@@ -1,6 +1,6 @@
 # CHRONOS — modelo de referência independente R2
 
-> **Estado vigente em 09/12/2026:** R1 v0.3.22 está APROVADA no closeout do commit `5846937a26059f322519090b88d9c4ba93099466`, blob contratual `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente do SHA exato, closeout formal e aprovação explícita. R2 é o único oracle independente; R2-B é derivado e não reivindica equivalência integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5 vigente.
+> **Estado vigente em 09/12/2026:** R1 v0.3.22 está APROVADA no closeout do commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, blob contratual `d77f30b96a6f34840e1f052a48022f8c43988560`. R2 permanece **BLOCKED / NÃO APROVADO** até revisão adversarial independente do SHA exato, closeout formal e aprovação explícita. R2 é o único oracle independente; R2-B é derivado e não reivindica equivalência integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 é autorizado antes de R5 vigente.
 
 **Projeto:** SUN V2
 **Sistema inicial:** Sega Master System (SMS)
