@@ -26,7 +26,7 @@ def r2_machine_state(**changes):
     """Build a complete abstract R2 snapshot envelope for projection tests."""
     profile = changes.get("profile", "SMS-NTSC")
     version = changes.get("model_version", "R1-0.3.18")
-    profile_revision = "SMS-NTSC-ABSTRACT-R2-1"
+    profile_revision = f"{profile}-ABSTRACT-R2-1"
     component_names = (
         "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
     )
