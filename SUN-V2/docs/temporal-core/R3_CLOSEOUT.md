@@ -422,3 +422,22 @@ A R3 pode ser submetida novamente à decisão quando o responsável avaliar e ac
 5. Autorizar separadamente o início de R4 somente após a decisão formal da R3.
 
 **Este dossiê não aprova R3, não inicia R4/R5, não seleciona candidato e não autoriza merge ou implementação de produção.**
+
+
+## 13. Atualização de evidência C16 — rerun 9abb33f (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. Esta seção atualiza somente a proveniência e os resultados experimentais de C16; não altera o estado dos gates nem as decisões reservadas ao responsável.
+
+CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430) — SUCCESS no HEAD `9abb33f44f46c6ac532bdb71a906ec9b50406730`.
+
+Resultados pareados recalculados do artefato do Actions:
+- P-D/P-A, 18 pontos: mediana das razões P50 = 0,8275; 14/18 pontos com P50 P-D inferior.
+- P-E/P-A, 18 pontos: mediana das razões P50 = 0,8767; 13/18 pontos com P50 P-E inferior.
+- Intervalos por ponto: P-D 0,4653–1,3474; P-E 0,2454–1,1474.
+- W08 shared TransactionBook (14 operações): P50 P-A 127.300 ns, P-D 469.850 ns, P-E 488.000 ns.
+- W08 standalone ResourceLedger: P50 R2 34.150 ns e R3 30.100 ns, limitado a operações abstratas isoladas.
+- 38 pontos comparáveis tiveram saídas equivalentes; dois pontos W09 continuam candidate-local e não cross-comparáveis.
+
+Os valores anteriores de §5 e §8, derivados da execução 4b1dc24, permanecem como histórico daquela campanha. Os valores acima são a referência da campanha mais recente 9abb33f.
+
+Limitações inalteradas: wall-time sintético Windows/Python, CPU-time SKIPPED por resolução de 15.625.000 ns, probe tracemalloc sem medição de heap nativo/RSS/churn, ausência de benchmark pareado de `schedule_microstep()`, sem medição física SMS ou desempenho Rust. Nenhum candidato foi selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem inalterados.
