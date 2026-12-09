@@ -69,12 +69,12 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - [Avaliação estratégica](docs/temporal-core/CHRONOS_STRATEGIC_ASSESSMENT.md) — SWOT, stakeholders, riscos e roadmap.
 - [Plano de pesquisa e especificação](docs/temporal-core/RESEARCH_AND_DESIGN_PLAN.md) — perguntas, entregáveis, provas e gates.
 - [Fechamento R0](docs/temporal-core/R0_CLOSEOUT.md) — evidências, incertezas e limites da aprovação documental.
-- [Fechamento da implementação R2](docs/temporal-core/R2_CLOSEOUT.md) — matriz de critérios de saída, limitações e estado do gate.
+- [Fechamento R2 v0.3.22](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md) — closeout vigente do oracle independente e suas limitações.
 - [Rastreabilidade R2 T01–T15](docs/temporal-core/R2_TRACEABILITY.md) — ligação entre propriedades, seções/contratos R1 e testes.
 - [Precheck da reauditoria R2 — 08/12/2026](docs/temporal-core/R2_REAUDIT_PRECHECK_2026-12-08.md) — evidência, ratificação AUD-005 e findings preliminares ainda abertos.
 - [Brief de auditoria independente R2](verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md) — escopo e método de revisão adversarial.
 - [Prompt Manus — resolução das lacunas R2](verification/r2_reference/MANUS_R2_GAP_RESOLUTION_PROMPT.md) — instrução operacional para confirmar/refutar R2-RA-001, tratar R2-RA-006 e entregar PR isolada.
-- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — v0.3.21 é baseline contratual de trabalho; Gate R1 NÃO APROVADO. O registro de aprovação da PR #1572 (05/12/2026) é histórico e foi supersedido pelo reset de governança de 07/12/2026.
+- [Contratos temporais R1](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) — contrato vigente v0.3.22, aprovado no closeout [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
 
 ## Estrutura
 
