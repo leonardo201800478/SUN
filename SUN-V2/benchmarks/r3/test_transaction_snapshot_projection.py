@@ -17,7 +17,7 @@ from r3_transaction_core import (  # noqa: E402
 )
 from snapshot_reference import (  # noqa: E402
     InterruptRecord, MachineState, SnapshotCode, TransactionState,
-    capture, restore,
+    capture, restore, build_replay_log,
 )
 from transaction_snapshot_projection import (  # noqa: E402
     TransactionProjectionCode, project_transaction_book,
@@ -116,12 +116,23 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
             transactions=projected.projection.records,
             interrupts=InterruptRecord(),
             input_cursor=0,
+            replay_log=build_replay_log(
+                replay_id="replay-default",
+                rom_sha256="1" * 64,
+                profile="SMS-NTSC",
+                initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.22",
+                model_version="R1-0.3.18",
+                entries=(),
+            ),
         )
         captured = capture(state)
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             state, captured.artifact,
             expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+            restore_operation_id="r3-transaction-projection-restore",
+            parent_causal_line_id=state.causal_line_id,
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.transactions, projected.projection.records)
