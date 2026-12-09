@@ -533,12 +533,12 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(10), effect_id="class-replace-block-old",
         ).book
         cases = (
-            (("deadline_publish", frozenset({"cpu", "vdp"})),),
-            (("deadline_replace", frozenset()),),
-            (("deadline_replace", frozenset({"vdp"})),),
-            (("deadline_replace", frozenset({"cpu", "vdp", "missing"})),),
+            ((("deadline_publish", frozenset({"cpu", "vdp"})),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset()),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset({"vdp"})),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset({"cpu", "vdp", "missing"})),), ADeadlineCode.INVALID_INPUT),
         )
-        for declarations in cases:
+        for declarations, expected_code in cases:
             with self.subTest(declarations=declarations):
                 context = replace(self.context, input_participants=declarations)
                 actual = replace_deadline(
@@ -553,7 +553,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     new_at_common=Fraction(12), new_effect_id="class-replace-block-new",
                 )
                 self.compare(actual, expected)
-                self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+                self.assertEqual(actual.code, expected_code)
 
     def test_malformed_replacement_input_participant_declaration_is_invalid(self):
         initial = self.publish(
