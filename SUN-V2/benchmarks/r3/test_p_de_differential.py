@@ -1907,16 +1907,18 @@ class CandidateDifferentialTests(unittest.TestCase):
             identity="w05-replace-microstep", generation=1,
             at_common=Fraction(20), microstep_level=0,
         )
-        self.assertEqual(pa_cancel.code.value, "Accepted")
+        self.assertEqual(pa_cancel.code.value, "IndeterminateCausalOrder")
         self.assertEqual(pd_cancel.code.value, pa_cancel.code.value)
         self.assertEqual(_p_a_w05_state(pa_cancel.book), _p_d_w05_state(pd_cancel.state))
+        self.assertEqual(pa_cancel.book, pa_replaced.book)
+        self.assertEqual(pd_cancel.state, pd_replaced.state)
         self.assertEqual(
-            next(item for item in pa_cancel.book.deadlines if item.generation == 1).status.value,
-            "CancelPending",
+            next(item for item in pa_cancel.book.deadlines if item.generation == 1).microstep,
+            1,
         )
         self.assertEqual(
-            next(item for item in pd_cancel.state.events if item.generation == 1).status.value,
-            "CancelPending",
+            next(item for item in pd_cancel.state.events if item.generation == 1).microstep,
+            1,
         )
 
 
