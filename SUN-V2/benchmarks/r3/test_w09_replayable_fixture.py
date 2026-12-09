@@ -355,9 +355,14 @@ def _p_a_artifact(data):
 
 
 def _r2_artifact(data):
-    """Rebuild an R2 artifact using only R2 reference types."""
+    """Rebuild the complete R2 artifact envelope from its captured state."""
+    state = _r2_state(data["state"])
     return SnapshotArtifact(
-        data["profile"], data["model_version"], _r2_state(data["state"])
+        data["profile"],
+        data["model_version"],
+        state,
+        replay_log=state.replay_log,
+        profile_revision=state.profile_revision,
     )
 
 
