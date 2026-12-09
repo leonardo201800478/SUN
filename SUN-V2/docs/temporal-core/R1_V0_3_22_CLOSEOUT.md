@@ -1,8 +1,8 @@
 # SUN V2 — closeout formal R1 v0.3.22
 
-**Data:** 2026-12-09  
-**Gate:** R1 — contratos temporais verificáveis  
-**Resultado:** **APROVADO**  
+**Data:** 2026-12-09
+**Gate:** R1 — contratos temporais verificáveis
+**Resultado:** **APROVADO**
 **Escopo:** fechamento documental; nenhum código de produção CHRONOS/V2 alterado.
 
 ## Identidade imutável
