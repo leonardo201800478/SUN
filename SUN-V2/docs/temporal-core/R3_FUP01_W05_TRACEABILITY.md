@@ -413,3 +413,18 @@ Nenhum teste adicional é justificado por essas duas linhas: os contratos exerci
 - SHA-256 dos JSONs Linux/Windows, respectivamente: P-A trace `5f21c5c3e741a7b22b9fc4824386c10085b69c9d02fe07f3b08280be7376d26e`; P-A replayable `5b34f51c350538aa184242a55b5c4014ee65c263747f572bed1d8414fdecae42`; W05 `136423fabadc40413b3481d18484004f40e313e9447aee76351835073a0189b9`. Os arquivos correspondentes são byte-idênticos entre plataformas.
 
 **Disposição:** FUP-01 permanece **PARTIAL**, não por ausência de novos testes para essas duas linhas T15, mas porque as fronteiras NOT COMPARABLE, CANDIDATE-LOCAL e UNKNOWN/BLOCKED não são equivalências e dependem de aceitação explícita ou evidência pertencente a outros contratos. Nenhum gate é promovido por este addendum.
+
+
+## 19. SHA-256 dos corpora no rerun 9abb33f (09/12/2026)
+
+CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430) — SUCCESS no HEAD `9abb33f44f46c6ac532bdb71a906ec9b50406730`. Este registro supersede os SHA-256 do §18, que pertencem aos artefatos da execução anterior 4b1dc24; os digests lógicos e as contagens permaneceram estáveis.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16291066182 | 16290196324 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `4eabb44015833016610b4b3aa652e4d9dbca2fa651a19bbdbcea18c3d671e5f9` |
+| P-A replayable | 16290316268 | 16291006745 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `293a754e4809e77b8703ed3c9137365443cbec0193a8c169fddff943809b1e43` |
+| W05 crosswalk | 16290861184 | 16290196320 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `7b999e861d8bc845868bb1d0cd57b13293771f60deb99900ed2116d9c3ec9903` |
+
+Os três pares foram baixados dos artefatos do Actions e comparados byte a byte; cada par é idêntico e declara `git_head=9abb33f44f46c6ac532bdb71a906ec9b50406730`. As quatro divergências replayable W06/W07/W09 continuam preservadas. Nenhuma divergência foi normalizada ou promovida a equivalência.
+
+A mudança de SHA-256 entre campanhas não é divergência de corpus: os digests lógicos, quantidades e igualdade binária intra-campanha foram confirmados. O SHA-256 identifica os bytes JSON da execução específica.
