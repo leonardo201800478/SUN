@@ -69,24 +69,26 @@ A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 AP
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
 | **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 é o próximo gate e permanece NÃO APROVADO. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
-| **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **NÃO APROVADO.** Os pacotes históricos P-A/P-D/P-E e seus closeouts são evidência de pesquisa, não seleção de candidato nem aprovação vigente. Replanejar após R1 e R2 atuais. |
+| **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **GATE ATIVO — IN PROGRESS / HOLD / NÃO APROVADO.** R1 v0.3.22 e R2 v0.3.22 já estão aprovados. Reconciliar as lacunas materiais W05/FUP-01 e a proveniência das evidências, reutilizando resultados válidos e sem repetir campanhas sem hipótese nova. Nenhum candidato selecionado. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO INICIADO / NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
 | **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **NÃO APROVADO.** ADR-0004/0005 e o dossiê R5 anterior permanecem históricos/propostas a revalidar. Não há autorização vigente para código de produção CHRONOS/V2. |
 
 ### Regras de transição
 
-1. R1 deve ser concluído e aprovado explicitamente antes de considerar R2.
-2. R2 deve ser independente do código de produção e dos candidatos de implementação; sua aprovação é pré-requisito para R3.
-3. R3 é descartável e comparativo; não promove código para produção.
-4. R4 exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente.
-5. R5 exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
+1. **R1 v0.3.22 está APROVADO.** Preservar seu closeout e contratos; reabrir somente diante de defeito, contraexemplo ou evidência material nova.
+2. **R2 v0.3.22 está APROVADO** no escopo do oracle independente SMS-NTSC. Preservar o oracle e sua independência; R2-B continua derivado. Reabrir somente diante de defeito ou evidência material nova.
+3. **R3 é o gate ativo.** É descartável e comparativo; não promove código para produção. Resolver/dispor as lacunas materiais e reconciliar evidências antes de emitir closeout.
+4. **R4 começa somente após R3 aprovado** e exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente.
+5. **R5 começa somente após R4 aprovado** e exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
 6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
 **Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Entretanto, não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até R5 vigente. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
 
-### Trabalho após os gates
+### Sequência operacional atual e trabalho após os gates
 
-Após aprovação vigente de R5, retomar uma fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG), seguida de compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS.
+**Agora:** concluir R3 conforme o plano operacional do `ROADMAP.md`, incluindo AUD-W05-01, AUD-W05-02, descritores malformados, corpus W05 Windows x64 e reconciliação FUP-01/proveniência. Manter W06/W07/W09 e C16 em suas classificações vigentes. Não reabrir R1/R2 sem evidência material nova.
+
+**Depois:** R4 (revisão adversarial do conjunto vigente) somente após R3 aprovado; R5 (decisão arquitetural, ADRs e interfaces) somente após R4 aprovado. Após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
 
 **Disposição histórica R3:** `R3_CLOSEOUT.md` preserva o resultado anterior READY FOR R4 / NO CANDIDATE SELECTED; não é aprovação vigente de R3.
 
