@@ -515,7 +515,7 @@ class W06ReplayablePhaseBasisUnknownTests(unittest.TestCase):
         record_replayable_fixture(fixture)
 
         self.assertFalse(fixture["all_equal"])
-        self.assertEqual(fixture["first_divergence"]["sequence"], 2)
+        self.assertEqual(fixture["first_divergence"]["sequence"], 2, str(fixture["first_divergence"]))
         self.assertEqual(len(fixture["cuts"]), 3)
         self.assertTrue(fixture["cuts"][0]["equal"])
         self.assertTrue(fixture["cuts"][1]["equal"])
@@ -637,7 +637,7 @@ class W06ReplayableSharedBasisPositiveControlTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
+        self.assertTrue(fixture["all_equal"], str(fixture["first_divergence"]))
         self.assertIsNone(fixture["first_divergence"])
         self.assertEqual(len(fixture["cuts"]), len(operations))
         self.assertTrue(all(cut["equal"] for cut in fixture["cuts"]))
