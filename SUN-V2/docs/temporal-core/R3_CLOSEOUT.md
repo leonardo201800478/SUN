@@ -1,6 +1,6 @@
 # CHRONOS R3 — Closeout técnico
 
- > **Retomada de governança — 09/12/2026:** R1 v0.3.22 e R2 v0.3.22 estão APROVADOS. R3 foi retomado como **IN PROGRESS — NÃO APROVADO** pela [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631), com plano [R3_V0_3_22_EXECUTION_PLAN.md](R3_V0_3_22_EXECUTION_PLAN.md) e auditoria de artefatos [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md). O closeout abaixo permanece registro histórico; não aprova R3 nem autoriza R4/R5 ou produção. Revalidar evidências sob R1 v0.3.22. 
+> **Retomada de governança — 09/12/2026:** R1 v0.3.22 e R2 v0.3.22 estão APROVADOS. R3 foi retomado como **IN PROGRESS — NÃO APROVADO** pela [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631), com plano [R3_V0_3_22_EXECUTION_PLAN.md](R3_V0_3_22_EXECUTION_PLAN.md) e auditoria de artefatos [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md). O closeout abaixo permanece registro histórico; não aprova R3 nem autoriza R4/R5 ou produção. Revalidar evidências sob R1 v0.3.22.
 
 **Status histórico do pacote:** READY FOR R4 ADVERSARIAL REVIEW (29/11/2026); **status vigente do gate R3: NÃO APROVADO**
 **Decisão de seleção:** NO CANDIDATE SELECTED
