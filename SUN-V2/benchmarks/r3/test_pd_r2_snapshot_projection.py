@@ -19,7 +19,7 @@ from pd_r2_snapshot_projection import (  # noqa: E402
 from snapshot_reference import (  # noqa: E402
     AckCommit, AckPresence, DeadlineRecord, DeadlineState, InterruptRecord, MachineState,
     SnapshotArtifact as R2SnapshotArtifact, SnapshotCode, capture as r2_capture,
-    restore as r2_restore, build_replay_log,
+    restore as r2_restore, build_replay_log, build_component_payload,
 )
 
 
@@ -35,6 +35,58 @@ def candidate_state():
         ),
         watermark_common=Fraction(7),
     )
+
+
+def r2_machine_state(**changes):
+    """Build a complete abstract R2 snapshot envelope for projection tests."""
+    profile = changes.get("profile", "SMS-NTSC")
+    version = changes.get("model_version", "R1-0.3.18")
+    profile_revision = "SMS-NTSC-ABSTRACT-R2-1"
+    component_names = (
+        "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+    )
+    values = dict(
+        profile=profile,
+        model_version=version,
+        domains=(),
+        watermark=None,
+        deadlines=(),
+        transactions=(),
+        interrupts=InterruptRecord(),
+        input_cursor=0,
+        replay_id="replay-default",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.22",
+        causal_line_id="line-root",
+        consumed_input_ids=(),
+        consumed_input_effects=(),
+        profile_revision=profile_revision,
+        input_contracts=(),
+        required_components=component_names,
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name,
+                component_kind=name,
+                profile=profile,
+                profile_revision=profile_revision,
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in component_names
+        ),
+        replay_log=build_replay_log(
+            replay_id="replay-default",
+            rom_sha256="1" * 64,
+            profile=profile,
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.22",
+            model_version=version,
+            entries=(),
+        ),
+    )
+    values.update(changes)
+    return r2_machine_state(**values)
 
 
 class PdR2SnapshotProjectionTests(unittest.TestCase):
