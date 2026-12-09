@@ -20,7 +20,9 @@ from snapshot_reference import (  # noqa: E402
     AckCommit, AckPresence, DeadlineRecord, DeadlineState, InterruptRecord, MachineState,
     SnapshotArtifact as R2SnapshotArtifact, SnapshotCode, capture as r2_capture,
     restore as r2_restore, build_replay_log, build_component_payload,
+    ReplayInputEffect, ReplayLogEntry,
 )
+from replay_reference import InputContract
 
 
 def candidate_state():
@@ -45,6 +47,17 @@ def r2_machine_state(**changes):
     component_names = (
         "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
     )
+    cursor = changes.get("input_cursor", 0)
+    participants = ("cpu",)
+    contracts = (InputContract("fixture-input", participants),) if cursor else ()
+    entries = tuple(
+        ReplayLogEntry(
+            sequence, f"event-{sequence}", "fixture-input", "cpu",
+            Fraction(sequence), f"payload-{sequence}", participants,
+            sequence, False,
+        )
+        for sequence in range(1, cursor + 1)
+    )
     values = dict(
         profile=profile,
         model_version=version,
@@ -62,7 +75,12 @@ def r2_machine_state(**changes):
         consumed_input_ids=(),
         consumed_input_effects=(),
         profile_revision=profile_revision,
-        input_contracts=(),
+        input_contracts=contracts,
+        consumed_input_ids=tuple(f"event-{sequence}" for sequence in range(1, cursor + 1)),
+        consumed_input_effects=tuple(
+            ReplayInputEffect(f"event-{sequence}", f"effect-{sequence}", "committed")
+            for sequence in range(1, cursor + 1)
+        ),
         required_components=component_names,
         component_payloads=tuple(
             build_component_payload(
@@ -82,7 +100,7 @@ def r2_machine_state(**changes):
             initial_state_sha256="2" * 64,
             contract_version="R1-v0.3.22",
             model_version=version,
-            entries=(),
+            entries=entries,
         ),
     )
     values.update(changes)
