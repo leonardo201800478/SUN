@@ -166,8 +166,6 @@ def _p_a_state(data):
                 tuple(item["committed_effects"]),
                 tuple(item["pending_effects"]),
                 item["error"],
-                owner="",
-                effect_identity="",
             )
             for item in data["deadlines"]
         ),
@@ -230,6 +228,8 @@ def _r2_state(data):
                 tuple(item["committed_effects"]),
                 tuple(item["pending_effects"]),
                 item["error"],
+                owner="",
+                effect_identity="",
             )
             for item in data["deadlines"]
         ),
