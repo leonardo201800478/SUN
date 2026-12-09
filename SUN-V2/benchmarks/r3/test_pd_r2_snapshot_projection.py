@@ -335,6 +335,8 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             transactions=(),
             interrupts=InterruptRecord(
                 acknowledge_active=True,
+                acknowledge_started=True,
+                accepted="INT",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
