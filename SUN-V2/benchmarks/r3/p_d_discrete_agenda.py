@@ -622,11 +622,6 @@ def publish(
     prior = [item for item in state.events if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
-    if any(item.status in (
-        EventStatus.SCHEDULED, EventStatus.CANCEL_PENDING,
-        EventStatus.CLAIMED, EventStatus.DISPATCHED,
-    ) for item in prior):
-        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="prior generation is not terminal")
     if microstep > state.max_microsteps:
         return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="microstep limit exceeded")
     if (

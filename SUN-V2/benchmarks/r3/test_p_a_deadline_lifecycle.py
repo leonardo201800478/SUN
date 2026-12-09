@@ -406,7 +406,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(10), effect_id="generation-conversion-1",
         )
         invalid = ADeadlineContext(
-            (AParticipant("cpu", Fraction(0), Fraction(100), Fraction(0)),),
+            (object(),),
             frozenset({"cpu"}),
         )
         actual = publish_deadline(
@@ -1068,9 +1068,10 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             owner="cpu", identity="irq", generation=0,
             at_common=Fraction(10), microstep_level=1,
         )
-        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
-        self.assertEqual(expected.code, R2DeadlineCode.INDETERMINATE)
-        self.assertEqual(actual.book.pending_cancellations[0].microstep_level, 1)
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INDETERMINATE)
+        self.assertEqual(actual.book, first.book)
+        self.assertEqual(actual.book.pending_cancellations, ())
 
     def test_cancel_at_or_before_global_admission_frontier_is_late(self):
         first = self.publish(

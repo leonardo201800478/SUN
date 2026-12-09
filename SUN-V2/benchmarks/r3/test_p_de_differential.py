@@ -749,16 +749,11 @@ class CandidateDifferentialTests(unittest.TestCase):
             identity="w05-microstep-order", generation=0,
             at_common=Fraction(10), microstep_level=0,
         )
-        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pa.code.value, "IndeterminateCausalOrder")
         self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.pending_cancellations, ())
+        self.assertEqual(pd.state.pending_cancellations, ())
         self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
-
-        pa = p_a_arbitrate_cancellations(pa.book)
-        pd = p_d_arbitrate_cancellations(pd.state)
-        self.assertEqual(pa.code.value, "Accepted")
-        self.assertEqual(pd.code.value, pa.code.value)
-        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
-        self.assertEqual(pa.book.deadlines[0].status, ADeadlineStatus.CANCELLED)
 
         pa_limit = p_a_publish_deadline(
             ADeadlineBook(), pa_context, owner="cpu",
