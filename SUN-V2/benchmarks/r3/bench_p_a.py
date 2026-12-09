@@ -13,7 +13,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from pathlib import Path
 
@@ -105,10 +105,9 @@ def run_point(domains: int, obligations: int, density: str, chunk: int, warmup: 
             raise RuntimeError("P-A produced non-deterministic state digest")
 
     # Allocation measurement is deliberately outside the timed samples.
-    tracemalloc.start()
-    allocation_result = advance_budgeted(state, target=target, chunk=chunk_value)
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    allocation_result, allocation_metrics = measure_traced_allocations(
+        lambda: advance_budgeted(state, target=target, chunk=chunk_value)
+    )
     if state_digest(allocation_result.next_state) != final_digest:
         raise RuntimeError("allocation probe changed the deterministic output")
 
@@ -143,7 +142,7 @@ def run_point(domains: int, obligations: int, density: str, chunk: int, warmup: 
             "max": max(samples_cpu_ns),
             "mean": mean_cpu_ns,
         } if cpu_time_enabled else None),
-        "peak_tracemalloc_bytes_separate_probe": peak_bytes,
+        **allocation_metrics,
         "inspected_entries_per_second": (
             scan_entries * 1_000_000_000 / mean_wall_ns if mean_wall_ns > 0 else 0
         ),
