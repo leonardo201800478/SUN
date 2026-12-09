@@ -4,7 +4,7 @@
 **Historical R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
 **Historical P-A/W05 evidence:** PR #1290 HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS; prior incremental validations #46205127658 and #46205458818.
 **Historical crosswalk snapshot:** PR #1296, CI [#46213397812](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); Sections 1–13 retain that earlier evidence and its limitations.
-**Current validation:** PR #1634, code/test HEAD `ce6b837b418447acf6d31213027fbbbfd866f709`, CI [#48302640934 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/48302640934); R3 536/536 Linux/Windows, R2 419/419 Linux/Windows, R2-B 411/411 Linux/Windows. Current dispositions are in Sections 14–17.
+**Current validation:** PR #1634, code/test HEAD `9b03993a1e70671fc0caba684dd974fc6ef95b38`, CI [#48303873664 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/48303873664); R3 537/537 Linux/Windows, R2 419/419 Linux/Windows, R2-B 411/411 Linux/Windows. Current dispositions are in Sections 14–17.
 **Scope:** W05 generation replacement, deadline publication/cancellation, arbitration, watermark interaction and generation fencing.
 
 ## 1. Interpretation
@@ -367,6 +367,6 @@ The current R3 suite validates these behaviors at Linux/Windows on the exact CI 
 
 R2 `test_atomicity.py` currently contains **11 methods**. W05-applicable cases remain limited to the descriptor/retroactivity, missing-participant, closed-watermark/equal-deadline and owner-progress boundaries already classified in §3. Replay conversion, irreversible transaction commit and snapshot/acknowledge/restore cases remain under their owning replay, W08 or W09 contracts; they are not absorbed into W05.
 
-**Current validation:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, code/test HEAD `ce6b837b418447acf6d31213027fbbbfd866f709`; CI [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) SUCCESS. R3 536/536 Linux and Windows; independent R2 419/419 Linux and Windows; R2-B candidate 411/411 Linux and Windows; mutation checks PASS; P-A trace/replayable/W05 corpora byte-identical across Linux/Windows. The detailed C16 evidence is in the updated `R3_C16_RESOURCE_AUDIT.md`.
+**Current validation:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, code/test HEAD `9b03993a1e70671fc0caba684dd974fc6ef95b38`; CI [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) SUCCESS. R3 537/537 Linux and Windows; independent R2 419/419 Linux and Windows; R2-B candidate 411/411 Linux and Windows; mutation checks PASS; P-A trace/replayable/W05 corpora byte-identical across Linux/Windows. The detailed C16 evidence is in the updated `R3_C16_RESOURCE_AUDIT.md`.
 
 **Gate disposition:** the four original FUP-01 gaps and the newly inventoried R2-T06 cases now have explicit executable mappings or technically justified non-comparable/candidate-local dispositions. The overall FUP-01 remains **PARTIAL** because the residuals above are intentionally not promoted to equivalence and the W06/W07/W09 physical/candidate-local boundaries remain unresolved. **R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED.** No merge or production CHRONOS/V2 implementation is authorized.

@@ -274,12 +274,12 @@ Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta pos
 
 **PR #1634:** aberta, Draft, sem merge; base `main`.
 **Branch:** `research/r3-r1-v0322-c16-20261209c`.
-**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.
-**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
+**HEAD validado:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`.
+**CI:** [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) — SUCCESS.
 
 ### Validação por SHA
 
-- R3 disposable prototypes: **536/536 PASS Linux e Windows**.
+- R3 disposable prototypes: **537/537 PASS Linux e Windows**.
 - R2 independente: **419/419 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
 - R2-B candidato: **411/411 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
 - Worktree R2 antes/depois: CLEAN.

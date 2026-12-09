@@ -141,10 +141,10 @@ The P-A causal retained-memory peak and the P-A paired observation are investiga
 **Disposition:** the new probe and matrices were exercised successfully at this exact SHA. C16 has a fresh synthetic Python evidence package with explicit limitations; it is not a production-memory or integrated-performance closeout. R3 remains NOT APPROVED and FUP-01 remains PARTIAL.
 
 
-## 7. Current R1 v0.3.22 benchmark and C16 package — CI #48302640934
+## 7. Current R1 v0.3.22 benchmark and C16 package — CI #48303873664
 
-**Code/test HEAD:** `ce6b837b418447acf6d31213027fbbbfd866f709` on `research/r3-r1-v0322-c16-20261209c`.
-**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
+**Code/test HEAD:** `9b03993a1e70671fc0caba684dd974fc6ef95b38` on `research/r3-r1-v0322-c16-20261209c`.
+**CI:** [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) — SUCCESS.
 **Environment:** Windows x64, Python 3.14.10, 30 wall-time samples per benchmark point.
 
 ### Executed matrix
@@ -179,7 +179,7 @@ The following are maxima across the points in each experiment, measured by the s
 | W07 | 8,023 | 2,735 | +39 | 2,495 |
 | W08 | 7,868 | 5,932 | +80 | 5,580 |
 | W09 | 109,696 | 22,636 | +344 | 22,468 |
-| P-D/P-E paired — P-A | 1,141,978 | 776,776 | +5,514 | 1,036,284 |
+| P-D/P-E paired — P-A | 1,141,946 | 776,744 | +5,513 | 1,036,252 |
 | P-D/P-E paired — P-D | 310,430 | 4,824 | +29 | 4,656 |
 | P-D/P-E paired — P-E | 54,293 | 4,992 | +31 | 4,824 |
 
@@ -187,7 +187,7 @@ The P-A causal retained-memory peak and P-A paired observation remain investigat
 
 ### Current corpus outputs
 
-All artifacts identify `git_head=ce6b837b418447acf6d31213027fbbbfd866f709`.
+All artifacts identify `git_head=9b03993a1e70671fc0caba684dd974fc6ef95b38`.
 
 | Corpus | Fixtures | Cuts | Differential cuts | Property cuts | Digest |
 |---|---:|---:|---:|---:|---|

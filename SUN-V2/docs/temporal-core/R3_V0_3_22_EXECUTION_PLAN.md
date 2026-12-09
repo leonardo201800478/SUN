@@ -115,12 +115,12 @@ Os resultados acima pertencem exclusivamente ao SHA `1d647326faf487ee778484fdaa5
 
 **PR:** #1634, aberta, Draft, sem merge.
 **Branch:** `research/r3-r1-v0322-c16-20261209c`.
-**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.
-**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
+**HEAD validado:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`.
+**CI:** [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) — SUCCESS.
 
 ### Resultados executáveis
 
-- R3: **536/536 PASS** em Linux e Windows, zero falhas e zero erros.
+- R3: **537/537 PASS** em Linux e Windows, zero falhas e zero erros.
 - R2 independente: **419/419 PASS** em Linux e Windows; mutation checks PASS; oracle SHA-256 `94eaaa482d37d86e8d23b4db7db182f29374f5b55f7e56ba2b18d7063400792f`; runner SHA-256 `84af62a621f27b03dc6670acafb37b740f29282f379eaed0eb0b6296235f0445`.
 - R2-B candidato: **411/411 PASS** em Linux e Windows; mutation checks PASS; oracle SHA-256 `ed63f2fc5c629d1e0f00750477fcb3c468cc7765bee666db58f8c1c2855aa463`; runner SHA-256 `3b9c93719e35659777badc7b1067d7cf2fe17f1879d984f7654775af6ab32e0e`.
 - Worktree R2 antes/depois: CLEAN nas duas plataformas.
