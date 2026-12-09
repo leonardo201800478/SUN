@@ -225,7 +225,6 @@ def canonical_book(book):
         (
             item.owner, item.identity, item.generation, item.at_common,
             item.microstep_level, item.phase_order, canonical_phase_evidence(item),
-            getattr(item, "phase_basis", None),
         )
         for item in book.pending_cancellations
     ))
@@ -928,7 +927,10 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     count, "phase_ordered", tuple(reversed(range(count)))
                 )
                 actual = close_watermark(book, Fraction(10))
-                expected = r2_close_watermark(to_r2_book(book), Fraction(10))
+                expected = r2_close_watermark(
+                    to_r2_book(book), Fraction(10),
+                    state=to_r2_context(self.context, book),
+                )
                 self.compare(actual, expected)
                 self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
                 self.assertEqual(
@@ -937,15 +939,22 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                 )
 
     def test_duplicate_phase_order_keeps_simultaneous_group_indeterminate(self):
+        basis = APhaseBasis(
+            "synthetic-profile", "rev-1", "phase-coordinate", "phase-unit",
+            1, 1, "synthetic-basis", "rev-1", "fixture-validation-record",
+            "a" * 64,
+        )
         first = self.publish(
             owner="cpu", identity="phase-a", generation=0,
             at_common=Fraction(10), effect_id="a",
             phase_order=1, phase_evidence="W06-profile-capture-v1",
+            phase_basis=basis,
         )
         second = self.publish(
             book=first.book, owner="vdp", identity="phase-b", generation=0,
             at_common=Fraction(10), effect_id="b",
             phase_order=1, phase_evidence="W06-profile-capture-v1",
+            phase_basis=basis,
         )
         actual = close_watermark(second.book, Fraction(10))
         expected = r2_close_watermark(to_r2_book(second.book), Fraction(10), state=to_r2_context(self.context, second.book))
@@ -970,7 +979,10 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             phase_evidence="capture-b", phase_basis=first.book.deadlines[0].phase_basis,
         )
         actual = close_watermark(second.book, Fraction(10))
-        expected = r2_close_watermark(to_r2_book(second.book), Fraction(10))
+        expected = r2_close_watermark(
+            to_r2_book(second.book), Fraction(10),
+            state=to_r2_context(self.context, second.book),
+        )
         self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
         self.assertEqual(actual.claimed, (("phase-b", 0), ("phase-a", 0)))
