@@ -1,6 +1,6 @@
 # SUN V2
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 NÃO APROVADO/HOLD; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a [política proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 é o gate ativo (HOLD / NÃO APROVADO; correções e reconciliação em andamento); R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a [política proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -8,13 +8,13 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 permanece NÃO APROVADO/HOLD; R4 NÃO INICIADO; R5 NÃO APROVADO. O closeout R2 vigente é [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge da PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle. Nenhuma seleção de candidato ou produção antes de R5.
+**Fase atual:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; **R3 é o gate ativo (HOLD / NÃO APROVADO; correções e reconciliação em andamento)**; R4 NÃO INICIADO; R5 NÃO APROVADO. As pendências atuais de R3 e a sequência operacional estão no [ROADMAP.md](ROADMAP.md) e no [WORK_STATE.md](WORK_STATE.md). O closeout R2 vigente é [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge da PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle. Nenhuma seleção de candidato ou produção antes de R5.
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO — v0.3.22.** Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) e [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
 - **R2:** **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI [#48209502800](https://github.com/leonardo201800478/SUN/actions/runs/48209502800) SUCCESS e PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado e não é segundo oracle; não reivindica equivalência diferencial integral de snapshot/replay.
-- **R3:** **NÃO APROVADO** na sequência atual. O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; limitações W05/W06/W07/W09 permanecem registradas e devem ser reavaliadas após R1/R2 vigentes. Evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
-- **R4:** **NÃO INICIADO / NÃO APROVADO** na sequência atual. O relatório anterior, waivers e limitações aceitas permanecem históricos; nova revisão depende da sequência R1–R3 vigente. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
+- **R3:** **GATE ATIVO — HOLD / NÃO APROVADO.** O pacote anterior READY FOR R4 / NO CANDIDATE SELECTED é histórico; R3 deve reconciliar as lacunas materiais W05/FUP-01 e a proveniência das evidências, preservando W06/W07/W09 e C16 conforme suas classificações atuais. Ver o plano operacional no `ROADMAP.md` e a continuidade em `WORK_STATE.md`; evidência histórica em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
+- **R4:** **NÃO INICIADO / NÃO APROVADO.** O relatório anterior, waivers e limitações aceitas permanecem históricos; a revisão vigente começa somente após R3 aprovado e avaliará R1/R2 aprovados junto ao dossiê R3 reconciliado. Consulte [R4_ADVERSARIAL_REVIEW.md](docs/temporal-core/R4_ADVERSARIAL_REVIEW.md).
 - **R5:** **NÃO APROVADO** na sequência atual. ADR-0004/0005 e o dossiê R5 anterior permanecem históricos. A baseline proposta do CHRONOS híbrido conservador está em [CHRONOS_IMPLEMENTATION_BASELINE.md](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada pela PR #1569 para deliberação R5; não autoriza produção.
 - **Produção:** nenhum novo código CHRONOS/V2 está autorizado antes de R5 vigente. A PR #1368 e demais componentes já publicados permanecem preservados como baseline histórica; não são removidos automaticamente. A máquina SMS integrada continua incompleta: faltam integração coordenada, agenda/dispatcher operacional, admission/watermark global, mapa/decode SMS, snapshot composto, VDP e PSG.
 - **PRs legadas:** PRs abertas anteriores ao V2 foram encerradas sem merge, preservando histórico e branches. O trabalho legado não será incorporado automaticamente à V2.
@@ -49,7 +49,7 @@ As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, 
 - Estratégia de paralelismo: seletiva; não existe obrigação de uma thread por dispositivo ou núcleo.
 - Prioridade de produto: equilíbrio entre compatibilidade de gameplay, frame pacing, latência de entrada e qualidade/continuidade de áudio.
 - Stack de host prevista: Slint 1.18.x, WGPU 30.x, Vulkan inicialmente no Windows x64 e CPAL 0.18.2. SDL3 permanece sujeito a auditoria.
-- CHRONOS: arquitetura híbrida mínima permanece proposta para R5; R1 e R2 v0.3.22 estão aprovados. Avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração de produção dependem da aprovação sequencial dos gates R1–R5 e, para produção, de R5.
+- CHRONOS: arquitetura híbrida mínima permanece proposta para deliberação R5; R1 e R2 v0.3.22 estão aprovados. O trabalho atual segue R3 → R4 → R5. Avanço limitado, sincronização sob demanda, agenda seletiva, codificação temporal e integração de produção só podem ser congelados/autorizados conforme decisão vigente de R5.
 
 ## Roadmap e decisões
 
