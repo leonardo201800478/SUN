@@ -53,6 +53,8 @@ def to_r2_context(
     context: ADeadlineContext,
     book: ADeadlineBook | None = None,
     extra_phase_basis: APhaseBasis | None = None,
+    extra_phase_order: int | None = None,
+    extra_phase_evidence: str | None = None,
 ):
     """Build a synthetic, profile-owned R2 phase registry for comparable fixtures."""
     state = make_state(
@@ -93,11 +95,10 @@ def to_r2_context(
                 phase_orders.add(item.phase_order)
                 if item.phase_evidence is not None:
                     evidence_ids.add(item.phase_evidence)
-    if extra_phase_basis is not None:
-        phase_orders.update(
-            item.phase_order for item in (book.deadlines if book is not None else ())
-            if item.phase_order is not None
-        )
+    if extra_phase_basis is not None and extra_phase_order is not None:
+        phase_orders.add(extra_phase_order)
+        if extra_phase_evidence is not None:
+            evidence_ids.add(extra_phase_evidence)
     if not phase_orders:
         return state
     relation_id = "r3-p-a-synthetic-profile-phase-relation"
@@ -241,7 +242,17 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             key: value for key, value in kwargs.items() if key != "phase_basis"
         }
         expected = r2_publish_deadline(
-            to_r2_book(book), to_r2_context(context, book), **oracle_kwargs
+            to_r2_book(book),
+            to_r2_context(
+                context, book, kwargs.get("phase_basis"),
+                kwargs.get("phase_order"), kwargs.get("phase_evidence"),
+            ),
+            **(
+                oracle_kwargs
+                | ({
+                    "phase_relation_id": "r3-p-a-synthetic-profile-phase-relation"
+                } if kwargs.get("phase_basis") is not None else {})
+            ),
         )
         self.compare(actual, expected)
         return actual
@@ -738,6 +749,15 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(10),
             phase_order=1, phase_evidence="cancel-capture", phase_basis=basis,
         )
+        expected = r2_cancel_deadline(
+            to_r2_book(first.book),
+            to_r2_context(self.context, first.book),
+            owner="cpu", identity="irq", generation=0,
+            at_common=Fraction(10), phase_order=1,
+            phase_evidence="cancel-capture",
+            phase_relation_id="r3-p-a-synthetic-profile-phase-relation",
+        )
+        self.compare(result, expected)
         self.assertEqual(result.code, ADeadlineCode.ACCEPTED)
         self.assertEqual(result.book.pending_cancellations[0].phase_basis, basis)
 
