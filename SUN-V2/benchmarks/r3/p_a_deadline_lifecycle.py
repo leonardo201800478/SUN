@@ -518,6 +518,11 @@ def publish_deadline(
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and generation <= max(item.generation for item in prior):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "generation must increase monotonically")
+    if any(item.status in (
+        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
+        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
@@ -777,11 +782,6 @@ def replace_deadline(
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "replacement generation must increase monotonically")
-    if any(item.status in (
-        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
-        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
