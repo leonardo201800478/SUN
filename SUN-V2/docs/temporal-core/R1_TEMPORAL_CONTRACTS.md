@@ -1,6 +1,6 @@
 # CHRONOS — contratos temporais R1
 
-**Estado vigente em 09/12/2026:** R1 v0.3.22 está **APROVADA** no closeout [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md), vinculada ao commit `5846937a7` e ao blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente complementar do objeto exato confirmou EXIT-01, EXIT-02 e EXIT-03 sem blocker normativo novo. R2–R5 continuam não aprovados e código de produção CHRONOS/V2 permanece bloqueado até R5.
+**Estado vigente em 09/12/2026:** R1 v0.3.22 está **APROVADA** no closeout [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md), vinculada ao commit `5846937a26059f322519090b88d9c4ba93099466` e ao blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente complementar do objeto exato confirmou EXIT-01, EXIT-02 e EXIT-03 sem blocker normativo novo. R2–R5 continuam não aprovados e código de produção CHRONOS/V2 permanece bloqueado até R5.
 
 **Projeto:** SUN V2
 
