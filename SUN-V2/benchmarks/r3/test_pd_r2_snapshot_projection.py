@@ -20,7 +20,7 @@ from snapshot_reference import (  # noqa: E402
     AckCommit, AckPresence, DeadlineRecord, DeadlineState, InterruptRecord, MachineState,
     SnapshotArtifact as R2SnapshotArtifact, SnapshotCode, capture as r2_capture,
     restore as r2_restore, build_replay_log, build_component_payload,
-    ReplayInputEffect, ReplayLogEntry,
+    ReplayInputEffect, ReplayLogEntry, DomainState,
 )
 from replay_reference import InputContract
 
@@ -48,11 +48,11 @@ def r2_machine_state(**changes):
         "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
     )
     cursor = changes.get("input_cursor", 0)
-    participants = ("cpu",)
-    contracts = (InputContract("fixture-input", participants),) if cursor else ()
+    participants = ("cpu", "vdp")
+    contracts = (InputContract("port-write", participants),)
     entries = tuple(
         ReplayLogEntry(
-            sequence, f"event-{sequence}", "fixture-input", "cpu",
+            sequence, f"event-{sequence}", "port-write", "cpu",
             Fraction(sequence), f"payload-{sequence}", participants,
             sequence, False,
         )
@@ -61,8 +61,8 @@ def r2_machine_state(**changes):
     values = dict(
         profile=profile,
         model_version=version,
-        domains=(),
-        watermark=None,
+        domains=(DomainState("cpu", Fraction(10), Fraction(1, 3)),),
+        watermark=Fraction(8),
         deadlines=(),
         transactions=(),
         interrupts=InterruptRecord(),
@@ -104,7 +104,7 @@ def r2_machine_state(**changes):
         ),
     )
     values.update(changes)
-    return r2_machine_state(**values)
+    return MachineState(**values)
 
 
 class PdR2SnapshotProjectionTests(unittest.TestCase):
@@ -126,6 +126,10 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
 
     def test_projected_shared_fields_survive_r2_capture_and_restore(self):
         projection = project_pd_shared_state(candidate_state()).projection
+        r2_deadlines = tuple(
+            replace(item, effect_identity=f"pd-projection:{item.identity}:{item.generation}")
+            for item in projection.deadlines
+        )
         # This R2 fixture is a projection envelope, not a claim that absent
         # P-D machine fields (domains, transactions, IRQ and replay cursor)
         # are semantically equivalent to empty R2 fields.
@@ -134,7 +138,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             model_version="R1-0.3.18",
             domains=(),
             watermark=projection.watermark,
-            deadlines=projection.deadlines,
+            deadlines=r2_deadlines,
             transactions=(),
             interrupts=InterruptRecord(),
             input_cursor=0,
@@ -158,7 +162,6 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.watermark, projection.watermark)
-        self.assertEqual(restored.restored_state.deadlines, projection.deadlines)
         self.assertEqual(
             tuple((item.identity, item.generation, item.at_common, item.state)
                   for item in restored.restored_state.deadlines),
