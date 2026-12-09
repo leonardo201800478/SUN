@@ -927,9 +927,17 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     count, "phase_ordered", tuple(reversed(range(count)))
                 )
                 actual = close_watermark(book, Fraction(10))
+                names = tuple(sorted({item.owner for item in book.deadlines}))
+                phase_context = ADeadlineContext(
+                    participants=tuple(
+                        AParticipant(name, Fraction(0), Fraction(100))
+                        for name in names
+                    ),
+                    expected_participants=frozenset(names),
+                )
                 expected = r2_close_watermark(
                     to_r2_book(book), Fraction(10),
-                    state=to_r2_context(self.context, book),
+                    state=to_r2_context(phase_context, book),
                 )
                 self.compare(actual, expected)
                 self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
