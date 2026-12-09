@@ -1648,3 +1648,13 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - **SKIPPED (10):** CHRONOS R3 disposable prototype tests (Windows/Linux); CHRONOS R2 Python reference tests (Windows/Linux); SMS1 PSG diagnostic ROM generator; GitHub Actions workflow validation; Windows PowerShell tooling; V1 legacy isolation guard; Windows Rust workspace regression; R3 Linux/Windows corpus byte equivalence.
 - Esta execução validou o delta documental no SHA indicado. Os jobs funcionais acima listados como SKIPPED não foram reexecutados e não contam como PASS; a evidência funcional permanece vinculada aos SHAs e runs próprios já registrados.
 - A higiene documental corrigida não altera a disposição do gate: FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Sem seleção de candidato, merge ou código de produção.
+
+
+## R3 — pacote técnico consolidado com ressalvas aceitas (09/12/2026)
+
+- Registro de aceitação: `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`; decisões de limites NOT COMPARABLE/CANDIDATE-LOCAL, W06/W07/W09 e limitações C16 aceitas pelo responsável, sem equivalência fabricada.
+- W05 microstep follow-up: PR [#1639](https://github.com/leonardo201800478/SUN/pull/1639), código validado em `b917a2b634b116013ae335f4ac89e832706a37ae`, CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) SUCCESS. Cadeia 0→1→2, ResourceExhausted no limite e rejeição sem mutação; corpus W05 Linux/Windows byte-identical, 8 testes / 88 fixtures / 117 cortes.
+- Atualização de hashes/proveniência FUP-01/C16: PR #1639, HEAD documental `6f85e393d182e7cfaa4ec612f137e2f6eaff84e6`, CI #48412447733 em execução na última consulta. Não transferir os checks do SHA executável anterior para esse HEAD documental.
+- C16: campanha e2cdeeb continua sendo a referência; o novo W05 follow-up é funcional e não altera a matriz de performance. Nenhum candidato selecionado.
+- Recomendação: pacote R3 tecnicamente consolidado com ressalvas aceitas, pronto para decisão formal do Gate R3. Não equivale a aprovação automática.
+- Estado até decisão formal: R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2.

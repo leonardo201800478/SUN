@@ -230,3 +230,12 @@ R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A aceita�
 - O arquivo `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md` está sem trailing whitespace no SHA validado; a falha #48336647816 pertence exclusivamente ao SHA anterior `99bb07f`.
 
 Esta validação confirma somente o delta documental. R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Não há seleção de candidato, alteração de R1/R2 ou autorização de produção.
+
+
+## 15. Recomendação de gate após aceitação dos limites e W05 follow-up (09/12/2026)
+
+A aceitação do responsável em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md` responde às decisões 1–3 da seção 12 do closeout: limites NOT COMPARABLE/CANDIDATE-LOCAL, W06/W07/W09 e limitações C16 são aceitos como restrições explícitas, sem equivalência física ou PASS artificial. A campanha C16 e2cdeeb permanece a referência.
+
+O follow-up #1639 adiciona a cadeia `schedule_microstep()` `0 → 1 → 2` e rejeição atômica após o limite; CI #48409063344 SUCCESS no SHA `b917a2b634b116013ae335f4ac89e832706a37ae`. W05 Linux/Windows: 8 testes, 88 fixtures, 117 cortes, byte-identical. A atualização dos hashes/proveniência está sendo validada separadamente no HEAD documental #1639 `6f85e393d182e7cfaa4ec612f137e2f6eaff84e6`, CI #48412447733.
+
+**Disposição:** pacote R3 tecnicamente consolidado com ressalvas aceitas; pronto para decisão formal do Gate R3. Isto não aprova R3. Permanecem pendentes apenas a decisão formal de aprovação/rejeição do gate e, separadamente, eventual autorização para iniciar R4. Até lá: R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Sem alteração em R1/R2 ou produção CHRONOS/V2.

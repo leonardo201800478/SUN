@@ -516,3 +516,14 @@ A correção documental foi validada no SHA `608a305d1e7d9c1d464829afad89c06fd0c
 - O registro de aceitação não contém trailing whitespace no SHA validado. A falha anterior #48336647816 permanece registrada como histórico do SHA `99bb07f`.
 
 O HEAD `608a305d` permanece documental. A CI não aprova R3: FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; NO CANDIDATE SELECTED; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhuma alteração em R1/R2, protótipos executáveis ou produção CHRONOS/V2.
+
+
+## Addendum — decisão técnica após aceitação dos limites e FUP-01 W05 atualizado (09/12/2026)
+
+A aceitação explícita dos limites pelo responsável, registrada em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`, resolve as decisões reservadas 1–3 da seção 12: os resíduos NOT COMPARABLE/CANDIDATE-LOCAL e as incertezas W06/W07/W09 são aceitos como limites da etapa, sem serem convertidos em equivalência ou PASS. A ausência de CPU-time confiável, memória nativa/RSS/churn e medição pareada de `schedule_microstep()` também é aceita como limitação de C16; a campanha e2cdeeb permanece referência.
+
+A PR #1639 acrescentou a cadeia funcional `schedule_microstep()` `0 → 1 → 2`, rejeição exata `ResourceExhausted` e ausência de mutação, selecionada no corpus W05. CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) SUCCESS no SHA `b917a2b634b116013ae335f4ac89e832706a37ae`: R3 Linux/Windows PASS, R2 independente 419/419 Linux/Windows PASS e W05 byte-identical (8 testes, 88 fixtures, 117 cortes). A atualização documental de proveniência está em validação separada na CI #48412447733; não transferir checks entre SHAs.
+
+**Recomendação atualizada:** o pacote técnico R3 está consolidado com ressalvas aceitas e pode ser submetido à decisão formal do Gate R3. Esta recomendação substitui apenas a condição anterior de “aguardar aceitação dos limites”; não constitui aprovação automática do gate.
+
+**Decisões ainda reservadas:** (4) aprovar/rejeitar formalmente R3 no SHA exato; (5) autorizar separadamente o início de R4 após eventual aprovação. Até decisão explícita, R3 permanece HOLD / NÃO APROVADO, R4 NÃO INICIADO e R5 NÃO APROVADO. NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2, contrato R1 ou oracle R2 foi alterado.
