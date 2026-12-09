@@ -100,3 +100,42 @@ The first report retained only the last 12,000 output characters, so the complet
 **Corrective work in the follow-up branch:** P-A snapshot unit tests no longer assert full R2 snapshot equivalence; they validate candidate-local round-trips. P-D/P-E/transaction projection fixtures now supply a valid synthetic R2 replay log and restore-operation identity. Replay-boundary fixtures supply accepted-input batch partitions. P-A/W06 phase fixtures register synthetic profile-owned relations and evidence bindings rather than bypassing R2's validation. W09 now builds a synthetic replay identity/log aligned to the input cursor and accepted batches; comparisons remain limited to shared projections and do not claim physical replay equivalence.
 
 **Disposition:** the allocation-probe implementation has not yet been exercised by the benchmark matrices. No C16 completion claim, candidate ranking or R3 approval is supported by CI #48217219048.
+
+
+## 6. Current exact-HEAD execution — CI #48225343237 (09/12/2026)
+
+**Validated code SHA:** `1d647326faf487ee778484fdaa5b9a502fc61b6e` on `research/r3-r1-v0322-c16-20261209c`. **Workflow:** [SUN V2 CI #48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) — SUCCESS. This addendum supersedes the earlier statement in §§4–5 that the current-branch allocation probe had not yet been exercised. The historical artifact findings above remain historical and are not rewritten.
+
+### Fresh execution and benchmark scope
+
+- R3 disposable tests: **494/494 PASS on Linux and 494/494 PASS on Windows**, zero failures/errors.
+- Independent R2: **419/419 PASS** on each platform; mutation checks PASS; oracle SHA-256 identical: `94eaaa482d37d86e8d23b4db7db182f29374f5b55f7e56ba2b18d7063400792f`.
+- R2-B candidate: **411/411 PASS** on each platform; mutation checks PASS. Linux/Windows oracle and runner hashes are identical.
+- Windows x64 benchmark matrices: P-A baseline 75 points; P-A deadlines 180; P-A causal 30; W06 24; W07 12; W08 10; W09 20; paired P-D/P-E 40. Each point has 30 wall-time samples.
+- Paired P-D/P-E: 38/38 comparable points had equivalent output; two W09 points were excluded as explicitly non-comparable.
+- Canonical P-A trace, replayable P-A and W05 crosswalk artifacts were emitted on Linux and Windows; the corpus byte-equivalence job passed.
+
+### Timer limitation
+
+Observed Windows timer resolution was **15,625,000 ns**, above the required **10,000 ns** threshold. CPU-time is therefore `SKIPPED_COARSE_RESOLUTION`; only wall-time was retained. Wall-time outliers may include host scheduler effects and must not be interpreted as stable throughput or CPU cost.
+
+### Fresh separate tracemalloc observations
+
+The following are maximum values from the separate Python `tracemalloc` probe, outside timed samples. They are not native Rust heap, process RSS, total allocation churn or a distribution of 30 memory samples.
+
+| Experiment | Peak traced bytes | Current traced bytes | Net-positive retained blocks |
+|---|---:|---:|---:|
+| P-A baseline | 12,624 | 2,821 | +26 |
+| P-A deadlines | 38,944 | 24,680 | +141 |
+| P-A causal | 1,568,006 | 1,085,396 | +9,214 |
+| W06 | 4,816 | 3,520 | +23 |
+| W07 | 8,023 | 2,735 | +39 |
+| W08 | 7,868 | 5,932 | +80 |
+| W09 | 109,696 | 22,636 | +344 |
+| P-D/P-E paired — P-A | 1,141,978 | 776,776 | +5,514 |
+| P-D/P-E paired — P-D | 309,318 | 4,824 | +29 |
+| P-D/P-E paired — P-E | 54,293 | 4,992 | +31 |
+
+The P-A causal retained-memory peak and the P-A paired observation are investigation topics for a future adversarial review, not automatic R3 blockers. Fixture construction and JSON serialization were outside the timed region. All measurements remain `SYNTHETIC_EXPERIMENT`; no candidate winner, Rust runtime performance, SMS hardware behavior, frame pacing or 60 FPS result is established.
+
+**Disposition:** the new probe and matrices were exercised successfully at this exact SHA. C16 has a fresh synthetic Python evidence package with explicit limitations; it is not a production-memory or integrated-performance closeout. R3 remains NOT APPROVED and FUP-01 remains PARTIAL.

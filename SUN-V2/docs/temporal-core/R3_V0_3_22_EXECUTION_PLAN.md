@@ -90,3 +90,22 @@ The historical benchmark run #46217265563 used R3 HEAD `e10fb58a8304bf449001ec74
 6. Reconcile findings and produce a R3 closeout recommendation. R3 is approved only after review and explicit owner approval on the exact SHA. R3 approval does not approve R4/R5.
 
 **Current disposition:** the first PR CI run failed in the legacy R3 suite (493 tests: 38 failures, 4 errors) before benchmark matrices. The follow-up branch now updates P-A snapshot scope, R2 replay envelopes/restore identity, accepted batch boundaries, and synthetic profile-owned phase fixtures. Fresh CI is required; R3 remains NOT APPROVED.
+
+
+## 7. Atualização da execução — HEAD validado em 09/12/2026
+
+Esta atualização substitui a disposição provisória da §6 que solicitava uma nova CI após a primeira falha. A primeira execução falha permanece no histórico; a execução posterior no HEAD exato abaixo produziu evidência nova.
+
+- **Branch:** `research/r3-r1-v0322-c16-20261209c`.
+- **HEAD validado:** `1d647326faf487ee778484fdaa5b9a502fc61b6e`.
+- **CI:** [#48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) — SUCCESS.
+- **R3:** 494/494 PASS Linux e 494/494 PASS Windows.
+- **R2 independente:** 419/419 PASS por plataforma; mutation checks PASS; oracle SHA-256 `94eaaa482d37d86e8d23b4db7db182f29374f5b55f7e56ba2b18d7063400792f` idêntico.
+- **R2-B candidato:** 411/411 PASS por plataforma; mutation checks PASS; hashes de oracle/runner idênticos entre plataformas.
+- **Corpora:** P-A trace 177 fixtures/1.609 cuts; P-A replayable 30 fixtures/141 cuts com quatro divergências preservadas; W05 87 fixtures/116 cuts. Equivalência byte a byte Linux/Windows PASS.
+- **Benchmarks Windows x64:** 75 baseline, 180 deadlines, 30 causal, 24 W06, 12 W07, 10 W08, 20 W09 e 40 pareados P-D/P-E; 30 amostras por ponto. No pareado, 38/38 pontos comparáveis tiveram saída equivalente; dois pontos W09 ficaram excluídos como não comparáveis.
+- **Timer:** resolução de 15.625.000 ns; CPU-time `SKIPPED_COARSE_RESOLUTION`; somente wall-time é utilizável nesta execução.
+- **Memória:** probe `tracemalloc` separado executado; ver tabela e limites em [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md).
+- **Gate:** FUP-01 continua PARTIAL; R3 permanece HOLD / NÃO APROVADO. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem preservados. Nenhum candidato foi selecionado e nenhum código de produção foi autorizado.
+
+Os resultados acima pertencem exclusivamente ao SHA `1d647326faf487ee778484fdaa5b9a502fc61b6e`. Uma atualização documental posterior não herda automaticamente os checks desse SHA como validação do novo HEAD; a CI e a rastreabilidade devem distinguir o commit de evidência do commit de documentação.

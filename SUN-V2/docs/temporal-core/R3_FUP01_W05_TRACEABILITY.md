@@ -233,3 +233,55 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 - Clean-worktree R2 reference runner: 256/256 PASS; R2 source remains unchanged. The P-A canonical/replayable emitter also passed locally (211 selected tests); existing W06/W07 replay divergences remain declared and unresolved.
 - Hardware/production-specific and unrelated conditional jobs reported by this workflow were SKIPPED, not PASS; they are outside this disposable Python crosswalk's evidence. No production code was changed.
 - FUP-01 remains **PARTIAL**. `Failed` is not represented in P-D, unwatermarked candidate-local `Claimed` is not comparable, R2 `schedule_microstep` lacks a P-D equivalent, and remaining malformed-state/descriptor cases are not closed by this crosswalk. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED. No R4/R5 gate or production CHRONOS/V2 implementation is implied.
+
+
+## 13. FUP-01 targeted dispositions — R1 v0.3.22 / validated HEAD 1d647326 (09/12/2026)
+
+**Disposition:** the four targeted gaps below are now explicitly classified. This addendum does **not** close the entire FUP-01 matrix: other R2-T06/T15 rows still assessed Partial remain open until their exact scope is covered or justified. Overall FUP-01 therefore remains **PARTIAL**. No R3 gate approval is implied.
+
+**Evidence baseline:** branch `research/r3-r1-v0322-c16-20261209c`, HEAD `1d647326faf487ee778484fdaa5b9a502fc61b6e`; GitHub Actions [#48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) SUCCESS. R3 suite 494/494 Linux and Windows; independent R2 419/419 on both platforms; R2-B candidate 411/411 on both; applicable mutation checks PASS. These test results apply to this code SHA, not to later documentation commits.
+
+### 13.1 R2/P-A `Failed` deadline status vs P-D
+
+- **R1 contract:** §5 defines deadline ownership, identity/generation, cancellation/replacement and causal dispatch. R1 §7.2 defines `Falha` for bus transactions, including partial-effect preservation and explicit recovery; it does not define a W05 deadline-failure transition.
+- **R2 observation:** `DeadlineStatus.FAILED` exists and is included in the preconstructed claimed/processed watermark invariant. R2 test `test_claimed_and_processed_deadlines_require_closed_watermark` exercises it as a validator state. The W05 deadline API does not expose a transition that moves a deadline to Failed.
+- **P-A observation:** the deadline model also carries a terminal Failed status for the preconstructed validation boundary; this does not add a W05 failure/recovery operation.
+- **P-D observation:** `EventStatus` has Scheduled, CancelPending, Cancelled, Superseded, Claimed, Dispatched and Completed; it has no Failed status or partial-effect ledger.
+- **Classification:** **NOT COMPARABLE — W05 representation/operation boundary.** The R2 preconstructed Failed-state invariant is real, but no equivalent P-D state exists and R1 does not require inventing a deadline failure transition. Transaction failure/partial effects remain owned by the R1 §7 transaction contract and the separate W08/transaction evidence.
+- **Disposition:** do not add a bare Failed enum to P-D and do not equate it with Cancelled, Superseded or Completed. No new W05 transition test is justified without a contract-defined deadline-failure operation. Preserve this as an explicit candidate representation limit.
+
+### 13.2 `Claimed` without a closed watermark
+
+- **R1 contract:** §3.2 distinguishes progress from semantic completion; §5 requires causal dispatch; §16.1 admission and watermark rules prevent processing beyond a closed causal frontier. A logical claim/dispatch must not bypass the closed cut.
+- **R2 observation:** `_validate_book_state()` treats Claimed, Dispatched, Completed and Failed as processed states requiring a present watermark covering the deadline. The R2 test `test_claimed_and_processed_deadlines_require_closed_watermark` covers W absent and W behind D.
+- **P-A observation:** the comparable logical claim is made atomically by closing W; it does not treat the exploratory local selection as a global claim.
+- **P-D observation:** `claim_next()` deliberately permits a candidate-local selection without W. `dispatch_event()` rejects that state with InvariantViolation; `complete()` rejects completion before a valid dispatch. Tests: `test_p_d_w05_unwatermarked_claim_cannot_dispatch_or_complete` and `test_p_d_w05_claimed_and_processed_states_require_closed_watermark_on_every_operation` (the W-absent Claimed case is explicitly excluded from parity).
+- **Classification:** **CANDIDATE-LOCAL / NOT COMPARABLE** for `claim_next()` without W. It is a selection primitive, not the R2/P-A logical claim operation.
+- **Disposition:** preserve the distinction. Do not count the local claim as R2 equivalence. Existing tests are discriminating evidence; no change to R2 or P-D is justified.
+
+### 13.3 R2 `schedule_microstep` and P-D
+
+- **R1 contract:** §5 rule 7 requires explicit same-instant microstep/delta-cycle progress with a finite safety limit. It does not prescribe a concrete API.
+- **R2 observation:** `schedule_microstep()` admits a same-instant child at `current_microstep + 1`, validates the descriptor and finite limit, and preserves the book on rejection. R2 tests include `test_same_instant_child_increments_microstep`, `test_same_instant_child_preserves_an_earlier_closed_watermark`, `test_same_instant_child_at_closed_watermark_is_late_without_mutation`, `test_microstep_limit_is_explicit_and_does_not_mutate` and `test_invalid_microstep_descriptors_are_invalid_input_without_exception`.
+- **P-A observation:** `p_a_microsteps.py` models same-instant obligation cycles and child admission; W07 keeps its explicit UNKNOWN/causal counterexamples.
+- **P-D observation:** `publish_with_context()` accepts an explicit microstep field and enforces the configured limit/frontier. The paired test `test_p_d_w05_same_instant_microstep_order_and_budget_match_p_a` validates that overlap. P-D does not expose the R2 operation's `current_microstep` child-admission transition or its full parent/child progression semantics; an event field is not an operation-level equivalent.
+- **Classification:** **PARTIAL OVERLAP; NOT COMPARABLE for the complete `schedule_microstep` operation.** Explicit microstep publication and budget are covered; child scheduling semantics are not demonstrated by that test.
+- **Disposition:** retain the P-D API as implemented and record the missing operation-level mapping. Do not relabel ordinary publication as `schedule_microstep` or claim full equivalence. Reopen only if P-D is explicitly intended to implement the same child-admission operation under the R1 contract.
+
+### 13.4 Malformed states and descriptors
+
+- **R1 contract:** §§3, 5, 7 and 16 require explicit error classes, no silent mutation on invalid input, bounded resources and preservation of transaction/deadline identity. R1 does not require every prototype to expose identical Python wrapper types.
+- **R2 observation:** `test_deadlines.py` includes malformed expected-participant containers, non-ClockDomain values, non-DeadlineBook inputs, malformed deadline/pending-cancellation entries, invalid dispatch/completion descriptors, malformed watermark books, invalid microstep descriptors and unhashable domain identities.
+- **P-A/P-D executable evidence:** the current P-D/P-A differential suite includes `test_p_d_w05_malformed_expected_participant_container_is_rejected_atomically`, `test_p_d_w05_malformed_deadline_entries_are_rejected_atomically`, `test_p_d_w05_malformed_pending_cancellation_entries_are_rejected_atomically`, `test_p_d_w05_dispatch_and_completion_reject_invalid_descriptors_atomically`, `test_p_d_w05_invalid_cancellation_descriptors_match_p_a_without_mutation` and `test_p_d_w05_non_agenda_state_is_rejected_without_dereference`. P-D standalone also tests `test_malformed_heap_entry_is_rejected_without_exception`. These tests assert rejection and preservation of the candidate input state for their stated shapes.
+- **Comparable subset:** malformed participant-container, event/deadline-entry and pending-cancellation shapes represented by both P-A and P-D have P-D/P-A differential evidence. Invalid dispatch/completion and cancellation descriptors have explicit P-D/P-A negative tests.
+- **NOT COMPARABLE subset:** R2-only runtime type wrappers (for example non-ClockDomain/non-DeadlineBook objects and unhashable clock-domain identity) have no corresponding P-D type or API surface. P-D's `None` agenda and malformed heap tests are candidate-specific structural guards, not proof of R2 type-equivalence.
+- **Classification:** **PARTIAL**, with the comparable shapes covered and R2-only wrapper cases explicitly not comparable. Do not claim blanket malformed-state parity.
+- **Disposition:** retain the existing discriminating tests. Any additional test must target a missing shared input shape or operation and assert error class plus atomic no-mutation; do not duplicate type cases that cannot exist in P-D.
+
+### 13.5 Preserved boundaries and overall status
+
+- W06 physical phase remains **UNKNOWN**; synthetic phase bases remain distinct and are not promoted to physical evidence.
+- W07 physical B/C relation remains **UNKNOWN/BLOCKED**; `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE` remains preserved, with no insertion-order precedence.
+- W09 remains **CANDIDATE-LOCAL** where per-device acknowledge ledgers or deadline owner/effect identity are absent; no ledger or identity is fabricated.
+- The four targeted gaps now have explicit dispositions, but the remaining Partial rows in §§2–3 and the broader R2-T06/T15 crosswalk are not all closed. **FUP-01 remains PARTIAL; R3 remains HOLD.**
+- No R1/R2 source, production Rust/CHRONOS code, or hardware model was changed.

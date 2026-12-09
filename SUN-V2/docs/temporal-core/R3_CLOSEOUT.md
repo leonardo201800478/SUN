@@ -240,3 +240,31 @@ A CI do candidato consolidado e o parecer independente devem ser vinculados ao S
 - Rust workspace regression, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e scheduler/frame-pacing de hardware foram SKIPPED por path applicability. SKIPPED não é PASS.
 
 Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta posterior, inclusive documental, requer CI própria no novo SHA. R4-001 continua BLOCKER; R4 NOT APPROVED; R5 BLOCKED.
+
+
+## Addendum — retomada R3 v0.3.22 e FUP-01 (09/12/2026)
+
+**Estado de autoridade:** R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 **HOLD — NÃO APROVADO**; R4 NÃO INICIADO nesta retomada; R5 NÃO APROVADO. Este addendum atualiza o estado de execução sem substituir os closeouts históricos.
+
+- **PR:** #1634, aberta, Draft, sem merge, base `main`.
+- **Branch:** `research/r3-r1-v0322-c16-20261209c`.
+- **HEAD validado:** `1d647326faf487ee778484fdaa5b9a502fc61b6e`.
+- **CI exata:** [#48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) — SUCCESS.
+- **R3:** 494/494 testes PASS em Linux e Windows.
+- **R2 independente:** 419/419 em Linux e Windows, mutation checks PASS.
+- **R2-B candidato:** 411/411 em Linux e Windows, mutation checks PASS.
+- **Corpora:** P-A trace 177 fixtures/1.609 cuts; replayable 30 fixtures/141 cuts com quatro divergências mantidas; W05 87 fixtures/116 cuts; equivalência byte a byte Linux/Windows PASS.
+- **C16:** matrizes Windows x64 executadas; CPU-time SKIPPED por resolução de timer grosseira; probe Python `tracemalloc` separado executado. Os dados e limites estão em [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md).
+- **FUP-01:** as quatro lacunas direcionadas receberam disposições explícitas na §13 de [R3_FUP01_W05_TRACEABILITY.md](R3_FUP01_W05_TRACEABILITY.md). O FUP-01 global permanece PARTIAL porque outras linhas R2-T06/T15 ainda estão parciais e não foram silenciosamente promovidas.
+
+### Limites preservados
+
+- W06 fase física: UNKNOWN.
+- W07 relação física B/C: UNKNOWN/BLOCKED; nenhuma precedência por ordem de inserção.
+- W09 snapshots/ledgers sem owner/effect identity ou ledger individual: candidate-local; nenhuma identidade/ledger foi fabricada.
+- Resultados C16 são experimentos Python sintéticos, não memória nativa Rust, RSS, hardware SMS ou performance de gameplay.
+- Jobs SKIPPED permanecem SKIPPED, não PASS.
+- Nenhum candidato P-A/P-D/P-E foi selecionado.
+- Nenhuma alteração em R1, oracle R2 ou código de produção Rust/CHRONOS/V2.
+
+**Decisão:** manter HOLD. Não promover R4/R5, não aprovar R3 e não realizar merge. Uma nova decisão de R3 exige revisão do dossiê atualizado e autorização explícita do responsável no SHA exato.
