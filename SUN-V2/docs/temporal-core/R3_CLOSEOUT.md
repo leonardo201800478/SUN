@@ -504,3 +504,15 @@ A correção deste incremento limita-se à remoção do whitespace final. A nova
 - PR #1634 permanece OPEN / DRAFT; Issue #1631 permanece OPEN. Sem autorização de merge/fechamento.
 
 Este addendum registra a aceitação dos limites e a correção de higiene documental. Não substitui a aprovação formal de R3 nem autoriza R4/R5 ou produção.
+
+
+## Addendum — CI da consolidação documental (09/12/2026)
+
+A correção documental foi validada no SHA `608a305d1e7d9c1d464829afad89c06fd0c357b9`, HEAD da PR complementar #1636: [CI #48374960574](https://github.com/leonardo201800478/SUN/actions/runs/48374960574) — **SUCCESS**.
+
+- **PASS:** V2 change impact classification; Documentation patch hygiene; SUN V2 quality and unit regression meta-gate.
+- **SKIPPED:** R2 Python reference tests Linux/Windows; R3 disposable prototype tests Linux/Windows; PSG diagnostic generator; workflow validation; PowerShell tooling; V1 isolation; Rust workspace regression; R3 corpus byte-equivalence.
+- A execução comprova higiene e validação do delta documental nesse SHA. Os jobs funcionais SKIPPED não foram executados e não podem ser tratados como PASS. Os resultados funcionais anteriores continuam vinculados aos SHAs/runs próprios.
+- O registro de aceitação não contém trailing whitespace no SHA validado. A falha anterior #48336647816 permanece registrada como histórico do SHA `99bb07f`.
+
+O HEAD `608a305d` permanece documental. A CI não aprova R3: FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; NO CANDIDATE SELECTED; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhuma alteração em R1/R2, protótipos executáveis ou produção CHRONOS/V2.
