@@ -1,0 +1,84 @@
+# R3 — C16 resource-probe audit (historical artifacts)
+
+**Classification:** OBSERVATION  
+**Workflow:** [CI #46217265563](https://github.com/leonardo201800478/SUN/actions/runs/46217265563)  
+**Executed R3 HEAD:** `e10fb58a8304bf449001ec74e1997a21077ed13d`  
+**Workflow branch:** `research/chronos-r3-fup05-benchmarks`  
+**Purpose:** establish exactly what the historical artifacts already measured before deciding what must be rerun under R1 v0.3.22.
+
+These artifacts predate the current R1 v0.3.22 closeout. They are not a fresh C16 closeout and do not approve R3.
+
+## 1. Artifact integrity and coverage
+
+The downloaded ZIP bytes were independently SHA-256 checked against the GitHub artifact digests.
+
+| Matrix | Artifact ID | Points | SHA-256 |
+|---|---:|---:|---|
+| P-A advance/catch-up (Linux) | 15292501704 | 75 | `096440d1b658f9a19562c181c6c9f968dc31319c531ca915c111b43c5349aa0e` |
+| P-A deadline lifecycle (Linux) | 15293000353 | 180 | `ecf8d74a3dc9d77883ed4e6ebf8e58f2ecf7b49b459a9f718904129b8f7c6b85` |
+| P-A causal sync (Linux) | 15292063424 | 30 | `d32a51435daf55230bf17647f46d05c3b81dddf0073f8ae428e3f1c465f4c3ff` |
+| P-A W06 (Linux) | 15292004074 | 24 | `c0fc6ab2d7ff48ceb1e5c3013236d211ee7c1819d5f042798138d89b8900fe30` |
+| P-A W07 (Linux) | 15292073282 | 12 | `2ed8b6787cbdc259583d3440fb068afb00809317b0317268f9a9378f5776fe38` |
+| P-A W08 (Linux) | 15291994086 | 10 | `64759e3b078ef211d6e9192a7aafde42ce4e39ca75f0f86f35ef7ae2d2f04801` |
+| P-A W09 (Linux) | 15292526661 | 20 | `e8bf8503fdb87be7319e06cbd5dbcf86a57e3e3678c1060a3f382e2c3679f961` |
+| P-D/P-E paired (Linux) | 15292004107 | 40 | `9c9eb98827856e5e4f00f7d425ed290cdac8d0cff18c8ad9a3b0638fc001d7b2` |
+| P-D/P-E paired (Windows) | 15292013965 | 40 | `4701344ee4f198a98b3fd28525c6859b8d8b119c6ad247b8bfd1f4aedfc6f9c2` |
+
+The inspected artifacts contain `peak_tracemalloc_bytes_separate_probe` values. The P-A drivers also preserve workload-specific operation counts (for example participants/obligations, calls/applied transitions, claims, microstep pending/resolved counts, transaction markers and W09 state cardinalities). P-D/P-E preserve claimed/applied counts, operation counts and candidate-local W09 operation records.
+
+## 2. Historical peak traced-memory observations
+
+The following are min / median / max of the single per-point peak-memory probe across the stated matrix. They are bytes traced by Python `tracemalloc`, not process RSS and not native allocations.
+
+| Matrix / candidate | Points | Min | Median | Max |
+|---|---:|---:|---:|---:|
+| P-A advance/catch-up | 75 | 1,709 | 4,877 | 12,456 |
+| P-A deadline lifecycle | 180 | 1,136 | 2,224 | 38,752 |
+| P-A causal synchronization | 30 | 4,910 | 9,174 | 1,385,112 |
+| P-A W06 ordering | 24 | 856 | 2,264 | 4,648 |
+| P-A W07 microsteps | 12 | 1,392 | 2,416 | 7,719 |
+| P-A W08 transactions | 10 | 2,977 | 4,059 | 7,472 |
+| P-A W09 snapshot/replay | 20 | 10,875 | 29,021 | 109,560 |
+| P-A paired P-D W01/W02 close path | 18 | 3,512 | 8,960 | 38,752 |
+| P-D W01/W02 close path | 18 | 4,408 | 18,284 | 309,094 |
+| P-A paired P-E W03/W04 sync | 18 | 5,150 | 9,546 | 1,141,842 |
+| P-E W03/W04 sync | 18 | 1,696 | 4,612 | 55,117 |
+
+The paired P-D/P-E JSON also contains:
+- W08 shared TransactionBook single fixture: P-A 6,224 bytes; P-D 6,712 bytes; P-E 7,224 bytes.
+- W08 standalone ResourceLedger vs R2 single fixture: R2 1,344 bytes; R3 1,464 bytes.
+- W09 candidate-local single-fixture peaks:
+  - P-D: capture 112,830; restore 156,138; replay 154,846 bytes.
+  - P-E: capture 92,829; restore 145,118; replay 144,998 bytes.
+
+The P-D/P-E paired artifact has matching resource-probe values between Linux and Windows for the common candidate/fixture points in the inspected subset. This is not evidence of equal process memory or equal runtime performance.
+
+## 3. What this evidence does and does not satisfy
+
+**Already present in historical artifacts:**
+- One peak `tracemalloc` byte value per measured point, taken outside timed samples.
+- Latency vectors and p50/p95/p99/max for the benchmarked operations.
+- Workload counters for the operations listed above.
+- Sparse/dense parameterization for the P-A/P-D deadline workloads.
+- Exact benchmark SHA, environment manifest and retained CI artifacts.
+
+**Not present in the historical JSON schema:**
+- Current traced bytes retained at operation return.
+- Net-positive retained allocation block count and bytes.
+- Total allocation churn (not derivable from a snapshot delta).
+- Native allocations or process RSS high-water.
+- A statistical distribution of memory probes; each point has one separate probe, not 30 memory samples.
+
+Therefore the historical evidence provides a peak Python-traced-memory proxy and useful workload counters, but only partial allocation/capacity observability for C16. It does not justify a claim that all allocation behavior or total process memory has been measured.
+
+## 4. R3 instrumentation change
+
+The current R3 work branch adds `allocation_probe.py` and uses it in P-A and P-D/P-E benchmark drivers. The new probe reports:
+- peak traced bytes;
+- current traced bytes after operation;
+- net-positive traced allocation blocks;
+- net-positive traced allocation bytes.
+
+The snapshot-delta values are explicitly **net retained allocations grouped by traceback**, not cumulative allocation events/churn. The probe remains outside latency samples and verifies deterministic output where the paired harness has an expected result. Unit tests cover successful measurement, exception cleanup and nested-tracing rejection.
+
+**Validation status:** NOT RUN at the time this audit note was written. Fresh CI and artifacts on the current R3 branch SHA are required before treating the instrumentation as validated.
