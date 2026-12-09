@@ -571,6 +571,48 @@ def publish_deadline(
     )
 
 
+
+def schedule_microstep(
+    book: ADeadlineBook, *, owner: str, identity: str, generation: int,
+    at_common: Fraction, effect_id: str, current_microstep: int,
+    commutative: bool = False,
+) -> ADeadlineResult:
+    """Admit one same-instant child at current_microstep + 1, with a finite limit."""
+    book_error = _validate_book_state(book)
+    if book_error is not None:
+        return ADeadlineResult(book, book_error[0], book_error[1])
+    if (
+        not isinstance(owner, str) or not owner.strip()
+        or not isinstance(identity, str) or not identity.strip()
+        or not isinstance(generation, int) or isinstance(generation, bool)
+        or generation < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
+        or not _exact(at_common)
+        or not isinstance(current_microstep, int)
+        or isinstance(current_microstep, bool)
+        or current_microstep < 0
+    ):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid microstep descriptor")
+    if current_microstep >= book.max_microsteps:
+        return ADeadlineResult(book, ADeadlineCode.RESOURCE_EXHAUSTED, "microstep limit exhausted")
+    if any(
+        item.at_common == at_common and item.microstep > current_microstep
+        for item in book.deadlines
+    ):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "microstep progression must be serialized")
+    context = ADeadlineContext(
+        (AParticipant(owner, Fraction(at_common), Fraction(at_common)),),
+        frozenset({owner}),
+        watermark_common=book.watermark_common,
+    )
+    return publish_deadline(
+        book, context, owner=owner, identity=identity, generation=generation,
+        at_common=Fraction(at_common), effect_id=effect_id, microstep=True,
+        microstep_level=current_microstep + 1, commutative=commutative,
+    )
+
+
 def cancel_deadline(
     book: ADeadlineBook, context: ADeadlineContext, *,
     owner: str, identity: str, generation: int, at_common: Fraction,

@@ -76,6 +76,7 @@ class AgendaEvent:
     phase_order: int | None = None
     phase_evidence: str | None = None
     phase_basis: AgendaPhaseBasis | None = None
+    commutative: bool = False
 
 
 @dataclass(frozen=True)
@@ -401,6 +402,7 @@ def _validate(state: object) -> str | None:
             or not _exact(event.at_common)
             or type(event.generation) is not int or event.generation < 0
             or not isinstance(event.status, EventStatus)
+            or not isinstance(event.commutative, bool)
             or type(event.microstep) is not int
             or event.microstep < 0 or event.microstep > state.max_microsteps
             or (event.phase_order is not None and type(event.phase_order) is not int)
@@ -591,6 +593,7 @@ def publish(
     at_common: int | Fraction,
     effect_id: str,
     microstep: int = 0,
+    commutative: bool = False,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
     phase_basis: AgendaPhaseBasis | None = None,
@@ -606,6 +609,7 @@ def publish(
         or type(generation) is not int or generation < 0
         or not _exact(at_common)
         or type(microstep) is not int or microstep < 0
+        or not isinstance(commutative, bool)
         or (phase_order is not None and type(phase_order) is not int)
         or (phase_evidence is not None and (
             not isinstance(phase_evidence, str) or not phase_evidence.strip()
@@ -648,12 +652,14 @@ def publish(
                 item.identity, item.generation, item.owner, item.at_common,
                 item.effect_id, EventStatus.SUPERSEDED, item.microstep,
                 item.phase_order, item.phase_evidence, item.phase_basis,
+                item.commutative,
             )
             heap.remove(_key(item))
             heapq.heapify(heap)
     event = AgendaEvent(
         identity, generation, owner, Fraction(at_common), effect_id,
         EventStatus.SCHEDULED, microstep, phase_order, phase_evidence, phase_basis,
+        commutative,
     )
     events.append(event)
     heapq.heappush(heap, _key(event))
@@ -675,6 +681,7 @@ def publish_with_context(
     at_common: int | Fraction,
     effect_id: str,
     microstep: int = 0,
+    commutative: bool = False,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
     phase_basis: AgendaPhaseBasis | None = None,
@@ -690,6 +697,7 @@ def publish_with_context(
         or not _exact(at_common)
         or type(microstep) is not int or microstep < 0
         or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
     ):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid publish descriptor")
     if any(item.effect_id == effect_id for item in state.events):
@@ -761,9 +769,49 @@ def publish_with_context(
         at_common=at_common,
         effect_id=effect_id,
         microstep=microstep,
+        commutative=commutative,
         phase_order=phase_order,
         phase_evidence=phase_evidence,
         phase_basis=phase_basis,
+    )
+
+
+
+def schedule_microstep(
+    state: AgendaState, *, owner: str, identity: str, generation: int,
+    at_common: int | Fraction, effect_id: str, current_microstep: int,
+    commutative: bool = False,
+) -> AgendaResult:
+    """Admit one same-instant child at current_microstep + 1, with a finite limit."""
+    invalid = _validate(state)
+    if invalid is not None:
+        return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
+    if (
+        not isinstance(owner, str) or not owner.strip()
+        or not isinstance(identity, str) or not identity.strip()
+        or type(generation) is not int or generation < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
+        or not _exact(at_common)
+        or type(current_microstep) is not int or current_microstep < 0
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid microstep descriptor")
+    if current_microstep >= state.max_microsteps:
+        return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="microstep limit exhausted")
+    if any(
+        item.at_common == at_common and item.microstep > current_microstep
+        for item in state.events
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="microstep progression must be serialized")
+    context = AgendaContext(
+        (AgendaParticipant(owner, Fraction(at_common), Fraction(at_common)),),
+        frozenset({owner}),
+        state.watermark_common,
+    )
+    return publish_with_context(
+        state, context, owner=owner, identity=identity, generation=generation,
+        at_common=Fraction(at_common), effect_id=effect_id,
+        microstep=current_microstep + 1, commutative=commutative,
     )
 
 
@@ -1080,6 +1128,8 @@ def _ordered_same_instant(
             relation = declared_relation(first_id, second_id)
             if relation is PairRelation.UNKNOWN:
                 relation = _phase_relation(first, second)
+            if relation is PairRelation.UNKNOWN and first.commutative and second.commutative:
+                relation = PairRelation.COMMUTATIVE
             if relation is PairRelation.UNKNOWN:
                 return None
             if (
@@ -1267,6 +1317,7 @@ def close_watermark(
                 selected.at_common, selected.effect_id, EventStatus.CLAIMED,
                 selected.microstep, selected.phase_order,
                 selected.phase_evidence, selected.phase_basis,
+                selected.commutative,
             )
             key = (selected.identity, selected.generation)
             claimed_events[key] = claimed

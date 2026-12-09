@@ -456,6 +456,13 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, cancel_at=Fraction(2), new_generation=1,
             new_at_common=Fraction(12), new_effect_id="effect-other",
         )
+        expected = r2_replace_deadline(
+            to_r2_book(second.book), to_r2_context(self.context, second.book),
+            owner="cpu", identity="effect-replace", generation=0,
+            cancel_at=Fraction(2), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="effect-other",
+        )
+        self.compare(result, expected)
         self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(result.book, second.book)
 
@@ -652,6 +659,90 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
         self.assertEqual(actual.book, malformed)
+
+
+    def test_schedule_microstep_increments_child_and_matches_r2(self):
+        actual = schedule_microstep(
+            self.empty, owner="cpu", identity="microstep-child",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-child-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(self.empty), owner="cpu", identity="microstep-child",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-child-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(actual.book.deadlines[0].microstep, 1)
+
+    def test_schedule_microstep_preserves_earlier_closed_watermark_and_matches_r2(self):
+        book = replace(self.empty, watermark_common=Fraction(4))
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(actual.book.watermark_common, Fraction(4))
+
+    def test_schedule_microstep_at_closed_watermark_is_late_and_atomic_matches_r2(self):
+        book = replace(self.empty, watermark_common=Fraction(5))
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-at-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-at-watermark-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-at-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-at-watermark-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.LATE_INPUT)
+        self.assertEqual(actual.book, book)
+
+    def test_schedule_microstep_limit_is_explicit_and_non_mutating_matches_r2(self):
+        book = replace(self.empty, max_microsteps=1)
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-limit",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-limit-effect", current_microstep=1,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-limit",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-limit-effect", current_microstep=1,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.RESOURCE_EXHAUSTED)
+        self.assertEqual(actual.book, book)
+
+    def test_schedule_microstep_rejects_out_of_order_child_without_mutation_matches_r2(self):
+        parent = self.publish(
+            owner="cpu", identity="microstep-existing", generation=0,
+            at_common=Fraction(10), effect_id="microstep-existing-effect",
+            microstep=True, microstep_level=2,
+        ).book
+        actual = schedule_microstep(
+            parent, owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(parent), owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(actual.book, parent)
 
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
