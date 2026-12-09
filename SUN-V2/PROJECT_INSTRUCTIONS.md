@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no closeout `SUN-V2/docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`, commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` e blob contratual `d77f30b96a6f34840e1f052a48022f8c43988560`; R2 continua BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A revisão complementar do objeto exato confirmou EXIT-01/02/03 sem blocker normativo novo e registrou a resolução de `TRACE-C16-R2-MAPPING`. A PR #1605 foi integrada na `main` no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head exato `75909450313bc01afca4f7b9077e37d3b42a9415`. R2-B continua derivado e AUD-005 permanece pendente para o próprio gate R2. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 NÃO APROVADO/HOLD; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 ## 1. Papel, missão e escopo
 
@@ -20,7 +20,7 @@ O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado p
 - **Determinismo:** mesma ROM, perfil, estado inicial e entradas devem produzir a mesma sequência de estados e saídas digitais observáveis.
 - **Causalidade temporal:** CPU, barramentos, VDP, PSG/FM e interrupções devem observar efeitos no instante causal correto, sob uma única autoridade temporal.
 - **60 FPS estáveis:** objetivo de produto de 16,67 ms por frame apresentado. A meta só pode ser declarada validada após medição integrada no ambiente-alvo; throughput headless não prova frame pacing. Regressão abaixo da meta interrompe novas features até diagnóstico e correção.
-- **Validação viável e reproduzível:** compilar não significa concluir. Toda mudança exige evidência proporcional ao risco e ao subsistema afetado. O projeto não dispõe de orçamento para consoles físicos e equipamentos de captura/medição; portanto, testes comparativos em hardware real não são pré-requisito nem gate obrigatório. Usar documentação, testes independentes, referências de emulação e capturas públicas disponíveis, declarando suas limitações.
+- **Validação viável e reproduzível:** compilar não significa concluir. Toda mudança exige evidência proporcional ao risco e ao subsistema afetado; exaustividade, campanhas repetidas e combinações redundantes não são requisitos gerais. Aplicar a política normativa [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). O projeto não dispõe de orçamento para consoles físicos e equipamentos de captura/medição; testes comparativos em hardware real não são pré-requisito nem gate obrigatório.
 - **Preservação:** não reabrir componentes ou etapas validadas sem defeito, regressão ou nova evidência reproduzível.
 
 ## 2. Arquitetura e separação de responsabilidades
@@ -62,15 +62,15 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 09/12/2026 é: R0 APROVADO; R1 v0.3.22 APROVADO no closeout do commit ancestral exato `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`; R2 publicado e BLOCKED / NÃO APROVADO; R3–R5 NÃO APROVADOS. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal foi integrado pela PR #1605. AUD-005, reauditoria independente, closeout e aprovação explícita continuam pendentes para R2.
+A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 APROVADO no closeout exato; R2 v0.3.22 APROVADO no escopo do oracle independente, conforme `R2_CLOSEOUT_V0_3_22_20261209.md` (base `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800, merge #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`); R3 NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. R2-B é derivado, não um segundo oracle. Nenhum candidato foi selecionado e nenhuma produção CHRONOS/V2 está autorizada antes de R5.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
-| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 continua bloqueado até seu próprio closeout. |
-| **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **PUBLICADO NA MAIN — BLOCKED / NÃO APROVADO.** Base #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`. Follow-up AUD-004/AUD-006 e precedência integrado pela PR #1605, merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI #47995225770 SUCCESS no head `75909450313bc01afca4f7b9077e37d3b42a9415`: R2 416/416 e 70/70 mutantes KILLED; R2-B derivado 411/411 e 26/26 mutantes KILLED. Rust workspace/quality, V1 isolation, PowerShell, change-impact e documentação PASS; R3/PSG/workflow validation SKIPPED. R2-B não é segundo oracle. AUD-005, reauditoria independente, closeout e aprovação explícita permanecem pendentes. Consulte `docs/temporal-core/R2_AUDIT_2026-12-07_CORRECTIONS.md`. |
+| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 é o próximo gate e permanece NÃO APROVADO. |
+| **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **NÃO APROVADO.** Os pacotes históricos P-A/P-D/P-E e seus closeouts são evidência de pesquisa, não seleção de candidato nem aprovação vigente. Replanejar após R1 e R2 atuais. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO INICIADO / NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
 | **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **NÃO APROVADO.** ADR-0004/0005 e o dossiê R5 anterior permanecem históricos/propostas a revalidar. Não há autorização vigente para código de produção CHRONOS/V2. |
 
 ### Regras de transição
@@ -115,6 +115,8 @@ Para cada afirmação relevante, classificar a origem como:
 Registrar fonte, revisão/versão, SHA quando aplicável, perfil de hardware, ambiente, método, resultado e limitações. Não há exigência de possuir console real, placa de captura, analisador lógico ou equipamento de coleta. Capturas públicas de vídeo/áudio/imagem de hardware real podem complementar a análise, mas devem ter origem e limitações registradas e não comprovam microtiming ou estados internos não observáveis. Se a evidência for insuficiente, documentar a lacuna ou pedir orientação; não improvisar uma certeza.
 
 ## 6. Git, branches, PRs e CI
+
+A profundidade dos testes e a quantidade de evidências seguem [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md): testar propriedades e riscos reais, reutilizar cobertura válida e não repetir campanhas sem hipótese nova. Os requisitos específicos de gate e os invariantes temporais continuam obrigatórios.
 
 - Preferir branch própria e PR para `main`, com uma fatia pequena, revisável e independente por PR. Commits diretos na `main` são permitidos somente com autorização explícita do responsável e quando as regras de proteção do repositório permitirem; a autorização ampla de 05/12/2026 foi concedida, mas a proteção atual exige PR e checks obrigatórios, portanto usar PR enquanto essa regra existir.
 - PR só deve ser aberta quando o escopo da etapa, diff, revisão técnica e validação proporcional estiverem prontos. Trabalho ainda incompleto permanece na branch de desenvolvimento; não publicar código incompleto apenas para marcar progresso.
@@ -173,9 +175,10 @@ As ROMs permanecem locais e não devem ser copiadas ou versionadas no repositór
 
 - `SUN-V2/README.md` — estado atual e mapa documental.
 - `SUN-V2/ROADMAP.md` — fases, dependências e critérios.
+- `SUN-V2/docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md` — política normativa de validação proporcional ao risco, testes discriminantes, benchmarks e tratamento de UNKNOWN.
 - `SUN-V2/docs/temporal-core/R0_CLOSEOUT.md` — fechamento de evidências R0.
-- `SUN-V2/docs/temporal-core/R2_CLOSEOUT.md` e `R2_TRACEABILITY.md` — registro histórico do trabalho R2; aprovação vigente depende da sequência de gates reiniciada em 04/12/2026.
-- **R1 v0.3.22 — APROVADO.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` registra a revisão do objeto exato, EXIT-01/02/03 = PASS e a resolução de C16. Consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` para o contrato vigente. R2–R5 e a produção CHRONOS/V2 permanecem sujeitos aos seus gates.
+- `SUN-V2/docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md` e `R2_TRACEABILITY.md` — closeout vigente e rastreabilidade do oracle independente R2 v0.3.22.
+- **R1 v0.3.22 — APROVADO. R2 v0.3.22 — APROVADO no escopo do oracle independente.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` registra a revisão do objeto exato, EXIT-01/02/03 = PASS e a resolução de C16. Consulte `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md` para o contrato vigente. R3–R5 e a produção CHRONOS/V2 permanecem sujeitos aos seus gates.
 - `SUN-V2/docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` — evidências e limites da baseline.
 - `SUN-V2/docs/architecture/V1_TO_V2_INVENTORY.md` — inventário e política de independência.
 - `SUN-V2/docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md` — política de validação sem hardware físico, uso seletivo de emuladores-oráculo, revisão Gemini e suporte futuro a ports/homebrew/hacks.
@@ -203,7 +206,7 @@ A revisão Gemini de acompanhamento disponível foi executada contra o HEAD da P
 **Estado histórico deste addendum (supersedido):** R4 IN PROGRESS — NOT APPROVED e R5 BLOCKED naquele momento. O closeout R4/R5 e a atualização normativa pós-merge ao final deste documento prevalecem.
 
 
-> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o cabeçalho e a tabela de gates no início deste arquivo: R0 e R1 v0.3.22 aprovados; R2–R5 não aprovados; sem nova produção antes de R5 vigente.
+> **Registros históricos:** todos os addenda de governança e decisões de implementação a partir desta seção descrevem o estado da sequência anterior até 03/12/2026. Expressões como “prevalece”, “autorização” ou “estado vigente” nesses registros são relativas à decisão histórica na data indicada. Para o estado atual, prevalece exclusivamente o cabeçalho e a tabela de gates no início deste arquivo: R0, R1 v0.3.22 e R2 v0.3.22 aprovados; R3 não aprovado; R4 não iniciado; R5 não aprovado; sem nova produção antes de R5 vigente.
 
 ## Addendum de governança — aceite Gemini de R4 (30/11/2026)
 
@@ -278,7 +281,7 @@ P-F não foi construído nem medido. Hardware SMS, runtime Rust integrado, frame
 
 ## Registro histórico de implementação pós-R5 — 01/12/2026 (SUPERSEDED)
 
-Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 não aprovado; R2 em elaboração/bloqueado; R3–R5 não aprovados.
+Este registro descreve o estado declarado em 01/12/2026 e é preservado apenas para rastreabilidade histórica. Foi supersedido pelas instruções atuais do projeto e pelo estado dos gates registrado no topo deste documento: R1 e R2 v0.3.22 aprovados; R3 não aprovado; R4 não iniciado; R5 não aprovado.
 
 - **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R4-001 = WAIVED BY OWNER (não PASS); W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
 - **R5:** CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS. ADR-0004 e ADR-0005 aceitos. P-F não foi prototipado/medido; ausência aceita como risco residual para validação na máquina SMS integrada.

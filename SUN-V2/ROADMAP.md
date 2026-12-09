@@ -6,7 +6,7 @@
 
 **Arquitetura temporal proposta:** CHRONOS híbrido conservador — avanço limitado, sincronização sob demanda e deadlines seletivos; [escopo arquitetural consolidado](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) e [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md). A proposta ainda depende da sequência R1–R5 vigente.
 **Status vigente:** R0, R1 v0.3.22 e R2 APROVADOS; R3–R5 NÃO APROVADOS. Os resultados históricos de R2–R5 não liberam produção após o reset de governança. VRR, HDR, input lag, Slint/WGPU e CPAL pertencem à validação integrada posterior e não comandam o tempo virtual.
-**Estratégia:** fechar R1–R5 em uma única Sprint, na ordem mandatória e com evidência existente; iniciar código de produção no mesmo Sprint somente após aprovação explícita de R5. Sem repetir campanhas exaustivas sem mudança de contrato ou risco novo.
+**Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). O calendário da Sprint é indicativo, nunca critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 
@@ -24,16 +24,16 @@
 
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
-| Dias 1–2 | **R1 — fechamento** | Revisar a baseline v0.3.22, confirmar C16, executar revisão complementar no objeto exato e registrar EXIT-01/02/03. | **APROVADO:** closeout `R1_V0_3_22_CLOSEOUT.md`, commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` e blob `d77f30b96a6f34840e1f052a48022f8c43988560`. R2 é o próximo gate e permanece BLOCKED até seu próprio closeout. |
-| Dias 3–4 | **R2 — revalidação direcionada** | **PUBLICADO NA MAIN:** PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS — R2 378/378 e 57/57 mutantes KILLED; R2-B 401/401 e 23/23 mutantes KILLED; P_d/H_d PASS. | Próxima etapa: auditoria adversarial independente pelo Antigravity/VS Code. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. |
-| Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
+| Dias 1–2 | **R1 — concluído** | Preservar o closeout R1 v0.3.22 e seus contratos aprovados; não reabrir sem defeito ou evidência nova. | **APROVADO:** `R1_V0_3_22_CLOSEOUT.md`, commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, blob `d77f30b96a6f34840e1f052a48022f8c43988560`. |
+| Dias 3–4 | **R2 — concluído** | Reutilizar a evidência revalidada no closeout v0.3.22; preservar R2 como oracle independente e R2-B como modelo derivado. | **APROVADO:** closeout `R2_CLOSEOUT_V0_3_22_20261209.md`, base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800, PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. |
+| Dias 5–6 | **R3 — fechamento focado** | Corrigir apenas lacunas materiais já demonstradas; reconciliar proveniência e evidência existente. Não repetir campanha Python ou benchmark sem hipótese nova. | Dossiê suficiente para decisão formal, com limites e UNKNOWNs preservados; aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
 | Dia 8 | **R5 — decisão arquitetural** | Consolidar ADRs: tempo, coordenação, agenda, causalidade, barramento, fronteiras de I/O, snapshot/replay, limites UNKNOWN e plano da primeira fatia SMS. | Decisão R5 assinada/registrada, interfaces congeladas e autorização explícita para produção. Sem R5 aprovado, não há código. |
 | Dias 9–10, condicionais | **Início de produção** | Se R5 estiver aprovado: abrir a primeira PR funcional para o CHRONOS runtime mínimo (agenda seletiva, lifecycle/dispatch e integração com avanço limitado), seguida da conexão incremental Z80 + bridge + barramento. Criar a `sms-machine` somente quando as interfaces e as fronteiras dos dispositivos estiverem aprovadas. | PR pequena, testes discriminantes e CI aplicável PASS; nenhuma fase física ou commit edge UNKNOWN inventado. Se R5 não estiver aprovado, encerrar a Sprint como BLOCKED com blockers explícitos, sem produção antecipada. |
 
 **Preparação paralela permitida antes de R5:** mapear APIs públicas existentes, dependências entre crates, matriz de ports conhecidos/UNKNOWN, cenários headless e critérios de aceitação; escrever plano de PRs e interfaces candidatas sem alterar comportamento de produção. A preparação não pode ser usada para introduzir código executável antecipadamente.
 
-**Política de esforço:** não repetir 302/302, 384/384, campanhas de mutação ou benchmarks históricos sem alteração relevante de contrato, contraexemplo ou regressão. Reexecutar somente o subconjunto que cobre a mudança e as propriedades afetadas; SKIPPED nunca equivale a PASS.
+**Política de esforço:** aplicar `docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md`. Reexecutar somente o subconjunto que cobre a mudança e as propriedades afetadas; campanhas integrais exigem mudança relevante de contrato, contraexemplo, regressão ou risco novo. SKIPPED nunca equivale a PASS.
 
 **Definição de pronto da Sprint:** (1) R1–R5 aprovados individualmente em sequência, cada um ligado a SHA e evidência; (2) baseline CHRONOS e roadmap coerentes; (3) primeira PR de produção aberta após R5, se o gate for concluído dentro da Sprint. Se os gates não fecharem, o resultado é BLOCKED — não se reclassifica gate para cumprir prazo.
 
@@ -106,9 +106,9 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Registro histórico — aprovação declarada em 05/12/2026 (PR #1572), SUPERSEDIDO pelo estado atual do projeto em 07/12/2026: Gate R1 NÃO APROVADO.**
+**Status vigente: APROVADO — R1 v0.3.22.** O registro abaixo sobre v0.3.21/PR #1572 é histórico e não substitui o closeout vigente `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`.
 
-A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
+O closeout vigente é R1 v0.3.22, com EXIT-01/02/03 aprovados e revisão complementar do objeto exato registrada. A versão v0.3.21/PR #1572 e o registro v0.3.18/PR #1281 são históricos. A baseline de implementação CHRONOS continua proposta para deliberação R5, sem substituir a autoridade normativa de R1.
 
 Entregas:
 - contratos verificáveis de monotonicidade, conversões, progresso local, H_d, watermark e avanço limitado;
@@ -123,7 +123,7 @@ Entregas:
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: PUBLICADO NA MAIN — AUDITORIA INDEPENDENTE PENDENTE; GATE BLOCKED / NÃO APROVADO.** PR #1580 merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS: R2 378/378, 57/57 mutantes KILLED, R2-B 401/401, 23/23 mutantes KILLED e P_d/H_d PASS. Consulte [ANTIGRAVITY_AUDIT_BRIEF.md](../../verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md), [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), [R2_TRACEABILITY.md](R2_TRACEABILITY.md) e [S1_R2_V0_3_21_REVALIDATION_AUDIT.md](S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -131,7 +131,7 @@ Entregas:
 - cenários adversariais com seeds, perfil, entradas, primeira divergência e estado mínimo reproduzível;
 - UNKNOWN físico preservado como indeterminação/restrição, nunca promovido a FACT.
 
-**Gate R2 vigente:** BLOCKED / NÃO APROVADO. A candidata foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 validou R2 378/378 + 57/57 KILLED e R2-B 401/401 + 23/23 KILLED, com P_d/H_d PASS. A auditoria independente, closeout e aprovação explícita ainda pendentes. R3 só começa após aprovação explícita de R2.
+**Gate R2 vigente:** APROVADO — v0.3.22, no escopo do oracle independente. A aprovação não declara R2-B como oracle independente nem equivalência integral de snapshot/replay.
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
@@ -150,7 +150,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — NÃO APROVADO (estado vigente):** fazer uma revisão adversarial concentrada do conjunto R1–R3 atual; preservar findings antigos como histórico e reabrir somente os que ainda afetem a arquitetura escolhida.
+- **R4 — NÃO INICIADO / NÃO APROVADO (estado vigente):** fazer uma revisão adversarial concentrada do conjunto R1–R3 atual; preservar findings antigos como histórico e reabrir somente os que ainda afetem a arquitetura escolhida.
 - **R5 — NÃO APROVADO (estado vigente):** reconciliar a baseline `CHRONOS_IMPLEMENTATION_BASELINE.md` e ADRs aplicáveis, registrar decisão final e interfaces de integração. A PR #1569 publicou uma proposta, não uma aprovação.
 
 **Gate R5 vigente:** NÃO APROVADO. Somente sua aprovação explícita libera código de produção. A Sprint S1 concentra o fechamento sequencial R1–R5 e reserva o início de codificação para depois desse marco.
@@ -318,7 +318,7 @@ Estado atual:
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0 APROVADO.
 - R1 v0.3.22 APROVADO; closeout no commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`.
-- R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente; closeouts/ADRs anteriores permanecem históricos.
+- R2 v0.3.22 APROVADO; R3 NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Closeouts/ADRs anteriores só valem no escopo e sequência explicitamente registrados.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
 - R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (09/12/2026):** iniciar a revalidação direcionada do R2 no SHA atualizado da `main`, preservando a independência do oracle e tratando AUD-005 como pendência explícita. R2 continua BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (09/12/2026):** concluir o fechamento focado de R3: corrigir as lacunas materiais W05/FUP-01 já identificadas, sincronizar proveniência no SHA exato e submeter o dossiê à decisão formal. Não reabrir R1/R2 nem repetir campanhas sem hipótese nova. R3 permanece NÃO APROVADO até decisão explícita; R4 segue NÃO INICIADO e R5 NÃO APROVADO. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Aplicar `docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md`.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
