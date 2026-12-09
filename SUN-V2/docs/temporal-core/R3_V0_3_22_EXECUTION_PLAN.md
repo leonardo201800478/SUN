@@ -1,0 +1,87 @@
+# SUN V2 — R3 execution plan under R1 v0.3.22
+
+**Gate:** R3 — disposable temporal prototypes and comparative evidence  
+**Status:** IN PROGRESS — NOT APPROVED  
+**Tracking:** [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631)  
+**Work branch:** `research/r3-r1-v0322-c16-20261209`  
+**Base main:** `5bb5c1b8ef7411dcd25b240da2446cd1665db461`  
+**Current R3 work must remain disposable and isolated under `SUN-V2/benchmarks/r3/`.**
+
+## 1. Gate authority
+
+- **R0:** APPROVED.
+- **R1:** v0.3.22 APPROVED. Exact closeout: [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md), ancestral commit `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`, contractual blob `d77f30b96a6f34840e1f052a48022f8c43988560`.
+- **R2:** APPROVED/PASS within the independent abstract-reference-model scope. Closeout: [R2_CLOSEOUT_V0_3_22_20261209.md](R2_CLOSEOUT_V0_3_22_20261209.md), audited base `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800, merge `fae7501cb2b56149211ad9f525e7b98f1ff09e41`; PR #1630 records merge provenance, resulting main commit `5bb5c1b8ef7411dcd25b240da2446cd1665db461`.
+- **R3:** NOT APPROVED; this branch resumes focused evidence work.
+- **R4/R5:** NOT APPROVED.
+- **Production barrier:** no production CHRONOS/V2 implementation or expansion before explicit R5 approval.
+
+R1 v0.3.22 preserves the normative rules and corrects C16 traceability. C16 does not create an artificial R2 property: it is evaluated by R3 benchmarks and by integrated F6 measurements. See R1 §§16.14 and 17.1.
+
+## 2. Objective and scope
+
+Reconcile the disposable P-A/P-D/P-E evidence against R1 v0.3.22 and the approved R2 oracle, then close only the decisions required by R5. Reuse existing fixtures, tests, corpora and benchmark matrices. Do not repeat broad campaigns without a contract delta, counterexample or measurable gap.
+
+### Included
+
+1. Revalidate that P-A, P-D and P-E use equivalent declared semantics, inputs, fixtures and observable outputs where comparison is valid.
+2. Complete the C16 evidence package: advance, synchronization, deadline publication/cancellation/arbitration/dispatch, microsteps, transactions, snapshot/restore and replay.
+3. Record p50/p95/p99 and maximum observed latency; event/synchronization volume; allocation and byte metrics; maximum traced memory; sparse and dense workloads.
+4. Reassess exact-time representation and checked overflow as candidate-local research, keeping `MachineTime(u128)` a proposal rather than an unexamined mandate.
+5. Reassess agenda and synchronization alternatives only on comparable scenarios. Preserve a no-selection outcome if evidence does not justify one.
+6. Preserve W06 physical phase as UNKNOWN, W07 physical B/C relation as UNKNOWN/BLOCKED, and P-D/P-E W09 as candidate-local snapshots.
+
+### Excluded
+
+- Any production Rust crate, runtime, coordinator, SMS machine or integration change.
+- Z80, bus, VDP, PSG, YM2413, host, Slint, WGPU or CPAL implementation.
+- Claims of Rust runtime performance, hardware timing, frame pacing, audio fidelity or gameplay compatibility from Python prototypes.
+- P-F unless a concrete functional or cost gap between simpler candidates is demonstrated.
+
+## 3. C16 measurement contract
+
+The R1 §16.14 requirements are interpreted as follows:
+
+| Dimension | Required observation | Existing R3 source |
+|---|---|---|
+| Advance/catch-up | p50/p95/p99/max, chunks, participants and obligations inspected/touched | P-A baseline matrix |
+| Synchronization | latency quantiles, calls, participants and transitions applied | P-A causal; P-E paired matrix |
+| Deadline lifecycle | publish, cancel, arbitration, close-watermark, dispatch and complete | P-A deadline matrix; P-D paired close path |
+| Microsteps | latency quantiles, pending/resolved count, depth/limit | P-A W07 |
+| Transactions | latency quantiles, operation count, SAMPLE/COMMIT and pending markers | P-A W08; P-D/P-E shared TransactionBook |
+| Snapshot/restore/replay | separate operation latency, domains/deadlines/transactions/cursor and replay count | P-A W09; P-D/P-E candidate-local W09 |
+| Memory/allocation | current and peak traced bytes plus net-positive retained allocation blocks/bytes | shared `allocation_probe.py`, outside timed samples |
+| Workload density | explicit sparse/dense parameterization where the operation supports it | P-A/P-D deadline matrices |
+
+The memory probe must not contaminate timed samples or alter deterministic output. It reports:
+- `peak_tracemalloc_bytes_separate_probe`: maximum Python-traced bytes during the operation;
+- `current_tracemalloc_bytes_separate_probe`: Python-traced bytes retained when the operation returns;
+- `net_positive_traced_blocks_separate_probe` and `net_positive_traced_bytes_separate_probe`: positive snapshot deltas grouped by traceback.
+
+The snapshot delta is a count/size of net retained allocations, **not total allocation churn**. `tracemalloc` does not include native allocations or process RSS. These limitations must be visible in the report; do not label the probe as total process memory.
+
+## 4. Existing evidence to reuse
+
+The historical R3 package includes P-A W00–W09, P-D W01/W02/W05 basic watermark close, P-E W03/W04 synchronization, W08 shared transaction lifecycle and ResourceLedger comparisons, and candidate-local W09 capture/restore/replay. Existing tests and corpora remain available; W06/W07 exceptions and non-comparable scopes are not promoted.
+
+The historical benchmark run #46217265563 used R3 HEAD `e10fb58a8304bf449001ec74e1997a21077ed13d`. Its results are pre-revalidation evidence only. A separate artifact audit is in [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md). New memory fields added by this execution branch require a fresh exact-HEAD CI run.
+
+## 5. Representation and coordination questions
+
+- Keep `MachineTime(u128)` as the current implementation-baseline proposal; do not treat the proposal as R5 approval.
+- Verify checked conversion, rational remainder/phase preservation, range assumptions and explicit overflow behavior.
+- Compare only the costs that can be isolated without changing temporal semantics. Do not benchmark invalid or rounded representations as equivalent.
+- Keep P-A, P-D and P-E as distinct candidate mechanisms. A lower result in one synthetic workload is not a universal winner.
+- P-F is conditional on a demonstrated gap; no hybrid prototype is justified merely because the architecture baseline uses the word “hybrid”.
+- Do not introduce physical phase, internal WAIT, VDP microtiming or UNKNOWN event precedence to make a candidate benchmarkable.
+
+## 6. Validation and gate exit
+
+1. Run the complete disposable R3 unittest suite on the exact branch HEAD; the runner must verify approved R1 and R2 source immutability and a clean worktree.
+2. Run the P-A matrices and paired P-D/P-E matrices on the configured Windows x64 runner; retain raw JSON artifacts and SHA-256 digests.
+3. Verify that output equivalence and no-mutation properties hold before accepting timing samples.
+4. Audit every metric against its workload and candidate. Report unavailable fields as BLOCKED/NOT MEASURED, not zero.
+5. Record environment, Python version, exact SHA, runner, CPU timer resolution, seed, fixture, sample count, quantile estimator and probe limitations.
+6. Reconcile findings and produce a R3 closeout recommendation. R3 is approved only after review and explicit owner approval on the exact SHA. R3 approval does not approve R4/R5.
+
+**Current disposition:** instrumentation has been added to the disposable benchmark runners and unit tests; CI execution and artifact review are still pending. R3 remains NOT APPROVED.
