@@ -8,7 +8,7 @@
 
 - **Issue:** [#1631](https://github.com/leonardo201800478/SUN/issues/1631).
 - **Branch:** `research/r3-r1-v0322-c16-20261209`; base `main` em `5bb5c1b8ef7411dcd25b240da2446cd1665db461`.
-- **HEAD da branch antes da PR:** `cad4be36cfc68ad8aa25c4b81f86a90e5036c825`.
+- **HEAD da branch antes da PR:** `664b89e8231c0f644c9941051e2c4b8c09f5f291`.
 - **Escopo:** revalidar P-A/P-D/P-E sob R1 v0.3.22 e fechar observabilidade C16, preservando W06/W07 UNKNOWN e limites candidate-local W09.
 - **Instrumentação:** `allocation_probe.py` registra peak/current Python-traced bytes e net-positive retained blocks/bytes fora da região cronometrada. Não mede churn total, memória nativa ou RSS.
 - **Documentos:** `docs/temporal-core/R3_V0_3_22_EXECUTION_PLAN.md` e `R3_C16_RESOURCE_AUDIT.md`.
