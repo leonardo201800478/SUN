@@ -7,8 +7,8 @@
 ## R3 — retomada sob R1 v0.3.22 (09/12/2026)
 
 - **Issue:** [#1631](https://github.com/leonardo201800478/SUN/issues/1631).
-- **Branch:** `research/r3-r1-v0322-c16-20261209b`; base `main` em `5bb5c1b8ef7411dcd25b240da2446cd1665db461`.
-- **HEAD da branch antes da PR:** `ceec4b33b462753ab75dd41f10bb691f6e3ed2bb`.
+- **Branch:** `research/r3-r1-v0322-c16-20261209c`; base `main` em `5bb5c1b8ef7411dcd25b240da2446cd1665db461`.
+- **Base do branch de revalidação atual:** `620f8fa6729e5780099b2a18d91271be61671872`.
 - **Escopo:** revalidar P-A/P-D/P-E sob R1 v0.3.22 e fechar observabilidade C16, preservando W06/W07 UNKNOWN e limites candidate-local W09.
 - **Instrumentação:** `allocation_probe.py` registra peak/current Python-traced bytes e net-positive retained blocks/bytes fora da região cronometrada. Não mede churn total, memória nativa ou RSS.
 - **Documentos:** `docs/temporal-core/R3_V0_3_22_EXECUTION_PLAN.md` e `R3_C16_RESOURCE_AUDIT.md`.
@@ -16,7 +16,7 @@
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
 **Última atualização:** 2026-12-09 — retomada R3/C16
-**Branch desta atualização:** `research/r3-r1-v0322-c16-20261209b`
+**Branch desta atualização:** `research/r3-r1-v0322-c16-20261209c`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
 **HEAD da main após closeout documental #1501:** `c9d7eb170ed904c0a6f64f8957bc260bf1f4590e` (base da fatia VDP-SMS1-001).
