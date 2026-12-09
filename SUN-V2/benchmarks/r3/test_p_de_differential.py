@@ -30,6 +30,7 @@ from p_a_deadline_lifecycle import (
     dispatch_deadline as p_a_dispatch_deadline,
     publish_deadline as p_a_publish_deadline,
     replace_deadline as p_a_replace_deadline,
+    schedule_microstep as p_a_schedule_microstep,
 )
 from p_a_instruction_catchup import AObligation, AParticipant
 
@@ -51,6 +52,7 @@ from p_d_discrete_agenda import (
     dispatch_event as p_d_dispatch_event,
     publish as p_d_publish,
     publish_with_context as p_d_publish_with_context,
+    schedule_microstep as p_d_schedule_microstep,
     request_cancel as p_d_request_cancel,
     replace_with_context as p_d_replace_with_context,
 )
@@ -70,7 +72,7 @@ def _p_a_w05_state(book):
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
             item.effect_id, item.status.value, item.microstep,
-            item.phase_order, item.phase_evidence,
+            item.phase_order, item.phase_evidence, item.commutative,
         ) for item in book.deadlines)),
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
@@ -92,7 +94,7 @@ def _p_d_w05_state(state):
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
             item.effect_id, item.status.value, item.microstep,
-            item.phase_order, item.phase_evidence,
+            item.phase_order, item.phase_evidence, item.commutative,
         ) for item in state.events)),
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
@@ -971,6 +973,56 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(pa_close.code.value, "Accepted")
         self.assertEqual(pd_close.code.value, pa_close.code.value)
         self.assertEqual(_p_a_w05_state(pa_close.book), _p_d_w05_state(pd_close.state))
+
+
+    def test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_machine = (
+            AParticipant("cpu", Fraction(0), Fraction(100)),
+            AParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        pd_machine = (
+            AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+            AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(pa_machine, names),
+            owner="cpu", identity="replace-class-block", generation=0,
+            at_common=Fraction(10), effect_id="replace-class-block-old",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_machine, names),
+            owner="cpu", identity="replace-class-block", generation=0,
+            at_common=Fraction(10), effect_id="replace-class-block-old",
+        )
+        cases = (
+            ((("deadline_publish", names),), pa_machine, pd_machine),
+            ((("deadline_replace", frozenset()),), pa_machine, pd_machine),
+            ((("deadline_replace", frozenset({"vdp"})),), pa_machine, pd_machine),
+            ((("deadline_replace", names),), (pa_machine[0],), (pd_machine[0],)),
+        )
+        for declarations, pa_participants, pd_participants in cases:
+            with self.subTest(declarations=declarations, participants=pa_participants):
+                pa_context = ADeadlineContext(
+                    pa_participants, names, input_participants=declarations)
+                pd_context = AgendaContext(
+                    pd_participants, names, input_participants=declarations)
+                pa = p_a_replace_deadline(
+                    pa_initial.book, pa_context, owner="cpu",
+                    identity="replace-class-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
+                )
+                pd = p_d_replace_with_context(
+                    pd_initial.state, pd_context, owner="cpu",
+                    identity="replace-class-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
+                )
+                self.assertEqual(pa.code.value, "Blocked")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, pa_initial.book)
+                self.assertEqual(pd.state, pd_initial.state)
 
 
     def test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a(self):

@@ -27,6 +27,7 @@ from p_a_deadline_lifecycle import (
     dispatch_deadline,
     publish_deadline,
     replace_deadline,
+    schedule_microstep,
 )
 from chronos_reference import (
     ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, make_state,
@@ -46,6 +47,7 @@ from deadline_reference import (
     dispatch_deadline as r2_dispatch_deadline,
     publish_deadline as r2_publish_deadline,
     replace_deadline as r2_replace_deadline,
+    schedule_microstep as r2_schedule_microstep,
 )
 
 
