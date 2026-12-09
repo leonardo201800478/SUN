@@ -1,9 +1,10 @@
 # R3 FUP-01 — W05/R2-T06/T15 traceability matrix
 
 **Status:** PARTIAL — traceability consolidation, not a gate approval
-**R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
-**P-A/W05 evidence:** PR #1290 latest validated HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS. Prior incremental validations: CI #46205127658 on `d3b803bb262c095b1ba2e74ddd80fe6713224e19`; CI #46205458818 on `b38f329854419c111c27dd8baeb069236d8b9df9`. R2 remains the approved baseline.
-**Latest CI:** W05 all-operations candidate on PR #1296, CI [#46213397812 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); see Section 12 for platform results and artifact hashes.
+**Historical R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
+**Historical P-A/W05 evidence:** PR #1290 HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS; prior incremental validations #46205127658 and #46205458818.
+**Historical crosswalk snapshot:** PR #1296, CI [#46213397812](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); Sections 1–13 retain that earlier evidence and its limitations.
+**Current validation:** PR #1634, code/test HEAD `ce6b837b418447acf6d31213027fbbbfd866f709`, CI [#48302640934 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/48302640934); R3 536/536 Linux/Windows, R2 419/419 Linux/Windows, R2-B 411/411 Linux/Windows. Current dispositions are in Sections 14–17.
 **Scope:** W05 generation replacement, deadline publication/cancellation, arbitration, watermark interaction and generation fencing.
 
 ## 1. Interpretation
@@ -259,7 +260,9 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 - **Classification:** **CANDIDATE-LOCAL / NOT COMPARABLE** for `claim_next()` without W. It is a selection primitive, not the R2/P-A logical claim operation.
 - **Disposition:** preserve the distinction. Do not count the local claim as R2 equivalence. Existing tests are discriminating evidence; no change to R2 or P-D is justified.
 
-### 13.3 R2 `schedule_microstep` and P-D
+### 13.3 R2 `schedule_microstep` and P-D — historical disposition
+
+**Superseded by §15:** the following describes the earlier gap before the explicit P-D operation was added. Current P-A/R2 and P-D/P-A evidence is documented in §15.
 
 - **R1 contract:** §5 rule 7 requires explicit same-instant microstep/delta-cycle progress with a finite safety limit. It does not prescribe a concrete API.
 - **R2 observation:** `schedule_microstep()` admits a same-instant child at `current_microstep + 1`, validates the descriptor and finite limit, and preserves the book on rejection. R2 tests include `test_same_instant_child_increments_microstep`, `test_same_instant_child_preserves_an_earlier_closed_watermark`, `test_same_instant_child_at_closed_watermark_is_late_without_mutation`, `test_microstep_limit_is_explicit_and_does_not_mutate` and `test_invalid_microstep_descriptors_are_invalid_input_without_exception`.
@@ -283,7 +286,7 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 - W06 physical phase remains **UNKNOWN**; synthetic phase bases remain distinct and are not promoted to physical evidence.
 - W07 physical B/C relation remains **UNKNOWN/BLOCKED**; `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE` remains preserved, with no insertion-order precedence.
 - W09 remains **CANDIDATE-LOCAL** where per-device acknowledge ledgers or deadline owner/effect identity are absent; no ledger or identity is fabricated.
-- The four targeted gaps now have explicit dispositions, but the remaining Partial rows in §§2–3 and the broader R2-T06/T15 crosswalk are not all closed. **FUP-01 remains PARTIAL; R3 remains HOLD.**
+- At the time of this original addendum, remaining rows in §§2–3 were not fully reconciled. Sections 14–17 provide the current inventory and evidence update; residual non-comparable/candidate-local cases remain explicit. **FUP-01 remains PARTIAL; R3 remains HOLD.**
 - No R1/R2 source, production Rust/CHRONOS code, or hardware model was changed.
 
 
