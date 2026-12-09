@@ -127,7 +127,7 @@ def candidate_book():
 
 
 class TransactionSnapshotProjectionTests(unittest.TestCase):
-    def test_maps_all_shared_lifecycle_states_and_roundtrips_through_r2(self):
+    def test_maps_r2_compatible_lifecycle_states_and_roundtrips_through_r2(self):
         full_book = candidate_book()
         r2_compatible_book = TransactionBook(tuple(
             item for item in full_book.transactions if item.state is not TxState.WAITING
@@ -174,6 +174,23 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.transactions, projected.projection.records)
+
+    def test_waiting_candidate_label_is_not_a_complete_r2_wait_cycle(self):
+        projected = project_transaction_book(candidate_book())
+        self.assertEqual(projected.code, TransactionProjectionCode.OK)
+        waiting = next(
+            item for item in projected.projection.records
+            if item.state is TransactionState.WAITING
+        )
+        self.assertEqual(waiting.wait_source, "external")
+        self.assertTrue(any("WAIT/TW" in item for item in projected.projection.unrepresented))
+
+        state = r2_machine_state(transactions=projected.projection.records)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIn("complete WAIT/TW payload", captured.detail)
+        self.assertIs(captured.active_state, state)
+        self.assertIsNone(captured.artifact)
 
     def test_same_transaction_projection_is_reachable_from_both_candidate_states(self):
         book = candidate_book()
