@@ -3,7 +3,7 @@
 **Gate:** R3 — disposable temporal prototypes and comparative evidence
 **Status:** IN PROGRESS — NOT APPROVED
 **Tracking:** [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631)
-**Work branch:** `research/r3-r1-v0322-c16-20261209`
+**Work branch:** `research/r3-r1-v0322-c16-20261209b`
 **Base main:** `5bb5c1b8ef7411dcd25b240da2446cd1665db461`
 **Current R3 work must remain disposable and isolated under `SUN-V2/benchmarks/r3/`.**
 
@@ -89,4 +89,4 @@ The historical benchmark run #46217265563 used R3 HEAD `e10fb58a8304bf449001ec74
 5. Record environment, Python version, exact SHA, runner, CPU timer resolution, seed, fixture, sample count, quantile estimator and probe limitations.
 6. Reconcile findings and produce a R3 closeout recommendation. R3 is approved only after review and explicit owner approval on the exact SHA. R3 approval does not approve R4/R5.
 
-**Current disposition:** instrumentation has been added to the disposable benchmark runners and unit tests; CI execution and artifact review are still pending. R3 remains NOT APPROVED.
+**Current disposition:** the first PR CI run failed in the legacy R3 suite (493 tests: 38 failures, 4 errors) before benchmark matrices; diagnostics are being expanded and the stale R2 snapshot/replay projections and W06 fixture are under revalidation. R3 remains NOT APPROVED.
