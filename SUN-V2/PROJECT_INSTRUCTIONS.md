@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no closeout `SUN-V2/docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`, commit `df75791b44edff13f181aeb9c1992fdd4bf0494a` e blob contratual `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; R2 continua BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A revisão complementar do objeto exato confirmou EXIT-01/02/03 sem blocker normativo novo e registrou a resolução de `TRACE-C16-R2-MAPPING`. A PR #1605 foi integrada na `main` no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head exato `75909450313bc01afca4f7b9077e37d3b42a9415`. R2-B continua derivado e AUD-005 permanece pendente para o próprio gate R2. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no closeout `SUN-V2/docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`, commit `5846937a7` e blob contratual `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; R2 continua BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A revisão complementar do objeto exato confirmou EXIT-01/02/03 sem blocker normativo novo e registrou a resolução de `TRACE-C16-R2-MAPPING`. A PR #1605 foi integrada na `main` no merge SHA `c995684afcbfce9baa021398cff3941f5b98eab0`; CI [#47995225770](https://github.com/leonardo201800478/SUN/actions/runs/47995225770) SUCCESS no head exato `75909450313bc01afca4f7b9077e37d3b42a9415`. R2-B continua derivado e AUD-005 permanece pendente para o próprio gate R2. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 ## 1. Papel, missão e escopo
 
@@ -62,7 +62,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. O estado vigente em 09/12/2026 é: R0 APROVADO; R1 v0.3.22 APROVADO no closeout do commit exato `df75791b44edff13f181aeb9c1992fdd4bf0494a`; R2 publicado e BLOCKED / NÃO APROVADO; R3–R5 NÃO APROVADOS. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal foi integrado pela PR #1605. AUD-005, reauditoria independente, closeout e aprovação explícita continuam pendentes para R2.
+A ordem R0–R5 continua mandatória. O estado vigente em 09/12/2026 é: R0 APROVADO; R1 v0.3.22 APROVADO no closeout do commit exato `5846937a7`; R2 publicado e BLOCKED / NÃO APROVADO; R3–R5 NÃO APROVADOS. As PRs iniciais AUD-001–008 permanecem integradas; o follow-up consolidado AUD-004/AUD-006 e precedência temporal foi integrado pela PR #1605. AUD-005, reauditoria independente, closeout e aprovação explícita continuam pendentes para R2.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|

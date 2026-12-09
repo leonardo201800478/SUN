@@ -8,7 +8,7 @@
 ## Identidade imutável
 
 - Repositório: `leonardo201800478/SUN`
-- Commit auditado: `df75791b44edff13f181aeb9c1992fdd4bf0494a`
+- Commit auditado: `5846937a7`
 - Contrato auditado: `SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`
 - Blob SHA-1 do contrato: `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`
 - Baseline: R1 v0.3.22

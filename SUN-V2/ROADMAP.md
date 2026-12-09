@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no [closeout exato](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md), commit `df75791b44edff13f181aeb9c1992fdd4bf0494a` e blob contratual `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; R2 permanece BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. O escopo consolidado de arquitetura está em [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md). Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no [closeout exato](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md), commit `5846937a7` e blob contratual `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`; R2 permanece BLOCKED / NÃO APROVADO e R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. O escopo consolidado de arquitetura está em [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md). Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -24,7 +24,7 @@
 
 | Janela indicativa | Frente | Trabalho mínimo | Critério de saída |
 |---|---|---|---|
-| Dias 1–2 | **R1 — fechamento** | Revisar a baseline v0.3.22, confirmar C16, executar revisão complementar no objeto exato e registrar EXIT-01/02/03. | **APROVADO:** closeout `R1_V0_3_22_CLOSEOUT.md`, commit `df75791b44edff13f181aeb9c1992fdd4bf0494a` e blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. R2 é o próximo gate e permanece BLOCKED até seu próprio closeout. |
+| Dias 1–2 | **R1 — fechamento** | Revisar a baseline v0.3.22, confirmar C16, executar revisão complementar no objeto exato e registrar EXIT-01/02/03. | **APROVADO:** closeout `R1_V0_3_22_CLOSEOUT.md`, commit `5846937a7` e blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. R2 é o próximo gate e permanece BLOCKED até seu próprio closeout. |
 | Dias 3–4 | **R2 — revalidação direcionada** | **PUBLICADO NA MAIN:** PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS — R2 378/378 e 57/57 mutantes KILLED; R2-B 401/401 e 23/23 mutantes KILLED; P_d/H_d PASS. | Próxima etapa: auditoria adversarial independente pelo Antigravity/VS Code. R2 permanece BLOCKED até revisão, closeout e aprovação explícita. |
 | Dias 5–6 | **R3 — decisão de implementação** | Reutilizar protótipos e comparativos existentes; fechar somente decisões necessárias à arquitetura SMS. Manter `MachineTime(u128)` e coordenação híbrida como propostas da baseline; avaliar agenda sem declarar vencedor universal. Não abrir campanha ampla de microbenchmarks. | Alternativa escolhida com evidência, limitações e UNKNOWN preservados; protótipos continuam descartáveis. Aprovação explícita de R3. |
 | Dia 7 | **R4 — revisão adversarial** | Revisar R1–R3 reconciliados, riscos de composição, WAIT/TW, eventos simultâneos, transações e snapshot/replay. Corrigir ou aceitar formalmente findings com severidade e justificativa. | Dossiê adversarial atual, findings P0/P1 resolvidos ou aceitos pelo responsável; aprovação explícita de R4. |
@@ -317,7 +317,7 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0 APROVADO.
-- R1 v0.3.22 APROVADO; closeout no commit `df75791b44edff13f181aeb9c1992fdd4bf0494a`.
+- R1 v0.3.22 APROVADO; closeout no commit `5846937a7`.
 - R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente; closeouts/ADRs anteriores permanecem históricos.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
 - R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
