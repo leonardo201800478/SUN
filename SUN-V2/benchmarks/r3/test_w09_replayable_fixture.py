@@ -190,6 +190,7 @@ def _p_a_state(data):
             nmi_edge_pending=irq["nmi_edge_pending"],
             accepted=irq["accepted"],
             acknowledge_active=irq["acknowledge_active"],
+            acknowledge_started=irq["acknowledge_active"],
             vector_sampled=irq["vector_sampled"],
             device_effect_presence=PAAckPresence(irq["device_effect_presence"]),
             device_effect_commit=PAAckCommit(irq["device_effect_commit"]),
@@ -450,6 +451,10 @@ def _r2_step(data, name, args):
         result = r2_capture(_r2_state(source_state))
         artifact_data = _r2_artifact_data(result.artifact)
     elif name == "restore":
+        if data["artifact"] is None:
+            raise AssertionError(
+                f"R2 capture unavailable before restore: {data.get('detail', '')}"
+            )
         artifact = _r2_artifact(data["artifact"])
         result = r2_restore(
             _r2_state(active_state),
@@ -461,6 +466,10 @@ def _r2_step(data, name, args):
         )
         artifact_data = _r2_artifact_data(result.artifact)
     elif name == "replay":
+        if data["restored_state"] is None:
+            raise AssertionError(
+                f"R2 restore unavailable before replay: {data.get('detail', '')}"
+            )
         restored = _r2_state(data["restored_state"])
         participants = tuple(
             Participant(item.name, item.progress_common, _fraction(args["safe_horizon"]))
@@ -678,7 +687,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             PADeadlineRecord(
                 "new-generation",
                 2,
-                Fraction(9),
+                Fraction(11),
                 PADeadlineState.SCHEDULED,
             ),
             PADeadlineRecord(
@@ -718,7 +727,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
                 PADomainState("cpu", Fraction(10), Fraction(1, 3)),
                 PADomainState("vdp", Fraction(10), Fraction(2, 7)),
             ),
-            watermark=Fraction(8),
+            watermark=Fraction(10),
             deadlines=deadlines,
             transactions=transactions,
             interrupts=PAInterruptRecord(nmi_level=False),
@@ -975,7 +984,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
+        self.assertTrue(fixture["all_equal"], str(fixture["first_divergence"]))
         self.assertIsNone(fixture["first_divergence"])
         self.assertEqual(len(fixture["cuts"]), len(operations))
         final_left = fixture["cuts"][-1]["left_state"]
