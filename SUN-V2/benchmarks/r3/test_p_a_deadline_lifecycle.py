@@ -55,6 +55,7 @@ def to_r2_context(
     extra_phase_basis: APhaseBasis | None = None,
     extra_phase_order: int | None = None,
     extra_phase_evidence: str | None = None,
+    extra_phase_owner: str | None = None,
 ):
     """Build a synthetic, profile-owned R2 phase registry for comparable fixtures."""
     state = make_state(
@@ -89,16 +90,16 @@ def to_r2_context(
             if item.phase_basis is not None and item.phase_order is not None:
                 phase_orders.add(item.phase_order)
                 if item.phase_evidence is not None:
-                    evidence_ids.add(item.phase_evidence)
+                    evidence_ids.add((f"{item.phase_evidence}:{item.owner}", item.owner))
         for item in book.pending_cancellations:
             if item.phase_basis is not None and item.phase_order is not None:
                 phase_orders.add(item.phase_order)
                 if item.phase_evidence is not None:
-                    evidence_ids.add(item.phase_evidence)
+                    evidence_ids.add((f"{item.phase_evidence}:{item.owner}", item.owner))
     if extra_phase_basis is not None and extra_phase_order is not None:
         phase_orders.add(extra_phase_order)
-        if extra_phase_evidence is not None:
-            evidence_ids.add(extra_phase_evidence)
+        if extra_phase_evidence is not None and extra_phase_owner is not None:
+            evidence_ids.add((f"{extra_phase_evidence}:{extra_phase_owner}", extra_phase_owner))
     if not phase_orders:
         return state
     relation_id = "r3-p-a-synthetic-profile-phase-relation"
@@ -124,9 +125,9 @@ def to_r2_context(
             profile_revision=state.profile_revision,
             scopes=scopes,
             source="synthetic-r3-fixture",
-            source_domain=sorted(context.expected_participants)[0],
+            source_domain=source_domain,
         )
-        for evidence_id in sorted(evidence_ids)
+        for evidence_id, source_domain in sorted(evidence_ids)
     )
     return replace(
         state,
@@ -146,7 +147,11 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
                 effect_id=item.effect_id,
                 commutative=item.commutative,
                 phase_order=item.phase_order,
-                phase_evidence=item.phase_evidence,
+                phase_evidence=(
+                    f"{item.phase_evidence}:{item.owner}"
+                    if item.phase_basis is not None and item.phase_evidence is not None
+                    else item.phase_evidence
+                ),
                 microstep=item.microstep,
                 status=R2DeadlineStatus(item.status.value),
                 phase_relation_id=(
@@ -172,7 +177,11 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
                 at_common=item.at_common,
                 microstep_level=item.microstep_level,
                 phase_order=item.phase_order,
-                phase_evidence=item.phase_evidence,
+                phase_evidence=(
+                    f"{item.phase_evidence}:{item.owner}"
+                    if item.phase_basis is not None and item.phase_evidence is not None
+                    else item.phase_evidence
+                ),
                 phase_relation_id=(
                     "r3-p-a-synthetic-profile-phase-relation"
                     if item.phase_basis is not None else None
@@ -246,11 +255,16 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             to_r2_context(
                 context, book, kwargs.get("phase_basis"),
                 kwargs.get("phase_order"), kwargs.get("phase_evidence"),
+                kwargs.get("owner"),
             ),
             **(
                 oracle_kwargs
                 | ({
-                    "phase_relation_id": "r3-p-a-synthetic-profile-phase-relation"
+                    "phase_relation_id": "r3-p-a-synthetic-profile-phase-relation",
+                    "phase_evidence": (
+                        f"{kwargs.get('phase_evidence')}:{kwargs.get('owner')}"
+                        if kwargs.get("phase_evidence") is not None else None
+                    ),
                 } if kwargs.get("phase_basis") is not None else {})
             ),
         )
@@ -752,11 +766,11 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         expected = r2_cancel_deadline(
             to_r2_book(first.book),
             to_r2_context(
-                self.context, first.book, basis, 1, "cancel-capture"
+                self.context, first.book, basis, 1, "cancel-capture", "cpu"
             ),
             owner="cpu", identity="irq", generation=0,
             at_common=Fraction(10), phase_order=1,
-            phase_evidence="cancel-capture",
+            phase_evidence="cancel-capture:cpu",
             phase_relation_id="r3-p-a-synthetic-profile-phase-relation",
         )
         self.compare(result, expected)
