@@ -143,8 +143,8 @@ The P-A causal retained-memory peak and the P-A paired observation are investiga
 
 ## 7. Current R1 v0.3.22 benchmark and C16 package — CI #48302640934
 
-**Code/test HEAD:** `ce6b837b418447acf6d31213027fbbbfd866f709` on `research/r3-r1-v0322-c16-20261209c`.  
-**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.  
+**Code/test HEAD:** `ce6b837b418447acf6d31213027fbbbfd866f709` on `research/r3-r1-v0322-c16-20261209c`.
+**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
 **Environment:** Windows x64, Python 3.14.10, 30 wall-time samples per benchmark point.
 
 ### Executed matrix

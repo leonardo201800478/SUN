@@ -113,9 +113,9 @@ Os resultados acima pertencem exclusivamente ao SHA `1d647326faf487ee778484fdaa5
 
 ## 8. Atualização do FUP-01 e validação no HEAD ce6b837 (09/12/2026)
 
-**PR:** #1634, aberta, Draft, sem merge.  
-**Branch:** `research/r3-r1-v0322-c16-20261209c`.  
-**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.  
+**PR:** #1634, aberta, Draft, sem merge.
+**Branch:** `research/r3-r1-v0322-c16-20261209c`.
+**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.
 **CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
 
 ### Resultados executáveis

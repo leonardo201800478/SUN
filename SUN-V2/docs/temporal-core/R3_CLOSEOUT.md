@@ -272,9 +272,9 @@ Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta pos
 
 ## Addendum — R3 v0.3.22, FUP-01 e C16 no HEAD ce6b837 (09/12/2026)
 
-**PR #1634:** aberta, Draft, sem merge; base `main`.  
-**Branch:** `research/r3-r1-v0322-c16-20261209c`.  
-**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.  
+**PR #1634:** aberta, Draft, sem merge; base `main`.
+**Branch:** `research/r3-r1-v0322-c16-20261209c`.
+**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.
 **CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
 
 ### Validação por SHA

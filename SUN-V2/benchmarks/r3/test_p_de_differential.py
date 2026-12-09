@@ -1048,6 +1048,35 @@ class CandidateDifferentialTests(unittest.TestCase):
                 self.assertEqual(pa.book, ADeadlineBook())
                 self.assertEqual(pd.state, AgendaState())
 
+
+    def test_p_d_w05_owner_progress_equal_deadline_without_microstep_is_indeterminate_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(5), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(5), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+        )
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="owner-progress-equal", generation=0,
+            at_common=Fraction(5), effect_id="owner-progress-equal-effect",
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="owner-progress-equal", generation=0,
+            at_common=Fraction(5), effect_id="owner-progress-equal-effect",
+            microstep=0,
+        )
+        self.assertEqual(pa.code.value, "IndeterminateCausalOrder")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.deadlines, ())
+        self.assertEqual(pd.state.events, ())
+
     def test_p_d_w05_pending_cancel_may_cross_c_but_not_deadline_d(self):
         names = frozenset(("cpu", "vdp"))
         pa_context = ADeadlineContext(
