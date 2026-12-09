@@ -15,7 +15,7 @@ from p_e_sync_on_demand import SyncDomain, SyncState  # noqa: E402
 from r3_candidate_snapshots import SnapshotCode, capture  # noqa: E402
 from snapshot_reference import (  # noqa: E402
     InterruptRecord, MachineState, SnapshotCode as R2SnapshotCode,
-    capture as r2_capture,
+    capture as r2_capture, build_replay_log,
 )
 from pe_r2_snapshot_envelope_audit import (  # noqa: E402
     EnvelopeAuditCode, audit_pe_envelope, compare_pe_r2_envelopes,
@@ -58,6 +58,15 @@ class PeR2EnvelopeAuditTests(unittest.TestCase):
             transactions=(),
             interrupts=InterruptRecord(),
             input_cursor=0,
+            replay_log=build_replay_log(
+                replay_id="replay-default",
+                rom_sha256="1" * 64,
+                profile=profile,
+                initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.22",
+                model_version=version,
+                entries=(),
+            ),
         )
         result = r2_capture(state)
         self.assertEqual(result.code, R2SnapshotCode.OK)
