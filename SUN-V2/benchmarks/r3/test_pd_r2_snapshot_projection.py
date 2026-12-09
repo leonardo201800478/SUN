@@ -381,6 +381,8 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             profile=unsupported_cut.profile,
             model_version=unsupported_cut.model_version,
             state=unsupported_cut,
+            replay_log=unsupported_cut.replay_log,
+            profile_revision=unsupported_cut.profile_revision,
         )
         restored = r2_restore(
             active,
@@ -391,6 +393,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             parent_causal_line_id=unsupported_cut.causal_line_id,
         )
         self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE, restored.detail)
+        self.assertIn("unsupported causal cut", restored.detail)
         self.assertIs(restored.active_state, active)
         self.assertIsNone(restored.artifact)
         self.assertIsNone(restored.restored_state)
