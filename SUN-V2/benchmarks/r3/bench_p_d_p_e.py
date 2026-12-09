@@ -14,7 +14,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
@@ -111,15 +111,12 @@ def _measure(operation, cpu_enabled: bool) -> tuple[int, int | None, object]:
     return time.perf_counter_ns() - wall_start, cpu_elapsed, output
 
 
-def _allocation_probe(operation, expected) -> int:
-    """Measure peak Python allocation separately from latency samples."""
-    tracemalloc.start()
-    output = operation()
-    _, peak = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+def _allocation_probe(operation, expected) -> dict[str, int]:
+    """Measure traced allocation/memory metrics outside latency samples."""
+    output, metrics = measure_traced_allocations(operation)
     if output != expected:
         raise RuntimeError("allocation probe changed deterministic output")
-    return peak
+    return metrics
 
 
 def _build_deadline_pair(domains: int, count: int, density: str):
@@ -224,8 +221,8 @@ def run_p_d_point(domains: int, count: int, density: str,
             if cpu_enabled:
                 cpu_samples[f"{name}_cpu_ns"].append(cpu)
 
-    peak_a = _allocation_probe(p_a_operation, expected)
-    peak_d = _allocation_probe(p_d_operation, expected)
+    allocation_a = _allocation_probe(p_a_operation, expected)
+    allocation_d = _allocation_probe(p_d_operation, expected)
     return {
         "family": "P-D W01/W02/W05 basic watermark close",
         "comparison_scope": "P-A/P-D basic atomic close_watermark path only; participant-context checks, cancellation arbitration, claim_next without watermark and schedule_microstep are excluded",
@@ -236,14 +233,14 @@ def run_p_d_point(domains: int, count: int, density: str,
             "summary_wall_ns": summary(samples["p_a_wall_ns"]),
             "samples_cpu_ns": cpu_samples["p_a_cpu_ns"] if cpu_enabled else None,
             "summary_cpu_ns": summary(cpu_samples["p_a_cpu_ns"]) if cpu_enabled else None,
-            "peak_tracemalloc_bytes_separate_probe": peak_a,
+            **allocation_a,
         },
         "p_d": {
             "samples_wall_ns": samples["p_d_wall_ns"],
             "summary_wall_ns": summary(samples["p_d_wall_ns"]),
             "samples_cpu_ns": cpu_samples["p_d_cpu_ns"] if cpu_enabled else None,
             "summary_cpu_ns": summary(cpu_samples["p_d_cpu_ns"]) if cpu_enabled else None,
-            "peak_tracemalloc_bytes_separate_probe": peak_d,
+            **allocation_d,
         },
         "claimed_count": len(expected),
         "output_digest": repr(expected),
@@ -388,8 +385,8 @@ def run_p_e_point(fan_in: int, scale: int, kind: str,
             if cpu_enabled:
                 cpu_samples[f"{name}_cpu_ns"].append(cpu)
 
-    peak_a = _allocation_probe(p_a_operation, expected)
-    peak_e = _allocation_probe(p_e_operation, expected)
+    allocation_a = _allocation_probe(p_a_operation, expected)
+    allocation_e = _allocation_probe(p_e_operation, expected)
     return {
         "family": "P-E W03/W04 causal synchronization",
         "parameters": {"kind": kind, "fan_in": fan_in, "depth_or_observations": scale},
@@ -399,14 +396,14 @@ def run_p_e_point(fan_in: int, scale: int, kind: str,
             "summary_wall_ns": summary(samples["p_a_wall_ns"]),
             "samples_cpu_ns": cpu_samples["p_a_cpu_ns"] if cpu_enabled else None,
             "summary_cpu_ns": summary(cpu_samples["p_a_cpu_ns"]) if cpu_enabled else None,
-            "peak_tracemalloc_bytes_separate_probe": peak_a,
+            **allocation_a,
         },
         "p_e": {
             "samples_wall_ns": samples["p_e_wall_ns"],
             "summary_wall_ns": summary(samples["p_e_wall_ns"]),
             "samples_cpu_ns": cpu_samples["p_e_cpu_ns"] if cpu_enabled else None,
             "summary_cpu_ns": summary(cpu_samples["p_e_cpu_ns"]) if cpu_enabled else None,
-            "peak_tracemalloc_bytes_separate_probe": peak_e,
+            **allocation_e,
         },
         "applied_count": len(expected),
         "output_digest": repr(expected),
@@ -541,7 +538,7 @@ def run_w08_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict:
             if cpu_enabled:
                 cpu_samples[f"{name}_cpu_ns"].append(cpu)
 
-    peaks = {
+    allocation_probes = {
         name: _allocation_probe(operation, expected)
         for name, operation in operations.items()
     }
@@ -555,7 +552,7 @@ def run_w08_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict:
                 "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
                 "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
                 "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
-                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+                **allocation_probes[name],
             }
             for name in operations
         },
@@ -618,7 +615,7 @@ def run_w08_resource_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict
             samples[f"{name}_wall_ns"].append(wall)
             if cpu_enabled:
                 cpu_samples[f"{name}_cpu_ns"].append(cpu)
-    peaks = {
+    allocation_probes = {
         name: _allocation_probe(operation, expected)
         for name, operation in operations.items()
     }
@@ -632,7 +629,7 @@ def run_w08_resource_point(warmup: int, repeats: int, cpu_enabled: bool) -> dict
                 "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
                 "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
                 "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
-                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+                **allocation_probes[name],
             }
             for name in operations
         },
@@ -720,7 +717,7 @@ def run_w09_candidate_point(
             if cpu_enabled:
                 cpu_samples[f"{name}_cpu_ns"].append(cpu)
 
-    peaks = {
+    allocation_probes = {
         name: _allocation_probe(operation, expected[name])
         for name, operation in operations.items()
     }
@@ -736,7 +733,7 @@ def run_w09_candidate_point(
                 "summary_wall_ns": summary(samples[f"{name}_wall_ns"]),
                 "samples_cpu_ns": cpu_samples[f"{name}_cpu_ns"] if cpu_enabled else None,
                 "summary_cpu_ns": summary(cpu_samples[f"{name}_cpu_ns"]) if cpu_enabled else None,
-                "peak_tracemalloc_bytes_separate_probe": peaks[name],
+                **allocation_probes[name],
             }
             for name in operations
         },
