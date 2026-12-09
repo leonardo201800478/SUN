@@ -93,7 +93,12 @@ def _state_data(context, book, phase_basis_descriptors):
                 "effect_id": item.effect_id,
                 "commutative": item.commutative,
                 "phase_order": item.phase_order,
-                "phase_evidence": item.phase_evidence,
+                "phase_evidence": (
+                        item.phase_evidence[:-len(f":{item.owner}")]
+                        if item.phase_evidence is not None
+                        and item.phase_evidence.endswith(f":{item.owner}")
+                        else item.phase_evidence
+                    ),
                 "microstep": item.microstep,
                 "status": item.status.value,
             }
