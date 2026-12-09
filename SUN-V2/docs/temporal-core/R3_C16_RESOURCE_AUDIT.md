@@ -81,4 +81,4 @@ The current R3 work branch adds `allocation_probe.py` and uses it in P-A and P-D
 
 The snapshot-delta values are explicitly **net retained allocations grouped by traceback**, not cumulative allocation events/churn. The probe remains outside latency samples and verifies deterministic output where the paired harness has an expected result. Unit tests cover successful measurement, exception cleanup and nested-tracing rejection.
 
-**Validation status:** NOT RUN at the time this audit note was written. Fresh CI and artifacts on the current R3 branch SHA are required before treating the instrumentation as validated.
+**Validation status:** first CI attempt failed before benchmark execution; see §5. No fresh C16 benchmark artifacts were produced. The helper's three tests are included in the suite, but the suite-wide FAIL means no aggregate PASS can be claimed.
