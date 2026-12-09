@@ -199,7 +199,7 @@ P-A trace and W05 report `all_equal=true`. Linux/Windows corpus equivalence pass
 
 P-A replayable preserves the same four divergences: `W06_DISTINCT_SYNTHETIC_PHASE_BASES_KEEP_P_A_UNKNOWN`, `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE`, `W09_AGGREGATE_ACK_STATE_IS_NOT_R2_PER_DEVICE_COMPARABLE`, and `W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_CANDIDATE_LOCAL`.
 
-**Disposition:** all measurements remain `SYNTHETIC_EXPERIMENT`. No candidate winner or adoption decision is selected. No Rust runtime performance, SMS hardware timing, native memory, frame pacing, input-to-photon latency or 60 FPS result is established. The new P-D `schedule_microstep` operation is covered by functional tests but explicitly excluded from the paired benchmark matrix. R3 remains HOLD / NOT APPROVED; FUP-01 remains PARTIAL.
+**Disposition:** all measurements remain `SYNTHETIC_EXPERIMENT`. No candidate winner or adoption decision is selected. No Rust runtime performance, SMS hardware timing, native memory, frame pacing, input-to-photon latency or 60 FPS result is established. The P-D `schedule_microstep` operation is covered by functional P-A/R2 and P-D/P-A tests, including the chained 0→1→2 boundary follow-up, but is explicitly excluded from the paired benchmark matrix; no performance claim is made for it. R3 remains HOLD / NOT APPROVED; FUP-01 remains PARTIAL.
 
 
 ## 8. Revalidação dos artefatos C16 no HEAD 4b1dc24 (09/12/2026)

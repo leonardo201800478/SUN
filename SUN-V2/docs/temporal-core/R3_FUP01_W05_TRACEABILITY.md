@@ -134,7 +134,7 @@ P-D still has no Failed status or partial-effect ledger, so R2's Failed-state ro
 ### FUP-01 — Scheduled retrograde watermark crosswalk (28/11/2026; CI pendente)
 
 - R2 test_scheduled_deadline_behind_closed_watermark_is_rejected_by_all_operations foi comparado com P-D. O protótipo já rejeitava globalmente eventos Scheduled em/atrás de W, mas faltava um teste diferencial que percorresse as operações equivalentes e verificasse atomicidade.
-- Novo teste: test_p_d_w05_scheduled_event_behind_closed_watermark_is_rejected_by_all_operations. Estado preconstruído D=4/W=5; publish, cancel request, arbitration, close W, dispatch, completion e replacement devem retornar InvalidInput sem alterar o estado. schedule_microstep possui contraparte explícita P-D. A cobertura direta P-A/R2 e P-D/P-A valida child `current_microstep + 1`, preservação de watermark anterior, rejeição em watermark fechado, limite finito com estado inalterado, progressão serializada e cadeia `0 → 1 → 2`; a tentativa adicional no limite retorna `ResourceExhausted` sem mutação. A operação é diretamente comparável somente nesses comportamentos testados, não como equivalência integral de todos os casos/descritores.
+- Novo teste: test_p_d_w05_scheduled_event_behind_closed_watermark_is_rejected_by_all_operations. Estado preconstruído D=4/W=5; publish, cancel request, arbitration, close W, dispatch, completion e replacement devem retornar InvalidInput sem alterar o estado. schedule_microstep não possui operação P-D correspondente e permanece explicitamente não comparável.
 - HEAD 0138fe5d26e7947b2aa5833176fbce5b49156f4f validado por CI #46188350099 SUCCESS: R2 258/258 Linux e Windows; R3 317/317 Linux e Windows; corpus emitter 202/202 por OS; corpora canônico/replayável byte-identical; mutation checks R2 e Rust quality/unit regression PASS. O novo teste Scheduled D=4/W=5 passou Linux/Windows.
 
 
@@ -452,3 +452,13 @@ CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343
 | W05 crosswalk | 16298288584 | 16298253699 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `4655635f19cb601ffb6f0043f80baa3d84a4836fda826270be67f1cf9e8ca4f8` |
 
 Cada par foi baixado e comparado byte a byte: igualdade confirmada e `git_head=e2cdeebfd23008a9b885b3fe59ddde20f496af63` em ambos. Digests e contagens mantêm-se; W06/W07/W09 divergentes permanecem explicitamente preservados.
+
+
+### FUP-01 — microstep chain follow-up
+
+- Test discriminante: `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically`.
+- P-A/R2 and P-D/P-A each execute the same chain at one exact instant with `max_microsteps=2`: `current_microstep=0 → child=1`, then `current_microstep=1 → child=2`.
+- A third request with `current_microstep=2` must return exactly `ResourceExhausted` in both models.
+- Rejection is atomic: each result returns the identical input-state object and an equal full state; normalized P-A/P-D projections also remain equal.
+- The W05 emitter records the post-rejection P-A/P-D projection as a deterministic property cut, not as an independent R2 differential. The R2 oracle remains independent; P-D still uses P-A as comparator.
+- Scope is only this chain/limit behavior. This does not prove every malformed descriptor, physical delta-cycle ordering, or production CHRONOS equivalence.
