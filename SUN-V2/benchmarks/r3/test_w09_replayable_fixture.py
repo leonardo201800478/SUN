@@ -56,6 +56,7 @@ from snapshot_reference import (  # noqa: E402
     DomainState,
     InterruptRecord,
     MachineState,
+    SnapshotCode as R2SnapshotCode,
     TransactionRecord,
     TransactionState,
     SnapshotArtifact,
@@ -811,7 +812,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
 
         r2_candidate = _r2_state(_state_data(source))
         r2_result = r2_capture(r2_candidate)
-        self.assertEqual(r2_result.code, SnapshotCode.INVALID_INPUT)
+        self.assertEqual(r2_result.code, R2SnapshotCode.INVALID_INPUT)
         self.assertIn("deadline identity/owner/effect", r2_result.detail)
         self.assertIs(r2_result.active_state, r2_candidate)
         self.assertIsNone(r2_result.artifact)
