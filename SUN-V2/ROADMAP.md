@@ -106,9 +106,9 @@ Entregas:
 
 ### Fase 1 — contratos temporais (R1)
 
-**Registro histórico — aprovação declarada em 05/12/2026 (PR #1572), SUPERSEDIDO pelo estado atual do projeto em 07/12/2026: Gate R1 NÃO APROVADO.**
+**Status vigente: APROVADO — R1 v0.3.22.** O registro abaixo sobre v0.3.21/PR #1572 é histórico e não substitui o closeout vigente `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md`.
 
-A candidata v0.3.21 e as decisões de `accept_batch()` atômico e `input_cursor` estão publicadas na `main`. A revisão de fechamento está em `S1_R1_V0_3_21_CLOSEOUT_REVIEW.md`; EXIT-01/02/03 foram aprovados, e os findings C06/W ausente e NMI foram resolvidos. A baseline de implementação CHRONOS da PR #1569 continua proposta para deliberação R5, sem substituir a autoridade normativa de R1. A aprovação histórica v0.3.18/PR #1281 permanece preservada.
+O closeout vigente é R1 v0.3.22, com EXIT-01/02/03 aprovados e revisão complementar do objeto exato registrada. A versão v0.3.21/PR #1572 e o registro v0.3.18/PR #1281 são históricos. A baseline de implementação CHRONOS continua proposta para deliberação R5, sem substituir a autoridade normativa de R1.
 
 Entregas:
 - contratos verificáveis de monotonicidade, conversões, progresso local, H_d, watermark e avanço limitado;
@@ -123,7 +123,7 @@ Entregas:
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](R2_TRACEABILITY.md).
+**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -150,7 +150,7 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
-- **R4 — NÃO APROVADO (estado vigente):** fazer uma revisão adversarial concentrada do conjunto R1–R3 atual; preservar findings antigos como histórico e reabrir somente os que ainda afetem a arquitetura escolhida.
+- **R4 — NÃO INICIADO / NÃO APROVADO (estado vigente):** fazer uma revisão adversarial concentrada do conjunto R1–R3 atual; preservar findings antigos como histórico e reabrir somente os que ainda afetem a arquitetura escolhida.
 - **R5 — NÃO APROVADO (estado vigente):** reconciliar a baseline `CHRONOS_IMPLEMENTATION_BASELINE.md` e ADRs aplicáveis, registrar decisão final e interfaces de integração. A PR #1569 publicou uma proposta, não uma aprovação.
 
 **Gate R5 vigente:** NÃO APROVADO. Somente sua aprovação explícita libera código de produção. A Sprint S1 concentra o fechamento sequencial R1–R5 e reserva o início de codificação para depois desse marco.
