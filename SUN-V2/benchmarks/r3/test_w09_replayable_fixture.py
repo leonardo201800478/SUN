@@ -748,6 +748,52 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             input_cursor=99,
         )
 
+        initial = {
+            "source_state": _state_data(source),
+            "active_state": _state_data(active),
+            "artifact": None,
+            "restored_state": None,
+            "replay_result": None,
+        }
+        operations = ({"sequence": 0, "name": "capture", "args": {}},)
+        fixture = capture_differential_fixture(
+            fixture_id="W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_CANDIDATE_LOCAL",
+            provenance={
+                "gate": "R3",
+                "workload": "W09",
+                "classification": "OBSERVATION",
+                "scenario": (
+                    "P-A preserves generation and partial-effect ledgers, but the "
+                    "candidate state does not supply R2 deadline owner/effect identity."
+                ),
+                "scope": "candidate-local P-A generation/partial-effect snapshot",
+                "limitation": (
+                    "R2 comparison is intentionally rejected at capture because "
+                    "owner/effect identity is absent; no such identity is inferred."
+                ),
+            },
+            initial_state=initial,
+            operations=operations,
+            left_step=_p_a_step,
+            right_step=_r2_step,
+        )
+        record_replayable_fixture(fixture)
+        self.assertFalse(fixture["all_equal"])
+        self.assertEqual(fixture["first_divergence"]["sequence"], 0)
+        left = fixture["cuts"][0]["left_state"]
+        right = fixture["cuts"][0]["right_state"]
+        self.assertEqual(left["code"], "Ok")
+        self.assertEqual(right["code"], "InvalidInput")
+        self.assertIn("deadline identity/owner/effect", right["detail"])
+        self.assertEqual(
+            len(replay_fixture_side(fixture, step=_p_a_step, side="left")),
+            len(operations),
+        )
+        self.assertEqual(
+            len(replay_fixture_side(fixture, step=_r2_step, side="right")),
+            len(operations),
+        )
+
         captured = p_a_capture(source)
         self.assertEqual(captured.code, SnapshotCode.OK, captured.detail)
         restored = p_a_restore(
