@@ -1,11 +1,11 @@
 # Registro de aceitação dos limites residuais — CHRONOS R3
 
-**Data:** 09/12/2026  
-**Gate:** R3 v0.3.22  
-**PR:** [#1634](https://github.com/leonardo201800478/SUN/pull/1634)  
-**Issue:** [#1631](https://github.com/leonardo201800478/SUN/issues/1631)  
-**Branch:** `research/r3-r1-v0322-c16-20261209c`  
-**SHA de referência da decisão:** `97311cb443ef8def4606f040c5a8ccf05e212872`  
+**Data:** 09/12/2026
+**Gate:** R3 v0.3.22
+**PR:** [#1634](https://github.com/leonardo201800478/SUN/pull/1634)
+**Issue:** [#1631](https://github.com/leonardo201800478/SUN/issues/1631)
+**Branch:** `research/r3-r1-v0322-c16-20261209c`
+**SHA de referência da decisão:** `97311cb443ef8def4606f040c5a8ccf05e212872`
 **CI de referência:** [#48334246635](https://github.com/leonardo201800478/SUN/actions/runs/48334246635) — SUCCESS no SHA acima.
 
 ## 1. Decisão do responsável
