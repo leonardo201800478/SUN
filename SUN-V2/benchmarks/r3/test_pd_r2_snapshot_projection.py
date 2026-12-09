@@ -387,8 +387,10 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             forged_artifact,
             expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
+            restore_operation_id="r3-pd-forged-unknown-ack-restore",
+            parent_causal_line_id=unsupported_cut.causal_line_id,
         )
-        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE, restored.detail)
         self.assertIs(restored.active_state, active)
         self.assertIsNone(restored.artifact)
         self.assertIsNone(restored.restored_state)
