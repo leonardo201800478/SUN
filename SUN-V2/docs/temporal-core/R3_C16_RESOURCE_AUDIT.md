@@ -296,3 +296,52 @@ A matriz contém 38 pontos comparáveis com saída equivalente (18 P-D, 18 P-E e
 - W06/W07 continuam testes de conformidade, não benchmark temporal físico; W09 permanece candidate-local.
 
 **Disposição:** o rerun atualiza as observações C16, mas não muda a conclusão: nenhum candidato é selecionado e os benchmarks não provam desempenho de produção.
+
+## 10. Campanha C16 mais recente — HEAD e603087 (09/12/2026)
+
+**Execução:** CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912), SUCCESS no HEAD `e603087d37842b95fabfdbc87a12add6e36649df`. Este addendum supersede os valores de §§8–9 para a campanha mais recente; aqueles permanecem como registros de execuções anteriores.
+
+### Artefatos
+
+| Artefato | ID Actions |
+|---|---:|
+| P-A baseline | 16299506717 |
+| P-A deadlines | 16299706512 |
+| P-A causal | 16297424786 |
+| W06 | 16297424790 |
+| W07 | 16299990962 |
+| W08 | 16300201567 |
+| W09 | 16298957445 |
+| P-D/P-E pareado | 16298757765 |
+| P-A trace Linux / Windows | 16299596514 / 16299816161 |
+| P-A replayable Linux / Windows | 16299331882 / 16299237108 |
+| W05 Linux / Windows | 16297469495 / 16299691470 |
+
+Os JSONs relevantes declaram `git_head=e603087d37842b95fabfdbc87a12add6e36649df`.
+
+### Resultados pareados atualizados
+
+Razões calculadas como P50 candidato dividido pelo P50 P-A em cada ponto comparável; mediana das 18 razões por família:
+
+| Família | Pontos | Mediana da razão P50 | Pontos com P50 candidato inferior |
+|---|---:|---:|---:|
+| P-D / P-A — basic watermark close | 18 | 0,8531 | 12/18 |
+| P-E / P-A — causal synchronization | 18 | 0,8576 | 14/18 |
+
+Intervalos observados das razões por ponto: P-D 0,4656–1,3513; P-E 0,2492–1,1620. Há pontos em que cada candidato foi mais lento.
+
+W08 shared TransactionBook lifecycle (14 operações, saída equivalente no escopo medido): P50 P-A 184.900 ns, P-D 766.550 ns, P-E 790.250 ns. W08 standalone ResourceLedger (operações abstratas isoladas): P50 R2 55.400 ns, R3 47.650 ns. A composição bridge e IncomparableRecovery permanecem excluídas.
+
+Dos 40 pontos do artefato, 38 são comparáveis e têm saída equivalente (18 P-D, 18 P-E e dois W08); dois pontos W09 são candidate-local e não cross-comparáveis.
+
+### Variabilidade entre execuções
+
+A campanha anterior 9abb33f mediu P-D/P-A 0,8275 (14/18 inferiores), P-E/P-A 0,8767 (13/18 inferiores) e W08 TransactionBook P50 127.300/469.850/488.000 ns (P-A/P-D/P-E). A campanha e603087, sem mudança dos protótipos ou scripts de benchmark entre os SHAs, mediu 0,8531/0,8576 e 184.900/766.550/790.250 ns.
+
+A diferença demonstra variabilidade entre execuções no ambiente medido; a evidência disponível não isola sua causa. Não classificar a diferença como regressão de código, nem escolher uma execução isolada como prova de superioridade.
+
+### Limites
+
+Windows Server 2025 x64, Python 3.14.10, warmup 5, 30 amostras por ponto, Hyndman-Fan Type 7. `thread_time_ns` teve resolução de 15.625.000 ns frente ao limite de 10.000 ns: CPU-time `SKIPPED_COARSE_RESOLUTION`. `tracemalloc` não mede heap nativo/RSS/churn. Os resultados continuam sintéticos, não runtime Rust nem hardware SMS; W06/W07 são testes de conformidade, não medições físicas; W09 permanece candidate-local.
+
+**Disposição:** nenhum candidato é selecionado. C16 é evidência comparativa localizada com variabilidade observada, não benchmark de produção.

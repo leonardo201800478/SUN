@@ -428,3 +428,15 @@ CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641
 Os três pares foram baixados dos artefatos do Actions e comparados byte a byte; cada par é idêntico e declara `git_head=9abb33f44f46c6ac532bdb71a906ec9b50406730`. As quatro divergências replayable W06/W07/W09 continuam preservadas. Nenhuma divergência foi normalizada ou promovida a equivalência.
 
 A mudança de SHA-256 entre campanhas não é divergência de corpus: os digests lógicos, quantidades e igualdade binária intra-campanha foram confirmados. O SHA-256 identifica os bytes JSON da execução específica.
+
+## 20. Corpora do rerun no HEAD e603087 (09/12/2026)
+
+CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) — SUCCESS. Esta seção supersede os SHA-256 do §19 para o rerun mais recente; os valores anteriores permanecem históricos.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16299596514 | 16299816161 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `bc46b587657cbe86f8612918777ab59a53acd099aa08a62dffd67e2301b8d134` |
+| P-A replayable | 16299331882 | 16299237108 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `eb14ba9bd12af90e3b6dee19af9bc21a67ba29f290ca20fe2bcac500fd02ec9e` |
+| W05 crosswalk | 16297469495 | 16299691470 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `1a00e472703428459aaa268b7a4c10f0279bb2a7728fc696337bb8b36ee8e0cf` |
+
+Os três pares foram baixados e comparados byte a byte; cada par é idêntico e declara `git_head=e603087d37842b95fabfdbc87a12add6e36649df`. Digests lógicos e contagens permanecem estáveis entre as campanhas 4b1dc24, 9abb33f e e603087. As quatro divergências replayable W06/W07/W09 permanecem preservadas. A variação de SHA-256 entre campanhas corresponde aos bytes JSON e não a divergência intra-campanha.

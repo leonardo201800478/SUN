@@ -185,3 +185,12 @@ Não adicionar novos testes apenas para elevar contagens. Não escolher candidat
 - CPU-time segue SKIPPED por resolução grosseira; nenhum benchmark é evidência de runtime Rust ou hardware SMS.
 
 O rerun não altera a classificação FUP-01 nem a recomendação do closeout. Não adicionar testes para elevar contagem, não selecionar candidato e não iniciar R4/R5.
+
+## 11. Campanha C16 e validação no HEAD e603087 (09/12/2026)
+
+- HEAD: `e603087d37842b95fabfdbc87a12add6e36649df`; CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) SUCCESS.
+- R3 537/537 Linux/Windows; R2 independente 419/419 Linux/Windows; R2-B derivado 411/411 Linux/Windows; mutation checks PASS; worktree CLEAN; corpora byte-equivalence PASS.
+- C16: P-D/P-A mediana da razão P50 0,8531 (12/18 inferiores); P-E/P-A 0,8576 (14/18 inferiores). W08 TransactionBook P50 P-A/P-D/P-E 184.900/766.550/790.250 ns.
+- Corpora mantêm digests/contagens; SHA-256 da campanha e603087 registrados no §20 de FUP-01.
+- CPU-time SKIPPED por resolução grosseira; benchmarks continuam sintéticos e não demonstram runtime Rust/hardware SMS.
+- FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum código de produção ou contrato R1/R2 alterado.

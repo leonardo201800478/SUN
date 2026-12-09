@@ -1608,3 +1608,12 @@ PR #1589 foi integrada na main no SHA `3b5b639ea2dc71f3529f789df9da5bb4e10f5eb1`
 - C16 rerun: P-D/P-A mediana da razão P50 0,8275 (14/18 pontos com P-D inferior); P-E/P-A 0,8767 (13/18). W08 TransactionBook P50: P-A 127.300 ns, P-D 469.850 ns, P-E 488.000 ns.
 - CPU-time SKIPPED por resolução de 15.625.000 ns; benchmarks permanecem sintéticos e não demonstram runtime Rust/hardware SMS.
 - FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum contrato R1/R2, teste executável ou código de produção foi alterado neste incremento.
+
+## R3 — campanha C16 vinculada ao HEAD e603087 (09/12/2026)
+
+- HEAD: `e603087d37842b95fabfdbc87a12add6e36649df`; CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) SUCCESS.
+- O rerun repetiu R3 537/537 Linux/Windows; R2 independente 419/419 Linux/Windows; R2-B derivado 411/411 Linux/Windows; mutation checks e worktree CLEAN; equivalência dos corpora PASS.
+- C16: P-D/P-A mediana da razão P50 0,8531 (12/18 pontos com P-D inferior); P-E/P-A 0,8576 (14/18). W08 TransactionBook P50: P-A 184.900 ns, P-D 766.550 ns, P-E 790.250 ns. W08 standalone ResourceLedger P50: R2 55.400 ns, R3 47.650 ns.
+- Artefatos e hashes atuais estão nos §§10 e 20 de `R3_C16_RESOURCE_AUDIT.md` e `R3_FUP01_W05_TRACEABILITY.md`.
+- A variação frente à campanha 9abb33f ocorreu sem alteração nos protótipos/benchmarks entre esses SHAs, que diferem por documentação. É observação de variabilidade entre execuções; não atribuir causa específica nem inferir regressão funcional.
+- FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum contrato R1/R2, teste executável ou código de produção foi alterado neste incremento.

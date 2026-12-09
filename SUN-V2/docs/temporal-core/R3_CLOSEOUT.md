@@ -441,3 +441,20 @@ Resultados pareados recalculados do artefato do Actions:
 Os valores anteriores de §5 e §8, derivados da execução 4b1dc24, permanecem como histórico daquela campanha. Os valores acima são a referência da campanha mais recente 9abb33f.
 
 Limitações inalteradas: wall-time sintético Windows/Python, CPU-time SKIPPED por resolução de 15.625.000 ns, probe tracemalloc sem medição de heap nativo/RSS/churn, ausência de benchmark pareado de `schedule_microstep()`, sem medição física SMS ou desempenho Rust. Nenhum candidato foi selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem inalterados.
+
+## 14. Evidência C16 mais recente — campanha e603087 (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. Esta atualização vincula o dossiê à campanha mais recente, sem alterar o estado dos gates.
+
+CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) — SUCCESS no HEAD `e603087d37842b95fabfdbc87a12add6e36649df`.
+
+- P-D/P-A: razão P50 mediana 0,8531; P50 P-D inferior em 12/18 pontos.
+- P-E/P-A: razão P50 mediana 0,8576; P50 P-E inferior em 14/18 pontos.
+- W08 TransactionBook P50: P-A 184.900 ns, P-D 766.550 ns, P-E 790.250 ns.
+- W08 standalone ResourceLedger P50: R2 55.400 ns e R3 47.650 ns, apenas operações abstratas isoladas.
+- 38 pontos comparáveis com saída equivalente; dois pontos W09 candidate-local e não cross-comparáveis.
+- Corpora P-A trace/replayable e W05: 199/1.660, 30/141 e 87/116; pares Linux/Windows byte-idênticos. SHA-256 atuais no §20 de FUP-01.
+
+A campanha 9abb33f apresentou razões 0,8275/0,8767 e TransactionBook P50 127.300/469.850/488.000 ns. A variação entre execuções ocorreu sem mudança nos protótipos/benchmarks entre esses SHAs; a causa não foi isolada. Isso reforça a limitação de inferência de desempenho, não constitui regressão funcional demonstrada.
+
+CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; não há benchmark pareado de `schedule_microstep()`, medição física SMS ou evidência de runtime Rust. Nenhum candidato é selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem.
