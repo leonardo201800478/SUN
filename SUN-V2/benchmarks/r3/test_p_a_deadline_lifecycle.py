@@ -582,6 +582,77 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
 
+
+    def test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind_matches_r2(self):
+        context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(4), Fraction(100)),
+            ),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="owner-microstep-behind",
+            generation=0, at_common=Fraction(5),
+            effect_id="owner-microstep-behind-effect", microstep=True,
+        )
+        self.assertEqual(result.code, ADeadlineCode.ACCEPTED)
+
+    def test_publication_and_cancellation_block_without_complete_machine_participants_matches_r2(self):
+        incomplete = ADeadlineContext(
+            (AParticipant("vdp", Fraction(0), Fraction(100)),),
+            frozenset({"cpu", "vdp"}),
+        )
+        publication = self.publish(
+            context=incomplete, owner="cpu", identity="incomplete-publish",
+            generation=0, at_common=Fraction(10),
+            effect_id="incomplete-publish-effect",
+        )
+        self.assertEqual(publication.code, ADeadlineCode.BLOCKED)
+        initial = self.publish(
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-cancel-effect",
+        ).book
+        actual = cancel_deadline(
+            initial, incomplete, owner="cpu", identity="incomplete-cancel",
+            generation=0, at_common=Fraction(4),
+        )
+        expected = r2_cancel_deadline(
+            to_r2_book(initial), to_r2_context(incomplete, initial),
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(4),
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+        self.assertEqual(actual.book, initial)
+
+    def test_preconstructed_duplicate_effect_identity_is_rejected_without_mutation_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-book-a", generation=0,
+            at_common=Fraction(10), effect_id="effect-book-duplicate",
+        )
+        duplicate = replace(
+            first.book.deadlines[0],
+            identity="effect-book-b",
+        )
+        malformed = replace(
+            first.book,
+            deadlines=first.book.deadlines + (duplicate,),
+        )
+        actual = publish_deadline(
+            malformed, self.context, owner="cpu",
+            identity="effect-book-next", generation=0,
+            at_common=Fraction(20), effect_id="effect-book-next-id",
+        )
+        expected = r2_publish_deadline(
+            to_r2_book(malformed), to_r2_context(self.context, malformed),
+            owner="cpu", identity="effect-book-next", generation=0,
+            at_common=Fraction(20), effect_id="effect-book-next-id",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(actual.book, malformed)
+
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
             owner="cpu", identity="irq", generation=0,
@@ -1347,6 +1418,8 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         )
         before = second.book
         result = close_watermark(before, Fraction(10))
+        expected = r2_close_watermark(to_r2_book(before), Fraction(10))
+        self.compare(result, expected)
         self.assertEqual(result.code, ADeadlineCode.INDETERMINATE)
         self.assertIs(result.book, before)
         self.assertIsNone(result.book.watermark_common)
