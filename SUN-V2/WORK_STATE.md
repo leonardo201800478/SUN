@@ -1,5 +1,16 @@
 # SUN V2 — estado de trabalho e continuidade
 
+> **ESTADO OPERACIONAL VIGENTE — 09/12/2026 (fonte de continuidade):** HEAD de referência da `main` antes desta atualização documental: `7c120094e907f46824fde248b2d7a42101ee79ca`. R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. **Gate ativo: R3 — IN PROGRESS / HOLD / NÃO APROVADO.** R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado. Nenhuma nova produção CHRONOS/V2 autorizada antes de R5 vigente.
+>
+> **Próximo trabalho obrigatório:** concluir as disposições AUD-W05-01 (metadado `schedule_microstep`), AUD-W05-02 (cadeia de microsteps e limite sem mutação), alinhar os casos de descritores malformados entre R2/P-A/P-D ou restringir a alegação, regenerar W05 na plataforma normativa Windows x64, e reconciliar FUP-01/proveniência no SHA exato. Preservar W06/W07/W09 e C16 nas classificações atuais. PRs #1634 e #1636 permanecem abertas/draft; verificar HEAD/base/CI antes de alterar sua topologia. Não reexecutar runtime Linux.
+>
+> **Sequência após R3:** R4 revisão adversarial do conjunto atual; R5 decisão arquitetural e ADRs. Somente depois da aprovação formal de R5 inicia-se produção CHRONOS/V2 e a primeira fatia vertical SMS. Sem calendário artificial; gate só avança com evidência e decisão explícita.
+>
+> **Política de validação:** [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Preservar todos os contratos R1/R2, invariantes, evidências e histórico. `SKIPPED` não é `PASS`; `NOT COMPARABLE` e `CANDIDATE-LOCAL` não significam equivalência.
+>
+> **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo. O histórico abaixo preserva snapshots anteriores; quando um snapshot antigo conflitar com este bloco, prevalece este bloco e os closeouts vigentes.
+
+
 > **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. R0, R1 v0.3.22 e R2 estão aprovados nos closeouts vigentes; R3–R5 permanecem NÃO APROVADOS. O closeout R2 está em [R2_CLOSEOUT_V0_3_22_20261209.md](temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), com base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231` e CI #48209502800. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
 
 > **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 estão APROVADOS; R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
@@ -62,7 +73,7 @@
 
 ## 1. Estado executivo
 
-**Fase ativa (snapshot histórico anterior ao reset de 04/12/2026):** primeira fatia vertical SMS — fechamento de clock/profile e write-acceptance para PSG. Este estado foi supersedido pelo reset vigente. PR #1515 e revisão #1517 integradas; clock-domain Z80/PSG documentado; seleção de frequência regional e write-acceptance de $7F ainda pendentes.
+**Fase ativa (registro histórico anterior ao reset de 04/12/2026; supersedido):** primeira fatia vertical SMS — fechamento de clock/profile e write-acceptance para PSG. O trabalho vigente está descrito no bloco operacional do topo: R3, depois R4 e R5. PR #1515 e revisão #1517 integradas; clock-domain Z80/PSG documentado; seleção de frequência regional e write-acceptance de $7F ainda pendentes.
 **Subetapa atual:** Z80-IO-001 e a regressão do modelo de espelhamento VDP estão integrados. PR #1507 renomeou `STATUS_DRIVEN_MASK` para `STATUS_KNOWN_MASK`, documentou `$3E/$3F` e registrou a divergência da discussão de 2000. O VDP permanece sem integração de I/O e sem commit plan; escrita VDP permanece BLOCKED pelo commit edge físico UNKNOWN. O crate `sun-sms-psg` foi integrado ao workspace pela PR #1515, com estado digital explícito e avanço por ciclos inteiros; ainda não está integrado ao CHRONOS/máquina. A revisão `PSG_SMS1_CORE_REVIEW_001.md` aceita apenas o limite device-local; frequência regional e bus commit continuam pré-requisitos para integração. SMS Power documenta CPU e PSG no mesmo domínio de clock de sistema; sem conversão externa Z80→PSG.
 **Estado das correções:** findings operacionais integrados em `main` pelas PRs #1466 e #1468. O adapter rejeita IDs terminais e preserva o fence em snapshot/restore; o workflow YM2413 usa o executável Python disponibilizado no Windows. CI Windows x64 das duas PRs: SUCCESS.
 **Estado do oracle de referência:** 302/302 testes PASS, 22/22 mutantes KILLED, worktree CLEAN no CI #47097440908 (HEAD validado `05d0b4af5298b46b1795807235c94fa177db039a`). A suíte inclui hardening R2-T11, R2-T12 e o modelo auxiliar Z80-INT-002B; não é prova de gameplay.
@@ -74,7 +85,7 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente é o reset de 04/12/2026 em PROJECT_INSTRUCTIONS.md; R0 aprovado e R1–R5 conforme sequência atual |
+| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD/NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Ver closeouts vigentes e bloco operacional no topo. |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | R2 reference oracle histórico | Evidência histórica de testes | Não representa aprovação vigente de R2; revalidar após R1 atual aprovado |
@@ -152,7 +163,7 @@ Os estados são deliberadamente estritos:
 
 | ID | Marco | Estado | Evidência / condição |
 |---|---|---|---|
-| `ARCH-R5` | Autorização arquitetural | `PASS` | ADR-0004/0005 e closeout R5; PR #1364 |
+| `ARCH-R5` | Autorização arquitetural | `PASS — HISTÓRICO / SUPERSEDED` | ADR-0004/0005 e closeout R5; PR #1364. Não representa autorização vigente após o reset de governança de 04/12/2026; R5 atual permanece NÃO APROVADO. |
 | `TIME-001` | Primitivas CHRONOS exact-time | `PASS` | Publicadas pela PR #1368; ver crate `sun-chronos-time` |
 | `COORD-001` | Fundação do coordenador | `PASS` delimitado | PRs #1371–#1373; cross-check R2 limitado, sem agenda/dispatch |
 | `Z80-001` | Fatia mínima de CPU + M1 | `PASS` delimitado | PR #1368; NOP, LD A,n, LD (HL),A e testes de integração |
