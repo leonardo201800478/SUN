@@ -1,11 +1,11 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ATUALIZAÇÃO VIGENTE — 08/12/2026 — PR #1610 MERGED:** merge SHA `31e2a4fab4685bd345fc5b41add8d72b4476f1aa`; candidato final `d374a89ab3519ef98f5a68a7ac13aff5765bc999`, CI #48079712447 SUCCESS. R2 primary: 419/419 testes PASS, 72/72 mutantes KILLED, falhas/erros 0; Rust workspace, PowerShell, V1 isolation, change-impact e docs hygiene PASS. R2-RA-001 tecnicamente RESOLVED pela composição ReplayState → MachineState capture/restore → mesma replay() retomada; R2-RA-006 RESOLVED como NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE sob AUD-005. R2 permanece BLOCKED / NÃO APROVADO somente para promoção formal: R1 v0.3.21 continua baseline, Gate R1 NÃO APROVADO e revisão adversarial independente de R2 ainda pendente. R3–R5 NÃO APROVADOS; nenhum código de produção CHRONOS/V2 antes de R5.
+> **ATUALIZAÇÃO VIGENTE — 09/12/2026:** a especificação [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) consolida o escopo SMS, o modelo CHRONOS, a separação Slint/WGPU/CPAL, VRR, HDR, input lag, compatibilidade e a sequência de implementação. Ela é proposta documental para revisão. R0 está aprovado; R1 v0.3.22 é a baseline de trabalho e permanece NÃO APROVADO; R2–R5 também permanecem NÃO APROVADOS. Nenhum código de produção CHRONOS/V2 antes do R5 vigente.
 
-> **GOVERNANÇA VIGENTE — 08/12/2026:** R0 APROVADO; R1 v0.3.21 baseline de trabalho, Gate R1 NÃO APROVADO; R2 publicado e BLOCKED / NÃO APROVADO. PR #1607 publicada na main (merge `ffd6af37454b978cfc16376dc48e37985699ee14`), CI #48058902866 SUCCESS no HEAD `a6ea15bded08d5a7732a655bce405402c6cf1ff7`. AUD-005 ratificado: R2 é o único oracle independente; R2-B é derivado e sem equivalência diferencial integral de snapshot/replay. R2-RA-001 e R2-RA-006 têm disposições técnicas registradas e PR #1610 está merged. R2 ainda exige revisão adversarial independente do candidato, Gate R1 aprovado e aprovação formal explícita. R3–R5 não aprovados.
+> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 é a baseline de trabalho, Gate R1 NÃO APROVADO; R2–R5 permanecem NÃO APROVADOS. A correção C16 foi integrada pela PR #1613; a revisão independente e a aprovação explícita da v0.3.22 ainda estão pendentes. AUD-005 continua ratificado: R2 é o único oracle independente e R2-B é derivado, sem equivalência diferencial integral de snapshot/replay. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-08
+**Última atualização:** 2026-12-09
 **Branch desta atualização:** `fix/r2-t11-t12-replay-snapshot-resume-final-20261208`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
 **HEAD da main após SMS-MEM-001:** `7fa9530b2d5d706f50de3774bddb77984441ead1` (merge da PR #1500).
