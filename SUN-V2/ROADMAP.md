@@ -123,7 +123,7 @@ Entregas:
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: PUBLICADO NA MAIN — AUDITORIA INDEPENDENTE PENDENTE; GATE BLOCKED / NÃO APROVADO.** PR #1580 merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 SUCCESS: R2 378/378, 57/57 mutantes KILLED, R2-B 401/401, 23/23 mutantes KILLED e P_d/H_d PASS. Consulte [ANTIGRAVITY_AUDIT_BRIEF.md](../../verification/r2_reference/ANTIGRAVITY_AUDIT_BRIEF.md), [R2_REFERENCE_MODEL.md](R2_REFERENCE_MODEL.md), [R2_TRACEABILITY.md](R2_TRACEABILITY.md) e [S1_R2_V0_3_21_REVALIDATION_AUDIT.md](S1_R2_V0_3_21_REVALIDATION_AUDIT.md).
+**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
@@ -131,7 +131,7 @@ Entregas:
 - cenários adversariais com seeds, perfil, entradas, primeira divergência e estado mínimo reproduzível;
 - UNKNOWN físico preservado como indeterminação/restrição, nunca promovido a FACT.
 
-**Gate R2 vigente:** BLOCKED / NÃO APROVADO. A candidata foi publicada na `main` pela PR #1580, merge SHA `ff187dd4b59b93593282bd7698078c4faf8df3ea`; CI pós-merge #47833816043 validou R2 378/378 + 57/57 KILLED e R2-B 401/401 + 23/23 KILLED, com P_d/H_d PASS. A auditoria independente, closeout e aprovação explícita ainda pendentes. R3 só começa após aprovação explícita de R2.
+**Gate R2 vigente:** APROVADO — v0.3.22, no escopo do oracle independente. A aprovação não declara R2-B como oracle independente nem equivalência integral de snapshot/replay.
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
@@ -318,7 +318,7 @@ Estado atual:
 - **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
 - R0 APROVADO.
 - R1 v0.3.22 APROVADO; closeout no commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`.
-- R2, R3, R4 e R5 NÃO APROVADOS na sequência vigente; closeouts/ADRs anteriores permanecem históricos.
+- R2 v0.3.22 APROVADO; R3 NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Closeouts/ADRs anteriores só valem no escopo e sequência explicitamente registrados.
 - R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
 - R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
 - R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
@@ -327,7 +327,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (09/12/2026):** iniciar a revalidação direcionada do R2 no SHA atualizado da `main`, preservando a independência do oracle e tratando AUD-005 como pendência explícita. R2 continua BLOCKED até revisão, closeout e aprovação explícita. R3 permanece bloqueado; R4 e R5 seguem sua sequência mandatória. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (09/12/2026):** concluir o fechamento focado de R3: corrigir as lacunas materiais W05/FUP-01 já identificadas, sincronizar proveniência no SHA exato e submeter o dossiê à decisão formal. Não reabrir R1/R2 nem repetir campanhas sem hipótese nova. R3 permanece NÃO APROVADO até decisão explícita; R4 segue NÃO INICIADO e R5 NÃO APROVADO. Nenhum código de produção CHRONOS/V2 antes de R5 vigente. Aplicar `docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md`.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
