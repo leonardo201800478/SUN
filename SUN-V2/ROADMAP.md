@@ -6,7 +6,7 @@
 
 **Arquitetura temporal em avaliação:** CHRONOS híbrido conservador — avanço limitado, sincronização sob demanda e deadlines seletivos; [escopo arquitetural consolidado](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md) e [baseline de implementação](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md) são insumos para R3–R5, não decisões finais de implementação.
 **Status vigente:** R0, R1 v0.3.22 e R2 APROVADOS; R3–R5 NÃO APROVADOS. Os resultados históricos de R2–R5 não liberam produção após o reset de governança. VRR, HDR, input lag, Slint/WGPU e CPAL pertencem à validação integrada posterior e não comandam o tempo virtual.
-**Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). O calendário da Sprint é indicativo, nunca critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
+**Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não há calendário artificial; prazo nunca é critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
 
 **Snapshot histórico de 25/11/2026 (anterior ao fechamento R3):** R0 APROVADO; R1 APROVADO em 24/11/2026 (v0.3.18, PR #1281); R2 APROVADO E MERGED em 25/11/2026 (256/256 Linux/Windows, mutation PASS, CI #10798, merge SHA `18b4352e16cf6ab275c4923a30acc3124754a1b0`); R3 EM ANDAMENTO — CI #11116 no HEAD `3955ddd9ed15d35dbd5bc4c6fabec7c1da0fa667`: 206/206 testes R3 e 256/256 R2 por OS; 351 pontos por OS; corpus canônico 119/1.483 e replayável 25/134, equivalência byte a byte Linux/Windows. W06 físico UNKNOWN; W07 relação B/C UNKNOWN. Este registro é histórico; o estado vigente está em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md).
 
@@ -22,7 +22,7 @@
 
 ### 1. R3 — fechar lacunas materiais e reconciliar evidências
 
-**Estado: IN PROGRESS / NÃO APROVADO — HOLD até decisão formal.**
+**Estado formal: HOLD / NÃO APROVADO.** R3 é o gate ativo para correções e reconciliação; o trabalho pode avançar, mas o gate não está aprovado até decisão formal.
 
 Trabalhar sobre as branches e PRs existentes #1634 e #1636, preservando a topologia e os históricos. Antes de alterar essas branches, verificar base, HEAD e dependências; não incorporar conteúdo documental como se fosse evidência funcional.
 
@@ -172,7 +172,7 @@ Entregas:
 
 ### Fase 3 — protótipos temporais descartáveis (R3)
 
-**Status vigente: IN PROGRESS / NÃO APROVADO — HOLD até decisão formal.** Reutilizar P-A/P-D/P-E, R2-B, P_d/H_d e os relatórios de desempenho existentes como evidência candidate-local. Executar as pendências materiais enumeradas no Plano operacional vigente (AUD-W05-01, AUD-W05-02, descritores malformados, corpus W05 e FUP-01), sem repetir comparação integral nem criar protótipo sem lacuna demonstrada. W05/W06/W07/W08/W09 mantêm suas limitações e UNKNOWNs.
+**Status vigente: HOLD / NÃO APROVADO.** R3 é o gate ativo para correções e reconciliação; o trabalho pode avançar, mas o gate não está aprovado até decisão formal. Reutilizar P-A/P-D/P-E, R2-B, P_d/H_d e os relatórios de desempenho existentes como evidência candidate-local. Executar as pendências materiais enumeradas no Plano operacional vigente (AUD-W05-01, AUD-W05-02, descritores malformados, corpus W05 e FUP-01), sem repetir comparação integral nem criar protótipo sem lacuna demonstrada. W05/W06/W07/W08/W09 mantêm suas limitações e UNKNOWNs.
 
 Entregas:
 - comparar P-A, P-D e P-E sob semântica, cenários e cargas equivalentes;
