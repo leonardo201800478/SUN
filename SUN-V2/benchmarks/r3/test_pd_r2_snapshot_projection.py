@@ -337,6 +337,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
                 acknowledge_active=True,
                 acknowledge_started=True,
                 accepted="INT",
+                vector_sampled="0x38",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
@@ -420,8 +421,10 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             captured.artifact,
             expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
+            restore_operation_id="r3-pd-deadline-coordinate-roundtrip",
+            parent_causal_line_id=state.causal_line_id,
         )
-        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
         projected = project_pd_shared_state(source).projection
         actual = restored.restored_state
         self.assertEqual(actual.watermark, projected.watermark)
