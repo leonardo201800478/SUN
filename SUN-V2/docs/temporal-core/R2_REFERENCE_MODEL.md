@@ -944,7 +944,7 @@ PR #1605 was integrated into `main` at merge SHA `c995684afcbfce9baa021398cff394
 
 The follow-up closes the implementation gaps in AUD-004 (participant-class declarations and malformed input validation), AUD-006 (profile-owned phase relation/evidence provenance and snapshot validation), temporal admission precedence, and deadline effect identity uniqueness. These are verification/reference-model corrections only. No production CHRONOS/V2 code was added and R1 was not modified.
 
-R2-B remains a derived candidate and is not an independent oracle. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; do not claim differential snapshot/replay equivalence for fields absent from R2-B. R1 v0.3.21 is a working baseline and Gate R1 is NOT APPROVED. R2 remains BLOCKED / NOT APPROVED pending AUD-005 ratification, independent re-audit, formal closeout and explicit owner approval.
+**Registro histórico da candidata de 08/12/2026 — supersedido pela seção seguinte:** R2-B remains a derived candidate and is not an independent oracle. AUD-005 remains `BLOCKED — SCOPE DEFINED, INDEPENDENT RATIFICATION PENDING`; do not claim differential snapshot/replay equivalence for fields absent from R2-B. R1 v0.3.21 is a working baseline and Gate R1 is NOT APPROVED. R2 remains BLOCKED / NOT APPROVED pending AUD-005 ratification, independent re-audit, formal closeout and explicit owner approval.
 
 ## Current authority supersession — R1 v0.3.22 (09/12/2026)
 
