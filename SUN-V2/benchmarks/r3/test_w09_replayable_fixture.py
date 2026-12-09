@@ -61,6 +61,7 @@ from snapshot_reference import (  # noqa: E402
     ReplayLogEntry,
     ReplayInputEffect,
     build_replay_log,
+    build_component_payload,
     capture as r2_capture,
     restore as r2_restore,
 )
@@ -267,12 +268,28 @@ def _r2_state(data):
         input_contracts=(
             InputContract("domain-progress", tuple(item["name"] for item in data["domains"])),
         ),
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name,
+                component_kind=name,
+                profile=data["profile"],
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        ),
         consumed_input_ids=tuple(
             f"event-{sequence}" for sequence in range(1, data["input_cursor"] + 1)
         ),
         consumed_input_effects=tuple(
             ReplayInputEffect(
-                f"event-{sequence}", f"effect-{sequence}", "applied"
+                f"event-{sequence}", f"effect-{sequence}", "committed"
             )
             for sequence in range(1, data["input_cursor"] + 1)
         ),
