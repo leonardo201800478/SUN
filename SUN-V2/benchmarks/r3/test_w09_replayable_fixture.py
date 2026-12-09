@@ -58,6 +58,9 @@ from snapshot_reference import (  # noqa: E402
     TransactionRecord,
     TransactionState,
     SnapshotArtifact,
+    ReplayLogEntry,
+    ReplayInputEffect,
+    build_replay_log,
     capture as r2_capture,
     restore as r2_restore,
 )
@@ -257,6 +260,44 @@ def _r2_state(data):
             ),
         ),
         input_cursor=data["input_cursor"],
+        replay_id="r3-w09-synthetic-replay",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.22",
+        input_contracts=(
+            InputContract("domain-progress", tuple(item["name"] for item in data["domains"])),
+        ),
+        consumed_input_ids=tuple(
+            f"event-{sequence}" for sequence in range(1, data["input_cursor"] + 1)
+        ),
+        consumed_input_effects=tuple(
+            ReplayInputEffect(
+                f"event-{sequence}", f"effect-{sequence}", "applied"
+            )
+            for sequence in range(1, data["input_cursor"] + 1)
+        ),
+        replay_log=build_replay_log(
+            replay_id="r3-w09-synthetic-replay",
+            rom_sha256="1" * 64,
+            profile=data["profile"],
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.22",
+            model_version=data["model_version"],
+            entries=tuple(
+                ReplayLogEntry(
+                    sequence,
+                    f"event-{sequence}",
+                    "domain-progress",
+                    data["domains"][0]["name"],
+                    Fraction(sequence),
+                    f"prior-{sequence}",
+                    tuple(item["name"] for item in data["domains"]),
+                    sequence,
+                    False,
+                )
+                for sequence in range(1, data["input_cursor"] + 1)
+            ),
+        ),
     )
 
 
@@ -398,6 +439,8 @@ def _r2_step(data, name, args):
             artifact,
             expected_profile=args["expected_profile"],
             expected_version=args["expected_version"],
+            restore_operation_id="r3-w09-restore",
+            parent_causal_line_id=artifact.state.causal_line_id,
         )
         artifact_data = _r2_artifact_data(result.artifact)
     elif name == "replay":
@@ -435,6 +478,7 @@ def _r2_step(data, name, args):
             (),
             (),
             tuple((item.event.identity, item.event.payload) for item in prior),
+            accepted_batches=tuple((item.event.identity,) for item in prior),
         )
         inputs = tuple(
             ExternalInput(
