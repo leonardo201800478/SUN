@@ -101,7 +101,7 @@ def main() -> int:
     document["non_comparable_or_out_of_scope"] = [
         "P-D has no Failed event status; Failed is exercised only by P-A/R2.",
         "Candidate-local P-D claim without W has no equivalent R2/P-A comparison.",
-        "R2 schedule_microstep has no direct P-D operation equivalent.",
+        "R2/P-A/P-D schedule_microstep is directly compared for child increment, watermark preservation, closed-watermark rejection, finite-limit rejection, serialized progression, and chained 0->1->2 progression; the over-limit attempt requires ResourceExhausted and no mutation.",
         "W06 ordering remains UNKNOWN; W07 remains UNKNOWN/BLOCKED.",
     ]
 

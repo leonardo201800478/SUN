@@ -840,6 +840,51 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
 
 
+    def test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically(self):
+        pa_book = ADeadlineBook(max_microsteps=2)
+        pd_state = AgendaState(max_microsteps=2)
+        for current_microstep, expected_child in ((0, 1), (1, 2)):
+            with self.subTest(current_microstep=current_microstep):
+                pa = p_a_schedule_microstep(
+                    pa_book, owner="cpu", identity=f"microstep-chain-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                pd = p_d_schedule_microstep(
+                    pd_state, owner="cpu", identity=f"microstep-chain-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                self.assertEqual(pa.code.value, "Accepted")
+                self.assertEqual(pd.code.value, "Accepted")
+                self.assertEqual(pa.book.deadlines[-1].microstep, expected_child)
+                self.assertEqual(pd.state.events[-1].microstep, expected_child)
+                pa_book = pa.book
+                pd_state = pd.state
+                self.assertEqual(_p_a_w05_state(pa_book), _p_d_w05_state(pd_state))
+
+        pa_before = pa_book
+        pd_before = pd_state
+        pa_rejected = p_a_schedule_microstep(
+            pa_book, owner="cpu", identity="microstep-chain-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-effect-3", current_microstep=2,
+        )
+        pd_rejected = p_d_schedule_microstep(
+            pd_state, owner="cpu", identity="microstep-chain-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-effect-3", current_microstep=2,
+        )
+        self.assertEqual(pa_rejected.code.value, "ResourceExhausted")
+        self.assertEqual(pd_rejected.code.value, "ResourceExhausted")
+        self.assertIs(pa_rejected.book, pa_before)
+        self.assertIs(pd_rejected.state, pd_before)
+        self.assertEqual(pa_rejected.book, pa_before)
+        self.assertEqual(pd_rejected.state, pd_before)
+        self.assertEqual(_p_a_w05_state(pa_rejected.book), _p_d_w05_state(pd_rejected.state))
+
     def test_p_d_w05_schedule_microstep_matches_p_a_and_increments_child(self):
         pa = p_a_schedule_microstep(
             ADeadlineBook(), owner="cpu", identity="microstep-child",
