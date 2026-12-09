@@ -12,7 +12,7 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO — v0.3.22.** O closeout vigente e os contratos aprovados permanecem inalterados nesta atividade. Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md).
-x
+- **R2:** **APROVADO — v0.3.22**, no escopo do oracle abstrato independente. Closeout: [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md). R2-B continua derivado, não é segundo oracle e não amplia a equivalência diferencial integral de snapshot/replay.
 - **R3:** **IN PROGRESS — HOLD / NÃO APROVADO.** P-A/P-D/P-E continuam protótipos descartáveis; FUP-01 PARTIAL. A evidência atual e as limitações estão em [R3_CLOSEOUT.md](docs/temporal-core/R3_CLOSEOUT.md), [R3_FUP01_W05_TRACEABILITY.md](docs/temporal-core/R3_FUP01_W05_TRACEABILITY.md) e [R3_C16_RESOURCE_AUDIT.md](docs/temporal-core/R3_C16_RESOURCE_AUDIT.md).
 - **R4:** **NÃO INICIADO.** A revisão adversarial depende da conclusão e aprovação formal da R3; nenhum relatório histórico substitui essa autorização.
 - **R5:** **NÃO APROVADO** na sequência atual. ADR-0004/0005 e o dossiê R5 anterior permanecem históricos. A baseline proposta do CHRONOS híbrido conservador está em [CHRONOS_IMPLEMENTATION_BASELINE.md](docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md), publicada pela PR #1569 para deliberação R5; não autoriza produção.
