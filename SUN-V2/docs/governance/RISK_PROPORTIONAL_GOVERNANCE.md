@@ -9,7 +9,7 @@
 
 O SUN V2 adota **validação proporcional ao risco e evidência suficiente**. O projeto não exigirá exaustividade indiscriminada, repetição de campanhas sem hipótese nova, nem testes redundantes que não protejam uma propriedade relevante ou influenciem uma decisão.
 
-O objetivo é reduzir o custo de governança e acelerar a entrega sem reduzir a correção temporal, a determinismo, a compatibilidade observável ou a capacidade de reproduzir resultados.
+O objetivo é reduzir o custo de governança e acelerar a entrega sem reduzir a correção temporal, o determinismo, a compatibilidade observável ou a capacidade de reproduzir resultados.
 
 Esta política substitui interpretações que exijam cobertura exaustiva de todos os detalhes, combinações ou cenários como condição geral para avançar. Não dispensa critérios específicos de gate, testes discriminantes, validação de integração ou aprovação formal.
 
