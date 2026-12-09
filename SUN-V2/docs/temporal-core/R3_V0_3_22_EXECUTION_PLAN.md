@@ -33,7 +33,7 @@ Reconcile the disposable P-A/P-D/P-E evidence against R1 v0.3.22 and the approve
 3. Record p50/p95/p99 and maximum observed latency; event/synchronization volume; allocation and byte metrics; maximum traced memory; sparse and dense workloads.
 4. Reassess exact-time representation and checked overflow as candidate-local research, keeping `MachineTime(u128)` a proposal rather than an unexamined mandate.
 5. Reassess agenda and synchronization alternatives only on comparable scenarios. Preserve a no-selection outcome if evidence does not justify one.
-6. Preserve W06 physical phase as UNKNOWN, W07 physical B/C relation as UNKNOWN/BLOCKED, and P-D/P-E W09 as candidate-local snapshots.
+6. Preserve W06 physical phase as UNKNOWN, W07 physical B/C relation as UNKNOWN/BLOCKED, and P-D/P-E W09 as candidate-local snapshots. P-A local snapshot round-trips are candidate-local; any R2 comparison is limited to explicitly projected shared fields with a valid synthetic R2 replay envelope.
 
 ### Excluded
 
@@ -58,7 +58,7 @@ R1 C16 is a **SHOULD**: avoid dynamic allocation per T-state/instruction on the 
 | Memory/allocation | current and peak traced bytes plus net-positive retained allocation blocks/bytes | shared `allocation_probe.py`, outside timed samples |
 | Workload density | explicit sparse/dense parameterization where the operation supports it | P-A/P-D deadline matrices |
 
-The memory probe must not contaminate timed samples or alter deterministic output. It reports:
+R2 snapshot/replay fixtures must satisfy the current oracle's complete replay identity, replay-log and accepted-batch requirements. A fixture that omits those fields is INVALID/UNSUPPORTED, not a reason to weaken R2. The memory probe must not contaminate timed samples or alter deterministic output. It reports:
 - `peak_tracemalloc_bytes_separate_probe`: maximum Python-traced bytes during the operation;
 - `current_tracemalloc_bytes_separate_probe`: Python-traced bytes retained when the operation returns;
 - `net_positive_traced_blocks_separate_probe` and `net_positive_traced_bytes_separate_probe`: positive snapshot deltas grouped by traceback.
@@ -89,4 +89,4 @@ The historical benchmark run #46217265563 used R3 HEAD `e10fb58a8304bf449001ec74
 5. Record environment, Python version, exact SHA, runner, CPU timer resolution, seed, fixture, sample count, quantile estimator and probe limitations.
 6. Reconcile findings and produce a R3 closeout recommendation. R3 is approved only after review and explicit owner approval on the exact SHA. R3 approval does not approve R4/R5.
 
-**Current disposition:** the first PR CI run failed in the legacy R3 suite (493 tests: 38 failures, 4 errors) before benchmark matrices; diagnostics are being expanded and the stale R2 snapshot/replay projections and W06 fixture are under revalidation. R3 remains NOT APPROVED.
+**Current disposition:** the first PR CI run failed in the legacy R3 suite (493 tests: 38 failures, 4 errors) before benchmark matrices. The follow-up branch now updates P-A snapshot scope, R2 replay envelopes/restore identity, accepted batch boundaries, and synthetic profile-owned phase fixtures. Fresh CI is required; R3 remains NOT APPROVED.
