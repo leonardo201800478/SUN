@@ -219,3 +219,14 @@ O responsável aceitou explicitamente os limites residuais FUP-01/C16 e aprovou 
 FUP-01 permanece PARTIAL; NOT COMPARABLE/CANDIDATE-LOCAL permanecem sem equivalência fabricada; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. C16 permanece evidência sintética Python e não demonstra runtime Rust, heap nativo/RSS/churn, hardware SMS, frame pacing ou gameplay. e2cdeeb permanece a campanha C16 de referência. Nenhum candidato selecionado.
 
 R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A aceitação dos limites não libera produção, não altera R1/R2 e não autoriza merge ou fechamento. A próxima decisão de gate exige revisão do dossiê consolidado e autorização explícita no SHA exato.
+
+
+## 14. CI da consolidação documental (09/12/2026)
+
+- HEAD de consolidação validado: `608a305d1e7d9c1d464829afad89c06fd0c357b9`.
+- CI [#48374960574](https://github.com/leonardo201800478/SUN/actions/runs/48374960574): **SUCCESS**.
+- PASS: change impact classification; documentation patch hygiene; quality/unit regression meta-gate.
+- SKIPPED: R2 e R3 Linux/Windows, PSG diagnostic generator, workflow validation, PowerShell tooling, V1 isolation, Rust workspace regression e corpus byte-equivalence. SKIPPED não é PASS; esta execução não reexecutou as suítes funcionais.
+- O arquivo `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md` está sem trailing whitespace no SHA validado; a falha #48336647816 pertence exclusivamente ao SHA anterior `99bb07f`.
+
+Esta validação confirma somente o delta documental. R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Não há seleção de candidato, alteração de R1/R2 ou autorização de produção.
