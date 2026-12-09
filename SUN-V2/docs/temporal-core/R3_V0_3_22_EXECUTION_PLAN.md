@@ -109,3 +109,43 @@ Esta atualização substitui a disposição provisória da §6 que solicitava um
 - **Gate:** FUP-01 continua PARTIAL; R3 permanece HOLD / NÃO APROVADO. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem preservados. Nenhum candidato foi selecionado e nenhum código de produção foi autorizado.
 
 Os resultados acima pertencem exclusivamente ao SHA `1d647326faf487ee778484fdaa5b9a502fc61b6e`. Uma atualização documental posterior não herda automaticamente os checks desse SHA como validação do novo HEAD; a CI e a rastreabilidade devem distinguir o commit de evidência do commit de documentação.
+
+
+## 8. Atualização do FUP-01 e validação no HEAD ce6b837 (09/12/2026)
+
+**PR:** #1634, aberta, Draft, sem merge.  
+**Branch:** `research/r3-r1-v0322-c16-20261209c`.  
+**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.  
+**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
+
+### Resultados executáveis
+
+- R3: **536/536 PASS** em Linux e Windows, zero falhas e zero erros.
+- R2 independente: **419/419 PASS** em Linux e Windows; mutation checks PASS; oracle SHA-256 `94eaaa482d37d86e8d23b4db7db182f29374f5b55f7e56ba2b18d7063400792f`; runner SHA-256 `84af62a621f27b03dc6670acafb37b740f29282f379eaed0eb0b6296235f0445`.
+- R2-B candidato: **411/411 PASS** em Linux e Windows; mutation checks PASS; oracle SHA-256 `ed63f2fc5c629d1e0f00750477fcb3c468cc7765bee666db58f8c1c2855aa463`; runner SHA-256 `3b9c93719e35659777badc7b1067d7cf2fe17f1879d984f7654775af6ab32e0e`.
+- Worktree R2 antes/depois: CLEAN nas duas plataformas.
+- Corpora P-A trace, P-A replayable e W05: byte-equivalence Linux/Windows PASS.
+
+### Fechamento técnico dos itens W05
+
+- O P-D agora possui uma operação explícita `schedule_microstep()`, com incremento `current_microstep + 1`, limite finito, rejeição de child fora de ordem e preservação do watermark. P-A compara diretamente com R2; P-D compara com P-A.
+- P-A/P-D agora modelam conjuntos de participantes separados para `deadline_publish`, `deadline_cancel` e `deadline_replace`. Operações com conjunto ausente, vazio, incompleto ou sem owner bloqueiam sem mutação; declarações malformadas são inválidas.
+- Identidade de efeito duplicada é rejeitada em estado preconstruído, publicação e substituição.
+- Precedência de geração e fronteira de microstep do owner/non-owner receberam testes discriminantes.
+- A igualdade C=D não recebe precedência apenas por números de microstep. Sem relação de fase validada, permanece `IndeterminateCausalOrder`.
+
+### Evidência C16
+
+Matrizes Windows x64 executadas: P-A baseline 75; deadlines 180; causal 30; W06 24; W07 12; W08 10; W09 20; P-D/P-E 40 pontos, 30 amostras por ponto. CPU-time `SKIPPED_COARSE_RESOLUTION` por resolução de timer de 15.625.000 ns. O probe separado `tracemalloc`, os máximos por experimento e as limitações estão documentados em `R3_C16_RESOURCE_AUDIT.md`.
+
+### Estado formal
+
+- R0: APROVADO.
+- R1 v0.3.22: APROVADO.
+- R2 v0.3.22: APROVADO.
+- FUP-01: **PARTIAL**, com as 18 entradas atuais R2-T06 ausentes do inventário histórico agora mapeadas; resíduos NOT COMPARABLE/CANDIDATE-LOCAL preservados.
+- R3: **HOLD / NÃO APROVADO**.
+- R4: NÃO INICIADO.
+- R5: NÃO APROVADO.
+
+Os jobs PowerShell tooling, Windows Rust workspace regression e SMS1 PSG diagnostic ROM generator foram SKIPPED por aplicabilidade; SKIPPED não é PASS. Nenhum código de produção Rust/CHRONOS/V2, oracle R2 ou contrato R1 foi alterado. Não selecionar candidato, não promover R4/R5 e não realizar merge.

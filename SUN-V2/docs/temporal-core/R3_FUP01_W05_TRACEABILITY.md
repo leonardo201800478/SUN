@@ -16,9 +16,9 @@
 - Synthetic phase metadata and commutativity labels are not physical evidence. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED.
 - Section 12 supersedes earlier partial assessments only for the named all-operations watermark fixtures; other R2-T06/R2-T15 gaps and non-comparable cases remain as classified.
 
-## 2. R2-T06 — 80 test methods
+## 2. R2-T06 — historical 80-entry matrix
 
-The groups below account for all 80 methods in the inspected R2 `test_deadlines.py` at the latest candidate HEAD.
+The groups below preserve the 80-entry crosswalk snapshot that existed when this section was authored. The current approved R2 `test_deadlines.py` contains 93 methods; §14 reconciles the five retired identifiers and eighteen current methods absent from this historical table. Do not read the 80-entry heading as the current source inventory.
 
 | R2-T06 slice and R2 tests | R3 correspondence | Assessment |
 |---|---|---|
@@ -34,7 +34,7 @@ The groups below account for all 80 methods in the inspected R2 `test_deadlines.
 
 ## 3. R2-T15 — W05-applicable subset
 
-R2 `test_atomicity.py` contains ten cross-subsystem cases. The following are relevant to W05; the remaining cases stay with their owning subsystem.
+R2 `test_atomicity.py` currently contains eleven cross-subsystem cases. The following are relevant to W05; the remaining cases stay with their owning subsystem.
 
 | R2-T15 test | W05 R3 correspondence | Assessment |
 |---|---|---|
@@ -285,3 +285,84 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 - W09 remains **CANDIDATE-LOCAL** where per-device acknowledge ledgers or deadline owner/effect identity are absent; no ledger or identity is fabricated.
 - The four targeted gaps now have explicit dispositions, but the remaining Partial rows in §§2–3 and the broader R2-T06/T15 crosswalk are not all closed. **FUP-01 remains PARTIAL; R3 remains HOLD.**
 - No R1/R2 source, production Rust/CHRONOS code, or hardware model was changed.
+
+
+## 14. Current R2-T06 inventory reconciliation — R1 v0.3.22 (09/12/2026)
+
+**Current source inventory:** `SUN-V2/verification/r2_reference/test_deadlines.py` contains **93 unique test methods**. The historical §2 matrix contains 80 identifiers. Five identifiers in that historical table are no longer present in the current source; eighteen current methods were not represented in that table. The old rows are retained as history rather than silently rewritten.
+
+**Retired identifiers in the historical §2 snapshot:**
+
+- `publication_rejects_successor_while_prior_generation_is_scheduled`
+- `successor_publication_rejects_prior_cancel_pending_generation`
+- `cancel_frontier_requires_owner_in_declared_and_present_participants`
+- `cancel_at_deadline_uses_explicit_microstep_or_phase_order`
+- `distinct_microsteps_order_noncommutative_same_instant_events`
+
+**Eighteen current R2 methods absent from the historical matrix and their current evidence:**
+
+| Current R2 method | P-A direct R2 evidence | P-D differential evidence / disposition |
+|---|---|---|
+| `publication_retroactivity_precedes_unbound_phase_relation` | `test_publication_retroactivity_precedes_unbound_phase_relation_matches_r2` | `test_p_d_w05_retroactivity_precedes_unbound_phase_relation_like_p_a` |
+| `publication_empty_or_owner_omitted_class_set_is_blocked` | `test_publish_input_class_empty_missing_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `cancellation_empty_or_owner_omitted_class_set_is_blocked` | `test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `replacement_uses_its_own_participant_class` | `test_replacement_uses_its_own_input_participant_class_matches_r2` | `test_p_d_w05_replacement_uses_its_own_participant_class_like_p_a` |
+| `generation_error_precedes_participant_and_temporal_errors` | `test_generation_error_precedes_incomplete_participant_and_temporal_errors_matches_r2` | `test_p_d_w05_unbound_generation_error_precedes_participant_and_time_like_p_a` |
+| `generation_error_precedes_invalid_participant_conversion` | `test_generation_error_precedes_invalid_participant_conversion_matches_r2` | **NOT COMPARABLE in P-D:** `AgendaParticipant` is already represented in common-time coordinates and has no local-to-common conversion ratio. P-A compares directly with R2. |
+| `owner_microstep_is_rejected_when_non_owner_has_reached_deadline` | `test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline_matches_r2` | `test_p_d_w05_owner_microstep_rejects_non_owner_at_deadline_like_p_a` |
+| `owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind` | `test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind_matches_r2` | `test_p_d_w05_owner_microstep_allowed_only_when_non_owner_is_strictly_behind_like_p_a` |
+| `cancel_frontier_blocks_when_owner_is_omitted_from_class_set` | `test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `publication_and_cancellation_block_without_complete_owner_sets` | `test_publication_and_cancellation_block_without_complete_machine_participants_matches_r2` | `test_p_d_w05_incomplete_machine_participants_block_publish_and_cancel_like_p_a` |
+| `cancel_retroactivity_precedes_unbound_phase_relation` | `test_cancel_retroactivity_precedes_unbound_phase_relation_matches_r2` | `test_p_d_w05_retroactivity_precedes_unbound_phase_relation_like_p_a` |
+| `cancel_at_deadline_requires_profile_owned_phase_relation` | `test_cancel_at_deadline_microstep_numbers_are_not_profile_owned_order_matches_r2` | `test_p_d_w05_c_equals_d_numeric_microsteps_remain_unknown_like_p_a`; synthetic phase-basis comparisons remain candidate-local, not physical evidence. |
+| `distinct_microsteps_do_not_order_noncommutative_same_instant_events` | `test_cross_microstep_noncommutative_events_do_not_gain_order_from_level` (now direct R2 comparison) | `test_p_d_w05_cross_microstep_noncommutative_tie_remains_unknown_like_p_a` |
+| `replacement_blocks_when_its_own_participant_set_is_absent_or_incomplete` | `test_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_matches_r2` | `test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a` |
+| `malformed_replacement_participant_declaration_is_invalid` | `test_malformed_replacement_input_participant_declaration_is_invalid` | `test_p_d_w05_malformed_replacement_input_class_is_invalid_like_p_a` |
+| `publication_rejects_duplicate_effect_identity_without_mutation` | `test_duplicate_effect_identity_is_rejected_at_publication_matches_r2` | `test_p_d_w05_duplicate_effect_identity_is_rejected_like_p_a` |
+| `replacement_rejects_duplicate_successor_effect_identity_without_mutation` | `test_duplicate_successor_effect_identity_is_rejected_atomically_matches_r2` (direct R2 comparison) | `test_p_d_w05_replacement_rejects_duplicate_successor_effect_identity_like_p_a` |
+| `preconstructed_duplicate_effect_id_book_is_rejected_without_mutation` | `test_preconstructed_duplicate_effect_identity_is_rejected_without_mutation_matches_r2` | `test_p_d_w05_preconstructed_duplicate_effect_identity_is_rejected_like_p_a` |
+
+The eighteen current R2 cases above now have direct P-A/R2 evidence. P-D has a corresponding differential fixture for every row except the explicitly NOT COMPARABLE local-to-common conversion case; synthetic profile-owned phase relations remain candidate-local. The R2 oracle and its test sources were not modified.
+
+## 15. R2 `schedule_microstep` now has an explicit P-D operation
+
+The former P-D gap is closed at the prototype API level; it is no longer mapped merely by the presence of an event `microstep` field.
+
+- **R2 operation:** `deadline_reference.schedule_microstep()` validates the book and descriptor, checks the finite microstep limit, rejects a child when a higher same-instant microstep already exists, and publishes the child at `current_microstep + 1`. The closed-watermark rule and no-mutation error behavior remain active.
+- **P-A operation:** `p_a_deadline_lifecycle.schedule_microstep()` exposes the same operation-level wrapper and is directly compared with R2.
+- **P-D operation:** `p_d_discrete_agenda.schedule_microstep()` exposes a distinct operation, builds the corresponding one-owner same-instant context, applies the same increment/limit/order checks, and publishes through the contextual agenda path.
+- **Differential coverage:** P-A/R2 tests cover child increment, an earlier closed watermark, equality with closed W, the finite limit, an out-of-order child and malformed descriptors. P-D/P-A tests cover the same boundaries. The P-D operation is now **DIRECTLY COMPARABLE for these tested API/descriptor semantics**.
+- **Commutativity:** P-D `AgendaEvent` now preserves the explicit commutative declaration through claim, cancellation, dispatch and completion transitions. Two same-instant events may use that declaration only when both explicitly mark themselves commutative and no explicit pair constraint says UNKNOWN. An explicit UNKNOWN pair constraint is never overridden. Numeric microstep values alone still do not establish causal or physical precedence.
+- **Limit:** this is a disposable Python prototype comparison. It does not prove a physical SMS delta-cycle ordering or authorize production CHRONOS code. The P-D/P-E paired benchmark matrix explicitly excludes `schedule_microstep`; no performance claim is made for this new operation.
+
+## 16. Per-input-class participants, generation precedence and effect identity
+
+The P-A `ADeadlineContext` and P-D `AgendaContext` now model separate participant declarations for `deadline_publish`, `deadline_cancel` and `deadline_replace`.
+
+- Missing, empty, incomplete or owner-omitting input-class sets block the relevant operation without mutation.
+- Malformed declarations and participant names outside the machine's declared participant set are invalid input.
+- Replacement uses its own `deadline_replace` participant class; it does not silently reuse publication or cancellation participants.
+- Publication validates generation monotonicity before participant/temporal admission errors where the R2 contract establishes that precedence.
+- Owner microstep publication is allowed at the owner's progress only when every non-owner participant in that input class is strictly behind the deadline. A non-owner at or beyond D blocks publication.
+- Duplicate effect identities are rejected both in preconstructed books and on new publication/replacement, without mutating the prior state.
+- At C=D, a numeric microstep difference alone remains UNKNOWN. A profile-owned phase relation may be represented synthetically for prototype comparison, but no physical phase fact is inferred.
+
+The current R3 suite validates these behaviors at Linux/Windows on the exact CI SHA recorded in §17. These additions change only disposable Python prototypes and tests; R1, R2 and production Rust/CHRONOS remain unchanged.
+
+## 17. Residual classifications and current validation
+
+**Residuals intentionally preserved:**
+
+- **Failed:** R2/P-A carry a terminal `Failed` deadline status in preconstructed-state validation. R1 does not define a W05 deadline-failure transition; partial-effect/failure recovery belongs to the separate transaction/ResourceLedger contract. P-D has no `Failed` status or partial-effect ledger. Classification: **NOT COMPARABLE**, not a missing enum to fabricate.
+- **Claimed without W:** P-D `claim_next()` remains a candidate-local selection primitive. It cannot dispatch or complete without a valid closed watermark and is not the R2/P-A logical claim. Classification: **CANDIDATE-LOCAL / NOT COMPARABLE**.
+- **Malformed R2-only wrappers:** non-`ClockDomain`/non-`DeadlineBook` wrappers and unhashable clock-domain identity have no P-D type/API counterpart. Shared malformed participant containers, deadline entries, pending cancellations and dispatch/completion descriptors are covered by atomic negative tests. Classification: shared subset covered; R2-only wrappers **NOT COMPARABLE**.
+- **Invalid local-to-common conversion precedence:** P-A compares directly with R2; P-D's common-time-only participant representation has no equivalent conversion input. Classification: **NOT COMPARABLE in P-D**.
+- **W06:** physical phase remains **UNKNOWN**; synthetic phase bases remain distinct.
+- **W07:** physical B/C relation remains **UNKNOWN/BLOCKED**; `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE` remains preserved without insertion-order precedence.
+- **W09:** acknowledge ledgers and deadline owner/effect identities remain **CANDIDATE-LOCAL** where the candidate lacks per-device or owner/effect state. No ledger or identity is fabricated.
+
+R2 `test_atomicity.py` currently contains **11 methods**. W05-applicable cases remain limited to the descriptor/retroactivity, missing-participant, closed-watermark/equal-deadline and owner-progress boundaries already classified in §3. Replay conversion, irreversible transaction commit and snapshot/acknowledge/restore cases remain under their owning replay, W08 or W09 contracts; they are not absorbed into W05.
+
+**Current validation:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, code/test HEAD `ce6b837b418447acf6d31213027fbbbfd866f709`; CI [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) SUCCESS. R3 536/536 Linux and Windows; independent R2 419/419 Linux and Windows; R2-B candidate 411/411 Linux and Windows; mutation checks PASS; P-A trace/replayable/W05 corpora byte-identical across Linux/Windows. The detailed C16 evidence is in the updated `R3_C16_RESOURCE_AUDIT.md`.
+
+**Gate disposition:** the four original FUP-01 gaps and the newly inventoried R2-T06 cases now have explicit executable mappings or technically justified non-comparable/candidate-local dispositions. The overall FUP-01 remains **PARTIAL** because the residuals above are intentionally not promoted to equivalence and the W06/W07/W09 physical/candidate-local boundaries remain unresolved. **R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED.** No merge or production CHRONOS/V2 implementation is authorized.

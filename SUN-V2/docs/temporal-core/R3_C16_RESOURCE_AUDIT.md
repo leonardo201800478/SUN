@@ -139,3 +139,64 @@ The following are maximum values from the separate Python `tracemalloc` probe, o
 The P-A causal retained-memory peak and the P-A paired observation are investigation topics for a future adversarial review, not automatic R3 blockers. Fixture construction and JSON serialization were outside the timed region. All measurements remain `SYNTHETIC_EXPERIMENT`; no candidate winner, Rust runtime performance, SMS hardware behavior, frame pacing or 60 FPS result is established.
 
 **Disposition:** the new probe and matrices were exercised successfully at this exact SHA. C16 has a fresh synthetic Python evidence package with explicit limitations; it is not a production-memory or integrated-performance closeout. R3 remains NOT APPROVED and FUP-01 remains PARTIAL.
+
+
+## 7. Current R1 v0.3.22 benchmark and C16 package — CI #48302640934
+
+**Code/test HEAD:** `ce6b837b418447acf6d31213027fbbbfd866f709` on `research/r3-r1-v0322-c16-20261209c`.  
+**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.  
+**Environment:** Windows x64, Python 3.14.10, 30 wall-time samples per benchmark point.
+
+### Executed matrix
+
+| Experiment | Points |
+|---|---:|
+| P-A baseline | 75 |
+| P-A deadlines | 180 |
+| P-A causal | 30 |
+| W06 | 24 |
+| W07 | 12 |
+| W08 | 10 |
+| W09 | 20 |
+| P-D/P-E paired | 40 |
+
+P-D/P-E produced **38/38 equivalent outputs** for the points with a comparable output. Two W09 candidate-local snapshot/restore/replay points were explicitly excluded from cross-candidate equivalence. The paired comparison scope is limited: basic atomic `close_watermark` path only; participant-context checks, cancellation arbitration, unwatermarked `claim_next()` and `schedule_microstep` are excluded.
+
+### Timer limitation
+
+Observed Windows CPU-clock resolution was **15,625,000 ns**, above the required **10,000 ns** threshold. CPU-time is therefore `SKIPPED_COARSE_RESOLUTION`; only wall-time was retained. Outliers may include host scheduler effects and must not be interpreted as stable throughput or CPU cost.
+
+### Refreshed separate Python `tracemalloc` maxima
+
+The following are maxima across the points in each experiment, measured by the separate allocation probe outside the timed samples. Net-positive blocks/bytes are retained-difference observations, not total allocation churn.
+
+| Experiment | Peak traced bytes | Current traced bytes | Net-positive blocks | Net-positive traced bytes |
+|---|---:|---:|---:|---:|
+| P-A baseline | 12,624 | 2,821 | +26 | 2,653 |
+| P-A deadlines | 38,944 | 24,680 | +141 | 24,512 |
+| P-A causal | 1,568,006 | 1,085,396 | +9,214 | 1,538,798 |
+| W06 | 4,816 | 3,520 | +23 | 3,352 |
+| W07 | 8,023 | 2,735 | +39 | 2,495 |
+| W08 | 7,868 | 5,932 | +80 | 5,580 |
+| W09 | 109,696 | 22,636 | +344 | 22,468 |
+| P-D/P-E paired — P-A | 1,141,978 | 776,776 | +5,514 | 1,036,284 |
+| P-D/P-E paired — P-D | 310,430 | 4,824 | +29 | 4,656 |
+| P-D/P-E paired — P-E | 54,293 | 4,992 | +31 | 4,824 |
+
+The P-A causal retained-memory peak and P-A paired observation remain investigation topics for a future adversarial review, not automatic R3 blockers. These are Python-traced bytes/blocks only; they are not native Rust heap, process RSS, total allocation churn or a distribution of 30 memory samples.
+
+### Current corpus outputs
+
+All artifacts identify `git_head=ce6b837b418447acf6d31213027fbbbfd866f709`.
+
+| Corpus | Fixtures | Cuts | Differential cuts | Property cuts | Digest |
+|---|---:|---:|---:|---:|---|
+| P-A trace | 199 | 1,660 | 1,590 | 70 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` |
+| P-A replayable | 30 | 141 | — | — | `817234d9c762695d97ca117c2c0cb76b6f16bd0e8d105f769dfb5772e892399e` |
+| W05 crosswalk | 87 | 116 | 33 | 83 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` |
+
+P-A trace and W05 report `all_equal=true`. Linux/Windows corpus equivalence passed byte-for-byte. The equivalence artifact reports identical SHA-256 values for each OS pair: P-A trace `077f971a9b68d17bfa5e3eb2149009ac511a747b7204399f8a36baab4ccd47d5`; P-A replayable `7769fa4f2ef91ba553a2a1426989bcea38e418287905008eea8d04b88a45d061`; W05 `c030e23bd7dbde8945e9373292adb86564becbd60a79493715479d8724801915`.
+
+P-A replayable preserves the same four divergences: `W06_DISTINCT_SYNTHETIC_PHASE_BASES_KEEP_P_A_UNKNOWN`, `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE`, `W09_AGGREGATE_ACK_STATE_IS_NOT_R2_PER_DEVICE_COMPARABLE`, and `W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_CANDIDATE_LOCAL`.
+
+**Disposition:** all measurements remain `SYNTHETIC_EXPERIMENT`. No candidate winner or adoption decision is selected. No Rust runtime performance, SMS hardware timing, native memory, frame pacing, input-to-photon latency or 60 FPS result is established. The new P-D `schedule_microstep` operation is covered by functional tests but explicitly excluded from the paired benchmark matrix. R3 remains HOLD / NOT APPROVED; FUP-01 remains PARTIAL.

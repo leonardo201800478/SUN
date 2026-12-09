@@ -268,3 +268,47 @@ Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta pos
 - Nenhuma alteração em R1, oracle R2 ou código de produção Rust/CHRONOS/V2.
 
 **Decisão:** manter HOLD. Não promover R4/R5, não aprovar R3 e não realizar merge. Uma nova decisão de R3 exige revisão do dossiê atualizado e autorização explícita do responsável no SHA exato.
+
+
+## Addendum — R3 v0.3.22, FUP-01 e C16 no HEAD ce6b837 (09/12/2026)
+
+**PR #1634:** aberta, Draft, sem merge; base `main`.  
+**Branch:** `research/r3-r1-v0322-c16-20261209c`.  
+**HEAD validado:** `ce6b837b418447acf6d31213027fbbbfd866f709`.  
+**CI:** [#48302640934](https://github.com/leonardo201800478/SUN/actions/runs/48302640934) — SUCCESS.
+
+### Validação por SHA
+
+- R3 disposable prototypes: **536/536 PASS Linux e Windows**.
+- R2 independente: **419/419 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
+- R2-B candidato: **411/411 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
+- Worktree R2 antes/depois: CLEAN.
+- Corpora P-A trace, P-A replayable e W05: equivalência byte a byte Linux/Windows PASS.
+
+### FUP-01
+
+O inventário atual de R2 `test_deadlines.py` contém 93 métodos; a matriz histórica de 80 entradas foi reconciliada com cinco identificadores retirados e dezoito métodos atuais ausentes. Os dezoito casos têm P-A/R2 direto ou classificação explícita; P-D possui correspondência diferencial para os casos representáveis. O P-D agora implementa a operação explícita `schedule_microstep()` e os conjuntos de participantes por classe de entrada.
+
+Permanecem deliberadamente não equivalentes:
+- R2/P-A `Failed` como estado terminal preconstruído não tem transição W05 correspondente em P-D; partial-effect/failure recovery continua em contratos de transação/ResourceLedger.
+- `claim_next()` sem W permanece candidate-local e não pode avançar para dispatch/completion.
+- Wrappers de tipos R2 que não existem em P-D permanecem NOT COMPARABLE.
+- Conversão local-para-comum de participantes não existe no modelo P-D common-time.
+- W06 fase física UNKNOWN; W07 relação física B/C UNKNOWN/BLOCKED; W09 candidate-local sem ledger/owner/effect fabricado.
+
+**FUP-01 global permanece PARTIAL**: as lacunas aplicáveis foram cobertas ou justificadas, mas os resíduos acima não são promovidos a equivalência. O dossiê atualizado permite nova revisão formal; não constitui aprovação automática da R3.
+
+### C16 e limites
+
+As matrizes Windows x64 e o probe Python `tracemalloc` estão atualizados em `R3_C16_RESOURCE_AUDIT.md`. CPU-time ficou `SKIPPED_COARSE_RESOLUTION` por resolução de 15.625.000 ns; apenas wall-time foi considerado. Todos os resultados permanecem `SYNTHETIC_EXPERIMENT`; não representam heap nativo Rust, RSS, performance de hardware SMS, frame pacing ou 60 FPS. O benchmark P-D/P-E exclui o novo `schedule_microstep` e duas comparações W09 candidate-local.
+
+### Decisão
+
+- R0: APROVADO.
+- R1 v0.3.22: APROVADO.
+- R2 v0.3.22: APROVADO.
+- R3: **HOLD — NÃO APROVADO**.
+- R4: NÃO INICIADO.
+- R5: NÃO APROVADO.
+
+Nenhum candidato foi selecionado. Nenhum código de produção Rust/CHRONOS/V2 foi criado. Não promover R4/R5, não aprovar R3 automaticamente e não realizar merge. Uma nova decisão depende de revisão e autorização explícita do responsável no SHA exato.
