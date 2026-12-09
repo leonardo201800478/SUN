@@ -82,3 +82,19 @@ The current R3 work branch adds `allocation_probe.py` and uses it in P-A and P-D
 The snapshot-delta values are explicitly **net retained allocations grouped by traceback**, not cumulative allocation events/churn. The probe remains outside latency samples and verifies deterministic output where the paired harness has an expected result. Unit tests cover successful measurement, exception cleanup and nested-tracing rejection.
 
 **Validation status:** first CI attempt failed before benchmark execution; see §5. No fresh C16 benchmark artifacts were produced. The helper's three tests are included in the suite, but the suite-wide FAIL means no aggregate PASS can be claimed.
+
+## 5. First current-branch CI attempt — BLOCKED before benchmarks
+
+- **Workflow:** [CI #48217219048](https://github.com/leonardo201800478/SUN/actions/runs/48217219048).
+- **Executed SHA:** `b7c309f9f97bde4eebafb9e4e099808356d8e019` (the initial PR #1632 HEAD, before later documentation/diagnostic commits).
+- **Runner:** Windows Server 2025, CPython 3.14.10.
+- **R3 unittest suite:** `493` tests, `38` failures, `4` errors; duration 1.138 s. Overall `FAIL`.
+- **Protected R1/R2 content:** `PASS`; exact checkout identity: `PASS`; worktree before/after: `PASS`.
+- **Benchmark matrices:** P-A baseline, deadline lifecycle, causal sync, W06/W07/W08/W09 and paired P-D/P-E were all `SKIPPED` because the R3 suite failed. Their artifact uploads consequently failed due to missing files; these are downstream effects, not independent benchmark failures.
+- **Documentation hygiene:** `FAIL` due to trailing spaces in the newly added audit/plan metadata and the R3 closeout note. Those whitespace defects were removed in subsequent commits; they still require a fresh exact-HEAD CI check.
+
+The visible failure families in the retained report include P-A snapshot tests, P-D/R2 snapshot projection, P-E/R2 snapshot-envelope audit, replay-boundary audit, transaction snapshot projection and W06 replayable phase-basis fixtures. Several expected R2 results now differ because the R2 snapshot/replay model validates complete replay identity, replay-log availability, profile-owned phase evidence and accepted-input batch boundaries. These R3 fixtures were authored against an earlier R2 model and must be revalidated; do not weaken or modify the approved R2 oracle to make them pass.
+
+The first report retained only the last 12,000 output characters, so the complete list of 38 failure and 4 error names was not available. The R3 validation runner has now been changed to emit structured `failure_cases`, counts and a 50,000-character output tail. A fresh PR CI run is required to obtain the full failure inventory on the updated runner. Until then, the exact distribution of all failures remains UNKNOWN.
+
+**Disposition:** the allocation-probe implementation has not yet been exercised by the benchmark matrices. No C16 completion claim, candidate ranking or R3 approval is supported by CI #48217219048.
