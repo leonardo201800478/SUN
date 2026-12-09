@@ -477,3 +477,30 @@ CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343
 A variabilidade observada entre campanhas 9abb33f, e603087 e e2cdeeb não permite inferir superioridade universal. CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; nenhuma medição física SMS ou de runtime Rust foi feita.
 
 FUP-01 continua PARTIAL; Failed/Claimed/wrappers/conversão local-para-comum permanecem NOT COMPARABLE/CANDIDATE-LOCAL conforme a matriz; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. Nenhum candidato é selecionado.
+
+
+## Addendum — aceitação dos limites e revalidação documental pendente (09/12/2026)
+
+O responsável aprovou a alteração documental do commit `99bb07f7cfd577dc5fc53bd4903f9d931bb5c85d` e aceitou os limites residuais FUP-01/C16 conforme `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`. Essa decisão autoriza consolidar documentalmente o dossiê com ressalvas; não aprova o Gate R3.
+
+### CI do HEAD 99bb07f
+
+A execução [#48336647816](https://github.com/leonardo201800478/SUN/actions/runs/48336647816) terminou FAILURE. Documentation patch hygiene detectou trailing whitespace nas linhas 3–8 do registro de aceitação. O quality/unit regression meta-gate também falhou. As verificações funcionais R2 Linux/Windows e R3 Linux/Windows, corpus byte-equivalence, V1 isolation, change-impact e workflow validation passaram. Os jobs não aplicáveis permaneceram SKIPPED.
+
+A correção deste incremento limita-se à remoção do whitespace final. A nova CI deve ser vinculada ao SHA de consolidação, sem transferir a validação anterior.
+
+### Disposição
+
+- FUP-01: PARTIAL.
+- NOT COMPARABLE e CANDIDATE-LOCAL: preservados, sem equivalência inventada.
+- W06: UNKNOWN.
+- W07: UNKNOWN / BLOCKED.
+- W09: candidate-local; não representa snapshot integral SMS.
+- C16: evidência Python sintética; sem inferência de heap nativo Rust, RSS/churn, CPU-time Windows, hardware SMS, frame pacing ou gameplay.
+- C16 e2cdeeb permanece a campanha de referência; não selecionar candidato.
+- R3: HOLD / NÃO APROVADO até decisão formal específica no SHA exato.
+- R4: NÃO INICIADO. R5: NÃO APROVADO.
+- Nenhuma alteração em R1/R2, protótipos/testes executáveis ou código de produção CHRONOS/V2.
+- PR #1634 permanece OPEN / DRAFT; Issue #1631 permanece OPEN. Sem autorização de merge/fechamento.
+
+Este addendum registra a aceitação dos limites e a correção de higiene documental. Não substitui a aprovação formal de R3 nem autoriza R4/R5 ou produção.
