@@ -1,8 +1,10 @@
 # SUN V2 — governança proporcional ao risco
 
-**Status:** política normativa vigente para o desenvolvimento do SUN V2  
-**Aprovada pelo responsável:** 09/12/2026  
-**Aplicação:** imediata, a partir deste commit  
+**Status:** política normativa vigente para o desenvolvimento do SUN V2
+
+**Aprovada pelo responsável:** 09/12/2026
+
+**Aplicação:** imediata, a partir deste commit
 **Precedência:** complementa `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`; não altera contratos R1/R2, closeouts, ADRs ou estado formal dos gates.
 
 ## 1. Decisão
