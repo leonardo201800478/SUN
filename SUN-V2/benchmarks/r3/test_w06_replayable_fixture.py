@@ -559,7 +559,7 @@ class W06ReplayablePhaseBasisUnknownTests(unittest.TestCase):
                     "anchors. No SMS profile phase, clock relation, physical "
                     "ordering or hardware behavior is authenticated."
                 ),
-                "contract": "R1 v0.3.18; simultaneous order remains UNKNOWN without a common validated basis",
+                "contract": "R1 v0.3.22 §6.5 and §16.6 point 2; simultaneous non-commutative order remains UNKNOWN without a profile-validated common basis",
             },
             initial_state=initial,
             operations=operations,
