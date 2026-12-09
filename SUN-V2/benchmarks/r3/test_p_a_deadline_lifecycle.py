@@ -202,19 +202,29 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
     )
 
 
+def canonical_phase_evidence(item):
+    """Project R2 owner-qualified registry IDs back to the source event label."""
+    evidence = item.phase_evidence
+    if getattr(item, "phase_relation_id", None) is not None and evidence is not None:
+        suffix = f":{item.owner}"
+        if evidence.endswith(suffix):
+            evidence = evidence[:-len(suffix)]
+    return evidence
+
+
 def canonical_book(book):
     deadlines = tuple(sorted(
         (
             item.owner, item.identity, item.generation, item.at_common,
             item.effect_id, item.commutative, item.phase_order,
-            item.phase_evidence, item.microstep, item.status.value,
+            canonical_phase_evidence(item), item.microstep, item.status.value,
         )
         for item in book.deadlines
     ))
     cancellations = tuple(sorted(
         (
             item.owner, item.identity, item.generation, item.at_common,
-            item.microstep_level, item.phase_order, item.phase_evidence,
+            item.microstep_level, item.phase_order, canonical_phase_evidence(item),
             getattr(item, "phase_basis", None),
         )
         for item in book.pending_cancellations
