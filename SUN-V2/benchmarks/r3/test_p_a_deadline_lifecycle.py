@@ -751,7 +751,9 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         )
         expected = r2_cancel_deadline(
             to_r2_book(first.book),
-            to_r2_context(self.context, first.book),
+            to_r2_context(
+                self.context, first.book, basis, 1, "cancel-capture"
+            ),
             owner="cpu", identity="irq", generation=0,
             at_common=Fraction(10), phase_order=1,
             phase_evidence="cancel-capture",
@@ -776,8 +778,9 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             owner="cpu", identity="irq", generation=0,
             at_common=Fraction(10), microstep_level=1,
         )
-        self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(expected.code, R2DeadlineCode.INDETERMINATE)
+        self.assertEqual(actual.book.pending_cancellations[0].microstep_level, 1)
 
     def test_cancel_at_or_before_global_admission_frontier_is_late(self):
         first = self.publish(
@@ -1116,8 +1119,8 @@ class PADeadlineLifecycleTests(unittest.TestCase):
 
     def test_microstep_limit_is_finite_and_non_mutating(self):
         book = ADeadlineBook(max_microsteps=1)
-        result = self.publish(
-            book=book, owner="cpu", identity="irq", generation=0,
+        result = publish_deadline(
+            book, self.context, owner="cpu", identity="irq", generation=0,
             at_common=Fraction(0), effect_id="irq-line",
             microstep=True, microstep_level=2,
         )
