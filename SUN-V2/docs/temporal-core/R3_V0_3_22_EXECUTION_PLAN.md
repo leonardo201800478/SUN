@@ -18,6 +18,10 @@
 
 R1 v0.3.22 preserves the normative rules and corrects C16 traceability. C16 does not create an artificial R2 property: it is evaluated by R3 benchmarks and by integrated F6 measurements. See R1 §§16.14 and 17.1.
 
+### Source identity reconciliation
+
+The uploaded local copy titled `SUN V2 — closeout formal R1 v0.3.22` identifies commit `5846937a26059f322519090b88d9c4ba93099466` and contract blob `524298dd1021027f33d32e90f1d8ec0efcdf8a1d`. That is an earlier closeout variant. The canonical `main` file `R1_V0_3_22_CLOSEOUT.md` (blob `5028262bd4d2e0497c56ab1571cd964909def12d`) identifies the approved ancestral commit `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` and contract blob `d77f30b96a6f34840e1f052a48022f8c43988560`; the approved R2 closeout independently records those same R1 identities. This execution therefore uses the current `main` closeout and the R2 closeout as authority. The attached R1 copy's statement that R2 is still BLOCKED is superseded by the later R2 closeout/PR #1629. No normative R1 content is changed by this R3 work.
+
 ## 2. Objective and scope
 
 Reconcile the disposable P-A/P-D/P-E evidence against R1 v0.3.22 and the approved R2 oracle, then close only the decisions required by R5. Reuse existing fixtures, tests, corpora and benchmark matrices. Do not repeat broad campaigns without a contract delta, counterexample or measurable gap.
@@ -40,7 +44,8 @@ Reconcile the disposable P-A/P-D/P-E evidence against R1 v0.3.22 and the approve
 
 ## 3. C16 measurement contract
 
-The R1 §16.14 requirements are interpreted as follows:
+R1 C16 is a **SHOULD**: avoid dynamic allocation per T-state/instruction on the common hot path; an exception is not automatically a contract failure, but must be justified and measured. R1 §§16.14/18 define the comparison categories (advance, synchronization, deadline publication/dispatch, snapshot, allocations and worst case). The R3 roadmap adds the reporting detail used here: p50/p95/p99 and maximum observed latency, workload counters, and sparse/dense cases where applicable.
+
 
 | Dimension | Required observation | Existing R3 source |
 |---|---|---|
