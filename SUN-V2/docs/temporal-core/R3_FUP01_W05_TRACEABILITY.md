@@ -455,14 +455,13 @@ CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343
 Cada par foi baixado e comparado byte a byte: igualdade confirmada e `git_head=e2cdeebfd23008a9b885b3fe59ddde20f496af63` em ambos. Digests e contagens mantêm-se; W06/W07/W09 divergentes permanecem explicitamente preservados.
 
 
-### FUP-01 — microstep chain follow-up
+### FUP-01 — microstep chain follow-up (separate functional coverage)
 
-- Test discriminante: `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically`.
-- P-A/R2 and P-D/P-A each execute the same chain at one exact instant with `max_microsteps=2`: `current_microstep=0 → child=1`, then `current_microstep=1 → child=2`.
-- A third request with `current_microstep=2` must return exactly `ResourceExhausted` in both models.
-- Rejection is atomic: each result returns the identical input-state object and an equal full state; normalized P-A/P-D projections also remain equal.
-- The W05 emitter records the post-rejection P-A/P-D projection as a deterministic property cut, not as an independent R2 differential. The R2 oracle remains independent; P-D still uses P-A as comparator.
-- Scope is only this chain/limit behavior. This does not prove every malformed descriptor, physical delta-cycle ordering, or production CHRONOS equivalence.
+- **P-A/R2:** `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2` validates the chain against the independent R2 oracle.
+- **P-D/P-A:** `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically` validates the same chain with P-A as comparator; it is not an independent R2 differential.
+- Both execute at one exact instant with `max_microsteps=2`: `current_microstep=0 → child=1`, then `current_microstep=1 → child=2`. A third request with `current_microstep=2` must return exactly `ResourceExhausted` and preserve the identical input-state object and full state.
+- Both tests run in the full R3 functional suite. They are deliberately excluded from the seven-test W05 lifecycle corpus; the emitter records the separate functional mapping in its metadata.
+- This is functional prototype evidence only. It does not establish physical SMS delta-cycle ordering or a C16 performance result.
 
 
 ## 22. Historical W05 microstep-chain run — CI #48409063344 (09/12/2026)
