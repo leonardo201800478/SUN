@@ -1,18 +1,20 @@
 # CHRONOS R2 reference oracle — Python verification artifact
 
 
-> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED. PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 validado; revisão adversarial independente pendente. R2-RA-008 (identidade da linha causal) em investigação na Issue #1624. AUD-005 permanece OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral. R2 continua BLOCKED / NÃO APROVADO.
+> **ATUALIZAÇÃO VIGENTE — 2026-12-08:** R0 APROVADO; R1 v0.3.22 APROVADO / CLOSED no blob normativo `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`. PR #1617 HEAD `c4c4c39405cdcbe1f8ade153013774d405bdacbf`, CI #48177150417 SUCCESS: R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. PR #1626 candidato de continuidade RestoreRegistry, HEAD de código `6b143368ade5d9cbd94b73497b5ca0d51693fe04`, CI #48182157412 SUCCESS: R2 427/427, 85/85 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. Ambos os resultados estão vinculados aos SHAs exatos citados; esta sincronização documental requer CI no novo HEAD. R2-RA-009 está CI-VALIDATED, revisão adversarial independente pendente. AUD-005 OWNER-RATIFIED: R2 é o único oracle independente; R2-B é derivado e excluído da equivalência diferencial integral. R2 continua BLOCKED / NÃO APROVADO.
 
 
 This directory contains an independent, test-only reference model for R2.
 
 ## Current gate status (2026-12-08)
 
+> Audit brief refreshed for the cumulative live candidate in PRs #1617 + #1626; reviewers must resolve the current PR #1626 HEAD and exact-head CI at review time.
+
 - **R1:** v0.3.22 is **APPROVED / CLOSED** on normative blob `f9e9ed6fa65051cd76844fb0e5a5b631a78111bc`, by explicit owner decision on 08/12/2026 and independent PASS for R1-EXIT-01/02/03.
-- **R2:** **PUBLISHED ON MAIN — BLOCKED / NOT APPROVED.** PR #1617 HEAD `91d616ab0fb2edd2a18c1d0d4c816ccf4b9f9c09` (documentação-only após o SHA de código validado `9cde969727a0944640eb8025d4eed46b89271f5e`); CI #48169053753 SUCCESS no SHA de código exato: R2 423/423, 81/81 mutantes KILLED; P_d/H_d PASS; R2-B derivado 411/411, 26/26. R2-RA-007 is CI-validated; independent adversarial review remains pending. R2-RA-008 (causal-line identity) is under investigation in Issue #1624. R2-B is not a second independent oracle.
+- **R2:** **BLOCKED / NOT APPROVED.** PR #1617 HEAD `c4c4c39405cdcbe1f8ade153013774d405bdacbf`, CI #48177150417 SUCCESS: R2 425/425, 83/83 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. PR #1626 (stacked) código HEAD `6b143368ade5d9cbd94b73497b5ca0d51693fe04`, CI #48182157412 SUCCESS: R2 427/427, 85/85 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411, 26/26. R2-RA-009 RestoreRegistry continuity/membership está validado por CI no SHA exato, mas aguarda revisão independente. Resultados CI não promovem gate. R2-B não é segundo oracle independente.
 - **AUD-005:** differential T11/T12 snapshot/replay equivalence for R2-B remains outside the documented common projection; the scope decision is **OWNER-RATIFIED**: R2 is the sole independent oracle; R2-B is derived and excluded from full snapshot/replay differential equivalence. No parity claim is permitted for absent candidate fields. The retargeted primary R2 fixtures identify R1-0.3.22; R2-B remains on its historical R1-0.3.18 candidate. This is still NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under AUD-005.
 - **R2-RA-007:** `ReplayIdentity` now binds replay_id, ROM SHA-256, initial-state SHA-256, contract version, model version and profile revision across admission and restored machine; `restore()` rejects a different replay_id. See [addendum](../../docs/temporal-core/R2_RA_007_REPLAY_IDENTITY_BINDING_2026-12-08.md) and [Issue #1624](https://github.com/leonardo201800478/SUN/issues/1624).
-- **Independent audit / closeout:** pending. The existing Antigravity brief was stale and is being replaced with a current review-only brief. A successful CI is not an independent audit or gate approval.
+- **Independent audit / closeout:** pending. The current review-only Antigravity brief resolves the live PR #1626 HEAD at audit time and covers the cumulative #1617 + #1626 candidate. A successful CI is not an independent audit or gate approval.
 - **PR #1606:** documentary synchronization merged at `56f16df03eb7a197e313a3d860bf1116137840b2`; CI #47995948769 validates its pre-merge documentation HEAD `e0ea4c7eca16186b28be44168cf845792aa56260`. R2 tests were SKIPPED in that run.
 - **R3–R5:** NOT APPROVED in the current gate sequence.
 - **Production:** no new production CHRONOS/V2 code before current R5 approval.
@@ -144,9 +146,9 @@ PR #1387 merged as `9d15b4494e8e73a27612fd6f69e8ee285e353db9`. CI #46579877617 v
 **Latest automated candidate evidence (2026-12-05):** CI #47527021757 on SHA `5fa3ee235b646b36cc5fab47a59c88de0f3e5b30` — deterministic runner 345/345 twice; plain unittest 345/345; 49/49 mutants KILLED; P_d/H_d 62/62; R2-B 384/384 and 23/23 mutants KILLED; `first_divergence=null`; worktree CLEAN. Environment Windows Server 2025 x64 / Python 3.14.4. R2 remains BLOCKED / NOT APPROVED pending independent adversarial review, formal closeout and explicit approval. R3/PSG/workflow validation SKIPPED; executable Linux suites NOT RUN.
 
 
-## Current adversarial candidate — validation pending
+## Historical candidate — AUD-005-R1 / AUD-003 (2026-12-05; superseded)
 
-- Last fully validated predecessor: SHA 464450ea9aa285503b2431db9f036775ce2d46ac, CI #47590977317 SUCCESS (R2 367/367; 55/55 mutants; P_d/H_d PASS; R2-B 384/384 and 23/23 mutants).
-- Current code/test candidate: SHA edc734fb3527908191499ce57947ad5d3ca326c1. This candidate adds exact ResourceLedger reservation/effect partition validation and makes assertion-specific expected_failure_fragment mandatory for all 56 mutants.
-- The candidate has not yet been validated by CI. Do not transfer predecessor results to this SHA.
+- Last validated predecessor at that time: SHA 464450ea9aa285503b2431db9f036775ce2d46ac, CI #47590977317 SUCCESS (R2 367/367; 55/55 mutants; P_d/H_d PASS; R2-B 384/384 and 23/23 mutants).
+- Historical code/test candidate: SHA edc734fb3527908191499ce57947ad5d3ca326c1. It added exact ResourceLedger reservation/effect partition validation and assertion-specific expected_failure_fragment for all 56 mutants.
+- At the time of this historical record, that candidate had not yet been validated. This status is retained for provenance only; it is not the current candidate or current CI status. See the current gate-status section above and the live PR #1626 for current candidate evidence.
 - R2 remains BLOCKED / NOT APPROVED. The oracle is test-only; no production CHRONOS/V2 code is authorized before R5.

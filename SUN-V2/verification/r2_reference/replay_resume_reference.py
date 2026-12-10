@@ -4,7 +4,9 @@ ReplayState owns admission metadata; MachineState owns the snapshot's immutable
 accepted log, consumed prefix, effect ledger and causal-line identity. This
 bridge validates their common projection before restoring the replay cursor.
 It does not pretend that MachineState serializes admission-only batch/horizon
-bookkeeping which is not part of its schema.
+bookkeeping which is not part of its schema. The caller must thread forward the
+immutable registry returned by `restore()`; this bridge checks the operation's
+membership and the registry's global identity constraints.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ from snapshot_reference import (
     ReplayInputEffect,
     RestoreOperationRecord,
     SnapshotArtifact,
+    RestoreRegistry,
+    _validate_restore_registry,
     _restored_line_id,
     _snapshot_fingerprint,
     _validate_state as _validate_machine_state,
@@ -31,12 +35,14 @@ def restore_replay_state_from_snapshot(
     *,
     source_snapshot: SnapshotArtifact,
     restore_operation: RestoreOperationRecord,
+    restore_registry: RestoreRegistry,
 ) -> ReplayState:
     """Rebind the T12 replay cursor/effect prefix from a restored T11 snapshot.
 
     The admission state supplies only the R2 admission-model metadata that
     MachineState does not represent (participant horizons and accepted-batch
-    reservation history). Before using it, this function proves that profile,
+    reservation history). The restore operation must also belong to the validated
+    registry returned by the restore operation. Before using it, this function proves that profile,
     contracts, watermark, participant progress and every accepted log entry
     agree with the restored snapshot. The snapshot alone supplies applied_ids
     and virtual_effects; the function never trusts the pre-snapshot cursor.
@@ -63,7 +69,12 @@ def restore_replay_state_from_snapshot(
     ):
         raise ValueError("source snapshot metadata disagrees with its immutable state")
     if not isinstance(restore_operation, RestoreOperationRecord):
-        raise ValueError("restore bridge requires an authenticated restore operation record")
+        raise ValueError("restore bridge requires a registered restore operation record")
+    registry_error = _validate_restore_registry(restore_registry)
+    if registry_error is not None:
+        raise ValueError("invalid restore registry: " + registry_error)
+    if restore_operation not in restore_registry.operations:
+        raise ValueError("restore operation is not a member of the supplied registry")
     if (
         type(restore_operation.restore_operation_id) is not str
         or not restore_operation.restore_operation_id.strip()
@@ -89,7 +100,7 @@ def restore_replay_state_from_snapshot(
         ),
     )
     if restored_machine != expected_restored_machine:
-        raise ValueError("restored machine does not match the authenticated snapshot fork")
+        raise ValueError("restored machine does not match the registry-backed snapshot fork")
 
     log = restored_machine.replay_log
     if log is None:

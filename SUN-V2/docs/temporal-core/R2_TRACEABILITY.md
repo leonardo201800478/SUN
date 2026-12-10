@@ -272,3 +272,23 @@ A implementação em `replay_reference.py` adiciona `causal_line_id` a `ReplaySt
 **Limite a ser desafiado na revisão independente:** a ponte confere a consistência de um `RestoreOperationRecord`, mas não recebe `RestoreRegistry` para validar membership/uniqueness global. O caminho `restore()` valida a registry; os fixtures usam os registros retornados por esse caminho. A revisão independente deve decidir se essa fronteira de confiança é suficiente para R1 §16.11.9 ou se a ponte deve exigir a registry. Não classificar essa questão como defeito confirmado sem contraexemplo normativo.
 
 R2 permanece BLOCKED / NÃO APROVADO até revisão adversarial independente, disposição final dos findings, closeout e aprovação explícita.
+
+
+## 18. R2-RA-009 — continuidade da RestoreRegistry e membership na ponte T11/T12 (08/12/2026)
+
+**Classificação:** OBSERVATION / hardening candidate derivada da fronteira de confiança registrada na Issue #1624. **Severidade preliminar:** HIGH até revisão independente contra R1 v0.3.22 §16.11.9.
+
+**Problema sob avaliação:**
+- `snapshot_reference.restore()` aceitava `registry=None` e sintetizava uma registry vazia, permitindo omitir o estado de continuidade necessário à detecção de reutilização de `restore_operation_id` entre chamadas.
+- `restore_replay_state_from_snapshot()` validava o vínculo estrutural do `RestoreOperationRecord` com snapshot/fingerprint/linha filha, mas não recebia a registry proprietária; não podia verificar membership nem unicidade global naquele limite.
+
+**Correção candidata — branch `fix/r2-restore-registry-provenance-20261208`:**
+- `restore()` exige `RestoreRegistry` explicitamente e não cria uma registry implícita.
+- A ponte T11/T12 também exige a registry.
+- A ponte valida a registry inteira com `_validate_restore_registry()` e exige que o registro fornecido seja membro dela.
+- O chamador deve transportar a registry imutável retornada por cada restore bem-sucedido para a próxima operação.
+- A fronteira é descrita como registry-backed e validada; não se afirma autenticação criptográfica de objetos Python.
+
+**Evidência candidata adicionada:** rejeição atômica de registry ausente; rejeição de registro fora da registry fornecida; rejeição de registry com operação duplicada; preservação dos testes existentes de retry idempotente, divergência de snapshot/pai e forks irmãos. Dois mutantes dirigidos desafiam o fallback para registry vazia e o bypass de membership.
+
+**Validação candidata no SHA exato `6b143368ade5d9cbd94b73497b5ca0d51693fe04`:** CI #48182157412 SUCCESS — R2 427/427 testes, 0 failures/errors, 85/85 mutantes KILLED; P_d/H_d 62/62; R2-B derivado 411/411 e 26/26 mutantes KILLED; change-impact, documentation hygiene e quality/unit PASS. Rust, PowerShell, V1 isolation, R3, PSG e workflow validation SKIPPED (não PASS). Worktree CLEAN. Esta evidência pertence somente a esse SHA; a sincronização documental atual exige nova CI no novo HEAD. Revisão adversarial independente permanece pendente. R2 continua BLOCKED / NÃO APROVADO; R2-B/AUD-005 e o contrato normativo R1 não foram alterados.

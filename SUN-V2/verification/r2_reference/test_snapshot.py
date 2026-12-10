@@ -1013,6 +1013,23 @@ class R2T11SnapshotTests(unittest.TestCase):
         self.assertEqual(result.active_state, machine())
         self.assertIsNone(result.restored_state)
 
+    def test_restore_requires_explicit_registry(self):
+        active = machine()
+        artifact = capture(machine()).artifact
+        result = restore_operation(
+            active, artifact, expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.22",
+            restore_operation_id="restore-without-registry",
+            parent_causal_line_id="line-root", registry=None,
+        )
+        self.assertEqual(
+            result.code, SnapshotCode.INVALID_INPUT,
+            "R2-MUTATION: restore must reject an omitted registry",
+        )
+        self.assertEqual(result.active_state, active)
+        self.assertIsNone(result.restored_state)
+        self.assertEqual(result.restore_registry, RestoreRegistry())
+
     def test_restore_operation_retry_is_idempotent_for_same_snapshot_and_parent(self):
         artifact = capture(machine()).artifact
         active = machine(watermark=Fraction(9))
@@ -1587,6 +1604,7 @@ class R2T11SnapshotTests(unittest.TestCase):
             expected_version="R1-0.3.22",
             restore_operation_id="restore-negative-phase-order",
             parent_causal_line_id=captured.artifact.state.causal_line_id,
+            registry=RestoreRegistry(),
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         restored_deadline = restored.restored_state.deadlines[0]

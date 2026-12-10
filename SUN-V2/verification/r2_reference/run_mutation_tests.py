@@ -746,6 +746,28 @@ def main() -> int:
             "expected_failure_fragment": "R2-MUTATION: B_restore_accepts_operation_id_with_divergent_snapshot"
         },
         {
+            "name": "B_restore_accepts_missing_registry",
+            "source_relative": "snapshot_reference.py",
+            "old": "current_registry = registry",
+            "new": "current_registry = registry if registry is not None else RestoreRegistry()",
+            "target_test": (
+                "test_snapshot.R2T11SnapshotTests."
+                "test_restore_requires_explicit_registry"
+            ),
+            "expected_failure_fragment": "R2-MUTATION: restore must reject an omitted registry"
+        },
+        {
+            "name": "B_restore_bridge_accepts_unregistered_operation",
+            "source_relative": "replay_resume_reference.py",
+            "old": "if restore_operation not in restore_registry.operations:",
+            "new": "if False and restore_operation not in restore_registry.operations:",
+            "target_test": (
+                "test_replay_snapshot_integration.R2T11T12ReplaySnapshotCompositionTests."
+                "test_restore_bridge_requires_registry_membership"
+            ),
+            "expected_failure_fragment": "R2-MUTATION: bridge must require restore registry membership"
+        },
+        {
             "name": "B_restore_accepts_forged_registry_child_line",
             "source_relative": "snapshot_reference.py",
             "old": "record.restored_causal_line_id != expected_line",

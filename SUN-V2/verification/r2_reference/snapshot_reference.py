@@ -590,7 +590,7 @@ def _validate_restore_registry(registry: object) -> str | None:
             record.restored_causal_line_id != expected_line
             or record.restored_causal_line_id in child_lines
         ):
-            return "restore registry child line does not match its authenticated lineage"
+            return "restore registry child line does not match its deterministic lineage derivation"
         seen.add(record.restore_operation_id)
         child_lines.add(record.restored_causal_line_id)
     return None
@@ -1270,10 +1270,10 @@ def restore(
     expected_version: str,
     restore_operation_id: str | None = None,
     parent_causal_line_id: str | None = None,
-    registry: RestoreRegistry | None = None,
+    registry: RestoreRegistry,
 ) -> SnapshotEvaluation:
-    """Atomically restore as an idempotent operation or a distinct causal-line fork."""
-    current_registry = registry if registry is not None else RestoreRegistry()
+    """Restore atomically; callers must thread forward the returned registry."""
+    current_registry = registry
     if not isinstance(current_registry, RestoreRegistry):
         return SnapshotEvaluation(
             SnapshotCode.INVALID_INPUT, active_state,
