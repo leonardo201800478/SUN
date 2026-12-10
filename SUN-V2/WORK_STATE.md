@@ -1639,3 +1639,11 @@ A decisão de owner sobre R2-RA-009 foi publicada na main pela PR #1640, merge S
 - Issues #1624 e #1625 foram atualizadas para refletir o estado pós-closeout. Comentários de acompanhamento foram adicionados às PRs #1617 e #1626.
 
 **Decisão operacional:** não integrar #1617/#1626 enquanto as branches estiverem divergentes, sem CI no HEAD reconciliado e sem revisão independente. Não usar force-push/retarget como substituto de rebase/reconstrução verificada. Nenhuma alteração normativa R1, promoção de gate ou produção CHRONOS/V2 antes de R5.
+
+### Atualização de evidência CI dos follow-ups — 10/12/2026
+
+Consulta posterior confirmou que ambos os HEADs candidatos possuem execução R2 aplicável concluída com sucesso:
+- **PR #1617**, HEAD `c4c4c39405cdcbe1f8ade153013774d405bdacbf`: run [#48177150417](https://github.com/leonardo201800478/SUN/actions/runs/48177150417) SUCCESS. R2 425/425 testes e 83/83 mutantes KILLED; R2-B derivado 411/411 e 26/26 KILLED; falhas/erros 0; worktree CLEAN. Change-impact, doc hygiene, R2 e quality/unit PASS; Rust, PowerShell, V1 isolation, PSG, R3 e workflow validation SKIPPED.
+- **PR #1626**, HEAD `6b62032b50007b6bf4191b62c854c55829c9dd91`: run [#48546725351](https://github.com/leonardo201800478/SUN/actions/runs/48546725351) SUCCESS. R2 427/427 testes e 85/85 mutantes KILLED; R2-B derivado 411/411 e 26/26 KILLED; falhas/erros 0; worktree CLEAN. Change-impact, doc hygiene, R2 e quality/unit PASS; Rust, PowerShell, V1 isolation, PSG, R3 e workflow validation SKIPPED.
+
+Esta evidência corrige a observação anterior de que a CI completa aplicável ao HEAD #1626 ainda não estava visível. Ela é vinculada estritamente aos SHAs indicados e não se transfere à main nem a um SHA futuro. A reconciliação das branches com a main e a revisão adversarial independente permanecem pendentes; portanto, nenhuma das PRs está liberada para merge.
