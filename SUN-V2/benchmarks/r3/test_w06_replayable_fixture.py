@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -34,7 +35,9 @@ from deadline_reference import (  # noqa: E402
     close_watermark as r2_close_watermark,
     publish_deadline as r2_publish_deadline,
 )
-from chronos_reference import ClockDomain, make_state as r2_make_state  # noqa: E402
+from chronos_reference import (
+    ClockDomain, PhaseEvidenceBinding, PhaseRelation, make_state as r2_make_state,
+)  # noqa: E402
 from replayable_fixture_corpus import (  # noqa: E402
     capture_differential_fixture,
     replay_fixture_side,
@@ -90,7 +93,12 @@ def _state_data(context, book, phase_basis_descriptors):
                 "effect_id": item.effect_id,
                 "commutative": item.commutative,
                 "phase_order": item.phase_order,
-                "phase_evidence": item.phase_evidence,
+                "phase_evidence": (
+                        item.phase_evidence[:-len(f":{item.owner}")]
+                        if item.phase_evidence is not None
+                        and item.phase_evidence.endswith(f":{item.owner}")
+                        else item.phase_evidence
+                    ),
                 "microstep": item.microstep,
                 "status": item.status.value,
             }
@@ -186,6 +194,48 @@ def _r2_models(data):
         watermark_common=watermark,
         obligations=tuple(),
     )
+    phase_orders = {
+        item["phase_order"] for item in data["deadlines"]
+        if item["phase_order"] is not None
+    }
+    evidence_sources = {
+        (f"{item['phase_evidence']}:{item['owner']}", item["owner"])
+        for item in data["deadlines"]
+        if item["phase_order"] is not None and item["phase_evidence"] is not None
+    }
+    relation_id = "w06-r2-synthetic-profile-phase-relation"
+    scopes = frozenset({"deadline_watermark_group"})
+    if phase_orders:
+        relation = PhaseRelation(
+            relation_id=relation_id,
+            profile=context.profile,
+            profile_revision=context.profile_revision,
+            scopes=scopes,
+            source_domains=frozenset(data["expected_participants"]),
+            phases=frozenset(phase_orders),
+            precedes=frozenset(
+                (left, right)
+                for left in phase_orders for right in phase_orders
+                if left < right
+            ),
+        )
+        bindings = tuple(
+            PhaseEvidenceBinding(
+                evidence_id=evidence_id,
+                relation_id=relation_id,
+                profile=context.profile,
+                profile_revision=context.profile_revision,
+                scopes=scopes,
+                source="synthetic-w06-fixture",
+                source_domain=source_domain,
+            )
+            for evidence_id, source_domain in sorted(evidence_sources)
+        )
+        context = replace(
+            context,
+            phase_relations=(relation,),
+            phase_evidence_bindings=bindings,
+        )
     deadlines = tuple(
         R2Deadline(
             owner=item["owner"],
@@ -195,7 +245,20 @@ def _r2_models(data):
             effect_id=item["effect_id"],
             commutative=item["commutative"],
             phase_order=item["phase_order"],
-            phase_evidence=item["phase_evidence"],
+            phase_evidence=(
+                f"{item['phase_evidence']}:{item['owner']}"
+                if item["phase_order"] is not None and item["phase_evidence"] is not None
+                else item["phase_evidence"]
+            ),
+            phase_relation_id=(
+                relation_id
+                if item["phase_order"] is not None and item["phase_evidence"] is not None
+                else None
+            ),
+            phase_profile=context.profile if item["phase_order"] is not None else None,
+            phase_profile_revision=(
+                context.profile_revision if item["phase_order"] is not None else None
+            ),
             microstep=item["microstep"],
             status=R2DeadlineStatus(item["status"]),
         )
@@ -251,7 +314,12 @@ def _r2_result_data(result, context, phase_basis_descriptors):
                     "effect_id": item.effect_id,
                     "commutative": item.commutative,
                     "phase_order": item.phase_order,
-                    "phase_evidence": item.phase_evidence,
+                    "phase_evidence": (
+                        item.phase_evidence[:-len(f":{item.owner}")]
+                        if item.phase_evidence is not None
+                        and item.phase_evidence.endswith(f":{item.owner}")
+                        else item.phase_evidence
+                    ),
                     "microstep": item.microstep,
                     "status": item.status.value,
                 }
@@ -314,6 +382,56 @@ def _p_a_step(data, name, args):
     return _p_a_result_data(result, context, phase_bases)
 
 
+def _r2_context_for_publish(context, book, args):
+    """Bind the synthetic R2 phase relation for this declarative publication."""
+    phase_orders = {
+        item.phase_order for item in book.deadlines
+        if item.phase_order is not None
+    }
+    evidence_sources = {
+        (item.phase_evidence, item.owner)
+        for item in book.deadlines
+        if item.phase_order is not None and item.phase_evidence is not None
+    }
+    phase_orders.add(args["phase_order"])
+    evidence_sources.add((
+        f"{args['phase_evidence']}:{args['owner']}",
+        args["owner"],
+    ))
+    relation_id = "w06-r2-synthetic-profile-phase-relation"
+    scopes = frozenset({"deadline_watermark_group"})
+    relation = PhaseRelation(
+        relation_id=relation_id,
+        profile=context.profile,
+        profile_revision=context.profile_revision,
+        scopes=scopes,
+        source_domains=frozenset(context.expected_participants),
+        phases=frozenset(phase_orders),
+        precedes=frozenset(
+            (left, right)
+            for left in phase_orders for right in phase_orders
+            if left < right
+        ),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation_id,
+            profile=context.profile,
+            profile_revision=context.profile_revision,
+            scopes=scopes,
+            source="synthetic-w06-fixture",
+            source_domain=source_domain,
+        )
+        for evidence_id, source_domain in sorted(evidence_sources)
+    )
+    return replace(
+        context,
+        phase_relations=(relation,),
+        phase_evidence_bindings=bindings,
+    )
+
+
 def _r2_step(data, name, args):
     """Apply one operation through R2; basis sidecars do not affect R2 semantics."""
     context, book = _r2_models(data)
@@ -321,6 +439,7 @@ def _r2_step(data, name, args):
         data = data["state"]
     phase_bases = list(data["phase_basis_descriptors"])
     if name == "publish":
+        context = _r2_context_for_publish(context, book, args)
         result = r2_publish_deadline(
             book, context,
             owner=args["owner"],
@@ -330,13 +449,16 @@ def _r2_step(data, name, args):
             effect_id=args["effect_id"],
             commutative=args["commutative"],
             phase_order=args["phase_order"],
-            phase_evidence=args["phase_evidence"],
+            phase_evidence=f"{args['phase_evidence']}:{args['owner']}",
+            phase_relation_id="w06-r2-synthetic-profile-phase-relation",
         )
         phase_bases.append(
             _basis_descriptor(args["identity"], args["generation"], args["phase_basis"])
         )
     elif name == "close_watermark":
-        result = r2_close_watermark(book, _fraction(args["target_common"]))
+        result = r2_close_watermark(
+            book, _fraction(args["target_common"]), state=context
+        )
     else:
         raise ValueError(f"unsupported W06 operation: {name}")
     return _r2_result_data(result, context, phase_bases)
@@ -437,7 +559,7 @@ class W06ReplayablePhaseBasisUnknownTests(unittest.TestCase):
                     "anchors. No SMS profile phase, clock relation, physical "
                     "ordering or hardware behavior is authenticated."
                 ),
-                "contract": "R1 v0.3.18; simultaneous order remains UNKNOWN without a common validated basis",
+                "contract": "R1 v0.3.22 §6.5 and §16.6 point 2; simultaneous non-commutative order remains UNKNOWN without a profile-validated common basis",
             },
             initial_state=initial,
             operations=operations,
@@ -447,7 +569,7 @@ class W06ReplayablePhaseBasisUnknownTests(unittest.TestCase):
         record_replayable_fixture(fixture)
 
         self.assertFalse(fixture["all_equal"])
-        self.assertEqual(fixture["first_divergence"]["sequence"], 2)
+        self.assertEqual(fixture["first_divergence"]["sequence"], 2, str(fixture["first_divergence"]))
         self.assertEqual(len(fixture["cuts"]), 3)
         self.assertTrue(fixture["cuts"][0]["equal"])
         self.assertTrue(fixture["cuts"][1]["equal"])
@@ -569,7 +691,7 @@ class W06ReplayableSharedBasisPositiveControlTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
+        self.assertTrue(fixture["all_equal"], str(fixture["first_divergence"]))
         self.assertIsNone(fixture["first_divergence"])
         self.assertEqual(len(fixture["cuts"]), len(operations))
         self.assertTrue(all(cut["equal"] for cut in fixture["cuts"]))

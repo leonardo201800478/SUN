@@ -252,7 +252,7 @@ class W07ReplayableOracleGapTests(unittest.TestCase):
                     "later microstep. This preserves the oracle gap without "
                     "claiming either synthetic ordering is physical."
                 ),
-                "source_contract": "R1 v0.3.18 sections 6.1, 16.6.2, 16.6.3",
+                "source_contract": "R1 v0.3.22 §6 rules 4–5 and §16.6 points 2, 8",
             },
             initial_state=_state_data(initial),
             operations=operations,

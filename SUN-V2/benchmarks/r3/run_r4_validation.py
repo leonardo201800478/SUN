@@ -104,6 +104,14 @@ def run_suite() -> dict[str, Any]:
     output = completed.stdout + completed.stderr
     match = re.search(r"Ran (\d+) tests? in ([0-9.]+)s", output)
     count = int(match.group(1)) if match else None
+    failure_cases = [
+        {"kind": kind, "test": case}
+        for kind, case in re.findall(
+            r"^(FAIL|ERROR): (.+)$", output, flags=re.MULTILINE
+        )
+    ]
+    failure_count = sum(item["kind"] == "FAIL" for item in failure_cases)
+    error_count = sum(item["kind"] == "ERROR" for item in failure_cases)
 
     return {
         "name": "complete_r3_unittest_suite",
@@ -112,9 +120,12 @@ def run_suite() -> dict[str, Any]:
         "working_directory": R3_DIR.relative_to(REPO_ROOT).as_posix(),
         "return_code": completed.returncode,
         "tests_run": count,
+        "failure_count": failure_count,
+        "error_count": error_count,
+        "failure_cases": failure_cases,
         "duration_seconds": round(elapsed, 6),
         "summary": match.group(0) if match else "unittest summary not found",
-        "output_tail": output[-12000:],
+        "output_tail": output[-50000:],
     }
 
 

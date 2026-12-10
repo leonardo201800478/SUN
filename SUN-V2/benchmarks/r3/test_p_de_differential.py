@@ -30,6 +30,7 @@ from p_a_deadline_lifecycle import (
     dispatch_deadline as p_a_dispatch_deadline,
     publish_deadline as p_a_publish_deadline,
     replace_deadline as p_a_replace_deadline,
+    schedule_microstep as p_a_schedule_microstep,
 )
 from p_a_instruction_catchup import AObligation, AParticipant
 
@@ -51,6 +52,7 @@ from p_d_discrete_agenda import (
     dispatch_event as p_d_dispatch_event,
     publish as p_d_publish,
     publish_with_context as p_d_publish_with_context,
+    schedule_microstep as p_d_schedule_microstep,
     request_cancel as p_d_request_cancel,
     replace_with_context as p_d_replace_with_context,
 )
@@ -70,7 +72,7 @@ def _p_a_w05_state(book):
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
             item.effect_id, item.status.value, item.microstep,
-            item.phase_order, item.phase_evidence,
+            item.phase_order, item.phase_evidence, item.commutative,
         ) for item in book.deadlines)),
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
@@ -92,7 +94,7 @@ def _p_d_w05_state(state):
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
             item.effect_id, item.status.value, item.microstep,
-            item.phase_order, item.phase_evidence,
+            item.phase_order, item.phase_evidence, item.commutative,
         ) for item in state.events)),
         tuple(sorted((
             item.identity, item.generation, item.owner, item.at_common,
@@ -281,6 +283,834 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(candidate.state.observed, tuple(reference_order))
         self.assertTrue(all(item.progress == target for item in candidate.state.domains))
 
+
+
+    def test_p_d_w05_owner_microstep_rejects_non_owner_at_deadline_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(5), Fraction(100)),
+            ),
+            names,
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(5), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(5), Fraction(100)),
+            ),
+            names,
+        )
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="owner-microstep", generation=0,
+            at_common=Fraction(5), effect_id="owner-microstep-effect",
+            microstep=True,
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="owner-microstep", generation=0,
+            at_common=Fraction(5), effect_id="owner-microstep-effect",
+            microstep=1,
+        )
+        self.assertEqual(pa.code.value, "LateInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.deadlines, ())
+        self.assertEqual(pd.state.events, ())
+
+    def test_p_d_w05_unbound_generation_error_precedes_participant_and_time_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),),
+            names,
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),),
+            names,
+        )
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(
+                (AParticipant("cpu", Fraction(0), Fraction(100)),
+                 AParticipant("vdp", Fraction(0), Fraction(100))), names),
+            owner="cpu", identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-1",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), AgendaContext(
+                (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                 AgendaParticipant("vdp", Fraction(0), Fraction(100))), names),
+            owner="cpu", identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-1",
+        )
+        self.assertEqual(pa_first.code.value, "Accepted")
+        self.assertEqual(pd_first.code.value, "Accepted")
+        pa = p_a_publish_deadline(
+            pa_first.book, pa_context, owner="cpu",
+            identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-2",
+        )
+        pd = p_d_publish_with_context(
+            pd_first.state, pd_context, owner="cpu",
+            identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-2",
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_first.book)
+        self.assertEqual(pd.state, pd_first.state)
+
+    def test_p_d_w05_duplicate_effect_identity_is_rejected_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="effect-first", generation=0,
+            at_common=Fraction(10), effect_id="shared-effect",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="effect-first", generation=0,
+            at_common=Fraction(10), effect_id="shared-effect",
+        )
+        pa = p_a_publish_deadline(
+            pa_first.book, pa_context, owner="vdp",
+            identity="effect-second", generation=0,
+            at_common=Fraction(20), effect_id="shared-effect",
+        )
+        pd = p_d_publish_with_context(
+            pd_first.state, pd_context, owner="vdp",
+            identity="effect-second", generation=0,
+            at_common=Fraction(20), effect_id="shared-effect",
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_first.book)
+        self.assertEqual(pd.state, pd_first.state)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
+    def test_p_d_w05_c_equals_d_numeric_microsteps_remain_unknown_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="c-equals-d", generation=0,
+            at_common=Fraction(10), effect_id="c-equals-d-effect",
+            microstep=True, microstep_level=2,
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="c-equals-d", generation=0,
+            at_common=Fraction(10), effect_id="c-equals-d-effect",
+            microstep=2,
+        )
+        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pd.code.value, pa.code.value)
+        pa_cancel = p_a_cancel_deadline(
+            pa.book, pa_context, owner="cpu", identity="c-equals-d",
+            generation=0, at_common=Fraction(10), microstep_level=1,
+        )
+        pd_cancel = p_d_request_cancel(
+            pd.state, pd_context, owner="cpu", identity="c-equals-d",
+            generation=0, at_common=Fraction(10), microstep_level=1,
+        )
+        self.assertEqual(pa_cancel.code.value, "IndeterminateCausalOrder")
+        self.assertEqual(pd_cancel.code.value, pa_cancel.code.value)
+        self.assertEqual(pa_cancel.book, pa.book)
+        self.assertEqual(pd_cancel.state, pd.state)
+
+
+    def test_p_d_w05_replacement_uses_its_own_participant_class_like_p_a(self):
+        machine_names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(0), Fraction(100)),
+                AParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            machine_names,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+            ),
+            machine_names,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(
+                pa_context.participants, machine_names),
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_context.participants, machine_names),
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        )
+        self.assertEqual(pa_first.code.value, "Accepted")
+        self.assertEqual(pd_first.code.value, "Accepted")
+        pa = p_a_replace_deadline(
+            pa_first.book, pa_context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        pd = p_d_replace_with_context(
+            pd_first.state, pd_context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
+
+    def test_p_d_w05_owner_microstep_allowed_only_when_non_owner_is_strictly_behind_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(4), Fraction(100)),
+            ),
+            names,
+        )
+        pd_context = AgendaContext(
+            (
+                AgendaParticipant("cpu", Fraction(5), Fraction(100)),
+                AgendaParticipant("vdp", Fraction(4), Fraction(100)),
+            ),
+            names,
+        )
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="owner-microstep-behind", generation=0,
+            at_common=Fraction(5), effect_id="owner-microstep-behind-effect",
+            microstep=True,
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="owner-microstep-behind", generation=0,
+            at_common=Fraction(5), effect_id="owner-microstep-behind-effect",
+            microstep=1,
+        )
+        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
+    def test_p_d_w05_incomplete_machine_participants_block_publish_and_cancel_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_incomplete = ADeadlineContext(
+            (AParticipant("vdp", Fraction(0), Fraction(100)),), names)
+        pd_incomplete = AgendaContext(
+            (AgendaParticipant("vdp", Fraction(0), Fraction(100)),), names)
+        pa_publish = p_a_publish_deadline(
+            ADeadlineBook(), pa_incomplete, owner="cpu",
+            identity="incomplete-machine", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-machine-effect",
+        )
+        pd_publish = p_d_publish_with_context(
+            AgendaState(), pd_incomplete, owner="cpu",
+            identity="incomplete-machine", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-machine-effect",
+        )
+        self.assertEqual(pa_publish.code.value, "Blocked")
+        self.assertEqual(pd_publish.code.value, pa_publish.code.value)
+        self.assertEqual(pa_publish.book.deadlines, ())
+        self.assertEqual(pd_publish.state.events, ())
+
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(
+                (AParticipant("cpu", Fraction(0), Fraction(100)),
+                 AParticipant("vdp", Fraction(0), Fraction(100))), names),
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-cancel-effect",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), AgendaContext(
+                (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+                 AgendaParticipant("vdp", Fraction(0), Fraction(100))), names),
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-cancel-effect",
+        )
+        pa_cancel = p_a_cancel_deadline(
+            pa_initial.book, pa_incomplete, owner="cpu",
+            identity="incomplete-cancel", generation=0, at_common=Fraction(4),
+        )
+        pd_cancel = p_d_request_cancel(
+            pd_initial.state, pd_incomplete, owner="cpu",
+            identity="incomplete-cancel", generation=0, at_common=Fraction(4),
+        )
+        self.assertEqual(pa_cancel.code.value, "Blocked")
+        self.assertEqual(pd_cancel.code.value, pa_cancel.code.value)
+        self.assertEqual(pa_cancel.book, pa_initial.book)
+        self.assertEqual(pd_cancel.state, pd_initial.state)
+
+    def test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_machine = (
+            AParticipant("cpu", Fraction(0), Fraction(100)),
+            AParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        pd_machine = (
+            AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+            AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        publish_cases = (
+            (("deadline_publish", frozenset()),),
+            (("deadline_cancel", names),),
+            (("deadline_publish", frozenset({"vdp"})),),
+        )
+        for declarations in publish_cases:
+            with self.subTest(operation="publish", declarations=declarations):
+                pa_context = ADeadlineContext(pa_machine, names, input_participants=declarations)
+                pd_context = AgendaContext(pd_machine, names, input_participants=declarations)
+                pa = p_a_publish_deadline(
+                    ADeadlineBook(), pa_context, owner="cpu",
+                    identity="class-publish", generation=0,
+                    at_common=Fraction(10), effect_id="class-publish-effect",
+                )
+                pd = p_d_publish_with_context(
+                    AgendaState(), pd_context, owner="cpu",
+                    identity="class-publish", generation=0,
+                    at_common=Fraction(10), effect_id="class-publish-effect",
+                )
+                self.assertEqual(pa.code.value, "Blocked")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book.deadlines, ())
+                self.assertEqual(pd.state.events, ())
+
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(pa_machine, names),
+            owner="cpu", identity="class-cancel", generation=0,
+            at_common=Fraction(10), effect_id="class-cancel-effect",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_machine, names),
+            owner="cpu", identity="class-cancel", generation=0,
+            at_common=Fraction(10), effect_id="class-cancel-effect",
+        )
+        cancel_cases = (
+            (("deadline_cancel", frozenset()),),
+            (("deadline_publish", names),),
+            (("deadline_cancel", frozenset({"vdp"})),),
+        )
+        for declarations in cancel_cases:
+            with self.subTest(operation="cancel", declarations=declarations):
+                pa_context = ADeadlineContext(pa_machine, names, input_participants=declarations)
+                pd_context = AgendaContext(pd_machine, names, input_participants=declarations)
+                pa = p_a_cancel_deadline(
+                    pa_initial.book, pa_context, owner="cpu",
+                    identity="class-cancel", generation=0, at_common=Fraction(4),
+                )
+                pd = p_d_request_cancel(
+                    pd_initial.state, pd_context, owner="cpu",
+                    identity="class-cancel", generation=0, at_common=Fraction(4),
+                )
+                self.assertEqual(pa.code.value, "Blocked")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, pa_initial.book)
+                self.assertEqual(pd.state, pd_initial.state)
+
+    def test_p_d_w05_malformed_replacement_input_class_is_invalid_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(pa_context.participants, names),
+            owner="cpu", identity="malformed-class", generation=0,
+            at_common=Fraction(10), effect_id="malformed-class-old",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_context.participants, names),
+            owner="cpu", identity="malformed-class", generation=0,
+            at_common=Fraction(10), effect_id="malformed-class-old",
+        )
+        pa = p_a_replace_deadline(
+            pa_initial.book, pa_context, owner="cpu", identity="malformed-class",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="malformed-class-new",
+        )
+        pd = p_d_replace_with_context(
+            pd_initial.state, pd_context, owner="cpu", identity="malformed-class",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="malformed-class-new",
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_initial.book)
+        self.assertEqual(pd.state, pd_initial.state)
+
+    def test_p_d_w05_replacement_rejects_duplicate_successor_effect_identity_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="replace-duplicate", generation=0,
+            at_common=Fraction(10), effect_id="replace-duplicate-old",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="replace-duplicate", generation=0,
+            at_common=Fraction(10), effect_id="replace-duplicate-old",
+        )
+        pa_other = p_a_publish_deadline(
+            pa_first.book, pa_context, owner="vdp",
+            identity="other-effect", generation=0,
+            at_common=Fraction(11), effect_id="other-effect-id",
+        )
+        pd_other = p_d_publish_with_context(
+            pd_first.state, pd_context, owner="vdp",
+            identity="other-effect", generation=0,
+            at_common=Fraction(11), effect_id="other-effect-id",
+        )
+        pa = p_a_replace_deadline(
+            pa_other.book, pa_context, owner="cpu", identity="replace-duplicate",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="other-effect-id",
+        )
+        pd = p_d_replace_with_context(
+            pd_other.state, pd_context, owner="cpu", identity="replace-duplicate",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="other-effect-id",
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_other.book)
+        self.assertEqual(pd.state, pd_other.state)
+
+    def test_p_d_w05_preconstructed_duplicate_effect_identity_is_rejected_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_book = ADeadlineBook(deadlines=(
+            ADeadline("cpu", "dup-a", 0, Fraction(10), "shared-effect"),
+            ADeadline("vdp", "dup-b", 0, Fraction(11), "shared-effect"),
+        ))
+        pd_state = AgendaState(
+            heap=((Fraction(10), "dup-a", 0), (Fraction(11), "dup-b", 0)),
+            events=(
+                AgendaEvent("dup-a", 0, "cpu", Fraction(10), "shared-effect"),
+                AgendaEvent("dup-b", 0, "vdp", Fraction(11), "shared-effect"),
+            ),
+        )
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa = p_a_publish_deadline(
+            pa_book, pa_context, owner="cpu", identity="dup-next",
+            generation=0, at_common=Fraction(20), effect_id="next-effect",
+        )
+        pd = p_d_publish_with_context(
+            pd_state, pd_context, owner="cpu", identity="dup-next",
+            generation=0, at_common=Fraction(20), effect_id="next-effect",
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_book)
+        self.assertEqual(pd.state, pd_state)
+
+    def test_p_d_w05_retroactivity_precedes_unbound_phase_relation_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_late_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(5), Fraction(100)),
+             AParticipant("vdp", Fraction(4), Fraction(100))), names)
+        pd_late_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(5), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(4), Fraction(100))), names)
+        pa_publish = p_a_publish_deadline(
+            ADeadlineBook(), pa_late_context, owner="cpu",
+            identity="unbound-phase-publish", generation=0,
+            at_common=Fraction(4), effect_id="unbound-phase-publish-effect",
+            phase_order=1, phase_evidence="unregistered-phase",
+        )
+        pd_publish = p_d_publish_with_context(
+            AgendaState(), pd_late_context, owner="cpu",
+            identity="unbound-phase-publish", generation=0,
+            at_common=Fraction(4), effect_id="unbound-phase-publish-effect",
+            phase_order=1, phase_evidence="unregistered-phase",
+        )
+        self.assertEqual(pa_publish.code.value, "LateInput")
+        self.assertEqual(pd_publish.code.value, pa_publish.code.value)
+        self.assertEqual(pa_publish.book.deadlines, ())
+        self.assertEqual(pd_publish.state.events, ())
+
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="unbound-phase-cancel", generation=0,
+            at_common=Fraction(10), effect_id="unbound-phase-cancel-effect",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="unbound-phase-cancel", generation=0,
+            at_common=Fraction(10), effect_id="unbound-phase-cancel-effect",
+        )
+        pa_cancel = p_a_cancel_deadline(
+            pa_initial.book, pa_context, owner="cpu",
+            identity="unbound-phase-cancel", generation=0,
+            at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        pd_cancel = p_d_request_cancel(
+            pd_initial.state, pd_context, owner="cpu",
+            identity="unbound-phase-cancel", generation=0,
+            at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        self.assertEqual(pa_cancel.code.value, "LateInput")
+        self.assertEqual(pd_cancel.code.value, pa_cancel.code.value)
+        self.assertEqual(pa_cancel.book, pa_initial.book)
+        self.assertEqual(pd_cancel.state, pd_initial.state)
+
+    def test_p_d_w05_cross_microstep_noncommutative_tie_remains_unknown_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))), names)
+        pa_first = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="cross-microstep-a", generation=0,
+            at_common=Fraction(10), effect_id="cross-microstep-a",
+        )
+        pd_first = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="cross-microstep-a", generation=0,
+            at_common=Fraction(10), effect_id="cross-microstep-a",
+        )
+        pa_second = p_a_publish_deadline(
+            pa_first.book, pa_context, owner="vdp",
+            identity="cross-microstep-b", generation=0,
+            at_common=Fraction(10), effect_id="cross-microstep-b",
+            microstep=True, microstep_level=1,
+        )
+        pd_second = p_d_publish_with_context(
+            pd_first.state, pd_context, owner="vdp",
+            identity="cross-microstep-b", generation=0,
+            at_common=Fraction(10), effect_id="cross-microstep-b",
+            microstep=1,
+        )
+        pa = p_a_close_watermark(pa_second.book, Fraction(10))
+        pd = p_d_close_watermark(pd_second.state, Fraction(10), pd_context)
+        self.assertEqual(pa.code.value, "IndeterminateCausalOrder")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_second.book)
+        self.assertEqual(pd.state, pd_second.state)
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
+
+    def test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically(self):
+        pa_book = ADeadlineBook(max_microsteps=2)
+        pd_state = AgendaState(max_microsteps=2)
+        for current_microstep, expected_child in ((0, 1), (1, 2)):
+            with self.subTest(current_microstep=current_microstep):
+                pa = p_a_schedule_microstep(
+                    pa_book, owner="cpu", identity=f"microstep-chain-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                pd = p_d_schedule_microstep(
+                    pd_state, owner="cpu", identity=f"microstep-chain-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                self.assertEqual(pa.code.value, "Accepted")
+                self.assertEqual(pd.code.value, "Accepted")
+                self.assertEqual(pa.book.deadlines[-1].microstep, expected_child)
+                self.assertEqual(pd.state.events[-1].microstep, expected_child)
+                pa_book = pa.book
+                pd_state = pd.state
+                self.assertEqual(_p_a_w05_state(pa_book), _p_d_w05_state(pd_state))
+
+        pa_before = pa_book
+        pd_before = pd_state
+        pa_rejected = p_a_schedule_microstep(
+            pa_book, owner="cpu", identity="microstep-chain-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-effect-3", current_microstep=2,
+        )
+        pd_rejected = p_d_schedule_microstep(
+            pd_state, owner="cpu", identity="microstep-chain-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-effect-3", current_microstep=2,
+        )
+        self.assertEqual(pa_rejected.code.value, "ResourceExhausted")
+        self.assertEqual(pd_rejected.code.value, "ResourceExhausted")
+        self.assertIs(pa_rejected.book, pa_before)
+        self.assertIs(pd_rejected.state, pd_before)
+        self.assertEqual(pa_rejected.book, pa_before)
+        self.assertEqual(pd_rejected.state, pd_before)
+        self.assertEqual(_p_a_w05_state(pa_rejected.book), _p_d_w05_state(pd_rejected.state))
+        record_property(
+            "w05-schedule-microstep-chain",
+            "p_a_vs_p_d_after_rejection",
+            _p_a_w05_state(pa_rejected.book),
+            _p_d_w05_state(pd_rejected.state),
+        )
+
+
+    def test_p_d_w05_schedule_microstep_preserves_earlier_watermark_like_p_a(self):
+        pa_book = ADeadlineBook(watermark_common=Fraction(4))
+        pd_state = AgendaState(watermark_common=Fraction(4))
+        pa = p_a_schedule_microstep(
+            pa_book, owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        pd = p_d_schedule_microstep(
+            pd_state, owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.watermark_common, Fraction(4))
+        self.assertEqual(pd.state.watermark_common, Fraction(4))
+        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
+
+    def test_p_d_w05_schedule_microstep_closed_watermark_and_limit_are_atomic_like_p_a(self):
+        for watermark, current, limit, expected in (
+            (Fraction(5), 0, 32, "LateInput"),
+            (None, 1, 1, "ResourceExhausted"),
+        ):
+            with self.subTest(watermark=watermark, current=current, limit=limit):
+                pa_book = ADeadlineBook(
+                    watermark_common=watermark, max_microsteps=limit)
+                pd_state = AgendaState(
+                    watermark_common=watermark, max_microsteps=limit)
+                pa = p_a_schedule_microstep(
+                    pa_book, owner="cpu", identity="microstep-boundary",
+                    generation=0, at_common=Fraction(5),
+                    effect_id="microstep-boundary-effect",
+                    current_microstep=current,
+                )
+                pd = p_d_schedule_microstep(
+                    pd_state, owner="cpu", identity="microstep-boundary",
+                    generation=0, at_common=Fraction(5),
+                    effect_id="microstep-boundary-effect",
+                    current_microstep=current,
+                )
+                self.assertEqual(pa.code.value, expected)
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, pa_book)
+                self.assertEqual(pd.state, pd_state)
+
+    def test_p_d_w05_schedule_microstep_rejects_out_of_order_child_like_p_a(self):
+        pa_parent = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(
+                (AParticipant("cpu", Fraction(0), Fraction(100)),),
+                frozenset({"cpu"}),
+            ),
+            owner="cpu", identity="microstep-existing", generation=0,
+            at_common=Fraction(10), effect_id="microstep-existing-effect",
+            microstep=True, microstep_level=2,
+        )
+        pd_parent = p_d_publish(
+            AgendaState(), owner="cpu", identity="microstep-existing",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-existing-effect", microstep=2,
+        )
+        pa = p_a_schedule_microstep(
+            pa_parent.book, owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        pd = p_d_schedule_microstep(
+            pd_parent.state, owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        self.assertEqual(pa.code.value, "InvalidInput")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book, pa_parent.book)
+        self.assertEqual(pd.state, pd_parent.state)
+
+    def test_p_d_w05_commutative_same_instant_deadlines_close_without_insertion_order(self):
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))),
+            frozenset({"cpu", "vdp"}),
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))),
+            frozenset({"cpu", "vdp"}),
+        )
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="commutative-a", generation=0,
+            at_common=Fraction(10), effect_id="commutative-a",
+            commutative=True,
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="commutative-a", generation=0,
+            at_common=Fraction(10), effect_id="commutative-a",
+            commutative=True,
+        )
+        pa = p_a_publish_deadline(
+            pa.book, pa_context, owner="vdp",
+            identity="commutative-b", generation=0,
+            at_common=Fraction(10), effect_id="commutative-b",
+            commutative=True,
+        )
+        pd = p_d_publish_with_context(
+            pd.state, pd_context, owner="vdp",
+            identity="commutative-b", generation=0,
+            at_common=Fraction(10), effect_id="commutative-b",
+            commutative=True,
+        )
+        pa_close = p_a_close_watermark(pa.book, Fraction(10))
+        pd_close = p_d_close_watermark(pd.state, Fraction(10), pd_context)
+        self.assertEqual(pa_close.code.value, "Accepted")
+        self.assertEqual(pd_close.code.value, pa_close.code.value)
+        self.assertEqual(_p_a_w05_state(pa_close.book), _p_d_w05_state(pd_close.state))
+
+
+    def test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_machine = (
+            AParticipant("cpu", Fraction(0), Fraction(100)),
+            AParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        pd_machine = (
+            AgendaParticipant("cpu", Fraction(0), Fraction(100)),
+            AgendaParticipant("vdp", Fraction(0), Fraction(100)),
+        )
+        pa_initial = p_a_publish_deadline(
+            ADeadlineBook(), ADeadlineContext(pa_machine, names),
+            owner="cpu", identity="replace-class-block", generation=0,
+            at_common=Fraction(10), effect_id="replace-class-block-old",
+        )
+        pd_initial = p_d_publish_with_context(
+            AgendaState(), AgendaContext(pd_machine, names),
+            owner="cpu", identity="replace-class-block", generation=0,
+            at_common=Fraction(10), effect_id="replace-class-block-old",
+        )
+        cases = (
+            ((("deadline_publish", names),), pa_machine, pd_machine),
+            ((("deadline_replace", frozenset()),), pa_machine, pd_machine),
+            ((("deadline_replace", frozenset({"vdp"})),), pa_machine, pd_machine),
+            ((("deadline_replace", names),), (pa_machine[0],), (pd_machine[0],)),
+        )
+        for declarations, pa_participants, pd_participants in cases:
+            with self.subTest(declarations=declarations, participants=pa_participants):
+                pa_context = ADeadlineContext(
+                    pa_participants, names, input_participants=declarations)
+                pd_context = AgendaContext(
+                    pd_participants, names, input_participants=declarations)
+                pa = p_a_replace_deadline(
+                    pa_initial.book, pa_context, owner="cpu",
+                    identity="replace-class-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
+                )
+                pd = p_d_replace_with_context(
+                    pd_initial.state, pd_context, owner="cpu",
+                    identity="replace-class-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="replace-class-block-new",
+                )
+                self.assertEqual(pa.code.value, "Blocked")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, pa_initial.book)
+                self.assertEqual(pd.state, pd_initial.state)
+
+
+
+    def test_p_d_w05_schedule_microstep_invalid_descriptors_match_p_a(self):
+        for overrides in (
+            {"current_microstep": True},
+            {"current_microstep": -1},
+            {"at_common": 1.5},
+            {"effect_id": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                arguments = {
+                    "owner": "cpu", "identity": "microstep-invalid",
+                    "generation": 0, "at_common": Fraction(10),
+                    "effect_id": "microstep-invalid-effect",
+                    "current_microstep": 0,
+                }
+                arguments.update(overrides)
+                pa = p_a_schedule_microstep(ADeadlineBook(), **arguments)
+                pd = p_d_schedule_microstep(AgendaState(), **arguments)
+                self.assertEqual(pa.code.value, "InvalidInput")
+                self.assertEqual(pd.code.value, pa.code.value)
+                self.assertEqual(pa.book, ADeadlineBook())
+                self.assertEqual(pd.state, AgendaState())
+
+
+    def test_p_d_w05_owner_progress_equal_deadline_without_microstep_is_indeterminate_like_p_a(self):
+        names = frozenset(("cpu", "vdp"))
+        pa_context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(5), Fraction(100)),
+             AParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+        )
+        pd_context = AgendaContext(
+            (AgendaParticipant("cpu", Fraction(5), Fraction(100)),
+             AgendaParticipant("vdp", Fraction(0), Fraction(100))),
+            names,
+        )
+        pa = p_a_publish_deadline(
+            ADeadlineBook(), pa_context, owner="cpu",
+            identity="owner-progress-equal", generation=0,
+            at_common=Fraction(5), effect_id="owner-progress-equal-effect",
+        )
+        pd = p_d_publish_with_context(
+            AgendaState(), pd_context, owner="cpu",
+            identity="owner-progress-equal", generation=0,
+            at_common=Fraction(5), effect_id="owner-progress-equal-effect",
+            microstep=0,
+        )
+        self.assertEqual(pa.code.value, "IndeterminateCausalOrder")
+        self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.deadlines, ())
+        self.assertEqual(pd.state.events, ())
 
     def test_p_d_w05_pending_cancel_may_cross_c_but_not_deadline_d(self):
         names = frozenset(("cpu", "vdp"))
@@ -551,16 +1381,11 @@ class CandidateDifferentialTests(unittest.TestCase):
             identity="w05-microstep-order", generation=0,
             at_common=Fraction(10), microstep_level=0,
         )
-        self.assertEqual(pa.code.value, "Accepted")
+        self.assertEqual(pa.code.value, "IndeterminateCausalOrder")
         self.assertEqual(pd.code.value, pa.code.value)
+        self.assertEqual(pa.book.pending_cancellations, ())
+        self.assertEqual(pd.state.pending_cancellations, ())
         self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
-
-        pa = p_a_arbitrate_cancellations(pa.book)
-        pd = p_d_arbitrate_cancellations(pd.state)
-        self.assertEqual(pa.code.value, "Accepted")
-        self.assertEqual(pd.code.value, pa.code.value)
-        self.assertEqual(_p_a_w05_state(pa.book), _p_d_w05_state(pd.state))
-        self.assertEqual(pa.book.deadlines[0].status, ADeadlineStatus.CANCELLED)
 
         pa_limit = p_a_publish_deadline(
             ADeadlineBook(), pa_context, owner="cpu",
@@ -942,6 +1767,7 @@ class CandidateDifferentialTests(unittest.TestCase):
         self.assertEqual(pa_rejected.book, pa_first.book)
         self.assertEqual(pd_rejected.state, pd_first.state)
         self.assertEqual(_p_a_w05_state(pa_rejected.book), _p_d_w05_state(pd_rejected.state))
+
 
 
     def test_p_d_w05_publish_rejects_successor_while_prior_cancel_is_pending(self):
@@ -1714,16 +2540,18 @@ class CandidateDifferentialTests(unittest.TestCase):
             identity="w05-replace-microstep", generation=1,
             at_common=Fraction(20), microstep_level=0,
         )
-        self.assertEqual(pa_cancel.code.value, "Accepted")
+        self.assertEqual(pa_cancel.code.value, "IndeterminateCausalOrder")
         self.assertEqual(pd_cancel.code.value, pa_cancel.code.value)
         self.assertEqual(_p_a_w05_state(pa_cancel.book), _p_d_w05_state(pd_cancel.state))
+        self.assertEqual(pa_cancel.book, pa_replaced.book)
+        self.assertEqual(pd_cancel.state, pd_replaced.state)
         self.assertEqual(
-            next(item for item in pa_cancel.book.deadlines if item.generation == 1).status.value,
-            "CancelPending",
+            next(item for item in pa_cancel.book.deadlines if item.generation == 1).microstep,
+            1,
         )
         self.assertEqual(
-            next(item for item in pd_cancel.state.events if item.generation == 1).status.value,
-            "CancelPending",
+            next(item for item in pd_cancel.state.events if item.generation == 1).microstep,
+            1,
         )
 
 

@@ -96,6 +96,7 @@ def project_transaction_book(book: TransactionBook) -> TransactionProjectionResu
             unrepresented=(
                 "TxSpec origin/destination/operation/profile/payload and admission/start descriptors",
                 "TxSpec base duration and automatic/external TW budgets",
+                "WAIT/TW: candidate wait_source labels are not complete R2 WaitCycleRecord payloads",
                 "TxSpec marker schedule and irreversible-marker declarations",
                 "Transaction.base_consumed and automatic/external TW consumption ledgers",
                 "Transaction.recoveries (candidate-local recovery counter absent from R2)",

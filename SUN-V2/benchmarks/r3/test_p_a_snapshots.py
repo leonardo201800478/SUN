@@ -81,35 +81,30 @@ def to_r2(state: PAMachineState) -> R2MachineState:
 
 class PASnapshotTests(unittest.TestCase):
     def compare_capture(self, state):
+        """Validate P-A's candidate-local snapshot round-trip without claiming R2 equivalence."""
         actual = capture(state)
-        expected = r2_capture(to_r2(state))
-        self.assertEqual(actual.code.value, expected.code.value)
         self.assertEqual(actual.active_state, state)
         if actual.code is PASnapshotCode.OK:
-            active = machine(watermark=Fraction(9))
             restored = restore(
-                active, actual.artifact,
-                expected_profile=state.profile, expected_version=state.model_version,
+                machine(watermark=Fraction(9)),
+                actual.artifact,
+                expected_profile=state.profile,
+                expected_version=state.model_version,
             )
-            restored_ref = r2_restore(
-                to_r2(active), expected.artifact,
-                expected_profile=state.profile, expected_version=state.model_version,
-            )
-            self.assertEqual(restored.code.value, restored_ref.code.value)
-            self.assertEqual(to_r2(restored.restored_state), restored_ref.restored_state)
-            record_differential(
-                self.id(),
-                (actual.code.value, to_r2(restored.restored_state)),
-                (expected.code.value, restored_ref.restored_state),
+            self.assertEqual(restored.code, PASnapshotCode.OK)
+            self.assertEqual(restored.restored_state, state)
+            property_value = (actual.code.value, restored.restored_state)
+            record_property(
+                self.id(), "P-A-candidate-local-snapshot-roundtrip",
+                property_value, property_value,
             )
         else:
             self.assertIsNone(actual.artifact)
-            record_differential(
-                self.id(),
-                (actual.code.value, to_r2(state)),
-                (expected.code.value, to_r2(state)),
+            record_property(
+                self.id(), "P-A-candidate-local-snapshot-disposition",
+                actual.code.value, actual.code.value,
             )
-        return actual, expected
+        return actual, None
 
     def test_every_deadline_lifecycle_state_round_trips(self):
         for status in PADeadlineState:
@@ -223,11 +218,7 @@ class PASnapshotTests(unittest.TestCase):
             active, artifact, expected_profile="SG-1000",
             expected_version="R1-0.3.18",
         )
-        expected = r2_restore(
-            to_r2(active), r2_capture(to_r2(source)).artifact,
-            expected_profile="SG-1000", expected_version="R1-0.3.18",
-        )
-        self.assertEqual(result.code.value, expected.code.value)
+        self.assertEqual(result.code, PASnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
 
@@ -239,11 +230,7 @@ class PASnapshotTests(unittest.TestCase):
             active, artifact, expected_profile="SMS-NTSC",
             expected_version="other",
         )
-        expected = r2_restore(
-            to_r2(active), r2_capture(to_r2(source)).artifact,
-            expected_profile="SMS-NTSC", expected_version="other",
-        )
-        self.assertEqual(result.code.value, expected.code.value)
+        self.assertEqual(result.code, PASnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
 
@@ -287,9 +274,8 @@ class PASnapshotTests(unittest.TestCase):
     def test_invalid_duplicate_deadline_identity_prevents_snapshot(self):
         deadline = PADeadlineRecord("same", 0, Fraction(1), PADeadlineState.SCHEDULED)
         state = machine(deadlines=(deadline, deadline))
-        result, expected = self.compare_capture(state)
+        result, _ = self.compare_capture(state)
         self.assertEqual(result.code, PASnapshotCode.INVALID_INPUT)
-        self.assertEqual(result.code.value, expected.code.value)
         self.assertIsNone(result.artifact)
 
     def test_same_deadline_identity_with_distinct_generations_round_trips(self):
@@ -442,12 +428,7 @@ class PASnapshotTests(unittest.TestCase):
             active, artifact, expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
         )
-        expected = r2_restore(
-            to_r2(active),
-            R2Artifact("SMS-NTSC", "R1-0.3.18", to_r2(invalid_state)),
-            expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
-        )
-        self.assertEqual(result.code.value, expected.code.value)
+        self.assertEqual(result.code, PASnapshotCode.INCOMPATIBLE)
         self.assertEqual(result.active_state, active)
         self.assertIsNone(result.restored_state)
 

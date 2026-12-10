@@ -76,6 +76,7 @@ class AgendaEvent:
     phase_order: int | None = None
     phase_evidence: str | None = None
     phase_basis: AgendaPhaseBasis | None = None
+    commutative: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,7 @@ class AgendaContext:
     expected_participants: frozenset[str]
     watermark_common: Fraction | None = None
     obligations: tuple[AgendaObligation, ...] = ()
+    input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,14 +189,16 @@ def _phase_relation(first: AgendaEvent, second: AgendaEvent) -> PairRelation:
 
 
 def _context_view(
-    state: AgendaState, context: AgendaContext
+    state: AgendaState, context: AgendaContext, *,
+    input_class: str = "deadline_publish",
 ) -> tuple[AgendaCode | None, str, dict[str, AgendaParticipant], Fraction, Fraction]:
-    """Validate the participant contract and derive admission/safe frontiers."""
+    """Validate machine participants, then derive one input-class admission frontier."""
     if (
         not isinstance(context, AgendaContext)
         or type(context.participants) is not tuple
         or type(context.expected_participants) is not frozenset
         or type(context.obligations) is not tuple
+        or type(context.input_participants) is not tuple
         or any(not isinstance(item, str) or not item.strip()
                for item in context.expected_participants)
         or (
@@ -205,6 +209,21 @@ def _context_view(
         return AgendaCode.INVALID_INPUT, "invalid temporal context", {}, Fraction(0), Fraction(0)
     if context.watermark_common != state.watermark_common:
         return AgendaCode.INDETERMINATE, "context watermark differs from agenda watermark", {}, Fraction(0), Fraction(0)
+    input_classes: list[str] = []
+    for declaration in context.input_participants:
+        if (
+            type(declaration) is not tuple or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or type(declaration[1]) is not frozenset
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return AgendaCode.INVALID_INPUT, "invalid input participant declaration", {}, Fraction(0), Fraction(0)
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(context.expected_participants):
+            return AgendaCode.INVALID_INPUT, "input participant set contains undeclared machine participant", {}, Fraction(0), Fraction(0)
+    if len(input_classes) != len(set(input_classes)):
+        return AgendaCode.INVALID_INPUT, "duplicate input participant class", {}, Fraction(0), Fraction(0)
     obligation_ids = set()
     for item in context.obligations:
         if (
@@ -237,7 +256,27 @@ def _context_view(
         participants[item.identity] = item
     missing = context.expected_participants - participants.keys()
     if missing:
-        return AgendaCode.BLOCKED, "required participant progress is incomplete", participants, Fraction(0), Fraction(0)
+        return AgendaCode.BLOCKED, "required machine participant progress is incomplete", participants, Fraction(0), Fraction(0)
+    declarations = (
+        dict(context.input_participants)
+        if context.input_participants
+        else {
+            "deadline_publish": context.expected_participants,
+            "deadline_cancel": context.expected_participants,
+            "deadline_replace": context.expected_participants,
+        }
+    )
+    class_expected = declarations.get(input_class)
+    if class_expected is None:
+        return AgendaCode.BLOCKED, f"{input_class} participant set is not declared", {}, Fraction(0), Fraction(0)
+    if not class_expected:
+        return AgendaCode.BLOCKED, f"{input_class} participant set is empty", {}, Fraction(0), Fraction(0)
+    if not class_expected.issubset(context.expected_participants):
+        return AgendaCode.INVALID_INPUT, "input participant set contains undeclared machine participant", {}, Fraction(0), Fraction(0)
+    class_missing = class_expected - participants.keys()
+    if class_missing:
+        return AgendaCode.BLOCKED, f"{input_class} participant progress is incomplete", {}, Fraction(0), Fraction(0)
+    participants = {name: participants[name] for name in class_expected}
     progress = max(item.progress_common for item in participants.values())
     frontier = max(
         progress,
@@ -263,9 +302,7 @@ def _cancellation_precedes(
     request: AgendaCancellation, deadline: AgendaEvent
 ) -> bool | None:
     """Return whether a same-instant cancellation is proven before its deadline."""
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+    # Numeric microsteps alone do not establish a profile-owned C=D relation.
     if (
         request.phase_order is not None
         and request.phase_evidence is not None
@@ -353,6 +390,7 @@ def _validate(state: object) -> str | None:
     if type(state.heap) is not tuple or type(state.events) is not tuple:
         return "agenda collections must be immutable tuples"
     keys: set[tuple[str, int]] = set()
+    effect_ids: set[str] = set()
     max_generation: dict[str, int] = {}
     scheduled: set[tuple[Fraction, str, int]] = set()
     for event in state.events:
@@ -364,6 +402,7 @@ def _validate(state: object) -> str | None:
             or not _exact(event.at_common)
             or type(event.generation) is not int or event.generation < 0
             or not isinstance(event.status, EventStatus)
+            or not isinstance(event.commutative, bool)
             or type(event.microstep) is not int
             or event.microstep < 0 or event.microstep > state.max_microsteps
             or (event.phase_order is not None and type(event.phase_order) is not int)
@@ -381,6 +420,9 @@ def _validate(state: object) -> str | None:
         if key in keys:
             return "duplicate event generation"
         keys.add(key)
+        if event.effect_id in effect_ids:
+            return "duplicate deadline effect identity"
+        effect_ids.add(event.effect_id)
         max_generation[event.identity] = max(
             event.generation, max_generation.get(event.identity, -1)
         )
@@ -551,6 +593,7 @@ def publish(
     at_common: int | Fraction,
     effect_id: str,
     microstep: int = 0,
+    commutative: bool = False,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
     phase_basis: AgendaPhaseBasis | None = None,
@@ -566,6 +609,7 @@ def publish(
         or type(generation) is not int or generation < 0
         or not _exact(at_common)
         or type(microstep) is not int or microstep < 0
+        or not isinstance(commutative, bool)
         or (phase_order is not None and type(phase_order) is not int)
         or (phase_evidence is not None and (
             not isinstance(phase_evidence, str) or not phase_evidence.strip()
@@ -577,6 +621,11 @@ def publish(
         ))
     ):
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid publish descriptor")
+    if any(item.effect_id == effect_id for item in state.events):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline effect identity is already used")
+    prior = [item for item in state.events if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
     if microstep > state.max_microsteps:
         return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="microstep limit exceeded")
     if (
@@ -586,9 +635,6 @@ def publish(
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind the closed watermark")
     if len(state.events) >= state.max_events:
         return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="agenda capacity exhausted")
-    prior = [item for item in state.events if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
     if any(item.status is EventStatus.CANCEL_PENDING for item in prior):
         return AgendaResult(
             state, AgendaCode.INVALID_INPUT,
@@ -606,12 +652,14 @@ def publish(
                 item.identity, item.generation, item.owner, item.at_common,
                 item.effect_id, EventStatus.SUPERSEDED, item.microstep,
                 item.phase_order, item.phase_evidence, item.phase_basis,
+                item.commutative,
             )
             heap.remove(_key(item))
             heapq.heapify(heap)
     event = AgendaEvent(
         identity, generation, owner, Fraction(at_common), effect_id,
         EventStatus.SCHEDULED, microstep, phase_order, phase_evidence, phase_basis,
+        commutative,
     )
     events.append(event)
     heapq.heappush(heap, _key(event))
@@ -633,6 +681,7 @@ def publish_with_context(
     at_common: int | Fraction,
     effect_id: str,
     microstep: int = 0,
+    commutative: bool = False,
     phase_order: int | None = None,
     phase_evidence: str | None = None,
     phase_basis: AgendaPhaseBasis | None = None,
@@ -641,11 +690,33 @@ def publish_with_context(
     invalid = _validate(state)
     if invalid is not None:
         return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
-    code, detail, participants, _, _ = _context_view(state, context)
+    if (
+        not isinstance(identity, str) or not identity.strip()
+        or not isinstance(owner, str) or not owner.strip()
+        or type(generation) is not int or generation < 0
+        or not _exact(at_common)
+        or type(microstep) is not int or microstep < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid publish descriptor")
+    if any(item.effect_id == effect_id for item in state.events):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline effect identity is already used")
+    prior = tuple(item for item in state.events if item.identity == identity)
+    if prior and generation <= max(item.generation for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="generation must increase")
+    if any(item.status in (
+        EventStatus.SCHEDULED, EventStatus.CANCEL_PENDING,
+        EventStatus.CLAIMED, EventStatus.DISPATCHED,
+    ) for item in prior):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="prior generation is not terminal")
+    code, detail, participants, _, _ = _context_view(
+        state, context, input_class="deadline_publish"
+    )
     if code is not None:
         return AgendaResult(state, code, detail=detail)
-    if owner not in context.expected_participants:
-        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="deadline owner is not declared")
+    if owner not in participants:
+        return AgendaResult(state, AgendaCode.BLOCKED, detail="deadline owner is absent from the deadline_publish participant set")
     participant = participants.get(owner)
     if participant is None:
         return AgendaResult(state, AgendaCode.BLOCKED, detail="deadline owner progress is missing")
@@ -660,6 +731,12 @@ def publish_with_context(
         and Fraction(at_common) <= state.watermark_common
     ):
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind the closed watermark")
+    if any(
+        Fraction(at_common) <= item.progress_common
+        for name, item in participants.items()
+        if name != owner
+    ):
+        return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is at or behind a non-owner participant frontier")
     if Fraction(at_common) < participant.progress_common:
         return AgendaResult(state, AgendaCode.LATE_INPUT, detail="deadline is behind owner progress")
     if Fraction(at_common) == participant.progress_common and microstep == 0:
@@ -692,9 +769,49 @@ def publish_with_context(
         at_common=at_common,
         effect_id=effect_id,
         microstep=microstep,
+        commutative=commutative,
         phase_order=phase_order,
         phase_evidence=phase_evidence,
         phase_basis=phase_basis,
+    )
+
+
+
+def schedule_microstep(
+    state: AgendaState, *, owner: str, identity: str, generation: int,
+    at_common: int | Fraction, effect_id: str, current_microstep: int,
+    commutative: bool = False,
+) -> AgendaResult:
+    """Admit one same-instant child at current_microstep + 1, with a finite limit."""
+    invalid = _validate(state)
+    if invalid is not None:
+        return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
+    if (
+        not isinstance(owner, str) or not owner.strip()
+        or not isinstance(identity, str) or not identity.strip()
+        or type(generation) is not int or generation < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
+        or not _exact(at_common)
+        or type(current_microstep) is not int or current_microstep < 0
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid microstep descriptor")
+    if current_microstep >= state.max_microsteps:
+        return AgendaResult(state, AgendaCode.RESOURCE_EXHAUSTED, detail="microstep limit exhausted")
+    if any(
+        item.at_common == at_common and item.microstep > current_microstep
+        for item in state.events
+    ):
+        return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="microstep progression must be serialized")
+    context = AgendaContext(
+        (AgendaParticipant(owner, Fraction(at_common), Fraction(at_common)),),
+        frozenset({owner}),
+        state.watermark_common,
+    )
+    return publish_with_context(
+        state, context, owner=owner, identity=identity, generation=generation,
+        at_common=Fraction(at_common), effect_id=effect_id,
+        microstep=current_microstep + 1, commutative=commutative,
     )
 
 
@@ -715,13 +832,15 @@ def request_cancel(
     invalid = _validate(state)
     if invalid is not None:
         return AgendaResult(state, _validation_code(invalid), detail=_validation_detail(invalid))
-    code, detail, participants, frontier, _ = _context_view(state, context)
+    code, detail, participants, frontier, _ = _context_view(
+        state, context, input_class="deadline_cancel"
+    )
     if code is not None:
         return AgendaResult(state, code, detail=detail)
     if not isinstance(owner, str) or not owner.strip():
         return AgendaResult(state, AgendaCode.INVALID_INPUT, detail="invalid cancellation owner")
-    if owner not in context.expected_participants:
-        return AgendaResult(state, AgendaCode.BLOCKED, detail="cancellation owner is absent from the declared participant set")
+    if owner not in participants:
+        return AgendaResult(state, AgendaCode.BLOCKED, detail="cancellation owner is absent from the deadline_cancel participant set")
     if (
         not isinstance(identity, str) or not identity.strip()
         or type(generation) is not int or generation < 0
@@ -781,6 +900,7 @@ def request_cancel(
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.CANCEL_PENDING, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     events = tuple(
         updated_event if (item.identity, item.generation) == (identity, generation) else item
@@ -825,6 +945,7 @@ def arbitrate_cancellations(state: AgendaState) -> AgendaResult:
             event.identity, event.generation, event.owner, event.at_common,
             event.effect_id, EventStatus.CANCELLED, event.microstep,
             event.phase_order, event.phase_evidence, event.phase_basis,
+            event.commutative,
         )
     events = tuple(
         replacements.get((item.identity, item.generation), item)
@@ -874,6 +995,11 @@ def replace_with_context(
             detail="invalid replacement descriptor",
         )
 
+    if any(item.effect_id == new_effect_id for item in state.events):
+        return AgendaResult(
+            state, AgendaCode.INVALID_INPUT,
+            detail="replacement effect identity is already used",
+        )
     prior = tuple(item for item in state.events if item.identity == identity)
     if prior and new_generation <= max(item.generation for item in prior):
         return AgendaResult(
@@ -881,8 +1007,24 @@ def replace_with_context(
             detail="replacement generation must increase monotonically",
         )
 
+    code, detail, replace_participants, _, _ = _context_view(
+        state, context, input_class="deadline_replace"
+    )
+    if code is not None:
+        return AgendaResult(state, code, detail=detail)
+    if owner not in replace_participants:
+        return AgendaResult(
+            state, AgendaCode.BLOCKED,
+            detail="replacement owner is absent from the deadline_replace participant set",
+        )
+    replacement_context = AgendaContext(
+        tuple(replace_participants.values()),
+        frozenset(replace_participants),
+        context.watermark_common,
+        context.obligations,
+    )
     cancelled = request_cancel(
-        state, context, owner=owner, identity=identity,
+        state, replacement_context, owner=owner, identity=identity,
         generation=generation, at_common=cancel_at,
     )
     if cancelled.code is not AgendaCode.ACCEPTED:
@@ -895,7 +1037,7 @@ def replace_with_context(
         return AgendaResult(state, arbitrated.code, detail=arbitrated.detail)
 
     published = publish_with_context(
-        arbitrated.state, context, owner=owner, identity=identity,
+        arbitrated.state, replacement_context, owner=owner, identity=identity,
         generation=new_generation, at_common=new_at_common,
         effect_id=new_effect_id, microstep=1 if microstep else 0,
     )
@@ -937,6 +1079,7 @@ def cancel(state: AgendaState, identity: str, generation: int) -> AgendaResult:
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.CANCELLED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, updated_event)
     heap = list(updated.heap)
@@ -988,6 +1131,13 @@ def _ordered_same_instant(
             relation = declared_relation(first_id, second_id)
             if relation is PairRelation.UNKNOWN:
                 relation = _phase_relation(first, second)
+            pair_key = frozenset((first_id, second_id))
+            if (
+                relation is PairRelation.UNKNOWN
+                and pair_key not in relation_index
+                and first.commutative and second.commutative
+            ):
+                relation = PairRelation.COMMUTATIVE
             if relation is PairRelation.UNKNOWN:
                 return None
             if (
@@ -1087,6 +1237,7 @@ def claim_next(state: AgendaState, target_common: int | Fraction) -> AgendaResul
         selected.at_common, selected.effect_id, EventStatus.CLAIMED,
         selected.microstep, selected.phase_order,
         selected.phase_evidence, selected.phase_basis,
+        selected.commutative,
     )
     events = tuple(
         claimed if (item.identity, item.generation) ==
@@ -1175,6 +1326,7 @@ def close_watermark(
                 selected.at_common, selected.effect_id, EventStatus.CLAIMED,
                 selected.microstep, selected.phase_order,
                 selected.phase_evidence, selected.phase_basis,
+                selected.commutative,
             )
             key = (selected.identity, selected.generation)
             claimed_events[key] = claimed
@@ -1225,6 +1377,7 @@ def dispatch_event(state: AgendaState, identity: str, generation: int) -> Agenda
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.DISPATCHED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, dispatched)
     return AgendaResult(updated, AgendaCode.ACCEPTED, dispatched, "claimed event dispatched exactly once")
@@ -1247,6 +1400,7 @@ def complete(state: AgendaState, identity: str, generation: int) -> AgendaResult
         event.identity, event.generation, event.owner, event.at_common,
         event.effect_id, EventStatus.COMPLETED, event.microstep,
         event.phase_order, event.phase_evidence, event.phase_basis,
+        event.commutative,
     )
     updated = _replace(state, completed)
     return AgendaResult(updated, AgendaCode.ACCEPTED, completed)

@@ -17,11 +17,46 @@ from r3_transaction_core import (  # noqa: E402
 )
 from snapshot_reference import (  # noqa: E402
     InterruptRecord, MachineState, SnapshotCode, TransactionState,
-    capture, restore,
+    capture, restore, build_replay_log, build_component_payload,
 )
+from replay_reference import InputContract
 from transaction_snapshot_projection import (  # noqa: E402
     TransactionProjectionCode, project_transaction_book,
 )
+
+
+def r2_machine_state(**changes):
+    """Build a valid abstract R2 snapshot envelope for transaction projection."""
+    profile = changes.get("profile", "SMS-NTSC")
+    version = changes.get("model_version", "R1-0.3.18")
+    profile_revision = "SMS-NTSC-ABSTRACT-R2-1"
+    component_names = (
+        "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+    )
+    values = dict(
+        profile=profile, model_version=version, domains=(), watermark=None,
+        deadlines=(), transactions=(), interrupts=InterruptRecord(), input_cursor=0,
+        replay_id="replay-default", rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64, contract_version="R1-v0.3.22",
+        causal_line_id="line-root", consumed_input_ids=(), consumed_input_effects=(),
+        profile_revision=profile_revision,
+        input_contracts=(InputContract("port-write", ("cpu", "vdp")),),
+        required_components=component_names,
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name, component_kind=name, profile=profile,
+                profile_revision=profile_revision, payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            ) for name in component_names
+        ),
+        replay_log=build_replay_log(
+            replay_id="replay-default", rom_sha256="1" * 64, profile=profile,
+            initial_state_sha256="2" * 64, contract_version="R1-v0.3.22",
+            model_version=version, entries=(),
+        ),
+    )
+    values.update(changes)
+    return MachineState(**values)
 
 
 def candidate_book():
@@ -92,13 +127,16 @@ def candidate_book():
 
 
 class TransactionSnapshotProjectionTests(unittest.TestCase):
-    def test_maps_all_shared_lifecycle_states_and_roundtrips_through_r2(self):
-        projected = project_transaction_book(candidate_book())
+    def test_maps_r2_compatible_lifecycle_states_and_roundtrips_through_r2(self):
+        full_book = candidate_book()
+        r2_compatible_book = TransactionBook(tuple(
+            item for item in full_book.transactions if item.state is not TxState.WAITING
+        ))
+        projected = project_transaction_book(r2_compatible_book)
         self.assertEqual(projected.code, TransactionProjectionCode.OK)
         expected_states = {
             TxState.CREATED: TransactionState.CREATED,
             TxState.IN_PROGRESS: TransactionState.IN_PROGRESS,
-            TxState.WAITING: TransactionState.WAITING,
             TxState.READY: TransactionState.READY,
             TxState.COMPLETED: TransactionState.COMPLETED,
             TxState.CANCELLED: TransactionState.CANCELLED,
@@ -107,7 +145,7 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
         actual = {record.state for record in projected.projection.records}
         self.assertEqual(actual, set(expected_states.values()))
 
-        state = MachineState(
+        state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -116,15 +154,43 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
             transactions=projected.projection.records,
             interrupts=InterruptRecord(),
             input_cursor=0,
+            replay_log=build_replay_log(
+                replay_id="replay-default",
+                rom_sha256="1" * 64,
+                profile="SMS-NTSC",
+                initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.22",
+                model_version="R1-0.3.18",
+                entries=(),
+            ),
         )
         captured = capture(state)
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = restore(
             state, captured.artifact,
             expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+            restore_operation_id="r3-transaction-projection-restore",
+            parent_causal_line_id=state.causal_line_id,
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.transactions, projected.projection.records)
+
+    def test_waiting_candidate_label_is_not_a_complete_r2_wait_cycle(self):
+        projected = project_transaction_book(candidate_book())
+        self.assertEqual(projected.code, TransactionProjectionCode.OK)
+        waiting = next(
+            item for item in projected.projection.records
+            if item.state is TransactionState.WAITING
+        )
+        self.assertEqual(waiting.wait_source, "external")
+        self.assertTrue(any("WAIT/TW" in item for item in projected.projection.unrepresented))
+
+        state = r2_machine_state(transactions=projected.projection.records)
+        captured = capture(state)
+        self.assertEqual(captured.code, SnapshotCode.INVALID_INPUT)
+        self.assertIn("complete WAIT/TW payload", captured.detail)
+        self.assertIs(captured.active_state, state)
+        self.assertIsNone(captured.artifact)
 
     def test_same_transaction_projection_is_reachable_from_both_candidate_states(self):
         book = candidate_book()
@@ -142,15 +208,14 @@ class TransactionSnapshotProjectionTests(unittest.TestCase):
 
     def test_preserves_only_explicitly_shared_coordinates(self):
         projected = project_transaction_book(candidate_book()).projection
-        waiting = next(item for item in projected.records if item.state is TransactionState.WAITING)
         ready = next(item for item in projected.records if item.state is TransactionState.READY)
         failed = next(item for item in projected.records if item.state is TransactionState.FAILED)
-        self.assertEqual(waiting.wait_source, "external")
         self.assertEqual(ready.next_marker, "sample-next")
         self.assertEqual(failed.error, "device fault")
         self.assertTrue(any("marker IDs" in item for item in projected.unrepresented))
         self.assertTrue(any("pending_effects" in item for item in projected.unrepresented))
         self.assertTrue(any("TW budgets" in item for item in projected.unrepresented))
+        self.assertTrue(any("WAIT/TW" in item for item in projected.unrepresented))
         self.assertTrue(any("recoveries" in item for item in projected.unrepresented))
 
     def test_projection_rejects_waiting_without_required_wait_source(self):

@@ -87,6 +87,7 @@ class ADeadlineContext:
     expected_participants: frozenset[str]
     obligations: tuple[AObligation, ...] = ()
     watermark_common: Fraction | None = None
+    input_participants: tuple[tuple[str, frozenset[str]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,23 @@ def _validate_context(context: object) -> str | None:
         return "obligation collection is invalid"
     if context.watermark_common is not None and not _exact(context.watermark_common):
         return "watermark is not exact"
+    if not isinstance(context.input_participants, tuple):
+        return "input participant declarations must be a tuple"
+    input_classes: list[str] = []
+    for declaration in context.input_participants:
+        if (
+            not isinstance(declaration, tuple) or len(declaration) != 2
+            or not isinstance(declaration[0], str) or not declaration[0].strip()
+            or not isinstance(declaration[1], frozenset)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in declaration[1])
+        ):
+            return "input participant declaration is invalid"
+        input_classes.append(declaration[0])
+        if not declaration[1].issubset(context.expected_participants):
+            return "input participant set contains an undeclared machine participant"
+    if len(input_classes) != len(set(input_classes)):
+        return "duplicate input participant class"
     ids = [item.name for item in context.participants]
     if len(ids) != len(set(ids)):
         return "duplicate temporal participant"
@@ -211,6 +229,41 @@ def _validate_context(context: object) -> str | None:
     return None
 
 
+def _input_class_context(
+    context: ADeadlineContext, *, input_class: str, owner: str
+) -> tuple[ADeadlineContext | None, ADeadlineCode | None, str]:
+    """Project one profile-declared input class without using a partial participant set."""
+    error = _validate_context(context)
+    if error is not None:
+        return None, _context_error_code(error), error
+    declarations = (
+        dict(context.input_participants)
+        if context.input_participants
+        else {
+            "deadline_publish": context.expected_participants,
+            "deadline_cancel": context.expected_participants,
+            "deadline_replace": context.expected_participants,
+        }
+    )
+    expected = declarations.get(input_class)
+    if expected is None:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is not declared"
+    if not expected:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is empty; A(E) unavailable"
+    if owner not in expected:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set omits the direct owner"
+    actual = {item.name for item in context.participants}
+    if expected - actual:
+        return None, ADeadlineCode.BLOCKED, f"{input_class} participant set is incomplete"
+    selected = tuple(item for item in context.participants if item.name in expected)
+    return replace(
+        context,
+        participants=selected,
+        expected_participants=expected,
+        input_participants=(),
+    ), None, "complete input-class participant set"
+
+
 def _validate_book(book: object) -> str | None:
     if not isinstance(book, ADeadlineBook):
         return "deadline book has an invalid type"
@@ -228,6 +281,7 @@ def _validate_book(book: object) -> str | None:
         return "maximum microsteps must be a positive integer"
 
     keys: list[tuple[str, int]] = []
+    effect_ids: list[str] = []
     latest: dict[str, int] = {}
     for item in book.deadlines:
         if not isinstance(item, ADeadline):
@@ -257,9 +311,12 @@ def _validate_book(book: object) -> str | None:
         if item.microstep > book.max_microsteps:
             return "deadline microstep exceeds maximum book limit"
         keys.append((item.identity, item.generation))
+        effect_ids.append(item.effect_id)
         latest[item.identity] = max(latest.get(item.identity, item.generation), item.generation)
     if len(keys) != len(set(keys)):
         return "deadline identity/generation pair is duplicated"
+    if len(effect_ids) != len(set(effect_ids)):
+        return "deadline effect identity is duplicated"
 
     active = {
         ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
@@ -320,9 +377,7 @@ def _validate_book(book: object) -> str | None:
 
 
 def _precedes(request: ACancellation, deadline: ADeadline) -> bool | None:
-    if request.microstep_level is not None:
-        if request.microstep_level != deadline.microstep:
-            return request.microstep_level < deadline.microstep
+    # A numeric microstep is not, by itself, a profile-owned C=D relation.
     if (
         request.phase_order is not None
         and deadline.phase_order is not None
@@ -387,14 +442,19 @@ def _context_error_code(detail: str) -> ADeadlineCode:
 
 
 def _admission_frontier(
-    book: ADeadlineBook, context: ADeadlineContext, *, owner: str
+    book: ADeadlineBook, context: ADeadlineContext, *, owner: str,
+    input_class: str = "deadline_cancel",
 ) -> tuple[Fraction | None, ADeadlineCode | None, str]:
     book_error = _validate_book_state(book)
     if book_error is not None:
         return None, book_error[0], book_error[1]
-    context_error = _validate_context(context)
-    if context_error is not None:
-        return None, _context_error_code(context_error), context_error
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class=input_class, owner=owner
+    )
+    if class_error is not None:
+        return None, class_error, class_detail
+    assert scoped is not None
+    context = scoped
     if context.watermark_common != book.watermark_common:
         return None, ADeadlineCode.INDETERMINATE, "deadline and reference watermarks disagree"
 
@@ -450,12 +510,29 @@ def publish_deadline(
         or (microstep_level is not None and not microstep)
     ):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid deadline descriptor")
+    book_error = _validate_book(book)
+    if book_error is not None:
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == effect_id for item in book.deadlines):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "deadline effect identity is already used")
+    prior = [item for item in book.deadlines if item.identity == identity]
+    if prior and generation <= max(item.generation for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "generation must increase monotonically")
+    if any(item.status in (
+        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
+        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
+    ) for item in prior):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     book_error = _validate_book_state(book)
     if book_error is not None:
         return ADeadlineResult(book, book_error[0], book_error[1])
-    context_error = _validate_context(context)
-    if context_error is not None:
-        return ADeadlineResult(book, _context_error_code(context_error), context_error)
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class="deadline_publish", owner=owner
+    )
+    if class_error is not None:
+        return ADeadlineResult(book, class_error, class_detail)
+    assert scoped is not None
+    context = scoped
     effective_microstep = microstep_level if microstep_level is not None else (1 if microstep else 0)
     if effective_microstep > book.max_microsteps:
         return ADeadlineResult(book, ADeadlineCode.RESOURCE_EXHAUSTED, "deadline microstep exceeds finite book limit")
@@ -474,16 +551,14 @@ def publish_deadline(
         book.watermark_common is not None and at_common <= book.watermark_common
     ):
         return ADeadlineResult(book, ADeadlineCode.LATE_INPUT, "deadline is behind confirmed progress or closed W")
+    if any(
+        at_common <= participant.progress
+        for participant in context.participants
+        if participant.name != owner
+    ):
+        return ADeadlineResult(book, ADeadlineCode.LATE_INPUT, "deadline is at or behind a non-owner participant frontier")
     if at_common == domain.progress and not microstep:
         return ADeadlineResult(book, ADeadlineCode.INDETERMINATE, "D=P_d requires an explicit microstep")
-    prior = [item for item in book.deadlines if item.identity == identity]
-    if prior and generation <= max(item.generation for item in prior):
-        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "generation must increase monotonically")
-    if any(item.status in (
-        ADeadlineStatus.SCHEDULED, ADeadlineStatus.CANCEL_PENDING,
-        ADeadlineStatus.CLAIMED, ADeadlineStatus.DISPATCHED,
-    ) for item in prior):
-        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "prior generation is not terminal")
     deadline = ADeadline(
         owner, identity, generation, Fraction(at_common), effect_id,
         commutative, phase_order, phase_evidence,
@@ -493,6 +568,48 @@ def publish_deadline(
     return ADeadlineResult(
         replace(book, deadlines=book.deadlines + (deadline,)),
         ADeadlineCode.ACCEPTED, "deadline admitted",
+    )
+
+
+
+def schedule_microstep(
+    book: ADeadlineBook, *, owner: str, identity: str, generation: int,
+    at_common: Fraction, effect_id: str, current_microstep: int,
+    commutative: bool = False,
+) -> ADeadlineResult:
+    """Admit one same-instant child at current_microstep + 1, with a finite limit."""
+    book_error = _validate_book_state(book)
+    if book_error is not None:
+        return ADeadlineResult(book, book_error[0], book_error[1])
+    if (
+        not isinstance(owner, str) or not owner.strip()
+        or not isinstance(identity, str) or not identity.strip()
+        or not isinstance(generation, int) or isinstance(generation, bool)
+        or generation < 0
+        or not isinstance(effect_id, str) or not effect_id.strip()
+        or not isinstance(commutative, bool)
+        or not _exact(at_common)
+        or not isinstance(current_microstep, int)
+        or isinstance(current_microstep, bool)
+        or current_microstep < 0
+    ):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid microstep descriptor")
+    if current_microstep >= book.max_microsteps:
+        return ADeadlineResult(book, ADeadlineCode.RESOURCE_EXHAUSTED, "microstep limit exhausted")
+    if any(
+        item.at_common == at_common and item.microstep > current_microstep
+        for item in book.deadlines
+    ):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "microstep progression must be serialized")
+    context = ADeadlineContext(
+        (AParticipant(owner, Fraction(at_common), Fraction(at_common)),),
+        frozenset({owner}),
+        watermark_common=book.watermark_common,
+    )
+    return publish_deadline(
+        book, context, owner=owner, identity=identity, generation=generation,
+        at_common=Fraction(at_common), effect_id=effect_id, microstep=True,
+        microstep_level=current_microstep + 1, commutative=commutative,
     )
 
 
@@ -530,7 +647,9 @@ def cancel_deadline(
     deadline = _find(book, identity, generation)
     if deadline is None or deadline.owner != owner:
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "unknown owner, identity, or generation")
-    frontier, frontier_error, detail = _admission_frontier(book, context, owner=owner)
+    frontier, frontier_error, detail = _admission_frontier(
+        book, context, owner=owner, input_class="deadline_cancel"
+    )
     if frontier_error is not None:
         return ADeadlineResult(book, frontier_error, detail)
     assert frontier is not None
@@ -697,14 +816,25 @@ def replace_deadline(
         or not isinstance(microstep, bool) or not isinstance(commutative, bool)
     ):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid replacement descriptor")
-    book_error = _validate_book_state(book)
+    book_error = _validate_book(book)
     if book_error is not None:
-        return ADeadlineResult(book, book_error[0], book_error[1])
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, book_error)
+    if any(item.effect_id == new_effect_id for item in book.deadlines):
+        return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "replacement effect identity is already used")
     prior = [item for item in book.deadlines if item.identity == identity]
     if prior and new_generation <= max(item.generation for item in prior):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "replacement generation must increase monotonically")
+    book_error = _validate_book_state(book)
+    if book_error is not None:
+        return ADeadlineResult(book, book_error[0], book_error[1])
+    scoped, class_error, class_detail = _input_class_context(
+        context, input_class="deadline_replace", owner=owner
+    )
+    if class_error is not None:
+        return ADeadlineResult(book, class_error, class_detail)
+    assert scoped is not None
     cancelled = cancel_deadline(
-        book, context, owner=owner, identity=identity, generation=generation,
+        book, scoped, owner=owner, identity=identity, generation=generation,
         at_common=cancel_at,
     )
     if cancelled.code is not ADeadlineCode.ACCEPTED:
@@ -713,7 +843,7 @@ def replace_deadline(
     if arbitrated.code is not ADeadlineCode.ACCEPTED:
         return ADeadlineResult(book, arbitrated.code, arbitrated.detail)
     published = publish_deadline(
-        arbitrated.book, context, owner=owner, identity=identity,
+        arbitrated.book, scoped, owner=owner, identity=identity,
         generation=new_generation, at_common=new_at_common,
         effect_id=new_effect_id, microstep=microstep, commutative=commutative,
     )

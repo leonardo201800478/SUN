@@ -9,7 +9,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from pathlib import Path
 
@@ -153,10 +153,9 @@ def run_point(size: int, mode: str, warmup: int, repeats: int, cpu_enabled: bool
         if result.code is not expected:
             raise AssertionError("measured transaction failed")
 
-    tracemalloc.start()
-    execute_transaction(size, mode)
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    _, allocation_metrics = measure_traced_allocations(
+        lambda: execute_transaction(size, mode)
+    )
 
     tx = result.transaction
     output = {
@@ -178,7 +177,7 @@ def run_point(size: int, mode: str, warmup: int, repeats: int, cpu_enabled: bool
             "max": max(wall_samples),
             "mean": statistics.fmean(wall_samples),
         },
-        "peak_tracemalloc_bytes_separate_probe": peak_bytes,
+        **allocation_metrics,
     }
     if cpu_samples:
         output["cpu_ns"] = {

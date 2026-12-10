@@ -9,7 +9,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from pathlib import Path
 
@@ -135,10 +135,9 @@ def run_point(depth: int, mode: str, warmup: int, repeats: int, cpu_enabled: boo
         if cpu_start is not None and clock is not None:
             cpu_samples.append(clock() - cpu_start)
 
-    tracemalloc.start()
-    execute_chain(depth, mode)
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    _, allocation_metrics = measure_traced_allocations(
+        lambda: execute_chain(depth, mode)
+    )
 
     output = {
         "sample_count": len(wall_samples),
@@ -157,7 +156,7 @@ def run_point(depth: int, mode: str, warmup: int, repeats: int, cpu_enabled: boo
             "max": max(wall_samples),
             "mean": statistics.fmean(wall_samples),
         },
-        "peak_tracemalloc_bytes_separate_probe": peak_bytes,
+        **allocation_metrics,
     }
     if cpu_samples:
         output["cpu_ns"] = {
