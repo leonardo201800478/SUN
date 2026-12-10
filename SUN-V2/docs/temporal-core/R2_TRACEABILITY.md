@@ -262,3 +262,21 @@ A decisão é compatível com R1 v0.3.22 §16.11.9 e não altera texto normativo
 Registro integral: [R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md](R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md).
 
 **Governança:** follow-up pós-closeout; R0/R1 v0.3.22/R2 v0.3.22 continuam APROVADOS. R3 permanece HOLD; R4 não iniciado; R5 não aprovado. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+## Estado de integração dos follow-ups pós-closeout — 10/12/2026
+
+O closeout canônico mantém R2 SMS-NTSC APROVADO. Os findings abaixo são follow-ups de hardening, sem reabertura do gate:
+
+- **R2-RA-007 / PR #1617:** candidata em `c4c4c39405cdcbe1f8ade153013774d405bdacbf`; compare com main após o merge #1640: 67 ahead / 7 behind. A branch precisa ser reconciliada. Evidência histórica em SHA anterior não se transfere. CI no HEAD reconciliado e revisão adversarial independente pendentes.
+- **R2-RA-009 / PR #1626:** candidata em `6b62032b50007b6bf4191b62c854c55829c9dd91`, empilhada sobre #1617. Compare agregado com main: 85 ahead / 7 behind. Status disponível no HEAD: somente `Rust quality and unit regression: success`; campanha completa R2 e revisão independente não demonstradas para esse SHA. PR permanece draft.
+- **R2-RA-009 disposition:** ACEITO COM LIMITE DE CONFIANÇA EXPLÍCITO. `RestoreRegistry` é continuidade imutável mantida pelo chamador confiável; perda, rollback, truncamento ou fabricação pelo chamador estão fora da garantia. SHA-256 deriva identidade deterministicamente, não autentica a registry. Ver [disposição do responsável](R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md).
+
+A integração requer reconciliar a cadeia #1617 -> #1626 sobre a main atual, validar o SHA resultante e obter revisão adversarial independente. Não alterar R1 normativo, não reabrir R2 e não autorizar produção CHRONOS/V2 antes de R5.
+
+### Atualização de evidência CI dos follow-ups — 10/12/2026
+
+A CI aplicável aos HEADs candidatos terminou SUCCESS:
+- PR #1617 / SHA `c4c4c39405cdcbe1f8ade153013774d405bdacbf`, run [#48177150417](https://github.com/leonardo201800478/SUN/actions/runs/48177150417): R2 425/425 e 83/83 mutantes KILLED; R2-B derivado 411/411 e 26/26 KILLED; 0 falhas/erros.
+- PR #1626 / SHA `6b62032b50007b6bf4191b62c854c55829c9dd91`, run [#48546725351](https://github.com/leonardo201800478/SUN/actions/runs/48546725351): R2 427/427 e 85/85 mutantes KILLED; R2-B derivado 411/411 e 26/26 KILLED; 0 falhas/erros.
+
+Em ambos, change-impact, documentação/higiene, R2 e quality/unit foram PASS. Rust workspace, PowerShell, isolamento V1, PSG, R3 e workflow validation foram SKIPPED. Os resultados pertencem somente aos SHAs exatos acima. A reconciliação com main e a revisão adversarial independente continuam pendentes; sem essas etapas, não integrar.
