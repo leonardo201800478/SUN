@@ -27,6 +27,7 @@ from p_a_snapshots import (  # noqa: E402
     PATransactionRecord,
     PATransactionState,
     PASnapshotArtifact,
+    PASnapshotCode,
     _artifact_state,
     _encode_state,
     capture as p_a_capture,
@@ -55,9 +56,14 @@ from snapshot_reference import (  # noqa: E402
     DomainState,
     InterruptRecord,
     MachineState,
+    SnapshotCode as R2SnapshotCode,
     TransactionRecord,
     TransactionState,
     SnapshotArtifact,
+    ReplayLogEntry,
+    ReplayInputEffect,
+    build_replay_log,
+    build_component_payload,
     capture as r2_capture,
     restore as r2_restore,
 )
@@ -224,6 +230,8 @@ def _r2_state(data):
                 tuple(item["committed_effects"]),
                 tuple(item["pending_effects"]),
                 item["error"],
+                owner="",
+                effect_identity="",
             )
             for item in data["deadlines"]
         ),
@@ -248,6 +256,7 @@ def _r2_state(data):
             nmi_edge_pending=irq["nmi_edge_pending"],
             accepted=irq["accepted"],
             acknowledge_active=irq["acknowledge_active"],
+            acknowledge_started=irq["acknowledge_active"],
             vector_sampled=irq["vector_sampled"],
             device_effect_presence=AckPresence(irq["device_effect_presence"]),
             device_effect_commit=AckCommit(irq["device_effect_commit"]),
@@ -257,6 +266,60 @@ def _r2_state(data):
             ),
         ),
         input_cursor=data["input_cursor"],
+        replay_id="r3-w09-synthetic-replay",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.22",
+        input_contracts=(
+            InputContract("domain-progress", tuple(item["name"] for item in data["domains"])),
+        ),
+        required_components=(
+            "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+        ),
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name,
+                component_kind=name,
+                profile=data["profile"],
+                profile_revision="SMS-NTSC-ABSTRACT-R2-1",
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in (
+                "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+            )
+        ),
+        consumed_input_ids=tuple(
+            f"event-{sequence}" for sequence in range(1, data["input_cursor"] + 1)
+        ),
+        consumed_input_effects=tuple(
+            ReplayInputEffect(
+                f"event-{sequence}", f"effect-{sequence}", "committed"
+            )
+            for sequence in range(1, data["input_cursor"] + 1)
+        ),
+        replay_log=build_replay_log(
+            replay_id="r3-w09-synthetic-replay",
+            rom_sha256="1" * 64,
+            profile=data["profile"],
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.22",
+            model_version=data["model_version"],
+            entries=tuple(
+                ReplayLogEntry(
+                    sequence,
+                    f"event-{sequence}",
+                    "domain-progress",
+                    data["domains"][0]["name"],
+                    Fraction(sequence),
+                    f"prior-{sequence}",
+                    tuple(item["name"] for item in data["domains"]),
+                    sequence,
+                    False,
+                )
+                for sequence in range(1, data["input_cursor"] + 1)
+            ),
+        ),
     )
 
 
@@ -294,9 +357,14 @@ def _p_a_artifact(data):
 
 
 def _r2_artifact(data):
-    """Rebuild an R2 artifact using only R2 reference types."""
+    """Rebuild the complete R2 artifact envelope from its captured state."""
+    state = _r2_state(data["state"])
     return SnapshotArtifact(
-        data["profile"], data["model_version"], _r2_state(data["state"])
+        data["profile"],
+        data["model_version"],
+        state,
+        replay_log=state.replay_log,
+        profile_revision=state.profile_revision,
     )
 
 
@@ -392,15 +460,25 @@ def _r2_step(data, name, args):
         result = r2_capture(_r2_state(source_state))
         artifact_data = _r2_artifact_data(result.artifact)
     elif name == "restore":
+        if data["artifact"] is None:
+            raise AssertionError(
+                f"R2 capture unavailable before restore: {data.get('detail', '')}"
+            )
         artifact = _r2_artifact(data["artifact"])
         result = r2_restore(
             _r2_state(active_state),
             artifact,
             expected_profile=args["expected_profile"],
             expected_version=args["expected_version"],
+            restore_operation_id="r3-w09-restore",
+            parent_causal_line_id=artifact.state.causal_line_id,
         )
         artifact_data = _r2_artifact_data(result.artifact)
     elif name == "replay":
+        if data["restored_state"] is None:
+            raise AssertionError(
+                f"R2 restore unavailable before replay: {data.get('detail', '')}"
+            )
         restored = _r2_state(data["restored_state"])
         participants = tuple(
             Participant(item.name, item.progress_common, _fraction(args["safe_horizon"]))
@@ -435,6 +513,7 @@ def _r2_step(data, name, args):
             (),
             (),
             tuple((item.event.identity, item.event.payload) for item in prior),
+            accepted_batches=tuple((item.event.identity,) for item in prior),
         )
         inputs = tuple(
             ExternalInput(
@@ -609,16 +688,10 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
     def test_w09_generations_and_partial_effect_ledgers_survive_restore(self):
         deadlines = (
             PADeadlineRecord(
-                "old-generation",
-                1,
-                Fraction(5),
-                PADeadlineState.SUPERSEDED,
+                "old-generation", 1, Fraction(5), PADeadlineState.SUPERSEDED,
             ),
             PADeadlineRecord(
-                "new-generation",
-                2,
-                Fraction(9),
-                PADeadlineState.SCHEDULED,
+                "new-generation", 2, Fraction(11), PADeadlineState.SCHEDULED,
             ),
             PADeadlineRecord(
                 "failed-deadline",
@@ -657,7 +730,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
                 PADomainState("cpu", Fraction(10), Fraction(1, 3)),
                 PADomainState("vdp", Fraction(10), Fraction(2, 7)),
             ),
-            watermark=Fraction(8),
+            watermark=Fraction(10),
             deadlines=deadlines,
             transactions=transactions,
             interrupts=PAInterruptRecord(nmi_level=False),
@@ -676,38 +749,29 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             interrupts=PAInterruptRecord(nmi_level=False),
             input_cursor=99,
         )
+
         initial = {
             "source_state": _state_data(source),
             "active_state": _state_data(active),
             "artifact": None,
             "restored_state": None,
+            "replay_result": None,
         }
-        operations = (
-            {"sequence": 0, "name": "capture", "args": {}},
-            {
-                "sequence": 1,
-                "name": "restore",
-                "args": {
-                    "expected_profile": "SMS-NTSC",
-                    "expected_version": "R1-0.3.18",
-                },
-            },
-        )
+        operations = ({"sequence": 0, "name": "capture", "args": {}},)
         fixture = capture_differential_fixture(
-            fixture_id="W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_SURVIVE_RESTORE",
+            fixture_id="W09_GENERATIONS_AND_PARTIAL_EFFECT_LEDGERS_CANDIDATE_LOCAL",
             provenance={
                 "gate": "R3",
                 "workload": "W09",
                 "classification": "OBSERVATION",
                 "scenario": (
-                    "snapshot restore preserves superseded and scheduled deadline "
-                    "generations, failed deadline partial effects, sampled-but-pending "
-                    "transaction effects, and failed transaction committed/pending ledgers"
+                    "P-A preserves generation and partial-effect ledgers, but the "
+                    "candidate state does not supply R2 deadline owner/effect identity."
                 ),
-                "scope": "synthetic P-A/R2 snapshot model comparison",
+                "scope": "candidate-local P-A generation/partial-effect snapshot",
                 "limitation": (
-                    "Not evidence of physical SMS deadline generations, bus transaction "
-                    "recovery, or device-side partial commit behavior."
+                    "R2 comparison is intentionally rejected at capture because "
+                    "owner/effect identity is absent; no such identity is inferred."
                 ),
             },
             initial_state=initial,
@@ -716,24 +780,13 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             right_step=_r2_step,
         )
         record_replayable_fixture(fixture)
-
-        self.assertTrue(fixture["all_equal"])
-        self.assertIsNone(fixture["first_divergence"])
-        self.assertEqual(len(fixture["cuts"]), len(operations))
-        expected_source = normalize(initial["source_state"])
-        expected_active = normalize(initial["active_state"])
-        for side in ("left_state", "right_state"):
-            final = fixture["cuts"][-1][side]
-            self.assertEqual(final["code"], "Ok")
-            self.assertEqual(
-                final["restored_state"]["deadlines"],
-                expected_source["deadlines"],
-            )
-            self.assertEqual(
-                final["restored_state"]["transactions"],
-                expected_source["transactions"],
-            )
-            self.assertEqual(final["active_state"], expected_active)
+        self.assertFalse(fixture["all_equal"])
+        self.assertEqual(fixture["first_divergence"]["sequence"], 0)
+        left = fixture["cuts"][0]["left_state"]
+        right = fixture["cuts"][0]["right_state"]
+        self.assertEqual(left["code"], "Ok")
+        self.assertEqual(right["code"], "InvalidInput")
+        self.assertIn("deadline identity/owner/effect", right["detail"])
         self.assertEqual(
             len(replay_fixture_side(fixture, step=_p_a_step, side="left")),
             len(operations),
@@ -743,7 +796,28 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             len(operations),
         )
 
-    def test_w09_ack_vector_and_device_commit_ledger_restore_independently(self):
+        captured = p_a_capture(source)
+        self.assertEqual(captured.code, PASnapshotCode.OK, captured.detail)
+        restored = p_a_restore(
+            active,
+            captured.artifact,
+            expected_profile="SMS-NTSC",
+            expected_version="R1-0.3.18",
+        )
+        self.assertEqual(restored.code, PASnapshotCode.OK, restored.detail)
+        self.assertEqual(restored.active_state, active)
+        self.assertEqual(restored.restored_state, source)
+        self.assertEqual(restored.restored_state.deadlines, deadlines)
+        self.assertEqual(restored.restored_state.transactions, transactions)
+
+        r2_candidate = _r2_state(_state_data(source))
+        r2_result = r2_capture(r2_candidate)
+        self.assertEqual(r2_result.code, R2SnapshotCode.INVALID_INPUT)
+        self.assertIn("deadline identity/owner/effect", r2_result.detail)
+        self.assertIs(r2_result.active_state, r2_candidate)
+        self.assertIsNone(r2_result.artifact)
+
+    def test_w09_aggregate_ack_snapshot_remains_candidate_local_without_r2_device_ledger(self):
         source = PAMachineState(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
@@ -785,31 +859,22 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
             "artifact": None,
             "restored_state": None,
         }
-        operations = (
-            {"sequence": 0, "name": "capture", "args": {}},
-            {
-                "sequence": 1,
-                "name": "restore",
-                "args": {
-                    "expected_profile": "SMS-NTSC",
-                    "expected_version": "R1-0.3.18",
-                },
-            },
-        )
+        operations = ({"sequence": 0, "name": "capture", "args": {}},)
         fixture = capture_differential_fixture(
-            fixture_id="W09_ACK_VECTOR_AND_DEVICE_COMMIT_LEDGER_INDEPENDENCE",
+            fixture_id="W09_AGGREGATE_ACK_STATE_IS_NOT_R2_PER_DEVICE_COMPARABLE",
             provenance={
                 "gate": "R3",
                 "workload": "W09",
                 "classification": "OBSERVATION",
                 "scenario": (
-                    "snapshot preserves the sampled interrupt vector independently "
-                    "from a still-pending device acknowledge commit and its coordinate"
+                    "P-A captures its aggregate pending acknowledge state, while "
+                    "R2 requires a per-device acknowledge effect ledger that this "
+                    "candidate state does not provide."
                 ),
-                "scope": "synthetic P-A/R2 snapshot model comparison",
+                "scope": "candidate-local P-A aggregate acknowledge snapshot boundary",
                 "limitation": (
-                    "Not evidence of physical SMS acknowledge timing, vector sampling "
-                    "phase, or device-side commit boundary."
+                    "No device identity or per-device commit record is inferred; "
+                    "this is not a physical SMS acknowledge trace."
                 ),
             },
             initial_state=initial,
@@ -819,28 +884,13 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
-        self.assertIsNone(fixture["first_divergence"])
-        self.assertEqual(len(fixture["cuts"]), len(operations))
-        expected_active = normalize(initial["active_state"])
-        expected_interrupts = {
-            "int_level": True,
-            "nmi_level": False,
-            "nmi_edge_pending": False,
-            "accepted": "INT",
-            "acknowledge_active": True,
-            "vector_sampled": "0x38",
-            "device_effect_presence": "Present",
-            "device_effect_commit": "Pending",
-            "commit_at_common": {"$fraction": [12, 1]},
-        }
-        for side in ("left_state", "right_state"):
-            final = fixture["cuts"][-1][side]
-            self.assertEqual(final["code"], "Ok")
-            self.assertEqual(final["active_state"], expected_active)
-            self.assertEqual(
-                final["restored_state"]["interrupts"], expected_interrupts
-            )
+        self.assertFalse(fixture["all_equal"])
+        self.assertEqual(fixture["first_divergence"]["sequence"], 0)
+        left = fixture["cuts"][0]["left_state"]
+        right = fixture["cuts"][0]["right_state"]
+        self.assertEqual(left["code"], "Ok")
+        self.assertEqual(right["code"], "InvalidInput")
+        self.assertIn("per-device ledger", right["detail"])
         self.assertEqual(
             len(replay_fixture_side(fixture, step=_p_a_step, side="left")),
             len(operations),
@@ -914,7 +964,7 @@ class W09ReplayableSnapshotTests(unittest.TestCase):
         )
         record_replayable_fixture(fixture)
 
-        self.assertTrue(fixture["all_equal"])
+        self.assertTrue(fixture["all_equal"], str(fixture["first_divergence"]))
         self.assertIsNone(fixture["first_divergence"])
         self.assertEqual(len(fixture["cuts"]), len(operations))
         final_left = fixture["cuts"][-1]["left_state"]

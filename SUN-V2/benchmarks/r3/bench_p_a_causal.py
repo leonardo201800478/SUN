@@ -9,7 +9,7 @@ import statistics
 import subprocess
 import sys
 import time
-import tracemalloc
+from allocation_probe import measure_traced_allocations
 from fractions import Fraction
 from pathlib import Path
 
@@ -175,10 +175,9 @@ def run_point(kind: str, fan_in: int, scale: int, warmup: int,
         elif current_digest != final_digest or order != final_order:
             raise RuntimeError("causal synchronization result is not deterministic")
 
-    tracemalloc.start()
-    allocation_state, allocation_order = operation()
-    _, peak_bytes = tracemalloc.get_traced_memory()
-    tracemalloc.stop()
+    (allocation_state, allocation_order), allocation_metrics = (
+        measure_traced_allocations(operation)
+    )
     if digest(allocation_state) != final_digest or allocation_order != final_order:
         raise RuntimeError("allocation probe changed causal result")
 
@@ -207,7 +206,7 @@ def run_point(kind: str, fan_in: int, scale: int, warmup: int,
         },
         "samples_cpu_ns": samples_cpu_ns if cpu_time_enabled else None,
         "summary_cpu_ns": cpu_summary,
-        "peak_tracemalloc_bytes_separate_probe": peak_bytes,
+        **allocation_metrics,
         "applied_count": len(final_order),
         "output_digest": repr(final_digest),
     }

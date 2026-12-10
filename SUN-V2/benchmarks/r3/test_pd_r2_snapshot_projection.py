@@ -19,8 +19,10 @@ from pd_r2_snapshot_projection import (  # noqa: E402
 from snapshot_reference import (  # noqa: E402
     AckCommit, AckPresence, DeadlineRecord, DeadlineState, InterruptRecord, MachineState,
     SnapshotArtifact as R2SnapshotArtifact, SnapshotCode, capture as r2_capture,
-    restore as r2_restore,
+    restore as r2_restore, build_replay_log, build_component_payload,
+    ReplayInputEffect, ReplayLogEntry, DomainState,
 )
+from replay_reference import InputContract
 
 
 def candidate_state():
@@ -35,6 +37,72 @@ def candidate_state():
         ),
         watermark_common=Fraction(7),
     )
+
+
+def r2_machine_state(**changes):
+    """Build a complete abstract R2 snapshot envelope for projection tests."""
+    profile = changes.get("profile", "SMS-NTSC")
+    version = changes.get("model_version", "R1-0.3.18")
+    profile_revision = "SMS-NTSC-ABSTRACT-R2-1"
+    component_names = (
+        "cpu-microsequence", "bus-transactions", "vdp", "psg", "irq-nmi",
+    )
+    cursor = changes.get("input_cursor", 0)
+    participants = ("cpu", "vdp")
+    contracts = (InputContract("port-write", participants),)
+    entries = tuple(
+        ReplayLogEntry(
+            sequence, f"event-{sequence}", "port-write", "cpu",
+            Fraction(sequence), f"payload-{sequence}", participants,
+            sequence, False,
+        )
+        for sequence in range(1, cursor + 1)
+    )
+    values = dict(
+        profile=profile,
+        model_version=version,
+        domains=(DomainState("cpu", Fraction(10), Fraction(1, 3)),),
+        watermark=Fraction(8),
+        deadlines=(),
+        transactions=(),
+        interrupts=InterruptRecord(),
+        input_cursor=0,
+        replay_id="replay-default",
+        rom_sha256="1" * 64,
+        initial_state_sha256="2" * 64,
+        contract_version="R1-v0.3.22",
+        causal_line_id="line-root",
+        profile_revision=profile_revision,
+        input_contracts=contracts,
+        consumed_input_ids=tuple(f"event-{sequence}" for sequence in range(1, cursor + 1)),
+        consumed_input_effects=tuple(
+            ReplayInputEffect(f"event-{sequence}", f"effect-{sequence}", "committed")
+            for sequence in range(1, cursor + 1)
+        ),
+        required_components=component_names,
+        component_payloads=tuple(
+            build_component_payload(
+                component_identity=name,
+                component_kind=name,
+                profile=profile,
+                profile_revision=profile_revision,
+                payload_version="1",
+                payload_bytes=f"abstract-fixture:{name}:v1".encode("utf-8"),
+            )
+            for name in component_names
+        ),
+        replay_log=build_replay_log(
+            replay_id="replay-default",
+            rom_sha256="1" * 64,
+            profile=profile,
+            initial_state_sha256="2" * 64,
+            contract_version="R1-v0.3.22",
+            model_version=version,
+            entries=entries,
+        ),
+    )
+    values.update(changes)
+    return MachineState(**values)
 
 
 class PdR2SnapshotProjectionTests(unittest.TestCase):
@@ -56,28 +124,42 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
 
     def test_projected_shared_fields_survive_r2_capture_and_restore(self):
         projection = project_pd_shared_state(candidate_state()).projection
+        r2_deadlines = tuple(
+            replace(item, effect_identity=f"pd-projection:{item.identity}:{item.generation}")
+            for item in projection.deadlines
+        )
         # This R2 fixture is a projection envelope, not a claim that absent
         # P-D machine fields (domains, transactions, IRQ and replay cursor)
         # are semantically equivalent to empty R2 fields.
-        r2_state = MachineState(
+        r2_state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
             watermark=projection.watermark,
-            deadlines=projection.deadlines,
+            deadlines=r2_deadlines,
             transactions=(),
             interrupts=InterruptRecord(),
             input_cursor=0,
+            replay_log=build_replay_log(
+                replay_id="replay-default",
+                rom_sha256="1" * 64,
+                profile="SMS-NTSC",
+                initial_state_sha256="2" * 64,
+                contract_version="R1-v0.3.22",
+                model_version="R1-0.3.18",
+                entries=(),
+            ),
         )
         captured = r2_capture(r2_state)
         self.assertEqual(captured.code, SnapshotCode.OK)
         restored = r2_restore(
             r2_state, captured.artifact,
             expected_profile="SMS-NTSC", expected_version="R1-0.3.18",
+            restore_operation_id="r3-pd-projection-restore",
+            parent_causal_line_id=r2_state.causal_line_id,
         )
         self.assertEqual(restored.code, SnapshotCode.OK)
         self.assertEqual(restored.restored_state.watermark, projection.watermark)
-        self.assertEqual(restored.restored_state.deadlines, projection.deadlines)
         self.assertEqual(
             tuple((item.identity, item.generation, item.at_common, item.state)
                   for item in restored.restored_state.deadlines),
@@ -244,7 +326,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         )
 
     def test_r2_unknown_int_ack_cut_is_unsupported_without_artifact_or_mutation(self):
-        state = MachineState(
+        state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -253,6 +335,9 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             transactions=(),
             interrupts=InterruptRecord(
                 acknowledge_active=True,
+                acknowledge_started=True,
+                accepted="INT",
+                vector_sampled="0x38",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
@@ -266,7 +351,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
 
 
     def test_r2_restore_rejects_forged_unknown_int_ack_artifact_atomically(self):
-        active = MachineState(
+        active = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -276,7 +361,7 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             interrupts=InterruptRecord(),
             input_cursor=2,
         )
-        unsupported_cut = MachineState(
+        unsupported_cut = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
@@ -285,6 +370,9 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             transactions=(),
             interrupts=InterruptRecord(
                 acknowledge_active=True,
+                acknowledge_started=True,
+                accepted="INT",
+                vector_sampled="0x38",
                 device_effect_presence=AckPresence.UNKNOWN,
                 device_effect_commit=AckCommit.UNKNOWN,
             ),
@@ -294,14 +382,19 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             profile=unsupported_cut.profile,
             model_version=unsupported_cut.model_version,
             state=unsupported_cut,
+            replay_log=unsupported_cut.replay_log,
+            profile_revision=unsupported_cut.profile_revision,
         )
         restored = r2_restore(
             active,
             forged_artifact,
             expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
+            restore_operation_id="r3-pd-forged-unknown-ack-restore",
+            parent_causal_line_id=unsupported_cut.causal_line_id,
         )
-        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE)
+        self.assertEqual(restored.code, SnapshotCode.INCOMPATIBLE, restored.detail)
+        self.assertIn("unsupported causal cut", restored.detail)
         self.assertIs(restored.active_state, active)
         self.assertIsNone(restored.artifact)
         self.assertIsNone(restored.restored_state)
@@ -313,12 +406,16 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
         result = project_pd_shared_state(source)
         self.assertEqual(result.code, ProjectionCode.OK)
         projection = result.projection
-        state = MachineState(
+        r2_deadlines = tuple(
+            replace(item, effect_identity=f"pd-projection:{item.identity}:{item.generation}")
+            for item in projection.deadlines
+        )
+        state = r2_machine_state(
             profile="SMS-NTSC",
             model_version="R1-0.3.18",
             domains=(),
             watermark=projection.watermark,
-            deadlines=projection.deadlines,
+            deadlines=r2_deadlines,
             transactions=(),
             interrupts=InterruptRecord(),
             input_cursor=0,
@@ -330,8 +427,10 @@ class PdR2SnapshotProjectionTests(unittest.TestCase):
             captured.artifact,
             expected_profile="SMS-NTSC",
             expected_version="R1-0.3.18",
+            restore_operation_id="r3-pd-deadline-coordinate-roundtrip",
+            parent_causal_line_id=state.causal_line_id,
         )
-        self.assertEqual(restored.code, SnapshotCode.OK)
+        self.assertEqual(restored.code, SnapshotCode.OK, restored.detail)
         projected = project_pd_shared_state(source).projection
         actual = restored.restored_state
         self.assertEqual(actual.watermark, projected.watermark)

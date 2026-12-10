@@ -1,6 +1,6 @@
 # CHRONOS R3 — Closeout técnico
 
-> **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de pacote de protótipos descartáveis P-A/P-D/P-E. Após reset de governança determinado pelo responsável, o estado vigente de R3 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
+> **Retomada de governança — 09/12/2026:** R1 v0.3.22 e R2 v0.3.22 estão APROVADOS. R3 foi retomado como **IN PROGRESS — NÃO APROVADO** pela [Issue #1631](https://github.com/leonardo201800478/SUN/issues/1631), com plano [R3_V0_3_22_EXECUTION_PLAN.md](R3_V0_3_22_EXECUTION_PLAN.md) e auditoria de artefatos [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md). O closeout abaixo permanece registro histórico; não aprova R3 nem autoriza R4/R5 ou produção. Revalidar evidências sob R1 v0.3.22.
 
 **Status histórico do pacote:** READY FOR R4 ADVERSARIAL REVIEW (29/11/2026); **status vigente do gate R3: NÃO APROVADO**
 **Decisão de seleção:** NO CANDIDATE SELECTED
@@ -240,3 +240,299 @@ A CI do candidato consolidado e o parecer independente devem ser vinculados ao S
 - Rust workspace regression, Z80, SMS/VDP, PSG, YM2413, SDL3, CPAL, Slint/WGPU e scheduler/frame-pacing de hardware foram SKIPPED por path applicability. SKIPPED não é PASS.
 
 Esta validação está vinculada exclusivamente ao SHA acima. Qualquer delta posterior, inclusive documental, requer CI própria no novo SHA. R4-001 continua BLOCKER; R4 NOT APPROVED; R5 BLOCKED.
+
+
+## Addendum — retomada R3 v0.3.22 e FUP-01 (09/12/2026)
+
+**Estado de autoridade:** R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 **HOLD — NÃO APROVADO**; R4 NÃO INICIADO nesta retomada; R5 NÃO APROVADO. Este addendum atualiza o estado de execução sem substituir os closeouts históricos.
+
+- **PR:** #1634, aberta, Draft, sem merge, base `main`.
+- **Branch:** `research/r3-r1-v0322-c16-20261209c`.
+- **HEAD validado:** `1d647326faf487ee778484fdaa5b9a502fc61b6e`.
+- **CI exata:** [#48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) — SUCCESS.
+- **R3:** 494/494 testes PASS em Linux e Windows.
+- **R2 independente:** 419/419 em Linux e Windows, mutation checks PASS.
+- **R2-B candidato:** 411/411 em Linux e Windows, mutation checks PASS.
+- **Corpora:** P-A trace 177 fixtures/1.609 cuts; replayable 30 fixtures/141 cuts com quatro divergências mantidas; W05 87 fixtures/116 cuts; equivalência byte a byte Linux/Windows PASS.
+- **C16:** matrizes Windows x64 executadas; CPU-time SKIPPED por resolução de timer grosseira; probe Python `tracemalloc` separado executado. Os dados e limites estão em [R3_C16_RESOURCE_AUDIT.md](R3_C16_RESOURCE_AUDIT.md).
+- **FUP-01:** as quatro lacunas direcionadas receberam disposições explícitas na §13 de [R3_FUP01_W05_TRACEABILITY.md](R3_FUP01_W05_TRACEABILITY.md). O FUP-01 global permanece PARTIAL porque outras linhas R2-T06/T15 ainda estão parciais e não foram silenciosamente promovidas.
+
+### Limites preservados
+
+- W06 fase física: UNKNOWN.
+- W07 relação física B/C: UNKNOWN/BLOCKED; nenhuma precedência por ordem de inserção.
+- W09 snapshots/ledgers sem owner/effect identity ou ledger individual: candidate-local; nenhuma identidade/ledger foi fabricada.
+- Resultados C16 são experimentos Python sintéticos, não memória nativa Rust, RSS, hardware SMS ou performance de gameplay.
+- Jobs SKIPPED permanecem SKIPPED, não PASS.
+- Nenhum candidato P-A/P-D/P-E foi selecionado.
+- Nenhuma alteração em R1, oracle R2 ou código de produção Rust/CHRONOS/V2.
+
+**Decisão:** manter HOLD. Não promover R4/R5, não aprovar R3 e não realizar merge. Uma nova decisão de R3 exige revisão do dossiê atualizado e autorização explícita do responsável no SHA exato.
+
+
+## Addendum — R3 v0.3.22, FUP-01 e C16 no HEAD ce6b837 (09/12/2026)
+
+**PR #1634:** aberta, Draft, sem merge; base `main`.
+**Branch:** `research/r3-r1-v0322-c16-20261209c`.
+**HEAD validado:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`.
+**CI:** [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) — SUCCESS.
+
+### Validação por SHA
+
+- R3 disposable prototypes: **537/537 PASS Linux e Windows**.
+- R2 independente: **419/419 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
+- R2-B candidato: **411/411 PASS Linux e Windows**, mutation checks PASS, oracle/runner hashes idênticos entre plataformas.
+- Worktree R2 antes/depois: CLEAN.
+- Corpora P-A trace, P-A replayable e W05: equivalência byte a byte Linux/Windows PASS.
+
+### FUP-01
+
+O inventário atual de R2 `test_deadlines.py` contém 93 métodos; a matriz histórica de 80 entradas foi reconciliada com cinco identificadores retirados e dezoito métodos atuais ausentes. Os dezoito casos têm P-A/R2 direto ou classificação explícita; P-D possui correspondência diferencial para os casos representáveis. O P-D agora implementa a operação explícita `schedule_microstep()` e os conjuntos de participantes por classe de entrada.
+
+Permanecem deliberadamente não equivalentes:
+- R2/P-A `Failed` como estado terminal preconstruído não tem transição W05 correspondente em P-D; partial-effect/failure recovery continua em contratos de transação/ResourceLedger.
+- `claim_next()` sem W permanece candidate-local e não pode avançar para dispatch/completion.
+- Wrappers de tipos R2 que não existem em P-D permanecem NOT COMPARABLE.
+- Conversão local-para-comum de participantes não existe no modelo P-D common-time.
+- W06 fase física UNKNOWN; W07 relação física B/C UNKNOWN/BLOCKED; W09 candidate-local sem ledger/owner/effect fabricado.
+
+**FUP-01 global permanece PARTIAL**: as lacunas aplicáveis foram cobertas ou justificadas, mas os resíduos acima não são promovidos a equivalência. O dossiê atualizado permite nova revisão formal; não constitui aprovação automática da R3.
+
+### C16 e limites
+
+As matrizes Windows x64 e o probe Python `tracemalloc` estão atualizados em `R3_C16_RESOURCE_AUDIT.md`. CPU-time ficou `SKIPPED_COARSE_RESOLUTION` por resolução de 15.625.000 ns; apenas wall-time foi considerado. Todos os resultados permanecem `SYNTHETIC_EXPERIMENT`; não representam heap nativo Rust, RSS, performance de hardware SMS, frame pacing ou 60 FPS. O benchmark P-D/P-E exclui o novo `schedule_microstep` e duas comparações W09 candidate-local.
+
+### Decisão
+
+- R0: APROVADO.
+- R1 v0.3.22: APROVADO.
+- R2 v0.3.22: APROVADO.
+- R3: **HOLD — NÃO APROVADO**.
+- R4: NÃO INICIADO.
+- R5: NÃO APROVADO.
+
+Nenhum candidato foi selecionado. Nenhum código de produção Rust/CHRONOS/V2 foi criado. Não promover R4/R5, não aprovar R3 automaticamente e não realizar merge. Uma nova decisão depende de revisão e autorização explícita do responsável no SHA exato.
+
+
+## Dossiê de decisão formal — R3 sob R1 v0.3.22 (09/12/2026)
+
+**Estado deste documento:** recomendação técnica para decisão do responsável; não é aprovação do gate.
+
+### 1. Objetivo e escopo
+
+Avaliar os protótipos descartáveis P-A, P-D e P-E contra os contratos R1 v0.3.22 e o oracle independente R2, consolidar FUP-01/W05 e a observabilidade C16. Nenhuma implementação CHRONOS/V2 de produção faz parte da R3.
+
+### 2. Estado dos gates anteriores e atual
+
+- R0: APROVADO.
+- R1 v0.3.22: APROVADO.
+- R2 v0.3.22: APROVADO no escopo abstrato do oracle independente.
+- R3: HOLD / NÃO APROVADO.
+- R4: NÃO INICIADO.
+- R5: NÃO APROVADO.
+
+R1 e R2 não são reabertos por esta decisão.
+
+### 3. Modelos avaliados
+
+- **P-A:** deadline lifecycle, causal synchronization e catch-up; referência experimental comparada diretamente com R2 nos casos explicitamente identificados.
+- **P-D:** discrete agenda e watermark; comparação diferencial com P-A, com limites de representação e operações candidate-local.
+- **P-E:** modelo experimental complementar para sincronização causal e transações.
+
+Os três são modelos Python descartáveis. Nenhum foi selecionado como arquitetura definitiva.
+
+### 4. Testes e evidências executáveis
+
+No HEAD documental `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, CI #48304610521 SUCCESS:
+- R3 537/537 Linux e Windows.
+- R2 independente 419/419 Linux e Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado 411/411 Linux e Windows; mutation checks PASS.
+- Corpora P-A trace, P-A replayable e W05 byte-idênticos entre plataformas.
+- 10 verificações PASS e três SKIPPED por aplicabilidade: Rust workspace regression, PowerShell tooling e gerador de ROM diagnóstica SMS1 PSG.
+
+P-A trace: 199 fixtures / 1.660 cuts; P-A replayable: 30 fixtures / 141 cuts; W05: 87 fixtures / 116 cuts. Digests e hashes completos estão no addendum §18 de FUP-01 e §8 do relatório C16.
+
+### 5. Comparação de comportamento e desempenho
+
+O crosswalk atual de R2-T06 contém 93 métodos atuais, com 18 métodos recém-reconciliados: P-A/R2 direto nos 18; P-D/P-A nos 17 representáveis e um NOT COMPARABLE por ausência de conversão local-para-comum.
+
+P-D e P-E apresentaram saídas equivalentes nos 38 pontos pareados comparáveis; dois pontos W09 foram excluídos por serem candidate-local. Nos 18 pontos W05 de watermark close, a mediana da razão P-D/P-A para P50 foi 0,823; nos 18 pontos de causal synchronization, a mediana P-E/P-A foi 0,879. A dispersão inclui casos em que o candidato é mais lento; o único ponto TransactionBook compartilhado também foi mais lento em P-D/P-E que em P-A.
+
+Esses números são observações de workloads sintéticos e não constituem classificação universal de desempenho.
+
+### 6. Limitações dos benchmarks
+
+As matrizes Windows x64 usam Python 3.14.10, 30 amostras por ponto e wall-time. A resolução de `thread_time_ns` foi 15.625.000 ns, portanto CPU-time é SKIPPED_COARSE_RESOLUTION. O probe `tracemalloc` é separado e não mede heap nativo Rust, RSS ou churn total. O benchmark pareado exclui participant-context checks, cancelamento/arbitragem completos, claim sem W e `schedule_microstep()`. Nenhum resultado mede hardware SMS, gameplay, frame pacing ou input-to-photon.
+
+### 7. Divergências W06, W07 e W09
+
+- **W06:** fase física UNKNOWN; bases de fase sintéticas não constituem medição.
+- **W07:** relação física B/C UNKNOWN/BLOCKED; preservar `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE`, sem precedência por ordem de inserção.
+- **W09:** snapshots, gerações e ledgers parciais permanecem candidate-local quando não há identidade owner/effect ou ledger individual de acknowledge. Não fabricar equivalência por dispositivo.
+
+### 8. Pendências FUP-01
+
+- `Failed` sem transição W05 em P-D: NOT COMPARABLE.
+- `Claimed` sem watermark em P-D: CANDIDATE-LOCAL / NOT COMPARABLE.
+- Wrappers R2 sem representação P-D: NOT COMPARABLE.
+- Conversão local-para-comum em P-D: NOT COMPARABLE.
+- W06: UNKNOWN.
+- W07: UNKNOWN/BLOCKED.
+- W09: CANDIDATE-LOCAL.
+- `schedule_microstep()`: DIRECT nos casos funcionais testados; sem benchmark pareado.
+- T15 `missing_participant_blocks_before_partial_late_frontier` e `retrograde_advance_and_internal_regression_have_distinct_results`: OUT OF SCOPE para W05, pois exercitam admissão de replay e avanço geral, não operações de deadline.
+- Os três casos T15 diretamente aplicáveis a W05 são DIRECT; os oito restantes pertencem a replay, avanço geral, transações ou W09.
+
+FUP-01 permanece PARTIAL porque os resíduos explicitamente não comparáveis, candidate-local e desconhecidos não foram promovidos a equivalência.
+
+### 9. Classificações consolidadas
+
+| Classificação | Disposição |
+|---|---|
+| DIRECT | Somente para as operações, precondições e estados explicitamente comparados |
+| PARTIAL | Cobertura relacionada sem equivalência integral; não contar como DIRECT |
+| NOT COMPARABLE | Sem operação/representação semântica correspondente |
+| CANDIDATE-LOCAL | Primitiva exclusiva do protótipo, sem equivalência lógica R2/P-A |
+| UNKNOWN | Evidência física ou causal insuficiente |
+| BLOCKED | Depende de informação/medição externa ou decisão do responsável |
+
+### 10. Riscos técnicos remanescentes
+
+1. Não há evidência física para as relações de fase W06 e B/C W07.
+2. W09 não oferece equivalência integral de snapshot/acknowledge/ledger por dispositivo.
+3. C16 não mede CPU-time confiável nem memória nativa/churn.
+4. A comparação de desempenho é parcial, sintética e sensível a outliers.
+5. `schedule_microstep()` possui evidência funcional, mas não medição pareada.
+6. O FUP-01 continua PARTIAL até a aceitação explícita dos limites ou surgimento de evidência contratual/externa apropriada.
+
+### 11. Recomendação fundamentada
+
+**RECOMENDAÇÃO: R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL.**
+
+A evidência executável e documental está consolidada no SHA atual, e não identifiquei justificativa para acrescentar novos testes W05 apenas para aumentar cobertura. Entretanto, FUP-01 permanece PARTIAL e C16 contém limites de medição que impedem selecionar um candidato ou alegar desempenho de produção.
+
+A R3 pode ser submetida novamente à decisão quando o responsável avaliar e aceitar explicitamente esses limites como restrições da etapa, sem convertê-los em equivalência física ou em PASS.
+
+### 12. Decisões reservadas ao responsável pelo projeto
+
+1. Aceitar ou rejeitar os limites NOT COMPARABLE/CANDIDATE-LOCAL de FUP-01 como limitações explícitas da R3.
+2. Aceitar ou exigir complementação da evidência C16, especialmente CPU-time, memória nativa e medição de `schedule_microstep()`.
+3. Determinar se a ausência de evidência física W06/W07 e os limites W09 são aceitáveis para encerrar a R3 sem alegação de equivalência.
+4. Aprovar ou rejeitar formalmente o encerramento da R3 no SHA exato.
+5. Autorizar separadamente o início de R4 somente após a decisão formal da R3.
+
+**Este dossiê não aprova R3, não inicia R4/R5, não seleciona candidato e não autoriza merge ou implementação de produção.**
+
+
+## 13. Atualização de evidência C16 — rerun 9abb33f (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. Esta seção atualiza somente a proveniência e os resultados experimentais de C16; não altera o estado dos gates nem as decisões reservadas ao responsável.
+
+CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430) — SUCCESS no HEAD `9abb33f44f46c6ac532bdb71a906ec9b50406730`.
+
+Resultados pareados recalculados do artefato do Actions:
+- P-D/P-A, 18 pontos: mediana das razões P50 = 0,8275; 14/18 pontos com P50 P-D inferior.
+- P-E/P-A, 18 pontos: mediana das razões P50 = 0,8767; 13/18 pontos com P50 P-E inferior.
+- Intervalos por ponto: P-D 0,4653–1,3474; P-E 0,2454–1,1474.
+- W08 shared TransactionBook (14 operações): P50 P-A 127.300 ns, P-D 469.850 ns, P-E 488.000 ns.
+- W08 standalone ResourceLedger: P50 R2 34.150 ns e R3 30.100 ns, limitado a operações abstratas isoladas.
+- 38 pontos comparáveis tiveram saídas equivalentes; dois pontos W09 continuam candidate-local e não cross-comparáveis.
+
+Os valores anteriores de §5 e §8, derivados da execução 4b1dc24, permanecem como histórico daquela campanha. Os valores acima são a referência da campanha mais recente 9abb33f.
+
+Limitações inalteradas: wall-time sintético Windows/Python, CPU-time SKIPPED por resolução de 15.625.000 ns, probe tracemalloc sem medição de heap nativo/RSS/churn, ausência de benchmark pareado de `schedule_microstep()`, sem medição física SMS ou desempenho Rust. Nenhum candidato foi selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem inalterados.
+
+## 14. Evidência C16 mais recente — campanha e603087 (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. Esta atualização vincula o dossiê à campanha mais recente, sem alterar o estado dos gates.
+
+CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) — SUCCESS no HEAD `e603087d37842b95fabfdbc87a12add6e36649df`.
+
+- P-D/P-A: razão P50 mediana 0,8531; P50 P-D inferior em 12/18 pontos.
+- P-E/P-A: razão P50 mediana 0,8576; P50 P-E inferior em 14/18 pontos.
+- W08 TransactionBook P50: P-A 184.900 ns, P-D 766.550 ns, P-E 790.250 ns.
+- W08 standalone ResourceLedger P50: R2 55.400 ns e R3 47.650 ns, apenas operações abstratas isoladas.
+- 38 pontos comparáveis com saída equivalente; dois pontos W09 candidate-local e não cross-comparáveis.
+- Corpora P-A trace/replayable e W05: 199/1.660, 30/141 e 87/116; pares Linux/Windows byte-idênticos. SHA-256 atuais no §20 de FUP-01.
+
+A campanha 9abb33f apresentou razões 0,8275/0,8767 e TransactionBook P50 127.300/469.850/488.000 ns. A variação entre execuções ocorreu sem mudança nos protótipos/benchmarks entre esses SHAs; a causa não foi isolada. Isso reforça a limitação de inferência de desempenho, não constitui regressão funcional demonstrada.
+
+CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; não há benchmark pareado de `schedule_microstep()`, medição física SMS ou evidência de runtime Rust. Nenhum candidato é selecionado. W06 UNKNOWN, W07 UNKNOWN/BLOCKED e W09 candidate-local permanecem.
+
+## 15. Campanha C16 de referência e2cdeeb (09/12/2026)
+
+A recomendação da seção 11 permanece **R3 AINDA NÃO PRONTA PARA APROVAÇÃO FORMAL**. A campanha e2cdeeb é a referência consolidada deste dossiê.
+
+CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) — SUCCESS no HEAD `e2cdeebfd23008a9b885b3fe59ddde20f496af63`.
+
+- R3 537/537 Linux/Windows.
+- R2 independente 419/419 Linux/Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado 411/411 Linux/Windows; mutation checks PASS; worktree CLEAN.
+- Corpora P-A trace/replayable e W05 byte-idênticos Linux/Windows.
+- C16 P-D/P-A: mediana 0,8292; P50 inferior em 13/18 pontos.
+- C16 P-E/P-A: mediana 0,8824; P50 inferior em 14/18 pontos.
+- W08 TransactionBook P50: P-A 129.300 ns, P-D 476.800 ns, P-E 492.700 ns.
+- 38 pontos comparáveis com saída equivalente; dois W09 candidate-local.
+
+A variabilidade observada entre campanhas 9abb33f, e603087 e e2cdeeb não permite inferir superioridade universal. CPU-time permanece SKIPPED por resolução 15.625.000 ns; `tracemalloc` não mede heap nativo/RSS/churn; nenhuma medição física SMS ou de runtime Rust foi feita.
+
+FUP-01 continua PARTIAL; Failed/Claimed/wrappers/conversão local-para-comum permanecem NOT COMPARABLE/CANDIDATE-LOCAL conforme a matriz; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. Nenhum candidato é selecionado.
+
+
+## Addendum — aceitação dos limites e revalidação documental pendente (09/12/2026)
+
+O responsável aprovou a alteração documental do commit `99bb07f7cfd577dc5fc53bd4903f9d931bb5c85d` e aceitou os limites residuais FUP-01/C16 conforme `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`. Essa decisão autoriza consolidar documentalmente o dossiê com ressalvas; não aprova o Gate R3.
+
+### CI do HEAD 99bb07f
+
+A execução [#48336647816](https://github.com/leonardo201800478/SUN/actions/runs/48336647816) terminou FAILURE. Documentation patch hygiene detectou trailing whitespace nas linhas 3–8 do registro de aceitação. O quality/unit regression meta-gate também falhou. As verificações funcionais R2 Linux/Windows e R3 Linux/Windows, corpus byte-equivalence, V1 isolation, change-impact e workflow validation passaram. Os jobs não aplicáveis permaneceram SKIPPED.
+
+A correção deste incremento limita-se à remoção do whitespace final. A nova CI deve ser vinculada ao SHA de consolidação, sem transferir a validação anterior.
+
+### Disposição
+
+- FUP-01: PARTIAL.
+- NOT COMPARABLE e CANDIDATE-LOCAL: preservados, sem equivalência inventada.
+- W06: UNKNOWN.
+- W07: UNKNOWN / BLOCKED.
+- W09: candidate-local; não representa snapshot integral SMS.
+- C16: evidência Python sintética; sem inferência de heap nativo Rust, RSS/churn, CPU-time Windows, hardware SMS, frame pacing ou gameplay.
+- C16 e2cdeeb permanece a campanha de referência; não selecionar candidato.
+- R3: HOLD / NÃO APROVADO até decisão formal específica no SHA exato.
+- R4: NÃO INICIADO. R5: NÃO APROVADO.
+- Nenhuma alteração em R1/R2, protótipos/testes executáveis ou código de produção CHRONOS/V2.
+- PR #1634 permanece OPEN / DRAFT; Issue #1631 permanece OPEN. Sem autorização de merge/fechamento.
+
+Este addendum registra a aceitação dos limites e a correção de higiene documental. Não substitui a aprovação formal de R3 nem autoriza R4/R5 ou produção.
+
+
+## Addendum — CI da consolidação documental (09/12/2026)
+
+A correção documental foi validada no SHA `608a305d1e7d9c1d464829afad89c06fd0c357b9`, HEAD da PR complementar #1636: [CI #48374960574](https://github.com/leonardo201800478/SUN/actions/runs/48374960574) — **SUCCESS**.
+
+- **PASS:** V2 change impact classification; Documentation patch hygiene; SUN V2 quality and unit regression meta-gate.
+- **SKIPPED:** R2 Python reference tests Linux/Windows; R3 disposable prototype tests Linux/Windows; PSG diagnostic generator; workflow validation; PowerShell tooling; V1 isolation; Rust workspace regression; R3 corpus byte-equivalence.
+- A execução comprova higiene e validação do delta documental nesse SHA. Os jobs funcionais SKIPPED não foram executados e não podem ser tratados como PASS. Os resultados funcionais anteriores continuam vinculados aos SHAs/runs próprios.
+- O registro de aceitação não contém trailing whitespace no SHA validado. A falha anterior #48336647816 permanece registrada como histórico do SHA `99bb07f`.
+
+O HEAD `608a305d` permanece documental. A CI não aprova R3: FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; NO CANDIDATE SELECTED; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhuma alteração em R1/R2, protótipos executáveis ou produção CHRONOS/V2.
+
+
+## Addendum — decisão técnica após aceitação dos limites e FUP-01 W05 atualizado (09/12/2026)
+
+A aceitação explícita dos limites pelo responsável, registrada em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`, resolve as decisões reservadas 1–3 da seção 12: os resíduos NOT COMPARABLE/CANDIDATE-LOCAL e as incertezas W06/W07/W09 são aceitos como limites da etapa, sem serem convertidos em equivalência ou PASS. A ausência de CPU-time confiável, memória nativa/RSS/churn e medição pareada de `schedule_microstep()` também é aceita como limitação de C16; a campanha e2cdeeb permanece referência.
+
+Historicamente, a PR #1639 acrescentou a cadeia `schedule_microstep()` `0 → 1 → 2` ao emissor W05, produzindo um corpus de oito testes (88 fixtures, 117 cortes) na CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344), SHA `b917a2b634b116013ae335f4ac89e832706a37ae`. Essa composição foi identificada como incompatível com AUD-W05-01 e é substituída pela correção atual: `schedule_microstep` fica fora do corpus lifecycle de sete testes, com cobertura funcional separada P-A/R2 e P-D/P-A. O run anterior permanece histórico, não é evidência da composição W05 vigente e não transfere checks ao SHA reconciliado.
+
+**Recomendação atualizada:** o pacote técnico R3 está consolidado com ressalvas aceitas e pode ser submetido à decisão formal do Gate R3. Esta recomendação substitui apenas a condição anterior de “aguardar aceitação dos limites”; não constitui aprovação automática do gate.
+
+**Decisões ainda reservadas:** (4) aprovar/rejeitar formalmente R3 no SHA exato; (5) autorizar separadamente o início de R4 após eventual aprovação. Até decisão explícita, R3 permanece HOLD / NÃO APROVADO, R4 NÃO INICIADO e R5 NÃO APROVADO. NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2, contrato R1 ou oracle R2 foi alterado.
+
+
+## Addendum — AUD-W05-01/02 corrigidos sem alterar o corpus lifecycle (10/12/2026)
+
+A revisão da sequência operacional da main identificou que o follow-up #1639 havia incluído o teste encadeado `schedule_microstep` no emissor W05, embora AUD-W05-01 determine que essa operação seja documentada como cobertura funcional separada e excluída do corpus de sete testes de lifecycle. A composição anterior de oito testes (CI #48409063344) permanece preservada como evidência histórica, mas não é usada como corpus W05 vigente.
+
+A correção candidata mantém o W05 lifecycle corpus em sete testes e registra `schedule_microstep` em metadado separado, com as relações R2→P-A e P-A→P-D. AUD-W05-02 recebe dois testes encadeados independentes: P-A/R2 e P-D/P-A, ambos com progressão 0→1→2, limite 2, terceira solicitação `ResourceExhausted` e rejeição sem mutação. Os testes ficam na suíte funcional R3, fora do corpus W05 e fora do benchmark C16.
+
+A CI [#48562742052](https://github.com/leonardo201800478/SUN/actions/runs/48562742052) terminou SUCCESS no SHA exato `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, com 234 testes R3, W05 sete testes/87 fixtures/116 cortes, change-impact, higiene documental e quality/unit meta-gate PASS. A execução foi Windows x64 somente; jobs R2 full-suite, Rust, PowerShell, PSG, V1 isolation e workflow validation foram SKIPPED. A revisão adversarial independente e a decisão formal continuam pendentes: FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2, contrato R1 ou oracle R2 é alterado.

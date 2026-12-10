@@ -13,7 +13,10 @@ crate. All experiments are disposable.
 5. P-B/P-C are conditional and are not in the initial cut.
 
 The exact candidate definitions, workloads, equivalence rules, benchmark protocol,
-and gates are in [R3_PROTOTYPE_PLAN.md](../../docs/temporal-core/R3_PROTOTYPE_PLAN.md).
+and historical gates are in [R3_PROTOTYPE_PLAN.md](../../docs/temporal-core/R3_PROTOTYPE_PLAN.md).
+The current gate execution is [R3_V0_3_22_EXECUTION_PLAN.md](../../docs/temporal-core/R3_V0_3_22_EXECUTION_PLAN.md); the historical C16 artifact audit is [R3_C16_RESOURCE_AUDIT.md](../../docs/temporal-core/R3_C16_RESOURCE_AUDIT.md).
+
+C16 probes are run outside latency samples. The shared `allocation_probe.py` records peak/current Python-traced bytes and net-positive retained block/byte deltas. These snapshot deltas are not total allocation churn, and `tracemalloc` is not process RSS or native memory.
 
 ## Oracle boundary
 

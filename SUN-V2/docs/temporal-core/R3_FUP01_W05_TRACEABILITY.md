@@ -1,9 +1,10 @@
 # R3 FUP-01 — W05/R2-T06/T15 traceability matrix
 
 **Status:** PARTIAL — traceability consolidation, not a gate approval
-**R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
-**P-A/W05 evidence:** PR #1290 latest validated HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS. Prior incremental validations: CI #46205127658 on `d3b803bb262c095b1ba2e74ddd80fe6713224e19`; CI #46205458818 on `b38f329854419c111c27dd8baeb069236d8b9df9`. R2 remains the approved baseline.
-**Latest CI:** W05 all-operations candidate on PR #1296, CI [#46213397812 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); see Section 12 for platform results and artifact hashes.
+**Historical R3 baseline:** `98cd9e258ae463e32397a119d4d4e6a007346c22`
+**Historical P-A/W05 evidence:** PR #1290 HEAD `14099bd8c83cad2d96133f694d9bece828d43f1e`, CI #46206302100 SUCCESS; prior incremental validations #46205127658 and #46205458818.
+**Historical crosswalk snapshot:** PR #1296, CI [#46213397812](https://github.com/leonardo201800478/SUN/actions/runs/46213397812); Sections 1–13 retain that earlier evidence and its limitations.
+**Current validation:** PR #1634, code/test HEAD `9b03993a1e70671fc0caba684dd974fc6ef95b38`, CI [#48303873664 SUCCESS](https://github.com/leonardo201800478/SUN/actions/runs/48303873664); R3 537/537 Linux/Windows, R2 419/419 Linux/Windows, R2-B 411/411 Linux/Windows. Current dispositions are in Sections 14–17.
 **Scope:** W05 generation replacement, deadline publication/cancellation, arbitration, watermark interaction and generation fencing.
 
 ## 1. Interpretation
@@ -16,9 +17,9 @@
 - Synthetic phase metadata and commutativity labels are not physical evidence. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED.
 - Section 12 supersedes earlier partial assessments only for the named all-operations watermark fixtures; other R2-T06/R2-T15 gaps and non-comparable cases remain as classified.
 
-## 2. R2-T06 — 80 test methods
+## 2. R2-T06 — historical 80-entry matrix
 
-The groups below account for all 80 methods in the inspected R2 `test_deadlines.py` at the latest candidate HEAD.
+The groups below preserve the 80-entry crosswalk snapshot that existed when this section was authored. The current approved R2 `test_deadlines.py` contains 93 methods; §14 reconciles the five retired identifiers and eighteen current methods absent from this historical table. Do not read the 80-entry heading as the current source inventory.
 
 | R2-T06 slice and R2 tests | R3 correspondence | Assessment |
 |---|---|---|
@@ -34,7 +35,7 @@ The groups below account for all 80 methods in the inspected R2 `test_deadlines.
 
 ## 3. R2-T15 — W05-applicable subset
 
-R2 `test_atomicity.py` contains ten cross-subsystem cases. The following are relevant to W05; the remaining cases stay with their owning subsystem.
+R2 `test_atomicity.py` currently contains eleven cross-subsystem cases. The following are relevant to W05; the remaining cases stay with their owning subsystem.
 
 | R2-T15 test | W05 R3 correspondence | Assessment |
 |---|---|---|
@@ -43,11 +44,12 @@ R2 `test_atomicity.py` contains ten cross-subsystem cases. The following are rel
 | `test_invalid_clock_conversion_is_indeterminate_before_late_input` | None in W05 | **Out of scope.** This R2 atomicity case exercises replay input acceptance, not deadline cancellation. |
 | `test_retrograde_advance_and_internal_regression_have_distinct_results` | P-D: `test_p_d_w05_safe_horizon_regression_matches_p_a_taxonomy` | **Partial.** Safe-horizon regression is covered; general Advance is outside the W05 deadline slice. |
 | `test_closed_watermark_rejects_equal_deadline_even_with_microstep` | P-A: `test_publication_at_closed_watermark_is_late` (uses `microstep=True`); P-D: `test_p_d_w05_closed_watermark_rejects_equal_deadline_even_with_microstep` | **Direct** for the combined closed-W/equal-D rejection with explicit microstep; P-D checks `LateInput`, non-mutation and normalized P-A/P-D state parity. Added on PR #1290 HEAD `f08302f`; CI #46204453045 SUCCESS. |
-| `test_owner_progress_equal_deadline_without_microstep_is_indeterminate_on_open_cut` | P-A: `test_publication_at_owner_progress_requires_microstep` | **Direct for result class;** verify exact open-cut fixture shape before asserting full-state equivalence. |
+| `test_owner_progress_equal_deadline_without_microstep_is_indeterminate_on_open_cut` | P-A: `test_publication_at_owner_progress_requires_microstep`; P-D: `test_p_d_w05_owner_progress_equal_deadline_without_microstep_is_indeterminate_like_p_a` | **Direct for result class.** P-A compares directly with R2; P-D compares with P-A. Both preserve the open cut and reject the owner-progress equality without a microstep. |
 | `test_cancel_after_irreversible_commit_is_late_without_rollback` | None in W05 | **Out of scope.** Transaction/irreversible-effect behavior belongs to transaction/ledger work, not deadline replacement. |
 | `test_unknown_ack_window_has_no_snapshot_artifact_and_no_mutation` | None in W05 | **Out of scope.** Snapshot/IRQ acknowledge boundary (W09/T11), handled with FUP-04 limits. |
 | `test_incompatible_snapshot_restore_does_not_partially_replace_active_state` | None in W05 | **Out of scope.** Snapshot restore atomicity (W09/T11). |
 | `test_same_frontier_retry_is_idempotent_but_new_same_time_input_is_late` | None in W05 | **Out of scope.** This is replay-input idempotency/late-input behavior, not deadline cancellation retry. |
+| `test_cross_subsystem_snapshot_restore_rejection_matrix_is_atomic` | None in W05 | **Out of scope.** Cross-subsystem snapshot/restore atomicity belongs to W09; it must not be folded into deadline generation/cancellation equivalence. |
 
 R2 `test_resource.py` (10 cases) covers ResourceLedger capacity, reservation retry, exactly-once effect commit, partial failure and terminal recovery. These are W08/ResourceLedger concerns, not W05. R2 `test_transaction.py` (18 cases) covers TransactionBook identity, marker/sample/commit/recovery semantics; deadline generation replacement must not be inferred from transaction retry behavior.
 
@@ -132,7 +134,7 @@ P-D still has no Failed status or partial-effect ledger, so R2's Failed-state ro
 ### FUP-01 — Scheduled retrograde watermark crosswalk (28/11/2026; CI pendente)
 
 - R2 test_scheduled_deadline_behind_closed_watermark_is_rejected_by_all_operations foi comparado com P-D. O protótipo já rejeitava globalmente eventos Scheduled em/atrás de W, mas faltava um teste diferencial que percorresse as operações equivalentes e verificasse atomicidade.
-- Novo teste: test_p_d_w05_scheduled_event_behind_closed_watermark_is_rejected_by_all_operations. Estado preconstruído D=4/W=5; publish, cancel request, arbitration, close W, dispatch, completion e replacement devem retornar InvalidInput sem alterar o estado. schedule_microstep não possui operação P-D correspondente e permanece explicitamente não comparável.
+- Novo teste: test_p_d_w05_scheduled_event_behind_closed_watermark_is_rejected_by_all_operations. Estado preconstruído D=4/W=5; publish, cancel request, arbitration, close W, dispatch, completion e replacement devem retornar InvalidInput sem alterar o estado. **Disposição histórica:** naquele snapshot, `schedule_microstep` ainda não possuía operação P-D correspondente; essa lacuna foi fechada no §15 e a operação passou a ter cobertura funcional separada, fora do corpus W05 lifecycle de sete testes.
 - HEAD 0138fe5d26e7947b2aa5833176fbce5b49156f4f validado por CI #46188350099 SUCCESS: R2 258/258 Linux e Windows; R3 317/317 Linux e Windows; corpus emitter 202/202 por OS; corpora canônico/replayável byte-identical; mutation checks R2 e Rust quality/unit regression PASS. O novo teste Scheduled D=4/W=5 passou Linux/Windows.
 
 
@@ -211,7 +213,7 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 
 | R2 reference case | P-A ↔ R2 crosswalk | P-D ↔ P-A crosswalk | Classification and boundary |
 |---|---|---|---|
-| `test_scheduled_deadline_behind_closed_watermark_is_rejected_by_all_operations` | `test_scheduled_watermark_invariant_matches_r2_for_all_comparable_operations` and `test_close_watermark_rejects_scheduled_deadline_at_or_behind_existing_watermark_matches_r2`; preconstructed `Scheduled` event at D=W=5 and D=4<W=5, with an attempted close to W=6. | `test_p_d_w05_closed_watermark_invariant_matches_p_a_for_all_comparable_operations`; same two deadline boundaries and seven shared operations: contextual publish, cancel request, arbitration, close W, dispatch, completion and contextual replacement. | **Direct for the seven shared operations and these fixtures:** both edges require `InvalidInput`, unchanged state and no claimed effects; P-A/P-D canonical state projections match. R2 `schedule_microstep` has no direct P-D equivalent and remains reference-only, so the full eight-operation R2 case is not claimed as covered. |
+| `test_scheduled_deadline_behind_closed_watermark_is_rejected_by_all_operations` | `test_scheduled_watermark_invariant_matches_r2_for_all_comparable_operations` and `test_close_watermark_rejects_scheduled_deadline_at_or_behind_existing_watermark_matches_r2`; preconstructed `Scheduled` event at D=W=5 and D=4<W=5, with an attempted close to W=6. | `test_p_d_w05_closed_watermark_invariant_matches_p_a_for_all_comparable_operations`; same two deadline boundaries and seven shared operations: contextual publish, cancel request, arbitration, close W, dispatch, completion and contextual replacement. | **Direct for the seven shared operations and these fixtures:** both edges require `InvalidInput`, unchanged state and no claimed effects; P-A/P-D canonical state projections match. R2/P-A/P-D `schedule_microstep` has separate functional differential coverage documented in §15; it is deliberately excluded from the seven-test W05 lifecycle corpus and is not one of the seven shared lifecycle operations. |
 | `test_claimed_and_processed_deadlines_require_closed_watermark` | `test_processed_watermark_invariant_matches_r2_for_dispatch_and_completion`; preconstructed `Claimed`, `Dispatched`, `Completed` and `Failed` at D=10 with W absent and W=9; dispatch and completion compare directly with R2. | `test_p_d_w05_processed_watermark_invariant_matches_p_a_on_all_operations`; seven shared operations for `Claimed` at W=9 and `Dispatched`/`Completed` at W absent or W=9, D=10. | **Direct only for represented state/condition pairs:** P-A/R2 require `InvariantViolation` and no mutation; P-D/P-A require the same for `Claimed` with W=9 and `Dispatched`/`Completed` with W absent or W=9. P-D has no `Failed` status. `Claimed` with W absent is excluded from parity because `claim_next()` is candidate-local; it is not the R2 logical claim. |
 | Generation replacement with a successor at the closed watermark (replacement atomicity subset) | `test_replacement_rolls_back_when_successor_is_at_closed_watermark_matches_r2`; existing generation at D=10/W=5, replacement generation at D=5. | `test_p_d_w05_replacement_rolls_back_if_successor_is_at_closed_watermark`; identical W/D fixture and contextual replacement. | **Direct for this fixture:** both return `LateInput`, preserve the entire input state and claim no event. This does not establish all replacement descriptor-precedence or generation-fencing cases. |
 
@@ -233,3 +235,253 @@ This addendum refines the R2-T06 watermark/lifecycle rows above. It compares the
 - Clean-worktree R2 reference runner: 256/256 PASS; R2 source remains unchanged. The P-A canonical/replayable emitter also passed locally (211 selected tests); existing W06/W07 replay divergences remain declared and unresolved.
 - Hardware/production-specific and unrelated conditional jobs reported by this workflow were SKIPPED, not PASS; they are outside this disposable Python crosswalk's evidence. No production code was changed.
 - FUP-01 remains **PARTIAL**. `Failed` is not represented in P-D, unwatermarked candidate-local `Claimed` is not comparable, R2 `schedule_microstep` lacks a P-D equivalent, and remaining malformed-state/descriptor cases are not closed by this crosswalk. W06 remains UNKNOWN; W07 remains UNKNOWN/BLOCKED. No R4/R5 gate or production CHRONOS/V2 implementation is implied.
+
+
+## 13. FUP-01 targeted dispositions — R1 v0.3.22 / validated HEAD 1d647326 (09/12/2026)
+
+**Disposition:** the four targeted gaps below are now explicitly classified. This addendum does **not** close the entire FUP-01 matrix: other R2-T06/T15 rows still assessed Partial remain open until their exact scope is covered or justified. Overall FUP-01 therefore remains **PARTIAL**. No R3 gate approval is implied.
+
+**Evidence baseline:** branch `research/r3-r1-v0322-c16-20261209c`, HEAD `1d647326faf487ee778484fdaa5b9a502fc61b6e`; GitHub Actions [#48225343237](https://github.com/leonardo201800478/SUN/actions/runs/48225343237) SUCCESS. R3 suite 494/494 Linux and Windows; independent R2 419/419 on both platforms; R2-B candidate 411/411 on both; applicable mutation checks PASS. These test results apply to this code SHA, not to later documentation commits.
+
+### 13.1 R2/P-A `Failed` deadline status vs P-D
+
+- **R1 contract:** §5 defines deadline ownership, identity/generation, cancellation/replacement and causal dispatch. R1 §7.2 defines `Falha` for bus transactions, including partial-effect preservation and explicit recovery; it does not define a W05 deadline-failure transition.
+- **R2 observation:** `DeadlineStatus.FAILED` exists and is included in the preconstructed claimed/processed watermark invariant. R2 test `test_claimed_and_processed_deadlines_require_closed_watermark` exercises it as a validator state. The W05 deadline API does not expose a transition that moves a deadline to Failed.
+- **P-A observation:** the deadline model also carries a terminal Failed status for the preconstructed validation boundary; this does not add a W05 failure/recovery operation.
+- **P-D observation:** `EventStatus` has Scheduled, CancelPending, Cancelled, Superseded, Claimed, Dispatched and Completed; it has no Failed status or partial-effect ledger.
+- **Classification:** **NOT COMPARABLE — W05 representation/operation boundary.** The R2 preconstructed Failed-state invariant is real, but no equivalent P-D state exists and R1 does not require inventing a deadline failure transition. Transaction failure/partial effects remain owned by the R1 §7 transaction contract and the separate W08/transaction evidence.
+- **Disposition:** do not add a bare Failed enum to P-D and do not equate it with Cancelled, Superseded or Completed. No new W05 transition test is justified without a contract-defined deadline-failure operation. Preserve this as an explicit candidate representation limit.
+
+### 13.2 `Claimed` without a closed watermark
+
+- **R1 contract:** §3.2 distinguishes progress from semantic completion; §5 requires causal dispatch; §16.1 admission and watermark rules prevent processing beyond a closed causal frontier. A logical claim/dispatch must not bypass the closed cut.
+- **R2 observation:** `_validate_book_state()` treats Claimed, Dispatched, Completed and Failed as processed states requiring a present watermark covering the deadline. The R2 test `test_claimed_and_processed_deadlines_require_closed_watermark` covers W absent and W behind D.
+- **P-A observation:** the comparable logical claim is made atomically by closing W; it does not treat the exploratory local selection as a global claim.
+- **P-D observation:** `claim_next()` deliberately permits a candidate-local selection without W. `dispatch_event()` rejects that state with InvariantViolation; `complete()` rejects completion before a valid dispatch. Tests: `test_p_d_w05_unwatermarked_claim_cannot_dispatch_or_complete` and `test_p_d_w05_claimed_and_processed_states_require_closed_watermark_on_every_operation` (the W-absent Claimed case is explicitly excluded from parity).
+- **Classification:** **CANDIDATE-LOCAL / NOT COMPARABLE** for `claim_next()` without W. It is a selection primitive, not the R2/P-A logical claim operation.
+- **Disposition:** preserve the distinction. Do not count the local claim as R2 equivalence. Existing tests are discriminating evidence; no change to R2 or P-D is justified.
+
+### 13.3 R2 `schedule_microstep` and P-D — historical disposition
+
+**Superseded by §15:** the following describes the earlier gap before the explicit P-D operation was added. Current P-A/R2 and P-D/P-A evidence is documented in §15.
+
+- **R1 contract:** §5 rule 7 requires explicit same-instant microstep/delta-cycle progress with a finite safety limit. It does not prescribe a concrete API.
+- **R2 observation:** `schedule_microstep()` admits a same-instant child at `current_microstep + 1`, validates the descriptor and finite limit, and preserves the book on rejection. R2 tests include `test_same_instant_child_increments_microstep`, `test_same_instant_child_preserves_an_earlier_closed_watermark`, `test_same_instant_child_at_closed_watermark_is_late_without_mutation`, `test_microstep_limit_is_explicit_and_does_not_mutate` and `test_invalid_microstep_descriptors_are_invalid_input_without_exception`.
+- **P-A observation:** `p_a_microsteps.py` models same-instant obligation cycles and child admission; W07 keeps its explicit UNKNOWN/causal counterexamples.
+- **P-D observation:** `publish_with_context()` accepts an explicit microstep field and enforces the configured limit/frontier. The paired test `test_p_d_w05_same_instant_microstep_order_and_budget_match_p_a` validates that overlap. P-D does not expose the R2 operation's `current_microstep` child-admission transition or its full parent/child progression semantics; an event field is not an operation-level equivalent.
+- **Classification:** **PARTIAL OVERLAP; NOT COMPARABLE for the complete `schedule_microstep` operation.** Explicit microstep publication and budget are covered; child scheduling semantics are not demonstrated by that test.
+- **Disposition:** retain the P-D API as implemented and record the missing operation-level mapping. Do not relabel ordinary publication as `schedule_microstep` or claim full equivalence. Reopen only if P-D is explicitly intended to implement the same child-admission operation under the R1 contract.
+
+### 13.4 Malformed states and descriptors
+
+- **R1 contract:** §§3, 5, 7 and 16 require explicit error classes, no silent mutation on invalid input, bounded resources and preservation of transaction/deadline identity. R1 does not require every prototype to expose identical Python wrapper types.
+- **R2 observation:** `test_deadlines.py` includes malformed expected-participant containers, non-ClockDomain values, non-DeadlineBook inputs, malformed deadline/pending-cancellation entries, invalid dispatch/completion descriptors, malformed watermark books, invalid microstep descriptors and unhashable domain identities.
+- **P-A/P-D executable evidence:** the current P-D/P-A differential suite includes `test_p_d_w05_malformed_expected_participant_container_is_rejected_atomically`, `test_p_d_w05_malformed_deadline_entries_are_rejected_atomically`, `test_p_d_w05_malformed_pending_cancellation_entries_are_rejected_atomically`, `test_p_d_w05_dispatch_and_completion_reject_invalid_descriptors_atomically`, `test_p_d_w05_invalid_cancellation_descriptors_match_p_a_without_mutation` and `test_p_d_w05_non_agenda_state_is_rejected_without_dereference`. P-D standalone also tests `test_malformed_heap_entry_is_rejected_without_exception`. These tests assert rejection and preservation of the candidate input state for their stated shapes.
+- **Comparable subset:** malformed participant-container, event/deadline-entry and pending-cancellation shapes represented by both P-A and P-D have P-D/P-A differential evidence. Invalid dispatch/completion and cancellation descriptors have explicit P-D/P-A negative tests.
+- **NOT COMPARABLE subset:** R2-only runtime type wrappers (for example non-ClockDomain/non-DeadlineBook objects and unhashable clock-domain identity) have no corresponding P-D type or API surface. P-D's `None` agenda and malformed heap tests are candidate-specific structural guards, not proof of R2 type-equivalence.
+- **Classification:** **PARTIAL**, with the comparable shapes covered and R2-only wrapper cases explicitly not comparable. Do not claim blanket malformed-state parity.
+- **Disposition:** retain the existing discriminating tests. Any additional test must target a missing shared input shape or operation and assert error class plus atomic no-mutation; do not duplicate type cases that cannot exist in P-D.
+
+### 13.5 Preserved boundaries and overall status
+
+- W06 physical phase remains **UNKNOWN**; synthetic phase bases remain distinct and are not promoted to physical evidence.
+- W07 physical B/C relation remains **UNKNOWN/BLOCKED**; `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE` remains preserved, with no insertion-order precedence.
+- W09 remains **CANDIDATE-LOCAL** where per-device acknowledge ledgers or deadline owner/effect identity are absent; no ledger or identity is fabricated.
+- At the time of this original addendum, remaining rows in §§2–3 were not fully reconciled. Sections 14–17 provide the current inventory and evidence update; residual non-comparable/candidate-local cases remain explicit. **FUP-01 remains PARTIAL; R3 remains HOLD.**
+- No R1/R2 source, production Rust/CHRONOS code, or hardware model was changed.
+
+
+## 14. Current R2-T06 inventory reconciliation — R1 v0.3.22 (09/12/2026)
+
+**Current source inventory:** `SUN-V2/verification/r2_reference/test_deadlines.py` contains **93 unique test methods**. The historical §2 matrix contains 80 identifiers. Five identifiers in that historical table are no longer present in the current source; eighteen current methods were not represented in that table. The old rows are retained as history rather than silently rewritten.
+
+**Retired identifiers in the historical §2 snapshot:**
+
+- `publication_rejects_successor_while_prior_generation_is_scheduled`
+- `successor_publication_rejects_prior_cancel_pending_generation`
+- `cancel_frontier_requires_owner_in_declared_and_present_participants`
+- `cancel_at_deadline_uses_explicit_microstep_or_phase_order`
+- `distinct_microsteps_order_noncommutative_same_instant_events`
+
+**Eighteen current R2 methods absent from the historical matrix and their current evidence:**
+
+| Current R2 method | P-A direct R2 evidence | P-D differential evidence / disposition |
+|---|---|---|
+| `publication_retroactivity_precedes_unbound_phase_relation` | `test_publication_retroactivity_precedes_unbound_phase_relation_matches_r2` | `test_p_d_w05_retroactivity_precedes_unbound_phase_relation_like_p_a` |
+| `publication_empty_or_owner_omitted_class_set_is_blocked` | `test_publish_input_class_empty_missing_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `cancellation_empty_or_owner_omitted_class_set_is_blocked` | `test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `replacement_uses_its_own_participant_class` | `test_replacement_uses_its_own_input_participant_class_matches_r2` | `test_p_d_w05_replacement_uses_its_own_participant_class_like_p_a` |
+| `generation_error_precedes_participant_and_temporal_errors` | `test_generation_error_precedes_incomplete_participant_and_temporal_errors_matches_r2` | `test_p_d_w05_unbound_generation_error_precedes_participant_and_time_like_p_a` |
+| `generation_error_precedes_invalid_participant_conversion` | `test_generation_error_precedes_invalid_participant_conversion_matches_r2` | **NOT COMPARABLE in P-D:** `AgendaParticipant` is already represented in common-time coordinates and has no local-to-common conversion ratio. P-A compares directly with R2. |
+| `owner_microstep_is_rejected_when_non_owner_has_reached_deadline` | `test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline_matches_r2` | `test_p_d_w05_owner_microstep_rejects_non_owner_at_deadline_like_p_a` |
+| `owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind` | `test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind_matches_r2` | `test_p_d_w05_owner_microstep_allowed_only_when_non_owner_is_strictly_behind_like_p_a` |
+| `cancel_frontier_blocks_when_owner_is_omitted_from_class_set` | `test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2` | `test_p_d_w05_per_input_class_publish_and_cancel_block_like_p_a` |
+| `publication_and_cancellation_block_without_complete_owner_sets` | `test_publication_and_cancellation_block_without_complete_machine_participants_matches_r2` | `test_p_d_w05_incomplete_machine_participants_block_publish_and_cancel_like_p_a` |
+| `cancel_retroactivity_precedes_unbound_phase_relation` | `test_cancel_retroactivity_precedes_unbound_phase_relation_matches_r2` | `test_p_d_w05_retroactivity_precedes_unbound_phase_relation_like_p_a` |
+| `cancel_at_deadline_requires_profile_owned_phase_relation` | `test_cancel_at_deadline_microstep_numbers_are_not_profile_owned_order_matches_r2` | `test_p_d_w05_c_equals_d_numeric_microsteps_remain_unknown_like_p_a`; synthetic phase-basis comparisons remain candidate-local, not physical evidence. |
+| `distinct_microsteps_do_not_order_noncommutative_same_instant_events` | `test_cross_microstep_noncommutative_events_do_not_gain_order_from_level` (now direct R2 comparison) | `test_p_d_w05_cross_microstep_noncommutative_tie_remains_unknown_like_p_a` |
+| `replacement_blocks_when_its_own_participant_set_is_absent_or_incomplete` | `test_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_matches_r2` | `test_p_d_w05_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_like_p_a` |
+| `malformed_replacement_participant_declaration_is_invalid` | `test_malformed_replacement_input_participant_declaration_is_invalid` | `test_p_d_w05_malformed_replacement_input_class_is_invalid_like_p_a` |
+| `publication_rejects_duplicate_effect_identity_without_mutation` | `test_duplicate_effect_identity_is_rejected_at_publication_matches_r2` | `test_p_d_w05_duplicate_effect_identity_is_rejected_like_p_a` |
+| `replacement_rejects_duplicate_successor_effect_identity_without_mutation` | `test_duplicate_successor_effect_identity_is_rejected_atomically_matches_r2` (direct R2 comparison) | `test_p_d_w05_replacement_rejects_duplicate_successor_effect_identity_like_p_a` |
+| `preconstructed_duplicate_effect_id_book_is_rejected_without_mutation` | `test_preconstructed_duplicate_effect_identity_is_rejected_without_mutation_matches_r2` | `test_p_d_w05_preconstructed_duplicate_effect_identity_is_rejected_like_p_a` |
+
+The eighteen current R2 cases above now have direct P-A/R2 evidence. P-D has a corresponding differential fixture for every row except the explicitly NOT COMPARABLE local-to-common conversion case; synthetic profile-owned phase relations remain candidate-local. The R2 oracle and its test sources were not modified.
+
+## 15. R2 `schedule_microstep` now has an explicit P-D operation
+
+The former P-D gap is closed at the prototype API level; it is no longer mapped merely by the presence of an event `microstep` field.
+
+- **R2 operation:** `deadline_reference.schedule_microstep()` validates the book and descriptor, checks the finite microstep limit, rejects a child when a higher same-instant microstep already exists, and publishes the child at `current_microstep + 1`. The closed-watermark rule and no-mutation error behavior remain active.
+- **P-A operation:** `p_a_deadline_lifecycle.schedule_microstep()` exposes the same operation-level wrapper and is directly compared with R2.
+- **P-D operation:** `p_d_discrete_agenda.schedule_microstep()` exposes a distinct operation, builds the corresponding one-owner same-instant context, applies the same increment/limit/order checks, and publishes through the contextual agenda path.
+- **Differential coverage:** P-A/R2 tests cover child increment, an earlier closed watermark, equality with closed W, the finite limit, an out-of-order child and malformed descriptors. P-D/P-A tests cover the same boundaries. The P-D operation is now **DIRECTLY COMPARABLE for these tested API/descriptor semantics**.
+- **Commutativity:** P-D `AgendaEvent` now preserves the explicit commutative declaration through claim, cancellation, dispatch and completion transitions. Two same-instant events may use that declaration only when both explicitly mark themselves commutative and no explicit pair constraint says UNKNOWN. An explicit UNKNOWN pair constraint is never overridden. Numeric microstep values alone still do not establish causal or physical precedence.
+- **Limit:** this is a disposable Python prototype comparison. It does not prove a physical SMS delta-cycle ordering or authorize production CHRONOS code. The P-D/P-E paired benchmark matrix explicitly excludes `schedule_microstep`; no performance claim is made for this new operation.
+- **W05 corpus metadata (AUD-W05-01):** `schedule_microstep` is separate functional coverage, not one of the seven shared W05 lifecycle operations. The W05 emitter records its R2→P-A and P-A→P-D test mapping under `scope.separate_functional_coverage` and deliberately excludes it from the seven-test lifecycle corpus. The operation is also excluded from C16 performance measurement.
+
+## 16. Per-input-class participants, generation precedence and effect identity
+
+The P-A `ADeadlineContext` and P-D `AgendaContext` now model separate participant declarations for `deadline_publish`, `deadline_cancel` and `deadline_replace`.
+
+- Missing, empty, incomplete or owner-omitting input-class sets block the relevant operation without mutation.
+- Malformed declarations and participant names outside the machine's declared participant set are invalid input.
+- Replacement uses its own `deadline_replace` participant class; it does not silently reuse publication or cancellation participants.
+- Publication validates generation monotonicity before participant/temporal admission errors where the R2 contract establishes that precedence.
+- Owner microstep publication is allowed at the owner's progress only when every non-owner participant in that input class is strictly behind the deadline. A non-owner at or beyond D blocks publication.
+- Duplicate effect identities are rejected both in preconstructed books and on new publication/replacement, without mutating the prior state.
+- At C=D, a numeric microstep difference alone remains UNKNOWN. A profile-owned phase relation may be represented synthetically for prototype comparison, but no physical phase fact is inferred.
+
+The current R3 suite validates these behaviors at Linux/Windows on the exact CI SHA recorded in §17. These additions change only disposable Python prototypes and tests; R1, R2 and production Rust/CHRONOS remain unchanged.
+
+## 17. Residual classifications and current validation
+
+**Residuals intentionally preserved:**
+
+- **Failed:** R2/P-A carry a terminal `Failed` deadline status in preconstructed-state validation. R1 does not define a W05 deadline-failure transition; partial-effect/failure recovery belongs to the separate transaction/ResourceLedger contract. P-D has no `Failed` status or partial-effect ledger. Classification: **NOT COMPARABLE**, not a missing enum to fabricate.
+- **Claimed without W:** P-D `claim_next()` remains a candidate-local selection primitive. It cannot dispatch or complete without a valid closed watermark and is not the R2/P-A logical claim. Classification: **CANDIDATE-LOCAL / NOT COMPARABLE**.
+- **Malformed R2-only wrappers:** non-`ClockDomain`/non-`DeadlineBook` wrappers and unhashable clock-domain identity have no P-D type/API counterpart. Shared malformed participant containers, deadline entries, pending cancellations and dispatch/completion descriptors are covered by atomic negative tests. Classification: shared subset covered; R2-only wrappers **NOT COMPARABLE**.
+- **Invalid local-to-common conversion precedence:** P-A compares directly with R2; P-D's common-time-only participant representation has no equivalent conversion input. Classification: **NOT COMPARABLE in P-D**.
+- **W06:** physical phase remains **UNKNOWN**; synthetic phase bases remain distinct.
+- **W07:** physical B/C relation remains **UNKNOWN/BLOCKED**; `W07_PENDING_COMMUTATIVE_SIBLING_OVERTAKE` remains preserved without insertion-order precedence.
+- **W09:** acknowledge ledgers and deadline owner/effect identities remain **CANDIDATE-LOCAL** where the candidate lacks per-device or owner/effect state. No ledger or identity is fabricated.
+
+R2 `test_atomicity.py` currently contains **11 methods**. W05-applicable cases remain limited to the descriptor/retroactivity, missing-participant, closed-watermark/equal-deadline and owner-progress boundaries already classified in §3. Replay conversion, irreversible transaction commit and snapshot/acknowledge/restore cases remain under their owning replay, W08 or W09 contracts; they are not absorbed into W05.
+
+**Current validation:** PR #1634, branch `research/r3-r1-v0322-c16-20261209c`, code/test HEAD `9b03993a1e70671fc0caba684dd974fc6ef95b38`; CI [#48303873664](https://github.com/leonardo201800478/SUN/actions/runs/48303873664) SUCCESS. R3 537/537 Linux and Windows; independent R2 419/419 Linux and Windows; R2-B candidate 411/411 Linux and Windows; mutation checks PASS; P-A trace/replayable/W05 corpora byte-identical across Linux/Windows. The detailed C16 evidence is in the updated `R3_C16_RESOURCE_AUDIT.md`.
+
+**Gate disposition:** the four original FUP-01 gaps and the newly inventoried R2-T06 cases now have explicit executable mappings or technically justified non-comparable/candidate-local dispositions. The overall FUP-01 remains **PARTIAL** because the residuals above are intentionally not promoted to equivalence and the W06/W07/W09 physical/candidate-local boundaries remain unresolved. **R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED.** No merge or production CHRONOS/V2 implementation is authorized.
+
+
+## 18. Auditoria semântica T15 e revalidação no HEAD 4b1dc24 (09/12/2026)
+
+**HEAD documental e de execução CI:** `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`.
+**Último SHA com alterações executáveis:** `9b03993a1e70671fc0caba684dd974fc6ef95b38`; o commit 4b1dc24 contém somente Markdown e a CI foi novamente executada no HEAD 4b1dc24.
+**CI exata:** [#48304610521](https://github.com/leonardo201800478/SUN/actions/runs/48304610521) — SUCCESS.
+
+### Reclassificação de dois casos T15
+
+A inspeção dos corpos de teste em `verification/r2_reference/test_atomicity.py` demonstra que duas linhas historicamente classificadas como PARTIAL na tabela §3 não são operações W05:
+
+1. `test_missing_participant_blocks_before_partial_late_frontier` constrói `ReplayState`, `InputContract` e `ExternalInput`, chama `accept_input()` e verifica bloqueio sem mutação. É admissão de entrada de replay, não publicação, cancelamento ou arbitragem de deadline. O teste P-A `test_cancel_blocks_when_declared_participant_is_missing` executa `cancel_deadline()`; o mesmo resultado `BLOCKED` não demonstra equivalência semântica entre operações diferentes. **Classificação corrigida para OUT OF SCOPE em FUP-01/W05.**
+2. `test_retrograde_advance_and_internal_regression_have_distinct_results` chama `advance()` e verifica `LateInput` versus `InvariantViolation`. O teste P-D de regressão de safe horizon cobre uma taxonomia relacionada, mas não uma operação W05 de deadline. **Classificação corrigida para OUT OF SCOPE em FUP-01/W05.**
+
+Com isso, o subconjunto T15 diretamente aplicável a W05 contém três casos DIRECT: precedência de descriptor inválido sobre retroatividade, igualdade deadline/watermark fechado mesmo com microstep e owner-progress equality sem microstep. Os outros oito métodos T15 permanecem fora do W05, sob replay, avanço geral, transações ou W09 conforme suas operações reais.
+
+Nenhum teste adicional é justificado por essas duas linhas: os contratos exercitados pertencem a outras superfícies e não devem ser simulados por um teste de cancelamento de deadline.
+
+### Inventário e resíduos atuais
+
+- R2 `test_deadlines.py`: 93 métodos atuais; cinco identificadores históricos retirados; dezoito métodos atuais reconciliados. Os 18 têm comparação direta P-A/R2; P-D tem comparação com P-A para 17 e um caso NOT COMPARABLE por não possuir conversão local-para-comum.
+- P-D `schedule_microstep()`: DIRECT para os comportamentos funcionais explicitamente testados; o benchmark pareado C16 não mede essa operação.
+- `Failed`: NOT COMPARABLE; não há transição W05 definida por R1.
+- `Claimed` sem watermark: CANDIDATE-LOCAL / NOT COMPARABLE.
+- Wrappers R2 sem tipo/API correspondente em P-D: NOT COMPARABLE.
+- Conversão local-para-comum em P-D: NOT COMPARABLE.
+- W06: UNKNOWN — fase física não demonstrada.
+- W07: UNKNOWN/BLOCKED — relação física B/C não demonstrada; pending sibling overtake permanece.
+- W09: CANDIDATE-LOCAL — não fabricar ledger de acknowledge por dispositivo nem identidade owner/effect ausente.
+
+### Revalidação e artefatos exatos
+
+- R3: 537/537 PASS Linux e Windows.
+- R2 independente: 419/419 PASS Linux e Windows; mutation checks PASS; worktree CLEAN.
+- R2-B derivado: 411/411 PASS Linux e Windows; mutation checks PASS.
+- 10 verificações PASS e 3 SKIPPED por aplicabilidade; SKIPPED não é PASS.
+- P-A trace: 199 fixtures / 1.660 cuts; digest `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7`.
+- P-A replayable: 30 fixtures / 141 cuts; digest `817234d9c762695d97ca117c2c0cb76b6f16bd0e8d105f769dfb5772e892399e`.
+- W05: 87 fixtures / 116 cuts; digest `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a`.
+- SHA-256 dos JSONs Linux/Windows, respectivamente: P-A trace `5f21c5c3e741a7b22b9fc4824386c10085b69c9d02fe07f3b08280be7376d26e`; P-A replayable `5b34f51c350538aa184242a55b5c4014ee65c263747f572bed1d8414fdecae42`; W05 `136423fabadc40413b3481d18484004f40e313e9447aee76351835073a0189b9`. Os arquivos correspondentes são byte-idênticos entre plataformas.
+
+**Disposição:** FUP-01 permanece **PARTIAL**, não por ausência de novos testes para essas duas linhas T15, mas porque as fronteiras NOT COMPARABLE, CANDIDATE-LOCAL e UNKNOWN/BLOCKED não são equivalências e dependem de aceitação explícita ou evidência pertencente a outros contratos. Nenhum gate é promovido por este addendum.
+
+
+## 19. SHA-256 dos corpora no rerun 9abb33f (09/12/2026)
+
+CI [#48312641430](https://github.com/leonardo201800478/SUN/actions/runs/48312641430) — SUCCESS no HEAD `9abb33f44f46c6ac532bdb71a906ec9b50406730`. Este registro supersede os SHA-256 do §18, que pertencem aos artefatos da execução anterior 4b1dc24; os digests lógicos e as contagens permaneceram estáveis.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16291066182 | 16290196324 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `4eabb44015833016610b4b3aa652e4d9dbca2fa651a19bbdbcea18c3d671e5f9` |
+| P-A replayable | 16290316268 | 16291006745 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `293a754e4809e77b8703ed3c9137365443cbec0193a8c169fddff943809b1e43` |
+| W05 crosswalk | 16290861184 | 16290196320 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `7b999e861d8bc845868bb1d0cd57b13293771f60deb99900ed2116d9c3ec9903` |
+
+Os três pares foram baixados dos artefatos do Actions e comparados byte a byte; cada par é idêntico e declara `git_head=9abb33f44f46c6ac532bdb71a906ec9b50406730`. As quatro divergências replayable W06/W07/W09 continuam preservadas. Nenhuma divergência foi normalizada ou promovida a equivalência.
+
+A mudança de SHA-256 entre campanhas não é divergência de corpus: os digests lógicos, quantidades e igualdade binária intra-campanha foram confirmados. O SHA-256 identifica os bytes JSON da execução específica.
+
+## 20. Corpora do rerun no HEAD e603087 (09/12/2026)
+
+CI [#48332327912](https://github.com/leonardo201800478/SUN/actions/runs/48332327912) — SUCCESS. Esta seção supersede os SHA-256 do §19 para o rerun mais recente; os valores anteriores permanecem históricos.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16299596514 | 16299816161 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `bc46b587657cbe86f8612918777ab59a53acd099aa08a62dffd67e2301b8d134` |
+| P-A replayable | 16299331882 | 16299237108 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `eb14ba9bd12af90e3b6dee19af9bc21a67ba29f290ca20fe2bcac500fd02ec9e` |
+| W05 crosswalk | 16297469495 | 16299691470 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `1a00e472703428459aaa268b7a4c10f0279bb2a7728fc696337bb8b36ee8e0cf` |
+
+Os três pares foram baixados e comparados byte a byte; cada par é idêntico e declara `git_head=e603087d37842b95fabfdbc87a12add6e36649df`. Digests lógicos e contagens permanecem estáveis entre as campanhas 4b1dc24, 9abb33f e e603087. As quatro divergências replayable W06/W07/W09 permanecem preservadas. A variação de SHA-256 entre campanhas corresponde aos bytes JSON e não a divergência intra-campanha.
+
+## 21. Corpora no HEAD e2cdeeb (09/12/2026)
+
+CI [#48333343949](https://github.com/leonardo201800478/SUN/actions/runs/48333343949) — SUCCESS.
+
+| Corpus | Linux artifact | Windows artifact | Fixtures / cuts | Digest lógico | SHA-256 JSON (ambas as plataformas) |
+|---|---:|---:|---:|---|---|
+| P-A trace | 16298054325 | 16300177910 | 199 / 1.660 | `bdc83ba49d8e38f1a63ed6cb3921090f93a426155219978bf0676b02e69aaed7` | `8be01a0bd49fb61d20edda1473620def22cdd3b0ed2f3665ab08f2e9147600b9` |
+| P-A replayable | 16300592277 | 16300502636 | 30 / 141 | `817234d9c762695d97ca1172e892399e` | `b6a1a1c1fc053d623cd76638b2f9cce2a04abd82b9928f281b31a3fbff466cc3` |
+| W05 crosswalk | 16298288584 | 16298253699 | 87 / 116 | `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a` | `4655635f19cb601ffb6f0043f80baa3d84a4836fda826270be67f1cf9e8ca4f8` |
+
+Cada par foi baixado e comparado byte a byte: igualdade confirmada e `git_head=e2cdeebfd23008a9b885b3fe59ddde20f496af63` em ambos. Digests e contagens mantêm-se; W06/W07/W09 divergentes permanecem explicitamente preservados.
+
+
+### FUP-01 — microstep chain follow-up (separate functional coverage)
+
+- **P-A/R2:** `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2` validates the chain against the independent R2 oracle.
+- **P-D/P-A:** `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically` validates the same chain with P-A as comparator; it is not an independent R2 differential.
+- Both execute at one exact instant with `max_microsteps=2`: `current_microstep=0 → child=1`, then `current_microstep=1 → child=2`. A third request with `current_microstep=2` must return exactly `ResourceExhausted` and preserve the identical input-state object and full state.
+- Both tests run in the full R3 functional suite. They are deliberately excluded from the seven-test W05 lifecycle corpus; the emitter records the separate functional mapping in its metadata.
+- This is functional prototype evidence only. It does not establish physical SMS delta-cycle ordering or a C16 performance result.
+
+
+## 22. Historical W05 microstep-chain run — CI #48409063344 (09/12/2026)
+
+CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) validated SHA `b917a2b634b116013ae335f4ac89e832706a37ae` with an eight-test W05 corpus (88 fixtures, 117 cuts), including the `schedule_microstep` chain test. The Linux and Windows artifacts were byte-identical.
+
+**Historical limitation:** this corpus composition is superseded for the current W05 lifecycle definition. The current Roadmap requires `schedule_microstep` to remain separate from the seven-test W05 lifecycle corpus (AUD-W05-01). The run also executed Linux runtime tests, which the current `main` policy no longer permits for new validation. Preserve the run and its hashes as historical evidence only; do not use it as the current W05 lifecycle corpus or transfer its checks to a reconciled SHA.
+
+## 23. AUD-W05-01/02 — separate microstep coverage and chain boundary (10/12/2026)
+
+- **AUD-W05-01:** the W05 lifecycle corpus remains exactly seven selected lifecycle tests and seven shared operations. `schedule_microstep` is a separate functional operation, not a missing eighth lifecycle operation. The emitter records its separate R2→P-A and P-A→P-D test mapping in `scope.separate_functional_coverage.schedule_microstep`, with `corpus_inclusion=EXCLUDED_BY_DESIGN` and `performance_measurement=NOT_MEASURED`.
+- **AUD-W05-02 / P-A↔R2:** `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2` exercises `current_microstep=0 → child=1 → current_microstep=1 → child=2` with `max_microsteps=2`; the next request must return `ResourceExhausted` and preserve the identical input state.
+- **AUD-W05-02 / P-D↔P-A:** `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically` exercises the same chain and exact rejection, comparing P-D with P-A only.
+- Both chain tests belong to the full R3 functional suite, not the seven-test W05 lifecycle corpus. Neither creates a C16 performance claim.
+- New validation must use the normative Windows x64 runner only. No new runtime Linux test or benchmark is authorized by this follow-up.
+- **CI [#48562742052](https://github.com/leonardo201800478/SUN/actions/runs/48562742052) — SUCCESS** on the exact code/test HEAD `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, Windows x64 only. The full R3 validation suite ran **234 tests** and returned OK; the W05 emitter ran **7 tests**, producing **87 fixtures / 116 cuts** (33 differential, 83 property), `all_equal=true`, trace digest `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a`.
+- W05 artifact: ID `16413496863`; JSON SHA-256 `5ee4bfae9bb923292f87e832bccc11ded324db2951f32adc41a831e7927fc00a`; ZIP SHA-256 `960e458012a5d9196fa57d47872fbe7ac3908688b7a2145c52009813408efb1f`. JSON `git_head` matches `982d322be9c0295d6c69130481ae7c0e0c4e10d4`; metadata confirms `schedule_microstep.corpus_inclusion=EXCLUDED_BY_DESIGN`.
+- P-A canonical trace: 200 fixtures / 1,663 cuts, digest `7e207027dc8fd7ebf67b39e8c81c8be6ff5c39187d1dc4af2d422c8ca706878d`. P-A replayable corpus: 30 fixtures / 141 operations, digest `817234d9c762695d97ca117c2c0cb76b6f16bd0e8d105f769dfb5772e892399e`; four W06/W07/W09 divergences remain explicit.
+- Benchmark matrices completed as synthetic experiments: P-A baseline 75 points, deadlines 180, causal 30; P-A W06/W07/W08/W09 24/12/10/20 points; paired P-D/P-E 40 points. CPU-time measurements were `SKIPPED_COARSE_RESOLUTION`; these are not production-performance claims.
+- Change-impact, documentation patch hygiene, R3 prototype tests and Windows x64 quality/unit meta-gate: PASS. R2 full-suite, Rust workspace, PowerShell, PSG, V1 isolation and workflow validation: SKIPPED, not PASS. No Linux runtime was executed.
+
+
+**Disposition:** AUD-W05-01/02 have explicit implementation and metadata candidates. FUP-01 remains PARTIAL pending exact-HEAD Windows x64 validation and review of the remaining documented limits. R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED; NO CANDIDATE SELECTED.

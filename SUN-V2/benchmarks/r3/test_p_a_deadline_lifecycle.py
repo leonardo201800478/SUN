@@ -27,8 +27,11 @@ from p_a_deadline_lifecycle import (
     dispatch_deadline,
     publish_deadline,
     replace_deadline,
+    schedule_microstep,
 )
-from chronos_reference import ClockDomain, Obligation, make_state
+from chronos_reference import (
+    ClockDomain, Obligation, PhaseEvidenceBinding, PhaseRelation, make_state,
+)
 from trace_fixture_support import record_differential, record_property
 from deadline_reference import (
     Cancellation as R2Cancellation,
@@ -44,11 +47,20 @@ from deadline_reference import (
     dispatch_deadline as r2_dispatch_deadline,
     publish_deadline as r2_publish_deadline,
     replace_deadline as r2_replace_deadline,
+    schedule_microstep as r2_schedule_microstep,
 )
 
 
-def to_r2_context(context: ADeadlineContext):
-    return make_state(
+def to_r2_context(
+    context: ADeadlineContext,
+    book: ADeadlineBook | None = None,
+    extra_phase_basis: APhaseBasis | None = None,
+    extra_phase_order: int | None = None,
+    extra_phase_evidence: str | None = None,
+    extra_phase_owner: str | None = None,
+):
+    """Build a synthetic, profile-owned R2 phase registry for comparable fixtures."""
+    state = make_state(
         profile="R3-P-A-DEADLINE-ABSTRACT",
         domains=tuple(
             ClockDomain(
@@ -72,6 +84,58 @@ def to_r2_context(context: ADeadlineContext):
             for item in context.obligations
         ),
         watermark_common=context.watermark_common,
+        input_participants=context.input_participants or None,
+    )
+    phase_orders = set()
+    evidence_ids = set()
+    if book is not None:
+        for item in book.deadlines:
+            if item.phase_basis is not None and item.phase_order is not None:
+                phase_orders.add(item.phase_order)
+                if item.phase_evidence is not None:
+                    evidence_ids.add((f"{item.phase_evidence}:{item.owner}", item.owner))
+        for item in book.pending_cancellations:
+            if item.phase_basis is not None and item.phase_order is not None:
+                phase_orders.add(item.phase_order)
+                if item.phase_evidence is not None:
+                    evidence_ids.add((f"{item.phase_evidence}:{item.owner}", item.owner))
+    if extra_phase_basis is not None and extra_phase_order is not None:
+        phase_orders.add(extra_phase_order)
+        if extra_phase_evidence is not None and extra_phase_owner is not None:
+            evidence_ids.add((f"{extra_phase_evidence}:{extra_phase_owner}", extra_phase_owner))
+    if not phase_orders:
+        return state
+    relation_id = "r3-p-a-synthetic-profile-phase-relation"
+    scopes = frozenset({"deadline_watermark_group", "deadline_cancel_claim"})
+    relation = PhaseRelation(
+        relation_id=relation_id,
+        profile=state.profile,
+        profile_revision=state.profile_revision,
+        scopes=scopes,
+        source_domains=frozenset(context.expected_participants),
+        phases=frozenset(phase_orders),
+        precedes=frozenset(
+            (left, right)
+            for left in phase_orders for right in phase_orders
+            if left < right
+        ),
+    )
+    bindings = tuple(
+        PhaseEvidenceBinding(
+            evidence_id=evidence_id,
+            relation_id=relation_id,
+            profile=state.profile,
+            profile_revision=state.profile_revision,
+            scopes=scopes,
+            source="synthetic-r3-fixture",
+            source_domain=source_domain,
+        )
+        for evidence_id, source_domain in sorted(evidence_ids)
+    )
+    return replace(
+        state,
+        phase_relations=(relation,),
+        phase_evidence_bindings=bindings,
     )
 
 
@@ -86,9 +150,25 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
                 effect_id=item.effect_id,
                 commutative=item.commutative,
                 phase_order=item.phase_order,
-                phase_evidence=item.phase_evidence,
+                phase_evidence=(
+                    f"{item.phase_evidence}:{item.owner}"
+                    if item.phase_basis is not None and item.phase_evidence is not None
+                    else item.phase_evidence
+                ),
                 microstep=item.microstep,
                 status=R2DeadlineStatus(item.status.value),
+                phase_relation_id=(
+                    "r3-p-a-synthetic-profile-phase-relation"
+                    if item.phase_basis is not None else None
+                ),
+                phase_profile=(
+                    "R3-P-A-DEADLINE-ABSTRACT"
+                    if item.phase_basis is not None else None
+                ),
+                phase_profile_revision=(
+                    "SMS-NTSC-ABSTRACT-R2-1"
+                    if item.phase_basis is not None else None
+                ),
             )
             for item in book.deadlines
         ),
@@ -100,7 +180,23 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
                 at_common=item.at_common,
                 microstep_level=item.microstep_level,
                 phase_order=item.phase_order,
-                phase_evidence=item.phase_evidence,
+                phase_evidence=(
+                    f"{item.phase_evidence}:{item.owner}"
+                    if item.phase_basis is not None and item.phase_evidence is not None
+                    else item.phase_evidence
+                ),
+                phase_relation_id=(
+                    "r3-p-a-synthetic-profile-phase-relation"
+                    if item.phase_basis is not None else None
+                ),
+                phase_profile=(
+                    "R3-P-A-DEADLINE-ABSTRACT"
+                    if item.phase_basis is not None else None
+                ),
+                phase_profile_revision=(
+                    "SMS-NTSC-ABSTRACT-R2-1"
+                    if item.phase_basis is not None else None
+                ),
             )
             for item in book.pending_cancellations
         ),
@@ -109,20 +205,29 @@ def to_r2_book(book: ADeadlineBook) -> R2DeadlineBook:
     )
 
 
+def canonical_phase_evidence(item):
+    """Project R2 owner-qualified registry IDs back to the source event label."""
+    evidence = item.phase_evidence
+    if getattr(item, "phase_relation_id", None) is not None and evidence is not None:
+        suffix = f":{item.owner}"
+        if evidence.endswith(suffix):
+            evidence = evidence[:-len(suffix)]
+    return evidence
+
+
 def canonical_book(book):
     deadlines = tuple(sorted(
         (
             item.owner, item.identity, item.generation, item.at_common,
             item.effect_id, item.commutative, item.phase_order,
-            item.phase_evidence, item.microstep, item.status.value,
+            canonical_phase_evidence(item), item.microstep, item.status.value,
         )
         for item in book.deadlines
     ))
     cancellations = tuple(sorted(
         (
             item.owner, item.identity, item.generation, item.at_common,
-            item.microstep_level, item.phase_order, item.phase_evidence,
-            getattr(item, "phase_basis", None),
+            item.microstep_level, item.phase_order, canonical_phase_evidence(item),
         )
         for item in book.pending_cancellations
     ))
@@ -158,7 +263,22 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             key: value for key, value in kwargs.items() if key != "phase_basis"
         }
         expected = r2_publish_deadline(
-            to_r2_book(book), to_r2_context(context), **oracle_kwargs
+            to_r2_book(book),
+            to_r2_context(
+                context, book, kwargs.get("phase_basis"),
+                kwargs.get("phase_order"), kwargs.get("phase_evidence"),
+                kwargs.get("owner"),
+            ),
+            **(
+                oracle_kwargs
+                | ({
+                    "phase_relation_id": "r3-p-a-synthetic-profile-phase-relation",
+                    "phase_evidence": (
+                        f"{kwargs.get('phase_evidence')}:{kwargs.get('owner')}"
+                        if kwargs.get("phase_evidence") is not None else None
+                    ),
+                } if kwargs.get("phase_basis") is not None else {})
+            ),
         )
         self.compare(actual, expected)
         return actual
@@ -197,6 +317,504 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             self.assertEqual(result.code, ADeadlineCode.ACCEPTED)
             book = result.book
         return book
+
+
+    def test_publication_retroactivity_precedes_unbound_phase_relation_matches_r2(self):
+        context = ADeadlineContext(
+            (AParticipant("cpu", Fraction(5), Fraction(100)),),
+            frozenset({"cpu"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="phase-late", generation=0,
+            at_common=Fraction(4), effect_id="phase-late-effect",
+            phase_order=1, phase_evidence="unregistered-phase",
+        )
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_cancel_retroactivity_precedes_unbound_phase_relation_matches_r2(self):
+        deadline = self.publish(
+            owner="cpu", identity="cancel-phase-late", generation=0,
+            at_common=Fraction(10), effect_id="cancel-phase-late-effect",
+        ).book
+        result = cancel_deadline(
+            deadline, self.context, owner="cpu", identity="cancel-phase-late",
+            generation=0, at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        expected = r2_cancel_deadline(
+            to_r2_book(deadline), to_r2_context(self.context, deadline),
+            owner="cpu", identity="cancel-phase-late", generation=0,
+            at_common=Fraction(0), phase_order=1,
+            phase_evidence="unregistered-phase",
+        )
+        self.compare(result, expected)
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_cancel_at_deadline_microstep_numbers_are_not_profile_owned_order_matches_r2(self):
+        deadline = self.publish(
+            owner="cpu", identity="cancel-tie", generation=0,
+            at_common=Fraction(10), effect_id="cancel-tie-effect",
+            microstep=True, microstep_level=2,
+        ).book
+        for level in (1, 2, 3):
+            with self.subTest(microstep_level=level):
+                result = cancel_deadline(
+                    deadline, self.context, owner="cpu", identity="cancel-tie",
+                    generation=0, at_common=Fraction(10),
+                    microstep_level=level,
+                )
+                expected = r2_cancel_deadline(
+                    to_r2_book(deadline), to_r2_context(self.context, deadline),
+                    owner="cpu", identity="cancel-tie", generation=0,
+                    at_common=Fraction(10), microstep_level=level,
+                )
+                self.compare(result, expected)
+                self.assertEqual(result.code, ADeadlineCode.INDETERMINATE)
+
+    def test_owner_microstep_is_rejected_when_non_owner_has_reached_deadline_matches_r2(self):
+        context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(5), Fraction(100)),
+            ),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="owner-microstep",
+            generation=0, at_common=Fraction(5),
+            effect_id="owner-microstep-effect", microstep=True,
+        )
+        self.assertEqual(result.code, ADeadlineCode.LATE_INPUT)
+
+    def test_generation_error_precedes_incomplete_participant_and_temporal_errors_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-1",
+        )
+        incomplete = ADeadlineContext(
+            (AParticipant("cpu", Fraction(0), Fraction(100)),),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            book=first.book, context=incomplete, owner="cpu",
+            identity="generation-order", generation=1,
+            at_common=Fraction(10), effect_id="generation-order-2",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+
+    def test_generation_error_precedes_invalid_participant_conversion_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-1",
+        )
+        invalid = ADeadlineContext(
+            (object(),),
+            frozenset({"cpu"}),
+        )
+        actual = publish_deadline(
+            first.book, invalid, owner="cpu",
+            identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-2",
+        )
+        invalid_state = make_state(
+            profile="R3-P-A-DEADLINE-ABSTRACT",
+            domains=(ClockDomain(
+                "cpu", Fraction(0), progress_local=Fraction(0),
+                horizon_local=Fraction(100),
+            ),),
+            expected_participants=("cpu",),
+        )
+        expected = r2_publish_deadline(
+            to_r2_book(first.book), invalid_state,
+            owner="cpu", identity="generation-conversion", generation=1,
+            at_common=Fraction(10), effect_id="generation-conversion-2",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+
+    def test_duplicate_effect_identity_is_rejected_at_publication_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-first", generation=0,
+            at_common=Fraction(10), effect_id="effect-unique",
+        )
+        result = self.publish(
+            book=first.book, owner="cpu", identity="effect-second",
+            generation=0, at_common=Fraction(20), effect_id="effect-unique",
+        )
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, first.book)
+
+    def test_duplicate_successor_effect_identity_is_rejected_atomically_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-replace", generation=0,
+            at_common=Fraction(10), effect_id="effect-original",
+        )
+        second = self.publish(
+            book=first.book, owner="cpu", identity="effect-other",
+            generation=0, at_common=Fraction(11), effect_id="effect-other",
+        )
+        result = replace_deadline(
+            second.book, self.context, owner="cpu", identity="effect-replace",
+            generation=0, cancel_at=Fraction(2), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="effect-other",
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(second.book), to_r2_context(self.context, second.book),
+            owner="cpu", identity="effect-replace", generation=0,
+            cancel_at=Fraction(2), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="effect-other",
+        )
+        self.compare(result, expected)
+        self.assertEqual(result.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(result.book, second.book)
+
+
+    def test_publish_input_class_empty_missing_or_owner_omitted_is_blocked_matches_r2(self):
+        cases = (
+            (("deadline_publish", frozenset()),),
+            (("deadline_cancel", frozenset({"cpu"})),),
+            (("deadline_publish", frozenset({"vdp"})),),
+        )
+        for declarations in cases:
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                result = self.publish(
+                    context=context, owner="cpu", identity="class-publish",
+                    generation=0, at_common=Fraction(10),
+                    effect_id="class-publish-effect",
+                )
+                self.assertEqual(result.code, ADeadlineCode.BLOCKED)
+
+    def test_cancel_input_class_empty_or_owner_omitted_is_blocked_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-cancel", generation=0,
+            at_common=Fraction(10), effect_id="class-cancel-effect",
+        ).book
+        for declarations in (
+            (("deadline_cancel", frozenset()),),
+            (("deadline_cancel", frozenset({"vdp"})),),
+            (("deadline_publish", frozenset({"cpu", "vdp"})),),
+        ):
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                actual = cancel_deadline(
+                    initial, context, owner="cpu", identity="class-cancel",
+                    generation=0, at_common=Fraction(4),
+                )
+                expected = r2_cancel_deadline(
+                    to_r2_book(initial), to_r2_context(context, initial),
+                    owner="cpu", identity="class-cancel", generation=0,
+                    at_common=Fraction(4),
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+
+    def test_replacement_uses_its_own_input_participant_class_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-old",
+        ).book
+        context = replace(
+            self.context,
+            input_participants=(
+                ("deadline_publish", frozenset({"cpu"})),
+                ("deadline_cancel", frozenset({"cpu", "vdp"})),
+                ("deadline_replace", frozenset({"cpu"})),
+            ),
+        )
+        actual = replace_deadline(
+            initial, context, owner="cpu", identity="class-replace",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(initial), to_r2_context(context, initial),
+            owner="cpu", identity="class-replace", generation=0,
+            cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-new",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+
+    def test_replacement_blocks_when_its_own_input_class_is_missing_empty_or_incomplete_matches_r2(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace-block", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-block-old",
+        ).book
+        cases = (
+            ((("deadline_publish", frozenset({"cpu", "vdp"})),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset()),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset({"vdp"})),), ADeadlineCode.BLOCKED),
+            ((("deadline_replace", frozenset({"cpu", "vdp", "missing"})),), ADeadlineCode.INVALID_INPUT),
+        )
+        for declarations, expected_code in cases:
+            with self.subTest(declarations=declarations):
+                context = replace(self.context, input_participants=declarations)
+                actual = replace_deadline(
+                    initial, context, owner="cpu", identity="class-replace-block",
+                    generation=0, cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="class-replace-block-new",
+                )
+                expected = r2_replace_deadline(
+                    to_r2_book(initial), to_r2_context(context, initial),
+                    owner="cpu", identity="class-replace-block", generation=0,
+                    cancel_at=Fraction(4), new_generation=1,
+                    new_at_common=Fraction(12), new_effect_id="class-replace-block-new",
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, expected_code)
+
+    def test_malformed_replacement_input_participant_declaration_is_invalid(self):
+        initial = self.publish(
+            owner="cpu", identity="class-replace-malformed", generation=0,
+            at_common=Fraction(10), effect_id="class-replace-malformed-old",
+        ).book
+        malformed = replace(
+            self.context,
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        actual = replace_deadline(
+            initial, malformed, owner="cpu", identity="class-replace-malformed",
+            generation=0, cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-malformed-new",
+        )
+        invalid_state = replace(
+            to_r2_context(self.context, initial),
+            input_participants=(("deadline_replace", ("cpu", "vdp")),),
+        )
+        expected = r2_replace_deadline(
+            to_r2_book(initial), invalid_state,
+            owner="cpu", identity="class-replace-malformed", generation=0,
+            cancel_at=Fraction(4), new_generation=1,
+            new_at_common=Fraction(12), new_effect_id="class-replace-malformed-new",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+
+
+    def test_owner_microstep_is_allowed_only_when_non_owner_is_strictly_behind_matches_r2(self):
+        context = ADeadlineContext(
+            (
+                AParticipant("cpu", Fraction(5), Fraction(100)),
+                AParticipant("vdp", Fraction(4), Fraction(100)),
+            ),
+            frozenset({"cpu", "vdp"}),
+        )
+        result = self.publish(
+            context=context, owner="cpu", identity="owner-microstep-behind",
+            generation=0, at_common=Fraction(5),
+            effect_id="owner-microstep-behind-effect", microstep=True,
+        )
+        self.assertEqual(result.code, ADeadlineCode.ACCEPTED)
+
+    def test_publication_and_cancellation_block_without_complete_machine_participants_matches_r2(self):
+        incomplete = ADeadlineContext(
+            (AParticipant("vdp", Fraction(0), Fraction(100)),),
+            frozenset({"cpu", "vdp"}),
+        )
+        publication = self.publish(
+            context=incomplete, owner="cpu", identity="incomplete-publish",
+            generation=0, at_common=Fraction(10),
+            effect_id="incomplete-publish-effect",
+        )
+        self.assertEqual(publication.code, ADeadlineCode.BLOCKED)
+        initial = self.publish(
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(10), effect_id="incomplete-cancel-effect",
+        ).book
+        actual = cancel_deadline(
+            initial, incomplete, owner="cpu", identity="incomplete-cancel",
+            generation=0, at_common=Fraction(4),
+        )
+        expected = r2_cancel_deadline(
+            to_r2_book(initial), to_r2_context(incomplete, initial),
+            owner="cpu", identity="incomplete-cancel", generation=0,
+            at_common=Fraction(4),
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.BLOCKED)
+        self.assertEqual(actual.book, initial)
+
+    def test_preconstructed_duplicate_effect_identity_is_rejected_without_mutation_matches_r2(self):
+        first = self.publish(
+            owner="cpu", identity="effect-book-a", generation=0,
+            at_common=Fraction(10), effect_id="effect-book-duplicate",
+        )
+        duplicate = replace(
+            first.book.deadlines[0],
+            identity="effect-book-b",
+        )
+        malformed = replace(
+            first.book,
+            deadlines=first.book.deadlines + (duplicate,),
+        )
+        actual = publish_deadline(
+            malformed, self.context, owner="cpu",
+            identity="effect-book-next", generation=0,
+            at_common=Fraction(20), effect_id="effect-book-next-id",
+        )
+        expected = r2_publish_deadline(
+            to_r2_book(malformed), to_r2_context(self.context, malformed),
+            owner="cpu", identity="effect-book-next", generation=0,
+            at_common=Fraction(20), effect_id="effect-book-next-id",
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(actual.book, malformed)
+
+
+    def test_schedule_microstep_increments_child_and_matches_r2(self):
+        actual = schedule_microstep(
+            self.empty, owner="cpu", identity="microstep-child",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-child-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(self.empty), owner="cpu", identity="microstep-child",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-child-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(actual.book.deadlines[0].microstep, 1)
+
+    def test_schedule_microstep_preserves_earlier_closed_watermark_and_matches_r2(self):
+        book = replace(self.empty, watermark_common=Fraction(4))
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-after-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-after-watermark-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(actual.book.watermark_common, Fraction(4))
+
+    def test_schedule_microstep_at_closed_watermark_is_late_and_atomic_matches_r2(self):
+        book = replace(self.empty, watermark_common=Fraction(5))
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-at-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-at-watermark-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-at-watermark",
+            generation=0, at_common=Fraction(5),
+            effect_id="microstep-at-watermark-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.LATE_INPUT)
+        self.assertEqual(actual.book, book)
+
+    def test_schedule_microstep_limit_is_explicit_and_non_mutating_matches_r2(self):
+        book = replace(self.empty, max_microsteps=1)
+        actual = schedule_microstep(
+            book, owner="cpu", identity="microstep-limit",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-limit-effect", current_microstep=1,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(book), owner="cpu", identity="microstep-limit",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-limit-effect", current_microstep=1,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.RESOURCE_EXHAUSTED)
+        self.assertEqual(actual.book, book)
+
+    def test_schedule_microstep_rejects_out_of_order_child_without_mutation_matches_r2(self):
+        parent = self.publish(
+            owner="cpu", identity="microstep-existing", generation=0,
+            at_common=Fraction(10), effect_id="microstep-existing-effect",
+            microstep=True, microstep_level=2,
+        ).book
+        actual = schedule_microstep(
+            parent, owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        expected = r2_schedule_microstep(
+            to_r2_book(parent), owner="cpu", identity="microstep-out-of-order",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-out-of-order-effect", current_microstep=0,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+        self.assertEqual(actual.book, parent)
+
+
+    def test_schedule_microstep_invalid_descriptors_are_rejected_without_mutation_matches_r2(self):
+        for overrides in (
+            {"current_microstep": True},
+            {"current_microstep": -1},
+            {"at_common": 1.5},
+            {"effect_id": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                arguments = {
+                    "owner": "cpu", "identity": "microstep-invalid",
+                    "generation": 0, "at_common": Fraction(10),
+                    "effect_id": "microstep-invalid-effect",
+                    "current_microstep": 0,
+                }
+                arguments.update(overrides)
+                actual = schedule_microstep(self.empty, **arguments)
+                expected = r2_schedule_microstep(
+                    to_r2_book(self.empty), **arguments
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.INVALID_INPUT)
+                self.assertEqual(actual.book, self.empty)
+
+    def test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2(self):
+        pa_book = ADeadlineBook(max_microsteps=2)
+        r2_book = to_r2_book(pa_book)
+
+        for current_microstep, expected_child in ((0, 1), (1, 2)):
+            with self.subTest(current_microstep=current_microstep):
+                actual = schedule_microstep(
+                    pa_book, owner="cpu",
+                    identity=f"microstep-chain-r2-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-r2-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                expected = r2_schedule_microstep(
+                    r2_book, owner="cpu",
+                    identity=f"microstep-chain-r2-{expected_child}",
+                    generation=0, at_common=Fraction(10),
+                    effect_id=f"microstep-chain-r2-effect-{expected_child}",
+                    current_microstep=current_microstep,
+                )
+                self.compare(actual, expected)
+                self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+                self.assertEqual(actual.book.deadlines[-1].microstep, expected_child)
+                pa_book = actual.book
+                r2_book = expected.book
+
+        pa_before = pa_book
+        r2_before = r2_book
+        actual = schedule_microstep(
+            pa_book, owner="cpu", identity="microstep-chain-r2-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-r2-effect-3", current_microstep=2,
+        )
+        expected = r2_schedule_microstep(
+            r2_book, owner="cpu", identity="microstep-chain-r2-3",
+            generation=0, at_common=Fraction(10),
+            effect_id="microstep-chain-r2-effect-3", current_microstep=2,
+        )
+        self.compare(actual, expected)
+        self.assertEqual(actual.code, ADeadlineCode.RESOURCE_EXHAUSTED)
+        self.assertIs(actual.book, pa_before)
+        self.assertIs(expected.book, r2_before)
+        self.assertEqual(actual.book, pa_before)
+        self.assertEqual(expected.book, r2_before)
+
 
     def test_future_publication_is_owned_and_exact(self):
         result = self.publish(
@@ -323,7 +941,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     watermark_common=Fraction(5),
                 )
                 r2_book = to_r2_book(book)
-                r2_context = to_r2_context(context)
+                r2_context = to_r2_context(context, book)
                 operations = (
                     ("publish", lambda: publish_deadline(
                         book, context, owner="cpu", identity="new", generation=1,
@@ -458,7 +1076,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             new_effect_id="effect:new",
         )
         expected = r2_replace_deadline(
-            to_r2_book(book), to_r2_context(context), owner="cpu",
+            to_r2_book(book), to_r2_context(context, book), owner="cpu",
             identity=identity, generation=1, cancel_at=Fraction(6),
             new_generation=2, new_at_common=Fraction(5),
             new_effect_id="effect:new",
@@ -557,7 +1175,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(4),
         )
         expected_pending = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(4),
         )
         self.compare(pending, expected_pending)
@@ -586,7 +1204,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(5),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(5),
         )
         self.compare(actual, expected)
@@ -618,7 +1236,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(10),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(10),
         )
         self.compare(actual, expected)
@@ -655,6 +1273,17 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(10),
             phase_order=1, phase_evidence="cancel-capture", phase_basis=basis,
         )
+        expected = r2_cancel_deadline(
+            to_r2_book(first.book),
+            to_r2_context(
+                self.context, first.book, basis, 1, "cancel-capture", "cpu"
+            ),
+            owner="cpu", identity="irq", generation=0,
+            at_common=Fraction(10), phase_order=1,
+            phase_evidence="cancel-capture:cpu",
+            phase_relation_id="r3-p-a-synthetic-profile-phase-relation",
+        )
+        self.compare(result, expected)
         self.assertEqual(result.code, ADeadlineCode.ACCEPTED)
         self.assertEqual(result.book.pending_cancellations[0].phase_basis, basis)
 
@@ -669,12 +1298,14 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(10), microstep_level=1,
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0,
             at_common=Fraction(10), microstep_level=1,
         )
         self.compare(actual, expected)
-        self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
+        self.assertEqual(actual.code, ADeadlineCode.INDETERMINATE)
+        self.assertEqual(actual.book, first.book)
+        self.assertEqual(actual.book.pending_cancellations, ())
 
     def test_cancel_at_or_before_global_admission_frontier_is_late(self):
         first = self.publish(
@@ -693,7 +1324,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(5),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(context),
+            to_r2_book(first.book), to_r2_context(context, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(5),
         )
         self.compare(actual, expected)
@@ -709,7 +1340,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(11),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(11),
         )
         self.compare(actual, expected)
@@ -729,7 +1360,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(5),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(incomplete),
+            to_r2_book(first.book), to_r2_context(incomplete, first.book),
             owner="cpu", identity="irq", generation=0, at_common=Fraction(5),
         )
         self.compare(actual, expected)
@@ -764,7 +1395,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                 with self.subTest(count=count, order=order):
                     book = self.simultaneous_book(count, "unknown", order)
                     actual = close_watermark(book, Fraction(10))
-                    expected = r2_close_watermark(to_r2_book(book), Fraction(10))
+                    expected = r2_close_watermark(to_r2_book(book), Fraction(10), state=to_r2_context(self.context, book))
                     self.compare(actual, expected)
                     self.assertEqual(actual.code, ADeadlineCode.INDETERMINATE)
                     self.assertEqual(actual.book, book)
@@ -798,7 +1429,18 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     count, "phase_ordered", tuple(reversed(range(count)))
                 )
                 actual = close_watermark(book, Fraction(10))
-                expected = r2_close_watermark(to_r2_book(book), Fraction(10))
+                names = tuple(sorted({item.owner for item in book.deadlines}))
+                phase_context = ADeadlineContext(
+                    participants=tuple(
+                        AParticipant(name, Fraction(0), Fraction(100))
+                        for name in names
+                    ),
+                    expected_participants=frozenset(names),
+                )
+                expected = r2_close_watermark(
+                    to_r2_book(book), Fraction(10),
+                    state=to_r2_context(phase_context, book),
+                )
                 self.compare(actual, expected)
                 self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
                 self.assertEqual(
@@ -807,18 +1449,25 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                 )
 
     def test_duplicate_phase_order_keeps_simultaneous_group_indeterminate(self):
+        basis = APhaseBasis(
+            "synthetic-profile", "rev-1", "phase-coordinate", "phase-unit",
+            1, 1, "synthetic-basis", "rev-1", "fixture-validation-record",
+            "a" * 64,
+        )
         first = self.publish(
             owner="cpu", identity="phase-a", generation=0,
             at_common=Fraction(10), effect_id="a",
             phase_order=1, phase_evidence="W06-profile-capture-v1",
+            phase_basis=basis,
         )
         second = self.publish(
             book=first.book, owner="vdp", identity="phase-b", generation=0,
             at_common=Fraction(10), effect_id="b",
             phase_order=1, phase_evidence="W06-profile-capture-v1",
+            phase_basis=basis,
         )
         actual = close_watermark(second.book, Fraction(10))
-        expected = r2_close_watermark(to_r2_book(second.book), Fraction(10))
+        expected = r2_close_watermark(to_r2_book(second.book), Fraction(10), state=to_r2_context(self.context, second.book))
         self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.INDETERMINATE)
         self.assertEqual(actual.book, second.book)
@@ -840,7 +1489,10 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             phase_evidence="capture-b", phase_basis=first.book.deadlines[0].phase_basis,
         )
         actual = close_watermark(second.book, Fraction(10))
-        expected = r2_close_watermark(to_r2_book(second.book), Fraction(10))
+        expected = r2_close_watermark(
+            to_r2_book(second.book), Fraction(10),
+            state=to_r2_context(self.context, second.book),
+        )
         self.compare(actual, expected)
         self.assertEqual(actual.code, ADeadlineCode.ACCEPTED)
         self.assertEqual(actual.claimed, (("phase-b", 0), ("phase-a", 0)))
@@ -870,7 +1522,10 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         self.assertIs(actual.book, before)
         self.assertIsNone(actual.book.watermark_common)
         self.assertEqual(actual.claimed, ())
-        oracle = r2_close_watermark(to_r2_book(before), Fraction(10))
+        oracle = r2_close_watermark(
+            to_r2_book(before), Fraction(10),
+            state=to_r2_context(self.context, before),
+        )
         self.assertEqual(oracle.code.value, "Accepted")
 
     def test_missing_phase_comparison_basis_is_indeterminate_without_mutation(self):
@@ -926,6 +1581,8 @@ class PADeadlineLifecycleTests(unittest.TestCase):
         )
         before = second.book
         result = close_watermark(before, Fraction(10))
+        expected = r2_close_watermark(to_r2_book(before), Fraction(10))
+        self.compare(result, expected)
         self.assertEqual(result.code, ADeadlineCode.INDETERMINATE)
         self.assertIs(result.book, before)
         self.assertIsNone(result.book.watermark_common)
@@ -993,7 +1650,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             new_at_common=Fraction(20), new_effect_id="new",
         )
         expected = r2_replace_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="irq", generation=0, cancel_at=Fraction(5),
             new_generation=1, new_at_common=Fraction(20), new_effect_id="new",
         )
@@ -1010,8 +1667,8 @@ class PADeadlineLifecycleTests(unittest.TestCase):
 
     def test_microstep_limit_is_finite_and_non_mutating(self):
         book = ADeadlineBook(max_microsteps=1)
-        result = self.publish(
-            book=book, owner="cpu", identity="irq", generation=0,
+        result = publish_deadline(
+            book, self.context, owner="cpu", identity="irq", generation=0,
             at_common=Fraction(0), effect_id="irq-line",
             microstep=True, microstep_level=2,
         )
@@ -1088,7 +1745,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(10), effect_id="irq-line",
         )
         expected = r2_publish_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="trace-irq",
             generation=0, at_common=Fraction(10), effect_id="irq-line",
         )
@@ -1100,7 +1757,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(9),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="trace-irq",
             generation=0, at_common=Fraction(9),
         )
@@ -1122,7 +1779,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=1, at_common=Fraction(20), effect_id="irq-line-v2",
         )
         expected = r2_publish_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="trace-irq",
             generation=1, at_common=Fraction(20), effect_id="irq-line-v2",
         )
@@ -1243,7 +1900,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(5), microstep_level=3,
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="cancel-budget", generation=0,
             at_common=Fraction(5), microstep_level=3,
         )
@@ -1270,7 +1927,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             identity="pending-after-d", generation=0, at_common=Fraction(5),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(pending_book), to_r2_context(self.context),
+            to_r2_book(pending_book), to_r2_context(self.context, pending_book),
             owner="cpu", identity="pending-after-d",
             generation=0, at_common=Fraction(5),
         )
@@ -1288,7 +1945,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=1, at_common=Fraction(4),
         )
         expected_admitted = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(self.context),
+            to_r2_book(first.book), to_r2_context(self.context, first.book),
             owner="cpu", identity="evt", generation=1,
             at_common=Fraction(4),
         )
@@ -1338,7 +1995,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             identity="closed-before-cancel", generation=0, at_common=Fraction(5),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(closed.book), to_r2_context(closed_context),
+            to_r2_book(closed.book), to_r2_context(closed_context, closed.book),
             owner="cpu", identity="closed-before-cancel",
             generation=0, at_common=Fraction(5),
         )
@@ -1364,7 +2021,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(2),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(context),
+            to_r2_book(first.book), to_r2_context(context, first.book),
             owner="cpu", identity="closed-watermark-frontier",
             generation=0, at_common=Fraction(2),
         )
@@ -1395,7 +2052,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     at_common=Fraction(5),
                 )
                 expected = r2_cancel_deadline(
-                    to_r2_book(first.book), to_r2_context(context),
+                    to_r2_book(first.book), to_r2_context(context, first.book),
                     owner="cpu", identity="owner-frontier",
                     generation=0, at_common=Fraction(5),
                 )
@@ -1424,7 +2081,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(11),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(actual_closed.book), to_r2_context(incomplete),
+            to_r2_book(actual_closed.book), to_r2_context(incomplete, actual_closed.book),
             owner="cpu", identity="claimed-incomplete-frontier",
             generation=0, at_common=Fraction(11),
         )
@@ -1495,7 +2152,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             at_common=Fraction(1),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(first.book), to_r2_context(context),
+            to_r2_book(first.book), to_r2_context(context, first.book),
             owner="cpu", identity="rational-cancel-frontier",
             generation=0, at_common=Fraction(1),
         )
@@ -1539,7 +2196,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     at_common=Fraction(4),
                 )
                 expected = r2_cancel_deadline(
-                    to_r2_book(initial), to_r2_context(context),
+                    to_r2_book(initial), to_r2_context(context, initial),
                     owner="cpu", identity="horizon-frontier", generation=0,
                     at_common=Fraction(4),
                 )
@@ -1562,7 +2219,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(30), effect_id="effect",
         )
         expected = r2_publish_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="global-horizon",
             generation=0, at_common=Fraction(30), effect_id="effect",
         )
@@ -1589,7 +2246,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(25),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="global-horizon-cancel",
             generation=0, at_common=Fraction(25),
         )
@@ -1613,7 +2270,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
             generation=0, at_common=Fraction(25),
         )
         expected = r2_cancel_deadline(
-            to_r2_book(book), to_r2_context(context),
+            to_r2_book(book), to_r2_context(context, book),
             owner="cpu", identity="horizon-before-incomplete",
             generation=0, at_common=Fraction(25),
         )
@@ -1652,7 +2309,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     at_common=Fraction(12), effect_id="new-effect",
                 )
                 expected_publication = r2_publish_deadline(
-                    to_r2_book(initial_book), to_r2_context(inconsistent),
+                    to_r2_book(initial_book), to_r2_context(inconsistent, initial_book),
                     owner="cpu", identity="new-deadline", generation=0,
                     at_common=Fraction(12), effect_id="new-effect",
                 )
@@ -1668,7 +2325,7 @@ class PADeadlineLifecycleTests(unittest.TestCase):
                     at_common=Fraction(8),
                 )
                 expected_cancellation = r2_cancel_deadline(
-                    to_r2_book(scheduled), to_r2_context(inconsistent),
+                    to_r2_book(scheduled), to_r2_context(inconsistent, scheduled),
                     owner="cpu", identity="obligation-deadline",
                     generation=0, at_common=Fraction(8),
                 )
