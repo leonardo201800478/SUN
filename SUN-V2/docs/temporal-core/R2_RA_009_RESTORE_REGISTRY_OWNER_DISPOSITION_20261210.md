@@ -1,8 +1,8 @@
 # Disposição do responsável — continuidade de RestoreRegistry (R2-RA-009)
 
-**Data:** 2026-12-10  
-**Autoridade normativa relacionada:** R1 v0.3.22, §16.11.9  
-**Escopo:** modelo de referência Python R2; composição T11/T12.  
+**Data:** 2026-12-10
+**Autoridade normativa relacionada:** R1 v0.3.22, §16.11.9
+**Escopo:** modelo de referência Python R2; composição T11/T12.
 **Classificação:** decisão de governança do proprietário; não altera contrato normativo nem reabre o Gate R2.
 
 ## 1. Decisão explícita
