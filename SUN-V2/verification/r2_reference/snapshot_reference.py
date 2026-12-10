@@ -590,7 +590,7 @@ def _validate_restore_registry(registry: object) -> str | None:
             record.restored_causal_line_id != expected_line
             or record.restored_causal_line_id in child_lines
         ):
-            return "restore registry child line does not match its authenticated lineage"
+            return "restore registry child line does not match its deterministic lineage derivation"
         seen.add(record.restore_operation_id)
         child_lines.add(record.restored_causal_line_id)
     return None
