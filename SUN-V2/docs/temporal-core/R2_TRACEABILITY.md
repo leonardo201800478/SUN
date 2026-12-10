@@ -245,3 +245,20 @@ O responsável ratificou explicitamente que **R2 é o único oracle independente
 See [R2_RA_001_006_RESOLUTION_2026-12-08.md](R2_RA_001_006_RESOLUTION_2026-12-08.md). The new R2 primary integration tests compose actual `ReplayState` admission, the contractually shared immutable replay log/cursor/effect projection, T11 capture/restore, and suffix resume. The projection is intentionally bounded; it does not claim that admission-only helper fields such as accepted-batch boundaries or unresolved horizon-recalculation obligations are independently serialized by MachineState. R2-RA-001 technical evidence is PASS on the exact candidate SHA/CI above; independent gate review remains separate. R2-RA-006 is disposed as NOT COMPARABLE / OUT OF DIFFERENTIAL SCOPE under owner-ratified AUD-005: R2 v0.3.21 and R2-B v0.3.18 are not paired fixtures; no version rewriting or parity claim is permitted. R1 v0.3.21 remains baseline only, Gate R1 NOT APPROVED; no gate promotion or production code authorization.
 
 **Current authority supersession (09/12/2026):** the preceding paragraph is a historical record of the 08/12/2026 candidate. `R1_V0_3_22_CLOSEOUT.md` is now the governing R1 baseline and records R1 v0.3.22 as APPROVED. The primary R2 fixtures and oracle were rebaselined to R1 v0.3.22; R2-B remains on its derived v0.3.18 lineage and is not a second oracle. This supersession does not approve R2: independent adversarial review, exact-final-SHA Windows x64 CI, formal closeout and explicit R2 approval remain required.
+
+
+---
+
+## Disposição do responsável — R2-RA-009 / RestoreRegistry (2026-12-10)
+
+**Decisão:** ACEITO COM LIMITE DE CONFIANÇA EXPLÍCITO.
+
+O responsável aceita `RestoreRegistry` como estado imutável de continuidade sob responsabilidade do proprietário/chamador. A registry retornada por cada `restore()` bem-sucedido deve ser preservada e transportada para a operação seguinte e para a ponte T11/T12. A detecção de reutilização de `restore_operation_id` depende de o chamador fornecer a registry completa e atualizada.
+
+Perda, truncamento, rollback, substituição por registry antiga/vazia ou fabricação deliberada da registry pelo chamador estão fora da garantia. Não são exigidos MAC, assinatura, chave, armazenamento autenticado ou proteção anti-rollback. A derivação SHA-256 da linha causal é determinística, mas não autentica o chamador nem torna a registry inviolável.
+
+A decisão é compatível com R1 v0.3.22 §16.11.9 e não altera texto normativo. R2-RA-009 deixa de ser blocker arquitetural sob a premissa aceita; a implementação candidata #1626 ainda exige CI no HEAD atual, reconciliação com main e revisão independente antes de integração. A evidência #48188765179 permanece vinculada exclusivamente ao SHA de código/testes `6b143368ade5d9cbd94b73497b5ca0d51693fe04`; não herdar essa evidência para o HEAD documental posterior `bdba7c5f60dea3635579dd26f01ed6dee142d148`.
+
+Registro integral: [R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md](R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md).
+
+**Governança:** follow-up pós-closeout; R0/R1 v0.3.22/R2 v0.3.22 continuam APROVADOS. R3 permanece HOLD; R4 não iniciado; R5 não aprovado. Nenhum código de produção CHRONOS/V2 antes de R5.

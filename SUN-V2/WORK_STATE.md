@@ -1617,3 +1617,14 @@ Foi publicada a política normativa `docs/governance/RISK_PROPORTIONAL_GOVERNANC
 - nenhum candidato foi selecionado e nenhuma produção CHRONOS/V2 foi liberada antes de R5.
 
 Esta política não reabre nem altera retroativamente R1/R2, não aprova R3, não inicia R4 e não dispensa R5. O estado dos gates permanece definido pelos respectivos closeouts e evidências vinculadas a SHA.
+
+
+## Disposição do responsável — R2-RA-009 / RestoreRegistry (2026-12-10)
+
+- O responsável aceitou explicitamente `RestoreRegistry` como estado imutável de continuidade sob responsabilidade do proprietário/chamador. O chamador deve preservar e transportar a registry retornada por cada `restore()` bem-sucedido e fornecer a versão atualizada às operações seguintes e à ponte T11/T12.
+- A garantia de detectar reutilização de `restore_operation_id` depende da continuidade correta da registry. Perda, truncamento, rollback, substituição por registry antiga/vazia ou fabricação deliberada pelo próprio chamador estão fora do modelo de confiança aceito.
+- Não se exige MAC, assinatura, chave, serviço externo, armazenamento autenticado ou proteção anti-rollback. SHA-256 fornece derivação determinística, não autenticação criptográfica.
+- Disposição: R2-RA-009 ACEITO COM LIMITE DE CONFIANÇA EXPLÍCITO. A implementação candidata deve exigir registry, validar sua integridade, preservar retry idempotente e exigir membership na ponte T11/T12.
+- Registro detalhado: `docs/temporal-core/R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md`.
+- A decisão é follow-up de governança/hardening pós-closeout; não reabre nem altera R0/R1 v0.3.22/R2 v0.3.22 APROVADOS. R3 continua HOLD; R4 não iniciado; R5 não aprovado. Nenhum código de produção CHRONOS/V2 antes de R5.
+- PR #1626 precisa ser reconciliada com a main atual, validada por CI no HEAD exato e revisada independentemente antes de integração. A evidência #48188765179 é válida somente para o SHA de código/testes `6b143368ade5d9cbd94b73497b5ca0d51693fe04`, não para o HEAD documental posterior `bdba7c5f60dea3635579dd26f01ed6dee142d148`.
