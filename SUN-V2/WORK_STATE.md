@@ -1628,3 +1628,14 @@ Esta política não reabre nem altera retroativamente R1/R2, não aprova R3, nã
 - Registro detalhado: `docs/temporal-core/R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md`.
 - A decisão é follow-up de governança/hardening pós-closeout; não reabre nem altera R0/R1 v0.3.22/R2 v0.3.22 APROVADOS. R3 continua HOLD; R4 não iniciado; R5 não aprovado. Nenhum código de produção CHRONOS/V2 antes de R5.
 - PR #1626 precisa ser reconciliada com a main atual, validada por CI no HEAD exato e revisada independentemente antes de integração. A evidência #48188765179 é válida somente para o SHA de código/testes `6b143368ade5d9cbd94b73497b5ca0d51693fe04`, não para o HEAD documental posterior `bdba7c5f60dea3635579dd26f01ed6dee142d148`.
+
+## Estado dos follow-ups pós-closeout R2 — 10/12/2026
+
+A decisão de owner sobre R2-RA-009 foi publicada na main pela PR #1640, merge SHA `2adba2dc491f24c07488fbc3f707fbf344150659`. R2 SMS-NTSC permanece APROVADO; os itens abaixo são follow-ups de reauditoria/hardening e não reabrem o gate.
+
+- **R2-RA-007 / PR #1617:** HEAD `c4c4c39405cdcbe1f8ade153013774d405bdacbf`; 67 commits à frente e 7 atrás da main no compare realizado após o merge #1640. A branch ainda requer reconciliação segura com main. O CI histórico #48125613048 e outros resultados de SHAs anteriores não validam automaticamente este HEAD. Revisão adversarial independente e CI pertinente no SHA reconciliado continuam pendentes.
+- **R2-RA-009 / PR #1626:** HEAD `6b62032b50007b6bf4191b62c854c55829c9dd91`, baseada na branch #1617. O compare direto com main indicou 85 commits à frente e 7 atrás, com 20 arquivos no delta agregado. O único status publicado nesse HEAD é `Rust quality and unit regression: success`; isso não equivale à campanha/CI completo de R2. A PR permanece draft; exige reconciliação da cadeia #1617 -> #1626, CI pertinente no SHA exato e revisão independente.
+- **R2-RA-009 trust boundary:** ACEITO COM LIMITE DE CONFIANÇA EXPLÍCITO, conforme o registro publicado em `R2_RA_009_RESTORE_REGISTRY_OWNER_DISPOSITION_20261210.md`. Não requer autenticação criptográfica; depende da continuidade correta da registry pelo chamador confiável.
+- Issues #1624 e #1625 foram atualizadas para refletir o estado pós-closeout. Comentários de acompanhamento foram adicionados às PRs #1617 e #1626.
+
+**Decisão operacional:** não integrar #1617/#1626 enquanto as branches estiverem divergentes, sem CI no HEAD reconciliado e sem revisão independente. Não usar force-push/retarget como substituto de rebase/reconstrução verificada. Nenhuma alteração normativa R1, promoção de gate ou produção CHRONOS/V2 antes de R5.
