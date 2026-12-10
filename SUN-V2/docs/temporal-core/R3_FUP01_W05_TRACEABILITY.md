@@ -477,6 +477,11 @@ CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063
 - **AUD-W05-02 / P-D↔P-A:** `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically` exercises the same chain and exact rejection, comparing P-D with P-A only.
 - Both chain tests belong to the full R3 functional suite, not the seven-test W05 lifecycle corpus. Neither creates a C16 performance claim.
 - New validation must use the normative Windows x64 runner only. No new runtime Linux test or benchmark is authorized by this follow-up.
-- CI for the reconciled HEAD is pending; no result is transferred from #48409063344 or any earlier SHA.
+- **CI [#48562742052](https://github.com/leonardo201800478/SUN/actions/runs/48562742052) — SUCCESS** on the exact code/test HEAD `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, Windows x64 only. The full R3 validation suite ran **234 tests** and returned OK; the W05 emitter ran **7 tests**, producing **87 fixtures / 116 cuts** (33 differential, 83 property), `all_equal=true`, trace digest `0acbb725545a736be79498daa7da970419ac4645d4a4d6ecd678dd64e78efd3a`.
+- W05 artifact: ID `16413496863`; JSON SHA-256 `5ee4bfae9bb923292f87e832bccc11ded324db2951f32adc41a831e7927fc00a`; ZIP SHA-256 `960e458012a5d9196fa57d47872fbe7ac3908688b7a2145c52009813408efb1f`. JSON `git_head` matches `982d322be9c0295d6c69130481ae7c0e0c4e10d4`; metadata confirms `schedule_microstep.corpus_inclusion=EXCLUDED_BY_DESIGN`.
+- P-A canonical trace: 200 fixtures / 1,663 cuts, digest `7e207027dc8fd7ebf67b39e8c81c8be6ff5c39187d1dc4af2d422c8ca706878d`. P-A replayable corpus: 30 fixtures / 141 operations, digest `817234d9c762695d97ca117c2c0cb76b6f16bd0e8d105f769dfb5772e892399e`; four W06/W07/W09 divergences remain explicit.
+- Benchmark matrices completed as synthetic experiments: P-A baseline 75 points, deadlines 180, causal 30; P-A W06/W07/W08/W09 24/12/10/20 points; paired P-D/P-E 40 points. CPU-time measurements were `SKIPPED_COARSE_RESOLUTION`; these are not production-performance claims.
+- Change-impact, documentation patch hygiene, R3 prototype tests and Windows x64 quality/unit meta-gate: PASS. R2 full-suite, Rust workspace, PowerShell, PSG, V1 isolation and workflow validation: SKIPPED, not PASS. No Linux runtime was executed.
+
 
 **Disposition:** AUD-W05-01/02 have explicit implementation and metadata candidates. FUP-01 remains PARTIAL pending exact-HEAD Windows x64 validation and review of the remaining documented limits. R3 remains HOLD / NOT APPROVED; R4 NOT STARTED; R5 NOT APPROVED; NO CANDIDATE SELECTED.
