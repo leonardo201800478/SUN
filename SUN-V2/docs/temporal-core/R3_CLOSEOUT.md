@@ -581,7 +581,7 @@ O registro histórico [R3_OWNER_ACCEPTANCE_LIMITS_20261209.md](R3_OWNER_ACCEPTAN
 | schedule_microstep | Cobertura funcional separada; sem benchmark pareado e sem alegação de microtiming físico. | Benchmark comparável orientado a hipótese ou evidência física necessária a uma alegação nova. |
 | P-A/P-D/P-E | NO CANDIDATE SELECTED; resultados sintéticos não definem vencedor universal. | Nova matriz comparável, hipótese explícita, workloads representativos e evidência de desempenho do runtime-alvo. |
 
-**Estado F-08:** PROPOSTA DOCUMENTADA / AGUARDANDO RATIFICAÇÃO EXPLÍCITA DO RESPONSÁVEL NO SHA DE FECHAMENTO. A aceitação histórica de 09/12 está preservada; não se presume que a mera publicação desta tabela constitua ratificação atual.
+**Estado F-08 na referência congelada `992581ced068d0f243355013aba553c20d12d46d`: RATIFICADO PELO RESPONSÁVEL** quanto aos limites e gatilhos desta matriz, após resposta explícita “Aprovado, prossiga ao terminar os gates”. A ratificação não aprova R3, não seleciona candidato e não altera os gates seguintes. A aceitação histórica de 09/12 permanece preservada como decisão anterior, com seu próprio SHA/CI.
 
 **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado. Nenhuma alteração em R1 ou oracle R2.
 
@@ -589,3 +589,10 @@ O registro histórico [R3_OWNER_ACCEPTANCE_LIMITS_20261209.md](R3_OWNER_ACCEPTAN
 ## Addendum — proveniência da publicação da proposta F-08 pela PR #1649 (11/12/2026)
 
 A PR [#1649](https://github.com/leonardo201800478/SUN/pull/1649) integrou este addendum por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`. HEAD documental validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, documentation patch hygiene e quality/unit supervisor PASS; workflow validation, protótipos R3, isolamento V1, oracle R2, PSG, Rust workspace e PowerShell SKIPPED. A proposta F-08 e seus gatilhos de reabertura estão publicados na `main`, mas **não ratificados**. A aceitação histórica de 09/12 permanece distinta da ratificação no SHA de fechamento. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
+
+
+## Addendum — ratificação explícita F-08 no SHA congelado (11/12/2026)
+
+O responsável ratificou a matriz de limites F-08 após congelamento da `main` em `992581ced068d0f243355013aba553c20d12d46d`. A resposta “Aprovado, prossiga ao terminar os gates” é registrada como aprovação da matriz de limites/gatilhos de reabertura publicada acima. Escopo ratificado: FUP-01/V3 PARTIAL; NOT COMPARABLE sem equivalência inventada; W09 CANDIDATE-LOCAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED sem precedência inferida por ordem de inserção; C16 sintético e CPU-time SKIPPED_COARSE_RESOLUTION; ausência de benchmark pareado para `schedule_microstep`; P-A/P-D/P-E NO CANDIDATE SELECTED. Aplicam-se os gatilhos objetivos de reabertura da tabela F-08.
+
+**Limite da decisão:** ratificação de escopo residual somente. Não é aprovação formal do gate R3, não inicia R4, não aprova R5, não seleciona candidato e não autoriza código de produção CHRONOS/V2.
