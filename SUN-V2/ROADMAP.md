@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. F-08 ratificado no SHA de referência congelado `992581ced068d0f243355013aba553c20d12d46d`, restrito aos limites/gatilhos documentados em `R3_CLOSEOUT.md`. R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A pré-verificação de links foi corrigida na PR de ratificação; o preflight integral de conteúdo/acessibilidade e a nova auditoria externa ainda estão pendentes. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. O escopo consolidado de arquitetura está em [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md). Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. F-08 ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. Etapa A pós-auditoria CONCLUÍDA; preflight READY FOR EXTERNAL AUDIT no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; pacote fonte exato gerado e verificado no [CI #48893665651](https://github.com/leonardo201800478/SUN/actions/runs/48893665651). F-02/V3 permanece PARTIAL e F-03 limita-se à classe de mutação exercitada. **R3 continua HOLD / NÃO APROVADO** até nova auditoria independente e decisão formal; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
