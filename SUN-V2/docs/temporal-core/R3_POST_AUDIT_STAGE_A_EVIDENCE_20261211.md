@@ -127,8 +127,8 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
-| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649 e #1650 registrados em `WORK_STATE.md`; SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
-| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados nos addenda. |
+| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649, #1650, #1651 e #1652 registrados em `WORK_STATE.md`; SHA de referência congelado da ratificação `992581ced068d0f243355013aba553c20d12d46d`; SHA de preflight `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
+| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649, #1650 e #1651; gerador do pacote exato pela PR #1652. Preflight no SHA de `main` `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, CI #48893665651. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
 | F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d`; não aprova R3. |
@@ -156,7 +156,7 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 **Estado histórico da Etapa A:** PARCIAL naquele estágio; preflight integral e ratificação F-08 pendentes naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
 
 
-## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026)
+## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026; estado pré-pacote)
 
 - **F-08:** ratificado explicitamente pelo responsável para a matriz de limites e gatilhos publicada em `R3_CLOSEOUT.md`, tendo como SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`.
 - **V5:** FUP-01 continua PARTIAL; a aceitação dos limites não transforma relações transitivas em comparação direta, não elimina UNKNOWN/BLOCKED e não seleciona candidato.
