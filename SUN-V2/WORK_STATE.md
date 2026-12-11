@@ -1656,7 +1656,7 @@ Esta evidência corrige a observação anterior de que a CI completa aplicável 
 - **Relatório:** [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md).
 - **F-01/V6:** inventário documental dos 10 crates Rust e do pacote benchmark concluído. Todos ficam preservados como artefatos históricos, sujeitos a revalidação antes de eventual reutilização; nenhum foi selecionado, substituído ou descartado.
 - **F-02/V3:** comparação `schedule_microstep` é direta R2→P-A e P-A→P-D apenas nos testes/casos declarados; P-D→R2 é transitiva. FUP-01 permanece PARTIAL.
-- **F-03/V4:** os testes conferem `ResourceExhausted`, projeção canônica e identidade do estado; mutante deliberado não executado. Estado PARTIAL / MUTATION NOT RUN.
+- **F-03/V4:** mutante deliberado que alterava `watermark_common` antes de `ResourceExhausted` foi morto pelo teste P-A/R2 em CI #48864924040 (2 falhas/0 erros na suíte mutante). Fonte restaurada coincide com main; CI de controle #48865238612 pendente. Estado PARTIAL até o controle PASS.
 - **F-06:** `perf_counter_ns()` wall-time e `thread_time_ns()` CPU-time, em ns; limiar CPU 10.000 ns; observado 15.625.000 ns em Windows Server 2025 x64/Python 3.14.10. CPU-time permanece SKIPPED_COARSE_RESOLUTION.
 - **F-07:** riscos de overflow/horizonte/checked arithmetic/fase-resto registrados para R4/R5; nenhuma escolha u64/u128.
 - **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. F-04/F-05/F-08 ainda dependem de CI final, sincronização final e ratificação de escopo no SHA congelado.
