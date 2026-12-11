@@ -126,7 +126,7 @@ O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados
 A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.
 
 
-## 8. Atualização de publicação e F-08 (11/12/2026)
+## 8. Atualização de publicação e F-08 (11/12/2026; estado pré-ratificação)
 
 As PRs #1646 e #1648 foram integradas à `main`:
 - #1646 merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`; CI #48866098223 SUCCESS no HEAD `c065e66f48e01fa049162fdd3ff346d3b40f1c6e`.
@@ -139,7 +139,7 @@ O addendum de F-08 em `R3_CLOSEOUT.md` enumera os limites herdados da aceitaçã
 R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
 
 
-## 9. Proveniência da publicação da proposta F-08 (11/12/2026)
+## 9. Proveniência da publicação da proposta F-08 (11/12/2026; estado pré-ratificação)
 
 A PR #1649 foi integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`, a partir do HEAD documental `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, hygiene documental e supervisor quality/unit PASS; workflows funcionais e verificações não aplicáveis SKIPPED, nunca PASS. F-08 e seus gatilhos de reabertura estão publicados na `main`, mas a ratificação explícita no SHA de fechamento permanece pendente. A Etapa A continua PARCIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
 
