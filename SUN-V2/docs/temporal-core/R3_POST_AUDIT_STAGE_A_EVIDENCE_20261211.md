@@ -161,6 +161,17 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - **F-08:** ratificado explicitamente pelo responsável para a matriz de limites e gatilhos publicada em `R3_CLOSEOUT.md`, tendo como SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`.
 - **V5:** FUP-01 continua PARTIAL; a aceitação dos limites não transforma relações transitivas em comparação direta, não elimina UNKNOWN/BLOCKED e não seleciona candidato.
 - **Preflight:** a árvore Git completa do SHA congelado continha 1.311 entradas (`truncated=false`). A inspeção de links Markdown nos documentos operacionais encontrou três referências locais incorretas (duas em WORK_STATE, uma em ROADMAP); os caminhos corretos foram identificados e estão corrigidos nesta PR. Os links dos outros documentos operacionais examinados resolveram.
-- O preflight final de conteúdo/acessibilidade será repetido contra o SHA resultante do merge desta PR. Até essa repetição, a Etapa A não será declarada concluída nem READY FOR EXTERNAL AUDIT.
+- O preflight final será repetido após a publicação do pacote-fonte exato pela CI, conforme registrado no §12.
 
 **Gate preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado.
+
+
+## 12. Preflight final do pacote e conclusão da Etapa A (11/12/2026)
+
+- SHA de `main`: `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`.
+- CI #48893665651 SUCCESS: change-impact, isolamento V1, workflow validation, source package e quality gate PASS; jobs R2/R3/Rust/PowerShell/PSG/docs-format SKIPPED por não aplicabilidade.
+- Artifact ID `16577857915`, nome `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, retenção até 10/01/2027. ZIP fonte interno: 6.274.483 bytes; SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`. Artifact externo: SHA-256 `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`.
+- `SOURCE_PROVENANCE.txt` confere repositório, SHA, `event=push` e `ref=refs/heads/main`; checksum confere; `unzip -t` sem erros; 1.101 arquivos no ZIP = 1.101 blobs na árvore Git (1.311 entradas, `truncated=false`).
+- Pacote contém 87 arquivos `benchmarks/r3`, 10 workflows e 16 documentos R3/temporais relevantes. Conteúdos-chave de P-A/P-D, W05/W06/W07/W09, FUP-01/FUP-02/FUP-03, C16, corpus e runners foram acessados; todos os links Markdown locais dos sete documentos operacionais auditados resolvem.
+
+**Etapa A pós-auditoria: CONCLUÍDA. Preflight: READY FOR EXTERNAL AUDIT.** A prontidão não aprova R3. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
