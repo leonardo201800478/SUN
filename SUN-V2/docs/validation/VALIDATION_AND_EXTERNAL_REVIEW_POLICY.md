@@ -20,20 +20,23 @@ A ausência de hardware físico é uma restrição operacional assumida, não um
 - Outras IAs poderão ser acionadas quando houver disponibilidade de créditos/tokens e benefício técnico claro.
 - A revisão externa não precisa ocorrer em toda alteração documental ou correção trivial; será usada conforme risco, complexidade e exigência do gate.
 
-### 2.2 Publicação e identificação do código
+### 2.2 Publicação integral, preflight e congelamento do SHA
 
-O Gemini precisa receber o código completo do repositório. O procedimento padrão é:
+**Regra mandatória:** a revisão externa só pode ser solicitada depois que todo o material necessário à avaliação estiver publicado na branch `main`. Não basta que o README ou o relatório-resumo esteja disponível.
 
-1. Desenvolver em branch e abrir PR para `main`.
-2. Executar CI e validações pertinentes; realizar auto-revisão do diff e da arquitetura.
-3. Integrar a alteração em `main` após a autorização de merge aplicável. Não aguardar aprovação humana.
-4. Identificar o SHA exato publicado em `main`.
-5. Gerar e enviar ao Gemini um ZIP completo do repositório correspondente àquele SHA, incluindo documentação e arquivos relevantes; respeitar exclusões de ROMs, BIOS, credenciais, artefatos privados e arquivos gerados não versionáveis.
-6. Fornecer ao Gemini o escopo, perguntas, critérios de aceite e limitações conhecidas.
-7. Registrar o relatório associado ao SHA, classificar os achados por severidade e reproduzir/validar cada achado quando possível.
-8. Corrigir ou justificar os achados em branch/PR. Se a revisão exigir nova rodada, publicar o novo SHA em `main` e gerar novo ZIP.
+1. Elaborar uma lista de escopo antes de pedir a auditoria: código, testes, fixtures, corpora, runners/scripts, benchmarks, workflows, documentação normativa, matrizes, relatórios, logs e manifestos que o auditor precisa examinar.
+2. Concluir cada alteração em branch e PR para `main`; executar auto-revisão, `git diff --check` e os checks proporcionais. Não fazer merge com checks obrigatórios pendentes, falhos ou SKIPPED. Para mudanças somente documentais, revisar conteúdo, links, consistência e higiene do diff; testes Rust não são exigidos sem justificativa.
+3. Fazer merge de todas as PRs que compõem o pacote. Nenhum artefato obrigatório pode permanecer apenas em branch, PR aberta, commit local, anexo da conversa ou link temporário.
+4. Depois do último merge, congelar e registrar o SHA completo de `main`. Todos os caminhos e referências do brief devem resolver nesse mesmo SHA; não combinar documentos, código ou resultados de SHAs diferentes.
+5. Executar preflight de existência e acessibilidade: abrir os arquivos completos, verificar links e caminhos, confirmar acesso aos testes/fixtures/corpora/runners e conferir a geração de um ZIP integral a partir do SHA congelado. Se o auditor não puder navegar no GitHub, entregar esse ZIP e o brief juntos.
+6. Excluir do pacote apenas itens que não podem ser distribuídos (ROMs, BIOS, segredos, credenciais e artefatos privados), registrar as exclusões e declarar o impacto delas no escopo. Não chamar o pacote de completo em relação ao que foi excluído.
+7. Entregar URL do repositório, branch `main`, SHA completo, lista de caminhos, escopo, perguntas, critérios de aceite, comandos de reprodução e limitações conhecidas.
+8. O auditor deve separar arquivos solicitados de arquivos efetivamente inspecionados e declarar SHA examinado, itens inacessíveis/não encontrados, testes e workflows verificados e limites de acesso.
+9. Se material obrigatório estiver ausente, truncado ou inacessível, não iniciar a auditoria dependente dele: corrigir/publicar primeiro. Se a limitação surgir durante a avaliação, classificar o resultado como `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`; ausência de acesso não é defeito técnico nem prova de aprovação/reprovação.
+10. Manter o SHA congelado durante a rodada. Correções posteriores entram por branch/PR; se afetarem o escopo, publicar novo SHA e repetir a avaliação sobre o estado atualizado.
+11. Parecer externo não substitui CI/testes e não aprova gate. A decisão permanece explícita e pertence ao responsável pelo projeto.
 
-A revisão deve ser reproduzível: um parecer sem SHA identificável, escopo ou versão do pacote não satisfaz o registro formal.
+**Gate de prontidão:** somente solicitar/iniciar a revisão quando o preflight terminar como `READY FOR EXTERNAL AUDIT`. Caso contrário, registrar `NOT READY / BLOCKED` e as pendências exatas. Preparar um prompt internamente não constitui início da auditoria.
 
 ### 2.3 Autoridade e tratamento dos pareceres
 
