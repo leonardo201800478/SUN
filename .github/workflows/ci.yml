@@ -615,6 +615,41 @@ jobs:
           retention-days: 30
 
 
+  r3-audit-source-package:
+    name: R3 audit source package (exact commit)
+    runs-on: ubuntu-latest
+    needs:
+      - changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true'
+    steps:
+      - name: Checkout exact source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build source archive and provenance manifest
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git cat-file -e "${SOURCE_SHA}^{commit}"
+          mkdir -p dist
+          archive="dist/SUN-${SOURCE_SHA}.zip"
+          git archive --format=zip --prefix="SUN-${SOURCE_SHA}/" "${SOURCE_SHA}" > "$archive"
+          printf 'repository=%s\nsource_sha=%s\nevent=%s\nref=%s\n' "$GITHUB_REPOSITORY" "$SOURCE_SHA" "$GITHUB_EVENT_NAME" "$GITHUB_REF" > dist/SOURCE_PROVENANCE.txt
+          sha256sum "$archive" > dist/SHA256SUMS
+          test -s "$archive"
+          test -s dist/SOURCE_PROVENANCE.txt
+          test -s dist/SHA256SUMS
+      - name: Upload exact-SHA source package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-v2-r3-source-${{ github.event.pull_request.head.sha || github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
   quality-gate:
     name: Windows x64 quality and unit regression
     permissions:
@@ -629,6 +664,7 @@ jobs:
       - workflow-lint
       - windows-r2-reference
       - windows-r3-prototype-tests
+      - r3-audit-source-package
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -652,6 +688,8 @@ jobs:
           R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
           R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
+          PACKAGE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true' }}
+          PACKAGE: ${{ needs.r3-audit-source-package.result }}
         run: |
           set -euo pipefail
           [[ "$CHANGES" == "success" ]] || { echo "Change classification: $CHANGES"; exit 1; }
@@ -673,6 +711,7 @@ jobs:
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
+          check_conditional "R3 exact-SHA source package" "$PACKAGE_EXPECTED" "$PACKAGE"
       - name: Publish required commit status
         if: always()
         shell: bash
