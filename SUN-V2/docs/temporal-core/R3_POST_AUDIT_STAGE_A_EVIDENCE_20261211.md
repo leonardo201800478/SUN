@@ -14,7 +14,7 @@ A Etapa A avançou a rastreabilidade do baseline Rust, a leitura dos testes `sch
 | V1 — delta documental | **PASS (paths, evidência anterior preservada)** | O compare anterior permanece limitado a paths; não é auditoria de conteúdo/semântica. |
 | V2 — isolamento | **PASS (paths, evidência anterior preservada)** | Não transfere validação CI para SHA posterior. |
 | V3 — `schedule_microstep` | **PARTIAL (global)** | R2→P-A e P-A→P-D diretos nos casos declarados; P-D→R2 é transitivo, não uma terceira comparação independente. |
-| V4 — `ResourceExhausted` | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | Testes verificam código, projeção canônica e identidade do objeto; nenhum mutante foi executado nesta etapa. |
+| V4 — `ResourceExhausted` | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | CI #48864924040 matou a mutação persistente de `watermark_common`; controle no código restaurado #48865238612 ainda pendente. |
 | V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 permanece PARTIAL; ratificação de escopo no SHA final ainda não foi feita. |
 | V6 — baseline Rust | **PASS — INVENTÁRIO E DISPOSIÇÃO DOCUMENTAL** | Todos os 11 membros do workspace foram listados. Revalidação técnica futura permanece pendente; não há seleção de arquitetura. |
 
