@@ -548,25 +548,25 @@ Triagem inicial:
 - **V2 — PASS por paths:** da primeira-parent da PR #1642 até main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`, não há alteração nos paths protegidos de crates, oracle R2, contrato R1, native ou rust.
 - **V3 — PARTIAL global:** preservar a relação transitiva P-D→P-A→R2; não alegar comparação independente P-D→R2.
 - **V4 — PASS para a classe de mutação executada:** teste P-A/R2 matou a mutação persistente de watermark_common em CI #48864924040; controle no código restaurado passou 538/538 testes em #48865472824. Não é cobertura universal de mutações.
-- **V5/F-04/F-05/F-08:** seguem pendentes de ratificação/proveniência/sincronização no SHA final. **V6/F-01:** inventário e disposição documental dos 11 membros concluídos na matriz Stage A. **F-03:** disposto para a classe de mutação executada; **F-06:** APIs C16 identificadas, CPU-time continua SKIPPED; **F-07:** risco futuro registrado.
+- **V5/F-04/F-05/F-08:** naquele snapshot, permaneciam pendentes de ratificação/proveniência/sincronização no SHA final. **V6/F-01:** inventário e disposição documental dos 11 membros concluídos na matriz Stage A. **F-03:** disposto para a classe de mutação executada; **F-06:** APIs C16 identificadas, CPU-time continua SKIPPED; **F-07:** risco futuro registrado.
 
 O plano de execução, validação, publicação e nova auditoria está em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](R3_POST_AUDIT_ACTION_PLAN_20261211.md).
 
 **Estado preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED. Nenhum R1/R2, código de produção ou seleção de candidato é alterado. Nova auditoria somente após pacote integral publicado na main, SHA congelado e preflight READY FOR EXTERNAL AUDIT.
 
 
-## Addendum — primeira inspeção da Etapa A pós-auditoria (11/12/2026)
+## Addendum — primeira inspeção da Etapa A pós-auditoria (11/12/2026; snapshot histórico)
 
 A PR #1646 adiciona a matriz [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). O inventário F-01 cobre os 11 membros do workspace e os preserva como artefatos históricos para revalidação futura; não escolhe nem autoriza adoção. FUP-01 §§15–17 agora explicita as arestas diretas R2→P-A e P-A→P-D e a relação P-D→R2 apenas transitiva. O mutante deliberado que alterava `watermark_common` antes de `ResourceExhausted` foi morto pelo teste P-A/R2 em CI #48864924040; o código foi restaurado e coincide com main. O controle #48865472824 passou 538/538 testes, 0 erros, com fonte restaurada idêntica à main; F-03 está disposto para esta classe específica de mutação, sem generalização a outras mutações. F-06 identifica `perf_counter_ns()` e `thread_time_ns()`; CPU-time permanece SKIPPED por resolução observada acima do limiar. F-07 registra obrigações de overflow/horizonte para R4/R5, sem escolha de representação.
 
 Esta atualização é documental e ainda não está integrada à main. F-04 passou no HEAD documental da PR #1646 (`4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS); F-05 passou no branch com sincronização documental concluída. Publicação main e F-08 (ratificação explícita dos limites no SHA congelado) permanecem pendentes. **R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.**
 
 
-## Addendum — publicação pós-auditoria e disposição F-08 (11/12/2026)
+## Addendum — publicação pós-auditoria e disposição F-08 (11/12/2026; snapshot pré-ratificação)
 
 A PR [#1646](https://github.com/leonardo201800478/SUN/pull/1646) foi integrada por squash merge, SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`. A CI #48866098223 passou no HEAD documental `c065e66f48e01fa049162fdd3ff346d3b40f1c6e`: change-impact, documentation hygiene e supervisor quality/unit PASS; R2, R3, Rust workspace, PowerShell, workflow validation, V1 isolation e PSG SKIPPED. A PR [#1648](https://github.com/leonardo201800478/SUN/pull/1648) sincronizou `WORK_STATE.md`, merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`; CI #48866646447 SUCCESS no HEAD `5b03708d8903017beab839462878336afa07d407`, com os mesmos limites de aplicabilidade.
 
-### F-08 — proposta de ratificação, ainda não ratificada neste SHA
+### F-08 — proposta de ratificação (registro histórico anterior à ratificação no SHA congelado)
 
 O registro histórico [R3_OWNER_ACCEPTANCE_LIMITS_20261209.md](R3_OWNER_ACCEPTANCE_LIMITS_20261209.md) preserva a aceitação explícita do responsável em 09/12/2026. A proposta abaixo transporta somente o escopo dessa aceitação; não converte limites em equivalência, não aprova R3 e não substitui a confirmação no SHA congelado.
 
@@ -586,7 +586,7 @@ O registro histórico [R3_OWNER_ACCEPTANCE_LIMITS_20261209.md](R3_OWNER_ACCEPTAN
 **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado. Nenhuma alteração em R1 ou oracle R2.
 
 
-## Addendum — proveniência da publicação da proposta F-08 pela PR #1649 (11/12/2026)
+## Addendum — proveniência da publicação da proposta F-08 pela PR #1649 (11/12/2026; estado pré-ratificação)
 
 A PR [#1649](https://github.com/leonardo201800478/SUN/pull/1649) integrou este addendum por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`. HEAD documental validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, documentation patch hygiene e quality/unit supervisor PASS; workflow validation, protótipos R3, isolamento V1, oracle R2, PSG, Rust workspace e PowerShell SKIPPED. A proposta F-08 e seus gatilhos de reabertura estão publicados na `main`, mas **não ratificados**. A aceitação histórica de 09/12 permanece distinta da ratificação no SHA de fechamento. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
 
