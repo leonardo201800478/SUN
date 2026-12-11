@@ -160,7 +160,7 @@ Entregas:
 
 ### Fase 2 — modelo de referência independente (R2)
 
-**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](R2_TRACEABILITY.md).
+**Status vigente: APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B permanece derivado, não um segundo oracle. Consulte também [R2_TRACEABILITY.md](docs/temporal-core/R2_TRACEABILITY.md).
 
 Entregas:
 - oráculo simples e independente do algoritmo/representação candidata;
