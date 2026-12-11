@@ -117,7 +117,7 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - SHA executável/código-testes R3 de referência: `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, CI #48562742052 SUCCESS, Windows x64; 234 testes R3 e W05 com sete testes/87 fixtures/116 cortes. Jobs R2 full-suite, Rust, PowerShell, PSG, V1 isolation e workflow validation foram SKIPPED.
 - SHA documental integrado usado na proveniência anterior: `78ed831ec106ae82044d3827d6912755362a845a`, CI #48563541894 SUCCESS. Esse resultado é distinto da execução de código/testes.
 - Esta atualização é documental e está na PR #1646; ainda não foi integrada à main. A CI aplicável deve ser lida no HEAD final da PR. Nenhum PASS de SHA anterior é transferido.
-- A aceitação de limites em 09/12 permanece decisão de escopo, não aprovação R3; não foi ratificada nesta etapa no SHA final.
+- **Snapshot histórico pré-ratificação:** a aceitação de limites em 09/12 era decisão de escopo, não aprovação R3; naquele momento, ainda não havia ratificação no SHA final.
 - FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED.
 
 ## 8. Estado da Etapa A
@@ -128,10 +128,10 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
 | F-04 | **PASS — SHA/CI DA PR RASTREADOS** | SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`; CI #48865925928 SUCCESS. SHA executável permanece distinto; congelamento final será após merge. |
-| F-05 | **PASS NO BRANCH / PUBLICAÇÃO PENDENTE** | README, ROADMAP, WORK_STATE, closeout, FUP-01, C16 e execution plan sincronizados na PR #1646; integrar à main antes de preflight. |
+| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados nos addenda. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
-| F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`; não aprova R3. |
+| F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d`; não aprova R3. |
 
 **Registro histórico da revisão inicial:** naquele momento, F-08 e publicação integral ainda estavam pendentes. O addendum §11 registra a ratificação e o preflight subsequentes; nenhuma dessas ações promove o gate R3.
 
