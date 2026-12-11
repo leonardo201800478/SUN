@@ -142,3 +142,12 @@ R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECT
 ## 9. Proveniência da publicação da proposta F-08 (11/12/2026)
 
 A PR #1649 foi integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`, a partir do HEAD documental `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, hygiene documental e supervisor quality/unit PASS; workflows funcionais e verificações não aplicáveis SKIPPED, nunca PASS. F-08 e seus gatilhos de reabertura estão publicados na `main`, mas a ratificação explícita no SHA de fechamento permanece pendente. A Etapa A continua PARCIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
+
+
+## 10. Ratificação F-08 e preflight final (11/12/2026)
+
+O responsável ratificou explicitamente a matriz F-08 e seus gatilhos de reabertura, tendo como referência congelada a `main` SHA `992581ced068d0f243355013aba553c20d12d46d`. A decisão aceita somente os limites residuais documentados; não aprova R3, não inicia R4/R5 e não autoriza produção CHRONOS/V2.
+
+A inspeção inicial de acessibilidade encontrou três links locais inválidos nos documentos operacionais (dois em `WORK_STATE.md`, um em `ROADMAP.md`). Os caminhos foram corrigidos nesta PR. O preflight integral será repetido no SHA final após o merge; até lá, não declarar Etapa A concluída nem READY FOR EXTERNAL AUDIT.
+
+R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
