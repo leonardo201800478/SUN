@@ -399,3 +399,18 @@ CPU-time permanece `SKIPPED_COARSE_RESOLUTION` (15.625.000 ns vs limite 10.000 n
 The W05 corpus was regenerated on executable HEAD `b917a2b634b116013ae335f4ac89e832706a37ae`, CI [#48409063344](https://github.com/leonardo201800478/SUN/actions/runs/48409063344) SUCCESS. The added `schedule_microstep()` chain test is now selected by the W05 emitter and covered by the Linux/Windows x64 byte-identical corpus (8 tests, 88 fixtures, 117 cuts; JSON SHA-256 `cbd3742b9eddde827598257074a92b7f62421669775e56016ad1bcf5f0b36342`).
 
 This is **functional evidence only**. `schedule_microstep()` remains excluded from the paired C16 performance matrix. No performance conclusion, native allocation claim, Rust runtime result, hardware SMS timing, frame pacing or 60 FPS evidence is inferred from the added test. Existing C16 reference campaign e2cdeeb and its measurement limits remain unchanged; the new W05 run does not replace or silently rerun that benchmark campaign.
+
+
+## 13. Clock API and resolution provenance — post-audit inspection (11/12/2026)
+
+Source inspection of `bench_p_a.py`, `bench_p_d_p_e.py` and `benchmark_statistics.py` on main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be` confirms:
+
+- Wall-time samples use `time.perf_counter_ns()` and are recorded in nanoseconds.
+- CPU-time samples use `time.thread_time_ns()` (current thread CPU time), also in nanoseconds.
+- `cpu_clock_resolution_ns()` estimates the CPU clock's observed resolution by polling `thread_time_ns()` while bounding the observation window with `perf_counter_ns()` for up to 100 ms; it returns the first positive delta observed.
+- `MAX_CPU_CLOCK_RESOLUTION_NS` is `10_000` ns. `cpu_clock_is_usable()` accepts only a positive integer resolution at or below that threshold.
+- The reference campaign reports Windows Server 2025 x64, Python 3.14.10, and observed `thread_time_ns` resolution of `15_625_000` ns. Therefore CPU-time is correctly `SKIPPED_COARSE_RESOLUTION`; only wall-time is retained.
+- The report does not provide a separate empirical resolution value for `perf_counter_ns()`. No numeric wall-clock resolution is inferred here.
+- Wall-time outliers may include host scheduler effects. These synthetic measurements are not production Rust performance, native heap/RSS, hardware SMS timing, frame pacing or 60 FPS evidence.
+
+This addendum closes identification of the APIs and the CPU-time rejection rule only. It does not upgrade CPU-time evidence or alter the C16 disposition: `SYNTHETIC_EXPERIMENT`.

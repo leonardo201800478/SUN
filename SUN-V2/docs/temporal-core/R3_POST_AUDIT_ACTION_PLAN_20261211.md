@@ -1,0 +1,126 @@
+# SUN V2 — plano de ações pós-auditoria externa (R3)
+
+**Data:** 11/12/2026
+**Estado:** PLANEJAMENTO — NÃO É APROVAÇÃO DE GATE
+**Gate ativo:** R3 — HOLD / NÃO APROVADO
+**Baseline:** main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`
+**Parecer de entrada:** avaliação externa recebida em 11/12/2026; recomendação KEEP R3 ON HOLD por acesso insuficiente, sem defeito técnico confirmado.
+
+## 1. Objetivo e autoridade
+
+Converter o parecer inconclusivo em ações verificáveis, eliminar lacunas de acesso/rastreabilidade e preparar nova avaliação independente sobre um único SHA integralmente publicado na `main`.
+
+Este plano não aprova R3, não inicia R4, não aprova R5, não seleciona P-A/P-D/P-E e não autoriza produção CHRONOS/V2. R0, R1 v0.3.22 e R2 v0.3.22 permanecem aprovados nos closeouts vigentes. A aceitação anterior dos limites residuais é aceitação de escopo, não aprovação do gate.
+
+A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou que não conseguiu examinar arquivos essenciais. A disposição permanece HOLD até a conclusão das ações abaixo.
+
+## 2. Triagem V1–V6
+
+| ID | Resultado | Evidência / ação |
+|---|---|---|
+| V1 — delta documental | **PASS (paths)** | Compare entre SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` e HEAD documental `78ed831ec106ae82044d3827d6912755362a845a` contém somente cinco arquivos Markdown: ROADMAP, WORK_STATE, R3_CLOSEOUT, FUP-01 e R3 execution plan. Manter SHA executável e SHA documental separados. |
+| V2 — isolamento R1/R2/produção | **PASS (paths)** | Compare da primeira-parent de #1642 (`c49acba3b38b1b0413fdaf553309fa4523320c6f`) até main atual não contém alterações em SUN-V2/crates, SUN-V2/verification/r2_reference, R1_TEMPORAL_CONTRACTS.md, native/ ou rust/. Inclui #1642–#1645. |
+| V3 — schedule_microstep | **PARTIAL (global)** | Há R2→P-A e P-A→P-D nos casos funcionais declarados; P-D→R2 é relação transitiva, não segunda comparação independente. Preservar PARTIAL; operação fica fora do W05 lifecycle corpus e C16. |
+| V4 — ResourceExhausted/atomicidade | **PASS — MUTATION CLASS EXERCISED** | CI #48864924040 matou a mutação persistente em `watermark_common` pelo teste P-A/R2; controle restaurado 538/538 PASS em #48865472824. Escopo limitado à classe executada. |
+| V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 continua PARTIAL e resíduos NOT COMPARABLE/CANDIDATE-LOCAL permanecem. O registro de aceitação de 09/12 referencia SHA anterior; ratificar documentalmente no SHA final, sem transformar aceitação de limites em aprovação R3. |
+| V6 — baseline Rust existente | **PASS — INVENTÁRIO/DISPOSIÇÃO DOCUMENTAL** | Matriz `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` cobre os 11 membros do workspace, PRs de origem, escopo, disposição e revalidação. Todos permanecem preservados como artefatos históricos; nenhum é adotado automaticamente. Revalidação técnica fica para fase autorizada. |
+
+## 3. Findings e disposição planejada
+
+| Finding | Severidade | Ação |
+|---|---|---|
+| F-01 — código Rust existente sob autorização histórica revogada | HIGH | **DISPOSTO DOCUMENTALMENTE:** inventário completo de 10 crates + 1 benchmark, com origem, escopo, KEEP/REVALIDATE e decisão explícita de não substituir/descartar/adotar nesta etapa. Ver matriz Stage A. |
+| F-02 — equivalência transitiva em schedule_microstep | MEDIUM | Preservar PARTIAL; identificar fixtures compartilhados e arestas de comparação. Não alegar equivalência direta P-D↔R2. |
+| F-03 — atomicidade ResourceExhausted | MEDIUM | **DISPOSTO PARA A MUTATION CLASS EXERCISED:** P-A/R2 matou a mutação persistente de `watermark_common` em #48864924040; controle no código restaurado passou 538/538 em #48865472824. Não generalizar a outras classes de mutação. |
+| F-04 — proveniência CI/SHA | MEDIUM | **PASS NO HEAD DA PR:** SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` permanece distinto. Jobs SKIPPED seguem explicitamente não-PASS. Após merge, registrar novo SHA main sem transferir CI. |
+| F-05 — sincronização documental | LOW | **PASS NO BRANCH:** README, ROADMAP, WORK_STATE, R3_CLOSEOUT, FUP-01, C16 audit e execution plan sincronizados na PR #1646; publicação main ainda pendente. |
+| F-06 — relógio C16 | MEDIUM | **DISPOSTO:** `perf_counter_ns()` para wall-time; `thread_time_ns()` para CPU-time; unidade ns; limiar 10.000 ns; Windows Server 2025 x64/Python 3.14.10 observou 15.625.000 ns, logo CPU-time SKIPPED. A resolução empírica de wall-time não está documentada. |
+| F-07 — overflow/horizonte Rust | MEDIUM | Registrar para R4/R5: checked arithmetic, overflow, saturação se aplicável, limites de conversão/horizonte e preservação de resto/fase. Python não prova inteiros finitos. |
+| F-08 — closeout/limites aceitos | LOW | Congelar SHA, listar limites aceitos com IDs/classificações e gatilhos de reabertura. |
+
+## 4. Sequência de execução
+
+### Etapa A — rastreabilidade e provas focadas
+
+1. Preservar os compares V1/V2 e anexar paths/resultados completos ao dossiê.
+2. Revisar FUP-01 §§15–17 para explicitar R2→P-A direto, P-A→P-D direto nos casos declarados, P-D→R2 transitivo e PARTIAL global.
+3. Revisar `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2` e `canonical_book`. Executar mutação discriminante que tente alterar estado antes de ResourceExhausted; exigir falha com mutante e PASS sem mutante. Se a infraestrutura não suportar o alvo, registrar BLOCKED; não alegar mutant-killed.
+4. Inspecionar a tabela F-01. Deve listar crate/componente, PR de origem, SHA/autoridade histórica, estado, revalidação necessária, relação com P-A/P-D/P-E e decisão pendente para R4. Presença na main não equivale a aprovação.
+5. Confirmar no código C16 os relógios efetivamente usados; documentar API, unidade, resolução, runner e métricas utilizáveis. Não usar percentis/CPU-time incompatíveis com a resolução.
+6. Inserir F-07 no dossiê de riscos de R4. Não escolher u64/u128 nem política de overflow nesta etapa.
+7. Atualizar F-04/F-05/F-08 com proveniência e consistência no SHA final. Referenciar a aceitação de 09/12 como decisão de escopo e ratificá-la no SHA de fechamento, sem reescrever o registro histórico.
+
+**Saída A:** V1–V6 com evidência; F-01–F-08 resolvidos ou formalmente dispostos; acesso incompleto não confundido com defeito técnico.
+
+### Etapa B — validação proporcional
+
+1. Executar testes focados alterados e suíte R3 completa no SHA executável exato.
+2. Executar R2 independente se o diff/risco/matriz exigir; caso contrário, registrar SKIPPED/NOT RUN, nunca PASS.
+3. Preservar W05: sete testes, 87 fixtures, 116 cortes, separados em 33 diferenciais e 83 propriedades. Não incluir schedule_microstep no corpus lifecycle.
+4. Validar hashes, manifests, fixtures, runners e equivalência de corpora quando esses artefatos forem alterados.
+5. Rodar higiene documental e checks aplicáveis. Alteração Python exige testes Python pertinentes; alteração apenas documental não exige testes Rust sem justificativa. SKIPPED continua SKIPPED.
+6. Não repetir campanha C16 ampla sem mudança de código, hipótese de medição, contraexemplo ou lacuna decisória nova. e2cdeeb permanece referência histórica; C16 continua sintético, sem provar runtime Rust, RSS nativo, hardware SMS, frame pacing ou 60 FPS.
+
+**Saída B:** CI e artefatos vinculados ao SHA exato, sem herança de resultados anteriores.
+
+### Etapa C — closeout e preflight de nova auditoria
+
+1. Atualizar R3_CLOSEOUT, FUP-01, C16 audit, execution plan, WORK_STATE, ROADMAP e README sem apagar addenda históricos.
+2. Consolidar findings com ID, severidade, evidência, disposição, SHA e CI.
+3. Fazer merge de todos os artefatos e congelar um SHA único da main.
+4. Executar preflight de existência/acessibilidade: paths, links, conteúdo integral, fixtures, corpora, runners, workflows e ZIP gerado do mesmo SHA.
+5. Não iniciar auditoria enquanto material obrigatório estiver ausente ou apenas em branch, PR, anexo ou conversa.
+6. Exigir que o revisor declare arquivos efetivamente inspecionados, SHA examinado, limitações de acesso e evidência de cada finding.
+
+**Saída C:** READY FOR EXTERNAL AUDIT; caso contrário, NOT READY / BLOCKED com pendências enumeradas.
+
+### Etapa D — decisão formal R3
+
+Após nova avaliação com acesso completo:
+- **APPROVE R3 WITH CONDITIONS:** critérios materiais satisfeitos e limitações residuais explicitamente aceitas no SHA exato.
+- **KEEP R3 ON HOLD:** evidência insuficiente ou finding material sem disposição.
+- **REJECT R3:** defeito técnico/contratual reproduzível que invalide o pacote no escopo declarado.
+
+A decisão é explícita do responsável, ligada ao SHA e acompanhada do closeout. CI verde ou parecer externo isolado não aprova R3.
+
+### Etapa E — gates posteriores
+
+1. R4 somente após R3 aprovado e autorização separada. Revisar R1, oracle R2, dossiê R3, baseline Rust, avanço limitado, causalidade/simultaneidade, deadlines, TW/WAIT, transações retomáveis, SAMPLE/COMMIT exactly-once, IRQ/NMI/acknowledge, snapshot/replay e isolamento do host.
+2. R5 somente após R4 aprovado. Deliberar arquitetura, ADRs, interfaces, representação temporal, agenda/dispatch, overflow, UNKNOWNs, orçamento e plano SMS.
+3. Somente R5 vigente aprovado libera nova produção CHRONOS/V2. Primeira fatia vertical SMS; SG-1000 somente após estabilização SMS.
+
+## 5. Limites inalteráveis
+
+- R1 v0.3.22 e oracle R2 v0.3.22 permanecem imutáveis; reabertura exige processo próprio.
+- W06 físico = UNKNOWN.
+- W07 relação física B/C = UNKNOWN/BLOCKED; não inferir precedência pela ordem de inserção.
+- W09 snapshot/ledger = CANDIDATE-LOCAL onde identidade/owner/effect não foi demonstrada; não alegar snapshot integral SMS.
+- FUP-01 = PARTIAL enquanto resíduos não comparáveis/candidate-local persistirem.
+- C16 = SYNTHETIC_EXPERIMENT; não prova heap nativo/RSS/churn, runtime integrado, hardware SMS, frame pacing ou 60 FPS.
+- NO CANDIDATE SELECTED; não ranquear P-A/P-D/P-E por microbenchmarks sintéticos.
+- Nenhuma produção CHRONOS/V2 antes de R5; S0/OutRun permanece fora do escopo.
+- Parecer de IA é evidência auxiliar, não autoridade de gate.
+
+## 6. Critério de conclusão
+
+1. V1–V6 fechados com evidência no SHA.
+2. F-01–F-08 resolvidos ou formalmente dispostos.
+3. Closeout, matriz e estado operacional coerentes.
+4. Pacote integral publicado e preflight READY FOR EXTERNAL AUDIT.
+5. Nova auditoria concluída e decisão explícita R3 registrada pelo responsável.
+
+Até lá: **R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.**
+
+
+## 7. Atualização da Etapa A — inspeção documental (11/12/2026)
+
+O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados e limites da primeira inspeção:
+
+- **F-01/V6:** inventário e disposição documental concluídos para os 11 membros do workspace. Todos são preservados como artefatos históricos; todos exigem revalidação antes de eventual reutilização. Nenhum é selecionado, substituído ou descartado nesta etapa.
+- **F-02/V3:** grafo R2→P-A e P-A→P-D direto nos testes nomeados; P-D→R2 é transitivo. PARTIAL global permanece.
+- **F-03/V4:** testes verificam `ResourceExhausted`, projeção canônica e identidade do objeto, e matou o mutante persistente de `watermark_common`; controle no código restaurado ainda pendente. PARTIAL.
+- **F-06:** APIs e limiar identificados; CPU-time segue SKIPPED por resolução 15.625.000 ns acima do limiar 10.000 ns. Nenhuma resolução numérica de wall-time foi inventada.
+- **F-07:** obrigações de checked arithmetic, overflow, horizonte, conversão e fase/resto registradas como riscos futuros, sem decisão u64/u128.
+- **F-04:** PASS no SHA documental da PR `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; jobs SKIPPED não são PASS. **F-05:** PASS no branch; publicação main pendente. **F-08:** pendente de ratificação de escopo no SHA congelado.
+
+A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.

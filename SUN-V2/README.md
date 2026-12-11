@@ -1,6 +1,6 @@
 # SUN V2
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 é o gate ativo (HOLD / NÃO APROVADO; correções e reconciliação em andamento); R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a [política proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 11/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD / NÃO APROVADO após avaliação externa inconclusiva por acesso insuficiente; plano de reconciliação em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). Evidências iniciais da Etapa A: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma produção autorizada antes de R5.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -8,7 +8,7 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; **R3 é o gate ativo (HOLD / NÃO APROVADO; correções e reconciliação em andamento)**; R4 NÃO INICIADO; R5 NÃO APROVADO. As pendências atuais de R3 e a sequência operacional estão no [ROADMAP.md](ROADMAP.md) e no [WORK_STATE.md](WORK_STATE.md). O closeout R2 vigente é [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge da PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle. Nenhuma seleção de candidato ou produção antes de R5.
+**Fase atual:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; **R3 é o gate ativo (HOLD / NÃO APROVADO; reconciliação pós-auditoria em andamento)**; R4 NÃO INICIADO; R5 NÃO APROVADO. As pendências atuais de R3 e a sequência operacional estão no [plano pós-auditoria](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md), [ROADMAP.md](ROADMAP.md) e [WORK_STATE.md](WORK_STATE.md). O closeout R2 vigente é [R2_CLOSEOUT_V0_3_22_20261209.md](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800 e merge da PR #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle. Nenhuma seleção de candidato ou produção antes de R5.
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO — v0.3.22.** Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) e [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).

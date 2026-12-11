@@ -536,3 +536,27 @@ A revisão da sequência operacional da main identificou que o follow-up #1639 h
 A correção candidata mantém o W05 lifecycle corpus em sete testes e registra `schedule_microstep` em metadado separado, com as relações R2→P-A e P-A→P-D. AUD-W05-02 recebe dois testes encadeados independentes: P-A/R2 e P-D/P-A, ambos com progressão 0→1→2, limite 2, terceira solicitação `ResourceExhausted` e rejeição sem mutação. Os testes ficam na suíte funcional R3, fora do corpus W05 e fora do benchmark C16.
 
 A CI [#48562742052](https://github.com/leonardo201800478/SUN/actions/runs/48562742052) terminou SUCCESS no SHA exato `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, com 234 testes R3, W05 sete testes/87 fixtures/116 cortes, change-impact, higiene documental e quality/unit meta-gate PASS. A execução foi Windows x64 somente; jobs R2 full-suite, Rust, PowerShell, PSG, V1 isolation e workflow validation foram SKIPPED. A revisão adversarial independente e a decisão formal continuam pendentes: FUP-01 PARTIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2, contrato R1 ou oracle R2 é alterado.
+
+---
+
+## Addendum — triagem do parecer externo e plano pós-auditoria (11/12/2026)
+
+Foi recebido parecer externo independente sobre R3 com recomendação **KEEP R3 ON HOLD**. O revisor declarou acesso insuficiente a artefatos centrais (código/testes P-A/P-D/P-E, fixtures/corpora/runners, matriz FUP-01, closeout, execution plan e proveniência CI). Portanto, a conclusão é **INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE**, não FAIL técnico; nenhum defeito técnico foi confirmado pelo parecer.
+
+Triagem inicial:
+- **V1 — PASS por paths:** o compare entre SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` e HEAD documental `78ed831ec106ae82044d3827d6912755362a845a` contém somente cinco arquivos Markdown.
+- **V2 — PASS por paths:** da primeira-parent da PR #1642 até main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`, não há alteração nos paths protegidos de crates, oracle R2, contrato R1, native ou rust.
+- **V3 — PARTIAL global:** preservar a relação transitiva P-D→P-A→R2; não alegar comparação independente P-D→R2.
+- **V4 — PASS para a classe de mutação executada:** teste P-A/R2 matou a mutação persistente de watermark_common em CI #48864924040; controle no código restaurado passou 538/538 testes em #48865472824. Não é cobertura universal de mutações.
+- **V5/F-04/F-05/F-08:** seguem pendentes de ratificação/proveniência/sincronização no SHA final. **V6/F-01:** inventário e disposição documental dos 11 membros concluídos na matriz Stage A. **F-03:** disposto para a classe de mutação executada; **F-06:** APIs C16 identificadas, CPU-time continua SKIPPED; **F-07:** risco futuro registrado.
+
+O plano de execução, validação, publicação e nova auditoria está em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](R3_POST_AUDIT_ACTION_PLAN_20261211.md).
+
+**Estado preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED. Nenhum R1/R2, código de produção ou seleção de candidato é alterado. Nova auditoria somente após pacote integral publicado na main, SHA congelado e preflight READY FOR EXTERNAL AUDIT.
+
+
+## Addendum — primeira inspeção da Etapa A pós-auditoria (11/12/2026)
+
+A PR #1646 adiciona a matriz [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). O inventário F-01 cobre os 11 membros do workspace e os preserva como artefatos históricos para revalidação futura; não escolhe nem autoriza adoção. FUP-01 §§15–17 agora explicita as arestas diretas R2→P-A e P-A→P-D e a relação P-D→R2 apenas transitiva. O mutante deliberado que alterava `watermark_common` antes de `ResourceExhausted` foi morto pelo teste P-A/R2 em CI #48864924040; o código foi restaurado e coincide com main. O controle #48865472824 passou 538/538 testes, 0 erros, com fonte restaurada idêntica à main; F-03 está disposto para esta classe específica de mutação, sem generalização a outras mutações. F-06 identifica `perf_counter_ns()` e `thread_time_ns()`; CPU-time permanece SKIPPED por resolução observada acima do limiar. F-07 registra obrigações de overflow/horizonte para R4/R5, sem escolha de representação.
+
+Esta atualização é documental e ainda não está integrada à main. F-04 passou no HEAD documental da PR #1646 (`4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS); F-05 passou no branch com sincronização documental concluída. Publicação main e F-08 (ratificação explícita dos limites no SHA congelado) permanecem pendentes. **R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.**

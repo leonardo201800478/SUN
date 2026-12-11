@@ -18,15 +18,15 @@
 
 ## Plano operacional vigente — R3 → R4 → R5
 
-**Estado de execução em 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. O trabalho ativo começa em **R3**. R4 ainda não foi iniciado e R5 não está aprovado. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
+**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). O inventário e a primeira disposição documental da Etapa A estão em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md); F-03 e a ratificação final permanecem pendentes. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
 
 ### 1. R3 — fechar lacunas materiais e reconciliar evidências
 
 **Estado formal: HOLD / NÃO APROVADO.** R3 é o gate ativo para correções e reconciliação; o trabalho pode avançar, mas o gate não está aprovado até decisão formal.
 
-Trabalhar sobre as branches e PRs existentes #1634 e #1636, preservando a topologia e os históricos. Antes de alterar essas branches, verificar base, HEAD e dependências; não incorporar conteúdo documental como se fosse evidência funcional.
+PRs #1634, #1636 e #1639 foram supersedidas pela #1642; preservar seus históricos e não retomar branches antigas sem inspeção de base, HEAD e dependências. Executar a sequência V1–V6/F-01–F-08 definida no plano pós-auditoria. Não incorporar conteúdo documental como se fosse evidência funcional.
 
-Disposições e pendências vigentes — atualização 10/12/2026:
+Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
 1. **AUD-W05-01 — COMPLETE:** `schedule_microstep` tem cobertura funcional separada R2→P-A e P-A→P-D, declarada em metadado `scope.separate_functional_coverage`, com `corpus_inclusion=EXCLUDED_BY_DESIGN`. Não integra as sete operações nem os sete testes do corpus W05 lifecycle; não é benchmarkada em C16.
 2. **AUD-W05-02 — COMPLETE:** testes separados validam a cadeia `0 → 1 → 2` em P-A/R2 e P-D/P-A. A terceira solicitação com limite 2 retorna `ResourceExhausted`, sem mutação/alteração da identidade do estado de entrada. Ambos rodam na suíte R3, fora do corpus W05.
