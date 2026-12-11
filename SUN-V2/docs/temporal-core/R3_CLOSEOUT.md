@@ -547,7 +547,7 @@ Triagem inicial:
 - **V1 — PASS por paths:** o compare entre SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` e HEAD documental `78ed831ec106ae82044d3827d6912755362a845a` contém somente cinco arquivos Markdown.
 - **V2 — PASS por paths:** da primeira-parent da PR #1642 até main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`, não há alteração nos paths protegidos de crates, oracle R2, contrato R1, native ou rust.
 - **V3 — PARTIAL global:** preservar a relação transitiva P-D→P-A→R2; não alegar comparação independente P-D→R2.
-- **V4 — PARTIAL:** teste de ResourceExhausted compara estado projetado completo e preserva identidade do estado de entrada; evidência do mutante discriminante ainda pendente.
+- **V4 — PARTIAL:** teste de ResourceExhausted compara projeção canônica e identidade; mutante persistente de watermark_common foi morto em CI #48864924040. Controle no código restaurado #48865238612 pendente.
 - **V5/V6 e F-01–F-08:** seguem o plano de ação; não são considerados fechados por documentação histórica.
 
 O plano de execução, validação, publicação e nova auditoria está em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](R3_POST_AUDIT_ACTION_PLAN_20261211.md).
