@@ -2,7 +2,7 @@
 
 > **ESTADO OPERACIONAL VIGENTE — 11/12/2026:** publicação pós-auditoria na `main`: PR #1646 merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`; PR #1648 merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`; PR #1649 merge SHA `27175847b288d95e3f7fd73879acf263b2fb5173`; PR #1650 merge SHA `992581ced068d0f243355013aba553c20d12d46d`. HEAD/CI: #1646 `c065e66f48e01fa049162fdd3ff346d3b40f1c6e` / #48866098223 SUCCESS; #1648 `5b03708d8903017beab839462878336afa07d407` / #48866646447 SUCCESS; #1649 `5a8d85f7a34c4c56e1e7e9d958f55340652ab722` / #48892227068 SUCCESS; #1650 `4ce314b019cff1301e9e96890d70cd3ab0665103` / #48892521839 SUCCESS. Nos quatro, change-impact, documentação e supervisor quality/unit PASS; jobs funcionais não aplicáveis SKIPPED, nunca PASS. R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. **R3 HOLD / NÃO APROVADO**; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum defeito técnico foi confirmado pelo parecer externo inconclusivo. F-08 foi ratificado pelo responsável, limitado à matriz publicada, no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. Plano: [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md); evidências: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md).
 >
-> **Triagem Etapa A:** F-01/V6 inventário documental dos 11 membros; F-02/V3 PARTIAL (R2→P-A e P-A→P-D diretos nos casos nomeados; P-D→R2 transitivo); F-03 disposto para a mutação persistente de `watermark_common` exercitada (CI #48864924040) e controle restaurado 538/538 (CI #48865472824), sem generalização; F-04 proveniência rastreada; F-05 publicado na `main`; F-06 CPU-time C16 SKIPPED por resolução grosseira; F-07 riscos de overflow/horizonte registrados sem decisão de representação; F-08 ainda aguarda ratificação no SHA de fechamento. FUP-01 PARTIAL.
+> **Triagem Etapa A:** F-01/V6 inventário documental dos 11 membros; F-02/V3 PARTIAL (R2→P-A e P-A→P-D diretos nos casos nomeados; P-D→R2 transitivo); F-03 disposto para a mutação persistente de `watermark_common` exercitada (CI #48864924040) e controle restaurado 538/538 (CI #48865472824), sem generalização; F-04 proveniência rastreada; F-05 publicado na `main`; F-06 CPU-time C16 SKIPPED por resolução grosseira; F-07 riscos de overflow/horizonte registrados sem decisão de representação; F-08 ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. FUP-01 PARTIAL.
 >
 > **Próximo trabalho:** concluir o preflight integral de conteúdo/acessibilidade no pacote que registra a ratificação; em seguida, solicitar nova auditoria externa independente. As PRs #1646–#1650 publicam plano, evidências, ratificação F-08 e sincronização operacional, mas não aprovam R3 nem iniciam R4.
 >
@@ -1650,7 +1650,9 @@ Consulta posterior confirmou que ambos os HEADs candidatos possuem execução R2
 Esta evidência corrige a observação anterior de que a CI completa aplicável ao HEAD #1626 ainda não estava visível. Ela é vinculada estritamente aos SHAs indicados e não se transfere à main nem a um SHA futuro. A reconciliação das branches com a main e a revisão adversarial independente permanecem pendentes; portanto, nenhuma das PRs está liberada para merge.
 
 
-## Etapa A pós-auditoria — primeira inspeção documental (11/12/2026)
+## Etapa A pós-auditoria — primeira inspeção documental (11/12/2026; snapshot histórico pré-ratificação)
+
+> Registro histórico do estado anterior à ratificação F-08 e à sincronização da PR #1650. O addendum posterior de ratificação prevalece em caso de divergência.
 
 - **Branch/PR:** `docs/r3-post-audit-action-plan`, PR [#1646](https://github.com/leonardo201800478/SUN/pull/1646); alterações ainda não integradas à main.
 - **Relatório:** [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md).
@@ -1662,7 +1664,7 @@ Esta evidência corrige a observação anterior de que a CI completa aplicável 
 - **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. F-04 passou no SHA documental da PR #1646 (`4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS); F-05 passou no branch com docs sincronizados. Publicação na main e F-08 (ratificação de escopo) permanecem pendentes.
 
 
-## Addendum — proveniência da PR #1649 (11/12/2026)
+## Addendum — proveniência da PR #1649 (11/12/2026; estado anterior à ratificação F-08)
 
 A PR [#1649](https://github.com/leonardo201800478/SUN/pull/1649) foi integrada por squash merge; merge SHA `27175847b288d95e3f7fd73879acf263b2fb5173`. HEAD validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, documentation patch hygiene e Windows x64 quality/unit regression PASS. GitHub Actions workflow validation, R3 disposable prototypes, V1 isolation, R2 reference, PSG, Rust workspace e PowerShell ficaram SKIPPED; não são PASS. A PR publicou a proposta F-08 e os gatilhos objetivos de reabertura em `R3_CLOSEOUT.md`; F-08 continua aguardando ratificação explícita no SHA de fechamento. Etapa A permanece PARCIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
 
