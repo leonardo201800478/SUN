@@ -15,7 +15,7 @@ A Etapa A avançou a rastreabilidade do baseline Rust, a leitura dos testes `sch
 | V2 — isolamento | **PASS (paths, evidência anterior preservada)** | Não transfere validação CI para SHA posterior. |
 | V3 — `schedule_microstep` | **PARTIAL (global)** | R2→P-A e P-A→P-D diretos nos casos declarados; P-D→R2 é transitivo, não uma terceira comparação independente. |
 | V4 — `ResourceExhausted` | **PASS — MUTATION CLASS EXERCISED** | Mutante persistente de `watermark_common` morto em #48864924040; controle restaurado 538/538 PASS em #48865472824. Escopo não cobre todas as mutações possíveis. |
-| V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 permanece PARTIAL; ratificação de escopo no SHA final ainda não foi feita. |
+| V5 — FUP-01/aceitação | **RATIFICADO COM RESSALVAS** | FUP-01 permanece PARTIAL; o responsável ratificou os limites e gatilhos F-08 no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. A ratificação não aprova R3. |
 | V6 — baseline Rust | **PASS — INVENTÁRIO E DISPOSIÇÃO DOCUMENTAL** | Todos os 11 membros do workspace foram listados. Revalidação técnica futura permanece pendente; não há seleção de arquitetura. |
 
 **Disposição de gate:** R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma alteração de código Rust, oracle R2 ou contrato R1 foi feita.
@@ -117,7 +117,7 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - SHA executável/código-testes R3 de referência: `982d322be9c0295d6c69130481ae7c0e0c4e10d4`, CI #48562742052 SUCCESS, Windows x64; 234 testes R3 e W05 com sete testes/87 fixtures/116 cortes. Jobs R2 full-suite, Rust, PowerShell, PSG, V1 isolation e workflow validation foram SKIPPED.
 - SHA documental integrado usado na proveniência anterior: `78ed831ec106ae82044d3827d6912755362a845a`, CI #48563541894 SUCCESS. Esse resultado é distinto da execução de código/testes.
 - Esta atualização é documental e está na PR #1646; ainda não foi integrada à main. A CI aplicável deve ser lida no HEAD final da PR. Nenhum PASS de SHA anterior é transferido.
-- A aceitação de limites em 09/12 permanece decisão de escopo, não aprovação R3; não foi ratificada nesta etapa no SHA final.
+- **Snapshot histórico pré-ratificação:** a aceitação de limites em 09/12 era decisão de escopo, não aprovação R3; naquele momento, ainda não havia ratificação no SHA final.
 - FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED.
 
 ## 8. Estado da Etapa A
@@ -127,16 +127,16 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
-| F-04 | **PASS — SHA/CI DA PR RASTREADOS** | SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`; CI #48865925928 SUCCESS. SHA executável permanece distinto; congelamento final será após merge. |
-| F-05 | **PASS NO BRANCH / PUBLICAÇÃO PENDENTE** | README, ROADMAP, WORK_STATE, closeout, FUP-01, C16 e execution plan sincronizados na PR #1646; integrar à main antes de preflight. |
+| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649 e #1650 registrados em `WORK_STATE.md`; SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
+| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados nos addenda. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
-| F-08 | **PENDENTE** | Ratificação de escopo no SHA final, com gatilhos de reabertura explícitos. |
+| F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d`; não aprova R3. |
 
-**Etapa A ainda não está concluída.** F-08 (ratificação de escopo) e publicação integral na main continuam pendentes. Nenhuma condição acima promove o gate R3.
+**Registro histórico da revisão inicial:** naquele momento, F-08 e publicação integral ainda estavam pendentes. O addendum §11 registra a ratificação e o preflight subsequentes; nenhuma dessas ações promove o gate R3.
 
 
-## 9. Publicação e F-08 — proposta de ratificação (11/12/2026)
+## 9. Publicação e F-08 — proposta de ratificação (11/12/2026; estado pré-ratificação)
 
 - PR #1646 integrada: merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`; CI #48866098223 SUCCESS no HEAD documental exato, com change-impact, hygiene e quality/unit supervisor PASS; testes funcionais R2/R3/Rust e verificações específicas não aplicáveis SKIPPED.
 - PR #1648 integrada: merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`; CI #48866646447 SUCCESS no HEAD documental exato, com change-impact, hygiene e quality/unit supervisor PASS; R2/R3/Rust e verificações específicas não aplicáveis SKIPPED.
@@ -144,13 +144,23 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - F-05: publicação documental na main concluída pelas PRs #1646/#1648. F-04: proveniência dos dois HEADs e CIs acima registrada separadamente.
 - F-08: proposta de limites e gatilhos de reabertura publicada no addendum de [R3_CLOSEOUT.md](R3_CLOSEOUT.md). A aceitação histórica de 09/12 é preservada em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`; a ratificação no SHA de fechamento continua pendente de confirmação explícita do responsável.
 
-**Estado da Etapa A:** PARCIAL. Publicação e proveniência documental concluídas; F-08 ainda não ratificado. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+**Estado histórico da Etapa A:** PARCIAL naquele estágio; publicação e proveniência documental concluídas, mas F-08 ainda não ratificado naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
 
 
-## 10. Proveniência da publicação da proposta F-08 (11/12/2026)
+## 10. Proveniência da publicação da proposta F-08 (11/12/2026; estado pré-ratificação)
 
 - PR #1649 integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`; HEAD validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS.
 - Change-impact, documentation patch hygiene e Windows x64 quality/unit regression PASS. Workflow validation, R3 disposable prototypes, V1 isolation, R2 reference, PSG, Rust workspace e PowerShell SKIPPED; não contabilizar como PASS.
 - F-05: proposta F-08, limites e gatilhos de reabertura publicados na `main`. F-08 continua aguardando ratificação explícita do responsável no SHA de fechamento.
 
-**Estado da Etapa A:** PARCIAL; preflight integral e ratificação F-08 pendentes. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+**Estado histórico da Etapa A:** PARCIAL naquele estágio; preflight integral e ratificação F-08 pendentes naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
+
+
+## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026)
+
+- **F-08:** ratificado explicitamente pelo responsável para a matriz de limites e gatilhos publicada em `R3_CLOSEOUT.md`, tendo como SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`.
+- **V5:** FUP-01 continua PARTIAL; a aceitação dos limites não transforma relações transitivas em comparação direta, não elimina UNKNOWN/BLOCKED e não seleciona candidato.
+- **Preflight:** a árvore Git completa do SHA congelado continha 1.311 entradas (`truncated=false`). A inspeção de links Markdown nos documentos operacionais encontrou três referências locais incorretas (duas em WORK_STATE, uma em ROADMAP); os caminhos corretos foram identificados e estão corrigidos nesta PR. Os links dos outros documentos operacionais examinados resolveram.
+- O preflight final de conteúdo/acessibilidade será repetido contra o SHA resultante do merge desta PR. Até essa repetição, a Etapa A não será declarada concluída nem READY FOR EXTERNAL AUDIT.
+
+**Gate preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado.
