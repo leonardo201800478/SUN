@@ -32,8 +32,8 @@ A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou 
 | F-01 — código Rust existente sob autorização histórica revogada | HIGH | **DISPOSTO DOCUMENTALMENTE:** inventário completo de 10 crates + 1 benchmark, com origem, escopo, KEEP/REVALIDATE e decisão explícita de não substituir/descartar/adotar nesta etapa. Ver matriz Stage A. |
 | F-02 — equivalência transitiva em schedule_microstep | MEDIUM | Preservar PARTIAL; identificar fixtures compartilhados e arestas de comparação. Não alegar equivalência direta P-D↔R2. |
 | F-03 — atomicidade ResourceExhausted | MEDIUM | **DISPOSTO PARA A MUTATION CLASS EXERCISED:** P-A/R2 matou a mutação persistente de `watermark_common` em #48864924040; controle no código restaurado passou 538/538 em #48865472824. Não generalizar a outras classes de mutação. |
-| F-04 — proveniência CI/SHA | MEDIUM | Registrar SHA executável, SHA documental, CI, artefatos e jobs SKIPPED separadamente. Nunca transferir PASS entre SHAs. |
-| F-05 — sincronização documental | LOW | Sincronizar README, ROADMAP, WORK_STATE, R3_CLOSEOUT e execution plan. |
+| F-04 — proveniência CI/SHA | MEDIUM | **PASS NO HEAD DA PR:** SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` permanece distinto. Jobs SKIPPED seguem explicitamente não-PASS. Após merge, registrar novo SHA main sem transferir CI. |
+| F-05 — sincronização documental | LOW | **PASS NO BRANCH:** README, ROADMAP, WORK_STATE, R3_CLOSEOUT, FUP-01, C16 audit e execution plan sincronizados na PR #1646; publicação main ainda pendente. |
 | F-06 — relógio C16 | MEDIUM | **DISPOSTO:** `perf_counter_ns()` para wall-time; `thread_time_ns()` para CPU-time; unidade ns; limiar 10.000 ns; Windows Server 2025 x64/Python 3.14.10 observou 15.625.000 ns, logo CPU-time SKIPPED. A resolução empírica de wall-time não está documentada. |
 | F-07 — overflow/horizonte Rust | MEDIUM | Registrar para R4/R5: checked arithmetic, overflow, saturação se aplicável, limites de conversão/horizonte e preservação de resto/fase. Python não prova inteiros finitos. |
 | F-08 — closeout/limites aceitos | LOW | Congelar SHA, listar limites aceitos com IDs/classificações e gatilhos de reabertura. |
@@ -121,6 +121,6 @@ O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados
 - **F-03/V4:** testes verificam `ResourceExhausted`, projeção canônica e identidade do objeto, e matou o mutante persistente de `watermark_common`; controle no código restaurado ainda pendente. PARTIAL.
 - **F-06:** APIs e limiar identificados; CPU-time segue SKIPPED por resolução 15.625.000 ns acima do limiar 10.000 ns. Nenhuma resolução numérica de wall-time foi inventada.
 - **F-07:** obrigações de checked arithmetic, overflow, horizonte, conversão e fase/resto registradas como riscos futuros, sem decisão u64/u128.
-- **F-04/F-05/F-08:** permanecem em andamento ou pendentes até a CI no HEAD final, sincronização documental final e ratificação de escopo no SHA congelado.
+- **F-04:** PASS no SHA documental da PR `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; jobs SKIPPED não são PASS. **F-05:** PASS no branch; publicação main pendente. **F-08:** pendente de ratificação de escopo no SHA congelado.
 
 A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.
