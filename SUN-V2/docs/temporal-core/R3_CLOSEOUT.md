@@ -553,3 +553,10 @@ Triagem inicial:
 O plano de execução, validação, publicação e nova auditoria está em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](R3_POST_AUDIT_ACTION_PLAN_20261211.md).
 
 **Estado preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED. Nenhum R1/R2, código de produção ou seleção de candidato é alterado. Nova auditoria somente após pacote integral publicado na main, SHA congelado e preflight READY FOR EXTERNAL AUDIT.
+
+
+## Addendum — primeira inspeção da Etapa A pós-auditoria (11/12/2026)
+
+A PR #1646 adiciona a matriz [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). O inventário F-01 cobre os 11 membros do workspace e os preserva como artefatos históricos para revalidação futura; não escolhe nem autoriza adoção. FUP-01 §§15–17 agora explicita as arestas diretas R2→P-A e P-A→P-D e a relação P-D→R2 apenas transitiva. O teste de `ResourceExhausted` verifica estado/projeção/identidade, mas nenhum mutante deliberado foi executado; F-03 permanece PARTIAL. F-06 identifica `perf_counter_ns()` e `thread_time_ns()`; CPU-time permanece SKIPPED por resolução observada acima do limiar. F-07 registra obrigações de overflow/horizonte para R4/R5, sem escolha de representação.
+
+Esta atualização é documental e ainda não está integrada à main. F-04/F-05/F-08 continuam pendentes até CI no HEAD final, sincronização documental e ratificação explícita dos limites no SHA congelado. **R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.**
