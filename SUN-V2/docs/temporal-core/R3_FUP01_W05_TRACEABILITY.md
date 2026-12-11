@@ -340,6 +340,8 @@ The former P-D gap is closed at the prototype API level; it is no longer mapped 
 - **Limit:** this is a disposable Python prototype comparison. It does not prove a physical SMS delta-cycle ordering or authorize production CHRONOS code. The P-D/P-E paired benchmark matrix explicitly excludes `schedule_microstep`; no performance claim is made for this new operation.
 - **W05 corpus metadata (AUD-W05-01):** `schedule_microstep` is separate functional coverage, not one of the seven shared W05 lifecycle operations. The W05 emitter records its R2→P-A and P-A→P-D test mapping under `scope.separate_functional_coverage` and deliberately excludes it from the seven-test lifecycle corpus. The operation is also excluded from C16 performance measurement.
 
+**Comparison graph clarification (post-audit 11/12/2026):** the direct edges are R2→P-A through `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2`, and P-A→P-D through `test_p_d_w05_schedule_microstep_chains_zero_one_two_then_rejects_over_limit_atomically`. P-D→R2 is only a transitive inference over the shared tested cases; it is not a third independent differential. This graph does not establish global equivalence outside those fixtures/descriptors. The overall FUP-01 disposition remains **PARTIAL**.
+
 ## 16. Per-input-class participants, generation precedence and effect identity
 
 The P-A `ADeadlineContext` and P-D `AgendaContext` now model separate participant declarations for `deadline_publish`, `deadline_cancel` and `deadline_replace`.
