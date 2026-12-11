@@ -127,7 +127,7 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
-| F-04 | **PASS — SHA/CI DA PR RASTREADOS** | SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`; CI #48865925928 SUCCESS. SHA executável permanece distinto; congelamento final será após merge. |
+| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649 e #1650 registrados em `WORK_STATE.md`; SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
 | F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados nos addenda. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
