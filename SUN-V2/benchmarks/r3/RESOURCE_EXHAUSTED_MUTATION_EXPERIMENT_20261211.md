@@ -1,7 +1,7 @@
 # Controlled mutation experiment — ResourceExhausted atomicity
 
-**Date:** 11/12/2026  
-**Purpose:** verify that the existing P-A/R2 regression detects persistent mutation of the caller-owned book before `ResourceExhausted` is returned.  
+**Date:** 11/12/2026
+**Purpose:** verify that the existing P-A/R2 regression detects persistent mutation of the caller-owned book before `ResourceExhausted` is returned.
 **Scope:** disposable Python R3 prototype only; no R1, R2, Rust or production code.
 
 ## Mutant
