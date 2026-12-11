@@ -23,18 +23,18 @@ A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou 
 | V3 — schedule_microstep | **PARTIAL (global)** | Há R2→P-A e P-A→P-D nos casos funcionais declarados; P-D→R2 é relação transitiva, não segunda comparação independente. Preservar PARTIAL; operação fica fora do W05 lifecycle corpus e C16. |
 | V4 — ResourceExhausted/atomicidade | **PARTIAL (mutação pendente)** | O teste compara resultado e projeção integral do livro e preserva identidade dos livros de entrada na rejeição. Falta registrar evidência de mutante discriminante morto para a mutação relevante. |
 | V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 continua PARTIAL e resíduos NOT COMPARABLE/CANDIDATE-LOCAL permanecem. O registro de aceitação de 09/12 referencia SHA anterior; ratificar documentalmente no SHA final, sem transformar aceitação de limites em aprovação R3. |
-| V6 — baseline Rust existente | **PENDENTE** | Inspecionar a tabela de disposição citada pelo revisor e confirmar cobertura de cada crate/componente publicado. Se ausente/incompleta, criar matriz manter/revalidar, substituir ou descartar e declarar se o baseline entra na comparação de R4. |
+| V6 — baseline Rust existente | **PASS — INVENTÁRIO/DISPOSIÇÃO DOCUMENTAL** | Matriz `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` cobre os 11 membros do workspace, PRs de origem, escopo, disposição e revalidação. Todos permanecem preservados como artefatos históricos; nenhum é adotado automaticamente. Revalidação técnica fica para fase autorizada. |
 
 ## 3. Findings e disposição planejada
 
 | Finding | Severidade | Ação |
 |---|---|---|
-| F-01 — código Rust existente sob autorização histórica revogada | HIGH | Inventariar crates/PRs publicados e dispor cada componente. Não remover automaticamente nem tratá-los como escolha arquitetural aprovada. |
+| F-01 — código Rust existente sob autorização histórica revogada | HIGH | **DISPOSTO DOCUMENTALMENTE:** inventário completo de 10 crates + 1 benchmark, com origem, escopo, KEEP/REVALIDATE e decisão explícita de não substituir/descartar/adotar nesta etapa. Ver matriz Stage A. |
 | F-02 — equivalência transitiva em schedule_microstep | MEDIUM | Preservar PARTIAL; identificar fixtures compartilhados e arestas de comparação. Não alegar equivalência direta P-D↔R2. |
 | F-03 — atomicidade ResourceExhausted | MEDIUM | Confirmar estado completo/identidade de entrada e executar mutante que altere estado antes do erro; provar que o teste o mata. |
 | F-04 — proveniência CI/SHA | MEDIUM | Registrar SHA executável, SHA documental, CI, artefatos e jobs SKIPPED separadamente. Nunca transferir PASS entre SHAs. |
 | F-05 — sincronização documental | LOW | Sincronizar README, ROADMAP, WORK_STATE, R3_CLOSEOUT e execution plan. |
-| F-06 — relógio C16 | MEDIUM | Identificar no código API exata de wall-time e CPU-time, unidade, resolução, plataforma e runner. CPU-time Windows permanece SKIPPED se a resolução não satisfizer o limiar. |
+| F-06 — relógio C16 | MEDIUM | **DISPOSTO:** `perf_counter_ns()` para wall-time; `thread_time_ns()` para CPU-time; unidade ns; limiar 10.000 ns; Windows Server 2025 x64/Python 3.14.10 observou 15.625.000 ns, logo CPU-time SKIPPED. A resolução empírica de wall-time não está documentada. |
 | F-07 — overflow/horizonte Rust | MEDIUM | Registrar para R4/R5: checked arithmetic, overflow, saturação se aplicável, limites de conversão/horizonte e preservação de resto/fase. Python não prova inteiros finitos. |
 | F-08 — closeout/limites aceitos | LOW | Congelar SHA, listar limites aceitos com IDs/classificações e gatilhos de reabertura. |
 
@@ -110,3 +110,17 @@ A decisão é explícita do responsável, ligada ao SHA e acompanhada do closeou
 5. Nova auditoria concluída e decisão explícita R3 registrada pelo responsável.
 
 Até lá: **R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.**
+
+
+## 7. Atualização da Etapa A — inspeção documental (11/12/2026)
+
+O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados e limites da primeira inspeção:
+
+- **F-01/V6:** inventário e disposição documental concluídos para os 11 membros do workspace. Todos são preservados como artefatos históricos; todos exigem revalidação antes de eventual reutilização. Nenhum é selecionado, substituído ou descartado nesta etapa.
+- **F-02/V3:** grafo R2→P-A e P-A→P-D direto nos testes nomeados; P-D→R2 é transitivo. PARTIAL global permanece.
+- **F-03/V4:** testes verificam `ResourceExhausted`, projeção canônica e identidade do objeto, mas mutação deliberada não foi executada. PARTIAL / MUTATION NOT RUN.
+- **F-06:** APIs e limiar identificados; CPU-time segue SKIPPED por resolução 15.625.000 ns acima do limiar 10.000 ns. Nenhuma resolução numérica de wall-time foi inventada.
+- **F-07:** obrigações de checked arithmetic, overflow, horizonte, conversão e fase/resto registradas como riscos futuros, sem decisão u64/u128.
+- **F-04/F-05/F-08:** permanecem em andamento ou pendentes até a CI no HEAD final, sincronização documental final e ratificação de escopo no SHA congelado.
+
+A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.
