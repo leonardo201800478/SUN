@@ -22,7 +22,7 @@ A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou 
 | V2 — isolamento R1/R2/produção | **PASS (paths)** | Compare da primeira-parent de #1642 (`c49acba3b38b1b0413fdaf553309fa4523320c6f`) até main atual não contém alterações em SUN-V2/crates, SUN-V2/verification/r2_reference, R1_TEMPORAL_CONTRACTS.md, native/ ou rust/. Inclui #1642–#1645. |
 | V3 — schedule_microstep | **PARTIAL (global)** | Há R2→P-A e P-A→P-D nos casos funcionais declarados; P-D→R2 é relação transitiva, não segunda comparação independente. Preservar PARTIAL; operação fica fora do W05 lifecycle corpus e C16. |
 | V4 — ResourceExhausted/atomicidade | **PASS — MUTATION CLASS EXERCISED** | CI #48864924040 matou a mutação persistente em `watermark_common` pelo teste P-A/R2; controle restaurado 538/538 PASS em #48865472824. Escopo limitado à classe executada. |
-| V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 continua PARTIAL e resíduos NOT COMPARABLE/CANDIDATE-LOCAL permanecem. O registro de aceitação de 09/12 referencia SHA anterior; ratificar documentalmente no SHA final, sem transformar aceitação de limites em aprovação R3. |
+| V5 — FUP-01/aceitação | **RATIFICADO COM RESSALVAS** | FUP-01 continua PARTIAL e resíduos NOT COMPARABLE/CANDIDATE-LOCAL permanecem. Ratificação documental registrada para o SHA congelado `992581ced068d0f243355013aba553c20d12d46d`; não transforma aceitação de limites em aprovação R3. |
 | V6 — baseline Rust existente | **PASS — INVENTÁRIO/DISPOSIÇÃO DOCUMENTAL** | Matriz `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` cobre os 11 membros do workspace, PRs de origem, escopo, disposição e revalidação. Todos permanecem preservados como artefatos históricos; nenhum é adotado automaticamente. Revalidação técnica fica para fase autorizada. |
 
 ## 3. Findings e disposição planejada
@@ -33,10 +33,10 @@ A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou 
 | F-02 — equivalência transitiva em schedule_microstep | MEDIUM | Preservar PARTIAL; identificar fixtures compartilhados e arestas de comparação. Não alegar equivalência direta P-D↔R2. |
 | F-03 — atomicidade ResourceExhausted | MEDIUM | **DISPOSTO PARA A MUTATION CLASS EXERCISED:** P-A/R2 matou a mutação persistente de `watermark_common` em #48864924040; controle no código restaurado passou 538/538 em #48865472824. Não generalizar a outras classes de mutação. |
 | F-04 — proveniência CI/SHA | MEDIUM | **PASS NO HEAD DA PR:** SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` permanece distinto. Jobs SKIPPED seguem explicitamente não-PASS. Após merge, registrar novo SHA main sem transferir CI. |
-| F-05 — sincronização documental | LOW | **PASS NO BRANCH:** README, ROADMAP, WORK_STATE, R3_CLOSEOUT, FUP-01, C16 audit e execution plan sincronizados na PR #1646; publicação main ainda pendente. |
+| F-05 — sincronização documental | LOW | **PASS — PUBLICAÇÃO NA MAIN:** PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados no WORK_STATE e addenda. |
 | F-06 — relógio C16 | MEDIUM | **DISPOSTO:** `perf_counter_ns()` para wall-time; `thread_time_ns()` para CPU-time; unidade ns; limiar 10.000 ns; Windows Server 2025 x64/Python 3.14.10 observou 15.625.000 ns, logo CPU-time SKIPPED. A resolução empírica de wall-time não está documentada. |
 | F-07 — overflow/horizonte Rust | MEDIUM | Registrar para R4/R5: checked arithmetic, overflow, saturação se aplicável, limites de conversão/horizonte e preservação de resto/fase. Python não prova inteiros finitos. |
-| F-08 — closeout/limites aceitos | LOW | Congelar SHA, listar limites aceitos com IDs/classificações e gatilhos de reabertura. |
+| F-08 — closeout/limites aceitos | LOW | **RATIFICADO:** responsável confirmou a matriz e os gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`; ratificação de escopo, não aprovação R3. |
 
 ## 4. Sequência de execução
 
@@ -48,7 +48,7 @@ A avaliação não deve ser interpretada como FAIL técnico: o revisor declarou 
 4. Inspecionar a tabela F-01. Deve listar crate/componente, PR de origem, SHA/autoridade histórica, estado, revalidação necessária, relação com P-A/P-D/P-E e decisão pendente para R4. Presença na main não equivale a aprovação.
 5. Confirmar no código C16 os relógios efetivamente usados; documentar API, unidade, resolução, runner e métricas utilizáveis. Não usar percentis/CPU-time incompatíveis com a resolução.
 6. Inserir F-07 no dossiê de riscos de R4. Não escolher u64/u128 nem política de overflow nesta etapa.
-7. Atualizar F-04/F-05/F-08 com proveniência e consistência no SHA final. Referenciar a aceitação de 09/12 como decisão de escopo e ratificá-la no SHA de fechamento, sem reescrever o registro histórico.
+7. Atualizar F-04/F-05/F-08 com proveniência e consistência no SHA final. **F-08 ratificado** no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`; preservar a decisão histórica de 09/12 sem reescrevê-la.
 
 **Saída A:** V1–V6 com evidência; F-01–F-08 resolvidos ou formalmente dispostos; acesso incompleto não confundido com defeito técnico.
 
@@ -112,16 +112,16 @@ A decisão é explícita do responsável, ligada ao SHA e acompanhada do closeou
 Até lá: **R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO.**
 
 
-## 7. Atualização da Etapa A — inspeção documental (11/12/2026)
+## 7. Atualização da Etapa A — inspeção documental (11/12/2026; snapshot inicial)
 
 O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados e limites da primeira inspeção:
 
 - **F-01/V6:** inventário e disposição documental concluídos para os 11 membros do workspace. Todos são preservados como artefatos históricos; todos exigem revalidação antes de eventual reutilização. Nenhum é selecionado, substituído ou descartado nesta etapa.
 - **F-02/V3:** grafo R2→P-A e P-A→P-D direto nos testes nomeados; P-D→R2 é transitivo. PARTIAL global permanece.
-- **F-03/V4:** testes verificam `ResourceExhausted`, projeção canônica e identidade do objeto, e matou o mutante persistente de `watermark_common`; controle no código restaurado ainda pendente. PARTIAL.
+- **F-03/V4:** mutante persistente de `watermark_common` morto em CI #48864924040; controle no código restaurado passou 538/538 em #48865472824. Disposição limitada à classe de mutação executada; sem generalização.
 - **F-06:** APIs e limiar identificados; CPU-time segue SKIPPED por resolução 15.625.000 ns acima do limiar 10.000 ns. Nenhuma resolução numérica de wall-time foi inventada.
 - **F-07:** obrigações de checked arithmetic, overflow, horizonte, conversão e fase/resto registradas como riscos futuros, sem decisão u64/u128.
-- **F-04:** PASS no SHA documental da PR `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; jobs SKIPPED não são PASS. **F-05:** PASS no branch; publicação main pendente. **F-08:** pendente de ratificação de escopo no SHA congelado.
+- **F-04/F-05:** proveniência e publicação na main registradas pelas PRs #1646/#1648/#1649/#1650; checks funcionais não aplicáveis permanecem SKIPPED. **F-08:** ratificado com ressalvas no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`.
 
 A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.
 
