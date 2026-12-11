@@ -14,7 +14,7 @@ A Etapa A avançou a rastreabilidade do baseline Rust, a leitura dos testes `sch
 | V1 — delta documental | **PASS (paths, evidência anterior preservada)** | O compare anterior permanece limitado a paths; não é auditoria de conteúdo/semântica. |
 | V2 — isolamento | **PASS (paths, evidência anterior preservada)** | Não transfere validação CI para SHA posterior. |
 | V3 — `schedule_microstep` | **PARTIAL (global)** | R2→P-A e P-A→P-D diretos nos casos declarados; P-D→R2 é transitivo, não uma terceira comparação independente. |
-| V4 — `ResourceExhausted` | **PARTIAL / MUTATION NOT RUN** | Testes verificam código, projeção canônica e identidade do objeto; nenhum mutante foi executado nesta etapa. |
+| V4 — `ResourceExhausted` | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | Testes verificam código, projeção canônica e identidade do objeto; nenhum mutante foi executado nesta etapa. |
 | V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 permanece PARTIAL; ratificação de escopo no SHA final ainda não foi feita. |
 | V6 — baseline Rust | **PASS — INVENTÁRIO E DISPOSIÇÃO DOCUMENTAL** | Todos os 11 membros do workspace foram listados. Revalidação técnica futura permanece pendente; não há seleção de arquitetura. |
 
@@ -71,9 +71,11 @@ Nos testes, o limite é 2; as chamadas aceitas avançam 0→1 e 1→2; a terceir
 
 **FACT:** os testes existentes verificam `ResourceExhausted`, preservação do livro/estado em relação ao oracle/comparador, igualdade da projeção canônica e identidade do objeto de entrada no retorno de erro.
 
-**LIMITE:** nesta Etapa A não foi executado um mutante que altere o estado antes de retornar `ResourceExhausted`. Logo, não há resultado MUTANT KILLED. A inspeção do teste sugere que uma mutação persistente nos campos cobertos seria detectada pela comparação canônica/identidade, mas isso é análise estática, não evidência de execução.
+**Resultado executado:** no commit mutante `77b8e4a044424ca1f03cbf7fcdab4cc4259115c1`, a branch `schedule_microstep` alterou deliberadamente `ADeadlineBook.watermark_common` antes de retornar `ResourceExhausted`. CI [#48864924040](https://github.com/leonardo201800478/SUN/actions/runs/48864924040), Windows Server 2025 x64 / Python 3.14.10, executou a suíte R3 completa: 2 falhas, 0 erros. A falha primária foi `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2`, em `canonical_book`: P-A retornou `watermark_common = Fraction(10, 1)` e R2 manteve `None`. O teste P-D/P-A também detectou a projeção P-A alterada; não é uma segunda comparação independente contra R2. Artefato #16564299790, SHA-256 `b4ff7a022ef4de434dbb8b6ba69248b77643650fc141e7a57aab38a3bd1862b8`.
 
-**Disposição:** PARTIAL / MUTATION NOT RUN. Para fechar F-03, executar no harness isolado uma mutação deliberada no caminho de limite, confirmar que o teste-alvo falha por asserção, restaurar o código original e confirmar PASS no mesmo SHA de código/teste. Se o harness não puder isolar esse alvo, manter BLOCKED e não declarar a propriedade mutation-tested.
+O código original foi restaurado no commit `a68525924df2e6cdb89c3b126e61b6de36c500ee`; o blob da fonte restaurada (`557636dedf8e1836bb5fbf7e50daeb7630311a22`) coincide byte a byte com a fonte de `main`. CI de controle [#48865238612](https://github.com/leonardo201800478/SUN/actions/runs/48865238612) está pendente.
+
+**Disposição provisória:** MUTANT KILLED para esta classe específica de mutação; F-03 permanece PARTIAL até o controle no código restaurado concluir PASS. Não generalizar o resultado para outras mutações ou semântica física/produção.
 
 ## 5. F-06 — APIs de relógio C16
 
@@ -124,7 +126,7 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 |---|---|---|
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
-| F-03 | **PARTIAL / MUTATION NOT RUN** | Mutante deliberado e teste-alvo executados no mesmo checkout. |
+| F-03 | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | CI de controle precisa concluir PASS no código restaurado. |
 | F-04 | **PARCIALMENTE RASTREADO** | Atualizar proveniência após CI da PR e congelar SHA final da main. |
 | F-05 | **EM ANDAMENTO** | Sincronizar closeout/roadmap e estado operacional no SHA final. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
