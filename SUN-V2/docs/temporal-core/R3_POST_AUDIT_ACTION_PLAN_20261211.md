@@ -1,9 +1,9 @@
 # SUN V2 — plano de ações pós-auditoria externa (R3)
 
-**Data:** 11/12/2026  
-**Estado:** PLANEJAMENTO — NÃO É APROVAÇÃO DE GATE  
-**Gate ativo:** R3 — HOLD / NÃO APROVADO  
-**Baseline:** main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`  
+**Data:** 11/12/2026
+**Estado:** PLANEJAMENTO — NÃO É APROVAÇÃO DE GATE
+**Gate ativo:** R3 — HOLD / NÃO APROVADO
+**Baseline:** main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`
 **Parecer de entrada:** avaliação externa recebida em 11/12/2026; recomendação KEEP R3 ON HOLD por acesso insuficiente, sem defeito técnico confirmado.
 
 ## 1. Objetivo e autoridade
