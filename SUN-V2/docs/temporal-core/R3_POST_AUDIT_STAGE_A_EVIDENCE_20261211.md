@@ -14,7 +14,7 @@ A Etapa A avançou a rastreabilidade do baseline Rust, a leitura dos testes `sch
 | V1 — delta documental | **PASS (paths, evidência anterior preservada)** | O compare anterior permanece limitado a paths; não é auditoria de conteúdo/semântica. |
 | V2 — isolamento | **PASS (paths, evidência anterior preservada)** | Não transfere validação CI para SHA posterior. |
 | V3 — `schedule_microstep` | **PARTIAL (global)** | R2→P-A e P-A→P-D diretos nos casos declarados; P-D→R2 é transitivo, não uma terceira comparação independente. |
-| V4 — `ResourceExhausted` | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | CI #48864924040 matou a mutação persistente de `watermark_common`; controle no código restaurado #48865238612 ainda pendente. |
+| V4 — `ResourceExhausted` | **PASS — MUTATION CLASS EXERCISED** | Mutante persistente de `watermark_common` morto em #48864924040; controle restaurado 538/538 PASS em #48865472824. Escopo não cobre todas as mutações possíveis. |
 | V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 permanece PARTIAL; ratificação de escopo no SHA final ainda não foi feita. |
 | V6 — baseline Rust | **PASS — INVENTÁRIO E DISPOSIÇÃO DOCUMENTAL** | Todos os 11 membros do workspace foram listados. Revalidação técnica futura permanece pendente; não há seleção de arquitetura. |
 
@@ -73,9 +73,9 @@ Nos testes, o limite é 2; as chamadas aceitas avançam 0→1 e 1→2; a terceir
 
 **Resultado executado:** no commit mutante `77b8e4a044424ca1f03cbf7fcdab4cc4259115c1`, a branch `schedule_microstep` alterou deliberadamente `ADeadlineBook.watermark_common` antes de retornar `ResourceExhausted`. CI [#48864924040](https://github.com/leonardo201800478/SUN/actions/runs/48864924040), Windows Server 2025 x64 / Python 3.14.10, executou a suíte R3 completa: 2 falhas, 0 erros. A falha primária foi `test_schedule_microstep_chain_zero_one_two_then_rejects_over_limit_matches_r2`, em `canonical_book`: P-A retornou `watermark_common = Fraction(10, 1)` e R2 manteve `None`. O teste P-D/P-A também detectou a projeção P-A alterada; não é uma segunda comparação independente contra R2. Artefato #16564299790, SHA-256 `b4ff7a022ef4de434dbb8b6ba69248b77643650fc141e7a57aab38a3bd1862b8`.
 
-O código original foi restaurado no commit `a68525924df2e6cdb89c3b126e61b6de36c500ee`; o blob da fonte restaurada (`557636dedf8e1836bb5fbf7e50daeb7630311a22`) coincide byte a byte com a fonte de `main`. CI de controle [#48865238612](https://github.com/leonardo201800478/SUN/actions/runs/48865238612) está pendente.
+O código original foi restaurado no commit `a68525924df2e6cdb89c3b126e61b6de36c500ee`; o blob da fonte restaurada (`557636dedf8e1836bb5fbf7e50daeb7630311a22`) coincide byte a byte com a fonte de `main`. CI de controle [#48865472824](https://github.com/leonardo201800478/SUN/actions/runs/48865472824), no SHA restaurado `2b603b4b9af3dca4b3cd590682efa31219d59d3e`, concluiu o passo `complete_r3_unittest_suite = PASS`: 538 testes, 0 falhas, 0 erros. Artefato #16562959572, SHA-256 `14b9bb8e16f75918974a00750fed2cf0516ad96c49f8a70c1c926947c414ff92`. O relatório registra `exact_checkout_identity = PASS`, `r1_r2_protected_content_unchanged = PASS` e `worktree_clean_before_and_after = PASS`; R2 independente e produção permaneceram NOT RUN por escopo.
 
-**Disposição provisória:** MUTANT KILLED para esta classe específica de mutação; F-03 permanece PARTIAL até o controle no código restaurado concluir PASS. Não generalizar o resultado para outras mutações ou semântica física/produção.
+**Disposição:** **F-03 DISPOSTO PARA A CLASSE DE MUTAÇÃO EXECUTADA**: o teste mata a mutação persistente de `watermark_common` e o controle no código restaurado passou (538/538). Não generalizar o resultado para todas as mutações possíveis nem para semântica física/produção.
 
 ## 5. F-06 — APIs de relógio C16
 
@@ -126,11 +126,11 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 |---|---|---|
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
-| F-03 | **PARTIAL — MUTANT KILLED; CONTROL PENDING** | CI de controle precisa concluir PASS no código restaurado. |
+| F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
 | F-04 | **PARCIALMENTE RASTREADO** | Atualizar proveniência após CI da PR e congelar SHA final da main. |
 | F-05 | **EM ANDAMENTO** | Sincronizar closeout/roadmap e estado operacional no SHA final. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
 | F-08 | **PENDENTE** | Ratificação de escopo no SHA final, com gatilhos de reabertura explícitos. |
 
-**Etapa A ainda não está concluída.** F-03, F-04, F-05 e F-08 continuam com condições abertas. Nenhuma condição acima promove o gate R3.
+**Etapa A ainda não está concluída.** F-04, F-05 e F-08 continuam com condições abertas. Nenhuma condição acima promove o gate R3.
