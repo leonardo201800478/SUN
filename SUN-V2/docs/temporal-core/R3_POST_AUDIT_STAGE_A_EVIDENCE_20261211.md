@@ -127,10 +127,10 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
-| F-04 | **PARCIALMENTE RASTREADO** | Atualizar proveniência após CI da PR e congelar SHA final da main. |
-| F-05 | **EM ANDAMENTO** | Sincronizar closeout/roadmap e estado operacional no SHA final. |
+| F-04 | **PASS — SHA/CI DA PR RASTREADOS** | SHA documental `4d286187646d5e9f7d1d789eac844c696c7157d1`; CI #48865925928 SUCCESS. SHA executável permanece distinto; congelamento final será após merge. |
+| F-05 | **PASS NO BRANCH / PUBLICAÇÃO PENDENTE** | README, ROADMAP, WORK_STATE, closeout, FUP-01, C16 e execution plan sincronizados na PR #1646; integrar à main antes de preflight. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
 | F-08 | **PENDENTE** | Ratificação de escopo no SHA final, com gatilhos de reabertura explícitos. |
 
-**Etapa A ainda não está concluída.** F-04, F-05 e F-08 continuam com condições abertas. Nenhuma condição acima promove o gate R3.
+**Etapa A ainda não está concluída.** F-08 (ratificação de escopo) e publicação integral na main continuam pendentes. Nenhuma condição acima promove o gate R3.
