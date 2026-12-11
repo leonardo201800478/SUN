@@ -131,12 +131,12 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-05 | **PASS NO BRANCH / PUBLICAÇÃO PENDENTE** | README, ROADMAP, WORK_STATE, closeout, FUP-01, C16 e execution plan sincronizados na PR #1646; integrar à main antes de preflight. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
-| F-08 | **PENDENTE** | Ratificação de escopo no SHA final, com gatilhos de reabertura explícitos. |
+| F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`; não aprova R3. |
 
-**Etapa A ainda não está concluída.** F-08 (ratificação de escopo) e publicação integral na main continuam pendentes. Nenhuma condição acima promove o gate R3.
+**Registro histórico da revisão inicial:** naquele momento, F-08 e publicação integral ainda estavam pendentes. O addendum §11 registra a ratificação e o preflight subsequentes; nenhuma dessas ações promove o gate R3.
 
 
-## 9. Publicação e F-08 — proposta de ratificação (11/12/2026)
+## 9. Publicação e F-08 — proposta de ratificação (11/12/2026; estado pré-ratificação)
 
 - PR #1646 integrada: merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`; CI #48866098223 SUCCESS no HEAD documental exato, com change-impact, hygiene e quality/unit supervisor PASS; testes funcionais R2/R3/Rust e verificações específicas não aplicáveis SKIPPED.
 - PR #1648 integrada: merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`; CI #48866646447 SUCCESS no HEAD documental exato, com change-impact, hygiene e quality/unit supervisor PASS; R2/R3/Rust e verificações específicas não aplicáveis SKIPPED.
@@ -144,16 +144,16 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - F-05: publicação documental na main concluída pelas PRs #1646/#1648. F-04: proveniência dos dois HEADs e CIs acima registrada separadamente.
 - F-08: proposta de limites e gatilhos de reabertura publicada no addendum de [R3_CLOSEOUT.md](R3_CLOSEOUT.md). A aceitação histórica de 09/12 é preservada em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`; a ratificação no SHA de fechamento continua pendente de confirmação explícita do responsável.
 
-**Estado da Etapa A:** PARCIAL. Publicação e proveniência documental concluídas; F-08 ainda não ratificado. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+**Estado histórico da Etapa A:** PARCIAL naquele estágio; publicação e proveniência documental concluídas, mas F-08 ainda não ratificado naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
 
 
-## 10. Proveniência da publicação da proposta F-08 (11/12/2026)
+## 10. Proveniência da publicação da proposta F-08 (11/12/2026; estado pré-ratificação)
 
 - PR #1649 integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`; HEAD validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS.
 - Change-impact, documentation patch hygiene e Windows x64 quality/unit regression PASS. Workflow validation, R3 disposable prototypes, V1 isolation, R2 reference, PSG, Rust workspace e PowerShell SKIPPED; não contabilizar como PASS.
 - F-05: proposta F-08, limites e gatilhos de reabertura publicados na `main`. F-08 continua aguardando ratificação explícita do responsável no SHA de fechamento.
 
-**Estado da Etapa A:** PARCIAL; preflight integral e ratificação F-08 pendentes. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+**Estado histórico da Etapa A:** PARCIAL naquele estágio; preflight integral e ratificação F-08 pendentes naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
 
 
 ## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026)
