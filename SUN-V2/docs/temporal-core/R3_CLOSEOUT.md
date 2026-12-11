@@ -547,8 +547,8 @@ Triagem inicial:
 - **V1 — PASS por paths:** o compare entre SHA executável `982d322be9c0295d6c69130481ae7c0e0c4e10d4` e HEAD documental `78ed831ec106ae82044d3827d6912755362a845a` contém somente cinco arquivos Markdown.
 - **V2 — PASS por paths:** da primeira-parent da PR #1642 até main SHA `c84ef531c662de903978ff80e6bd83248cc7e8be`, não há alteração nos paths protegidos de crates, oracle R2, contrato R1, native ou rust.
 - **V3 — PARTIAL global:** preservar a relação transitiva P-D→P-A→R2; não alegar comparação independente P-D→R2.
-- **V4 — PARTIAL:** teste de ResourceExhausted compara projeção canônica e identidade; mutante persistente de watermark_common foi morto em CI #48864924040. Controle no código restaurado #48865238612 pendente.
-- **V5/V6 e F-01–F-08:** seguem o plano de ação; não são considerados fechados por documentação histórica.
+- **V4 — PASS para a classe de mutação executada:** teste P-A/R2 matou a mutação persistente de watermark_common em CI #48864924040; controle no código restaurado passou 538/538 testes em #48865472824. Não é cobertura universal de mutações.
+- **V5/F-04/F-05/F-08:** seguem pendentes de ratificação/proveniência/sincronização no SHA final. **V6/F-01:** inventário e disposição documental dos 11 membros concluídos na matriz Stage A. **F-03:** disposto para a classe de mutação executada; **F-06:** APIs C16 identificadas, CPU-time continua SKIPPED; **F-07:** risco futuro registrado.
 
 O plano de execução, validação, publicação e nova auditoria está em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](R3_POST_AUDIT_ACTION_PLAN_20261211.md).
 
