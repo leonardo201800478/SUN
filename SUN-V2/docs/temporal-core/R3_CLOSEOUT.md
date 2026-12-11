@@ -596,3 +596,10 @@ A PR [#1649](https://github.com/leonardo201800478/SUN/pull/1649) integrou este a
 O responsável ratificou a matriz de limites F-08 após congelamento da `main` em `992581ced068d0f243355013aba553c20d12d46d`. A resposta “Aprovado, prossiga ao terminar os gates” é registrada como aprovação da matriz de limites/gatilhos de reabertura publicada acima. Escopo ratificado: FUP-01/V3 PARTIAL; NOT COMPARABLE sem equivalência inventada; W09 CANDIDATE-LOCAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED sem precedência inferida por ordem de inserção; C16 sintético e CPU-time SKIPPED_COARSE_RESOLUTION; ausência de benchmark pareado para `schedule_microstep`; P-A/P-D/P-E NO CANDIDATE SELECTED. Aplicam-se os gatilhos objetivos de reabertura da tabela F-08.
 
 **Limite da decisão:** ratificação de escopo residual somente. Não é aprovação formal do gate R3, não inicia R4, não aprova R5, não seleciona candidato e não autoriza código de produção CHRONOS/V2.
+
+
+## Addendum — Etapa A pós-auditoria concluída / READY FOR EXTERNAL AUDIT (11/12/2026)
+
+No SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, a CI [#48893665651](https://github.com/leonardo201800478/SUN/actions/runs/48893665651) passou e gerou o artifact `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4` (ID `16577857915`). O ZIP fonte interno tem SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`; o artifact externo tem digest `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`. O pacote contém 1.101/1.101 blobs da árvore Git, incluindo 87 arquivos R3, 10 workflows e os documentos temporais; ZIP externo/interno íntegros, proveniência `push`/`main` conferida e links locais auditados resolvidos.
+
+**Etapa A CONCLUÍDA; READY FOR EXTERNAL AUDIT.** Isso não aprova R3. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nova auditoria externa independente é obrigatória antes de qualquer decisão de R3.
