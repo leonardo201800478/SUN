@@ -18,7 +18,7 @@
 
 ## Plano operacional vigente — R3 → R4 → R5
 
-**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). O inventário e a primeira disposição documental da Etapa A estão em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md); F-03 e a ratificação final permanecem pendentes. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
+**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). O inventário e a primeira disposição documental da Etapa A estão em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md); F-03 está disposto para a classe de mutação executada (mutante morto e controle 538/538); F-08/ratificação no SHA de fechamento permanece pendente. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
 
 ### 1. R3 — fechar lacunas materiais e reconciliar evidências
 

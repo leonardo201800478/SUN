@@ -1,6 +1,6 @@
 # SUN V2
 
-> **GOVERNANÇA VIGENTE — 11/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD / NÃO APROVADO após avaliação externa inconclusiva por acesso insuficiente; plano de reconciliação em [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). Evidências iniciais da Etapa A: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma produção autorizada antes de R5.
+> **GOVERNANÇA VIGENTE — 11/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD / NÃO APROVADO após avaliação externa inconclusiva por acesso insuficiente. PR #1646 publicou o plano/evidências pós-auditoria (merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`); PR #1648 sincronizou o estado operacional (merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`). F-01, F-03 (somente a classe de mutação exercitada), F-04, F-05, F-06 e F-07 estão documentalmente dispostos; F-02/V3 permanece PARTIAL; F-08 aguarda ratificação explícita no SHA de fechamento. Plano: [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md); evidências: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato selecionado; produção bloqueada até R5.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
