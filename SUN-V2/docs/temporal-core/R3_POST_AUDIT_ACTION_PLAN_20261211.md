@@ -124,3 +124,16 @@ O relatório `R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md` registra os resultados
 - **F-04:** PASS no SHA documental da PR `4d286187646d5e9f7d1d789eac844c696c7157d1`, CI #48865925928 SUCCESS; jobs SKIPPED não são PASS. **F-05:** PASS no branch; publicação main pendente. **F-08:** pendente de ratificação de escopo no SHA congelado.
 
 A Etapa A **não está concluída**. R3 continua HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado; nenhum candidato selecionado.
+
+
+## 8. Atualização de publicação e F-08 (11/12/2026)
+
+As PRs #1646 e #1648 foram integradas à `main`:
+- #1646 merge SHA `01e9f70ae45d4c5e2eb820830a616cfbf65df2b9`; CI #48866098223 SUCCESS no HEAD `c065e66f48e01fa049162fdd3ff346d3b40f1c6e`.
+- #1648 merge SHA `e2ffc9c12f1266a4710172c54a8ab0eb7abcbaaf`; CI #48866646447 SUCCESS no HEAD `5b03708d8903017beab839462878336afa07d407`.
+
+Em ambas, change-impact, documentação e supervisor quality/unit passaram. R2/R3/Rust e outros jobs não aplicáveis ficaram SKIPPED, não PASS. F-05 está publicado; F-04 tem proveniência dos HEADs/CI registrada. F-03 está disposto somente para a classe de mutação executada e controle correspondente; F-02 permanece PARTIAL; F-06 CPU-time SKIPPED; F-07 permanece risco futuro.
+
+O addendum de F-08 em `R3_CLOSEOUT.md` enumera os limites herdados da aceitação de 09/12 e gatilhos de reabertura. **F-08 continua PROPOSTA DOCUMENTADA / AGUARDANDO RATIFICAÇÃO EXPLÍCITA NO SHA DE FECHAMENTO**; não declarar Etapa A concluída nem READY FOR EXTERNAL AUDIT até essa confirmação e o preflight integral.
+
+R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
