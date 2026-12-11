@@ -595,8 +595,6 @@ def schedule_microstep(
     ):
         return ADeadlineResult(book, ADeadlineCode.INVALID_INPUT, "invalid microstep descriptor")
     if current_microstep >= book.max_microsteps:
-        # Deliberate mutation: corrupt the caller-owned state before reporting exhaustion.
-        object.__setattr__(book, "watermark_common", Fraction(at_common))
         return ADeadlineResult(book, ADeadlineCode.RESOURCE_EXHAUSTED, "microstep limit exhausted")
     if any(
         item.at_common == at_common and item.microstep > current_microstep
