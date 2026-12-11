@@ -1648,3 +1648,15 @@ Consulta posterior confirmou que ambos os HEADs candidatos possuem execução R2
 - **PR #1626**, HEAD `6b62032b50007b6bf4191b62c854c55829c9dd91`: run [#48546725351](https://github.com/leonardo201800478/SUN/actions/runs/48546725351) SUCCESS. R2 427/427 testes e 85/85 mutantes KILLED; R2-B derivado 411/411 e 26/26 KILLED; falhas/erros 0; worktree CLEAN. Change-impact, doc hygiene, R2 e quality/unit PASS; Rust, PowerShell, V1 isolation, PSG, R3 e workflow validation SKIPPED.
 
 Esta evidência corrige a observação anterior de que a CI completa aplicável ao HEAD #1626 ainda não estava visível. Ela é vinculada estritamente aos SHAs indicados e não se transfere à main nem a um SHA futuro. A reconciliação das branches com a main e a revisão adversarial independente permanecem pendentes; portanto, nenhuma das PRs está liberada para merge.
+
+
+## Etapa A pós-auditoria — primeira inspeção documental (11/12/2026)
+
+- **Branch/PR:** `docs/r3-post-audit-action-plan`, PR [#1646](https://github.com/leonardo201800478/SUN/pull/1646); alterações ainda não integradas à main.
+- **Relatório:** [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md).
+- **F-01/V6:** inventário documental dos 10 crates Rust e do pacote benchmark concluído. Todos ficam preservados como artefatos históricos, sujeitos a revalidação antes de eventual reutilização; nenhum foi selecionado, substituído ou descartado.
+- **F-02/V3:** comparação `schedule_microstep` é direta R2→P-A e P-A→P-D apenas nos testes/casos declarados; P-D→R2 é transitiva. FUP-01 permanece PARTIAL.
+- **F-03/V4:** os testes conferem `ResourceExhausted`, projeção canônica e identidade do estado; mutante deliberado não executado. Estado PARTIAL / MUTATION NOT RUN.
+- **F-06:** `perf_counter_ns()` wall-time e `thread_time_ns()` CPU-time, em ns; limiar CPU 10.000 ns; observado 15.625.000 ns em Windows Server 2025 x64/Python 3.14.10. CPU-time permanece SKIPPED_COARSE_RESOLUTION.
+- **F-07:** riscos de overflow/horizonte/checked arithmetic/fase-resto registrados para R4/R5; nenhuma escolha u64/u128.
+- **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. F-04/F-05/F-08 ainda dependem de CI final, sincronização final e ratificação de escopo no SHA congelado.
