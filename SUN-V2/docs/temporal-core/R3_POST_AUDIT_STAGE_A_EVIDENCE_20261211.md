@@ -15,7 +15,7 @@ A Etapa A avançou a rastreabilidade do baseline Rust, a leitura dos testes `sch
 | V2 — isolamento | **PASS (paths, evidência anterior preservada)** | Não transfere validação CI para SHA posterior. |
 | V3 — `schedule_microstep` | **PARTIAL (global)** | R2→P-A e P-A→P-D diretos nos casos declarados; P-D→R2 é transitivo, não uma terceira comparação independente. |
 | V4 — `ResourceExhausted` | **PASS — MUTATION CLASS EXERCISED** | Mutante persistente de `watermark_common` morto em #48864924040; controle restaurado 538/538 PASS em #48865472824. Escopo não cobre todas as mutações possíveis. |
-| V5 — FUP-01/aceitação | **PENDENTE** | FUP-01 permanece PARTIAL; ratificação de escopo no SHA final ainda não foi feita. |
+| V5 — FUP-01/aceitação | **RATIFICADO COM RESSALVAS** | FUP-01 permanece PARTIAL; o responsável ratificou os limites e gatilhos F-08 no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. A ratificação não aprova R3. |
 | V6 — baseline Rust | **PASS — INVENTÁRIO E DISPOSIÇÃO DOCUMENTAL** | Todos os 11 membros do workspace foram listados. Revalidação técnica futura permanece pendente; não há seleção de arquitetura. |
 
 **Disposição de gate:** R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma alteração de código Rust, oracle R2 ou contrato R1 foi feita.
@@ -154,3 +154,13 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - F-05: proposta F-08, limites e gatilhos de reabertura publicados na `main`. F-08 continua aguardando ratificação explícita do responsável no SHA de fechamento.
 
 **Estado da Etapa A:** PARCIAL; preflight integral e ratificação F-08 pendentes. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+
+
+## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026)
+
+- **F-08:** ratificado explicitamente pelo responsável para a matriz de limites e gatilhos publicada em `R3_CLOSEOUT.md`, tendo como SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`.
+- **V5:** FUP-01 continua PARTIAL; a aceitação dos limites não transforma relações transitivas em comparação direta, não elimina UNKNOWN/BLOCKED e não seleciona candidato.
+- **Preflight:** a árvore Git completa do SHA congelado continha 1.311 entradas (`truncated=false`). A inspeção de links Markdown nos documentos operacionais encontrou três referências locais incorretas (duas em WORK_STATE, uma em ROADMAP); os caminhos corretos foram identificados e estão corrigidos nesta PR. Os links dos outros documentos operacionais examinados resolveram.
+- O preflight final de conteúdo/acessibilidade será repetido contra o SHA resultante do merge desta PR. Até essa repetição, a Etapa A não será declarada concluída nem READY FOR EXTERNAL AUDIT.
+
+**Gate preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado.
