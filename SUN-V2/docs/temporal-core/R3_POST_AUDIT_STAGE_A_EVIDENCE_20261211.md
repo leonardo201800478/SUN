@@ -127,8 +127,8 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 | F-01 | **DISPOSTO — inventário completo** | Revalidação técnica somente em fase autorizada; não implica adoção. |
 | F-02 | **DISPOSTO COM LIMITE — PARTIAL** | Preservar grafo direto/transitivo e não alegar paridade global. |
 | F-03 | **DISPOSTO — MUTANTE ESPECÍFICO KILLED + CONTROLE PASS** | Resultado limitado à mutação persistente de `watermark_common` executada; não generalizar a outras mutações. |
-| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649 e #1650 registrados em `WORK_STATE.md`; SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
-| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649 e #1650; proveniência e checks exatos registrados nos addenda. |
+| F-04 | **PASS — PROVENIÊNCIA DOCUMENTAL RASTREADA** | HEADs e CIs exatos das PRs #1646, #1648, #1649, #1650, #1651 e #1652 registrados em `WORK_STATE.md`; SHA de referência congelado da ratificação `992581ced068d0f243355013aba553c20d12d46d`; SHA de preflight `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`. Checks não aplicáveis permanecem SKIPPED, não PASS. |
+| F-05 | **PASS — PUBLICAÇÃO NA MAIN** | Publicação documental pelas PRs #1646, #1648, #1649, #1650 e #1651; gerador do pacote exato pela PR #1652. Preflight no SHA de `main` `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, CI #48893665651. |
 | F-06 | **DISPOSTO** | CPU-time permanece SKIPPED; wall-time é a única métrica temporal utilizável da campanha descrita. |
 | F-07 | **REGISTRADO COMO RISCO** | Revalidar no R4/R5; sem decisão de representação/overflow nesta etapa. |
 | F-08 | **RATIFICADO COM RESSALVAS** | Ratificação explícita da matriz de limites/gatilhos no SHA congelado `992581ced068d0f243355013aba553c20d12d`; não aprova R3. |
@@ -156,11 +156,22 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 **Estado histórico da Etapa A:** PARCIAL naquele estágio; preflight integral e ratificação F-08 pendentes naquele momento. O estado atualizado está no §11; R3 continua HOLD / NÃO APROVADO.
 
 
-## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026)
+## 11. Ratificação F-08 e preflight de acessibilidade (11/12/2026; estado pré-pacote)
 
 - **F-08:** ratificado explicitamente pelo responsável para a matriz de limites e gatilhos publicada em `R3_CLOSEOUT.md`, tendo como SHA congelado de referência `992581ced068d0f243355013aba553c20d12d46d`.
 - **V5:** FUP-01 continua PARTIAL; a aceitação dos limites não transforma relações transitivas em comparação direta, não elimina UNKNOWN/BLOCKED e não seleciona candidato.
 - **Preflight:** a árvore Git completa do SHA congelado continha 1.311 entradas (`truncated=false`). A inspeção de links Markdown nos documentos operacionais encontrou três referências locais incorretas (duas em WORK_STATE, uma em ROADMAP); os caminhos corretos foram identificados e estão corrigidos nesta PR. Os links dos outros documentos operacionais examinados resolveram.
-- O preflight final de conteúdo/acessibilidade será repetido contra o SHA resultante do merge desta PR. Até essa repetição, a Etapa A não será declarada concluída nem READY FOR EXTERNAL AUDIT.
+- O preflight final será repetido após a publicação do pacote-fonte exato pela CI, conforme registrado no §12.
 
 **Gate preservado:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado.
+
+
+## 12. Preflight final do pacote e conclusão da Etapa A (11/12/2026)
+
+- SHA de `main`: `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`.
+- CI #48893665651 SUCCESS: change-impact, isolamento V1, workflow validation, source package e quality gate PASS; jobs R2/R3/Rust/PowerShell/PSG/docs-format SKIPPED por não aplicabilidade.
+- Artifact ID `16577857915`, nome `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, retenção até 10/01/2027. ZIP fonte interno: 6.274.483 bytes; SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`. Artifact externo: SHA-256 `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`.
+- `SOURCE_PROVENANCE.txt` confere repositório, SHA, `event=push` e `ref=refs/heads/main`; checksum confere; `unzip -t` sem erros; 1.101 arquivos no ZIP = 1.101 blobs na árvore Git (1.311 entradas, `truncated=false`).
+- Pacote contém 87 arquivos `benchmarks/r3`, 10 workflows e 16 documentos R3/temporais relevantes. Conteúdos-chave de P-A/P-D, W05/W06/W07/W09, FUP-01/FUP-02/FUP-03, C16, corpus e runners foram acessados; todos os links Markdown locais dos sete documentos operacionais auditados resolvem.
+
+**Etapa A pós-auditoria: CONCLUÍDA. Preflight: READY FOR EXTERNAL AUDIT.** A prontidão não aprova R3. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.

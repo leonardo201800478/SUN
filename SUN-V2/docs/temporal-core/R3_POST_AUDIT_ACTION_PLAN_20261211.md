@@ -144,10 +144,17 @@ R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECT
 A PR #1649 foi integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`, a partir do HEAD documental `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, hygiene documental e supervisor quality/unit PASS; workflows funcionais e verificações não aplicáveis SKIPPED, nunca PASS. F-08 e seus gatilhos de reabertura estão publicados na `main`, mas a ratificação explícita no SHA de fechamento permanece pendente. A Etapa A continua PARCIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
 
 
-## 10. Ratificação F-08 e preflight final (11/12/2026)
+## 10. Ratificação F-08 e preflight inicial (11/12/2026; estado pré-pacote)
 
 O responsável ratificou explicitamente a matriz F-08 e seus gatilhos de reabertura, tendo como referência congelada a `main` SHA `992581ced068d0f243355013aba553c20d12d46d`. A decisão aceita somente os limites residuais documentados; não aprova R3, não inicia R4/R5 e não autoriza produção CHRONOS/V2.
 
-A inspeção inicial de acessibilidade encontrou três links locais inválidos nos documentos operacionais (dois em `WORK_STATE.md`, um em `ROADMAP.md`). Os caminhos foram corrigidos nesta PR. O preflight integral será repetido no SHA final após o merge; até lá, não declarar Etapa A concluída nem READY FOR EXTERNAL AUDIT.
+A inspeção inicial de acessibilidade encontrou três links locais inválidos nos documentos operacionais (dois em `WORK_STATE.md`, um em `ROADMAP.md`). Os caminhos foram corrigidos nesta PR. O preflight foi concluído no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, com pacote fonte exato verificado pela CI #48893665651; detalhes no §11.
 
 R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
+
+
+## 11. Etapa A concluída e pacote READY FOR EXTERNAL AUDIT (11/12/2026)
+
+No SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, CI #48893665651 SUCCESS gerou o artifact exato `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4` (ID `16577857915`). ZIP fonte interno: 6.274.483 bytes; SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`; artifact externo SHA-256 `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`. Proveniência `push`/`main`, checksum, integridade ZIP e igualdade 1.101 arquivos = 1.101 blobs conferidos. Árvore Git completa, 87 arquivos R3, 10 workflows e 16 documentos temporais relevantes; links locais dos documentos operacionais resolvidos.
+
+**Etapa A CONCLUÍDA; READY FOR EXTERNAL AUDIT.** O parecer externo independente é o próximo passo. R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
