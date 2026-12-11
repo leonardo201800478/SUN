@@ -145,3 +145,12 @@ Esta constatação fecha a identificação das APIs e da regra de descarte (F-06
 - F-08: proposta de limites e gatilhos de reabertura publicada no addendum de [R3_CLOSEOUT.md](R3_CLOSEOUT.md). A aceitação histórica de 09/12 é preservada em `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`; a ratificação no SHA de fechamento continua pendente de confirmação explícita do responsável.
 
 **Estado da Etapa A:** PARCIAL. Publicação e proveniência documental concluídas; F-08 ainda não ratificado. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.
+
+
+## 10. Proveniência da publicação da proposta F-08 (11/12/2026)
+
+- PR #1649 integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`; HEAD validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS.
+- Change-impact, documentation patch hygiene e Windows x64 quality/unit regression PASS. Workflow validation, R3 disposable prototypes, V1 isolation, R2 reference, PSG, Rust workspace e PowerShell SKIPPED; não contabilizar como PASS.
+- F-05: proposta F-08, limites e gatilhos de reabertura publicados na `main`. F-08 continua aguardando ratificação explícita do responsável no SHA de fechamento.
+
+**Estado da Etapa A:** PARCIAL; preflight integral e ratificação F-08 pendentes. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Não declarar READY FOR EXTERNAL AUDIT.

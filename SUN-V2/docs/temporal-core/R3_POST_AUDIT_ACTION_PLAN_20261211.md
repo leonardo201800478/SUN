@@ -137,3 +137,8 @@ Em ambas, change-impact, documentação e supervisor quality/unit passaram. R2/R
 O addendum de F-08 em `R3_CLOSEOUT.md` enumera os limites herdados da aceitação de 09/12 e gatilhos de reabertura. **F-08 continua PROPOSTA DOCUMENTADA / AGUARDANDO RATIFICAÇÃO EXPLÍCITA NO SHA DE FECHAMENTO**; não declarar Etapa A concluída nem READY FOR EXTERNAL AUDIT até essa confirmação e o preflight integral.
 
 R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
+
+
+## 9. Proveniência da publicação da proposta F-08 (11/12/2026)
+
+A PR #1649 foi integrada por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`, a partir do HEAD documental `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, hygiene documental e supervisor quality/unit PASS; workflows funcionais e verificações não aplicáveis SKIPPED, nunca PASS. F-08 e seus gatilhos de reabertura estão publicados na `main`, mas a ratificação explícita no SHA de fechamento permanece pendente. A Etapa A continua PARCIAL; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.

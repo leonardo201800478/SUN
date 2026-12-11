@@ -584,3 +584,8 @@ O registro histórico [R3_OWNER_ACCEPTANCE_LIMITS_20261209.md](R3_OWNER_ACCEPTAN
 **Estado F-08:** PROPOSTA DOCUMENTADA / AGUARDANDO RATIFICAÇÃO EXPLÍCITA DO RESPONSÁVEL NO SHA DE FECHAMENTO. A aceitação histórica de 09/12 está preservada; não se presume que a mera publicação desta tabela constitua ratificação atual.
 
 **Gate:** R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 autorizado. Nenhuma alteração em R1 ou oracle R2.
+
+
+## Addendum — proveniência da publicação da proposta F-08 pela PR #1649 (11/12/2026)
+
+A PR [#1649](https://github.com/leonardo201800478/SUN/pull/1649) integrou este addendum por squash merge, SHA `27175847b288d95e3f7fd73879acf263b2fb5173`. HEAD documental validado `5a8d85f7a34c4c56e1e7e9d958f55340652ab722`; CI #48892227068 SUCCESS. Change-impact, documentation patch hygiene e quality/unit supervisor PASS; workflow validation, protótipos R3, isolamento V1, oracle R2, PSG, Rust workspace e PowerShell SKIPPED. A proposta F-08 e seus gatilhos de reabertura estão publicados na `main`, mas **não ratificados**. A aceitação histórica de 09/12 permanece distinta da ratificação no SHA de fechamento. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
