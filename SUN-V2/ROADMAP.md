@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO no [closeout exato](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md), commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` e blob contratual `d77f30b96a6f34840e1f052a48022f8c43988560`; R2 APROVADO no [closeout exato](docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md), base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800; R3–R5 permanecem NÃO APROVADOS. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. O escopo consolidado de arquitetura está em [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md). Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. F-08 ratificado no SHA de referência congelado `992581ced068d0f243355013aba553c20d12d46d`, restrito aos limites/gatilhos documentados em `R3_CLOSEOUT.md`. R3 permanece HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A correção C16 da PR #1613 foi confirmada pela revisão complementar do objeto exato. O escopo consolidado de arquitetura está em [SUN_V2_ARCHITECTURE_SCOPE_FINAL.md](docs/architecture/SUN_V2_ARCHITECTURE_SCOPE_FINAL.md). Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -18,7 +18,7 @@
 
 ## Plano operacional vigente — R3 → R4 → R5
 
-**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). O inventário e a primeira disposição documental da Etapa A estão em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md); F-03 está disposto para a classe de mutação executada (mutante morto e controle 538/538); F-08/ratificação no SHA de fechamento permanece pendente. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
+**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md). O inventário e a primeira disposição documental da Etapa A estão em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md); F-03 está disposto para a classe de mutação executada (mutante morto e controle 538/538); F-08 foi ratificado pelo responsável no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`, sem aprovação de R3. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
 
 ### 1. R3 — fechar lacunas materiais e reconciliar evidências
 
