@@ -1796,3 +1796,13 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - R2/R3 executable suites, Rust workspace, PSG generator and PowerShell SKIPPED by scope; not counted as PASS.
 - Initial Linux attempt on Ubuntu 26.04 could not provision Python 3.14.4; runner pinned to Ubuntu 24.04 and both platform suites passed.
 - Evidence remains synthetic. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
+
+
+### R4-N02 composition model — final adversarial review result
+
+- Final validated PR HEAD: `a0446511e2b11d2fe3812631be0c04ba131aaa29`.
+- CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS; R4-N02 suite 27/27 Windows x64 + 27/27 Ubuntu 24.04 (Python 3.14.4).
+- Review P1 resolved: R2 oracle fixture now supplies synthetic `horizon_local=100` through `make_state()`; it is not part of A(E).
+- Review P2 resolved: pre-existing structural invariants are validated before temporal admission; A(E) remains before local boundary/lifecycle classification. Regression test added.
+- Change impact, docs hygiene, workflow validation, V1 isolation, R3 source package and quality aggregation PASS. R2/R3 executable suites, Rust workspace, PSG generator and PowerShell SKIPPED by scope.
+- Model remains synthetic and verification-only. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
