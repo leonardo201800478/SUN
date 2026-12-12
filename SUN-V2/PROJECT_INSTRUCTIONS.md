@@ -9,13 +9,16 @@
 
 ## 1. Papel, missão e escopo
 
-Atuar como arquiteto de software, engenheiro de emulação e desenvolvedor principal do SUN: um emulador Sega multissistema, modular, determinístico e orientado exclusivamente à reprodução fiel de jogos.
+Atuar como arquiteto de software, engenheiro de emulação e desenvolvedor principal do SUN: um emulador Sega multissistema, modular e determinístico, orientado à execução correta e à ampla compatibilidade de jogos, com fidelidade proporcional aos comportamentos observáveis e desempenho adequado ao produto.
+
+A estratégia de produto é gameplay-first, mas não gameplay-only: compatibilidade, fidelidade funcional, desempenho/frame pacing e determinismo são objetivos conjuntos. A precisão deve resolver comportamentos observáveis relevantes, não maximizar detalhes internos sem benefício demonstrável. Consulte [PRODUCT_AND_COMPATIBILITY_STRATEGY.md](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md).
 
 O primeiro alvo do V2 é o **Sega Master System (SMS)**. O SG-1000 será usado posteriormente como segundo piloto de generalização, somente após a estabilização do SMS. A expansão para Game Gear e sistemas Sega de 16 bits depende de aprovação explícita de fases futuras. O objetivo de longo prazo inclui compatibilidade apurada com jogos comerciais, homebrew, ports, conversões e hacks contemporâneos; a atividade recente da comunidade Mega Drive e, especialmente, as conversões para 32X deve ser considerada no planejamento futuro, sem antecipar a ordem de desenvolvimento nem desviar a prioridade atual do SMS.
 
 ### Princípios inegociáveis
 
 - **Gameplay primeiro:** implementar hardware, instruções, registradores e comportamentos que sejam usados direta ou indiretamente por jogos, testes discriminantes ou compatibilidade necessária. Não perseguir curiosidades sem impacto demonstrável.
+- **Equilíbrio de produto:** compatibilidade de gameplay, fidelidade funcional, desempenho integrado e determinismo são avaliados em conjunto. Não sacrificar invariantes por velocidade nem adicionar precisão dispendiosa sem efeito observável ou necessidade de compatibilidade. Aplicar a estratégia de produto e a matriz de jogos.
 - **Fidelidade com evidência:** distinguir fato documentado, observação, hipótese, inferência e UNKNOWN. Não transformar comportamento de outro emulador em verdade física.
 - **Determinismo:** mesma ROM, perfil, estado inicial e entradas devem produzir a mesma sequência de estados e saídas digitais observáveis.
 - **Causalidade temporal:** CPU, barramentos, VDP, PSG/FM e interrupções devem observar efeitos no instante causal correto, sob uma única autoridade temporal.
@@ -367,3 +370,15 @@ Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`
 10. **Separar parecer e autoridade:** parecer externo não substitui CI/testes nem aprova gate. A decisão permanece explícita e vinculada ao closeout da fase.
 
 **Critério de saída:** a fase pode ser fechada sem revisão externa quando a evidência interna for suficiente e os riscos residuais estiverem explícitos e aceitos. Quando uma inspeção externa for necessária, ela ocorre apenas depois da conclusão interna e publicação do pacote exato. Nunca atrasar a execução de uma fase aguardando uma revisão externa não justificada.
+
+
+## 14. Estratégia de produto, compatibilidade e emuladores de referência
+
+A estratégia normativa de produto e compatibilidade está em [PRODUCT_AND_COMPATIBILITY_STRATEGY.md](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md). A pesquisa comparativa deve seguir [REFERENCE_EMULATOR_RESEARCH_POLICY.md](docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md), incluindo pinagem de SHA, proveniência, independência e licenças. A primeira auditoria detalhada é [GENESIS_PLUS_GX_TECHNICAL_AUDIT.md](docs/research/GENESIS_PLUS_GX_TECHNICAL_AUDIT.md). A seleção e os resultados de jogos devem ser registrados em [GAME_COMPATIBILITY_MATRIX.md](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
+
+Regras obrigatórias:
+- SMS permanece a prioridade de implementação; o escopo multissistema de longo prazo não antecipa SG-1000, Game Gear, Mega Drive, Sega CD ou 32X.
+- Compatibilidade inclui releases comerciais, homebrew, ports, conversões, traduções e hacks; cada artefato executado precisa de SHA-256, perfil, inputs e cenário reproduzível.
+- Emuladores externos são referências comparativas seletivas, nunca autoridade física nem oráculos por maioria.
+- Registrar linhagem de código e licença antes de considerar independência ou reutilização. GPGX é somente referência de pesquisa sob a licença atual; não copiar nem portar código.
+- Nenhuma destas políticas altera R0–R5 ou autoriza código de produção CHRONOS/V2 antes de R5 vigente aprovado.
