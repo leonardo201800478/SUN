@@ -1,7 +1,7 @@
 # SUN V2 — product, performance and compatibility strategy
 
-**Status:** owner-authorized project strategy, documented 12/12/2026  
-**Scope:** SUN V2 product direction, prioritization, compatibility and engineering trade-offs  
+**Status:** owner-authorized project strategy, documented 12/12/2026
+**Scope:** SUN V2 product direction, prioritization, compatibility and engineering trade-offs
 **Precedence:** complements `PROJECT_INSTRUCTIONS.md`, `ROADMAP.md` and the risk-proportional governance policy. It does not modify R0–R5 contracts, closeouts or approvals.
 
 ## 1. Product objective
