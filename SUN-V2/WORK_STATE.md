@@ -1829,7 +1829,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 
 ## R4 crosswalk após o incremento N02 — 12/12/2026
 
-Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4_RESTART_PLAN_20261212.md`, `R4_N02_BOUNDARY_SEMANTICS_20261212.md`, `R3_FUP01_W05_TRACEABILITY_MATRIX.md` e `R3_FUP03_W08_BOUNDARY_AUDIT.md`. Esta é uma consolidação documental; não representa nova execução das suítes R2/R3.
+Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4_RESTART_PLAN_20261212.md`, `R4_N02_BOUNDARY_SEMANTICS_20261212.md`, `R3_FUP01_W05_TRACEABILITY.md` e `R3_FUP03_W08_BOUNDARY_AUDIT.md`. Esta é uma consolidação documental; não representa nova execução das suítes R2/R3.
 
 ### N01–N09 e R4-A..F
 
@@ -1855,6 +1855,6 @@ Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4
 - `R4_INITIAL_FINDINGS_20261212.md` é a disposição corrente; `R4_ADVERSARIAL_REVIEW.md` e os cabeçalhos OPEN de R4-011/012 preservam histórico. Addenda nos documentos individuais reconciliam os status sem apagar a narrativa anterior.
 - A métrica agregada “540/540” citada em R4_INITIAL_FINDINGS não é reinterpretada como número de métodos unittest; o job CI #48930902013 expõe saídas de suítes separadas. Não comparar contagens sem identificar a unidade/artefato.
 - O audit Mesen2 está fixado no SHA exato de `master` e é OBSERVATION de código. Não comprova boundary física.
-- Main HEAD desta base: `4b147f429cffc8648cfb3f65f5e2bf96548f2a79`. PR #1671 e PR #1672 já integradas; main push CI #48937949248 validou o merge de #1671.
+- Main HEAD desta base: `4b147f429cffc8648cfb3f65f5e2bf96548f2a79`. PR #1671 e PR #1672 já integradas; main push CI #48937949248 validou o merge de #1671 e main push CI #48938175773 validou o merge documental de #1672.
 
 **Estado final preservado:** N02 OPEN/HIGH; R4 IN PROGRESS / BLOCKED / NOT APPROVED; R5 BLOCKED. Próximo trabalho: matriz física SMS1 operation/device/profile com evidência primária.
