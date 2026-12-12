@@ -968,7 +968,7 @@ These remain device-local digital-core measurements on Windows Server 2025 / AMD
 - **MAME pin:** current master 20d278a27f121c8ef0ca561622267775fa9cab9d. Latest inspected release 0.289 is commit f34f02505e32c1993c6a782b6814232cbfc74e36; it predates relevant commit 0392dc17be9b018065f63bace3c2e473a69fb72a, which also changes shared SEGAPSG noise-output state after a noise-register write. Keep release and master results separately identified.
 - **Profile:** ares [Sega] Master System (NTSC-U), Model::MasterSystemI, VDP Revision default 2; MAME sms1 / sms1_ntsc, VDP 315-5124. BIOS/reset path and test ROM remain unselected.
 - **Clock source audit:** ares PSG thread/stream uses system.colorburst()/16. MAME VDP clock is 10.738635 MHz, SEGAPSG input is VDP/3, and its internal counter update is every 16 PSG input-clock cycles. This is an emulator-source rate mapping, not a physical phase/reset claim.
-- **I/O source audit:** both source paths route $40-$7F writes to PSG and include $7F; both are consistent with high-byte-insensitive decode. This remains source-level OBSERVATION, not runtime validation or physical latch-edge proof.
+- **I/O source audit:** both source paths route $40-$7F writes to PSG and include $7F. ares receives the full 16-bit address and masks bits 6–7; Gearsystem passes only BC low byte to its 8-bit SMS I/O API. Both software paths ignore B, but at different layers. This remains source-level OBSERVATION, not physical latch-edge proof.
 - **Implementation divergences:** initial selected register (ares 0 vs MAME 3); attenuation data-byte update (ares no-op vs MAME update); LFSR output sampled before shift in ares vs after shift in MAME; noise-control output reset differs in current MAME; Tone-2 counter representations differ; both source implementations toggle period 0/1 per internal tick, conflicting with the current SMS Power constant-high OBSERVATION.
 - **Classification:** all source behavior is OBSERVATION. Steady-state 2N Tone-2 shift-cadence equivalence is HYPOTHESIS/INFERENCE. Physical behavior remains UNKNOWN where the source models disagree or have not been run.
 - **Method corrections:** PSG_SMS1_REFERENCE_VECTORS.md no longer requires raw physical captures or a second board; it now specifies pinned emulator differential tests. PSG_SMS1_CORE_REVIEW_001.md separates an observable compatibility commit event from the physical silicon latch edge. SMS_IO_DECODE_EVIDENCE.md no longer makes physical signal measurement a prerequisite for its VDP write-acceptance method.
@@ -1943,7 +1943,7 @@ The ROM generator unit tests now assert candidate coverage, complete setup order
 
 - ares: 154 PSG-dispatched writes matched the generator manifest; 152 channel-0 volume-state assertions PASS, zero FAIL. Two tone-period setup writes were sequence-checked but not used as volume assertions.
 - Gearsystem: 104/104 post-instruction state samples PASS, including 96 positive toggles and eight negative controls.
-- Independent JSON comparison: 96/96 common positive stages matched on full 16-bit port address, data byte and post-write channel-0 volume state; zero mismatches.
+- Independent JSON comparison: 96/96 common positive stages matched on low-byte port value, data byte and post-write channel-0 volume state; zero mismatches. ares records the full 16-bit address; Gearsystem's CPU I/O API discards B before the SMS handler, so its high-byte variants are manifest metadata only.
 - Gearsystem runtime config SHA-256 `41463c3612d633a914f25853b0243b736c3fc798c497413fedaf6dfc11989187`; `get_media_info` confirmed Sega Master System / Export SMS / NTSC and non-GG/non-SG-1000. SMS boot ROM disabled in the version-10 portable config; no SMS1/SMS2 ASIC identity is exposed.
 - ares used `--system Master System` with `Boot/Prefer=NTSC-U`, resolving through the pinned source to `Model::MasterSystemI` / `Region::NTSCU`. No external BIOS was supplied and HOME was isolated; running-core BIOS state was not queried.
 
@@ -1982,7 +1982,7 @@ The exact-HEAD Ares rerun and complete PR checks were pending when this WORK_STA
 - Each candidate receives the complete seven-byte Tone-0 setup through that same 16-bit candidate address, followed by four alternating volume writes. BC is loaded once per candidate; adjacent OUT instructions have a generated 7-T-state gap with no explicit delay.
 - ares v148, pinned commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS. Artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. All 264 dispatched writes matched the manifest; 216 channel-0 state assertions PASS, 0 FAIL; two setup period writes per candidate are sequence-checked but not volume assertions.
 - Gearsystem 3.9.27, pinned commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless runtime job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS. Artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. All 264 write boundaries captured; 216 state assertions PASS, 0 FAIL. Runtime media info confirms Sega Master System / Export SMS / NTSC, not Game Gear or SG-1000; SMS boot ROM disabled. The runtime does not expose an SMS1-vs-SMS2 ASIC identity.
-- Independent artifact comparison: same ROM SHA; 264/264 stage identities, full 16-bit addresses and data bytes aligned; 216/216 comparable channel-0 volume states matched; zero mismatches.
+- Independent artifact comparison: same ROM SHA; 264/264 fixture stages and low-byte/data sequence aligned; 216/216 comparable channel-0 volume states matched; zero state mismatches. ares records the full 16-bit address; Gearsystem passes only BC low byte to its SMS handler, so high-byte variants are not independently tested there.
 
 **Classification:** OBSERVATION of software-visible register behavior in two pinned emulator implementations. The 7-T-state interval describes only the generated Z80 stimulus. It does not establish a physical minimum, silicon latch edge, setup/hold interval, analog/PCM behavior, or internal SAMPLE/COMMIT boundary.
 
@@ -1993,3 +1993,15 @@ The Gearsystem workflow's separate disposable noise-delay instrumentation job fa
 SUN V2 CI workflow [#49003985483](https://github.com/leonardo201800478/SUN/actions/runs/49003985483) SUCCESS. Documentation hygiene, ROM generator tests, workflow validation, V1 isolation guard, R3 source package and Windows x64 quality/unit aggregation passed. CHRONOS/R2/R3 and other out-of-scope jobs marked SKIPPED are not counted as PASS.
 
 **Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. R0/R1/R2/R3 unchanged. No production CHRONOS/V2 implementation, no R1/R2 changes, no candidate selected, no merge.
+
+
+## R4-N02 — adversarial source crosswalk correction — 2026-12-12
+
+The first runtime comparison wording overstated the cross-emulator high-byte coverage. Pinned source inspection corrected that interpretation:
+
+- Gearsystem's `Processor::OPCodes_OUT_C` passes `BC.GetLow()` to an 8-bit `SmsIOPorts::DoOutput` API. The high byte B is discarded before SMS I/O dispatch; Gearsystem artifact `port16` values are generated-manifest metadata, not runtime-observed addresses.
+- ares passes the full 16-bit BC address to `CPU::out` and selects PSG using `(address & 0xc0) == 0x40`; its runtime trace does record the full address.
+- Therefore the cross-emulator differential supports low-byte/data/post-instruction register-state agreement only. High-byte-insensitive decode is not independently corroborated by Gearsystem.
+- Source-level dispatch placement also differs: Gearsystem calls the PSG path inside the ED79 opcode handler before adding the instruction's 12 T-states and before the following Audio::Tick; ares calls the bus after `Z80::out` advances/synchronizes the final four T-states. This is implementation behavior, not physical acceptance timing.
+
+**Evidence classification:** OBSERVATION of pinned source/runtime behavior. No physical 315-5124 latch, setup/hold, PCM/analog, or silicon SAMPLE/COMMIT boundary is established. N02 remains OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED.
