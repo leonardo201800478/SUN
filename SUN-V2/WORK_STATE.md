@@ -1757,3 +1757,18 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - The inspected profile path has no explicit PCB revision or 315-5216/315-5237 gate-array part selector. It cannot resolve the PAL board population discrepancy.
 - SUN profile evidence must include PCB/gate-array/VDP part revisions when available. Exact mapping remains UNKNOWN; Mesen2 profile settings are not hardware identification.
 - See `R4_MESEN2_COMPARATIVE_AUDIT.md` §18; N02 OPEN/HIGH.
+
+
+---
+
+## Publicação e validação da auditoria Mesen2 / N02 — 12/12/2026
+
+- **PR #1669:** merged by squash; PR head validado `b082ba8a1c6de96d4388aec9f7113e0bdaae51df`; merge commit `10d24fa69c773079b6b892c2df28cdfb7ea91ccb`.
+- **PR CI:** run [#48936216640](https://github.com/leonardo201800478/SUN/actions/runs/48936216640), conclusão **SUCCESS** no SHA exato `b082ba8a1c6de96d4388aec9f7113e0bdaae51df`.
+- **Main push CI:** run [#48936289371](https://github.com/leonardo201800478/SUN/actions/runs/48936289371), conclusão **SUCCESS** no merge SHA exato `10d24fa69c773079b6b892c2df28cdfb7ea91ccb`.
+- Nos dois runs: change impact classification, documentation patch hygiene, R3 audit source package e quality/unit aggregation **PASS**.
+- Jobs de R2 Python reference, R3 disposable prototype, Rust workspace, PSG diagnostic ROM generator, workflow validation, V1 isolation e PowerShell foram **SKIPPED** por escopo documental. SKIPPED não foi contado como PASS; nenhum teste de produção ou hardware foi executado.
+- Alterações exclusivamente documentais: nenhum arquivo R1/R2, protótipo executável ou código Rust de produção foi modificado.
+- **Estado:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED.
+- **Próximo incremento técnico:** modelo independente descartável que componha A(E) global completo com a boundary local sem fundir seus significados, seguido por testes de cancelamento C<A(E), C=A(E), C>A(E), participantes incompletos/conversões inválidas e boundary coincidente/posterior. Em paralelo, completar o inventário de operação/dispositivo/PCB/perfil com UNKNOWN explícitos. Nenhuma produção CHRONOS/V2 antes de R5.
+- **Main HEAD confirmado na base deste checkpoint:** `10d24fa69c773079b6b892c2df28cdfb7ea91ccb`. O branch desta atualização documental parte exatamente desse SHA.
