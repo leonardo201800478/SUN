@@ -1966,7 +1966,7 @@ The exact-HEAD Ares rerun and complete PR checks were pending when this WORK_STA
 - R4-N02 remains **OPEN/HIGH**; PSG physical SAMPLE/COMMIT/irreversibility mapping remains UNKNOWN.
 - R4 remains IN PROGRESS / NOT APPROVED; R5 remains BLOCKED.
 - R0/R1/R2/R3 statuses are unchanged. No candidate selected, no R1/R2 edits, no production CHRONOS/V2 implementation.
-- Next discriminating PSG increment: execute the remaining protocol pass with candidate-specific complete setup and back-to-back writes, preserving the same pinned profile/provenance and keeping PCM/software observations separate from physical latch claims.
+- Next discriminating PSG increment: implement the protocol's channel-1 audible marker and lossless PCM capture in both pinned runtimes. First map each runtime's audio clock/sample-rate conversion and explicit trace origin; align by the first controlled PSG write. Keep source-level dispatch timestamps, rendered PCM, and physical latch claims separate.
 
 
 ---
@@ -1988,9 +1988,9 @@ The exact-HEAD Ares rerun and complete PR checks were pending when this WORK_STA
 
 ### Harness-only CI failure and correction
 
-The Gearsystem workflow's separate disposable noise-delay instrumentation job failed after GEAR-003 completed its two 2,048-offset sweeps successfully. It then stopped at GEAR-004 because `gearsystem_volume_data_probe.py` required server version string `3.9.27`, while the instrumented build reports the pinned source short SHA with a `-dirty` suffix (`7babc53-dirty`). This is an identity-check mismatch, not a PSG state assertion failure. The headless address-matrix and address-protocol jobs in the same workflow passed. The probe was corrected to accept either the official release version string (3.9.27) or the pinned source short SHA in the disposable instrumented build; an exact-HEAD rerun is pending.
+The Gearsystem workflow's separate disposable noise-delay instrumentation job failed after GEAR-003 completed its two 2,048-offset sweeps successfully. It then stopped at GEAR-004 because `gearsystem_volume_data_probe.py` required server version string `3.9.27`, while the instrumented build reports the pinned source short SHA with a `-dirty` suffix (`7babc53-dirty`). This is an identity-check mismatch, not a PSG state assertion failure. The headless address-matrix and address-protocol jobs in the same workflow passed. The probe was corrected to accept either the official release version string (3.9.27) or the pinned source short SHA in the disposable instrumented build. The official release GEAR-004 probe passed in workflow #49028828609; the disposable instrumented GEAR-001..004 job in workflow #49028828623 remains in progress.
 
-SUN V2 CI workflow [#49003985483](https://github.com/leonardo201800478/SUN/actions/runs/49003985483) SUCCESS. Documentation hygiene, ROM generator tests, workflow validation, V1 isolation guard, R3 source package and Windows x64 quality/unit aggregation passed. CHRONOS/R2/R3 and other out-of-scope jobs marked SKIPPED are not counted as PASS.
+SUN V2 CI workflow [#49028828610](https://github.com/leonardo201800478/SUN/actions/runs/49028828610) SUCCESS. Documentation hygiene, ROM generator tests, workflow validation, V1 isolation guard, R3 source package and Windows x64 quality/unit aggregation passed. CHRONOS/R2/R3 and other out-of-scope jobs marked SKIPPED are not counted as PASS.
 
 **Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. R0/R1/R2/R3 unchanged. No production CHRONOS/V2 implementation, no R1/R2 changes, no candidate selected, no merge.
 
@@ -2005,3 +2005,31 @@ The first runtime comparison wording overstated the cross-emulator high-byte cov
 - Source-level dispatch placement also differs: Gearsystem calls the PSG path inside the ED79 opcode handler before adding the instruction's 12 T-states and before the following Audio::Tick; ares calls the bus after `Z80::out` advances/synchronizes the final four T-states. This is implementation behavior, not physical acceptance timing.
 
 **Evidence classification:** OBSERVATION of pinned source/runtime behavior. No physical 315-5124 latch, setup/hold, PCM/analog, or silicon SAMPLE/COMMIT boundary is established. N02 remains OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED.
+
+
+## R4-N02 — exact-current-HEAD runtime revalidation and source crosswalk — 2026-12-12
+
+**PR HEAD:** `e7a9db721afd87ca465adc29a26321b57c71ec7e`; Actions merge commit `1a3dcf1e68b868fb38c19621de1c920c9ec53e34`; base main `e5642d974e989d44ca19da3abefcb23f09d2c569`.
+
+### Final address-matrix and candidate-specific protocol artifacts
+
+- ares v148 workflow [#49028828720](https://github.com/leonardo201800478/SUN/actions/runs/49028828720) SUCCESS; artifact #16640113049; ZIP SHA-256 `3cf11b4d831cda575fa3bef4b76d0a2159031279928183296ad1c2abe03da2ab`. Address-matrix raw trace SHA-256 `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`; address-protocol trace SHA-256 `cb03a1b6e84a7cfef7e34dbe2176f435472383bef870e730058b02f72b4fe6a1`. Address protocol: 264 writes, 216 state assertions PASS, 0 FAIL.
+- Gearsystem 3.9.27 headless runtime workflow [#49028828623](https://github.com/leonardo201800478/SUN/actions/runs/49028828623) SUCCESS; artifact #16640495285; ZIP SHA-256 `ee898be97e6814e82ec972d205407072c45fe55b2ce05b0ae338ca94eb334e05`. Address protocol: 264 write boundaries, 216 state assertions PASS, 0 FAIL. Artifact explicitly records 8-bit runtime I/O address visibility, full 16-bit address not observed, and high-byte variants not independently tested.
+- Independent artifact comparison: same 32 KiB ROM SHA-256 `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`; 264/264 stages aligned on low-byte port and data; 216/216 comparable channel-0 post-instruction states matched; zero mismatches. High-byte behavior is not cross-validated by Gearsystem.
+- Address matrix in these artifacts: ares 152/152 volume assertions PASS (two setup writes excluded); Gearsystem 104/104 samples PASS including eight negative controls. Common positive low-byte/data/state comparisons: 96/96 match.
+
+### CI and remaining harness job
+
+- SUN V2 CI [#49028828610](https://github.com/leonardo201800478/SUN/actions/runs/49028828610) SUCCESS. Documentation hygiene, workflow validation, diagnostic ROM generator tests, R3 source package and V1 isolation passed. CHRONOS/R2/R3 jobs marked SKIPPED are not PASS.
+- Gearsystem official-release GEAR-004 volume probe [#49028828609](https://github.com/leonardo201800478/SUN/actions/runs/49028828609) SUCCESS.
+- Gearsystem headless runtime job in [#49028828623](https://github.com/leonardo201800478/SUN/actions/runs/49028828623) SUCCESS. Its separate disposable noise-delay instrumentation job remains IN PROGRESS; it is not needed to establish the address-protocol artifact result.
+- ares GEAR-004 and GEAR-005/006 jobs in [#49028828720](https://github.com/leonardo201800478/SUN/actions/runs/49028828720) SUCCESS.
+
+### Source-level adversarial findings
+
+- Gearsystem's Z80 adapter passes `BC.GetLow()` to an 8-bit SMS I/O API; the high byte B is discarded before the SMS handler. Its `port16` artifact fields are ROM-manifest metadata only.
+- ares receives the full 16-bit address and selects PSG using `(address & 0xc0) == 0x40`; its runtime trace records the full address.
+- Gearsystem applies the PSG write inside the ED79 opcode handler before adding the instruction's 12 T-states and before the subsequent Audio::Tick. ares dispatches after `Z80::out` advances/synchronizes the final four T-states. These are different software scheduling points, not physical latch edges.
+- Cross-emulator evidence is limited to low-byte/data/post-instruction channel-0 register-state agreement. High-byte-insensitive device decode is not independently corroborated by Gearsystem. The fixture does not implement the protocol's channel-1 audio marker and has no PCM/analog comparison.
+
+**Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. No candidate selected, no production CHRONOS/V2, no R1/R2 edits, no merge.
