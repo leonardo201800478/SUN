@@ -20,12 +20,15 @@ def load(path: Path, kind: str) -> list[float]:
     return values
 
 def metrics(values: list[float]) -> dict[str,float|int]:
+    mean=statistics.fmean(values)
+    centered=[x-mean for x in values]
     peak=max(abs(x) for x in values)
     rms=math.sqrt(sum(x*x for x in values)/len(values))
-    crossings=sum(1 for a,b in zip(values,values[1:]) if (a<0<=b) or (b<0<=a))
-    return {"samples":len(values),"peak":peak,"rms":rms,"mean":statistics.fmean(values),
-      "zero_crossings":crossings,"zero_crossing_rate_hz":crossings/2}
-
+    ac_peak=max(abs(x) for x in centered)
+    ac_rms=math.sqrt(sum(x*x for x in centered)/len(centered))
+    crossings=sum(1 for a,b in zip(centered,centered[1:]) if (a<0<=b) or (b<0<=a))
+    return {"samples":len(values),"peak":peak,"rms":rms,"mean":mean,
+      "dc_removed_peak":ac_peak,"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings}
 def main() -> int:
     p=argparse.ArgumentParser()
     p.add_argument("--ares-pcm",required=True,type=Path); p.add_argument("--gearsystem-pcm",required=True,type=Path)
