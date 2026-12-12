@@ -108,3 +108,49 @@ Nenhuma inspeção externa será solicitada durante a execução de R4. Ao final
 ## 8. Estado inicial
 
 **R4 IN PROGRESS — NOT APPROVED.** Disposições iniciais N01–N09 em `R4_INITIAL_FINDINGS_20261212.md`: N01 PASS WITH LIMITATION; N02 OPEN — HIGH/R5 PRECONDITION; distinguir A(E) global da boundary local; N03 PASS WITH ACCEPTED LIMITATION; N04 CANDIDATE-LOCAL; N05 SYNTHETIC OBSERVATION; N06 PASS WITH SCOPE; N07 PASS BY STRUCTURAL SEPARATION; N08 WAIT/TW/IRQ/NMI/ack PASS WITH SCOPE; N09 TransactionBook lifecycle/exactly-once PASS WITH SCOPE. R4-011/S8-S9/preflight e R4-012/canonicalização/restore foram revalidados nos limites candidate-local. Prioridade imediata: resolver R4-N02 com COMMIT reversível, boundary coincidente, boundary posterior e cancelamento no frontier; depois mapear as operações de barramento SMS e validar restore/replay de transações pendentes.
+
+
+---
+
+## 7. Checkpoint posterior ao modelo abstrato N02 — 12/12/2026
+
+PR #1671 foi integrada por squash. O pacote `verification/r4_n02/` agora demonstra, em escopo sintético, a composição entre A(E) global e boundary local, com 27/27 testes em Windows x64 e 27/27 em Ubuntu 24.04. PR CI #48937761665 e main push CI #48937949248 passaram nos SHAs exatos registrados em `WORK_STATE.md`.
+
+**O que avançou:** fronteira global completa, conversão racional exata, precedência de invariantes estruturais, precedência de A(E) sobre classificação local, distinção KNOWN_NONE/DECLARED/UNKNOWN, boundary coincidente atômica e cancelamento antes/no/depois da boundary.
+
+**O que não foi resolvido:** mapa físico operation/device/profile para SMS1; irreversibilidade por operação/dispositivo/revisão de placa; integração da boundary local com participantes reais de A(E); semântica física de SAMPLE/COMMIT e efeitos externos. Mesen2 permanece OBSERVATION de implementação, não autoridade de hardware.
+
+### Próxima fatia obrigatória
+
+1. Construir matriz operation/device/profile para SMS1, separando NTSC/PAL e revisões de placa comprovadas.
+2. Para cada linha, registrar SAMPLE, COMMIT, reversibilidade, boundary irreversível, propagação externa, cancelamento e snapshot.
+3. Vincular cada conclusão a manual/esquema/medição primária; manter UNKNOWN quando a fonte não sustentar o ponto.
+4. Usar Mesen2 somente para gerar casos diferenciais e observações de implementação.
+5. Revisar o ledger Rust contra a matriz sem alterar produção antes de R5.
+
+R4 permanece IN PROGRESS / BLOCKED. N02 OPEN/HIGH; R5 BLOCKED. Não selecionar candidato nem iniciar implementação de produção.
+
+
+---
+
+## Addendum — matriz SMS1 publicada, inventário parcial (12/12/2026)
+
+A primeira versão documental da matriz operation × device × profile foi publicada em [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md) e vinculada a R4_N02/WORK_STATE.
+
+**Resultado:** PARTIAL INVENTORY. A matriz separa:
+- fronteiras de CPU/barramento estabelecidas pelo Zilog;
+- interface software-visível documentada pelo manual Sega;
+- observações de reverse engineering e fontes de emuladores;
+- aceitação interna e irreversibilidade ainda UNKNOWN por dispositivo/perfil.
+
+O PAL VA1 / 171-5534 / 315-5216 / 315-5124 (315-5204 alternative in parts inventory; population unresolved) é usado como âncora documental específica. PAL VA3, Japanese SMS1 e export NTSC permanecem perfis separados; região isolada não resolve identidade de hardware.
+
+### Próxima ação após o inventário
+
+Executar o protocolo PSG differential já existente, sem criar novo modelo:
+- ares v148 0aafd85789215e84e1e43415c07d4c88461b7899;
+- MAME master 20d278a27f121c8ef0ca561622267775fa9cab9d.
+
+A saída só poderá ser classificada como OBSERVATION de compatibilidade entre implementações. Ela não prova o edge físico do PSG integrado. Em caso de divergência, manter integração bloqueada.
+
+**Gate inalterado:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 autorizado.

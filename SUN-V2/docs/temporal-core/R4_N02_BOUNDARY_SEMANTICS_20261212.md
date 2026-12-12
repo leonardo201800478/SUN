@@ -281,7 +281,25 @@ Foi criado o pacote descartável `SUN-V2/verification/r4_n02/`:
 5. Boundary coincidente com SAMPLE/COMMIT é aplicada atomicamente, sem snapshot intermediário.
 6. UNKNOWN em efeito já aplicado bloqueia cancelamento; não é tratado como ausência de boundary.
 7. Marcadores simultâneos sem relação causal explícita não recebem precedência por inserção.
+8. Invariantes estruturais preexistentes são validados antes da admissão temporal; após essa validação, A(E) precede a classificação de boundary/lifecycle local, preservando R1 §16.12.
 
 **Limites:** todos os tempos/dispositivos são fixtures sintéticas. A suíte prova apenas consistência abstrata e comparação da projeção A(E) nomeada com R2; não prova timings SMS1, fronteiras físicas, irreversibilidade de hardware, integração de máquina, snapshot completo, performance ou escolha de arquitetura. Identidade/deduplicação de requisições de cancelamento está fora deste modelo. Nenhum código de produção ou fonte R1/R2 foi alterado.
 
 **Validação final após revisão adversarial:** PR [#1671](https://github.com/leonardo201800478/SUN/pull/1671) merged by squash. PR HEAD validado `7abf5cf165d0796e5f4424ac49247ac9dcaaff69`; merge commit `f0daef193785fe21f3d79f8728f01ea416283481`. PR CI [#48937761665](https://github.com/leonardo201800478/SUN/actions/runs/48937761665) SUCCESS no HEAD exato; main push CI [#48937949248](https://github.com/leonardo201800478/SUN/actions/runs/48937949248) SUCCESS no merge SHA exato. Em ambos: 27/27 testes PASS em Windows x64 e 27/27 em Ubuntu 24.04, Python 3.14.4. Inclui regressão para invariantes preexistentes antes de C<=A(E). Change impact, documentation patch hygiene, workflow validation, V1 isolation, R3 source package e quality aggregation PASS. R2/R3 executáveis, Rust workspace, PSG generator e PowerShell SKIPPED por escopo. Findings P1 (horizonte sintético no adaptador R2) e P2 (precedência de InvariantViolation) foram corrigidos, testados e resolvidos. O modelo abstrato fica PASS WITH LIMITATION; N02 global continua OPEN/HIGH, R4 BLOCKED/NOT APPROVED e R5 BLOCKED.
+
+
+## 11. Addendum — matriz física SMS1 por operação/dispositivo/perfil (12/12/2026)
+
+A matriz detalhada foi publicada em [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md).
+
+A matriz amplia a §7 sem substituir o modelo abstrato N02. Ela registra, para cada operação, dispositivo e perfil: SAMPLE, COMMIT, aceitação interna, cancelabilidade, efeitos já aplicados, consequência para snapshot/replay, fonte/revisão e limitações.
+
+Resultado desta inspeção:
+- Zilog estabelece fronteiras do Z80 (M1 T3, TW, WAIT, WR e ciclos de I/O) dentro do escopo do manual; isso não estabelece automaticamente a borda interna do dispositivo.
+- O manual Sega PAL VA1 identifica a topologia da placa 171-5534 com 315-5216/315-5204 e 315-5124, mas não define seus edges internos de aceitação.
+- VDP status/data reads têm efeitos software-visíveis documentados/observados; a coincidência física entre SAMPLE T3 e a alteração interna permanece UNKNOWN.
+- VDP write, PSG write, gate-array write, mapper/SRAM write, latches de periféricos e INT acknowledge device-side permanecem sem fronteira física suficiente.
+- Perfis PAL VA1, PAL VA3, Japanese SMS1 e export NTSC não podem ser colapsados por região apenas.
+- O protocolo de differential PSG já existente é o próximo experimento descartável; seu resultado só pode ser OBSERVATION de compatibilidade entre implementações, não prova do edge físico.
+
+**Disposição:** inventário documental PARTIAL; R4-N02 permanece OPEN/HIGH; R4 permanece BLOCKED / NOT APPROVED; R5 BLOCKED. Nenhuma produção CHRONOS/V2, alteração R1/R2 ou seleção arquitetural é autorizada.

@@ -1823,3 +1823,49 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **Classificação:** composição abstrata A(E)/boundary local = PASS WITH LIMITATION; mapeamento físico operation/device/profile = OPEN; N02 geral = OPEN/HIGH; R4 = BLOCKED/NOT APPROVED; R5 = BLOCKED.
 - Main HEAD confirmado na base deste checkpoint: `f0daef193785fe21f3d79f8728f01ea416283481`.
 - Próximo incremento: completar a matriz operation/device/profile para SMS1 com fontes primárias por revisão de placa/perfil, separando FACT/OBSERVATION/HYPOTHESIS/UNKNOWN e sem atribuir boundaries físicas por analogia com Mesen2.
+
+
+---
+
+## R4 crosswalk após o incremento N02 — 12/12/2026
+
+Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4_RESTART_PLAN_20261212.md`, `R4_N02_BOUNDARY_SEMANTICS_20261212.md`, `R3_FUP01_W05_TRACEABILITY.md` e `R3_FUP03_W08_BOUNDARY_AUDIT.md`. Esta é uma consolidação documental; não representa nova execução das suítes R2/R3.
+
+### N01–N09 e R4-A..F
+
+- **R4-A:** N01 PASS WITH LIMITATION, perfil-bound; N02 OPEN/HIGH pela ausência do mapa físico operation/device/profile e boundary por hardware.
+- **R4-B:** N03 PASS WITH ACCEPTED LIMITATION; W06 permanece UNKNOWN e W07 UNKNOWN/BLOCKED. Metadados sintéticos de fase não são evidência física.
+- **R4-C:** N08 e N09 PASS WITH SCOPE para modelos abstratos de WAIT/TW, IRQ/NMI/acknowledge e lifecycle; integração real Z80/barramento/dispositivos continua pré-condição de R5.
+- **R4-D:** N04 permanece candidate-local. R4-011 e R4-012 estão CLOSED WITH ACCEPTED LIMITATIONS apenas para preflight P-D/P-E e snapshot/restore candidate-local; não representam snapshot integral SMS.
+- **R4-E:** N05/C16 é resultado sintético/observacional; não escolhe arquitetura nem demonstra performance de produção.
+- **R4-F:** N07 PASS por separação estrutural entre tempo virtual e host; runtime integrado/frame pacing permanece NOT RUN.
+- **N06:** independência do oracle R2 preservada no escopo dos testes; comparação P-D/P-E com P-A não é comparação independente com R2.
+- **R4-010:** alternativa C permanece candidate-local e subordinada à resolução N02; não é regra universal de hardware.
+
+### W05–W09
+
+- **W05:** PARTIAL; o crosswalk de deadlines cobre somente as operações/fixtures explicitamente mapeadas. Lacunas de lifecycle/structural validation permanecem.
+- **W06:** UNKNOWN; não há base física para ordenar empates não comutativos por fase.
+- **W07:** UNKNOWN/BLOCKED; não promover metadados sintéticos a fase física.
+- **W08:** PARTIAL; TransactionBook/ResourceLedger têm composição abstrata validada, mas recovery permanece incomparável por desenho e o orçamento é abstrato, não capacidade de hardware.
+- **W09:** candidate-local; snapshot/restore/replay não inclui estado integral da máquina SMS nem resolve a janela física de IRQ acknowledge.
+
+### Observações de governança
+
+- `R4_INITIAL_FINDINGS_20261212.md` é a disposição corrente; `R4_ADVERSARIAL_REVIEW.md` e os cabeçalhos OPEN de R4-011/012 preservam histórico. Addenda nos documentos individuais reconciliam os status sem apagar a narrativa anterior.
+- A métrica agregada “540/540” citada em R4_INITIAL_FINDINGS não é reinterpretada como número de métodos unittest; o job CI #48930902013 expõe saídas de suítes separadas. Não comparar contagens sem identificar a unidade/artefato.
+- O audit Mesen2 está fixado no SHA exato de `master` e é OBSERVATION de código. Não comprova boundary física.
+- Main HEAD desta base: `4b147f429cffc8648cfb3f65f5e2bf96548f2a79`. PR #1671 e PR #1672 já integradas; main push CI #48937949248 validou o merge de #1671 e main push CI #48938175773 validou o merge documental de #1672.
+
+**Estado final preservado:** N02 OPEN/HIGH; R4 IN PROGRESS / BLOCKED / NOT APPROVED; R5 BLOCKED. Próximo trabalho: matriz física SMS1 operation/device/profile com evidência primária.
+
+
+## R4-N02 — matriz de evidências físicas SMS1 (12/12/2026)
+
+- **Novo artefato documental na branch de continuidade:** [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](docs/temporal-core/R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md).
+- Escopo: operação × dispositivo × perfil, incluindo SAMPLE, COMMIT, aceitação interna, cancelabilidade, efeitos aplicados, snapshot/replay, fonte/revisão e incertezas.
+- Resultado: **PARTIAL INVENTORY**. Zilog define fronteiras do CPU/barramento, mas não as bordas internas de aceitação dos periféricos. A documentação Sega PAL VA1 confirma componentes de uma placa específica, não microtiming interno. VDP/PSG/gate-array/mapper/controller/INT-ack device boundaries permanecem UNKNOWN ou OBSERVATION conforme a linha.
+- A matriz preserva separadamente PAL VA1, PAL VA3, Japanese SMS1 e export NTSC; região isolada não é chave suficiente de perfil.
+- Próximo experimento proposto: executar o protocolo PSG differential já existente com ares v148 e MAME pinned master. Isso poderá estabelecer OBSERVATION de compatibilidade entre implementações, nunca um edge físico por si só.
+- **Gate:** N02 OPEN/HIGH; R4 BLOCKED / NOT APPROVED; R5 BLOCKED. Nenhuma implementação de produção CHRONOS/V2 ou alteração de R1/R2.
+- **Validação:** documentação apenas; testes Rust não aplicáveis. CI de higiene documental ainda pendente no HEAD resultante da branch.

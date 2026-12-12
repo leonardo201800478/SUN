@@ -514,3 +514,18 @@ Novos testes cobrem para a fronteira de irreversibilidade:
 - alvo válido + irmãs estruturalmente malformadas: operação executa sem exceção e preserva os objetos irmãos.
 
 A matriz histórica dos 13 mutadores permanece evidência dos 13 métodos originais; a operação nova recebe cobertura própria. A CI do SHA consolidado deve validar os 14 em conjunto.
+
+
+---
+
+## 16. Disposição R4 vigente — reconciliação histórica (12/12/2026)
+
+A disposição vigente é a registrada em `R4_INITIAL_FINDINGS_20261212.md`, seção 7: **R4-011 CLOSED WITH ACCEPTED LIMITATIONS para o protótipo descartável**. O status P1/OPEN presente nas seções históricas deste documento descreve o estado anterior à revisão de R4 e não deve ser lido como o status atual do gate.
+
+Escopo exato da disposição:
+- A política de preflight global e mutação target-local está aceita para P-D/P-E e para os métodos explicitamente cobertos pelos testes.
+- O resultado não prova preflight universal de todos os mutadores, não cria uma regra física de hardware e não seleciona arquitetura de produção.
+- O modelo permanece candidate-local; a integração com CPU Z80, barramento real, dispositivos e snapshot integral da máquina depende de R5.
+- O histórico S10, os casos negativos e as limitações originais permanecem preservados; este addendum apenas atualiza a disposição do finding.
+
+A evidência de validação é a suíte R3/R4 registrada em `R4_INITIAL_FINDINGS_20261212.md` e CI #48930902013. A disposição não promove R4: N02 permanece OPEN/HIGH, R4 BLOCKED/NOT APPROVED e R5 BLOCKED.
