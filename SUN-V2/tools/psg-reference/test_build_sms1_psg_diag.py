@@ -233,7 +233,7 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
                 self.assertEqual(observed[key], declared[key], key)
 
     def test_tone_period_scenarios_are_independent(self):
-        for period in (0, 1, 2, 3, 0x3FF):
+        for period in (0, 1, 2, 3, 254, 0x3FF):
             _, manifest = self.build("tone-period", period)
             stages = {write["stage"] for write in manifest["writes"]}
             self.assertIn(f"tone_period_{period}_latch", stages)
