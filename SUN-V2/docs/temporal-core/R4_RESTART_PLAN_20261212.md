@@ -71,13 +71,13 @@ R4 não seleciona automaticamente P-A/P-D/P-E. R3 terminou com **NO CANDIDATE SE
 
 | ID | Área | Estado inicial | Pergunta adversarial | Evidência/saída exigida |
 |---|---|---|---|---|
-| R4-N01 | Representação/overflow | OPEN — VERIFY | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Prova/limite matemático, vetores discriminantes, falhas antes de mutação; sem código de produção |
-| R4-N02 | COMMIT/irreversibilidade | OPEN — REASSESS | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Confronto R1/R2/R3, casos discriminantes e decisão explícita/UNKNOWN |
-| R4-N03 | W06/W07 | ACCEPTED UNKNOWN / BLOCKED | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | Inspeção de contratos/protótipos e limites preservados |
-| R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Matriz de projeção/escopo e invariantes de restore |
-| R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | Revisão dos JSONs, scripts, SHA, quantis e limites |
-| R4-N06 | Independência R2 | APPROVED WITH SCOPE | R2 permanece isolado e é o único oracle independente? | Inspeção de imports/dependências, closeout e hashes protegidos |
-| R4-N07 | Host/time isolation | OPEN — VERIFY | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Revisão de contratos e fronteiras de integração |
+| R4-N01 | Representação/overflow | PASS WITH LIMITATION — R5 PRECONDITION | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Aritmética checked e vetores extremos passaram; unidade/epoch e horizonte máximo por perfil ficam para R5 |
+| R4-N02 | COMMIT/irreversibilidade | ACCEPTED WITH LIMITATION — R5 PRECONDITION | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Alternativa C mantida; R5 deve mapear efeitos irreversíveis por operação e verificar a regra strict-after |
+| R4-N03 | W06/W07 | PASS WITH ACCEPTED LIMITATION | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | P-D/P-E retornam Indeterminate para UNKNOWN/ciclos; W06/W07 físicos continuam UNKNOWN/BLOCKED |
+| R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Módulo e testes declaram P-D/P-E candidate-local; não é snapshot integral SMS |
+| R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | 96 pontos P-A/P-D equivalentes; P-D mais lento na maioria das operações; sem extrapolação Rust |
+| R4-N06 | Independência R2 | PASS WITH SCOPE | R2 permanece isolado e é o único oracle independente? | R2 usa modelo/package próprio; R2-B é derivado; hashes protegidos PASS |
+| R4-N07 | Host/time isolation | PASS BY CURRENT STRUCTURAL SEPARATION | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Workspace V2 contém somente crates backend/benchmarks; host ainda não integrado, portanto runtime não validado |
 
 Os estados acima são uma triagem inicial, não findings finais. Cada finding deverá registrar severidade, arquivo/função/teste, reprodução, impacto, status e disposição.
 
@@ -105,4 +105,4 @@ Nenhuma inspeção externa será solicitada durante a execução de R4. Ao final
 
 ## 8. Estado inicial
 
-**R4 IN PROGRESS — NOT APPROVED.** Primeira prioridade: R4-N01 (representação/overflow) e R4-N02 (fronteira COMMIT/irreversibilidade), pois podem alterar contratos e interfaces R5. Em paralelo, fazer triagem R4-N03/N04 para garantir que as limitações aceitas não sejam escondidas na arquitetura proposta.
+**R4 IN PROGRESS — NOT APPROVED.** Disposições iniciais N01–N07 em `R4_INITIAL_FINDINGS_20261212.md`: N01 PASS WITH LIMITATION; N02 ACCEPTED WITH LIMITATION/R5 PRECONDITION; N03 PASS WITH ACCEPTED LIMITATION; N04 CANDIDATE-LOCAL; N05 SYNTHETIC OBSERVATION; N06 PASS WITH SCOPE; N07 PASS BY STRUCTURAL SEPARATION. R4-011/S8-S9/preflight e R4-012/canonicalização/restore foram revalidados com testes existentes e aceitos nos limites candidate-local. Próxima prioridade: TW/WAIT, IRQ/NMI/acknowledge, transações de barramento retomáveis/exactly-once e restore/replay de transações pendentes.
