@@ -147,7 +147,7 @@ A second generated scenario, `address-protocol`, now complements (and does not r
 
 Both pinned runtime probes executed this scenario as a separate run and emitted artifacts distinct from the legacy address-matrix run. Exact results and independent artifact comparison are recorded below. The result is **PASS for this bounded software-observation subtest only**; it is not physical PSG acceptance.
 
-The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. No PCM/analog comparison is introduced by this increment.
+The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. This is a channel-0 volume-register state probe, not the channel-1 audible-carrier pattern defined in §4, and it does not capture PCM/analog output.
 
 ## 8. Current status
 
@@ -172,4 +172,4 @@ The 7T value is derived from the generated instruction sequence (the 7T `LD A,n`
 
 **Classification:** OBSERVATION of pinned emulator software behavior. No PCM/analog output, physical bus waveform, internal 315-5124 latch edge, setup/hold interval, or silicon SAMPLE/COMMIT/irreversibility boundary was measured. Gearsystem does not expose SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
 
-The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage.
+The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage. It samples channel-0 software register state rather than executing §4's channel-1 audio marker, so audible response/onset and PCM equivalence remain untested.
