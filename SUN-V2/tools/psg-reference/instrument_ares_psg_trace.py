@@ -12,6 +12,7 @@ TRACE_HEADER = r'''#pragma once
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 
 namespace ares::sunpsg {
 
