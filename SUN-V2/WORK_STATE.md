@@ -1724,3 +1724,12 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **A(E):** permanece global e distinta; Mesen2 não demonstra admission frontier com participantes/conversões completos. R2 continua como oracle independente.
 - **Gate:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
 - **Integração:** PR #1669 aberta; CI e SHA final serão registrados após validação exata do HEAD.
+
+
+### PSG evidence refinement — 12/12/2026
+
+- TI SN76489AN data sheet is primary evidence for the **discrete SN76489AN only**: active-low CE/WE, READY, approximately 32-chip-clock transfer.
+- Sega PAL VA1 service-manual board inventory identifies 315-5216 + 315-5124 and no separate SN76489AN package; this does not reveal the custom integrated PSG's internal write interface.
+- SMS Power discussion of CPU waits explicitly leaves integrated SMS PSG timing unresolved. It is OBSERVATION/HYPOTHESIS, not physical proof.
+- SMS1 integrated PSG READY/WAIT coupling and acceptance latency remain UNKNOWN. The standalone chip's 32-cycle transfer must not be imported into SMS1.
+- References and exact limitations are in `R4_MESEN2_COMPARATIVE_AUDIT.md` §15. N02 OPEN/HIGH; R4 BLOCKED.
