@@ -160,7 +160,7 @@ The 7T value is derived from the generated instruction sequence (the 7T `LD A,n`
 - No production Z80 bus commit plan is selected by this protocol. The next implementation decision must be based on a bounded observable compatibility contract, not an invented silicon edge.
 
 
-### 7.4 Candidate-specific runtime result — 2026-12-12
+### 9. Candidate-specific runtime result — 2026-12-12
 
 **Exact tested PR HEAD:** `39151544adab52e52c3fac4a78ea2c7eefd77605`; Actions merge commit `128306912ced5ed87f3a2689ec2ebcb1f35ad9fe`; base main `e5642d974e989d44ca19da3abefcb23f09d2c569`.
 
