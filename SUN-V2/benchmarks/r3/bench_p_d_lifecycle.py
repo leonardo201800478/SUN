@@ -122,7 +122,7 @@ def _projection_pd(state: AgendaState) -> tuple:
     events = tuple(sorted(
         (
             item.identity, item.generation, item.owner, item.at_common,
-            item.effect_id, item.status.value,
+            item.effect_id, item.status.value, item.microstep, item.commutative,
         )
         for item in state.events
     ))
