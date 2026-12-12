@@ -26,7 +26,8 @@ def metrics(values: list[float]) -> dict[str,float|int]:
     rms=math.sqrt(sum(x*x for x in values)/len(values))
     ac_peak=max(abs(x) for x in centered)
     ac_rms=math.sqrt(sum(x*x for x in centered)/len(centered))
-    crossings=sum(1 for a,b in zip(centered,centered[1:]) if (a<0<=b) or (b<0<=a))\n    transitions=sum(1 for a,b in zip(values,values[1:]) if abs(a-b)>1e-12)
+    crossings=sum(1 for a,b in zip(centered,centered[1:]) if (a<0<=b) or (b<0<=a))
+    transitions=sum(1 for a,b in zip(values,values[1:]) if abs(a-b)>1e-12)
     return {"samples":len(values),"peak":peak,"rms":rms,"mean":mean,
       "dc_removed_peak":ac_peak,"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings,"sample_transitions":transitions}
 def main() -> int:
