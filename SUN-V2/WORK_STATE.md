@@ -1806,3 +1806,20 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - Review P2 resolved: pre-existing structural invariants are validated before temporal admission; A(E) remains before local boundary/lifecycle classification. Regression test added.
 - Change impact, docs hygiene, workflow validation, V1 isolation, R3 source package and quality aggregation PASS. R2/R3 executable suites, Rust workspace, PSG generator and PowerShell SKIPPED by scope.
 - Model remains synthetic and verification-only. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
+
+
+---
+
+## R4-N02 — A(E) / local-boundary composition PR closeout — 12/12/2026
+
+- **PR #1671:** [merged by squash](https://github.com/leonardo201800478/SUN/pull/1671).
+- PR branch HEAD validado: `7abf5cf165d0796e5f4424ac49247ac9dcaaff69`.
+- Merge SHA: `f0daef193785fe21f3d79f8728f01ea416283481`.
+- PR CI [#48937761665](https://github.com/leonardo201800478/SUN/actions/runs/48937761665): SUCCESS no HEAD exato.
+- Main push CI [#48937949248](https://github.com/leonardo201800478/SUN/actions/runs/48937949248): SUCCESS no merge SHA exato.
+- Ambos os runs: R4-N02 27/27 PASS Windows x64 e 27/27 PASS Ubuntu 24.04 (Python 3.14.4); change impact, docs hygiene, workflow validation, V1 isolation, R3 source package e quality aggregation PASS.
+- R2/R3 executáveis, Rust workspace, PSG generator e PowerShell SKIPPED por escopo; não contados como PASS.
+- P1/P2 de revisão foram corrigidos e as duas threads resolvidas.
+- **Classificação:** composição abstrata A(E)/boundary local = PASS WITH LIMITATION; mapeamento físico operation/device/profile = OPEN; N02 geral = OPEN/HIGH; R4 = BLOCKED/NOT APPROVED; R5 = BLOCKED.
+- Main HEAD confirmado na base deste checkpoint: `f0daef193785fe21f3d79f8728f01ea416283481`.
+- Próximo incremento: completar a matriz operation/device/profile para SMS1 com fontes primárias por revisão de placa/perfil, separando FACT/OBSERVATION/HYPOTHESIS/UNKNOWN e sem atribuir boundaries físicas por analogia com Mesen2.
