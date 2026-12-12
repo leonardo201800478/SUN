@@ -1,0 +1,65 @@
+# SMS1 PSG — address-matrix runtime differential 001
+
+**Status:** HARNESS IMPLEMENTED — RUNTIME CI PENDING  
+**Scope:** SMS1 PSG write address selection and observable channel-0 attenuation state  
+**Evidence class on successful runs:** OBSERVATION — pinned emulator behavior only  
+**Physical 315-5124 latch edge:** UNKNOWN
+
+## 1. Question
+
+Do the pinned ares v148 and Gearsystem 3.9.27 runtime implementations show the same observable channel-0 volume-register response for the diagnostic PSG write-address matrix?
+
+The test covers low-byte addresses `$40`, `$41`, `$5E`, `$5F`, `$7E`, `$7F`, high-byte values `$00`, `$40`, `$80`, `$C0`, and negative controls `$C0`/`$C1` with high byte zero.
+
+This experiment does not measure an internal latch edge, electrical bus waveform, setup/hold time, or analog output.
+
+## 2. Reference policy and exact pins
+
+- ares v148: `0aafd85789215e84e1e43415c07d4c88461b7899`, SMS core `ms`.
+- Gearsystem 3.9.27: `7babc530c30b5bfd06f300a899e44074f8cadcbc`; official Ubuntu 24.04 x64 release asset SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`.
+- MAME master: `20d278a27f121c8ef0ca561622267775fa9cab9d`, source-only reference. Its source is inspected; no MAME binary is built or executed by this SUN V2 workflow.
+
+The Gearsystem release metadata labels the target SMS1 NTSC-U. The MCP probe does not independently assert the runtime region; this limitation is retained in every result and prevents overclaiming a profile-specific hardware conclusion.
+
+## 3. Stimulus and sampling
+
+The existing `build_sms1_psg_diag.py --scenario address-matrix` generator is reused without changing its ROM bytes or manifest semantics. The generated 32 KiB ROM is not committed. Its manifest SHA-256 is included in both runtime results.
+
+For each candidate address, the ROM restores channel-0 attenuation to zero and sends four alternating latch writes: `0x9F`, `0x90`, `0x9F`, `0x90`. The expected channel-0 volume-register values are 15, 0, 15, 0 when the address selects the PSG. Negative controls must leave the canonical volume state unchanged.
+
+The generator records the full 16-bit `OUT (C),A` address and instruction start/end T-states. Those timestamps identify CPU stimulus boundaries only; they are not interpreted as device acceptance edges.
+
+## 4. Capture methods
+
+### ares
+
+A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the expected number of selected PSG writes. The raw trace and JSON summary are uploaded as a workflow artifact.
+
+### Gearsystem
+
+The pinned official release is run headless through its debug MCP interface. Execute breakpoints are placed immediately after each diagnostic `OUT (C),A`; the PSG channel-0 volume register is sampled while the CPU is paused. The JSON summary records each address/data pair and observed state.
+
+A breakpoint after the CPU instruction is a post-instruction software observation. It is not a direct capture of the internal PSG latch.
+
+## 5. Acceptance and interpretation
+
+- **PASS:** all expected selected-write records are present, and both implementations report the expected channel-0 volume state for all cases they can expose; the negative controls leave the state unchanged in Gearsystem.
+- **FAIL:** a reproducible device-visible state differs from the expected stimulus response or the implementations disagree. Preserve both raw results and investigate; do not choose a compromise boundary.
+- **BLOCKED:** build, ROM identity, profile metadata, trace completeness, breakpoint sampling, or provenance is insufficient.
+
+A cross-emulator agreement is classified only as **OBSERVATION**. It can corroborate a bounded software compatibility address class and post-instruction register effect. It cannot establish the physical 315-5124 latch edge or prove exact internal timing.
+
+## 6. Explicit non-claims
+
+This increment does not:
+
+- build or execute MAME;
+- claim independent physical evidence;
+- establish analog/PCM equivalence;
+- establish the exact physical latch edge, pulse width, setup/hold, or sub-T-state timing;
+- resolve VDP writes, PSG noise timing, mapper writes, destructive reads, interrupt acknowledge, or complete-machine snapshot boundaries;
+- authorize production CHRONOS/V2 changes or promote R4/R5.
+
+## 7. Artifacts
+
+Each runtime workflow uploads its own JSON result and, for ares, the packed digital trace. Record the workflow run ID, tested commit SHA, artifact ID and SHA-256 in the R4-N02 matrix addendum after the run completes. A successful harness execution is not itself a gate approval.
