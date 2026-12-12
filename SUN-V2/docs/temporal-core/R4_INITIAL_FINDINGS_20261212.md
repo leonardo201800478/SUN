@@ -164,7 +164,27 @@ A disposição histórica aceita restringe preflight global a `submit`, `reach_n
 
 Os testes acima estão na suíte R3 validada em CI #48930902013 (540/540 PASS, Windows x64, Python 3.14.10). O R3 closeout aceitou explicitamente o escopo candidate-local. Não repetir campanha externa para os mesmos findings; reavaliar somente se R4 encontrar risco novo/material.
 
-## 9. R4 remaining work
+## 9. R4-N08 — WAIT/TW, IRQ/NMI and acknowledge model
+
+**Disposition:** PASS WITH SCOPE — R5 profile/integration precondition.
+
+### FACT
+
+- R1 §8 and §16.8 distinguish automatic Z80 TW, external WAIT and fixture WAIT. External WAIT is sampled only at documented Z80 points; each active WAIT consumes a TW and is resampled. UNKNOWN source/level cannot be treated as inactive.
+- R1 §9 and §16.9 separate device line level/transitions, CPU observation/acceptance, NMI edge state and INT acknowledge transaction. EI delay, IFF, NMI priority and acknowledge are CPU/bus semantics, not arbitrary scheduler priority.
+- R1 §7.5 and §16.9 require INT acknowledge vector sampling to be separate from any device-side effect/commit. If device effect or commit boundary is UNKNOWN, snapshot during the ambiguous acknowledge window is UnsupportedSnapshot.
+- R2 `wait_reference.py` and `test_wait.py` cover automatic TW budgets (including two TWs for INT acknowledge), external WAIT resampling, UNKNOWN blocking without progress, fixture provenance, rejection of pin sampling for NONE profile and prohibition on completing a cycle while WAIT remains active.
+- R2 `irq_reference.py` and `test_irq.py` separate line transitions, CPU sample points, EI delay, IFF, NMI falling edge, NMI priority, vector sample exactly-once, profile-specific device commit and UnsupportedSnapshot for UNKNOWN acknowledge effect/boundary.
+
+### OBSERVATION / LIMITATION
+
+These are abstract R2 reference-model tests, not Z80 production integration or physical cartridge WAIT/VDP acknowledge measurements. R2 remains approved in v0.3.22; the R3/R4 workflows did not rerun the R2 full suite, so this is not a new CI PASS. The exact physical WAIT source and SMS device-side INT acknowledge effect/commit remain profile-specific UNKNOWN until supported by evidence.
+
+### Decision
+
+The contract/reference model separation is consistent with R1. R5 must bind each supported SMS device/profile to explicit WAIT source policy and INT acknowledge effect (`NONE`, `COMMIT` with boundary, or UNKNOWN). The actual Z80 core must own instruction-end INT/NMI acceptance and EI/IFF semantics; CHRONOS only coordinates causal line transitions and transactions. Do not infer WAIT presence, vector capture edge or device commit from the generic model.
+
+## 10. R4 remaining work
 
 - Revisar TW automático do Z80 versus WAIT externo e WAIT de fixture; confrontar amostragem, progresso e resume.
 - Revisar IRQ/NMI/acknowledge e os pontos exatos de observação, sem inferir microtiming não documentado.
@@ -172,10 +192,10 @@ Os testes acima estão na suíte R3 validada em CI #48930902013 (540/540 PASS, W
 - Revisar consistência final entre R1, R2, R3 e a baseline CHRONOS, mantendo todos os UNKNOWN e limites aceitos.
 - Fazer revisão adversarial interna final, dispor findings e registrar decisão R4 no SHA exato.
 
-## 10. External inspection decision
+## 11. External inspection decision
 
 No external inspection is requested during R4. N01 is disposed with a profile-bound limitation; N02 remains open because the internal R1/R2/R3 comparison exposed a semantic boundary that must be resolved before R5. This issue is addressable through internal contract/test work; external review is not currently necessary. Reconsider only after the full R4 phase is complete if a material question remains.
 
-## 11. Gate state
+## 12. Gate state
 
 R4 remains **IN PROGRESS — NOT APPROVED**. R5 remains BLOCKED. No candidate is selected. No production CHRONOS/V2 code is authorized before R5 approval.
