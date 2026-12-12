@@ -192,6 +192,18 @@ class AdmissionFrontierTests(unittest.TestCase):
 
 
 class LocalBoundaryCompositionTests(unittest.TestCase):
+    def test_preexisting_internal_invariant_precedes_retrograde_time(self):
+        ctx = context(cpu=Fraction(3), vdp=Fraction(2))
+        op = operation(
+            markers=(EffectMarker("write", MarkerKind.COMMIT, Fraction(2),
+                                  BoundaryStatus.KNOWN_NONE),),
+            progress=Fraction(3),
+        )
+        result = cancel_operation(ctx, op, at_common=Fraction(3))
+        self.assertEqual(result.code, Outcome.INVARIANT_VIOLATION)
+        self.assertEqual(result.operation, op)
+        self.assertIn("unapplied marker is behind operation progress", result.detail)
+
     def test_global_frontier_rejects_before_local_boundary_is_consulted(self):
         ctx = context(cpu=Fraction(3), vdp=Fraction(2))
         op = operation(
