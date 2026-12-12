@@ -182,3 +182,13 @@ Correção em `r3_transaction_core.py`: o cancelamento agora bloqueia quando exi
 Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect` cobre COMMIT e SAMPLE, verifica não mutação no bloqueio e rejeição tardia após a transição atômica. `test_validator_rejects_commit_only_or_sample_only_coincident_intermediate` também rejeita estado intermediário forjado no validador global.
 
 **Status de validação:** a correção está publicada na branch, mas o novo HEAD ainda precisa da execução completa Windows x64. O resultado FAIL anterior permanece associado ao SHA antigo e não é promovido a PASS. N02 continua OPEN/HIGH independentemente do resultado da suíte, pois o mapping físico por operação/dispositivo/perfil permanece incompleto.
+
+## 11. Validação e publicação do incremento R4-N02 — 12/12/2026
+
+- PR [#1667](https://github.com/leonardo201800478/SUN/pull/1667) integrada por squash; merge SHA `2dd0c140d6f8e824ddb20c0a07ec3e0c6308cb52`.
+- HEAD validado da PR: `d94ab573296292b7244928633685dec02aabe908`.
+- CI [#48934644166](https://github.com/leonardo201800478/SUN/actions/runs/48934644166): SUCCESS no HEAD exato. Windows Server 2025 x64, Python 3.14.10; suíte R3/R4 completa 550/550 PASS, 0 falhas, 0 erros; relatório `overall=PASS`; change-impact, source package exact SHA, documentation patch hygiene, P-A/P-D/P-E benchmark matrices e quality/unit aggregation SUCCESS.
+- R1/R2 protected content hashes unchanged; R2 independent runner e Rust workspace regression SKIPPED por path applicability, não PASS. Nenhum código Rust de produção foi alterado.
+- CI de push da `main` [#48934826609](https://github.com/leonardo201800478/SUN/actions/runs/48934826609) é uma execução separada vinculada ao merge SHA; seu resultado deve ser lido do GitHub, não inferido da CI da PR.
+
+**Disposição:** o incremento de representação candidate-local foi integrado e validado. Isso não resolve o mapping físico por operação/dispositivo/perfil; R4-N02 permanece OPEN/HIGH e R5 permanece BLOCKED. A execução 056309... FAIL permanece registrada como contraexemplo histórico, não como resultado do HEAD validado.
