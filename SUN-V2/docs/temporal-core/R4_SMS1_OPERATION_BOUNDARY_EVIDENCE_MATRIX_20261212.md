@@ -301,7 +301,7 @@ All unsupported or unresolved operation/profile boundaries remain explicit. No g
 
 - ares recorded 154 PSG-dispatched writes matching the generated manifest; 152 channel-0 volume-state assertions PASS, zero FAIL. Two initial tone-period writes were sequence-checked but not used as volume-state assertions.
 - Gearsystem returned the expected state in 104/104 debugger samples: 96 positive toggles and eight negative controls.
-- Independent comparison of the artifacts found 96/96 common positive toggle stages matching on 16-bit port address, data and post-write channel-0 volume state. No cross-emulator mismatch was found.
+- Independent comparison found 96/96 common positive toggle stages matching on low-byte port value, data and post-write channel-0 volume state. ares records the full 16-bit address; Gearsystem passes only BC low byte to the SMS handler, so its high-byte variants are not runtime-observed. No low-byte/state mismatch was found.
 - Gearsystem runtime media info confirmed Sega Master System / Export SMS / NTSC; its version-10 portable config disabled SMS boot ROM. It does not expose a separate SMS1/SMS2 ASIC identity.
 - ares used `Master System` with `Boot/Prefer=NTSC-U`, resolving through the pinned source to `Model::MasterSystemI` / `Region::NTSCU`. No external BIOS was supplied and HOME was isolated; running-core BIOS state was not independently queried.
 
@@ -322,8 +322,20 @@ This does not establish the physical 315-5124 latch edge, bus write-select pulse
 - 24 positive candidates; complete seven-byte setup and four back-to-back volume writes per candidate; 264 writes total.
 - ares v148 workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447): SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`; 216/216 channel-0 state assertions PASS.
 - Gearsystem 3.9.27 headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445): SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`; 216/216 channel-0 state assertions PASS.
-- Independent comparison: 264/264 write stages aligned on stage, full 16-bit address and data; 216/216 compared post-instruction channel-0 states matched; zero mismatches.
+- Independent comparison: 264/264 fixture stages and low-byte/data sequence aligned; 216/216 compared post-instruction channel-0 states matched; zero state mismatches. ares records the full 16-bit address; Gearsystem discards B before SMS decode.
 
 **Classification:** OBSERVATION — pinned emulator software behavior only. The 7-T-state spacing is a property of generated Z80 stimulus, not a physical minimum or acceptance interval. No PCM, analog output, physical bus/latch capture, or silicon SAMPLE/COMMIT boundary was measured. Gearsystem does not expose an SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
 
 **Disposition:** PSG candidate-specific software-visible response is corroborated for this bounded fixture. PSG physical acceptance/irreversibility remains UNKNOWN; N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 or R1/R2 change is authorized.
+
+
+## 11. R4-N02 — source-level PSG dispatch and timestamp crosswalk — 2026-12-12
+
+Pinned source inspection adds a software implementation crosswalk, not physical evidence.
+
+- **Gearsystem 3.9.27** (`7babc530c30b5bfd06f300a899e44074f8cadcbc`): `Processor::OPCodes_OUT_C` passes `BC.GetLow()` to an 8-bit `SmsIOPorts::DoOutput` API; B is discarded before SMS decode. The PSG write flows through `Audio::WriteAudioRegister(m_ElapsedCycles,...)` to `Sms_Apu::write_data`, which calls `run_until(time)` before mutating state. The ED79 handler invokes this path before `m_iTStates += 12`; the subsequent `GearsystemCore::RunCycle` calls `Audio::Tick(clock_cycles)`, which advances `m_ElapsedCycles`.
+- **ares v148** (`0aafd85789215e84e1e43415c07d4c88461b7899`): `instructionOUT_ic_r` calls `out(BC,x)`; `Z80::out` advances four T-states and calls the bus. The Master System CPU `step` synchronizes its thread before `CPU::out` decodes `(address & 0xc0) == 0x40` and calls `psg.write(data)`.
+- **Resulting limitation:** ares receives the full 16-bit address; Gearsystem receives only the low byte. Gearsystem's high-byte variants in the test artifact are manifest metadata, not runtime-observed address bits. The cross-emulator comparison supports low-byte/data/state agreement only.
+- **Timing distinction:** the Gearsystem PSG state mutation occurs inside the ED79 opcode handler before the instruction's 12 T-states are added to elapsed audio time; ares dispatch occurs after its final four-T-state step/synchronization. These are different software scheduling points. Neither is promoted to a physical latch edge.
+
+**Classification:** OBSERVATION of pinned source implementation. Physical PSG acceptance/irreversibility remains UNKNOWN; N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED.
