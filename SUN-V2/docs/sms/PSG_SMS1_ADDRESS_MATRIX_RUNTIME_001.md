@@ -11,6 +11,8 @@ Do the pinned ares v148 and Gearsystem 3.9.27 runtime implementations show the s
 
 The test covers low-byte addresses `$40`, `$41`, `$5E`, `$5F`, `$7E`, `$7F`, high-byte values `$00`, `$40`, `$80`, `$C0`, and negative controls `$C0`/`$C1` with high byte zero.
 
+The ROM varies the full `BC` value, but runtime visibility differs: ares receives the 16-bit address; Gearsystem's Z80 I/O adapter passes only `BC.GetLow()` to the SMS port handler. Therefore Gearsystem's high-byte variants are manifest metadata and do not independently test device-level high-byte decode.
+
 This experiment does not measure an internal latch edge, electrical bus waveform, setup/hold time, or analog output.
 
 ## 2. Reference policy and exact pins
