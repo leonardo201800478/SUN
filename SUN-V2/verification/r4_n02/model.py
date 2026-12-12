@@ -475,13 +475,9 @@ def cancel_operation(
     if state_error is not None:
         return OperationResult(Outcome.INVARIANT_VIOLATION, operation, frontier, state_error)
     if operation.cancelled_at is not None:
-        if operation.cancelled_at == Fraction(at_common):
-            return OperationResult(
-                Outcome.ACCEPTED, operation, frontier, "idempotent cancellation retry",
-            )
         return OperationResult(
             Outcome.INVALID_INPUT, operation, frontier,
-            "cancellation retry changed its causal timestamp",
+            "operation is already cancelled; cancellation request identity is outside this model",
         )
 
     owner_domain = next(
