@@ -88,7 +88,7 @@ def main() -> int:
         initialized=client.request("initialize",{"protocolVersion":PROTOCOL_VERSION,"capabilities":{},"clientInfo":{"name":"sun-psg-pcm-capture","version":"1.0.0"}})
         if "error" in initialized: raise RuntimeError(initialized["error"])
         info=initialized.get("result",{}).get("serverInfo",{})
-        if info.get("name")!="gearsystem-mcp-server" or info.get("version")!="3.9.27": raise RuntimeError(f"unexpected server: {info}")
+        if info.get("name")!="gearsystem-mcp-server" or info.get("version") not in ("3.9.27",f"{args.expected_commit[:7]}-dirty"): raise RuntimeError(f"unexpected server: {info}")
         client.notify("notifications/initialized")
         listed=client.request("tools/list")
         names={x.get("name") for x in listed.get("result",{}).get("tools",[]) if isinstance(x,dict)}
