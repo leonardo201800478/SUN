@@ -1909,6 +1909,23 @@ Documentos publicados:
 
 ---
 
+
+## R4-N02 — candidate-specific PSG setup and back-to-back stimulus — 2026-12-12
+
+PR #1676 now includes a second generated fixture, `address-protocol`, and extends the pinned ares v148 and Gearsystem 3.9.27 runtime probes/workflows to execute it independently from the legacy address matrix.
+
+- 24 positive candidates: six low-byte addresses crossed with four high-byte values.
+- Each candidate receives all seven setup bytes through that same candidate address: Tone-0 period latch/data, channel-0 mute/unmute and the other three attenuator mutes.
+- Four alternating channel-0 volume writes follow through the same address.
+- 11 writes/candidate; 264 total. The first two period writes are sequence-checked but not volume-state asserted.
+- BC is loaded once per candidate. Subsequent writes are `LD A,n; OUT (C),A`; the generated gap from the end of one OUT to the start of the next is 7 T-states, with no explicit delay.
+
+The ROM generator unit tests now assert candidate coverage, complete setup ordering, write count, exact instruction spacing and emitted machine-code/manifest equivalence. Exact-head CI/runtime results are pending; no PASS is recorded for this new scenario yet.
+
+**Evidence boundary:** 7 T-states is a property of the generated CPU stimulus, not a physical minimum, latch edge, or acceptance interval. This scenario has no negative controls (the legacy matrix retains them) and no PCM capture. Runtime agreement, if observed, remains OBSERVATION.
+
+**Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 code, no R1/R2 changes, no candidate selection.
+
 ## R4-N02 — PSG address-matrix runtime subtest — 2026-12-12
 
 **PR:** [#1676 — SMS1 PSG address-matrix runtime differential](https://github.com/leonardo201800478/SUN/pull/1676)
