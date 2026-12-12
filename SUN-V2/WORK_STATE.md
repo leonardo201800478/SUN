@@ -1869,3 +1869,20 @@ Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4
 - Próximo experimento proposto: executar o protocolo PSG differential já existente com ares v148 e MAME pinned master. Isso poderá estabelecer OBSERVATION de compatibilidade entre implementações, nunca um edge físico por si só.
 - **Gate:** N02 OPEN/HIGH; R4 BLOCKED / NOT APPROVED; R5 BLOCKED. Nenhuma implementação de produção CHRONOS/V2 ou alteração de R1/R2.
 - **Validação:** documentação apenas; testes Rust não aplicáveis. CI de higiene documental ainda pendente no HEAD resultante da branch.
+
+
+---
+
+## Estratégia de produto, compatibilidade e referências comparativas — 12/12/2026
+
+**Publicação-base:** PR #1673 integrada por squash; main merge SHA `10ed37bbe6850da9afd36d82744cc6dad7bfdfb1`. O push CI desse merge foi iniciado como run #48977685827; no momento da preparação deste addendum, o run ainda estava IN PROGRESS. A CI da PR #1673 no HEAD `171b11d52cf3d10ca9b0ab7c1e216a369c3daead` concluiu SUCCESS (#48974759777).
+
+**Nova documentação na branch `docs/product-compatibility-reference-strategy`:**
+- `docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md`: objetivos conjuntos de compatibilidade, fidelidade funcional, desempenho e determinismo; fidelidade proporcional ao gameplay; prioridade SMS-first preservada.
+- `docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md`: matriz de cobertura e papéis de MAME, ares, Mesen2, Genesis Plus GX e PicoDrive; pinagem de SHA, proveniência, independência e licenças.
+- `docs/research/GENESIS_PLUS_GX_TECHNICAL_AUDIT.md`: auditoria estática do Genesis Plus GX em `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`, incluindo arquitetura, timing, Z80, VDP, PSG/FM, mappers, Sega CD, savestates e restrição de licença.
+- `docs/testing/GAME_COMPATIBILITY_MATRIX.md`: esquema reproduzível e inventário inicial sem inventar títulos, hashes ou resultados.
+
+README, PROJECT_INSTRUCTIONS e ROADMAP foram atualizados para apontar aos novos documentos e formalizar a filosofia do produto. Não houve alteração de código Rust, contratos R1/R2, closeouts ou estado de gates. R4 continua IN PROGRESS / NOT APPROVED; R5 continua BLOCKED; nenhuma produção CHRONOS/V2 é autorizada antes de R5.
+
+**Limites de pesquisa:** Mesen2 upstream arquivado é referência SMS/GG, não Sega CD/32X. Genesis Plus GX cobre SG-1000/SMS/GG/MD/Sega CD, mas não 32X; sua licença principal impede uso comercial e o projeto SUN não deve copiar/portar seu código. ares é o comparador mais abrangente da matriz para a família Sega, enquanto PicoDrive é referência especializada adicional para 32X/CD. Cada uso futuro exige perfil, SHA, ROM SHA-256, cenário e classificação de evidência.
