@@ -1,11 +1,11 @@
 # SUN V2 — disposição da auditoria externa R3 (rodada 3)
 
-**Data do parecer recebido:** 12/12/2026  
-**Snapshot solicitado e auditado:** `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`  
-**Resultado:** `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`  
-**Gate R3:** `HOLD / NOT APPROVED`  
-**R4:** `NOT STARTED`  
-**R5:** `NOT APPROVED`  
+**Data do parecer recebido:** 12/12/2026
+**Snapshot solicitado e auditado:** `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`
+**Resultado:** `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`
+**Gate R3:** `HOLD / NOT APPROVED`
+**R4:** `NOT STARTED`
+**R5:** `NOT APPROVED`
 **Seleção arquitetural:** `NO CANDIDATE SELECTED`
 
 ## 1. Decisão executiva
