@@ -312,3 +312,18 @@ All unsupported or unresolved operation/profile boundaries remain explicit. No g
 This does not establish the physical 315-5124 latch edge, bus write-select pulse, device acceptance time, irreversibility boundary, analog/PCM equivalence or setup/hold interval. The fixture initializes tone state through canonical port `$7F` before candidate-address toggles; it does not implement the full candidate-specific setup or the protocol's separate back-to-back pass. MAME remains source-only.
 
 **N02 disposition:** PSG software-visible address/register-state evidence is strengthened, but the PSG SAMPLE/COMMIT/internal-acceptance/irreversibility mapping remains UNKNOWN. N02 stays OPEN/HIGH; R4 stays IN PROGRESS / NOT APPROVED; R5 stays BLOCKED. No production CHRONOS/V2 or R1/R2 change is authorized.
+
+
+## 10. R4-N02 — SMS1 PSG candidate-specific setup/back-to-back runtime observation — 2026-12-12
+
+**Validated PR HEAD:** `39151544adab52e52c3fac4a78ea2c7eefd77605`; Actions merge commit `128306912ced5ed87f3a2689ec2ebcb1f35ad9fe`; base main `e5642d974e989d44ca19da3abefcb23f09d2c569`.
+
+- Same generated ROM in both pinned runtimes: SHA-256 `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`.
+- 24 positive candidates; complete seven-byte setup and four back-to-back volume writes per candidate; 264 writes total.
+- ares v148 workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447): SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`; 216/216 channel-0 state assertions PASS.
+- Gearsystem 3.9.27 headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445): SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`; 216/216 channel-0 state assertions PASS.
+- Independent comparison: 264/264 write stages aligned on stage, full 16-bit address and data; 216/216 compared post-instruction channel-0 states matched; zero mismatches.
+
+**Classification:** OBSERVATION — pinned emulator software behavior only. The 7-T-state spacing is a property of generated Z80 stimulus, not a physical minimum or acceptance interval. No PCM, analog output, physical bus/latch capture, or silicon SAMPLE/COMMIT boundary was measured. Gearsystem does not expose an SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
+
+**Disposition:** PSG candidate-specific software-visible response is corroborated for this bounded fixture. PSG physical acceptance/irreversibility remains UNKNOWN; N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 or R1/R2 change is authorized.
