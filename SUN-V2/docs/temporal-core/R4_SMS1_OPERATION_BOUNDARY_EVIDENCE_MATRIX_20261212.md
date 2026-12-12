@@ -41,7 +41,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 | Japanese SMS1 | Board 171-5541; reported 315-5297, 315-5124 and YM2413 | **OBSERVATION** from SMS Power board inventory | Separate I/O ASIC and FM-equipped profile. YM2413 remains outside the current baseline. |
 | Export NTSC SMS1 | 315-5216/315-5124 are reported for the common export configuration | **OBSERVATION / PARTIAL** | The sources inspected here do not establish one exact PCB/serial-range population for all NTSC-U units. |
 
-**Profile decision:** use Export PAL VA1 / 171-5534 / 315-5216-or-315-5204 / 315-5124 as the first board-specific documentary anchor because a Sega service schematic exists. Keep the other rows separate. This is an evidence anchor, not a decision that PAL VA1 is the only supported SMS1 profile.
+**Profile decision:** use Export PAL VA1 / 171-5534 / 315-5216 / 315-5124 (315-5204 is an alternative in the parts inventory; actual population unresolved) as the first board-specific documentary anchor because a Sega service schematic exists. Keep the other rows separate. This is an evidence anchor, not a decision that PAL VA1 is the only supported SMS1 profile.
 
 ## 3. Operation × device × profile matrix
 
@@ -149,7 +149,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 
 ### 3.9 I/O control writes — ports $3E/$3F, gate array
 
-- **Device/profile:** gate array 315-5216/315-5204 on the documented PAL VA1 board; other board revisions may use 315-5237 or Japanese 315-5297.
+- **Device/profile:** gate array 315-5216 per the PAL VA1 schematic (315-5204 is an alternative in the parts inventory; actual population unresolved); other board revisions may use 315-5237 or Japanese 315-5297.
 - **Operation:** memory/I/O enable control ($3E), controller direction/strobe control ($3F).
 - **SAMPLE:** no read sample for writes.
 - **COMMIT envelope:** Zilog identifies WR as the I/O-port clock — **FACT** at the CPU interface.
