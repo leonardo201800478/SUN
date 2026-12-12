@@ -255,3 +255,10 @@ A auditoria de código foi consolidada em [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_ME
 **Implicação:** o ledger Rust candidato não representa ainda COMMIT reversível, boundary coincidente/posterior, irreversibilidade por marcador nem ACK_DEVICE_EFFECT por perfil. Isso não é defeito de hardware nem código de produção; é uma limitação estrutural da fatia candidata que impede seleção arquitetural sem revisão R5.
 
 Nenhum código Rust foi alterado. N02 OPEN/HIGH.
+
+
+## 16. Limite de identidade de perfil no Mesen2 — 12/12/2026
+
+A auditoria Mesen2 §18 confirmou que a seleção observada distingue `SmsModel`, região e `SmsRevision`, mas não identifica explicitamente revisão de PCB nem part number do gate array 315-5216/315-5237. A região PAL/NTSC define constantes de clock no código e é encaminhada ao VDP/PSG; isso é OBSERVATION da implementação, não medição física.
+
+Portanto, Mesen2 não resolve a divergência de população de I/O ASIC documentada na seção 14. A matriz SUN deve registrar model + region + console revision + PCB revision + gate-array part/revision + VDP part/revision quando disponíveis. O mapeamento exato continua UNKNOWN; não atribuir validade física ao perfil genérico de Mesen2.
