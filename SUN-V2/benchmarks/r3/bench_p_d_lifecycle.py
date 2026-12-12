@@ -37,6 +37,7 @@ from p_a_deadline_lifecycle import (
     complete_deadline as pa_complete_deadline,
     dispatch_deadline as pa_dispatch_deadline,
     publish_deadline as pa_publish_deadline,
+    schedule_microstep as pa_schedule_microstep,
 )
 from p_d_discrete_agenda import (
     AgendaCode,
@@ -49,6 +50,7 @@ from p_d_discrete_agenda import (
     dispatch_event as pd_dispatch,
     publish_with_context as pd_publish_with_context,
     request_cancel as pd_request_cancel,
+    schedule_microstep as pd_schedule_microstep,
 )
 
 
@@ -101,7 +103,7 @@ def _projection_pa(book: ADeadlineBook) -> tuple:
     events = tuple(sorted(
         (
             item.identity, item.generation, item.owner, item.at_common,
-            item.effect_id, item.status.value,
+            item.effect_id, item.status.value, item.microstep, item.commutative,
         )
         for item in book.deadlines
     ))
@@ -506,12 +508,105 @@ def run_lifecycle_point(
     return points
 
 
+
+def run_microstep_point(
+    depth: int,
+    warmup: int,
+    repeats: int,
+    cpu_enabled: bool,
+) -> dict:
+    """Measure one P-A/P-D microstep admission at a prebuilt chain depth."""
+    limit = 32
+    if depth < 1 or depth > limit:
+        raise ValueError("microstep depth must be within [1, 32]")
+
+    pa_book = ADeadlineBook()
+    pd_state = AgendaState()
+    at_common = Fraction(1)
+    owner = "microstep-owner"
+
+    for level in range(depth):
+        pa_result = pa_schedule_microstep(
+            pa_book, owner=owner, identity=f"microstep-{level:03d}",
+            generation=0, at_common=at_common,
+            effect_id=f"microstep-effect-{level:03d}",
+            current_microstep=level, commutative=True,
+        )
+        pd_result = pd_schedule_microstep(
+            pd_state, owner=owner, identity=f"microstep-{level:03d}",
+            generation=0, at_common=at_common,
+            effect_id=f"microstep-effect-{level:03d}",
+            current_microstep=level, commutative=True,
+        )
+        if pa_result.code is not ADeadlineCode.ACCEPTED:
+            raise RuntimeError(
+                f"P-A microstep fixture failed at level {level}: "
+                f"{pa_result.code.value} {pa_result.detail}"
+            )
+        if pd_result.code is not AgendaCode.ACCEPTED:
+            raise RuntimeError(
+                f"P-D microstep fixture failed at level {level}: "
+                f"{pd_result.code.value} {pd_result.detail}"
+            )
+        _require_equal(pa_result.book, pd_result.state, "microstep fixture")
+        pa_book = pa_result.book
+        pd_state = pd_result.state
+
+    expected_code = (
+        "ResourceExhausted" if depth >= limit else "Accepted"
+    )
+
+    def pa_operation():
+        result = pa_schedule_microstep(
+            pa_book, owner=owner, identity=f"microstep-{depth:03d}",
+            generation=0, at_common=at_common,
+            effect_id=f"microstep-effect-{depth:03d}",
+            current_microstep=depth, commutative=True,
+        )
+        if result.code.value != expected_code:
+            raise RuntimeError(
+                f"P-A microstep returned {result.code.value}; expected {expected_code}"
+            )
+        return result.book
+
+    def pd_operation():
+        result = pd_schedule_microstep(
+            pd_state, owner=owner, identity=f"microstep-{depth:03d}",
+            generation=0, at_common=at_common,
+            effect_id=f"microstep-effect-{depth:03d}",
+            current_microstep=depth, commutative=True,
+        )
+        if result.code.value != expected_code:
+            raise RuntimeError(
+                f"P-D microstep returned {result.code.value}; expected {expected_code}"
+            )
+        return result.state
+
+    return _measure_pair(
+        operation="schedule_microstep",
+        family="P-A/P-D W07 microstep admission",
+        parameters={
+            "depth_before_operation": depth,
+            "max_microsteps": limit,
+            "expected_result": expected_code,
+        },
+        pa_operation=pa_operation,
+        pd_operation=pd_operation,
+        warmup=warmup,
+        repeats=repeats,
+        cpu_enabled=cpu_enabled,
+    )
+
+
+
+
 def main() -> int:
     """Run the focused P-A/P-D lifecycle matrix and emit a provenance manifest."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--domains", default="1,4,16")
     parser.add_argument("--deadlines", default="8,32,128")
     parser.add_argument("--densities", default="sparse,dense")
+    parser.add_argument("--microstep-depths", default="1,4,8,16,31,32")
     parser.add_argument("--warmup", type=int, default=5)
     parser.add_argument("--repeats", type=int, default=30)
     parser.add_argument("--output", type=Path, default=Path("r3-pd-lifecycle-results.json"))
@@ -531,6 +626,11 @@ def main() -> int:
                     ))
                 except ValueError as error:
                     parser.error(str(error))
+
+    for depth in map(int, args.microstep_depths.split(",")):
+        points.append(run_microstep_point(
+            depth, args.warmup, args.repeats, cpu_enabled
+        ))
 
     report = {
         "schema": "sun.chronos.r3.pd-lifecycle-benchmark.v1",
@@ -553,8 +653,9 @@ def main() -> int:
         "limitations": [
             "synthetic Python measurements only; not native Rust runtime or SMS hardware",
             "P-A/P-D comparison is restricted to the shared contextual lifecycle scenario and normalized shared state fields",
-            "publication, cancellation admission, cancellation arbitration, dispatch and completion are measured separately",
+            "publication, cancellation admission, cancellation arbitration, dispatch, completion and microstep admission are measured separately",
             "watermark claim/close remains in the existing paired P-D/P-A close-watermark benchmark",
+            "microstep timings are synthetic P-A/P-D admission observations; W06/W07 physical ordering remains UNKNOWN/BLOCKED",
             "no conclusion is drawn about P-E lifecycle because P-E is the causal synchronization candidate, not the deadline agenda candidate",
             "tracemalloc records Python-traced peak/current and net retained snapshot deltas, not total allocation churn, native allocations or process RSS",
             "coarse thread CPU-clock measurements are skipped; wall-time comparisons are valid only within the same runner execution",
