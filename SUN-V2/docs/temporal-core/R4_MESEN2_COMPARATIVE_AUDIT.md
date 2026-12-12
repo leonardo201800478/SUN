@@ -204,3 +204,44 @@ The local operation boundary and global A(E) must be composed without conflation
 - [SmsFmAudio.cpp](https://github.com/SourMesen/Mesen2/blob/b9fa69ddc6d0a331fb103fdb5eef6904305703c2/Core/SMS/SmsFmAudio.cpp)
 - [SmsConsole.cpp](https://github.com/SourMesen/Mesen2/blob/b9fa69ddc6d0a331fb103fdb5eef6904305703c2/Core/SMS/SmsConsole.cpp)
 - [SMS cartridge implementations](https://github.com/SourMesen/Mesen2/tree/b9fa69ddc6d0a331fb103fdb5eef6904305703c2/Core/SMS/Carts)
+
+
+## 15. Hardware-source cross-check: discrete SN76489AN versus SMS PSG
+
+This cross-check was added after locating the TI SN76489AN data sheet and the Sega Master System service-manual schematic. It narrows the PSG question but does not resolve the SMS1 write boundary.
+
+### 15.1 FACT — standalone TI SN76489AN interface
+
+The TI SN76489AN data sheet identifies active-low `CE` and `WE`, an open-collector `READY` output, and an 8-bit data bus. Its CPU interface section states that `CE` enables transfer, `WE` strobes the bus contents into a control register, and a transfer requires approximately 32 chip clock cycles; `READY` is pulled low after the leading edge of `CE` and released when the transfer completes (TI SN76489AN data sheet, pp. 4–5, lines corresponding to §§4/7 and Figure 1).
+
+Source: [Texas Instruments SN76489AN data sheet](https://ftp.whtech.com/datasheets%20and%20manuals/Datasheets%20-%20TI/SN76489.pdf).
+
+**Scope restriction:** this is a FACT for the documented SN76489AN interface. It is not automatically a FACT for the Sega custom PSG function inside the SMS VDP.
+
+### 15.2 FACT — Sega service-manual board inventory
+
+The Sega Master System Service Manual for the inspected PAL VA1 board identifies IC4 as gate array 315-5216 and IC5 as VDP 315-5124. The schematic and parts inventory do not list a separate SN76489AN package on that board. The manual also documents the IC5 clock test point at 3.579545 MHz (service manual, schematic sheet 1/2 and parts list).
+
+Source: [Sega Master System Service Manual — schematic and parts list](https://gamesx.com/wiki/lib/exe/fetch.php?media=schematics%3Asega_master_system_service_manual.pdf).
+
+This establishes the listed components and test point for that board revision. It does not disclose the internal PSG implementation, its CE/WE/READY equivalent, or the exact acceptance edge.
+
+### 15.3 OBSERVATION / HYPOTHESIS — SMS-specific wait behavior remains unresolved
+
+The SMS Power SN76489 development page documents SMS software writes through the $40-$7F I/O range, conventionally $7F. It does not establish the internal write latency of the Sega custom VDP/PSG path.
+
+The SMS Power discussion “SN76489/Sega PSG and CPU waits” distinguishes a discrete SN76489A (for which READY-driven waits are discussed) from the later integrated Sega VDP/PSG path. Contributors explicitly leave open whether the Sega implementation uses the same 32-clock transfer, a shortened/asynchronous interface, or another internal mechanism. The discussion is not a primary measurement of SMS1.
+
+Sources:
+- [SMS Power — SN76489 software access](https://www.smspower.org/Development/SN76489)
+- [SMS Power — SN76489/Sega PSG and CPU waits](https://www.smspower.org/forums/17233-SN76489SegaPSGAndCPUWaits)
+
+### 15.4 N02 disposition
+
+- **Do not** import the standalone SN76489AN 32-clock READY/WAIT behavior into SMS1.
+- **Do not** infer that SMS1 has no wait or immediate acceptance because Mesen2 updates its software PSG state after `Run()`.
+- Keep separate profile entries for discrete SN76489A-based systems and SMS VDP-integrated PSG.
+- For SMS1 NTSC/PAL, PSG external WAIT behavior, write acceptance, internal buffering and exact state-update latency remain **UNKNOWN**.
+- A discriminating experiment must capture Z80 `/WAIT`, `/IORQ`, `/WR`, address/data and the PSG-visible output/state under a controlled burst of writes on identified 315-5124/315-5246 and gate-array revisions. No such hardware capture was performed here.
+
+**Decision:** standalone SN76489AN interface facts are not transferable to the SMS integrated PSG without board-specific evidence. N02 remains OPEN/HIGH.
