@@ -66,6 +66,10 @@ jobs:
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
             --binary "$GEARSYSTEM_BINARY" \
             --output-dir "$RUNNER_TEMP/gearsystem-address-matrix"
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
+            --binary "$GEARSYSTEM_BINARY" \
+            --output-dir "$RUNNER_TEMP/gearsystem-address-protocol" \
+            --scenario address-protocol
 
       - name: Upload Gearsystem address-matrix evidence
         if: always()
