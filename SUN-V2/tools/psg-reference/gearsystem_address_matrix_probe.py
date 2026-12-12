@@ -249,6 +249,9 @@ def main() -> int:
                 observed = int(channels[0]["volume_reg"])
                 row = {**case, "observed_volume_reg": observed, "pc": status.get("pc")}
                 row["state_checked"] = case["state_checked"]
+                row["runtime_port_low_byte"] = int(case["port16"]) & 0xFF
+                row["runtime_io_address_width_bits"] = 8
+                row["port16_is_manifest_metadata_only"] = True
                 row["pass"] = (observed == case["expected_volume_reg"]) if case["state_checked"] else None
                 observations.append(row)
                 remove_breakpoint(client, case["pc_after_out"])
@@ -277,6 +280,10 @@ def main() -> int:
             },
             "rom": {"scenario": args.scenario, "sha256": rom_sha256, "size_bytes": len(rom)},
             "capture": "PSG channel-0 volume register sampled after each diagnostic OUT instruction",
+            "runtime_io_address_width_bits": 8,
+            "runtime_full_16bit_address_observed": False,
+            "high_byte_variants_independently_tested": False,
+            "runtime_address_note": "The pinned Gearsystem Z80 OUT (C),A path passes BC.GetLow() to SmsIOPorts::DoOutput(u8,...); B is discarded before the SMS port handler. port16 values in cases are ROM-manifest metadata only.",
             "stimulus": "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup",
             "cases": observations,
             "pass_count": sum(1 for row in observations if row["pass"] is True),
@@ -288,6 +295,7 @@ def main() -> int:
                 "A debugger breakpoint after OUT observes post-instruction software state, not the chip's internal acceptance edge.",
                 "No PCM or analog output equivalence is claimed.",
                 "Runtime configuration is forced to NTSC Export SMS with SMS boot ROM disabled; Gearsystem does not expose an SMS1 versus SMS2 ASIC identity.",
+                "The Gearsystem CPU I/O API passes only BC low byte to the SMS handler; high-byte variants are not independently observed by this runtime.",
             ],
         }
         result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
