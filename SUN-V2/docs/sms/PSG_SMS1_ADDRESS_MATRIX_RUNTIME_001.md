@@ -19,7 +19,7 @@ This experiment does not measure an internal latch edge, electrical bus waveform
 - Gearsystem 3.9.27: `7babc530c30b5bfd06f300a899e44074f8cadcbc`; official Ubuntu 24.04 x64 release asset SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`.
 - MAME master: `20d278a27f121c8ef0ca561622267775fa9cab9d`, source-only reference. Its source is inspected; no MAME binary is built or executed by this SUN V2 workflow.
 
-The pinned test target is SMS1 NTSC-U. ares is launched with the exact enumerated configuration `[Sega] Master System (NTSC-U)`, which selects `Model::MasterSystemI` and `Region::NTSCU` at the pinned ares source revision. Gearsystem is launched with a version-10 portable config forcing SMS, Export SMS, NTSC and `SMSBootrom=false`; `get_media_info` must report Sega Master System / Export SMS / NTSC. Gearsystem does not expose an SMS1-versus-SMS2 ASIC distinction. The ares runner supplies no external BIOS and isolates HOME, but does not query BIOS state from the running core.
+The pinned test target is SMS1 NTSC-U. ares is launched with CLI system `Master System` and explicit setting `Boot/Prefer=NTSC-U`. The pinned ares desktop implementation resolves this to `[Sega] Master System (NTSC-U)`, selecting `Model::MasterSystemI` and `Region::NTSCU`. Gearsystem is launched with a version-10 portable config forcing SMS, Export SMS, NTSC and `SMSBootrom=false`; `get_media_info` must report Sega Master System / Export SMS / NTSC. Gearsystem does not expose an SMS1-versus-SMS2 ASIC distinction. The ares runner supplies no external BIOS and isolates HOME, but does not query BIOS state from the running core.
 
 ## 3. Stimulus and sampling
 
