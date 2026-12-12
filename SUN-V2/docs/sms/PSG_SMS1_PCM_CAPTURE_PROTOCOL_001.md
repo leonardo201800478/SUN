@@ -13,7 +13,7 @@ Neither implementation is treated as a physical hardware oracle.
 
 ## Stimulus
 
-Both probes build the same SUN-authored `tone-period` diagnostic ROM with parameter 3 through `build_sms1_psg_diag.py`. The fixture configures Tone 0 to period 3, enables Tone 0 at maximum volume, and mutes the other channels. ROM bytes and SHA-256 are emitted in the capture metadata.
+Both probes build the same SUN-authored `volume-data` diagnostic ROM through `build_sms1_psg_diag.py`. The fixture configures Tone 0 with the builder default period 254, enables it, mutes the other channels, then exercises an audible volume-data interval followed by attenuation. This avoids the Gearsystem audio path suppression for periods at or below 128. ROM bytes and SHA-256 are emitted in the capture metadata.
 
 ## Capture paths
 
@@ -23,7 +23,7 @@ The disposable patch records `output / 4.0` in `ares/ms/psg/psg.cpp` after the M
 
 - Format: 8-byte `SUNPCM1\0` magic followed by little-endian IEEE-754 binary64 samples.
 - Nominal sample frequency: `(315,000,000 / 88) / 16` Hz.
-- Default capture: 65,536 samples.
+- Default capture: 65,536 samples (~0.293 s).
 - This is the four-channel mono mixer output, not an isolated oscillator buffer.
 
 ### Gearsystem
@@ -32,7 +32,7 @@ The disposable patch initializes the existing per-oscillator debug Blip buffers 
 
 - Format: 8-byte `SUNPCM1\0` magic followed by signed 16-bit little-endian samples.
 - Channel: isolated Tone 0 debug buffer.
-- Default capture: up to 200,000 samples over 110 synchronous emulated frames. The rate is deliberately below the 2,048-sample per-frame debug buffer capacity at NTSC frame cadence.
+- Default capture: up to 32,000 samples over 18 synchronous emulated frames (~0.291 s). The rate is deliberately below the 2,048-sample per-frame debug buffer capacity at NTSC frame cadence.
 - This is a Blip-interpolated debug stream, not the normal stereo mixer output.
 
 The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 2,048-sample debug buffer capacity per frame.
