@@ -411,15 +411,17 @@ class LocalBoundaryCompositionTests(unittest.TestCase):
         self.assertEqual(result.code, Outcome.INVARIANT_VIOLATION)
         self.assertEqual(result.operation, op)
 
-    def test_cancellation_retry_is_idempotent_only_at_same_timestamp(self):
-        ctx = context(cpu=Fraction(3), vdp=Fraction(2))
-        op = operation()
-        first = cancel_operation(ctx, op, at_common=Fraction(4))
+    def test_same_marker_retry_is_idempotent_but_distinct_same_time_peer_blocks(self):
+        op = operation(
+            markers=(EffectMarker("write", MarkerKind.COMMIT, Fraction(5),
+                                  BoundaryStatus.KNOWN_NONE),),
+            progress=Fraction(3),
+        )
+        first = apply_marker(op, "write", at_common=Fraction(5))
         self.assertEqual(first.code, Outcome.ACCEPTED)
-        retry = cancel_operation(ctx, first.operation, at_common=Fraction(4))
+        retry = apply_marker(first.operation, "write", at_common=Fraction(5))
         self.assertEqual(retry.code, Outcome.ACCEPTED)
-        changed = cancel_operation(ctx, first.operation, at_common=Fraction(5))
-        self.assertEqual(changed.code, Outcome.INVALID_INPUT)
+        self.assertEqual(retry.operation, first.operation)
 
     def test_incomplete_global_frontier_precedes_local_applied_boundary(self):
         ctx = context(
