@@ -74,6 +74,7 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--expected-commit", default=ARES_COMMIT)
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol"), default="address-matrix")
     args = parser.parse_args()
 
     binary = args.binary.resolve()
@@ -82,24 +83,25 @@ def main() -> int:
         raise SystemExit(f"ares binary missing or not executable: {binary}")
 
     builder = load_builder()
-    rom_bytes, manifest = builder.build_scenario("address-matrix", None)
+    rom_bytes, manifest = builder.build_scenario(args.scenario, None)
     builder.validate_artifacts(rom_bytes, manifest)
     rom_sha256 = hashlib.sha256(rom_bytes).hexdigest()
     expected = [
         item for item in manifest["writes"]
         if (int(item["port16"]) & 0xC0) == 0x40
     ]
-    if len(expected) != 154:
-        raise RuntimeError(f"expected 154 PSG-selected writes, found {len(expected)}")
+    expected_count = 154 if args.scenario == "address-matrix" else 264
+    if len(expected) != expected_count:
+        raise RuntimeError(f"expected {expected_count} PSG-selected writes, found {len(expected)}")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="sun-ares-address-matrix-") as temp:
+    with tempfile.TemporaryDirectory(prefix=f"sun-ares-{args.scenario}-") as temp:
         temp_dir = Path(temp)
         home = temp_dir / "home"
         home.mkdir()
-        rom = temp_dir / "sms1-psg-address-matrix.sms"
-        trace = temp_dir / "ares-address-matrix.bin"
-        runtime_log = temp_dir / "ares-address-matrix-runtime.log"
+        rom = temp_dir / f"sms1-psg-{args.scenario}.sms"
+        trace = temp_dir / f"ares-{args.scenario}.bin"
+        runtime_log = temp_dir / f"ares-{args.scenario}-runtime.log"
         rom.write_bytes(rom_bytes)
 
         env = os.environ.copy()
@@ -155,8 +157,8 @@ def main() -> int:
                     f"write mismatch at {index}: trace={write['address']:04X}/{write['data']:02X}, "
                     f"manifest={item['port16']:04X}/{item['data']:02X}"
                 )
-            state_check = item["stage"] not in ("tone0_period_latch", "tone0_period_data")
-            expected_volume = 0 if item["stage"] in {"tone0_volume_max", "tone1_volume_mute", "tone2_volume_mute", "noise_volume_mute"} else (item["data"] & 0x0F)
+            state_check = not item["stage"].endswith(("tone0_period_latch", "tone0_period_data"))
+            expected_volume = 0 if item["stage"].endswith(("tone0_volume_max", "tone1_volume_mute", "tone2_volume_mute", "noise_volume_mute")) else (item["data"] & 0x0F)
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
@@ -170,7 +172,7 @@ def main() -> int:
         failures = [item for item in observations if item["state_checked"] and not item["pass"]]
         state_checked_count = sum(1 for item in observations if item["state_checked"])
         state_pass_count = sum(1 for item in observations if item["state_checked"] and item["pass"])
-        trace_output = args.output_dir / "ares-address-matrix.bin"
+        trace_output = args.output_dir / f"ares-{args.scenario}.bin"
         shutil.copy2(trace, trace_output)
         result = {
             "status": "PASS" if not failures else "FAIL",
@@ -183,13 +185,14 @@ def main() -> int:
                 "profile": "Model::MasterSystemI / Region::NTSCU resolved by ares region preference",
                 "bios": "No external BIOS supplied; HOME is isolated for this run.",
             },
-            "rom": {"scenario": "address-matrix", "sha256": rom_sha256, "size_bytes": len(rom_bytes)},
+            "rom": {"scenario": args.scenario, "sha256": rom_sha256, "size_bytes": len(rom_bytes)},
             "trace": {
                 "file": trace_output.name,
                 "sha256": hashlib.sha256(trace.read_bytes()).hexdigest(),
                 "records": len(records), "record_size": RECORD.size,
             },
             "capture": "all ares-dispatched PSG writes and post-write channel-0 volume state",
+            "stimulus": "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup",
             "observations": observations,
             "pass_count": state_pass_count,
             "fail_count": len(failures),
@@ -204,7 +207,7 @@ def main() -> int:
                 "The trace does not independently assert the active ares region/model; profile-specific claims remain limited."
             ],
         }
-        (args.output_dir / "ares-address-matrix.json").write_text(
+        (args.output_dir / f"ares-{args.scenario}.json").write_text(
             json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         print(json.dumps(result, indent=2, sort_keys=True))
