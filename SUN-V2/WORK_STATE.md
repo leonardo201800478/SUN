@@ -6,7 +6,7 @@
 >
 > **Próximo trabalho:** reexecutar a auditoria externa sobre o SHA imutável `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` usando o artifact exato `16578743908` do CI #48894568219 e o brief `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`. A rodada recebida em 12/12 foi INCONCLUSIVE por falha de entrega; nenhum fonte Rust/Python foi lido. Não confundir a existência do pacote com leitura pelo auditor. Após parecer completo, decidir formalmente R3; somente então iniciar R4 conforme a autorização desta continuidade. R5 permanece dependente de R4 aprovado.
 >
-> **Barreiras:** CI verde ou parecer isolado não aprova R3; R4 exige R3 aprovado e autorização separada; R5 exige R4 aprovado; nenhuma nova produção CHRONOS/V2 antes de R5 vigente. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
+> **Barreiras:** CI verde ou parecer isolado não aprova R3; R4 depende de R3 formalmente aprovado (a autorização para início imediato após esse fechamento já foi concedida nesta continuidade); R5 exige R4 aprovado; nenhuma nova produção CHRONOS/V2 antes de R5 vigente. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
 >
 > **PRs:** #1634, #1636 e #1639 foram supersedidas pela #1642; preservar histórico e não retomar branches antigas sem inspeção de base/HEAD/dependências.
 
