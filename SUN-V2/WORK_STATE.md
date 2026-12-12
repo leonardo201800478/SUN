@@ -4,9 +4,9 @@
 >
 > **Triagem Etapa A:** F-01/V6 inventário documental dos 11 membros; F-02/V3 PARTIAL (R2→P-A e P-A→P-D diretos nos casos nomeados; P-D→R2 transitivo); F-03 disposto para a mutação persistente de `watermark_common` exercitada (CI #48864924040) e controle restaurado 538/538 (CI #48865472824), sem generalização; F-04 proveniência rastreada; F-05 publicado na `main`; F-06 CPU-time C16 SKIPPED por resolução grosseira; F-07 riscos de overflow/horizonte registrados sem decisão de representação; F-08 ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. FUP-01 PARTIAL.
 >
-> **Próximo trabalho:** reexecutar a auditoria externa sobre o SHA imutável `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` usando o artifact exato `16578743908` do CI #48894568219 e o brief `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`. A rodada recebida em 12/12 foi INCONCLUSIVE por falha de entrega; nenhum fonte Rust/Python foi lido. Não confundir a existência do pacote com leitura pelo auditor. Após parecer completo, decidir formalmente R3; somente então iniciar R4 conforme a autorização desta continuidade. R5 permanece dependente de R4 aprovado.
+> **Próximo trabalho:** executar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md`, começando pela revisão adversarial de representação/overflow e da fronteira COMMIT/irreversibilidade. A inspeção externa R3 inconclusiva permanece histórica; não solicitar nova rodada. Reavaliar inspeção externa somente no final de R4 e se materialmente necessária.
 >
-> **Barreiras:** CI verde ou parecer isolado não aprova R3; R4 depende de R3 formalmente aprovado (a autorização para início imediato após esse fechamento já foi concedida nesta continuidade); R5 exige R4 aprovado; nenhuma nova produção CHRONOS/V2 antes de R5 vigente. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
+> **Barreiras:** R3 está aprovado com limitações aceitas; R4 precisa de aprovação formal antes de R5; R5 precisa de aprovação vigente antes de qualquer nova produção CHRONOS/V2. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
 >
 > **PRs:** #1634, #1636 e #1639 foram supersedidas pela #1642; preservar histórico e não retomar branches antigas sem inspeção de base/HEAD/dependências.
 
@@ -19,7 +19,7 @@
 **Política vigente de validação:** [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md) — evidência suficiente, testes discriminantes, benchmarks orientados a decisão e tratamento de UNKNOWN; gates e invariantes permanecem inalterados.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-11
+**Última atualização:** 2026-12-12
 **Branch do último closeout R1:** `docs/r1-v0.3.22-closeout-20261209`
 **Branch da política de governança proporcional:** `docs/governance-risk-proportional-20261209`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
@@ -86,7 +86,7 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD/NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Ver closeouts vigentes e bloco operacional no topo. |
+| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 IN PROGRESS/NÃO APROVADO; R5 NÃO APROVADO/BLOCKED. Ver closeouts vigentes e bloco operacional no topo. |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | R2 reference oracle | `APROVADO — v0.3.22` | Oracle independente SMS-NTSC aprovado no closeout `R2_CLOSEOUT_V0_3_22_20261209.md`; R2-B permanece derivado, não segundo oracle. |
