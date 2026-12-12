@@ -119,3 +119,10 @@ Não inferir timing físico, snapshot integral de máquina SMS, 60 FPS, frame pa
 ## Critério de qualidade
 
 Toda conclusão material deve apontar para arquivo, seção, função, teste ou log realmente examinado. Se o conteúdo não foi acessado, classifique como UNKNOWN/BLOCKED. O resultado pode ser `PASS WITH LIMITATIONS`, `PARTIAL` ou `INCONCLUSIVE`, conforme a cobertura real. O parecer não altera o estado formal do Gate R3; a decisão de gate é registrada separadamente pelo responsável.
+
+
+---
+
+## Nota de governança — pedido externo não ativo (12/12/2026)
+
+Este brief permanece preservado como registro da tentativa de entrega da rodada 3. O responsável determinou que inspeção externa só seja solicitada ao final da fase e quando tecnicamente necessária. **Não enviar nem reabrir este pedido neste momento.** A conclusão de C16 e a decisão do Gate R3 seguem a evidência interna e o closeout vigente em `R3_CLOSEOUT.md`. Reconsiderar revisão externa somente ao final de R4, caso surja questão material que não possa ser resolvida adequadamente por CI, testes, rastreabilidade e revisão adversarial interna.
