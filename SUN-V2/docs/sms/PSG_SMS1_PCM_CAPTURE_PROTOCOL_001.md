@@ -11,6 +11,10 @@ Profile target: SMS NTSC-U diagnostic ROM. Runtime profile checks remain authori
 
 Neither implementation is treated as a physical hardware oracle.
 
+### Rejected volume-data stimulus observation
+
+A prior shared `volume-data` ROM produced different channel states in the pinned source implementations. In Gearsystem, `Sms_Apu::write_data` applies the incoming low nibble to the selected oscillator volume whenever the current latch selects a volume register. In ares v148, `SN76489::write` changes volume in the latch-byte branch; a following data byte with the volume latch selected does not change the volume field. This is a source-level implementation observation only. It does not establish which behavior matches physical SMS1 silicon. Consequently, this fixture is excluded from the common PCM waveform comparison and retained only as a separate discriminating test candidate.
+
 ## Stimulus
 
 Both probes build the same SUN-authored `tone-period` diagnostic ROM with parameter 254 through `build_sms1_psg_diag.py`. The fixture sets Tone 0 period to 254, enables Tone 0 at maximum volume, mutes the other channels, and then leaves the tone running for the capture window. Period 254 avoids the Gearsystem audio path suppression for periods at or below 128 and yields a sustained, resolvable tone in both references. ROM bytes and SHA-256 are emitted in the capture metadata.
