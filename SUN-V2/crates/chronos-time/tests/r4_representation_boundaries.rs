@@ -4,8 +4,7 @@ use sun_chronos_time::{ClockDomain, ClockRatio, MachineTime};
 fn rational_instant_order_is_exact_at_maximum_u64_ratio_components() {
     let max = u64::MAX;
     let first_ratio = ClockRatio::new(max, max - 1).expect("positive reduced ratio");
-    let second_ratio =
-        ClockRatio::new(max - 1, max - 2).expect("positive reduced ratio");
+    let second_ratio = ClockRatio::new(max - 1, max - 2).expect("positive reduced ratio");
 
     let first = ClockDomain::new(first_ratio, MachineTime::ZERO)
         .edge_time_after(1)
@@ -38,8 +37,5 @@ fn machine_time_u128_max_is_representable_but_checked_add_never_wraps() {
         max.checked_duration_since(MachineTime::ZERO),
         Some(u128::MAX)
     );
-    assert_eq!(
-        MachineTime::ZERO.checked_duration_since(max),
-        None
-    );
+    assert_eq!(MachineTime::ZERO.checked_duration_since(max), None);
 }
