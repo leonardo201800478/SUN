@@ -1733,3 +1733,11 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - SMS Power discussion of CPU waits explicitly leaves integrated SMS PSG timing unresolved. It is OBSERVATION/HYPOTHESIS, not physical proof.
 - SMS1 integrated PSG READY/WAIT coupling and acceptance latency remain UNKNOWN. The standalone chip's 32-cycle transfer must not be imported into SMS1.
 - References and exact limitations are in `R4_MESEN2_COMPARATIVE_AUDIT.md` §15. N02 OPEN/HIGH; R4 BLOCKED.
+
+
+### I/O ASIC board-revision cross-check — 12/12/2026
+
+- Sega PAL VA1 service-manual schematic identifies IC4=315-5216 (315-5204 alternate) and IC5=315-5124.
+- SMS Power 315-5216 deep-dive reports later PAL units with 315-5237 and NTSC units retaining 315-5216; this remains an OBSERVATION, not a complete board population specification.
+- Region-only profile identity is insufficient. Record PCB revision and gate-array/VDP part numbers where known; do not generalize 315-5216 or 315-5237 to all PAL systems.
+- Exact population and any timing/control differences remain UNKNOWN. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §16; N02 OPEN/HIGH.
