@@ -364,7 +364,7 @@ Estado atual:
 - **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
 - A V1 oferece evidência auxiliar, mas não será dependência do V2.
 
-**Próxima ação vigente (12/12/2026):** continuar R4 conforme `R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01 está disposto com limitação; N02 permanece OPEN/HIGH: resolver COMMIT reversível, fronteira irreversível coincidente e fronteira posterior antes de R5. N03–N07 triados; R4-011/012 revalidados. Depois verificar TW/WAIT, IRQ/NMI/acknowledge e transações de barramento retomáveis/exactly-once. R5 permanece bloqueado até R4 aprovado.
+**Próxima ação vigente (12/12/2026):** continuar R4 conforme `R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01 está disposto com limitação; N02 permanece OPEN/HIGH: resolver COMMIT reversível, fronteira irreversível coincidente e fronteira posterior antes de R5. N03–N08 triados; R4-011/012 revalidados. N08 WAIT/TW/IRQ/NMI/ack PASS WITH SCOPE; integração Z80 e efeitos físicos do perfil ficam para R5. Depois verificar TW/WAIT, IRQ/NMI/acknowledge e transações de barramento retomáveis/exactly-once. R5 permanece bloqueado até R4 aprovado.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
