@@ -290,7 +290,7 @@ Uma tarefa não pode ser marcada PASS porque compilou, porque um teste foi pulad
 
 ---
 
-## 6. Protocolo de fechamento de cada sessão/chat
+## 6. Protocolo de fechamento de cada sessão/cha
 
 Ao terminar qualquer sessão de trabalho, atualizar este documento na mesma branch/PR ou em uma PR documental própria, registrando:
 
@@ -308,7 +308,7 @@ Se nenhuma implementação ocorreu, registrar explicitamente `NO CODE CHANGE`; n
 
 ### Modelo de handoff para copiar no fim da sessão
 
-```text
+```tex
 SUN V2 — HANDOFF
 Data:
 Baseline main SHA:
@@ -1787,7 +1787,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 A(E) / local-boundary model — validation result
+### R4-N02 A(E) / local-boundary model — validation resul
 
 - PR branch `research/r4-n02-frontier-boundary-composition`; validated PR HEAD `1efcba8b9be9cacea281ecd5856fd9cbb3882ebb`.
 - CI [#48937211867](https://github.com/leonardo201800478/SUN/actions/runs/48937211867) SUCCESS.
@@ -1798,7 +1798,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - Evidence remains synthetic. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 composition model — final adversarial review result
+### R4-N02 composition model — final adversarial review resul
 
 - Final validated PR HEAD: `a0446511e2b11d2fe3812631be0c04ba131aaa29`.
 - CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS; R4-N02 suite 27/27 Windows x64 + 27/27 Ubuntu 24.04 (Python 3.14.4).
@@ -1905,3 +1905,48 @@ Documentos publicados:
 **Validação:** V2 change impact PASS; Documentation patch hygiene PASS; R3 audit source package exact commit PASS; Windows x64 quality/unit aggregation PASS. Jobs Rust, R2/R3 funcionais, PSG, PowerShell, V1 isolation, R4 N02 e workflow validation ficaram SKIPPED por escopo documental e não são contabilizados como PASS. Varredura estática local dos oito arquivos da PR sem trailing whitespace; links internos dos quatro novos documentos verificados. Nenhum teste diferencial de ROM foi executado por esta alteração.
 
 **Estado de gates inalterado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2.
+
+
+---
+
+## R4-N02 — PSG address-matrix runtime subtest — 2026-12-12
+
+**PR:** [#1676 — SMS1 PSG address-matrix runtime differential](https://github.com/leonardo201800478/SUN/pull/1676)  
+**Branch:** `research/r4-n02-psg-sms1-differential-20261212`  
+**Base:** `e5642d974e989d44ca19da3abefcb23f09d2c569`  
+**Scope:** research-only runtime observation; no production PSG/CHRONOS/V2 changes.
+
+### Runtime evidence
+
+- **ares v148**, commit `0aafd85789215e84e1e43415c07d4c88461b7899`, SMS core `ms`. Workflow [#48981736298](https://github.com/leonardo201800478/SUN/actions/runs/48981736298) SUCCESS on harness commit `77edfa179807f34ada4ac89d4d7af3c5d5185d89`. Artifact `16619716972`, ZIP SHA-256 `b2d3dd16f83f2ed0f1d8be2c4981dec11d95be9eb2d3d7694d735edc84c9ac5e`; raw trace SHA-256 `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
+- **Gearsystem 3.9.27**, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc). Headless MCP job in workflow [#48981759740](https://github.com/leonardo201800478/SUN/actions/runs/48981759740) SUCCESS on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. Artifact `16620275453`, ZIP SHA-256 `f960c8a187c5d43592c165fe4ff63c02369f0477b13e8574dc040ecd5dc11374`.
+- Both used ROM SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+
+### Results
+
+- ares: 154 PSG-dispatched writes matched the generator manifest; 152 channel-0 volume-state assertions PASS, zero FAIL. Two tone-period setup writes were sequence-checked but not used as volume assertions.
+- Gearsystem: 104/104 post-instruction state samples PASS, including 96 positive toggles and eight negative controls.
+- Independent JSON comparison: 96/96 common positive stages matched on full 16-bit port address, data byte and post-write channel-0 volume state; zero mismatches.
+- Gearsystem runtime config SHA-256 `41463c3612d633a914f25853b0243b736c3fc798c497413fedaf6dfc11989187`; `get_media_info` confirmed Sega Master System / Export SMS / NTSC and non-GG/non-SG-1000. SMS boot ROM disabled in the version-10 portable config; no SMS1/SMS2 ASIC identity is exposed.
+- ares used `--system Master System` with `Boot/Prefer=NTSC-U`, resolving through the pinned source to `Model::MasterSystemI` / `Region::NTSCU`. No external BIOS was supplied and HOME was isolated; running-core BIOS state was not queried.
+
+### Harness corrections preserved
+
+- The first write-count assertion expected 150, while the generator manifest contained 154 PSG-selected writes. The four additional writes are canonical restore/end writes around the two negative-control groups. The runner was corrected to 154; 152 state assertions exclude only the two initial tone-period writes.
+- The initial ares CLI system-name attempt used the internal enumerated display string and was rejected. The supported CLI selection is `--system Master System` plus `--setting Boot/Prefer=NTSC-U`; the pinned desktop source resolves the profile.
+- The address-matrix capture was separated into its own workflow step so GEAR-006 failure cannot suppress it.
+
+### Evidence classification and limits
+
+**OBSERVATION:** ares and Gearsystem agree on the software-visible post-instruction channel-0 register effect for the 96 common positive address/toggle cases; Gearsystem also preserves state for eight negative controls.
+
+This is only the address-class/register-state subtest. The ROM configures tone through canonical `$7F` before candidate-address volume toggles; it does not send the complete setup sequence through each candidate address, perform the protocol's separate back-to-back pass, or capture PCM. No physical bus waveform, 315-5124 latch edge, analog output, setup/hold interval or internal commit/irreversibility boundary was measured. MAME remains source-only.
+
+The exact-HEAD Ares rerun and complete PR checks were pending when this WORK_STATE addendum was prepared; the successful ares runtime capture above is recorded against its exact tested harness commit. Follow-up validation must use the final PR HEAD.
+
+### Gate impact and next action
+
+- R4-N02 remains **OPEN/HIGH**; PSG physical SAMPLE/COMMIT/irreversibility mapping remains UNKNOWN.
+- R4 remains IN PROGRESS / NOT APPROVED; R5 remains BLOCKED.
+- R0/R1/R2/R3 statuses are unchanged. No candidate selected, no R1/R2 edits, no production CHRONOS/V2 implementation.
+- Next discriminating PSG increment: execute the remaining protocol pass with candidate-specific complete setup and back-to-back writes, preserving the same pinned profile/provenance and keeping PCM/software observations separate from physical latch claims.
