@@ -95,8 +95,8 @@ def main() -> None:
     audio = root / "src/Audio.cpp"
     replace_once(
         audio,
-        '#include "Cartridge.h"\\n',
-        '#include "Cartridge.h"\\n#include <cstdio>\\n#include <cstdlib>\\n',
+        '#include "Cartridge.h"\n',
+        '#include "Cartridge.h"\n#include <cstdio>\n#include <cstdlib>\n',
     )
     replace_once(
         audio,
