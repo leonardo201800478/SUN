@@ -81,3 +81,32 @@ R4-N02 só pode ser fechado quando:
 - R2 permanecer imutável e a divergência candidate-local estiver explicitamente documentada.
 
 **R5 precondition:** nenhuma decisão arquitetural final nem código de produção de transações/barramento pode ser aprovado enquanto R4-N02 estiver OPEN/HIGH. Não solicitar inspeção externa no meio de R4; resolver internamente e reavaliar somente no fechamento da fase se restar questão material.
+
+
+## 6. Discriminante de representação — fronteira coincidente (12/12/2026)
+
+**Status:** protótipo candidate-local ampliado; finding permanece OPEN — HIGH.
+
+Na branch `r4/n02-coincident-boundary-20261212`, o protótipo descartável R3 foi estendido para representar uma boundary coincidente com o marker-alvo, sem publicar um estado intermediário entre a aplicação do efeito e a irreversibilidade:
+
+- `_validate_spec()` aceita `boundary.at_common == target.at_common`, mas rejeita fronteira anterior.
+- Para fronteira coincidente, o descritor rejeita outro marker da mesma transação no mesmo instante. Sem relação causal adicional, não se inventa ordem entre esse marker e o par efeito/boundary.
+- `commit_effect()` registra COMMIT e boundary coincidente na mesma substituição imutável de `Transaction`.
+- `sample_marker()` aplica a mesma regra para SAMPLE explicitamente classificado como irreversível.
+- Retry idêntico é idempotente; cancelamento posterior retorna `LateInput`; falha/recovery preserva os dois ledgers.
+- Snapshot candidate-local antes do marker e depois do par atômico foi exercitado. Não existe snapshot intermediário COMMIT-only para a operação coincidente.
+
+### Classificação da evidência
+
+- **FACT (software/protótipo):** a API imutável retorna um único novo estado com ambos os ledgers ou mantém o estado anterior; testes verificam retry, cancelamento, recuperação e round-trip W09 P-D.
+- **OBSERVATION (candidate-local):** a restrição de marker concorrente no mesmo instante evita que a nova representação atribua precedência a eventos não ordenados.
+- **UNKNOWN (hardware/perfil):** ainda não há mapping completo, por operação/dispositivo, que prove quais operações SMS exigem fronteira coincidente, posterior ou SAMPLE irreversível. Em particular, a aceitação interna de memória, a borda de captura de I/O e o efeito de INT acknowledge continuam dependentes de destino/perfil ou UNKNOWN conforme R1 §7.5.
+- **LIMITATION:** a atomicidade testada é atomicidade de transição no modelo imutável Python, não atomicidade física, concorrência real, runtime Rust ou barramento SMS.
+
+### Separação obrigatória de A(E)
+
+O TransactionBook continua sem calcular a fronteira global. A admissão C>A(E) deve ocorrer antes da chamada local de cancelamento, com todos os participantes da classe `deadline_cancel` e conversões exatas válidas. A(E) incompleto não pode ser substituído por máximo parcial. Os testes R2/P-A de frontier permanecem a evidência aplicável para esse contrato global; os novos testes de boundary não os substituem nem importam R2 como dependência de runtime.
+
+### Resultado provisório
+
+A lacuna de representação para COMMIT/irreversibilidade coincidentes é **tecnicamente representável no protótipo** para um efeito indivisível sem marker concorrente no mesmo instante. Isso não fecha N02: falta mapear as operações SMS suportadas e integrar a admissão global com a regra local, inclusive cancelamento com C igual/antes/depois de A(E) e snapshot/restore de transações retomáveis. Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2 foi feita.
