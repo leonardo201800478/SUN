@@ -159,7 +159,7 @@ def main() -> int:
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
-                "data": write["data"], "tick": write["tick"],
+                "data": write["data"], "ares_psg_clock_index": write["tick"],
                 "expected_tone0_volume": expected_volume,
                 "observed_tone0_volume": observed_volume,
                 "pass": observed_volume == expected_volume,
