@@ -10,6 +10,7 @@ Run from the repository root:
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-protocol
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control --parameter 0xE0
@@ -26,7 +27,8 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 - cold-start: first PSG write is a data byte (0x0F) before any latch byte. Run with BIOS disabled/absent and no prior PSG writes.
 - reset-first-data: same ROM bytes as cold-start, but run after the explicitly named emulator reset/software-init path. The exact path is mandatory manifest metadata.
 - volume-data: selects tone-0 attenuation, then sends data bytes without another latch.
-- address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1.
+- address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1. This is the bounded legacy address-state subtest.
+- address-protocol: for each of the 24 positive low-byte/high-byte candidates, sends the complete Tone-0 setup (period latch/data, channel-0 mute/unmute and the other channel mutes) through that same candidate address, then sends four alternating channel-0 volume writes. BC is loaded once per candidate; each subsequent write is LD A,n; OUT (C),A, with 7 T-states from the end of one OUT to the start of the next and no explicit delay. It is a software-generated stimulus schedule, not a silicon edge claim.
 - tone-period: one cold-start image per Tone-0 period: 0, 1, 2, 3, or 0x3FF.
 - tone2-noise-period: sets Tone-2 period 64, enables Tone-2-derived periodic noise, then rewrites Tone-2 to period 0, 1 or 2 while that noise mode is active.
 - noise-control: one cold-start image per fixed periodic/white rate control: E0, E1, E2, E4, E5, E6.
@@ -71,6 +73,12 @@ Each command writes 2048 independent cold-start ROMs and JSON manifests for gaps
 
 These tests validate ROM size/header/checksum/SHA, reset metadata, scenario isolation, port matrix coverage, exact T-state schedule and the emitted Z80 instruction subset. They do not validate emulator behavior.
 
+
+## Address-matrix runtime differential
+
+The SMS1 address-matrix stimulus is also exercised by the pinned ares v148 and Gearsystem 3.9.27 runtime workflows. ares records PSG-dispatched writes and post-write channel-0 state; Gearsystem samples channel-0 state at debugger breakpoints after each diagnostic OUT instruction. MAME remains source-only and is not built or executed. See [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](../../docs/sms/PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md) for exact scope, acceptance and limitations.
+
+These are post-instruction emulator observations. Agreement is OBSERVATION only and does not establish the physical 315-5124 latch edge, analog/PCM equivalence, or a hardware timing contract. The address-protocol scenario extends both pinned runtime probes to sample every candidate-specific setup and back-to-back write; its 7T inter-write instruction spacing is the emitted Z80 stimulus schedule only.
 
 ## Pinned reference builds
 

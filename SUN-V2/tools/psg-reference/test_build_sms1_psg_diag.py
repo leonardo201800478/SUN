@@ -189,6 +189,47 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertIn("negative_C0_toggle_0", stages)
         self.assertIn("negative_C1_toggle_0", stages)
 
+    def test_address_protocol_sends_complete_setup_through_each_candidate(self):
+        _, manifest = self.build("address-protocol")
+        writes = manifest["writes"]
+        self.assertEqual(len(writes), 24 * 11)
+        setup_values = [0x8E, 0x0F, 0x9F, 0x90, 0xBF, 0xDF, 0xFF]
+        toggle_values = [0x9F, 0x90, 0x9F, 0x90]
+        for low in BUILDER.ADDRESS_PORTS:
+            for high in BUILDER.ADDRESS_HIGH_BYTES:
+                prefix = f"protocol_{low:02X}_high_{high:02X}"
+                group = [w for w in writes if str(w["stage"]).startswith(prefix + "_")]
+                self.assertEqual(len(group), 11, prefix)
+                self.assertEqual([w["data"] for w in group[:7]], setup_values, prefix)
+                self.assertEqual([w["data"] for w in group[7:]], toggle_values, prefix)
+                self.assertTrue(all(w["port16"] == ((high << 8) | low) for w in group), prefix)
+                self.assertEqual(group[2]["stage"], prefix + "_tone0_volume_mute")
+                self.assertEqual(group[3]["stage"], prefix + "_tone0_volume_max")
+
+    def test_address_protocol_back_to_back_spacing_has_no_explicit_delay(self):
+        _, manifest = self.build("address-protocol")
+        writes = manifest["writes"]
+        for low in BUILDER.ADDRESS_PORTS:
+            for high in BUILDER.ADDRESS_HIGH_BYTES:
+                prefix = f"protocol_{low:02X}_high_{high:02X}"
+                group = [w for w in writes if str(w["stage"]).startswith(prefix + "_")]
+                for previous, current in zip(group, group[1:]):
+                    self.assertEqual(
+                        current["out_instruction_start_tstate"] - previous["out_instruction_end_tstate"],
+                        7,
+                        current["stage"],
+                    )
+
+    def test_address_protocol_machine_code_matches_manifest(self):
+        rom, manifest = self.build("address-protocol")
+        actual = execute_rom_subset(rom, max_steps=100_000)
+        expected = manifest["writes"]
+        self.assertEqual(len(actual), 264)
+        self.assertEqual(len(actual), len(expected))
+        for observed, declared in zip(actual, expected):
+            for key in ("port16", "data", "rom_offset", "out_instruction_start_tstate", "out_instruction_end_tstate"):
+                self.assertEqual(observed[key], declared[key], key)
+
     def test_tone_period_scenarios_are_independent(self):
         for period in (0, 1, 2, 3, 0x3FF):
             _, manifest = self.build("tone-period", period)

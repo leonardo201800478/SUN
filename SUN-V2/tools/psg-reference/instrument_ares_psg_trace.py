@@ -12,6 +12,7 @@ TRACE_HEADER = r'''#pragma once
 #include <cstdio>
 #include <cstdlib>
 #include <cstdint>
+#include <cstring>
 
 namespace ares::sunpsg {
 
@@ -47,6 +48,9 @@ inline bool initialized = false;
 inline bool started = false;
 inline std::uint64_t ticks = 0;
 inline std::uint64_t max_ticks = 65536;
+inline std::uint64_t max_writes = 0;
+inline std::uint64_t writes = 0;
+inline bool record_clocks = true;
 inline std::uint16_t last_address = 0;
 
 inline auto initialize() -> void {
@@ -61,6 +65,12 @@ inline auto initialize() -> void {
   if(const char* limit = std::getenv("SUN_PSG_TRACE_MAX_TICKS")) {
     auto parsed = std::strtoull(limit, nullptr, 10);
     if(parsed) max_ticks = parsed;
+  }
+  if(const char* limit = std::getenv("SUN_PSG_TRACE_MAX_WRITES")) {
+    max_writes = std::strtoull(limit, nullptr, 10);
+  }
+  if(const char* enabled = std::getenv("SUN_PSG_TRACE_CLOCKS")) {
+    record_clocks = std::strcmp(enabled, "0") != 0;
   }
 }
 
@@ -78,6 +88,7 @@ inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
   record.address = address;
   record.data = data;
   if(std::fwrite(&record, sizeof(record), 1, file) != 1) std::abort();
+  ++writes;
 }
 
 inline auto recordState(
@@ -127,6 +138,11 @@ inline auto recordState(
   record.noise_output = noise_output;
   record.noise_volume = noise_volume;
   if(std::fwrite(&record, sizeof(record), 1, file) != 1) std::abort();
+  if(max_writes && writes >= max_writes) {
+    std::fflush(file);
+    std::fclose(file);
+    file = nullptr;
+  }
 }
 
 inline auto recordWriteState(
@@ -178,6 +194,7 @@ inline auto recordClockState(
 ) -> void {
   if(!file || !started) return;
   ++ticks;
+  if(!record_clocks) return;
   recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
     tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
     tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,

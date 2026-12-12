@@ -8,6 +8,8 @@ on:
       - "SUN-V2/tools/psg-reference/run_ares_gear004_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
       - "SUN-V2/tools/psg-reference/reference-pins.json"
   workflow_dispatch:
 
@@ -121,7 +123,8 @@ jobs:
           python3 -m py_compile \
             SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
             SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py
 
       - name: Install ares build and Xvfb dependencies
         shell: bash
@@ -193,6 +196,25 @@ jobs:
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear006-traces"
 
+      - name: Run SMS1 address-matrix runtime capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-address-matrix"
+
+      - name: Run SMS1 candidate-specific back-to-back protocol
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-address-protocol" \
+            --scenario address-protocol
+
       - name: Upload ares GEAR-005/006 trace artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -201,5 +223,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ares-gear005-traces/*
             ${{ runner.temp }}/ares-gear006-traces/*
+            ${{ runner.temp }}/ares-address-matrix/*
+            ${{ runner.temp }}/ares-address-protocol/*
           if-no-files-found: warn
           retention-days: 14

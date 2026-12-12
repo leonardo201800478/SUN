@@ -172,7 +172,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 - **Evidence:** Sega Mark III manual for documented port functions; SMS Power/Charles MacDonald notes for mirror and peripheral observations.
 - **Limit:** no common boundary can be assigned across pad, Sports Pad and Light Phaser.
 
-### 3.11 Z80 INT acknowledge — vector SAMPLE and device effect
+### 3.11 Z80 INT acknowledge — vector SAMPLE and device effec
 
 - **Device/profile:** Z80 plus each device capable of observing M1+IORQ; profile/device disposition required.
 - **Operation:** interrupt acknowledge.
@@ -196,7 +196,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 - **Evidence:** Zilog UM008011-0816; R1 §8 and Z80 bus adapter contract.
 - **Limit:** the physical presence/source of external WAIT on supported SMS1 cartridge/peripheral combinations remains UNKNOWN. Do not insert WAIT into VDP/PSG without evidence.
 
-## 4. Cross-check of the Mesen2 audit
+## 4. Cross-check of the Mesen2 audi
 
 The existing comparative audit pins Mesen2 at commit b9fa69ddc6d0a331fb103fdb5eef6904305703c2 and inspects CPU, memory manager, VDP, PSG, control manager, FM and cartridge sources.
 
@@ -268,7 +268,7 @@ After this increment, apply the same evidence discipline to the VDP write path; 
 
 ### Reverse-engineering and board observations
 
-5. Charles MacDonald, *Sega Master System VDP documentation*, revision 04/14, pinned repository commit b7615f379f6685788a42100d71ba9474e82f783e: https://github.com/franckverrot/EmulationResources/blob/b7615f379f6685788a42100d71ba9474e82f783e/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt
+5. Charles MacDonald, *Sega Master System VDP documentation*, revision 04/14, pinned repository commit b7615f379f6685788a42100d71ba9474e82f783e: https://github.com/franckverrot/EmulationResources/blob/b7615f379f6685788a42100d71ba9474e82f783e/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.tx
 6. SMS Power, *SMS I/O Controller Chips*: https://www.smspower.org/Development/SMSIOControllerChips
 7. SMS Power, *PAL Master System: POWER BASE PAL VA3*: https://www.smspower.org/Development/PALMasterSystemPOWERBASEPALVA3
 8. SMS Power, *PAL Master System: M4 POWER BASE/PAL 837-6097*: https://www.smspower.org/Development/PALMasterSystemM4POWERBASEPAL837-6097
@@ -285,3 +285,30 @@ After this increment, apply the same evidence discipline to the VDP write path; 
 **R4-N02 remains OPEN / HIGH.** This matrix improves operation/device/profile traceability and identifies which boundaries are supported by primary CPU/interface documentation versus software observation or UNKNOWN. It does not prove physical SMS1 irreversibility, does not close N02, does not promote R4 or R5 and does not authorize production CHRONOS/V2 code.
 
 All unsupported or unresolved operation/profile boundaries remain explicit. No generic T3, WR edge, internal WAIT, phase, device precedence or silicon timing is invented.
+
+
+## 5. R4-N02 PSG address-matrix runtime observation — 2026-12-12
+
+**Disposition:** PASS for the bounded address-class/register-state subtest; internal PSG acceptance boundary remains UNKNOWN.
+
+### Runtime references and provenance
+
+- ares v148 SMS core `ms`, commit `0aafd85789215e84e1e43415c07d4c88461b7899`. Runtime workflow [#48981759690](https://github.com/leonardo201800478/SUN/actions/runs/48981759690) SUCCESS on harness commit `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. Artifact `16620221631`, ZIP SHA-256 `e908609286aea07b516b2e51e63e71145edbf6e30fd7fa09cdc0331928017777`; raw PSG trace SHA-256 `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
+- Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`. Headless MCP runtime job in workflow [#48981759740](https://github.com/leonardo201800478/SUN/actions/runs/48981759740) SUCCESS on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. Artifact `16620275453`, ZIP SHA-256 `f960c8a187c5d43592c165fe4ff63c02369f0477b13e8574dc040ecd5dc11374`.
+- Both generated ROMs have SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+
+### Observations
+
+- ares recorded 154 PSG-dispatched writes matching the generated manifest; 152 channel-0 volume-state assertions PASS, zero FAIL. Two initial tone-period writes were sequence-checked but not used as volume-state assertions.
+- Gearsystem returned the expected state in 104/104 debugger samples: 96 positive toggles and eight negative controls.
+- Independent comparison of the artifacts found 96/96 common positive toggle stages matching on 16-bit port address, data and post-write channel-0 volume state. No cross-emulator mismatch was found.
+- Gearsystem runtime media info confirmed Sega Master System / Export SMS / NTSC; its version-10 portable config disabled SMS boot ROM. It does not expose a separate SMS1/SMS2 ASIC identity.
+- ares used `Master System` with `Boot/Prefer=NTSC-U`, resolving through the pinned source to `Model::MasterSystemI` / `Region::NTSCU`. No external BIOS was supplied and HOME was isolated; running-core BIOS state was not independently queried.
+
+### Evidence classification and limits
+
+**OBSERVATION:** the two pinned software implementations agree on the post-instruction channel-0 register effect for the 96 common positive address/toggle cases; Gearsystem also preserves state for the eight negative controls.
+
+This does not establish the physical 315-5124 latch edge, bus write-select pulse, device acceptance time, irreversibility boundary, analog/PCM equivalence or setup/hold interval. The fixture initializes tone state through canonical port `$7F` before candidate-address toggles; it does not implement the full candidate-specific setup or the protocol's separate back-to-back pass. MAME remains source-only.
+
+**N02 disposition:** PSG software-visible address/register-state evidence is strengthened, but the PSG SAMPLE/COMMIT/internal-acceptance/irreversibility mapping remains UNKNOWN. N02 stays OPEN/HIGH; R4 stays IN PROGRESS / NOT APPROVED; R5 stays BLOCKED. No production CHRONOS/V2 or R1/R2 change is authorized.

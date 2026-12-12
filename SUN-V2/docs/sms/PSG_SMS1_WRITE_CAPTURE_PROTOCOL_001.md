@@ -115,6 +115,40 @@ A reference result is admissible only when accompanied by:
 - **Observable write-response ordering:** the same sequence produces consistent externally visible register/audio effects and ordering across references.
 - **Implementation commit-point comparison:** compare emulator source/trace commit points and document each implementation. This does not close the physical chip latch edge.
 - **Internal silicon acceptance-edge closure:** remains UNKNOWN unless an authoritative primary chip-level source or a synchronized real-hardware digital bus/internal-signal recording actually defines it. It is not required to proceed with a compatibility model if the observable contract is sufficiently constrained, but no physical edge may be invented.
+## 7.1 Runtime address-matrix harness and reference policy
+
+The address-matrix runtime harness is documented in [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md). It uses pinned ares v148 and Gearsystem 3.9.27 runtime observations. MAME remains pinned for source inspection only and must not be built or executed by the SUN V2 PSG workflow, as specified by `SUN-V2/tools/psg-reference/README.md`.
+
+The harness samples PSG channel-0 volume state after each diagnostic OUT instruction. This is an emulator-visible post-instruction observation, not a capture of the internal 315-5124 latch. ares is launched with `--system Master System` and `--setting Boot/Prefer=NTSC-U`; the pinned desktop implementation resolves this to `[Sega] Master System (NTSC-U)`. Gearsystem receives a version-10 portable configuration forcing SMS / Export SMS / NTSC with its SMS boot ROM disabled, and the probe asserts the loaded cartridge system, zone and region through `get_media_info`. Gearsystem does not distinguish SMS1 from SMS2 ASIC identity; the ares run supplies no external BIOS and isolates HOME, but does not query BIOS state from the running core.
+
+## 7.2 Address-matrix runtime subtest result — 2026-12-12
+
+The bounded address-matrix runtime subtest completed with matching observations:
+
+- ares v148: 154 PSG-dispatched writes matched the manifest; 152 channel-0 volume-state assertions PASS, zero FAIL.
+- Gearsystem 3.9.27: 104/104 post-instruction state samples PASS, including eight negative controls.
+- Both runs used the same generated ROM SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+- Cross-comparison: all 96 common positive toggle stages matched on full 16-bit address, data byte and post-write channel-0 volume state; zero mismatches.
+
+This is **OBSERVATION** of pinned emulator behavior only. It does not establish the internal 315-5124 latch edge. The fixture initializes tone state through canonical `$7F` and then tests candidate-address volume toggles; it does not send the complete setup sequence through each candidate address, perform the separate back-to-back pass, or capture PCM. The full acceptance protocol remains incomplete. MAME remains source-only.
+
+See [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md) and the addendum in [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](../temporal-core/R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md). PSG physical acceptance/irreversibility remains UNKNOWN.
+
+
+## 7.3 Candidate-specific setup and immediate-write runtime increment — 2026-12-12
+
+A second generated scenario, `address-protocol`, now complements (and does not replace) the bounded `address-matrix` subtest.
+
+- It covers the 24 positive combinations: low bytes `$40/$41/$5E/$5F/$7E/$7F` crossed with high bytes `$00/$40/$80/$C0`.
+- For each candidate address, it sends the complete Tone-0 setup through that same 16-bit address: period latch `$8E`, period data `$0F`, channel-0 mute `$9F`, channel-0 unmute `$90`, and mute writes `$BF/$DF/$FF` for the other attenuators.
+- It then sends four alternating channel-0 volume writes `$9F/$90/$9F/$90` through the same address.
+- The builder loads `BC` once per candidate. Each following write is `LD A,n; OUT (C),A`; the next OUT begins 7 Z80 T-states after the previous OUT instruction ends. No explicit delay loop or padding is inserted between writes.
+- The fixture therefore contains 11 writes per candidate and 264 PSG-selected writes total. The first two tone-period writes are sequence-checked but excluded from the channel-0 volume-register assertion; subsequent writes are checked.
+
+Both pinned runtime probes accept this scenario as a separate run and emit separate artifacts from the legacy address-matrix run. The expected result is still **NOT RUN** until both exact-head runtime jobs finish and their artifacts are independently compared.
+
+The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. No PCM/analog comparison is introduced by this increment.
+
 ## 8. Current status
 
 - Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; independent emulator differential pending**.
