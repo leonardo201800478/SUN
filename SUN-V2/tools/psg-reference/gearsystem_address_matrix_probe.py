@@ -144,6 +144,7 @@ def main() -> int:
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--expected-commit", default=GEARSYSTEM_COMMIT)
+    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol"), default="address-matrix")
     args = parser.parse_args()
 
     binary = args.binary.resolve()
@@ -156,29 +157,39 @@ def main() -> int:
         raise RuntimeError("cannot load diagnostic ROM builder")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
-    rom, manifest = builder.build_scenario("address-matrix", None)
+    rom, manifest = builder.build_scenario(args.scenario, None)
     builder.validate_artifacts(rom, manifest)
     rom_sha256 = hashlib.sha256(rom).hexdigest()
 
-    targets = [
-        item for item in manifest["writes"]
-        if "_toggle_" in item["stage"]
-    ]
-    if len(targets) != 104:
-        raise RuntimeError(f"expected 104 address-matrix toggle writes, found {len(targets)}")
+    targets = (
+        list(manifest["writes"])
+        if args.scenario == "address-protocol"
+        else [item for item in manifest["writes"] if "_toggle_" in item["stage"]]
+    )
+    expected_count = 264 if args.scenario == "address-protocol" else 104
+    if len(targets) != expected_count:
+        raise RuntimeError(f"expected {expected_count} {args.scenario} writes, found {len(targets)}")
     cases = []
     for item in targets:
         stage = item["stage"]
         negative = stage.startswith("negative_")
-        expected = 0 if negative else (item["data"] & 0x0F)
+        state_checked = not stage.endswith(("tone0_period_latch", "tone0_period_data"))
+        if negative:
+            expected = 0
+        elif stage.endswith(("tone0_volume_max", "tone1_volume_mute", "tone2_volume_mute", "noise_volume_mute")):
+            expected = 0
+        else:
+            expected = item["data"] & 0x0F
         cases.append({
             "stage": stage, "port16": item["port16"], "data": item["data"],
             "pc_after_out": item["rom_offset"] + 2,
-            "expected_volume_reg": expected, "negative_control": negative,
+            "expected_volume_reg": expected if state_checked else None,
+            "state_checked": state_checked,
+            "negative_control": negative,
         })
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    result_path = args.output_dir / "gearsystem-address-matrix.json"
+    result_path = args.output_dir / f"gearsystem-{args.scenario}.json"
     config_text = (
         "[General]\nVersion=10\n\n"
         "[Emulator]\nSystem=1\nZone=2\nRegion=1\n"
@@ -206,7 +217,7 @@ def main() -> int:
             raise RuntimeError(f"missing MCP tools: {sorted(missing)}")
 
         with tempfile.TemporaryDirectory(prefix="sun-gearsystem-address-matrix-") as temp:
-            rom_path = Path(temp) / "sms1-psg-address-matrix.sms"
+            rom_path = Path(temp) / f"sms1-psg-{args.scenario}.sms"
             rom_path.write_bytes(rom)
             loaded = tool_payload(client, "load_media", {
                 "file_path": str(rom_path), "stop_at_start": True,
@@ -237,14 +248,15 @@ def main() -> int:
                     raise RuntimeError(f"unexpected PSG status at {case['stage']}: {psg}")
                 observed = int(channels[0]["volume_reg"])
                 row = {**case, "observed_volume_reg": observed, "pc": status.get("pc")}
-                row["pass"] = observed == case["expected_volume_reg"]
+                row["state_checked"] = case["state_checked"]
+                row["pass"] = (observed == case["expected_volume_reg"]) if case["state_checked"] else None
                 observations.append(row)
                 remove_breakpoint(client, case["pc_after_out"])
                 if index + 1 < len(cases):
                     set_breakpoint(client, cases[index + 1]["pc_after_out"])
                     tool_payload(client, "debug_continue")
 
-        failures = [row for row in observations if not row["pass"]]
+        failures = [row for row in observations if row["pass"] is False]
         result = {
             "status": "PASS" if not failures else "FAIL",
             "classification": "OBSERVATION",
@@ -263,10 +275,13 @@ def main() -> int:
                 "region": "NTSC", "sms_bootrom_enabled": False,
                 "sms_bootrom_path": "",
             },
-            "rom": {"scenario": "address-matrix", "sha256": rom_sha256, "size_bytes": len(rom)},
+            "rom": {"scenario": args.scenario, "sha256": rom_sha256, "size_bytes": len(rom)},
             "capture": "PSG channel-0 volume register sampled after each diagnostic OUT instruction",
+            "stimulus": "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup",
             "cases": observations,
-            "pass_count": len(observations) - len(failures),
+            "pass_count": sum(1 for row in observations if row["pass"] is True),
+            "state_checked_count": sum(1 for row in observations if row["state_checked"]),
+            "state_not_checked_count": sum(1 for row in observations if not row["state_checked"]),
             "fail_count": len(failures),
             "limitations": [
                 "No physical bus waveform or internal PSG latch signal was captured.",
