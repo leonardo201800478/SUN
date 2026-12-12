@@ -330,3 +330,18 @@ These are source-level facts about a candidate integration slice, not a producti
 6. preserve the bridge's sub-T-state refusal until a supported device/profile edge is evidenced.
 
 No Rust source was changed. Do not repair this candidate in production during R4; the findings inform R5 architecture selection. N02 remains OPEN/HIGH.
+
+
+## 18. Mesen2 profile selection and board identity
+
+**OBSERVATION — pinned source:**
+
+- `SmsModel` distinguishes SMS, Game Gear, SG-1000 and ColecoVision (SmsTypes.h, lines 6–12).
+- `SmsConsole::UpdateRegion()` selects SMS region from settings (or filename heuristics in Auto mode) and passes the region to VDP and PSG (SmsConsole.cpp, lines 174–201).
+- `SmsConsole::GetRevision()` returns the configured `SmsRevision` for SMS; SG-1000/ColecoVision are mapped to Sms1 and Game Gear to Sms2 (224–232).
+- `GetMasterClockRate()` selects 3,546,895 for PAL and 3,579,545 for non-PAL SMS models (254–257). These are Mesen2 constants, not a new hardware measurement.
+- `SmsMemoryManager::GetOpenBus()` uses the Sms1/Sms2 revision distinction (SmsMemoryManager.cpp, lines 261–264).
+
+The inspected Mesen2 model/region/revision path contains no explicit PCB revision or gate-array part selector for 315-5216 versus 315-5237. Therefore Mesen2's region/revision settings cannot resolve the PAL board-population discrepancy in §16. A source-level model choice is not a board inventory.
+
+**N02 consequence:** keep separate hardware profile identities at least at the granularity supported by evidence: model, region, console revision, PCB revision, I/O gate-array part/revision and VDP part/revision. Do not claim Mesen2 validates the 315-5216/315-5237 distinction. The exact mapping remains UNKNOWN until board-specific evidence is available.
