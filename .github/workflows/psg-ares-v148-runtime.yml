@@ -219,5 +219,6 @@ jobs:
             ${{ runner.temp }}/ares-gear005-traces/*
             ${{ runner.temp }}/ares-gear006-traces/*
             ${{ runner.temp }}/ares-address-matrix/*
+            ${{ runner.temp }}/ares-address-protocol/*
           if-no-files-found: warn
           retention-days: 14
