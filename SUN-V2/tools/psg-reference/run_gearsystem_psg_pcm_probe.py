@@ -74,7 +74,7 @@ def main() -> int:
     spec=importlib.util.spec_from_file_location("sms1_psg_diag",builder_path)
     if spec is None or spec.loader is None: raise RuntimeError("cannot import diagnostic ROM builder")
     builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
-    rom,manifest=builder.build_scenario("volume-data",None)
+    rom,manifest=builder.build_scenario("tone-period",254)
     builder.validate_artifacts(rom,manifest)
     rom_hash=hashlib.sha256(rom).hexdigest()
     args.output_dir.mkdir(parents=True,exist_ok=True)
@@ -117,7 +117,7 @@ def main() -> int:
         if ac_rms<1e-5 or crossings<100:
             raise RuntimeError(f"Tone 0 PCM is not demonstrably active: dc_removed_rms={ac_rms}, crossings={crossings}")
         result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"Gearsystem","version":"3.9.27","commit":args.expected_commit},
-          "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"volume-data","parameter":None,"sha256":rom_hash},
+          "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"tone-period","parameter":254,"sha256":rom_hash},
           "capture":{"channel":"Tone 0 isolated debug buffer","sample_format":"signed int16 little-endian","sample_rate_hz":RATE,
             "samples":count,"duration_seconds":count/RATE,"frames_stepped":args.frames,"pcm_sha256":hashlib.sha256(raw).hexdigest(),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings},
             "path":str(pcm_path)},"limitations":["Blip-buffer debug stream, not analog output.","Tone 0 is isolated from the normal stereo mixer.","The diagnostic sample rate is research-only and does not change normal output.","This runtime does not identify SMS1 versus SMS2 silicon."]}
