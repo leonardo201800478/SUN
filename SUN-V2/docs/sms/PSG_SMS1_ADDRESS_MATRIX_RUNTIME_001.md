@@ -33,7 +33,7 @@ The generator records the full 16-bit `OUT (C),A` address and instruction start/
 
 ### ares
 
-A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the expected number of selected PSG writes. The raw trace and JSON summary are uploaded as a workflow artifact. The trace does not independently identify the active ares region/model.
+A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the 154 PSG-dispatched writes in the generated manifest: six setup writes, the 24 address groups with their canonical restore/end writes and toggles, and four canonical restore/end writes around the negative controls. The first two tone-period setup writes are sequence-checked but excluded from channel-0 volume-state assertions; the remaining 152 writes are state-checked. The raw trace and JSON summary are uploaded as a workflow artifact. The trace does not independently identify the active ares region/model or BIOS state.
 
 ### Gearsystem
 
