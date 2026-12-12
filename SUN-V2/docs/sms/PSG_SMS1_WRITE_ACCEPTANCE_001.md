@@ -18,7 +18,7 @@ This document distinguishes:
 
 The first two have useful documentation. The third has a reverse-engineering equation with an address discrepancy. The fourth remains UNKNOWN.
 
-## 2. FACT — software-visible port
+## 2. FACT — software-visible por
 
 The Sega Mark III software reference manual and SMS software documentation identify output port `$7F` for PSG writes. The Game Gear official documentation also describes PSG writes through `$7F`, but GG is a separate profile and is not used as SMS1 proof.
 
@@ -148,3 +148,20 @@ The procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1
 The software-visible PSG port and the `$40-$7F` PSG write address class are documented/strongly corroborated. The Bus Signals equation conflicts with the address tables from Charles MacDonald and other SMS Power documentation; it remains a source discrepancy and is not used as the decode model. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
 
 **The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. Production `$7F` integration is pending the emulator differential needed to select a reproducible compatibility commit event; it does not require new physical hardware or equipment.
+
+
+## 9. Address-matrix runtime subtest — partial result (2026-12-12)
+
+**Result:** PASS for the bounded software-visible address/register-state subtest. The document's overall status remains **SILICON EDGE UNKNOWN**; this is not acceptance of the physical PSG write boundary.
+
+- ares v148 and Gearsystem 3.9.27 used the same generated ROM, SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+- 96 positive candidate-address toggle sequences matched exactly across the two implementations on 16-bit address, data and post-write channel-0 volume state.
+- Gearsystem's eight negative-control cases remained unchanged.
+- ares: 154 PSG-dispatched writes, 152 state assertions PASS, zero FAIL.
+- Gearsystem: 104/104 debugger state samples PASS.
+
+The evidence is classified **OBSERVATION**, not FACT about silicon. The test observes post-instruction emulator state. It does not identify the internal 315-5124 latch edge or prove a physical COMMIT/irreversibility boundary.
+
+The full acceptance protocol remains incomplete: candidate-specific complete setup through each address, a separate back-to-back pass, PCM comparison, and other required write/data classes remain outstanding. No physical bus or analog capture was made. MAME was not built or executed; it remains source-only under the SUN V2 research policy.
+
+**Disposition:** software-visible address selection is corroborated for this bounded stimulus. Physical PSG write acceptance remains UNKNOWN. No VDP/PSG production integration or CHRONOS boundary selection is authorized by this result.
