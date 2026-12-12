@@ -111,7 +111,7 @@ def main() -> int:
         env["QT_QPA_PLATFORM"] = "xcb"
         command = [
             "xvfb-run", "-a", str(binary), "--kiosk",
-            "--system", "[Sega] Master System (NTSC-U)", "--no-file-prompt",
+            "--system", "Master System", "--setting", "Boot/Prefer=NTSC-U", "--no-file-prompt",
             "--setting", "Video/Driver=None",
             "--setting", "Audio/Driver=None",
             "--setting", "Input/Driver=None",
@@ -177,8 +177,10 @@ def main() -> int:
             "classification": "OBSERVATION",
             "reference": {
                 "name": "ares", "release": "v148", "commit": args.expected_commit,
-                "core": "ms", "system": "[Sega] Master System (NTSC-U)",
-                "profile": "Model::MasterSystemI / Region::NTSCU selected by exact ares system configuration",
+                "core": "ms", "system": "Master System",
+                "settings": {"Boot/Prefer": "NTSC-U"},
+                "resolved_profile": "[Sega] Master System (NTSC-U)",
+                "profile": "Model::MasterSystemI / Region::NTSCU resolved by ares region preference",
                 "bios": "No external BIOS supplied; HOME is isolated for this run.",
             },
             "rom": {"scenario": "address-matrix", "sha256": rom_sha256, "size_bytes": len(rom_bytes)},
