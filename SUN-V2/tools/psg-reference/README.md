@@ -72,6 +72,12 @@ Each command writes 2048 independent cold-start ROMs and JSON manifests for gaps
 These tests validate ROM size/header/checksum/SHA, reset metadata, scenario isolation, port matrix coverage, exact T-state schedule and the emitted Z80 instruction subset. They do not validate emulator behavior.
 
 
+## Address-matrix runtime differential
+
+The SMS1 address-matrix stimulus is also exercised by the pinned ares v148 and Gearsystem 3.9.27 runtime workflows. ares records PSG-dispatched writes and post-write channel-0 state; Gearsystem samples channel-0 state at debugger breakpoints after each diagnostic OUT instruction. MAME remains source-only and is not built or executed. See [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](../../docs/sms/PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md) for exact scope, acceptance and limitations.
+
+These are post-instruction emulator observations. Agreement is OBSERVATION only and does not establish the physical 315-5124 latch edge, analog/PCM equivalence, or a hardware timing contract.
+
 ## Pinned reference builds
 
 The pinned reference workflow builds **ares v148 only**, with `ARES_CORES=ms`. It does not build MAME.
