@@ -345,3 +345,14 @@ No Rust source was changed. Do not repair this candidate in production during R4
 The inspected Mesen2 model/region/revision path contains no explicit PCB revision or gate-array part selector for 315-5216 versus 315-5237. Therefore Mesen2's region/revision settings cannot resolve the PAL board-population discrepancy in §16. A source-level model choice is not a board inventory.
 
 **N02 consequence:** keep separate hardware profile identities at least at the granularity supported by evidence: model, region, console revision, PCB revision, I/O gate-array part/revision and VDP part/revision. Do not claim Mesen2 validates the 315-5216/315-5237 distinction. The exact mapping remains UNKNOWN until board-specific evidence is available.
+
+
+## 19. Publicação e validação no GitHub
+
+- PR [#1669](https://github.com/leonardo201800478/SUN/pull/1669), branch `research/r4-mesen2-sms-comparative-audit`, PR HEAD `b082ba8a1c6de96d4388aec9f7113e0bdaae51df`.
+- Squash merge: `10d24fa69c773079b6b892c2df28cdfb7ea91ccb`.
+- PR CI [#48936216640](https://github.com/leonardo201800478/SUN/actions/runs/48936216640): SUCCESS no HEAD exato.
+- Main push CI [#48936289371](https://github.com/leonardo201800478/SUN/actions/runs/48936289371): SUCCESS no merge SHA exato.
+- Em ambos: change impact, documentation patch hygiene, R3 audit source package e quality/unit aggregation PASS. R2/R3 executáveis, Rust workspace, PSG generator, workflow validation, V1 isolation e PowerShell SKIPPED por escopo documental.
+- Nenhum código Rust de produção ou arquivo normativo R1/R2 foi alterado.
+- N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
