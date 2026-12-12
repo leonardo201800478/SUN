@@ -92,7 +92,70 @@ def main() -> None:
         '            channel["pre_mutation_apu_last_time"] = psg_state.pre_mutation_apu_last_time;\n\n'
         "            if (psg_state.noise_rate < 3)",
     )
-    print("PASS: instrumented noise timing and exact pre-mutation write boundary")
+    audio = root / "src/Audio.cpp"
+    replace_once(
+        audio,
+        '#include "Cartridge.h"\\n',
+        '#include "Cartridge.h"\\n#include <cstdio>\\n#include <cstdlib>\\n',
+    )
+    replace_once(
+        audio,
+        """    if (m_pApu->is_debug_enabled())
+    {
+        long clock = m_bPAL ? (m_pCartridge->IsSG1000() ? GS_MASTER_CLOCK_PAL_SG1000 : GS_MASTER_CLOCK_PAL) : GS_MASTER_CLOCK_NTSC;
+        m_pApu->init_debug_buffers(m_iSampleRate, clock);
+    }""",
+        """    {
+        const long clock = m_bPAL ? (m_pCartridge->IsSG1000() ? GS_MASTER_CLOCK_PAL_SG1000 : GS_MASTER_CLOCK_PAL) : GS_MASTER_CLOCK_NTSC;
+        // Disposable research-only Tone 0 capture at the ares native PSG rate.
+        m_pApu->init_debug_buffers(223722, clock);
+    }""",
+    )
+    replace_once(
+        audio,
+        """        for (int i = 0; i < 4; i++)
+            m_pApu->read_debug_samples(m_pDebugChannelBuffer[i], i, GS_AUDIO_BUFFER_SIZE, &m_iDebugChannelSamples[i]);
+    }""",
+        """        for (int i = 0; i < 4; i++)
+            m_pApu->read_debug_samples(m_pDebugChannelBuffer[i], i, GS_AUDIO_BUFFER_SIZE, &m_iDebugChannelSamples[i]);
+        // Dump only the isolated Tone 0 debug stream; never alter the normal mixer.
+        static std::FILE* pcm = nullptr;
+        static bool initialized = false;
+        static unsigned long long total_samples = 0;
+        static unsigned long long max_samples = 2000000;
+        if (!initialized)
+        {
+            initialized = true;
+            if (const char* path = std::getenv("SUN_PSG_PCM_FILE"))
+            {
+                pcm = std::fopen(path, "wb");
+                if (!pcm) std::abort();
+                const char magic[8] = {'S','U','N','P','C','M','1','\\0'};
+                if (std::fwrite(magic, sizeof(magic), 1, pcm) != 1) std::abort();
+                if (const char* limit = std::getenv("SUN_PSG_PCM_MAX_SAMPLES"))
+                {
+                    const auto parsed = std::strtoull(limit, nullptr, 10);
+                    if (parsed) max_samples = parsed;
+                }
+            }
+        }
+        if (pcm && m_iDebugChannelSamples[0] > 0)
+        {
+            const int count = m_iDebugChannelSamples[0];
+            const int remaining = static_cast<int>(max_samples - total_samples);
+            const int written = count < remaining ? count : remaining;
+            if (written > 0 && std::fwrite(m_pDebugChannelBuffer[0], sizeof(blip_sample_t), written, pcm) != static_cast<size_t>(written)) std::abort();
+            total_samples += static_cast<unsigned long long>(written);
+            if (total_samples >= max_samples)
+            {
+                std::fflush(pcm);
+                std::fclose(pcm);
+                pcm = nullptr;
+            }
+        }
+    }""",
+    )
+    print("PASS: instrumented noise timing and isolated Tone 0 PCM capture")
 
 
 if __name__ == "__main__":
