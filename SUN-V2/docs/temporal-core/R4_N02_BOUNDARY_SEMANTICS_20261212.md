@@ -172,3 +172,13 @@ A pesquisa paralela `research/psg-pcm-001-capture` foi inspecionada para evitar 
 **Classificação:** FACT sobre os pontos de chamada e traces das implementações fixadas; OBSERVATION sobre as saídas capturadas; UNKNOWN sobre a borda física e sobre a equivalência de timestamp Z80 do callback. A evidência existente reduz a lacuna de estado interno do PSG, mas não fecha o mapping COMMIT/irreversibilidade para I/O write.
 
 **Ação sem duplicação:** não reexecutar PCM/latch/reset da PR #1551 como se fossem evidência de commit. O próximo discriminante específico de N02 precisa instrumentar, no mesmo fixture e em dois runtimes independentes, o evento CPU I/O-cycle/OUT, callback de dispositivo, clock-domain conversion e primeiro efeito observável. Até isso existir, PSG I/O write permanece BLOCKED para integração temporal e N02 permanece OPEN.
+
+## 10. Adversarial regression — cancellation at the coincident frontier
+
+A primeira execução da suíte completa no HEAD `056309f6fe9547623ad435d5d4ef3aac45324542` encontrou um contraexemplo: `cancel()` aceitava a solicitação no instante exato da fronteira coincidente quando o marker-alvo ainda estava Ready, porque o guard exigia que o efeito já estivesse no conjunto de markers concluídos. Resultado: 2 falhas dirigidas (COMMIT e SAMPLE); a suíte não foi aprovada nesse SHA.
+
+Correção em `r3_transaction_core.py`: o cancelamento agora bloqueia quando existe qualquer boundary não resolvida com `boundary.at_common <= progress_common`, sem exigir que o efeito já tenha sido aplicado. Assim, o instante coincidente não ganha precedência pela ordem de dispatch: antes da resolução do efeito, cancelamento é BLOCKED; a transição de efeito registra boundary atomicamente; depois dela, cancelamento é LATE_INPUT.
+
+Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect` cobre COMMIT e SAMPLE, verifica não mutação no bloqueio e rejeição tardia após a transição atômica. `test_validator_rejects_commit_only_or_sample_only_coincident_intermediate` também rejeita estado intermediário forjado no validador global.
+
+**Status de validação:** a correção está publicada na branch, mas o novo HEAD ainda precisa da execução completa Windows x64. O resultado FAIL anterior permanece associado ao SHA antigo e não é promovido a PASS. N02 continua OPEN/HIGH independentemente do resultado da suíte, pois o mapping físico por operação/dispositivo/perfil permanece incompleto.
