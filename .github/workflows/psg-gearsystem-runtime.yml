@@ -10,6 +10,8 @@ on:
       - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
       - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
       - "SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py"
+      - "SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/compare_sms1_psg_pcm.py"
   workflow_dispatch:
 
 permissions:
@@ -136,6 +138,26 @@ jobs:
             echo "Unresolved shared library dependency"
             exit 1
           fi
+
+      - name: Capture isolated Tone 0 PCM from instrumented Gearsystem
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gearsystem-psg-pcm"
+          python3 -u SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py \
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
+            --output-dir "$RUNNER_TEMP/gearsystem-psg-pcm" --frames 110
+
+      - name: Upload Gearsystem Tone 0 PCM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-gearsystem-tone0-pcm-${{ github.sha }}
+          path: ${{ runner.temp }}/gearsystem-psg-pcm/*
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Run GEAR-001 through GEAR-004 with instrumented MCP
         env:
