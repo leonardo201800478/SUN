@@ -39,7 +39,7 @@ The debug rate is research-only and does not change the normal audio device samp
 
 ## Comparison policy
 
-`compare_sms1_psg_pcm.py` validates both containers and reports independent sample count, peak, RMS, mean, zero crossings, duration and SHA-256.
+`compare_sms1_psg_pcm.py` validates both containers and reports independent sample count, peak, RMS, DC mean, DC-removed peak/RMS, mean-centered zero crossings, duration and SHA-256.
 
 It intentionally does not:
 - compare sample values one-to-one;
