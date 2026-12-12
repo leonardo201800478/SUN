@@ -1,6 +1,6 @@
 # SMS1 PSG — address-matrix runtime differential 001
 
-**Status:** HARNESS IMPLEMENTED — RUNTIME CI PENDING
+**Status:** ADDRESS-MATRIX RUNTIME PASS — PARTIAL PSG PROTOCOL; PHYSICAL EDGE UNKNOWN
 **Scope:** SMS1 PSG write address selection and observable channel-0 attenuation state
 **Evidence class on successful runs:** OBSERVATION — pinned emulator behavior only
 **Physical 315-5124 latch edge:** UNKNOWN
@@ -63,3 +63,44 @@ This increment does not:
 ## 7. Artifacts
 
 Each runtime workflow uploads its own JSON result and, for ares, the packed digital trace. Record the workflow run ID, tested commit SHA, artifact ID and SHA-256 in the R4-N02 matrix addendum after the run completes. A successful harness execution is not itself a gate approval.
+
+## 8. Runtime result — 2026-12-12
+
+**Disposition:** PASS for the bounded address-matrix software-observation subtest; not full PSG write acceptance.
+
+### 8.1 ares v148
+
+- Workflow run: [#48981736298](https://github.com/leonardo201800478/SUN/actions/runs/48981736298), conclusion SUCCESS, tested harness commit `77edfa179807f34ada4ac89d4d7af3c5d5185d89`.
+- Artifact ID: `16619716972`; ZIP SHA-256: `b2d3dd16f83f2ed0f1d8be2c4981dec11d95be9eb2d3d7694d735edc84c9ac5e`.
+- ares PSG trace SHA-256: `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
+- Generated ROM SHA-256: `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+- 154 PSG-dispatched writes matched the generator manifest; 152 channel-0 state assertions PASS, zero FAIL. The two tone-period setup writes were sequence-checked but intentionally excluded from volume-register assertions.
+- Runtime launch used `--system Master System` and `Boot/Prefer=NTSC-U`, resolving in the pinned source to `[Sega] Master System (NTSC-U)` / `Model::MasterSystemI` / `Region::NTSCU`. No external BIOS was supplied and HOME was isolated; BIOS state was not queried from the running core.
+
+### 8.2 Gearsystem 3.9.27
+
+- Workflow run: [#48981759740](https://github.com/leonardo201800478/SUN/actions/runs/48981759740), headless MCP runtime job SUCCESS on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. The separate existing disposable instrumentation job was still running when this addendum was prepared.
+- Artifact ID: `16620275453`; ZIP SHA-256: `f960c8a187c5d43592c165fe4ff63c02369f0477b13e8574dc040ecd5dc11374`.
+- Generated ROM SHA-256 matches ares: `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
+- 104/104 cases PASS: 96 positive toggle cases and eight negative-control cases.
+- Portable config SHA-256: `41463c3612d633a914f25853b0243b736c3fc798c497413fedaf6dfc11989187`. Runtime media info confirms Sega Master System / Export SMS / NTSC; SMS boot ROM disabled by the version-10 portable configuration. The emulator does not expose an SMS1-versus-SMS2 ASIC identity.
+
+### 8.3 Cross-emulator comparison
+
+The downloaded JSON artifacts were compared independently:
+
+- Same generated ROM SHA-256.
+- 96/96 common positive toggle stages matched on full 16-bit port address, data byte and post-write channel-0 volume-register state.
+- Zero cross-emulator mismatches.
+- All eight negative controls remained unchanged in Gearsystem.
+- Ares recorded 154 selected PSG writes; Gearsystem sampled 104 target toggle writes.
+
+**Classification:** OBSERVATION — cross-emulator software compatibility for this bounded address/register-state stimulus only.
+
+### 8.4 Remaining limitations and gate impact
+
+This is not the full `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` acceptance campaign. The ROM configures the tone through canonical `$7F` and then applies the volume-toggle sequence through candidate addresses; it does not send the complete setup sequence through each candidate address. It also does not execute the protocol's separate back-to-back pass or capture PCM.
+
+No physical bus waveform, 315-5124 internal latch, analog output, setup/hold interval or internal acceptance edge was measured. The post-instruction register state does not identify the physical commit/irreversibility boundary. MAME remains source-only.
+
+The ares run above is a successful runtime result on the same runner code, while exact-HEAD PR validation after the final workflow separation remains pending. Do not treat this as full PSG acceptance or N02 closure. R4-N02 remains OPEN/HIGH; R4 remains NOT APPROVED; R5 remains BLOCKED.
