@@ -471,7 +471,7 @@ def write_scenario(output_dir: Path, scenario: str, parameter: int | None, reset
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build original scenario-isolated SUN SMS1 PSG diagnostic ROMs.")
     parser.add_argument("--scenario", choices=(
-        "cold-start", "reset-first-data", "volume-data", "address-matrix", "tone-period",
+        "cold-start", "reset-first-data", "volume-data", "address-matrix", "address-protocol", "tone-period",
         "noise-control", "tone2-noise-period", "tone2-steady", "tone2-rewrite", "noise-control-rewrite"
     ))
     parser.add_argument("--parameter", help="scenario parameter: period, noise control byte, or exact T-state gap (use 0x prefix for hex)")
