@@ -24,7 +24,7 @@ GEARSYSTEM_COMMIT = "7babc530c30b5bfd06f300a899e44074f8cadcbc"
 GEARSYSTEM_RELEASE_SHA256 = "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7"
 REQUIRED_TOOLS = {
     "load_media", "debug_get_status", "debug_pause", "set_breakpoint",
-    "remove_breakpoint", "debug_continue", "get_psg_status",
+    "remove_breakpoint", "debug_continue", "get_psg_status", "get_media_info",
 }
 
 
@@ -179,6 +179,14 @@ def main() -> int:
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result_path = args.output_dir / "gearsystem-address-matrix.json"
+    config_text = (
+        "[General]\\nVersion=10\\n\\n"
+        "[Emulator]\\nSystem=1\\nZone=2\\nRegion=1\\n"
+        "SMSBootrom=false\\nSMSBootromPath=\\n"
+    )
+    config_path = binary.parent / "config.ini"
+    config_path.write_text(config_text, encoding="utf-8")
+    config_sha256 = hashlib.sha256(config_text.encode("utf-8")).hexdigest()
     client = McpProcess(binary)
     try:
         initialized = require_success(client.request("initialize", {
@@ -205,6 +213,17 @@ def main() -> int:
             })
             if loaded.get("success") is not True:
                 raise RuntimeError(f"diagnostic ROM load failed: {loaded}")
+            media_info = tool_payload(client, "get_media_info")
+            expected_media = (
+                media_info.get("ready") is True
+                and media_info.get("is_game_gear") is False
+                and media_info.get("is_sg1000") is False
+                and media_info.get("is_pal") is False
+                and media_info.get("cartridge_system") == "Sega Master System"
+                and media_info.get("cartridge_zone") == "Export SMS"
+            )
+            if not expected_media:
+                raise RuntimeError(f"runtime profile assertion failed: {media_info}")
             tool_payload(client, "debug_pause")
             set_breakpoint(client, cases[0]["pc_after_out"])
             observations = []
@@ -236,7 +255,14 @@ def main() -> int:
                 "role": "secondary independent runtime implementation; not a hardware oracle",
             },
             "server": server,
-            "profile": "SMS1 NTSC-U pinned target; runtime region is not independently asserted by this MCP probe",
+            "profile": "SMS1 NTSC-U target; Gearsystem reports Export SMS, NTSC, Sega Master System. SMS1 ASIC/model distinction is not exposed by this runtime.",
+            "runtime_media_info": media_info,
+            "runtime_config": {
+                "file": "config.ini", "sha256": config_sha256,
+                "version": 10, "system": "SMS", "zone": "Export SMS",
+                "region": "NTSC", "sms_bootrom_enabled": False,
+                "sms_bootrom_path": "",
+            },
             "rom": {"scenario": "address-matrix", "sha256": rom_sha256, "size_bytes": len(rom)},
             "capture": "PSG channel-0 volume register sampled after each diagnostic OUT instruction",
             "cases": observations,
@@ -246,7 +272,7 @@ def main() -> int:
                 "No physical bus waveform or internal PSG latch signal was captured.",
                 "A debugger breakpoint after OUT observes post-instruction software state, not the chip's internal acceptance edge.",
                 "No PCM or analog output equivalence is claimed.",
-                "Runtime region/profile is not independently asserted by this MCP probe.",
+                "Runtime configuration is forced to NTSC Export SMS with SMS boot ROM disabled; Gearsystem does not expose an SMS1 versus SMS2 ASIC identity.",
             ],
         }
         result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
