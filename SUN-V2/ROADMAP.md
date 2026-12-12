@@ -39,9 +39,9 @@ Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
 ### 2. R4 — revisão adversarial do conjunto vigente
 
-**Estado: NOT STARTED / NÃO APROVADO.**
+**Estado: NOT STARTED / NÃO APROVADO. Autorização de início concedida para execução imediata após aprovação formal de R3.**
 
-Iniciar somente após R3 aprovado. Revisar os contratos R1, o oracle R2 e o dossiê R3 efetivamente reconciliado. Concentrar a revisão nos riscos que possam alterar a arquitetura ou a primeira fatia SMS: avanço limitado, causalidade, simultaneidade, deadlines, TW/WAIT, transações retomáveis e exactly-once, IRQ/NMI/acknowledge, snapshot/restore/replay, isolamento do host e limites UNKNOWN.
+Iniciar somente após R3 aprovado; não antecipar atividades de gate R4 enquanto R3 estiver em HOLD. Revisar os contratos R1, o oracle R2 e o dossiê R3 efetivamente reconciliado. Concentrar a revisão nos riscos que possam alterar a arquitetura ou a primeira fatia SMS: avanço limitado, causalidade, simultaneidade, deadlines, TW/WAIT, transações retomáveis e exactly-once, IRQ/NMI/acknowledge, snapshot/restore/replay, isolamento do host e limites UNKNOWN.
 
 Findings devem ter severidade, evidência reproduzível, impacto e disposição explícita. Reabrir material histórico apenas quando afetar a arquitetura candidata atual; não repetir auditorias sem hipótese nova.
 
