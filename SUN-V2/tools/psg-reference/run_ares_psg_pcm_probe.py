@@ -25,7 +25,7 @@ def main() -> int:
     spec=importlib.util.spec_from_file_location("sms1_psg_diag",builder_path)
     if spec is None or spec.loader is None: raise RuntimeError("cannot import ROM builder")
     builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
-    rom,manifest=builder.build_scenario("volume-data",None); builder.validate_artifacts(rom,manifest)
+    rom,manifest=builder.build_scenario("tone-period",254); builder.validate_artifacts(rom,manifest)
     rom_hash=hashlib.sha256(rom).hexdigest()
     args.output_dir.mkdir(parents=True,exist_ok=True)
     pcm_out=args.output_dir/"ares-native-mono.pcm"
@@ -67,7 +67,7 @@ def main() -> int:
             raise RuntimeError(f"PSG mono PCM is not demonstrably active: dc_removed_rms={ac_rms}, crossings={crossings}")
         shutil.copy2(pcm,pcm_out)
     result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"ares","revision":"v148","commit":args.expected_commit},
-      "profile":"Master System NTSC-U; runtime model configured by ROM/system selection","rom":{"scenario":"volume-data","parameter":None,"sha256":rom_hash},
+      "profile":"Master System NTSC-U; runtime model configured by ROM/system selection","rom":{"scenario":"tone-period","parameter":254,"sha256":rom_hash},
       "capture":{"channel":"PSG mono mixer output before Node::Audio::Stream filters/resampler","sample_format":"IEEE-754 float64 little-endian (runner x86_64)",
         "sample_rate_hz_numerator":RATE_NUM,"sample_rate_hz_denominator":RATE_DEN,"sample_rate_hz":RATE_NUM/RATE_DEN,
         "samples":args.max_samples,"duration_seconds":args.max_samples*RATE_DEN/RATE_NUM,
