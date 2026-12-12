@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture native pre-resampler mono PSG PCM from pinned ares v148."""
 from __future__ import annotations
-import argparse, hashlib, importlib.util, json, os, shutil, signal, subprocess, tempfile, time
+import argparse, hashlib, importlib.util, json, math, os, shutil, signal, struct, subprocess, tempfile, time
 from pathlib import Path
 
 ARES_COMMIT="0aafd85789215e84e1e43415c07d4c88461b7899"
@@ -58,13 +58,20 @@ def main() -> int:
             raise RuntimeError(f"incomplete ares PCM: exists={pcm.exists()} size={pcm.stat().st_size if pcm.exists() else 0} expected={expected} exit={exit_code}\n{tail}")
         raw=pcm.read_bytes()
         if not raw.startswith(MAGIC) or len(raw)!=expected: raise RuntimeError("invalid ares PCM container")
+        values=[sample[0] for sample in struct.iter_unpack("<d",raw[len(MAGIC):])]
+        mean=sum(values)/len(values)
+        centered=[sample-mean for sample in values]
+        ac_rms=math.sqrt(sum(sample*sample for sample in centered)/len(centered))
+        crossings=sum(1 for left,right in zip(centered,centered[1:]) if (left<0<=right) or (right<0<=left))
+        if ac_rms<1e-5 or crossings<100:
+            raise RuntimeError(f"PSG mono PCM is not demonstrably active: dc_removed_rms={ac_rms}, crossings={crossings}")
         shutil.copy2(pcm,pcm_out)
     result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"ares","revision":"v148","commit":args.expected_commit},
       "profile":"Master System NTSC-U; runtime model configured by ROM/system selection","rom":{"scenario":"volume-data","parameter":None,"sha256":rom_hash},
       "capture":{"channel":"PSG mono mixer output before Node::Audio::Stream filters/resampler","sample_format":"IEEE-754 float64 little-endian (runner x86_64)",
         "sample_rate_hz_numerator":RATE_NUM,"sample_rate_hz_denominator":RATE_DEN,"sample_rate_hz":RATE_NUM/RATE_DEN,
         "samples":args.max_samples,"duration_seconds":args.max_samples*RATE_DEN/RATE_NUM,
-        "pcm_sha256":hashlib.sha256(raw).hexdigest(),"path":str(pcm_out)},
+        "pcm_sha256":hashlib.sha256(raw).hexdigest(),"path":str(pcm_out),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings}},
       "limitations":["Pre-resampler digital mixer output, not analog output.","Mixer combines all four PSG channels; this is not isolated Tone 0.","Host-endian float64 capture is valid for the pinned Linux x86_64 runner.","The runtime implementation is a comparison reference, not a hardware oracle."]}
     (args.output_dir/"ares-native-mono.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2,sort_keys=True)); return 0
