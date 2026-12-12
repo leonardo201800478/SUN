@@ -63,3 +63,8 @@ Este registro formaliza a aceitação dos limites e a recomendação técnica; n
 The earlier accepted limitation that `schedule_microstep()` had no paired performance benchmark is superseded by the 96-point P-A/P-D Windows x64 synthetic campaign in CI #48930902013, exact code HEAD `1dce14e51407ff74855a020784a139cd29817b9b`, merged tree SHA `96facb4635fd0b4a7f014df153633d1a9df88de1`. The artifact and exact ratios are recorded in `R3_C16_RESOURCE_AUDIT.md` §14.
 
 This closes the missing *synthetic paired cost observation* only. It does not change the accepted limitations: W07 physical B/C relation remains UNKNOWN/BLOCKED; CPU-time remains SKIPPED_COARSE_RESOLUTION; tracemalloc is not total churn/native heap/RSS; runtime Rust, hardware SMS, frame pacing and 60 FPS remain unvalidated; FUP-01 remains PARTIAL; NO CANDIDATE SELECTED. No R1/R2 contract or oracle was modified.
+
+
+## 7. Supersessão do estado de HOLD — closeout R3 (12/12/2026)
+
+A seção 5 registra o estado anterior ao closeout e fica supersedida, somente quanto ao status de gate e à continuidade, pela decisão formal em `R3_CLOSEOUT.md` §14. R3 foi APROVADO COM LIMITAÇÕES ACEITAS no snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; R4 foi iniciado conforme a delegação de autoridade do responsável. Permanecem válidos os limites técnicos aceitos: FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 SYNTHETIC_EXPERIMENT, CPU-time SKIPPED_COARSE_RESOLUTION e NO CANDIDATE SELECTED. R5 continua NÃO APROVADO e nenhuma produção CHRONOS/V2 está autorizada antes de R5.
