@@ -134,6 +134,21 @@ This is **OBSERVATION** of pinned emulator behavior only. It does not establish 
 
 See [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md) and the addendum in [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](../temporal-core/R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md). PSG physical acceptance/irreversibility remains UNKNOWN.
 
+
+## 7.3 Candidate-specific setup and immediate-write runtime increment — 2026-12-12
+
+A second generated scenario, `address-protocol`, now complements (and does not replace) the bounded `address-matrix` subtest.
+
+- It covers the 24 positive combinations: low bytes `$40/$41/$5E/$5F/$7E/$7F` crossed with high bytes `$00/$40/$80/$C0`.
+- For each candidate address, it sends the complete Tone-0 setup through that same 16-bit address: period latch `$8E`, period data `$0F`, channel-0 mute `$9F`, channel-0 unmute `$90`, and mute writes `$BF/$DF/$FF` for the other attenuators.
+- It then sends four alternating channel-0 volume writes `$9F/$90/$9F/$90` through the same address.
+- The builder loads `BC` once per candidate. Each following write is `LD A,n; OUT (C),A`; the next OUT begins 7 Z80 T-states after the previous OUT instruction ends. No explicit delay loop or padding is inserted between writes.
+- The fixture therefore contains 11 writes per candidate and 264 PSG-selected writes total. The first two tone-period writes are sequence-checked but excluded from the channel-0 volume-register assertion; subsequent writes are checked.
+
+Both pinned runtime probes accept this scenario as a separate run and emit separate artifacts from the legacy address-matrix run. The expected result is still **NOT RUN** until both exact-head runtime jobs finish and their artifacts are independently compared.
+
+The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. No PCM/analog comparison is introduced by this increment.
+
 ## 8. Current status
 
 - Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; independent emulator differential pending**.
