@@ -111,7 +111,7 @@ A reference result is admissible only when accompanied by:
 
 ### Acceptance levels
 
-- **Address-class corroboration:** independent emulators show repeatable PSG response for `$40-$7F`, no response for the documented negative controls, and consistent high-byte behavior. Classify as cross-emulator OBSERVATION; preserve implementation differences.
+- **Address-class corroboration:** independent emulators show repeatable PSG response for `$40-$7F` and no response for the documented negative controls. Low-byte/register-state agreement is cross-emulator OBSERVATION. High-byte evidence is asymmetric: ares receives the full address; Gearsystem discards B before its SMS I/O handler.
 - **Observable write-response ordering:** the same sequence produces consistent externally visible register/audio effects and ordering across references.
 - **Implementation commit-point comparison:** compare emulator source/trace commit points and document each implementation. This does not close the physical chip latch edge.
 - **Internal silicon acceptance-edge closure:** remains UNKNOWN unless an authoritative primary chip-level source or a synchronized real-hardware digital bus/internal-signal recording actually defines it. It is not required to proceed with a compatibility model if the observable contract is sufficiently constrained, but no physical edge may be invented.
@@ -128,7 +128,7 @@ The bounded address-matrix runtime subtest completed with matching observations:
 - ares v148: 154 PSG-dispatched writes matched the manifest; 152 channel-0 volume-state assertions PASS, zero FAIL.
 - Gearsystem 3.9.27: 104/104 post-instruction state samples PASS, including eight negative controls.
 - Both runs used the same generated ROM SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
-- Cross-comparison: all 96 common positive toggle stages matched on full 16-bit address, data byte and post-write channel-0 volume state; zero mismatches.
+- Cross-comparison: all 96 common positive toggle stages matched on low-byte port value, data byte and post-write channel-0 volume state; zero mismatches. ares records the full 16-bit address; Gearsystem's I/O API receives only BC low byte.
 
 This is **OBSERVATION** of pinned emulator behavior only. It does not establish the internal 315-5124 latch edge. The fixture initializes tone state through canonical `$7F` and then tests candidate-address volume toggles; it does not send the complete setup sequence through each candidate address, perform the separate back-to-back pass, or capture PCM. The full acceptance protocol remains incomplete. MAME remains source-only.
 
@@ -153,7 +153,7 @@ The 7T value is derived from the generated instruction sequence (the 7T `LD A,n`
 
 - Address class `$40-$7F`: **OBSERVATION — corroborated by sources and the bounded address-matrix runtime differential**.
 - PAL-M PSG clock: **UNKNOWN**. MAME's 10.726833 MHz / 3 model and community XTAL values are candidate references; compare pinned emulator profiles and existing recordings if available. No physical measurement is required by this project.
-- High-byte behavior across `$00/$40/$80/$C0`: **OBSERVATION — same post-instruction state across the tested positive candidates in both pinned runtimes**; not a silicon decode proof.
+- High-byte behavior across `$00/$40/$80/$C0`: **not independently cross-validated**. ares runtime receives the full 16-bit address and its source decode masks only bits 6–7; Gearsystem truncates B in its CPU adapter before the SMS handler. Gearsystem's repeated low-byte results cannot prove device-level high-byte decode.
 - Observable write-response ordering for the tested candidate-specific setup and four immediate volume writes: **PASS / OBSERVATION** in both pinned runtimes.
 - Emulator implementation commit points: **NOT COMPARED**.
 - Physical internal PSG latch acceptance edge: **UNKNOWN**; cannot be inferred from software-visible behavior alone.
@@ -167,9 +167,37 @@ The 7T value is derived from the generated instruction sequence (the 7T `LD A,n`
 - Generated ROM SHA-256: `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`.
 - ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`; 264/264 PSG-dispatched writes matched the manifest and 216 state assertions PASS, zero FAIL.
 - Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless runtime job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`; 264 write boundaries captured and 216 state assertions PASS, zero FAIL.
-- Both artifacts used the same ROM. Independent comparison found 264/264 stages aligned on stage identity, full 16-bit address and data; 216/216 comparable post-instruction channel-0 volume states matched; zero mismatches.
+- Both artifacts used the same ROM. Independent comparison found 264/264 fixture stages and low-byte/data sequence aligned; 216/216 comparable post-instruction channel-0 volume states matched; zero state mismatches. Only ares directly records the full 16-bit address; Gearsystem's high-byte variants are manifest metadata because its CPU I/O API discards B.
 - The generated 7T gap is the CPU instruction schedule only. It is not a physical minimum or device acceptance interval.
 
 **Classification:** OBSERVATION of pinned emulator software behavior. No PCM/analog output, physical bus waveform, internal 315-5124 latch edge, setup/hold interval, or silicon SAMPLE/COMMIT/irreversibility boundary was measured. Gearsystem does not expose SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
 
 The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage. It samples channel-0 software register state rather than executing §4's channel-1 audio marker, so audible response/onset and PCM equivalence remain untested.
+
+
+## 10. Source-level dispatch and temporal placement comparison — 2026-12-12
+
+**Scope:** pinned implementation source only. This crosswalk records emulator call placement; it does not establish a physical SMS1 bus or 315-5124 acceptance edge.
+
+### Gearsystem 3.9.27 — commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`
+
+- Z80 `OUT (C),A`: `Processor::OPCodes_OUT_C` calls `DoOutput(BC.GetLow(), A)`; only the low byte reaches the I/O API. The API signature is `DoOutput(u8 port, u8 value)`. The high byte B is discarded before SMS decode. Sources: [Processor_inline.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Processor_inline.h#L496-L500), [SmsIOPorts.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/SmsIOPorts.h#L184-L222).
+- For `$40 <= port < $80`, `SmsIOPorts::DoOutput` calls `Audio::WriteAudioRegister`. That passes the current `m_ElapsedCycles` to `Sms_Apu::write_data`; the APU first calls `run_until(time)`, then mutates the latch/register state. Sources: [Audio.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Audio.h#L100-L118), [Sms_Apu.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp#L274-L292), [write_data](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/audio/Sms_Apu.cpp#L382-L405).
+- `OPCodeED0x79` calls the output handler during `ExecuteOPCode`; `m_iTStates += kOPCodeEDTStates[opcode]` is applied after the handler returns. The ED79 table entry is 12 T-states. `GearsystemCore::RunCycle` calls `Processor::RunInstruction` first and advances `Audio::Tick(clock_cycles)` after it returns; `Audio::Tick` increments `m_ElapsedCycles`. Sources: [opcodes_ed.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/opcodes_ed.cpp#L420-L424), [Processor.cpp](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/Processor.cpp#L388-L458), [opcode_timing.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/opcode_timing.h#L86-L102), [GearsystemCore.h](https://github.com/drhelius/Gearsystem/blob/7babc530c30b5bfd06f300a899e44074f8cadcbc/src/GearsystemCore.h#L206-L229).
+- **Implementation observation:** the PSG write is applied inside the opcode handler before the instruction's 12 T-states are added and before the subsequent `Audio::Tick`; the APU receives the previously accumulated audio-cycle timestamp. This is instruction-level emulator scheduling, not a documented intra-instruction physical edge.
+
+### ares v148 — commit `0aafd85789215e84e1e43415c07d4c88461b7899`
+
+- `instructionOUT_ic_r` calls `out(BC, x)`. `Z80::out(n16,n8)` performs `step(4)` before `bus->out(address,data)`. The Master System CPU's `step` calls `Thread::step` and `Thread::synchronize`; the CPU I/O handler then selects PSG when `(address & 0xc0) == 0x40` and calls `psg.write(data)`. Sources: [instructions.cpp](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/processor/z80/instructions.cpp#L560-L564), [Z80 memory.cpp](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/processor/z80/memory.cpp#L53-L56), [Master System CPU](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/cpu/cpu.cpp#L43-L46), [Master System I/O dispatch](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/ms/cpu/memory.cpp#L249-L261), [SN76489 write](https://github.com/ares-emulator/ares/blob/0aafd85789215e84e1e43415c07d4c88461b7899/ares/component/audio/sn76489/sn76489.cpp#L39-L72).
+- **Implementation observation:** the ares Z80 path advances the final four T-states and synchronizes the CPU thread before the Master System PSG write dispatch. Its decoder receives the full 16-bit address but masks only bits 6–7, so the high byte does not participate in this software decode.
+
+### Differential interpretation
+
+The two implementations agree on the tested post-instruction channel-0 register states for the tested low-byte/data sequence. They do **not** expose equivalent internal commit placement: Gearsystem applies the write inside the opcode handler at the pre-instruction accumulated audio timestamp, while ares dispatches after its final four-T-state step/synchronization. The high-byte result is also asymmetric: ares directly decodes a 16-bit address; Gearsystem truncates B before the device handler. Therefore:
+
+- cross-emulator low-byte/register-state agreement remains **OBSERVATION**;
+- high-byte-insensitive decode is **not independently corroborated by Gearsystem** (ares source/runtime only plus Gearsystem's pre-decoder truncation);
+- emulator source commit-point comparison is **PARTIAL / implementation paths differ**;
+- physical SAMPLE/COMMIT/irreversibility and the 315-5124 latch edge remain **UNKNOWN**.
+
+No compatibility event is selected and no production CHRONOS/V2 integration is authorized by this source crosswalk.
