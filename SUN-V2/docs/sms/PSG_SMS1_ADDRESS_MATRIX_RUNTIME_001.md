@@ -90,7 +90,7 @@ Each runtime workflow uploads its own JSON result and, for ares, the packed digi
 The downloaded JSON artifacts were compared independently:
 
 - Same generated ROM SHA-256.
-- 96/96 common positive toggle stages matched on full 16-bit port address, data byte and post-write channel-0 volume-register state.
+- 96/96 common positive toggle stages matched on low-byte port value, data byte and post-write channel-0 volume-register state. ares records the full 16-bit address; Gearsystem passes only BC.GetLow() to its 8-bit SMS I/O API, so its high-byte variants are manifest metadata rather than runtime-observed address bits.
 - Zero cross-emulator mismatches.
 - All eight negative controls remained unchanged in Gearsystem.
 - Ares recorded 154 selected PSG writes; Gearsystem sampled 104 target toggle writes.
@@ -121,7 +121,7 @@ The ares and Gearsystem runtime jobs both completed successfully on PR HEAD `a99
 
 - ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS. Artifact #16629631971; ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. All 264 PSG-dispatched writes matched the manifest; 216 channel-0 volume assertions PASS, zero FAIL.
 - Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS. Artifact #16629103738; ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. All 264 write boundaries captured; 216 channel-0 volume assertions PASS, zero FAIL. Media info confirms Sega Master System / Export SMS / NTSC; SMS boot ROM disabled. ASIC revision identity is not exposed.
-- Independent comparison of downloaded JSON artifacts: same ROM SHA-256; 264/264 stages matched on stage identity, full 16-bit address and data; 216/216 comparable channel-0 volume states matched; zero mismatches.
+- Independent comparison of downloaded JSON artifacts: same ROM SHA-256; 264/264 fixture stages and low-byte/data sequence aligned; 216/216 comparable channel-0 volume states matched; zero state mismatches. ares records the full 16-bit address; Gearsystem exposes only the low-byte port to its SMS handler, so high-byte variants are not an independent cross-emulator test.
 
 ### 9.3 Evidence boundary
 
