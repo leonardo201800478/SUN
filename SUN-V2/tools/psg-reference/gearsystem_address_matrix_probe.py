@@ -180,9 +180,9 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result_path = args.output_dir / "gearsystem-address-matrix.json"
     config_text = (
-        "[General]\\nVersion=10\\n\\n"
-        "[Emulator]\\nSystem=1\\nZone=2\\nRegion=1\\n"
-        "SMSBootrom=false\\nSMSBootromPath=\\n"
+        "[General]\nVersion=10\n\n"
+        "[Emulator]\nSystem=1\nZone=2\nRegion=1\n"
+        "SMSBootrom=false\nSMSBootromPath=\n"
     )
     config_path = binary.parent / "config.ini"
     config_path.write_text(config_text, encoding="utf-8")
