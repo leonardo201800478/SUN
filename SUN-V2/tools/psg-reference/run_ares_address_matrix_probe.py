@@ -156,7 +156,7 @@ def main() -> int:
                     f"manifest={item['port16']:04X}/{item['data']:02X}"
                 )
             state_check = item["stage"] not in ("tone0_period_latch", "tone0_period_data")
-            expected_volume = 0 if item["stage"] == "tone0_volume_max" else (item["data"] & 0x0F)
+            expected_volume = 0 if item["stage"] in {"tone0_volume_max", "tone1_volume_mute", "tone2_volume_mute", "noise_volume_mute"} else (item["data"] & 0x0F)
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
