@@ -7,6 +7,8 @@
 
 ## 1. What was completed
 
+- Although the disposable prototype source remains under `benchmarks/r3/`, this is an R4-N02 research extension. The R3 gate approval remains tied to the historical closeout baseline `96facb4635fd0b4a7f014df153633d1a9df88de1` / validated HEAD `1dce14e51407ff74855a020784a139cd29817b9b`; R3 is not reopened or reapproved by this work.
+
 - R4-A..F reviewed against R1 v0.3.22, R2 v0.3.22, R3 approved baseline, current candidate code and evidence.
 - PR [#1667](https://github.com/leonardo201800478/SUN/pull/1667) merged as `2dd0c140d6f8e824ddb20c0a07ec3e0c6308cb52`.
 - Exact PR HEAD `d94ab573296292b7244928633685dec02aabe908`, CI [#48934644166](https://github.com/leonardo201800478/SUN/actions/runs/48934644166) SUCCESS: Windows Server 2025 x64 / Python 3.14.10; 550/550 R3/R4 tests PASS, zero failures/errors; R3 audit source package, documentation patch hygiene, change-impact, P-A/P-D/P-E synthetic matrices and quality/unit aggregation PASS.
