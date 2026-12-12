@@ -124,7 +124,7 @@ Esta matriz confronta R1 §7.5 com a documentação de interface SMS1 atualmente
 | Leitura VDP data `$BE` | I/O SAMPLE T3 é INFERENCE delimitada | Efeito de prefetch/read-buffer existe; relação da amostragem com alteração interna precisa de contrato de operação | Não generalizar boundary; mapear separadamente por operação de leitura |
 | Escrita VDP data/control `$BE/$BF` | I/O COMMIT periférico específico | Captura física interna do 315-5124 permanece UNKNOWN; integração VDP write continua BLOCKED | Sem boundary local aprovada; não conceder I/O write commit plan |
 | Escrita PSG SMS1 `$40-$7F` | I/O COMMIT periférico específico | Endereço de escrita é OBSERVATION bem corroborada; latch edge interno do 315-5124 permanece UNKNOWN | Requer diferencial de emuladores com versões/commits fixados para escolher evento de compatibilidade; não inferir T3/WR edge |
-| Escrita I/O control `$3E/$3F` (315-5216) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
+| Escrita I/O control `$3E/$3F` (315-5216/315-5237, conforme revisão de placa) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
 | Leitura controller `$DC/$DD`, counter/gun `$7E/$7F` | I/O SAMPLE T3 é INFERENCE delimitada | Nenhum efeito destrutivo comum foi demonstrado nesta auditoria; latch/strobe e diferenças regionais permanecem por perfil | Sem boundary universal; exigir mapping se um periférico tiver efeito destrutivo |
 | INT acknowledge — vetor Z80 | Ciclo M1/IORQ especial com dois TW automáticos; borda exata de captura do vetor UNKNOWN | A amostragem do vetor não implica o commit do dispositivo | Manter marcadores separados; não classificar vetor como boundary do efeito periférico |
 | INT acknowledge — efeito de dispositivo | `ACK_DEVICE_COMMIT(profile, device)` | Presença e fronteira do efeito interno permanecem UNKNOWN no R0/R1 para VDP/dispositivo | `NONE` exige evidência; se efeito existir, precisa de boundary própria; snapshot na janela ambígua continua UnsupportedSnapshot |
@@ -226,3 +226,15 @@ A follow-up source cross-check is recorded in [R4_MESEN2_COMPARATIVE_AUDIT.md](R
 - **UNKNOWN:** whether the SMS 315-5124 integrated PSG has 32-clock latency, READY/WAIT coupling, internal buffering or a different acceptance mechanism.
 
 Do not import discrete SN76489AN READY/WAIT semantics into SMS1. Mesen2's software `Run()`-then-register-write order does not prove the SMS physical acceptance edge. N02 remains OPEN/HIGH.
+
+
+## 14. Revisão do perfil de I/O por placa — 12/12/2026
+
+A matriz da seção 7 deve identificar a revisão da placa e o gate array, não apenas NTSC/PAL. A auditoria Mesen2 §16 registra duas evidências com escopos diferentes:
+
+- **FACT (placa específica):** o service manual Sega para a placa PAL VA1 lista IC4=315-5216 (alternativa 315-5204) e IC5=315-5124.
+- **OBSERVATION (relato de reverse engineering):** a discussão SMS Power “315-5216 Deep Dive” relata substituição do 315-5216 por 315-5237 em sistemas PAL posteriores, mantendo 315-5216 em NTSC.
+- **HYPOTHESIS:** a divergência pode refletir revisões/épocas diferentes de placas PAL.
+- **UNKNOWN:** população exata por revisão/serial e qualquer diferença elétrica/temporal em $3E/$3F, controllers, /KILLGA ou IRQ.
+
+Consequência: não generalizar 315-5216 para todo PAL nem 315-5237 para todo PAL. Registrar região + PCB revision + gate-array part/revision + VDP part/revision quando identificados. A fronteira de I/O permanece UNKNOWN por placa. N02 OPEN/HIGH.
