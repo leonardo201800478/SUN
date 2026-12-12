@@ -143,7 +143,7 @@ A primeira versão documental da matriz operation × device × profile foi publi
 - observações de reverse engineering e fontes de emuladores;
 - aceitação interna e irreversibilidade ainda UNKNOWN por dispositivo/perfil.
 
-O PAL VA1 / 171-5534 / 315-5216-or-315-5204 / 315-5124 é usado como âncora documental específica. PAL VA3, Japanese SMS1 e export NTSC permanecem perfis separados; região isolada não resolve identidade de hardware.
+O PAL VA1 / 171-5534 / 315-5216 / 315-5124 (315-5204 alternative in parts inventory; population unresolved) é usado como âncora documental específica. PAL VA3, Japanese SMS1 e export NTSC permanecem perfis separados; região isolada não resolve identidade de hardware.
 
 ### Próxima ação após o inventário
 
