@@ -1772,3 +1772,37 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **Estado:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED.
 - **Próximo incremento técnico:** modelo independente descartável que componha A(E) global completo com a boundary local sem fundir seus significados, seguido por testes de cancelamento C<A(E), C=A(E), C>A(E), participantes incompletos/conversões inválidas e boundary coincidente/posterior. Em paralelo, completar o inventário de operação/dispositivo/PCB/perfil com UNKNOWN explícitos. Nenhuma produção CHRONOS/V2 antes de R5.
 - **Main HEAD confirmado na base deste checkpoint:** `10d24fa69c773079b6b892c2df28cdfb7ea91ccb`. O branch desta atualização documental parte exatamente desse SHA.
+
+
+---
+
+## R4-N02 — independent A(E) / local-boundary composition model — 12/12/2026
+
+- Branch: `research/r4-n02-frontier-boundary-composition`, based on main `5b0ac86029037d6cc8705b36a7e479d465ba19d5`.
+- New disposable package: `verification/r4_n02/{model.py,test_model.py,README.md}`.
+- Independent model keeps global A(E) and local operation boundary separate; exact Fraction conversion; complete participant requirement; explicit KNOWN_NONE / DECLARED / UNKNOWN; atomic coincident SAMPLE/COMMIT; C<A(E), C=A(E), C>A(E), C<B, C=B, C>B.
+- Tests compare A(E) output with approved R2 `_cancellation_admission_frontier` only as a differential oracle. Model has no R2/R3 runtime dependency.
+- CI path filter/job added: `windows-r4-n02-composition`; job is included in quality aggregation. Validation is pending exact PR HEAD.
+- Synthetic model only: no physical SMS evidence, no machine integration, no production CHRONOS/V2, no R1/R2 changes.
+- N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
+
+
+### R4-N02 A(E) / local-boundary model — validation result
+
+- PR branch `research/r4-n02-frontier-boundary-composition`; validated PR HEAD `1efcba8b9be9cacea281ecd5856fd9cbb3882ebb`.
+- CI [#48937211867](https://github.com/leonardo201800478/SUN/actions/runs/48937211867) SUCCESS.
+- New composition suite: **26/26 PASS on Windows x64 and 26/26 PASS on Ubuntu 24.04**, Python 3.14.4.
+- Change impact, docs patch hygiene, workflow validation, V1 isolation, R3 source package and quality aggregation PASS.
+- R2/R3 executable suites, Rust workspace, PSG generator and PowerShell SKIPPED by scope; not counted as PASS.
+- Initial Linux attempt on Ubuntu 26.04 could not provision Python 3.14.4; runner pinned to Ubuntu 24.04 and both platform suites passed.
+- Evidence remains synthetic. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
+
+
+### R4-N02 composition model — final adversarial review result
+
+- Final validated PR HEAD: `a0446511e2b11d2fe3812631be0c04ba131aaa29`.
+- CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS; R4-N02 suite 27/27 Windows x64 + 27/27 Ubuntu 24.04 (Python 3.14.4).
+- Review P1 resolved: R2 oracle fixture now supplies synthetic `horizon_local=100` through `make_state()`; it is not part of A(E).
+- Review P2 resolved: pre-existing structural invariants are validated before temporal admission; A(E) remains before local boundary/lifecycle classification. Regression test added.
+- Change impact, docs hygiene, workflow validation, V1 isolation, R3 source package and quality aggregation PASS. R2/R3 executable suites, Rust workspace, PSG generator and PowerShell SKIPPED by scope.
+- Model remains synthetic and verification-only. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.

@@ -33,6 +33,7 @@ jobs:
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
       r3_benchmarks: ${{ steps.filter.outputs.r3_benchmarks }}
       psg_tools: ${{ steps.filter.outputs.psg_tools }}
+      r4_n02: ${{ steps.filter.outputs.r4_n02 }}
     steps:
       - name: Checkout history for push path classification
         if: github.event_name == 'push'
@@ -90,6 +91,10 @@ jobs:
               - 'SUN-V2/verification/candidates/progress_horizon/**'
               - 'SUN-V2/verification/r2b_candidate/**'
               - 'SUN-V2/crates/chronos-coordinator/tests/**'
+            r4_n02:
+              - 'SUN-V2/verification/r4_n02/**'
+              - 'SUN-V2/verification/r2_reference/**'
+              - 'SUN-V2/docs/temporal-core/R1_TEMPORAL_CONTRACTS.md'
             r3_benchmarks:
               - 'SUN-V2/benchmarks/r3/**'
             psg_tools:
@@ -393,6 +398,67 @@ jobs:
           retention-days: 14
 
 
+  windows-r4-n02-composition:
+    name: CHRONOS R4-N02 A(E) and local-boundary composition tests (Windows)
+    needs:
+      - changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.r4_n02 == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.4"
+      - name: Run independent R4-N02 composition suite against R2 differential oracle
+        working-directory: SUN-V2
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONHASHSEED: "0"
+        shell: pwsh
+        run: |
+          python --version
+          python -m unittest discover -s verification/r4_n02 -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "R4-N02 verification suite modified the clean worktree"
+            git status --short
+            exit 1
+          }
+
+  linux-r4-n02-composition:
+    name: CHRONOS R4-N02 A(E) and local-boundary composition tests (Linux)
+    needs:
+      - changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.r4_n02 == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.4"
+      - name: Run independent R4-N02 composition suite against R2 differential oracle
+        working-directory: SUN-V2
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONHASHSEED: "0"
+        shell: bash
+        run: |
+          python --version
+          python -m unittest discover -s verification/r4_n02 -p "test_*.py" -v
+          if [[ -n "$(git status --porcelain --untracked-files=all)" ]]; then
+            echo "R4-N02 verification suite modified the clean worktree" >&2
+            git status --short
+            exit 1
+          fi
+
   windows-r3-prototype-tests:
     name: CHRONOS R3 disposable prototype tests (Windows)
     needs: [changes]
@@ -681,6 +747,8 @@ jobs:
       - docs-format
       - workflow-lint
       - windows-r2-reference
+      - windows-r4-n02-composition
+      - linux-r4-n02-composition
       - windows-r3-prototype-tests
       - r3-audit-source-package
     if: always()
@@ -704,6 +772,9 @@ jobs:
           LINT: ${{ needs.workflow-lint.result }}
           R2_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r2_reference == 'true' }}
           R2_WINDOWS: ${{ needs.windows-r2-reference.result }}
+          R4_N02_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.r4_n02 == 'true' }}
+          R4_N02_WINDOWS: ${{ needs.windows-r4-n02-composition.result }}
+          R4_N02_LINUX: ${{ needs.linux-r4-n02-composition.result }}
           R3_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.r3_benchmarks == 'true' }}
           R3_WINDOWS: ${{ needs.windows-r3-prototype-tests.result }}
           PACKAGE_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true' }}
@@ -728,6 +799,8 @@ jobs:
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
+          check_conditional "R4-N02 A(E)/local-boundary composition Windows" "$R4_N02_EXPECTED" "$R4_N02_WINDOWS"
+          check_conditional "R4-N02 A(E)/local-boundary composition Linux" "$R4_N02_EXPECTED" "$R4_N02_LINUX"
           check_conditional "R3 Windows x64" "$R3_EXPECTED" "$R3_WINDOWS"
           check_conditional "R3 exact-SHA source package" "$PACKAGE_EXPECTED" "$PACKAGE"
       - name: Publish required commit status

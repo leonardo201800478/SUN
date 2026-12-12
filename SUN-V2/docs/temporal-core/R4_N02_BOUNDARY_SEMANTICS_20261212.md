@@ -262,3 +262,26 @@ Nenhum código Rust foi alterado. N02 OPEN/HIGH.
 A auditoria Mesen2 §18 confirmou que a seleção observada distingue `SmsModel`, região e `SmsRevision`, mas não identifica explicitamente revisão de PCB nem part number do gate array 315-5216/315-5237. A região PAL/NTSC define constantes de clock no código e é encaminhada ao VDP/PSG; isso é OBSERVATION da implementação, não medição física.
 
 Portanto, Mesen2 não resolve a divergência de população de I/O ASIC documentada na seção 14. A matriz SUN deve registrar model + region + console revision + PCB revision + gate-array part/revision + VDP part/revision quando disponíveis. O mapeamento exato continua UNKNOWN; não atribuir validade física ao perfil genérico de Mesen2.
+
+
+## 17. Modelo independente de composição A(E) + boundary local — 12/12/2026
+
+Foi criado o pacote descartável `SUN-V2/verification/r4_n02/`:
+
+- `model.py`: implementação independente da fronteira global A(E) por conversões racionais exatas e do cancelamento local por marcador/boundary.
+- `test_model.py`: testes determinísticos, permutações de participantes e comparação diferencial de A(E) com `verification/r2_reference/deadline_reference.py::_cancellation_admission_frontier`. O oracle R2 é importado somente pelos testes; o modelo não depende de R2/R3 em runtime.
+- `README.md`: semântica, escopo e limites.
+- `.github/workflows/ci.yml`: job Windows x64 `windows-r4-n02-composition`, acionado por path filter próprio e incluído no quality gate.
+
+**Semântica testada:**
+1. A(E) exige todos os participantes declarados, inclui W e cada progresso convertido exatamente; participante faltante bloqueia sem produzir máximo parcial.
+2. Conversão inválida/discordante não muta o estado local.
+3. C<=A(E) é LateInput antes de consultar a boundary local.
+4. Depois da admissão global, C<B pode cancelar o sufixo e preservar SAMPLE/COMMIT já aplicado; C=B não resolvido bloqueia; C>B é LateInput mesmo se o dispatcher ainda não aplicou B.
+5. Boundary coincidente com SAMPLE/COMMIT é aplicada atomicamente, sem snapshot intermediário.
+6. UNKNOWN em efeito já aplicado bloqueia cancelamento; não é tratado como ausência de boundary.
+7. Marcadores simultâneos sem relação causal explícita não recebem precedência por inserção.
+
+**Limites:** todos os tempos/dispositivos são fixtures sintéticas. A suíte prova apenas consistência abstrata e comparação da projeção A(E) nomeada com R2; não prova timings SMS1, fronteiras físicas, irreversibilidade de hardware, integração de máquina, snapshot completo, performance ou escolha de arquitetura. Identidade/deduplicação de requisições de cancelamento está fora deste modelo. Nenhum código de produção ou fonte R1/R2 foi alterado.
+
+**Validação final após revisão adversarial:** CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS no PR HEAD exato `a0446511e2b11d2fe3812631be0c04ba131aaa29`; 27/27 testes PASS em Windows x64 e 27/27 em Ubuntu 24.04, ambos Python 3.14.4. Inclui regressão para invariantes preexistentes antes de C<=A(E). Change impact, documentation patch hygiene, workflow validation, V1 isolation, R3 source package e quality aggregation PASS. R2/R3 executáveis, Rust workspace, PSG generator e PowerShell SKIPPED por escopo. Findings P1 (horizonte sintético no adaptador R2) e P2 (precedência de InvariantViolation) foram corrigidos, testados e resolvidos. N02 continua OPEN/HIGH, R4 BLOCKED/NOT APPROVED e R5 BLOCKED.
