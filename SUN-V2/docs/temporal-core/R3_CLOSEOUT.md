@@ -663,7 +663,7 @@ Para R3, não foi identificada questão residual cuja resposta externa alteraria
 
 ### 14.5 Decisão formal
 
-<badge>APPROVED WITH ACCEPTED LIMITATIONS</badge>
+**APPROVED WITH ACCEPTED LIMITATIONS**
 
 **Gate R3: APROVADO COM LIMITAÇÕES ACEITAS.** A aprovação fecha somente a fase de protótipos descartáveis, rastreabilidade e evidências C16 nos escopos declarados. FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED.
 
