@@ -81,3 +81,104 @@ R4-N02 só pode ser fechado quando:
 - R2 permanecer imutável e a divergência candidate-local estiver explicitamente documentada.
 
 **R5 precondition:** nenhuma decisão arquitetural final nem código de produção de transações/barramento pode ser aprovado enquanto R4-N02 estiver OPEN/HIGH. Não solicitar inspeção externa no meio de R4; resolver internamente e reavaliar somente no fechamento da fase se restar questão material.
+
+
+## 6. Discriminante de representação — fronteira coincidente (12/12/2026)
+
+**Status:** protótipo candidate-local ampliado; finding permanece OPEN — HIGH.
+
+Na branch `r4/n02-coincident-boundary-20261212`, o protótipo descartável R3 foi estendido para representar uma boundary coincidente com o marker-alvo, sem publicar um estado intermediário entre a aplicação do efeito e a irreversibilidade:
+
+- `_validate_spec()` aceita `boundary.at_common == target.at_common`, mas rejeita fronteira anterior.
+- Para fronteira coincidente, o descritor rejeita outro marker da mesma transação no mesmo instante. Sem relação causal adicional, não se inventa ordem entre esse marker e o par efeito/boundary.
+- `commit_effect()` registra COMMIT e boundary coincidente na mesma substituição imutável de `Transaction`.
+- `sample_marker()` aplica a mesma regra para SAMPLE explicitamente classificado como irreversível.
+- Retry idêntico é idempotente; cancelamento posterior retorna `LateInput`; falha/recovery preserva os dois ledgers.
+- Snapshot candidate-local antes do marker e depois do par atômico foi exercitado. Não existe snapshot intermediário COMMIT-only para a operação coincidente.
+
+### Classificação da evidência
+
+- **FACT (software/protótipo):** a API imutável retorna um único novo estado com ambos os ledgers ou mantém o estado anterior; testes verificam retry, cancelamento, recuperação e round-trip W09 P-D.
+- **OBSERVATION (candidate-local):** a restrição de marker concorrente no mesmo instante evita que a nova representação atribua precedência a eventos não ordenados.
+- **UNKNOWN (hardware/perfil):** ainda não há mapping completo, por operação/dispositivo, que prove quais operações SMS exigem fronteira coincidente, posterior ou SAMPLE irreversível. Em particular, a aceitação interna de memória, a borda de captura de I/O e o efeito de INT acknowledge continuam dependentes de destino/perfil ou UNKNOWN conforme R1 §7.5.
+- **LIMITATION:** a atomicidade testada é atomicidade de transição no modelo imutável Python, não atomicidade física, concorrência real, runtime Rust ou barramento SMS.
+
+### Separação obrigatória de A(E)
+
+O TransactionBook continua sem calcular a fronteira global. A admissão C>A(E) deve ocorrer antes da chamada local de cancelamento, com todos os participantes da classe `deadline_cancel` e conversões exatas válidas. A(E) incompleto não pode ser substituído por máximo parcial. Os testes R2/P-A de frontier permanecem a evidência aplicável para esse contrato global; os novos testes de boundary não os substituem nem importam R2 como dependência de runtime.
+
+### Resultado provisório
+
+A lacuna de representação para COMMIT/irreversibilidade coincidentes é **tecnicamente representável no protótipo** para um efeito indivisível sem marker concorrente no mesmo instante. Isso não fecha N02: falta mapear as operações SMS suportadas e integrar a admissão global com a regra local, inclusive cancelamento com C igual/antes/depois de A(E) e snapshot/restore de transações retomáveis. Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2 foi feita.
+
+## 7. Mapping preliminar por operação e dispositivo — SMS1
+
+Esta matriz confronta R1 §7.5 com a documentação de interface SMS1 atualmente publicada. Ela é um inventário de evidência e bloqueios, não uma declaração de que todas as operações já estão implementadas no V2.
+
+| Operação/dispositivo | Fronteira de SAMPLE/COMMIT | Classificação atual da irreversibilidade | Decisão R4-N02 |
+|---|---|---|---|
+| M1 opcode fetch / memória ROM | SAMPLE em T3 do M1 | Sem efeito de escrita identificado; irreversibilidade não atribuída ao SAMPLE de leitura | FACT para T3 conforme Zilog/R1; manter marcador de leitura sem boundary local, salvo dispositivo que declare efeito |
+| Leitura padrão de memória (RAM/ROM) | SAMPLE em T3 | Não há efeito destrutivo geral documentado para leitura comum; comportamento especial do destino não pode ser generalizado | INFERENCE delimitada para T3 não-M1; sem boundary universal |
+| Escrita em memória (RAM, janela de cartucho ou mapper) | COMMIT no WR deactivation | A borda de aceitação interna é específica do destino; o conjunto de fontes auditado não fornece mapping completo por chip/mapper/perfil | FACT para a desativação do pulso WR; irreversibilidade local ainda UNKNOWN por destino. Não inferir boundary coincidente apenas do COMMIT |
+| Leitura VDP status `$BF` | I/O SAMPLE T3 após TW automático é INFERENCE delimitada | A leitura limpa status/IRQ segundo a interface/documentação; a borda exata em que o efeito é aplicado não está demonstrada | Efeito destrutivo documentado, mas SAMPLE irreversível coincidente permanece UNKNOWN até localizar a fronteira compatível |
+| Leitura VDP data `$BE` | I/O SAMPLE T3 é INFERENCE delimitada | Efeito de prefetch/read-buffer existe; relação da amostragem com alteração interna precisa de contrato de operação | Não generalizar boundary; mapear separadamente por operação de leitura |
+| Escrita VDP data/control `$BE/$BF` | I/O COMMIT periférico específico | Captura física interna do 315-5124 permanece UNKNOWN; integração VDP write continua BLOCKED | Sem boundary local aprovada; não conceder I/O write commit plan |
+| Escrita PSG SMS1 `$40-$7F` | I/O COMMIT periférico específico | Endereço de escrita é OBSERVATION bem corroborada; latch edge interno do 315-5124 permanece UNKNOWN | Requer diferencial de emuladores com versões/commits fixados para escolher evento de compatibilidade; não inferir T3/WR edge |
+| Escrita I/O control `$3E/$3F` (315-5216) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
+| Leitura controller `$DC/$DD`, counter/gun `$7E/$7F` | I/O SAMPLE T3 é INFERENCE delimitada | Nenhum efeito destrutivo comum foi demonstrado nesta auditoria; latch/strobe e diferenças regionais permanecem por perfil | Sem boundary universal; exigir mapping se um periférico tiver efeito destrutivo |
+| INT acknowledge — vetor Z80 | Ciclo M1/IORQ especial com dois TW automáticos; borda exata de captura do vetor UNKNOWN | A amostragem do vetor não implica o commit do dispositivo | Manter marcadores separados; não classificar vetor como boundary do efeito periférico |
+| INT acknowledge — efeito de dispositivo | `ACK_DEVICE_COMMIT(profile, device)` | Presença e fronteira do efeito interno permanecem UNKNOWN no R0/R1 para VDP/dispositivo | `NONE` exige evidência; se efeito existir, precisa de boundary própria; snapshot na janela ambígua continua UnsupportedSnapshot |
+| YM2413 Japanese SMS `$F0-$F2` | Fora do conjunto de operações suportadas nesta fase | Ports/roteamento são OBSERVATION; integração e edge não aprovados | Não incluir na matriz de suporte atual nem usar para fechar N02 |
+
+### Fontes e limites da matriz
+
+- R1 v0.3.22 §7.3–§7.6: marcadores independentes, WR deactivation, I/O write device-specific, INT acknowledge e restore.
+- `SMS_IO_DECODE_EVIDENCE.md`: manual Mark III para as funções software-visíveis; read de status VDP limpa a requisição de interrupção; borda de write VDP permanece UNKNOWN/BLOCKED.
+- `VDP_SMS1_001.md`: clear de flags/status read é OBSERVATION; edge físico de captura de escrita VDP UNKNOWN.
+- `PSG_SMS1_WRITE_ACCEPTANCE_001.md`: endereço PSG $40-$7F é OBSERVATION corroborada; latch edge interno UNKNOWN; integração depende de comparação de referências fixadas.
+- `Z80_BUS_ADAPTER_CONTRACT.md` e `Z80_IO_001.md`: o adaptador exige plano DeviceSpecific não-UNKNOWN para I/O write; sem plano bloqueia antes de avançar tempo.
+
+### Disposição
+
+A matriz mostra que o COMMIT de memória possui uma fronteira externa nomeada, mas a irreversibilidade interna ainda depende do destino; VDP/PSG/315-5216 e ACK de dispositivo têm fronteiras não resolvidas; status read tem efeito de estado documentado, mas a coincidência física com T3 não está estabelecida. Portanto, não há mapping suficiente para encerrar N02 como PASS. As operações com fronteira UNKNOWN devem continuar bloqueadas ou explicitamente fora do perfil executável até existir evento de compatibilidade sustentado por evidência. Isso não autoriza reduzir o escopo de gameplay por uma suposição silenciosa.
+
+A evidência A(E) permanece global e separada: R2 `test_cancel_frontier_includes_every_participant_progress`, `test_cancel_frontier_blocks_on_incomplete_participants`, `test_cancel_frontier_rejects_invalid_clock_conversion_without_mutation`, `test_cancel_frontier_accepts_exact_rational_participant_conversions` e `test_cancel_at_or_before_admission_frontier_is_late` são a referência normativa independente; os crosswalks P-A/R2 em R3 só valem para os casos explicitamente nomeados. O TransactionBook local não substitui esse cálculo.
+
+## 8. Cross-check do ledger Rust candidato existente — sem alteração
+
+A revisão estática de `SUN-V2/crates/bus-core/src/lib.rs`, `z80-bus-adapter/src/lib.rs` e `z80-chronos-bridge/src/lib.rs` encontrou uma segunda manifestação da divergência. Esses crates são uma fatia de integração candidata, não uma máquina SMS integrada nem prova de hardware.
+
+- `TransactionDescriptor` representa `cancellable_after_sample: bool`, uma propriedade da transação inteira, não uma classificação por SAMPLE marker.
+- Os construtores atuais `opcode_fetch()`, `memory_read()` e `io_read()` passam `false`; portanto, `PendingBusTransaction::cancel()` rejeita cancelamento após qualquer SAMPLE desses descritores. A R1 permite que SAMPLE encerre a janela somente quando a operação o classifica como irreversível; não foi localizada evidência/matriz por destino que justifique essa classificação universal.
+- `PendingBusTransaction::cancel()` rejeita sempre que existe qualquer COMMIT no ledger (`commits.iter().any(Option::is_some)`), sem ledger separado de irreversibility boundary. Assim, o candidato Rust também não representa COMMIT reversível nem fronteira posterior.
+- `commit_with()` executa o closure do dispositivo e depois registra o CommitRecord dentro da mesma chamada mutável. A documentação exige closure atômico em caso de erro, mas o ledger não registra uma boundary de irreversibilidade separada.
+- `sample_with()` aplica o efeito de leitura e registra SampleRecord no mesmo método; o contrato exige closure infalível e corte composto com o estado do dispositivo. O adapter não implementa snapshot composto de CPU+ledger+dispositivo.
+- `memory_write()` usa `MemoryWriteWrDeassert` com EvidenceClass::Fact; `io_write()` exige `DeviceSpecific` não-UNKNOWN; o bridge bloqueia I/O write sem plano válido antes de avançar tempo. A documentação SMS mantém VDP e PSG writes bloqueados por edge desconhecido.
+
+**Classificação:** FACT sobre a estrutura/código atual do candidato Rust; UNKNOWN sobre se cada SAMPLE é irreversível e sobre as boundaries internas de dispositivos SMS. Não foi feita alteração nesses crates, pois N02 está em R4 e produção CHRONOS/V2 permanece vedada até R5.
+
+**Implicação para R5:** não selecionar nem integrar o ledger Rust sem revisar a semântica de `cancellable_after_sample`, separar efeito COMMIT de irreversibilidade e fornecer mapping por marker/operação/dispositivo/perfil. O limite de quatro markers e a ausência de snapshot composto são questões de capacidade/integração, não justificativa para inventar fases físicas.
+
+## 9. Evidência PSG já existente — PR #1551, limite para N02
+
+A pesquisa paralela `research/psg-pcm-001-capture` foi inspecionada para evitar duplicar campanhas. PR [#1551](https://github.com/leonardo201800478/SUN/pull/1551) permanece OPEN e não integrada; o HEAD da PR é `c54d9698cf6a686f70b58709c4db75fc530a0368`, enquanto a execução documentada #47341748807 validou o snapshot `76a9249dab6303a9b460d1c026980c408fa1de50`.
+
+- Ares v148 é fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`; MAME source-only em `20d278a27f121c8ef0ca561622267775fa9cab9d`; Gearsystem continua non-authoritative.
+- O instrumentador Ares registra `psg_write_before/after` dentro de `SN76489::write()` com o contador de PSG ticks atual. Isso prova a ordem interna da chamada na implementação Ares, mas o tick registrado é o domínio do PSG, não um timestamp Z80/CHRONOS nem uma medição da borda de I/O.
+- Ares `CPU::out()` encaminha a classe `$40-$7F` para `psg.write(data)`. MAME `sms.cpp` encaminha a mesma classe ao callback `sega315_5124_device::psg_w`; a auditoria MAME do plano é source-only, sem build/runtime trace no SMS1.
+- O trabalho de PR #1551 discrimina estado/output do SN76489 (pré-shift, latch, mute, rewrite e reset) e PCM PSG-only. Não mede o ponto de commit do barramento entre Z80 OUT e a aceitação interna do PSG.
+- A própria documentação de `PSG_SMS1_WRITE_ACCEPTANCE_001.md` mantém o silicon edge UNKNOWN e exige comparação runtime de duas implementações com ROM, trace de I/O e ordem de efeitos fixados antes de escolher um evento de compatibilidade.
+
+**Classificação:** FACT sobre os pontos de chamada e traces das implementações fixadas; OBSERVATION sobre as saídas capturadas; UNKNOWN sobre a borda física e sobre a equivalência de timestamp Z80 do callback. A evidência existente reduz a lacuna de estado interno do PSG, mas não fecha o mapping COMMIT/irreversibilidade para I/O write.
+
+**Ação sem duplicação:** não reexecutar PCM/latch/reset da PR #1551 como se fossem evidência de commit. O próximo discriminante específico de N02 precisa instrumentar, no mesmo fixture e em dois runtimes independentes, o evento CPU I/O-cycle/OUT, callback de dispositivo, clock-domain conversion e primeiro efeito observável. Até isso existir, PSG I/O write permanece BLOCKED para integração temporal e N02 permanece OPEN.
+
+## 10. Adversarial regression — cancellation at the coincident frontier
+
+A primeira execução da suíte completa no HEAD `056309f6fe9547623ad435d5d4ef3aac45324542` encontrou um contraexemplo: `cancel()` aceitava a solicitação no instante exato da fronteira coincidente quando o marker-alvo ainda estava Ready, porque o guard exigia que o efeito já estivesse no conjunto de markers concluídos. Resultado: 2 falhas dirigidas (COMMIT e SAMPLE); a suíte não foi aprovada nesse SHA.
+
+Correção em `r3_transaction_core.py`: o cancelamento agora bloqueia quando existe qualquer boundary não resolvida com `boundary.at_common <= progress_common`, sem exigir que o efeito já tenha sido aplicado. Assim, o instante coincidente não ganha precedência pela ordem de dispatch: antes da resolução do efeito, cancelamento é BLOCKED; a transição de efeito registra boundary atomicamente; depois dela, cancelamento é LATE_INPUT.
+
+Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect` cobre COMMIT e SAMPLE, verifica não mutação no bloqueio e rejeição tardia após a transição atômica. `test_validator_rejects_commit_only_or_sample_only_coincident_intermediate` também rejeita estado intermediário forjado no validador global.
+
+**Status de validação:** a correção está publicada na branch, mas o novo HEAD ainda precisa da execução completa Windows x64. O resultado FAIL anterior permanece associado ao SHA antigo e não é promovido a PASS. N02 continua OPEN/HIGH independentemente do resultado da suíte, pois o mapping físico por operação/dispositivo/perfil permanece incompleto.
