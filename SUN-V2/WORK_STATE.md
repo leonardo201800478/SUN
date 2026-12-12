@@ -2030,6 +2030,6 @@ The first runtime comparison wording overstated the cross-emulator high-byte cov
 - Gearsystem's Z80 adapter passes `BC.GetLow()` to an 8-bit SMS I/O API; the high byte B is discarded before the SMS handler. Its `port16` artifact fields are ROM-manifest metadata only.
 - ares receives the full 16-bit address and selects PSG using `(address & 0xc0) == 0x40`; its runtime trace records the full address.
 - Gearsystem applies the PSG write inside the ED79 opcode handler before adding the instruction's 12 T-states and before the subsequent Audio::Tick. ares dispatches after `Z80::out` advances/synchronizes the final four T-states. These are different software scheduling points, not physical latch edges.
-- Cross-emulator evidence is limited to low-byte/data/post-instruction channel-0 register-state agreement. High-byte-insensitive device decode is not independently corroborated by Gearsystem. The fixture does not implement the protocol's channel-1 audio marker and has no PCM/analog comparison.
+- Cross-emulator evidence is limited to low-byte/data/post-instruction channel-0 register-state agreement. High-byte-insensitive device decode is not independently corroborated by Gearsystem. The fixture drives the protocol's channel-1 marker (the first tone generator, zero-based channel index 0) but captures only register state; no PCM/analog comparison is present.
 
 **Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. No candidate selected, no production CHRONOS/V2, no R1/R2 edits, no merge.
