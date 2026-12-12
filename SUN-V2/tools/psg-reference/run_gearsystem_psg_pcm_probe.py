@@ -108,7 +108,7 @@ def main() -> int:
         raw=pcm_path.read_bytes()
         if not raw.startswith(MAGIC) or (len(raw)-len(MAGIC))%2: raise RuntimeError("invalid Gearsystem PCM container")
         count=(len(raw)-len(MAGIC))//2
-        if count<10000: raise RuntimeError(f"insufficient PCM samples: {count}")
+        if count!=32000: raise RuntimeError(f"incomplete bounded PCM capture: {count} != 32000 samples")
         result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"Gearsystem","version":"3.9.27","commit":args.expected_commit},
           "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"volume-data","parameter":None,"sha256":rom_hash},
           "capture":{"channel":"Tone 0 isolated debug buffer","sample_format":"signed int16 little-endian","sample_rate_hz":RATE,
