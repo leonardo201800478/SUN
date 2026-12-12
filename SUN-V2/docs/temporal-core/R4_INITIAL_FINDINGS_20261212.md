@@ -55,7 +55,7 @@ No arithmetic overflow defect was found in the reviewed candidate implementation
 
 ### OBSERVATION
 
-R2/P-A and R3 P-D/P-E intentionally differ for a COMMIT applied before an explicit irreversibility boundary. The R3 model cannot represent a contract in which an effect becomes irreversible at the same instant as its COMMIT. The strict-after rule may be correct for some operations, but the reviewed R1 contract does not establish it as universal.
+R2/P-A and R3 P-D/P-E intentionally differ for a COMMIT applied before an explicit irreversibility boundary. The R3 model cannot represent a contract in which an effect becomes irreversible at the same instant as its COMMIT. The strict-after rule may be correct for some operations, but the reviewed R1 contract does not establish it as universal. The R3 local `cancel(book, identity)` API does not receive an explicit cancellation timestamp; when a declared boundary is at the current progress frontier but not yet applied, it returns `BLOCKED`, and after boundary application it returns `LATE_INPUT`. This is a pending local-boundary resolution state, not a direct implementation of global A(E). A(E) is the maximum over the complete participant set and must remain a separate admission check. The complete case matrix is in [R4_N02_BOUNDARY_SEMANTICS_20261212.md](R4_N02_BOUNDARY_SEMANTICS_20261212.md).
 
 ### R4 decision
 
@@ -68,7 +68,7 @@ The earlier alternative C remains a valid candidate for operations whose contrac
 4. Irreversible SAMPLE versus reversible SAMPLE.
 5. Snapshot/restore at the cut before, at and after each boundary, with no duplicate or lost effect.
 
-R5 must choose the operation-contract mapping and candidate representation. If any supported operation needs a coincident boundary, the R3 strict-after candidate must be extended or replaced before R5 approval. Preserve R2 unchanged and keep the differential exclusion explicit. No production transaction semantics are approved.
+R5 must choose the operation-contract mapping and candidate representation. If any supported operation needs a coincident boundary, the R3 strict-after candidate must be extended or replaced before R5 approval. The candidate-local BLOCKED-at-frontier behavior must also be reconciled with global A(E) and the required no-insertion-precedence semantics. Preserve R2 unchanged and keep the differential exclusion explicit. No production transaction semantics are approved.
 
 ## 3. R4-N03 — W06/W07 simultaneity and physical ordering
 
