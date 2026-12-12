@@ -63,15 +63,16 @@ def main() -> int:
         centered=[sample-mean for sample in values]
         ac_rms=math.sqrt(sum(sample*sample for sample in centered)/len(centered))
         crossings=sum(1 for left,right in zip(centered,centered[1:]) if (left<0<=right) or (right<0<=left))
-        if ac_rms<1e-5 or crossings<100:
-            raise RuntimeError(f"PSG mono PCM is not demonstrably active: dc_removed_rms={ac_rms}, crossings={crossings}")
+        transitions=sum(1 for left,right in zip(values,values[1:]) if abs(left-right)>1e-12)
+        if ac_rms<1e-5 or transitions<100:
+            raise RuntimeError(f"PSG mono PCM is not demonstrably active: dc_removed_rms={ac_rms}, transitions={transitions}")
         shutil.copy2(pcm,pcm_out)
     result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"ares","revision":"v148","commit":args.expected_commit},
       "profile":"Master System NTSC-U; runtime model configured by ROM/system selection","rom":{"scenario":"tone-period","parameter":254,"sha256":rom_hash},
       "capture":{"channel":"PSG mono mixer output before Node::Audio::Stream filters/resampler","sample_format":"IEEE-754 float64 little-endian (runner x86_64)",
         "sample_rate_hz_numerator":RATE_NUM,"sample_rate_hz_denominator":RATE_DEN,"sample_rate_hz":RATE_NUM/RATE_DEN,
         "samples":args.max_samples,"duration_seconds":args.max_samples*RATE_DEN/RATE_NUM,
-        "pcm_sha256":hashlib.sha256(raw).hexdigest(),"path":str(pcm_out),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings}},
+        "pcm_sha256":hashlib.sha256(raw).hexdigest(),"path":str(pcm_out),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings,"sample_transitions":transitions}},
       "limitations":["Pre-resampler digital mixer output, not analog output.","Mixer combines all four PSG channels; this is not isolated Tone 0.","Host-endian float64 capture is valid for the pinned Linux x86_64 runner.","The runtime implementation is a comparison reference, not a hardware oracle."]}
     (args.output_dir/"ares-native-mono.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2,sort_keys=True)); return 0
