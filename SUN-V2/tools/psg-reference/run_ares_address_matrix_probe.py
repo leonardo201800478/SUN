@@ -174,6 +174,7 @@ def main() -> int:
             "reference": {
                 "name": "ares", "release": "v148", "commit": args.expected_commit,
                 "core": "ms", "system": "Master System",
+                "profile": "SMS1 NTSC-U target; runtime region/model not independently emitted by this trace",
             },
             "rom": {"scenario": "address-matrix", "sha256": rom_sha256, "size_bytes": len(rom_bytes)},
             "trace": {
@@ -190,6 +191,7 @@ def main() -> int:
                 "The ares hook records its own PSG dispatch and post-write software state, not a physical latch edge.",
                 "No physical bus waveform, internal silicon signal, PCM or analog output was captured.",
                 "Negative-control writes are not dispatched to the ares PSG hook; their absence is checked by the paired Gearsystem device-state probe and pinned source decode.",
+                "The trace does not independently assert the active ares region/model; profile-specific claims remain limited."
             ],
         }
         (args.output_dir / "ares-address-matrix.json").write_text(
