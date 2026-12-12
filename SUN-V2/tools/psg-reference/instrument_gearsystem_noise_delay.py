@@ -100,12 +100,14 @@ def main() -> None:
     )
     replace_once(
         audio,
-        """    if (m_pApu->is_debug_enabled())
+        """    m_bYM2413CartridgeNotSupported = (m_pCartridge->GetFeatures() & GS_DB_FEATURE_DISABLE_YM2413);
+    if (m_pApu->is_debug_enabled())
     {
         long clock = m_bPAL ? (m_pCartridge->IsSG1000() ? GS_MASTER_CLOCK_PAL_SG1000 : GS_MASTER_CLOCK_PAL) : GS_MASTER_CLOCK_NTSC;
         m_pApu->init_debug_buffers(m_iSampleRate, clock);
     }""",
-        """    {
+        """    m_bYM2413CartridgeNotSupported = (m_pCartridge->GetFeatures() & GS_DB_FEATURE_DISABLE_YM2413);
+    {
         const long clock = m_bPAL ? (m_pCartridge->IsSG1000() ? GS_MASTER_CLOCK_PAL_SG1000 : GS_MASTER_CLOCK_PAL) : GS_MASTER_CLOCK_NTSC;
         // Disposable research-only Tone 0 capture at the ares native PSG rate.
         m_pApu->init_debug_buffers(223722, clock);
