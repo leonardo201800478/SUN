@@ -186,9 +186,9 @@ The contract/reference model separation is consistent with R1. R5 must bind each
 
 ## 10. R4 remaining work
 
-- Revisar TW automático do Z80 versus WAIT externo e WAIT de fixture; confrontar amostragem, progresso e resume.
-- Revisar IRQ/NMI/acknowledge e os pontos exatos de observação, sem inferir microtiming não documentado.
+- Resolver R4-N02 com casos discriminantes: COMMIT reversível, fronteira irreversível coincidente, fronteira posterior, cancelamento no limite e snapshot/restore antes/depois.
 - Revisar transações de barramento suspensíveis/retomáveis, exactly-once, commit/irreversibilidade e snapshot de transações pendentes.
+- Verificar como os contratos WAIT/TW/IRQ/NMI/acknowledge triados serão ligados ao Z80 real e aos perfis SMS na fase pós-R5; não implementar essa integração em R4.
 - Revisar consistência final entre R1, R2, R3 e a baseline CHRONOS, mantendo todos os UNKNOWN e limites aceitos.
 - Fazer revisão adversarial interna final, dispor findings e registrar decisão R4 no SHA exato.
 
