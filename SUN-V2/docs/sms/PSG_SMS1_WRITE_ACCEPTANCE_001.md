@@ -150,6 +150,15 @@ The software-visible PSG port and the `$40-$7F` PSG write address class are docu
 **The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. Production `$7F` integration is pending the emulator differential needed to select a reproducible compatibility commit event; it does not require new physical hardware or equipment.
 
 
+
+## 10. Candidate-specific setup and immediate-write increment — 2026-12-12
+
+A new `address-protocol` fixture extends the reference experiment beyond the earlier canonical-`$7F` setup. It sends the full Tone-0 setup through each of the 24 positive address/high-byte candidates, followed by four alternating volume writes. Within each candidate group, the builder loads `BC` once and uses consecutive `LD A,n; OUT (C),A` pairs; the generated inter-OUT instruction spacing is 7 T-states with no explicit delay.
+
+The generated scenario contains 264 writes. Both ares and Gearsystem runtime probes and workflow artifact paths have been extended to run it separately from the legacy address-matrix scenario. This is a test-plan/harness increment only; runtime result remains **NOT RUN** pending exact-head workflow completion and artifact comparison.
+
+The first two tone-period setup writes are retained in sequence/provenance checks but are not treated as channel-0 volume assertions. All remaining post-instruction channel-0 volume observations are checked. This does not claim PCM equivalence, an internal silicon latch edge, or a physical minimum write spacing.
+
 ## 9. Address-matrix runtime subtest — partial result (2026-12-12)
 
 **Result:** PASS for the bounded software-visible address/register-state subtest. The document's overall status remains **SILICON EDGE UNKNOWN**; this is not acceptance of the physical PSG write boundary.
