@@ -232,6 +232,7 @@ def main() -> int:
             "reference": {
                 "name": "Gearsystem", "release": "3.9.27",
                 "commit": args.expected_commit,
+                "release_asset_sha256": GEARSYSTEM_RELEASE_SHA256,
                 "role": "secondary independent runtime implementation; not a hardware oracle",
             },
             "server": server,
