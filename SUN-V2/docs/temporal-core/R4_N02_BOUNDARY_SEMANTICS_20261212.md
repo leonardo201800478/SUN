@@ -181,7 +181,7 @@ Correção em `r3_transaction_core.py`: o cancelamento agora bloqueia quando exi
 
 Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect` cobre COMMIT e SAMPLE, verifica não mutação no bloqueio e rejeição tardia após a transição atômica. `test_validator_rejects_commit_only_or_sample_only_coincident_intermediate` também rejeita estado intermediário forjado no validador global.
 
-**Status de validação:** a correção está publicada na branch, mas o novo HEAD ainda precisa da execução completa Windows x64. O resultado FAIL anterior permanece associado ao SHA antigo e não é promovido a PASS. N02 continua OPEN/HIGH independentemente do resultado da suíte, pois o mapping físico por operação/dispositivo/perfil permanece incompleto.
+**Status de validação (snapshot histórico da primeira correção):** no momento da redação desta seção, a validação completa estava pendente. Esse estado foi supersedido pela execução e publicação registradas na §11: HEAD PR `d94ab573296292b7244928633685dec02aabe908`, CI #48934644166 SUCCESS, 550/550 testes PASS. O resultado FAIL do SHA `056309f6fe9547623ad435d5d4ef3aac45324542` permanece associado somente ao SHA antigo. N02 continua OPEN/HIGH porque o mapping físico por operação/dispositivo/perfil permanece incompleto.
 
 ## 11. Validação e publicação do incremento R4-N02 — 12/12/2026
 
