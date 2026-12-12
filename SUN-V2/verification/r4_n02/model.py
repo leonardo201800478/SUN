@@ -294,6 +294,8 @@ def _validate_state(operation: OperationState) -> str | None:
     if operation.cancelled_at is not None:
         if not _exact(operation.cancelled_at):
             return "non-exact cancellation time"
+        if operation.cancelled_at <= operation.progress_common:
+            return "cancellation time is not beyond the operation progress"
         if operation.applied_boundaries:
             return "cancelled operation contains an applied irreversible boundary"
         if any(
@@ -386,6 +388,11 @@ def apply_boundary(
                      if item.identity == boundary_identity), None)
     if boundary is None:
         return OperationResult(Outcome.INVALID_INPUT, operation, detail="unknown boundary")
+    if operation.cancelled_at is not None:
+        return OperationResult(
+            Outcome.INVARIANT_VIOLATION, operation,
+            detail="cancelled suffix cannot cross a later boundary",
+        )
     if boundary.identity in operation.applied_boundaries:
         return OperationResult(Outcome.ACCEPTED, operation, detail="idempotent boundary retry")
     if not _exact(at_common):
