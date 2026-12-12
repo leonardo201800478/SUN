@@ -98,3 +98,18 @@ Limites: alteração somente no protótipo descartável R3 e testes. R1/R2 perma
 ## 8. Disposição do limite de escopo — 2026-11-30
 
 A decisão de escopo está registrada em `R4_012_SCOPE_DISPOSITION_2026-11-30.md`: para R4, P-D/P-E são aceitos somente como snapshots candidate-local. Isso não satisfaz nem substitui R1 §7.4, §11, §16.10 ou C11 para snapshot integral da máquina SMS. A validação end-to-end da máquina permanece requisito explícito de integração posterior a R5. A correção de canonicalização e o teste de restore semântico foram incorporados ao candidato consolidado; sua CI deve ser executada no SHA consolidado. R4-012 continua sujeito à revisão independente.
+
+
+---
+
+## 5. Disposição R4 vigente — reconciliação histórica (12/12/2026)
+
+A disposição vigente está em `R4_INITIAL_FINDINGS_20261212.md`, seção 8: **R4-012 CLOSED WITH ACCEPTED LIMITATIONS para snapshot/restore candidate-local**. O status P2/OPEN nas seções históricas deste documento descreve o estado anterior à revisão de R4.
+
+Limites que continuam obrigatórios:
+- A canonicalização e a rejeição semântica atômica foram validadas apenas para o modelo descartável P-D/P-E.
+- SHA-256 fornece integridade do payload, não autenticação.
+- O snapshot não inclui CPU/Z80, barramento, IRQ/NMI, VDP, PSG/YM2413 ou estado integral da máquina SMS.
+- R1 C11 e a integração de máquina permanecem requisitos de R5; esta disposição não aprova R4 nem autoriza produção CHRONOS/V2.
+
+A evidência de validação está registrada em `R4_INITIAL_FINDINGS_20261212.md` e CI #48930902013. N02 permanece OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
