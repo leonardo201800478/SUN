@@ -9,6 +9,7 @@ on:
       - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
       - "SUN-V2/tools/psg-reference/reference-pins.json"
   workflow_dispatch:
