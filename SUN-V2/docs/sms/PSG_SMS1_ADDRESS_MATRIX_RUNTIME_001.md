@@ -19,7 +19,7 @@ This experiment does not measure an internal latch edge, electrical bus waveform
 - Gearsystem 3.9.27: `7babc530c30b5bfd06f300a899e44074f8cadcbc`; official Ubuntu 24.04 x64 release asset SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`.
 - MAME master: `20d278a27f121c8ef0ca561622267775fa9cab9d`, source-only reference. Its source is inspected; no MAME binary is built or executed by this SUN V2 workflow.
 
-The Gearsystem release metadata labels the target SMS1 NTSC-U. The MCP probe does not independently assert the runtime region; this limitation is retained in every result and prevents overclaiming a profile-specific hardware conclusion.
+The pinned test target is SMS1 NTSC-U. Neither runtime harness independently emits enough configuration state to assert the active region/model: Gearsystem's MCP probe does not report it, and the ares trace records PSG events without system-region metadata. This limitation is retained in both results and prevents overclaiming a profile-specific hardware conclusion.
 
 ## 3. Stimulus and sampling
 
@@ -33,7 +33,7 @@ The generator records the full 16-bit `OUT (C),A` address and instruction start/
 
 ### ares
 
-A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the expected number of selected PSG writes. The raw trace and JSON summary are uploaded as a workflow artifact.
+A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the expected number of selected PSG writes. The raw trace and JSON summary are uploaded as a workflow artifact. The trace does not independently identify the active ares region/model.
 
 ### Gearsystem
 
