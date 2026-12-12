@@ -154,7 +154,7 @@ The software-visible PSG port and the `$40-$7F` PSG write address class are docu
 **Result:** PASS for the bounded software-visible address/register-state subtest. The document's overall status remains **SILICON EDGE UNKNOWN**; this is not acceptance of the physical PSG write boundary.
 
 - ares v148 and Gearsystem 3.9.27 used the same generated ROM, SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
-- 96 positive candidate-address toggle sequences matched exactly across the two implementations on 16-bit address, data and post-write channel-0 volume state.
+- 96 positive candidate-address toggle sequences matched across the two implementations on low-byte port value, data and post-write channel-0 volume state. ares directly records the full 16-bit address; Gearsystem discards B before the SMS I/O handler.
 - Gearsystem's eight negative-control cases remained unchanged.
 - ares: 154 PSG-dispatched writes, 152 state assertions PASS, zero FAIL.
 - Gearsystem: 104/104 debugger state samples PASS.
@@ -174,7 +174,7 @@ The candidate-specific complete-setup/back-to-back subtest is now PASS as an emu
 - Same 32 KiB ROM in both runtimes, SHA-256 `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`.
 - ares v148 workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447), SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. 264/264 writes matched the manifest; 216 state assertions PASS, zero FAIL.
 - Gearsystem 3.9.27 headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445), SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. 264 write boundaries captured; 216 state assertions PASS, zero FAIL.
-- Artifact comparison: 264/264 write stages, full 16-bit addresses and data aligned; 216/216 comparable channel-0 volume states matched; zero mismatches.
+- Artifact comparison: 264/264 fixture stages and low-byte/data sequence aligned; 216/216 comparable channel-0 volume states matched; zero state mismatches. ares records the full 16-bit address; Gearsystem's high-byte variants are manifest metadata only.
 - The 7T inter-write gap is generated CPU stimulus, not a hardware timing limit or silicon acceptance edge. This fixture samples channel-0 volume-register state; it does not execute the channel-1 audible-carrier pattern in §4 of the capture protocol. No PCM/analog, bus waveform, physical latch, or internal commit/irreversibility boundary was measured.
 
 **Classification:** OBSERVATION only. The physical 315-5124 SAMPLE/COMMIT/acceptance boundary remains UNKNOWN. No production integration or gate promotion follows from this result.
