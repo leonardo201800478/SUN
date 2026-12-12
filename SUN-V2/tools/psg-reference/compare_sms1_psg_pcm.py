@@ -35,7 +35,7 @@ def main() -> int:
     # No waveform equality or phase claim: pipelines differ and ares is a 4-channel mono mix.
     result={"status":"PASS","classification":"OBSERVATION","comparison_policy":"independent metrics only; no sample-wise equality or physical-hardware verdict",
       "ares":{"sample_rate_hz":315_000_000/(88*16),"pcm_sha256":hashlib.sha256(a.ares_pcm.read_bytes()).hexdigest(),**metrics(av)},
-      "gearsystem":{"sample_rate_hz":223722,"pcm_sha256":hashlib.sha256(a.gearsystem_pcm.read_bytes()).hexdigest(),**metrics(gv)},
+      "gearsystem":{"sample_rate_hz":110000,"pcm_sha256":hashlib.sha256(a.gearsystem_pcm.read_bytes()).hexdigest(),**metrics(gv)},
       "limitations":["Different capture topology: ares mono four-channel mix versus Gearsystem isolated Tone 0.","Different signal processing: ares native mixer output versus Gearsystem Blip debug buffer.","Zero-crossing metric is descriptive only and is not a validated pitch estimator for arbitrary waveforms.","No PCM equivalence or silicon behavior is inferred."]}
     a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2,sort_keys=True)); return 0
