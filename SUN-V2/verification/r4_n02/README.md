@@ -9,7 +9,7 @@ Exercise the composition of two distinct temporal rules without conflating them:
 1. **Global admission:** compute the complete (A(E)=\max(W, progress_1, \ldots, progress_n)) from the declared participant set using exact rational clock conversions.
 2. **Local operation cancellation:** only after global admission succeeds, compare cancellation time (C) with operation-specific irreversibility boundary (B).
 
-The model uses exact integers and `fractions.Fraction`; it never uses floating point as time truth. A missing participant blocks the frontier rather than returning a partial maximum. Invalid/non-positive clock conversions are classified separately.
+The model uses exact integers and `fractions.Fraction`; it never uses floating point as time truth. A missing participant blocks the frontier rather than returning a partial maximum. Invalid/non-positive clock conversions are classified separately. The R2 differential adapter supplies a synthetic horizon only to satisfy the R2 state validator; that horizon is not included in A(E).
 
 ## Local boundary semantics represented
 
