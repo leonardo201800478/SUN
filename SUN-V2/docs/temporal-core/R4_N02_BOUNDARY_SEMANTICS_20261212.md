@@ -214,3 +214,15 @@ A inspeção estática do Mesen2 foi publicada em [R4_MESEN2_COMPARATIVE_AUDIT.m
 A(E) permanece independente e global conforme R1 §§16.1/16.12. O Mesen2 auditado não demonstra admissão causal com conjunto completo de participantes/conversões; não substitui R2 nem os testes R2/P-A existentes.
 
 **Estado:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; nenhum candidato selecionado.
+
+
+## 13. SN76489AN versus SMS integrated PSG — 12/12/2026
+
+A follow-up source cross-check is recorded in [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_MESEN2_COMPARATIVE_AUDIT.md), §15.
+
+- **FACT (chip-specific):** TI's SN76489AN data sheet defines active-low CE/WE, READY, and an approximately 32-chip-clock transfer for that discrete device.
+- **FACT (board-specific):** the inspected Sega PAL VA1 service-manual board lists IC4=315-5216 and IC5=315-5124, with no separate SN76489AN package in the board inventory.
+- **OBSERVATION/HYPOTHESIS:** SMS Power discussion differentiates the discrete SG-1000-style SN76489A wait path from the Sega integrated VDP/PSG and leaves SMS-specific timing unresolved.
+- **UNKNOWN:** whether the SMS 315-5124 integrated PSG has 32-clock latency, READY/WAIT coupling, internal buffering or a different acceptance mechanism.
+
+Do not import discrete SN76489AN READY/WAIT semantics into SMS1. Mesen2's software `Run()`-then-register-write order does not prove the SMS physical acceptance edge. N02 remains OPEN/HIGH.
