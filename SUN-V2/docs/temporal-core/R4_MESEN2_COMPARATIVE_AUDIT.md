@@ -283,3 +283,50 @@ Unknowns:
 - This finding affects profile identity and evidence coverage; it does not establish a specific electrical timing difference.
 
 **Decision:** region-only profile classification is insufficient for the I/O ASIC boundary inventory. N02 remains OPEN/HIGH.
+
+
+## 17. Static audit of the Rust bus ledger and adapters
+
+**Baseline:** SUN main `bb667e3826e5874aefa320203716c067e0a8d40d` (the PR changes documentation only; these Rust files are unchanged).  
+**Files:** `crates/bus-core/src/lib.rs`, `crates/z80-bus-adapter/src/lib.rs`, `crates/z80-chronos-bridge/src/lib.rs`.  
+**Classification:** FACT about candidate source structure; no runtime or hardware claim.
+
+### 17.1 TransactionDescriptor and marker plans
+
+- `TransactionDescriptor` contains key, operation, address, optional write data, up to four sample plans, up to four commit plans, counts and one transaction-wide `cancellable_after_sample` boolean.
+- It does **not** contain the active machine profile or a typed destination/device identity. `CommitPlan` contains only marker ID, boundary and caller-supplied evidence class.
+- `BusBoundary::DeviceSpecific(u16)` is an opaque numeric token. The validator accepts any DeviceSpecific token whose evidence is not `Unknown`; there is no registry binding that token to an operation, port/address, device, profile, source revision or evidence record.
+- `MAX_MARKERS=4` is a fixed capacity for each marker array. The inspected source does not demonstrate that four markers cover every supported operation/device/profile.
+- One `cancellable_after_sample` value applies to every sample marker in the transaction; the descriptor cannot classify individual SAMPLE markers independently.
+
+### 17.2 Commit, cancellation and irreversibility
+
+- `PendingBusTransaction` stores sample and commit ledgers but no separate irreversibility-boundary ledger/state.
+- `commit_with()` applies the caller closure and then records a commit. Identical marker/boundary/effect-ID retries return the prior receipt.
+- `cancel()` rejects after **any** recorded commit, irrespective of whether that commit was declared reversible or whether a later boundary exists. After sampling, cancellation is controlled by the transaction-wide boolean.
+- Therefore the Rust ledger does not currently represent the R1/R4-N02 cases of reversible COMMIT, a boundary coincident with COMMIT, or a boundary strictly after COMMIT. The disposable Python candidate's coincident-boundary extension does not imply that the Rust ledger has the same representation.
+
+### 17.3 Interrupt acknowledge
+
+`BusOperation::InterruptAcknowledge` requires at least one SAMPLE plan, but the generic descriptor validator does not require an explicit device-effect disposition or a COMMIT plan. The descriptor has no explicit `ACK_DEVICE_EFFECT = NONE | COMMIT(plan) | UNKNOWN` field tied to a profile/device. This is insufficient to demonstrate the R1 requirement that each profile declare whether a device observing M1+IORQ changes pending state.
+
+The CPU vector SAMPLE and any device-side acknowledge COMMIT must remain separate. The absence of a COMMIT plan in a generic descriptor is not itself proof that the hardware effect is NONE.
+
+### 17.4 Adapter and bridge boundary limits
+
+- The Z80 bus adapter rejects an I/O write without a DeviceSpecific commit plan and rejects `Unknown` evidence.
+- The bridge requires the supplied device-specific edge to be representable at the current T3 grant. Its own documentation explicitly leaves sub-T-state device edges unsupported rather than approximating them.
+- This is a conservative BLOCKED boundary, not evidence that all supported SMS I/O devices accept writes at T3.
+
+### 17.5 R4-N02 disposition
+
+These are source-level facts about a candidate integration slice, not a production implementation and not evidence of SMS hardware. They add concrete gaps to the N02/R5 checklist:
+
+1. bind transaction descriptors and device-specific boundary IDs to explicit profile, destination/device, operation and evidence provenance;
+2. represent irreversibility per effect/SAMPLE marker independently from COMMIT;
+3. represent coincident and later boundaries without an observable intermediate state;
+4. represent explicit per-profile INT acknowledge device disposition (NONE, COMMIT with its own boundary, or UNKNOWN);
+5. justify the four-marker capacity against the completed operation/device/profile inventory;
+6. preserve the bridge's sub-T-state refusal until a supported device/profile edge is evidenced.
+
+No Rust source was changed. Do not repair this candidate in production during R4; the findings inform R5 architecture selection. N02 remains OPEN/HIGH.
