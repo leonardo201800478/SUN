@@ -1,10 +1,10 @@
 # R4-N02 — SMS1 operation/device/profile boundary evidence matrix
 
-**Date:** 2026-12-12  
-**Status:** PARTIAL INVENTORY — physical device boundaries unresolved  
-**Gate:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; R5 BLOCKED  
-**Main baseline:** 4b147f429cffc8648cfb3f65f5e2bf96548f2a79  
-**Working branch:** docs/r4-crosswalk-after-n02  
+**Date:** 2026-12-12
+**Status:** PARTIAL INVENTORY — physical device boundaries unresolved
+**Gate:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; R5 BLOCKED
+**Main baseline:** 4b147f429cffc8648cfb3f65f5e2bf96548f2a79
+**Working branch:** docs/r4-crosswalk-after-n02
 **Scope:** SMS1 only. SG-1000, SMS2, Game Gear, Mega Drive and YM2413 integration are not silently included.
 
 > This matrix records what the available evidence supports. It does not infer silicon edges from Z80 cycle boundaries, emulator method-call order, or the N02 abstract model. No physical SMS1 bus capture or oscilloscope/logic-analyzer measurement was performed for this increment.
