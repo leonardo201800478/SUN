@@ -1,7 +1,7 @@
 # SUN V2 — reference emulator research policy
 
-**Status:** owner-authorized research policy, documented 12/12/2026  
-**Purpose:** select, pin and interpret external emulator implementations as comparative engineering references  
+**Status:** owner-authorized research policy, documented 12/12/2026
+**Purpose:** select, pin and interpret external emulator implementations as comparative engineering references
 **Precedence:** complements the validation policy and product strategy; does not alter hardware FACT classifications, gates or implementation authorization.
 
 ## 1. Why SUN studies other emulators
