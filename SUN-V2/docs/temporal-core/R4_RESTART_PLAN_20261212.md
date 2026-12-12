@@ -129,3 +129,28 @@ PR #1671 foi integrada por squash. O pacote `verification/r4_n02/` agora demonst
 5. Revisar o ledger Rust contra a matriz sem alterar produção antes de R5.
 
 R4 permanece IN PROGRESS / BLOCKED. N02 OPEN/HIGH; R5 BLOCKED. Não selecionar candidato nem iniciar implementação de produção.
+
+
+---
+
+## Addendum — matriz SMS1 publicada, inventário parcial (12/12/2026)
+
+A primeira versão documental da matriz operation × device × profile foi publicada em [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md) e vinculada a R4_N02/WORK_STATE.
+
+**Resultado:** PARTIAL INVENTORY. A matriz separa:
+- fronteiras de CPU/barramento estabelecidas pelo Zilog;
+- interface software-visível documentada pelo manual Sega;
+- observações de reverse engineering e fontes de emuladores;
+- aceitação interna e irreversibilidade ainda UNKNOWN por dispositivo/perfil.
+
+O PAL VA1 / 171-5534 / 315-5216-or-315-5204 / 315-5124 é usado como âncora documental específica. PAL VA3, Japanese SMS1 e export NTSC permanecem perfis separados; região isolada não resolve identidade de hardware.
+
+### Próxima ação após o inventário
+
+Executar o protocolo PSG differential já existente, sem criar novo modelo:
+- ares v148 0aafd85789215e84e1e43415c07d4c88461b7899;
+- MAME master 20d278a27f121c8ef0ca561622267775fa9cab9d.
+
+A saída só poderá ser classificada como OBSERVATION de compatibilidade entre implementações. Ela não prova o edge físico do PSG integrado. Em caso de divergência, manter integração bloqueada.
+
+**Gate inalterado:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 autorizado.
