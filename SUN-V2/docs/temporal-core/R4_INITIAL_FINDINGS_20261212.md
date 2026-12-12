@@ -140,10 +140,10 @@ W09 remains CANDIDATE-LOCAL and is not a blocker to R4 so long as no architectur
 - Inspect R1/R2/R3 consistency for WAIT/TW, IRQ/NMI/acknowledge, bus sampling/commit and restore/replay invariants.
 - Complete the final R4 findings matrix and risk acceptance before any R5 work.
 
-## 4. External inspection decision
+## 9. External inspection decision
 
 No external inspection is requested during R4. The two initial findings above were resolved/disposed using the approved normative contract, exact source, independent R2 evidence, R3 candidate tests and Windows x64 CI. Reconsider external review only after the full R4 phase is complete and if one of R4-N03…N07 leaves a material question that internal evidence cannot resolve.
 
-## 5. Gate state
+## 10. Gate state
 
 R4 remains **IN PROGRESS — NOT APPROVED**. R5 remains BLOCKED. No candidate is selected. No production CHRONOS/V2 code is authorized before R5 approval.
