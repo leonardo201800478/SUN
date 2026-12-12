@@ -184,7 +184,27 @@ These are abstract R2 reference-model tests, not Z80 production integration or p
 
 The contract/reference model separation is consistent with R1. R5 must bind each supported SMS device/profile to explicit WAIT source policy and INT acknowledge effect (`NONE`, `COMMIT` with boundary, or UNKNOWN). The actual Z80 core must own instruction-end INT/NMI acceptance and EI/IFF semantics; CHRONOS only coordinates causal line transitions and transactions. Do not infer WAIT presence, vector capture edge or device commit from the generic model.
 
-## 10. R4 remaining work
+## 10. R4-N09 — transaction lifecycle, WAIT/TW accounting and exactly-once
+
+**Disposition:** PASS WITH SCOPE — R5 bus/Z80 integration precondition.
+
+### FACT
+
+- R1 §7.3/§16.7 defines stable transaction identity/generation, origin/destination/operation/profile, admission/start/duration, WAIT/TW accounting, ordered SAMPLE/COMMIT markers, exactly-once effects, cancellation, failure and explicit recovery.
+- R3 `r3_transaction_core.py` represents those fields in `TxSpec`/`Transaction`; `submit()` is idempotent for the same identity+descriptor and rejects a divergent descriptor; `reach_next_marker()` advances only to the next declared marker; `sample_marker()` and `commit_effect()` preserve their ledgers and make identical retries idempotent; `complete()` requires all markers/duration; `fail()` preserves the applied prefix; `recover()` is explicit and resumes only pending work.
+- The R3 core separates automatic TW count from external/fixture WAIT source. `enter_waiting()`/`release_waiting()` preserve source provenance; `consume_tw()` accounts automatic and external/fixture TWs separately.
+- `test_r3_shared_transactions.py` covers full SAMPLE/COMMIT/WAIT/TW/completion lifecycle, generation in stable identity, distinct WAIT sources, and failure recovery with exactly-once COMMIT. These tests passed in R3 CI #48930902013 (540/540 overall).
+- R4-011 preflight/target-local mutation and R4-012 canonical snapshot/semantic restore were revalidated in section 8.
+
+### LIMITATION
+
+This is a candidate-local transaction model. It does not implement Z80 instruction-level WAIT sampling, physical bus pins, memory/VDP/PSG side effects, global A(E) participant collection or full machine snapshot. R2 remains the independent abstract reference; no new R2 full-suite run occurred in the R3 CI. R4-N02 COMMIT/irreversibility boundary remains OPEN/HIGH and limits any production interpretation.
+
+### Decision
+
+The lifecycle/ledger/recovery invariants are internally consistent in the tested abstract scope. Keep this disposition PASS WITH SCOPE. R5 must integrate the contract with actual Z80 M-cycles/TW, external WAIT sampling, bus transaction ownership, device-specific commit/irreversibility and IRQ acknowledge effects. Do not infer that this prototype proves physical timing or production exactly-once behavior.
+
+## 11. R4 remaining work
 
 - Resolver R4-N02 com casos discriminantes: COMMIT reversível, fronteira irreversível coincidente, fronteira posterior, cancelamento no limite e snapshot/restore antes/depois.
 - Revisar transações de barramento suspensíveis/retomáveis, exactly-once, commit/irreversibilidade e snapshot de transações pendentes.
@@ -192,10 +212,10 @@ The contract/reference model separation is consistent with R1. R5 must bind each
 - Revisar consistência final entre R1, R2, R3 e a baseline CHRONOS, mantendo todos os UNKNOWN e limites aceitos.
 - Fazer revisão adversarial interna final, dispor findings e registrar decisão R4 no SHA exato.
 
-## 11. External inspection decision
+## 12. External inspection decision
 
 No external inspection is requested during R4. N01 is disposed with a profile-bound limitation; N02 remains open because the internal R1/R2/R3 comparison exposed a semantic boundary that must be resolved before R5. This issue is addressable through internal contract/test work; external review is not currently necessary. Reconsider only after the full R4 phase is complete if a material question remains.
 
-## 12. Gate state
+## 13. Gate state
 
 R4 remains **IN PROGRESS — NOT APPROVED**. R5 remains BLOCKED. No candidate is selected. No production CHRONOS/V2 code is authorized before R5 approval.

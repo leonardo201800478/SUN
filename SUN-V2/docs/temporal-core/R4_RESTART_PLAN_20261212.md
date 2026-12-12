@@ -79,6 +79,7 @@ R4 não seleciona automaticamente P-A/P-D/P-E. R3 terminou com **NO CANDIDATE SE
 | R4-N06 | Independência R2 | PASS WITH SCOPE | R2 permanece isolado e é o único oracle independente? | R2 usa modelo/package próprio; R2-B é derivado; hashes protegidos PASS |
 | R4-N07 | Host/time isolation | PASS BY CURRENT STRUCTURAL SEPARATION | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Workspace V2 contém somente crates backend/benchmarks; host ainda não integrado, portanto runtime não validado |
 | R4-N08 | WAIT/TW, IRQ/NMI/acknowledge | PASS WITH SCOPE — R5 PROFILE/INTEGRATION PRECONDITION | R1/R2 separam fontes de WAIT, amostragem CPU, NMI/INT e efeito do acknowledge? | R2 abstrato cobre TW/WAIT/IRQ; WAIT físico e efeito/commit SMS permanecem UNKNOWN; Z80 production integration ainda não existe |
+| R4-N09 | TransactionBook lifecycle/exactly-once | PASS WITH SCOPE — R5 BUS/Z80 INTEGRATION PRECONDITION | SAMPLE/COMMIT, retries, failure/recovery e TW/WAIT preservam prefixo e identidade? | R3 shared tests cobrem lifecycle/ledger/recovery; não é Z80 real, bus físico ou global A(E) |
 
 Os estados acima são uma triagem inicial, não findings finais. Cada finding deverá registrar severidade, arquivo/função/teste, reprodução, impacto, status e disposição.
 
