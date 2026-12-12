@@ -60,8 +60,9 @@ def main() -> int:
             "initialize",
         )
         server = initialized.get("serverInfo", {})
-        if server.get("name") != "gearsystem-mcp-server" or server.get("version") != "3.9.27":
-            raise RuntimeError(f"Unexpected Gearsystem identity/version: {server}")
+        # Instrumented builds report the pinned source short SHA with a -dirty suffix.
+        if server.get("name") != "gearsystem-mcp-server" or server.get("version", "").split("-")[0] != "7babc53":
+            raise RuntimeError(f"Unexpected Gearsystem identity/pinned source: {server}")
         if initialized.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError(f"Unexpected MCP protocol version: {initialized}")
         client.notify("notifications/initialized")
