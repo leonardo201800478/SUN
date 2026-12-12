@@ -39,29 +39,36 @@ No arithmetic overflow defect was found in the reviewed candidate implementation
 
 ## 2. R4-N02 — COMMIT versus irreversibility boundary
 
-**Disposition:** ACCEPTED WITH LIMITATION — R5 operation-contract precondition.
-**Severity:** HIGH semantic boundary; candidate policy retained, not production-approved.
+**Disposition:** OPEN — HIGH / R5 PRECONDITION.
+**Severity:** HIGH semantic boundary; affects cancellation and exactly-once bus/device effects.
 
 ### FACT
 
-- R1 v0.3.22 §7.3 says cancellation is permitted only before the first effect marked irreversible by the operation contract; SAMPLE closes the window only when the contract marks it irreversible. R1 §16.7 requires identity/exactly-once application and preservation of applied effects.
+- R1 v0.3.22 §7.3 separates sampling and commit markers. Cancellation is allowed only before the first effect marked irreversible by the operation contract; sampling closes the window only when the contract classifies it as irreversible.
+- R1 §16.7 states that a commit applies each write/acknowledge effect exactly once and records it, while cancellation after the first irreversible effect cannot pretend rollback.
+- R1 §7.5 maps memory-write commit to the WR deactivation boundary (with the destination's internal acceptance edge profile/device-specific). It does not state that every COMMIT is automatically irreversible, nor does it explicitly require the irreversibility boundary to be strictly later than the commit.
 - R2 `transaction_reference.py` defines `Marker.irreversible` defaulting to false (lines 33–37), but `cancel()` rejects whenever `tx.committed` is non-empty, regardless of that flag (lines 321–336). `test_atomicity.py::test_cancel_after_irreversible_commit_is_late_without_rollback` uses a COMMIT marker with the default flag and expects `LateInput` (lines 146–160).
 - P-A `p_a_transactions.py::cancel()` uses the same `tx.committed` rule (lines 415–438).
 - The R3 shared transaction core separates effect application from irreversibility: `commit_effect()` records the COMMIT ledger (lines 540–563); `apply_irreversibility_boundary()` records a separate boundary ledger (lines 566–609); `cancel()` rejects after an applied boundary, otherwise preserves the committed prefix and cancels only the pending suffix (lines 687–718).
-- R3 `_validate_spec()` currently requires the declared irreversibility boundary to be **strictly later** than its target effect (`boundary.at_common <= target.at_common` is rejected, lines 151–168). Tests cover cancellation after a reversible COMMIT but before the later boundary, and LateInput after boundary application (`test_r4_010_explicit_boundaries.py`, lines 59–87).
-- Historical decision `R4_010_DISPOSITION_2026-11-29.md` records owner-authorized alternative C: separate effect application and irreversibility, preserve R2 unchanged, and use a strict-after candidate-local boundary. The reset of R4 gate status does not erase this technical decision; it is revalidated here against R1 v0.3.22.
+- R3 `_validate_spec()` requires the declared irreversibility boundary to be **strictly later** than its target effect (`boundary.at_common <= target.at_common` is rejected, lines 151–168). The existing test `test_boundary_descriptor_must_be_strictly_after_target_effect` confirms that a coincident boundary is rejected.
+- Historical decision `R4_010_DISPOSITION_2026-11-29.md` records owner-authorized alternative C: separate effect application and irreversibility, preserve R2 unchanged, and use a strict-after candidate-local boundary. That decision is preserved as history, but the current R4 reset requires revalidation against the full R1 v0.3.22 boundary mapping.
 
 ### OBSERVATION
 
-R2/P-A and R3 P-D/P-E intentionally differ for a COMMIT applied before an explicit irreversibility boundary. The old R2 behavior is preserved as an oracle limitation for this discriminating case; R2 is not modified and R2-B is not promoted to a second independent oracle.
+R2/P-A and R3 P-D/P-E intentionally differ for a COMMIT applied before an explicit irreversibility boundary. The R3 model cannot represent a contract in which an effect becomes irreversible at the same instant as its COMMIT. The strict-after rule may be correct for some operations, but the reviewed R1 contract does not establish it as universal.
 
 ### R4 decision
 
-Retain alternative C for the disposable candidate model: COMMIT records an applied effect; irreversibility is separately declared by the operation contract; cancellation before an applied boundary preserves the prefix and cancels only the suffix. This interpretation is consistent with the R1 distinction and the previously authorized candidate decision.
+The earlier alternative C remains a valid candidate for operations whose contract defines a later irreversibility boundary. It is **not accepted as a universal rule** until each supported SMS bus/device effect is mapped.
 
-**Required R5 precondition:** every supported SMS bus/device operation must identify which applied effects are irreversible and map them to explicit boundaries. The strict-after rule must be checked against each operation's actual contract. If any supported operation is irreversible at the same instant as its COMMIT effect, the candidate representation must be revisited before R5 approval; do not approximate it with a later boundary. Preserve R2 unchanged and keep the differential exclusion explicit.
+**Required discriminating cases before R5:**
+1. Reversible COMMIT with no irreversible boundary: cancellation after COMMIT preserves the applied prefix and cancels only the pending suffix.
+2. Irreversible effect whose boundary coincides with COMMIT: commit and irreversibility must be atomic; cancellation at/after that frontier is LateInput.
+3. Later irreversibility boundary: cancellation before the boundary is admitted; after it is LateInput.
+4. Irreversible SAMPLE versus reversible SAMPLE.
+5. Snapshot/restore at the cut before, at and after each boundary, with no duplicate or lost effect.
 
-No production transaction semantics are approved by this R4 disposition.
+R5 must choose the operation-contract mapping and candidate representation. If any supported operation needs a coincident boundary, the R3 strict-after candidate must be extended or replaced before R5 approval. Preserve R2 unchanged and keep the differential exclusion explicit. No production transaction semantics are approved.
 
 ## 3. R4-N03 — W06/W07 simultaneity and physical ordering
 
@@ -167,7 +174,7 @@ Os testes acima estão na suíte R3 validada em CI #48930902013 (540/540 PASS, W
 
 ## 10. External inspection decision
 
-No external inspection is requested during R4. The two initial findings above were resolved/disposed using the approved normative contract, exact source, independent R2 evidence, R3 candidate tests and Windows x64 CI. Reconsider external review only after the full R4 phase is complete and if one of R4-N03…N07 leaves a material question that internal evidence cannot resolve.
+No external inspection is requested during R4. N01 is disposed with a profile-bound limitation; N02 remains open because the internal R1/R2/R3 comparison exposed a semantic boundary that must be resolved before R5. This issue is addressable through internal contract/test work; external review is not currently necessary. Reconsider only after the full R4 phase is complete if a material question remains.
 
 ## 11. Gate state
 
