@@ -281,6 +281,7 @@ Foi criado o pacote descartável `SUN-V2/verification/r4_n02/`:
 5. Boundary coincidente com SAMPLE/COMMIT é aplicada atomicamente, sem snapshot intermediário.
 6. UNKNOWN em efeito já aplicado bloqueia cancelamento; não é tratado como ausência de boundary.
 7. Marcadores simultâneos sem relação causal explícita não recebem precedência por inserção.
+8. Invariantes estruturais preexistentes são validados antes da admissão temporal; após essa validação, A(E) precede a classificação de boundary/lifecycle local, preservando R1 §16.12.
 
 **Limites:** todos os tempos/dispositivos são fixtures sintéticas. A suíte prova apenas consistência abstrata e comparação da projeção A(E) nomeada com R2; não prova timings SMS1, fronteiras físicas, irreversibilidade de hardware, integração de máquina, snapshot completo, performance ou escolha de arquitetura. Identidade/deduplicação de requisições de cancelamento está fora deste modelo. Nenhum código de produção ou fonte R1/R2 foi alterado.
 
