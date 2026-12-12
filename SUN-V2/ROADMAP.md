@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. F-08 ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. Etapa A pós-auditoria CONCLUÍDA; preflight READY FOR EXTERNAL AUDIT no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; pacote fonte exato gerado e verificado no [CI #48893665651](https://github.com/leonardo201800478/SUN/actions/runs/48893665651). F-02/V3 permanece PARTIAL e F-03 limita-se à classe de mutação exercitada. **R3 continua HOLD / NÃO APROVADO** até nova auditoria independente e decisão formal; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 12/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. Etapa A pós-auditoria CONCLUÍDA. A auditoria externa R3 rodada 3 foi INCONCLUSIVE por falha de entrega, não por defeito técnico confirmado. O snapshot exato `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` possui pacote-fonte no artifact #16578743908 / CI #48894568219 SUCCESS; o auditor ainda precisa confirmar download e leitura integral. **R3 HOLD / NÃO APROVADO**; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 sintético. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -18,13 +18,13 @@
 
 ## Plano operacional vigente — R3 → R4 → R5
 
-**Estado de execução em 11/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após parecer externo inconclusivo por acesso insuficiente. A Etapa A pós-auditoria está CONCLUÍDA e READY FOR EXTERNAL AUDIT no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, com pacote exato verificado pela CI #48893665651. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md); evidências: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). F-03 está disposto somente para a classe de mutação executada; F-08 foi ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. FUP-01 continua PARTIAL; W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL e C16 sintético mantêm seus limites. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
+**Estado de execução em 12/12/2026:** R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO. R3 permanece **HOLD / NÃO APROVADO** após a rodada externa de 12/12 ter sido bloqueada por truncamento/ausência de bundles. O pacote-fonte do SHA exato `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` está publicado como artifact #16578743908, CI #48894568219; o próximo passo é confirmar acesso e leitura do auditor, não regenerar anexos indiscriminadamente. O plano vigente é [R3_POST_AUDIT_ACTION_PLAN_20261211.md](docs/temporal-core/R3_POST_AUDIT_ACTION_PLAN_20261211.md); evidências: [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](docs/temporal-core/R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md). F-03 está disposto somente para a classe de mutação executada; F-08 foi ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. FUP-01 continua PARTIAL; W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL e C16 sintético mantêm seus limites. R4 NÃO INICIADO; R5 NÃO APROVADO. Não há prazo artificial nem obrigação de concluir gates dentro de uma Sprint.
 
 ### 1. R3 — fechar lacunas materiais e reconciliar evidências
 
 **Estado formal: HOLD / NÃO APROVADO.** R3 é o gate ativo para correções e reconciliação; o trabalho pode avançar, mas o gate não está aprovado até decisão formal.
 
-PRs #1634, #1636 e #1639 foram supersedidas pela #1642; preservar seus históricos e não retomar branches antigas sem inspeção de base, HEAD e dependências. Executar a sequência V1–V6/F-01–F-08 definida no plano pós-auditoria. Não incorporar conteúdo documental como se fosse evidência funcional.
+PRs #1634, #1636 e #1639 foram supersedidas pela #1642; preservar seus históricos e não retomar branches antigas sem inspeção de base, HEAD e dependências. A auditoria externa da rodada 3 está disposta em [R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md](docs/temporal-core/R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md); o brief atualizado usa o artifact exato do GitHub e acesso direto ao snapshot, em vez de anexos repetidos. Executar a sequência V1–V6/F-01–F-08 definida no plano pós-auditoria. Não incorporar conteúdo documental como se fosse evidência funcional.
 
 Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
@@ -39,9 +39,9 @@ Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
 ### 2. R4 — revisão adversarial do conjunto vigente
 
-**Estado: NOT STARTED / NÃO APROVADO.**
+**Estado: NOT STARTED / NÃO APROVADO. Autorização de início concedida para execução imediata após aprovação formal de R3.**
 
-Iniciar somente após R3 aprovado. Revisar os contratos R1, o oracle R2 e o dossiê R3 efetivamente reconciliado. Concentrar a revisão nos riscos que possam alterar a arquitetura ou a primeira fatia SMS: avanço limitado, causalidade, simultaneidade, deadlines, TW/WAIT, transações retomáveis e exactly-once, IRQ/NMI/acknowledge, snapshot/restore/replay, isolamento do host e limites UNKNOWN.
+Iniciar somente após R3 aprovado; não antecipar atividades de gate R4 enquanto R3 estiver em HOLD. Revisar os contratos R1, o oracle R2 e o dossiê R3 efetivamente reconciliado. Concentrar a revisão nos riscos que possam alterar a arquitetura ou a primeira fatia SMS: avanço limitado, causalidade, simultaneidade, deadlines, TW/WAIT, transações retomáveis e exactly-once, IRQ/NMI/acknowledge, snapshot/restore/replay, isolamento do host e limites UNKNOWN.
 
 Findings devem ter severidade, evidência reproduzível, impacto e disposição explícita. Reabrir material histórico apenas quando afetar a arquitetura candidata atual; não repetir auditorias sem hipótese nova.
 

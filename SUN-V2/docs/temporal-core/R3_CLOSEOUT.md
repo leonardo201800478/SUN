@@ -603,3 +603,16 @@ O responsável ratificou a matriz de limites F-08 após congelamento da `main` e
 No SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, a CI [#48893665651](https://github.com/leonardo201800478/SUN/actions/runs/48893665651) passou e gerou o artifact `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4` (ID `16577857915`). O ZIP fonte interno tem SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`; o artifact externo tem digest `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`. O pacote contém 1.101/1.101 blobs da árvore Git, incluindo 87 arquivos R3, 10 workflows e os documentos temporais; ZIP externo/interno íntegros, proveniência `push`/`main` conferida e links locais auditados resolvidos.
 
 **Etapa A CONCLUÍDA; READY FOR EXTERNAL AUDIT.** Isso não aprova R3. R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nova auditoria externa independente é obrigatória antes de qualquer decisão de R3.
+
+
+---
+
+## Addendum de governança — auditoria externa rodada 3 (12/12/2026)
+
+O relatório externo da rodada 3 examinou apenas o índice e parte truncada do bundle de histórico/pesquisa. Os seis bundles técnicos não foram recebidos; nenhum código Rust/Python foi inspecionado; execução `NOT RUN`; validação criptográfica independente `NOT VERIFIED`. O parecer é `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`, não um finding de defeito no código.
+
+O pacote-fonte do SHA solicitado `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` está disponível no artifact GitHub #16578743908, gerado pelo CI #48894568219 (job de source package SUCCESS). O brief atualizado e a matriz da ocorrência estão em `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md` e `R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md`. O auditor deve confirmar acesso e leitura real antes de qualquer parecer técnico.
+
+Disposições: F-AUD2-01 OPEN/NOT VERIFIED; F-AUD2-02 PARTIAL/NOT FULLY REASSESSED; F-AUD2-03 CONFIRMED apenas como limitação de acesso desta rodada. W05/FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 sintético; NO CANDIDATE SELECTED.
+
+**Gate R3: HOLD / NÃO APROVADO. R4: NÃO INICIADO. R5: NÃO APROVADO.** Este addendum não aprova gate, não seleciona candidato e não autoriza produção CHRONOS/V2. A transição para R4 depende de parecer externo suficientemente completo e aprovação formal de R3.

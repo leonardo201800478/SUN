@@ -158,3 +158,14 @@ R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECT
 No SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`, CI #48893665651 SUCCESS gerou o artifact exato `sun-v2-r3-source-1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4` (ID `16577857915`). ZIP fonte interno: 6.274.483 bytes; SHA-256 `9f78ba9a5e739e994e0f7a51014ecff57f153bf7dcbb1d705756a8b8cefff607`; artifact externo SHA-256 `1f623a394b0005a695b98611d32da234503b8e407a980e26be4bf29cd6f8ef8b`. Proveniência `push`/`main`, checksum, integridade ZIP e igualdade 1.101 arquivos = 1.101 blobs conferidos. Árvore Git completa, 87 arquivos R3, 10 workflows e 16 documentos temporais relevantes; links locais dos documentos operacionais resolvidos.
 
 **Etapa A CONCLUÍDA; READY FOR EXTERNAL AUDIT.** O parecer externo independente é o próximo passo. R3 continua HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO; NO CANDIDATE SELECTED.
+
+
+## 8. Atualização — auditoria externa rodada 3 bloqueada por entrega (12/12/2026)
+
+O parecer recebido em 12/12 foi `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`. O auditor recebeu o índice e parte truncada do bundle histórico; os seis bundles de crates, benchmarks, testes, R2, R2-B e governança não foram recebidos. Nenhum código Rust/Python foi lido, execução ficou `NOT RUN` e validação criptográfica independente ficou `NOT VERIFIED`. A ocorrência não confirma defeito técnico.
+
+O problema de entrega tem solução já disponível no GitHub: o push da `main` no SHA `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` executou CI #48894568219. O job `R3 audit source package (exact commit)` terminou SUCCESS e publicou o artifact ID `16578743908`, nome `sun-v2-r3-source-b6acdeb1f4cd0e1649b59bc714a57073e2c82266`, tamanho externo 6.007.694 bytes e digest GitHub `sha256:1245b6de1524df389f048103423fbcb0efa24039dfb6858c45d321b119492615`. Download: https://api.github.com/repos/leonardo201800478/SUN/actions/artifacts/16578743908/zip. A árvore imutável está em https://github.com/leonardo201800478/SUN/tree/b6acdeb1f4cd0e1649b59bc714a57073e2c82266/SUN-V2.
+
+**Próxima execução:** entregar esses dois links ao auditor; exigir confirmação de download, abertura e leitura arquivo a arquivo; solicitar a matriz e o parecer conforme `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`. Não reenviar duplicatas truncadas. Se o artefato não estiver acessível ao auditor, enviar grupos pequenos com confirmação explícita. Não alterar o SHA durante a avaliação.
+
+**Estado:** Etapa A permanece CONCLUÍDA; a avaliação externa técnica permanece INCOMPLETA; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A aprovação R3 exige parecer suficiente e decisão formal separada.
