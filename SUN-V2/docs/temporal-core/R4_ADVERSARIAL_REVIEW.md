@@ -623,3 +623,15 @@ R3 foi aprovado com limitações aceitas no closeout de 12/12/2026, snapshot mai
 **Inspeção externa:** não solicitada durante R4. Somente será considerada no fechamento da fase e se uma questão material exigir independência além da evidência interna.
 
 **Estado atual:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED / NOT APPROVED; NO CANDIDATE SELECTED; nenhuma produção CHRONOS/V2 antes de R5.
+
+## Addendum — R4 restart 12/12/2026: N02 candidate progress and R4-A..F review
+
+Current main after PR #1667: `2dd0c140d6f8e824ddb20c0a07ec3e0c6308cb52`. PR #1667 integrated the candidate-local coincident-boundary extension; its exact validated head was `d94ab573296292b7244928633685dec02aabe908`, CI #48934644166 SUCCESS.
+
+The new candidate tests distinguish effect COMMIT from irreversibility, allow coincident SAMPLE/COMMIT boundaries as one immutable transition, preserve later boundaries, reject same-instant unordered peer markers, block cancellation at an unresolved boundary frontier, and preserve snapshots/recovery in P-D/P-E. Full R3/R4 Python suite: 550/550 PASS on Windows Server 2025 x64 / Python 3.14.10. R1/R2 protected hashes remained unchanged.
+
+**N02 is still OPEN/HIGH.** The model can represent the boundary relation, but no complete SMS1 operation/device/profile mapping exists for memory destinations, mapper writes, VDP data/status accesses, PSG writes, I/O control, controller/counter reads and device-side INT acknowledge. PR #1551 provides partial Ares/MAME PSG implementation evidence but does not measure the Z80 I/O commit boundary. The existing Rust bus-core candidate still hardcodes COMMIT irreversibility and a transaction-wide `cancellable_after_sample` boolean. Global A(E) remains outside TransactionBook and must be coordinated using all participants.
+
+R4-A..F review: A=N01 pass with limitation/N02 open; B=N03 accepted with W06/W07 unknown and A(E) global; C=N08/N09 pass with scope but Rust ledger not selected; D=N04/R4-011/R4-012 candidate-local only; E=N05 synthetic with no winner; F=N07 structural separation without runtime integration.
+
+**Gate decision remains R4 IN PROGRESS / BLOCKED — NOT APPROVED; R5 BLOCKED.** No external auditor is requested now because the remaining blocker is missing operation-level hardware/compatibility evidence. Continue internal evidence work; no production CHRONOS/V2 changes before R5.

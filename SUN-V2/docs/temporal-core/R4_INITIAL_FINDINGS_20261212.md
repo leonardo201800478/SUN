@@ -219,3 +219,34 @@ No external inspection is requested during R4. N01 is disposed with a profile-bo
 ## 13. Gate state
 
 R4 remains **IN PROGRESS — NOT APPROVED**. R5 remains BLOCKED. No candidate is selected. No production CHRONOS/V2 code is authorized before R5 approval.
+
+## 14. Addendum R4-N02 — incremento de fronteira coincidente (12/12/2026)
+
+PR #1667 foi integrada à `main` por squash merge SHA `2dd0c140d6f8e824ddb20c0a07ec3e0c6308cb52`; HEAD validado da PR `d94ab573296292b7244928633685dec02aabe908`. CI #48934644166 SUCCESS no HEAD exato.
+
+### Evidência executável
+
+- Suíte completa `unittest discover -s . -p test_*.py -v`: 550/550 PASS, 0 falhas, 0 erros, Windows Server 2025 x64 / Python 3.14.10.
+- Foram adicionados casos para COMMIT reversível sem boundary, SAMPLE reversível/irreversível, COMMIT/SAMPLE com boundary coincidente, retry idempotente, falha/recovery, cancelamento no instante coincidente, snapshot P-D/P-E antes/depois e rejeição de estado intermediário forjado.
+- O primeiro SHA `056309f6fe9547623ad435d5d4ef3aac45324542` falhou em dois testes de cancelamento no frontier coincidente. A causa foi reproduzida: cancelamento era aceito antes do marker-alvo, embora a boundary coincidisse com o frontier. A guarda foi corrigida para bloquear qualquer boundary não resolvida com `at_common <= progress_common`; a suíte completa no SHA final passou.
+- CI #48934644166: change-impact, R3 tests, source package, docs hygiene, matrices P-A baseline/deadlines/W03-W04/W06/W07/W08/W09, P-D/P-E e P-A/P-D, e quality/unit aggregation SUCCESS. R2 independent, Rust workspace, PSG e demais jobs não aplicáveis SKIPPED.
+- R1/R2 protegidos sem alteração. Nenhum código de produção CHRONOS/V2 alterado; nenhuma seleção de candidato.
+
+### Revisão cruzada R4-A a R4-F
+
+| Faixa | Findings | Disposição atual |
+|---|---|---|
+| R4-A — representação e causalidade temporal | N01, N02 | N01 PASS WITH LIMITATION; N02 OPEN/HIGH. A representação coincidente agora existe no protótipo, mas falta mapping físico por operação/dispositivo/perfil. |
+| R4-B — deadlines, admission e simultaneidade | N03 e contratos A(E) | PASS WITH ACCEPTED LIMITATION. A(E) permanece global e usa todos os participantes/conversões; W06 UNKNOWN e W07 UNKNOWN/BLOCKED. |
+| R4-C — bus, transações e interrupções | N08, N09 e N02 | PASS WITH SCOPE para protótipos WAIT/TW/IRQ/NMI/lifecycle. O ledger Rust atual ainda assume COMMIT irreversível e usa flag booleana global para SAMPLE; não é selecionável sem revisão N02. |
+| R4-D — snapshot/restore/replay | N04, R4-011, R4-012 | ACCEPTED CANDIDATE-LOCAL ONLY. P-D/P-E preservam ledgers nos testes; não há snapshot integral SMS. |
+| R4-E — desempenho e recursos | N05/C16 | OBSERVATION — SYNTHETIC; NO CANDIDATE WINNER. Nenhuma extrapolação para Rust ou gameplay. |
+| R4-F — isolamento host/tempo | N07 | PASS BY STRUCTURAL SEPARATION; runtime integrado ainda NOT RUN. |
+
+### Decisão do gate
+
+R4 permanece IN PROGRESS / BLOCKED — NOT APPROVED. O critério essencial de N02 não foi satisfeito: as fronteiras de aceitação de RAM/mapper, VDP, PSG, 315-5216, status/data reads e INT acknowledge ainda não estão mapeadas por operação/dispositivo/perfil com evidência primária ou medição discriminante. A(E) continua separado e não é implementado pelo TransactionBook isolado. A divergência com o ledger Rust candidato também permanece.
+
+Não foi solicitada inspeção externa nesta etapa: o bloqueio decorre de evidência técnica ausente e mapping incompleto, não de uma interpretação interna que um auditor externo possa resolver sem novos dados. Reavaliar somente ao final da R4 se surgir questão material de independência.
+
+R5 continua BLOCKED; nenhuma produção CHRONOS/V2, integração real Z80/barramento, seleção de candidato ou alteração de R1/R2 é autorizada por este incremento.
