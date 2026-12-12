@@ -32,13 +32,20 @@ def metrics(values: list[float]) -> dict[str,float|int]:
 def main() -> int:
     p=argparse.ArgumentParser()
     p.add_argument("--ares-pcm",required=True,type=Path); p.add_argument("--gearsystem-pcm",required=True,type=Path)
-    p.add_argument("--output",required=True,type=Path)
+    p.add_argument("--output",required=True,type=Path); p.add_argument("--ares-metadata",required=True,type=Path); p.add_argument("--gearsystem-metadata",required=True,type=Path)
     a=p.parse_args()
     av=load(a.ares_pcm,"f64"); gv=load(a.gearsystem_pcm,"i16")
+    am=json.loads(a.ares_metadata.read_text(encoding="utf-8")); gm=json.loads(a.gearsystem_metadata.read_text(encoding="utf-8"))
+    if am.get("status")!="PASS" or gm.get("status")!="PASS": raise ValueError("both capture metadata files must report PASS")
+    if am.get("rom",{}).get("sha256")!=gm.get("rom",{}).get("sha256"): raise ValueError("ares and Gearsystem ROM SHA-256 values differ")
+    if am.get("rom",{}).get("scenario")!=gm.get("rom",{}).get("scenario"): raise ValueError("ares and Gearsystem stimuli differ")
+    ametrics=metrics(av); gmetrics=metrics(gv)
+    if ametrics["dc_removed_zero_crossings"]<100 or gmetrics["dc_removed_zero_crossings"]<100:
+        raise ValueError("one or both PCM captures do not contain a sustained oscillating signal")
     # No waveform equality or phase claim: pipelines differ and ares is a 4-channel mono mix.
-    result={"status":"PASS","classification":"OBSERVATION","comparison_policy":"independent metrics only; no sample-wise equality or physical-hardware verdict",
-      "ares":{"sample_rate_hz":315_000_000/(88*16),"pcm_sha256":hashlib.sha256(a.ares_pcm.read_bytes()).hexdigest(),**metrics(av)},
-      "gearsystem":{"sample_rate_hz":110000,"pcm_sha256":hashlib.sha256(a.gearsystem_pcm.read_bytes()).hexdigest(),**metrics(gv)},
+    result={"status":"PASS","classification":"OBSERVATION","stimulus":{"scenario":am["rom"]["scenario"],"sha256":am["rom"]["sha256"]},"comparison_policy":"independent metrics only; no sample-wise equality or physical-hardware verdict",
+      "ares":{"sample_rate_hz":315_000_000/(88*16),"pcm_sha256":hashlib.sha256(a.ares_pcm.read_bytes()).hexdigest(),**ametrics},
+      "gearsystem":{"sample_rate_hz":110000,"pcm_sha256":hashlib.sha256(a.gearsystem_pcm.read_bytes()).hexdigest(),**gmetrics},
       "limitations":["Different capture topology: ares mono four-channel mix versus Gearsystem isolated Tone 0.","Different signal processing: ares native mixer output versus Gearsystem Blip debug buffer.","Zero-crossing metric is descriptive only and is not a validated pitch estimator for arbitrary waveforms.","No PCM equivalence or silicon behavior is inferred."]}
     a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2,sort_keys=True)); return 0
