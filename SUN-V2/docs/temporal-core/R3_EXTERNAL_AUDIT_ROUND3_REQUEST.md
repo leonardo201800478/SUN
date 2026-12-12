@@ -1,133 +1,121 @@
-# SUN V2 — Solicitação de Auditoria Externa Complementar (Rodada 3)
+# SUN V2 — brief de auditoria externa complementar R3 (entrega direta pelo GitHub)
 
 ## Identificação imutável
 
-- Repositório: `leonardo201800478/SUN`
-- Snapshot sob auditoria: `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`
-- ZIP-fonte interno declarado na verificação local: `61672173f375bd60f37a0d1ab69af9babc377c2f832b8a44b3f3d6031895c0db`
-- Bundle combinado: `SUN-R3-external-audit-source-bundle-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt`
-- Manifesto: `SUN-R3-audit-bundle-manifest-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt`
+- Repositório: https://github.com/leonardo201800478/SUN
+- Branch: `main`
+- SHA obrigatório: `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`
+- Árvore: https://github.com/leonardo201800478/SUN/tree/b6acdeb1f4cd0e1649b59bc714a57073e2c82266/SUN-V2
+- Pacote-fonte exato: workflow [#48894568219](https://github.com/leonardo201800478/SUN/actions/runs/48894568219)
+- Job `R3 audit source package (exact commit)`: SUCCESS.
+- Artifact: `sun-v2-r3-source-b6acdeb1f4cd0e1649b59bc714a57073e2c82266`, ID `16578743908`.
+- Download direto: https://api.github.com/repos/leonardo201800478/SUN/actions/artifacts/16578743908/zip
+- Tamanho externo reportado: 6,007,694 bytes.
+- Digest reportado pelo GitHub: `sha256:1245b6de1524df389f048103423fbcb0efa24039dfb6858c45d321b119492615`.
+
+O artefato foi gerado pelo workflow no evento `push`, branch `main`, HEAD `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`. A confirmação do job não substitui a confirmação do auditor de que baixou, abriu e leu os materiais.
+
+## Contexto da rodada anterior
+
+A rodada 3 recebida em 12/12/2026 foi `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`. O auditor leu o índice e 14 documentos de um bundle histórico, parcialmente o 15º, mas não recebeu seis bundles de código/testes/oráculos/governança. Nenhum fonte Rust/Python foi inspecionado; execução e hash independente foram NOT RUN/NOT VERIFIED.
+
+A disposição completa está em [R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md](R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md). Não repetir o envio dos anexos antigos truncados. Use o pacote e a árvore GitHub acima.
 
 ## Objetivo
 
-Completar as lacunas explicitamente registradas na auditoria da rodada 2. Esta é uma auditoria técnica complementar do snapshot imutável, não uma solicitação para aprovar R3 nem para iniciar gates posteriores.
+Realizar inspeção independente do snapshot exato `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`, completando as lacunas de acesso registradas. Este brief não solicita aprovação automática de R3 nem seleção de arquitetura.
 
-## Materiais que devem ser carregados e examinados
+## Confirmação inicial obrigatória
 
-Não dependa somente do bundle combinado. Carregue e leia integralmente, em mensagens/arquivos separados, os cinco bundles temáticos abaixo e o manifesto:
+Antes de emitir qualquer conclusão:
+1. Confirme se o link do artefato foi acessado, baixado e aberto.
+2. Confirme o SHA efetivamente examinado.
+3. Informe quantidade e caminhos de arquivos realmente lidos, separando leitura integral e parcial.
+4. Liste arquivos ausentes, inacessíveis ou truncados.
+5. Se o artefato não puder ser acessado, pare a conclusão técnica e reporte `BLOCKED — INSUFFICIENT ACCESS`.
 
-1. `SUN-R3-audit-governance-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — governança e contratos temporais.
-2. `SUN-R3-audit-benchmarks-r3-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — protótipos e benchmarks R3.
-3. `SUN-R3-audit-verification-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — oráculos, testes e verificação R2/R2-B.
-4. `SUN-R3-audit-rust-crates-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — inventário e fontes Rust.
-5. `SUN-R3-audit-workflows-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — workflows.
-6. `SUN-R3-audit-bundle-manifest-b6acdeb1f4cd0e1649b59bc714a57073e2c82266.txt` — tamanhos e hashes por arquivo.
+A árvore GitHub no SHA imutável é alternativa de navegação. Não confunda ver o índice, listar paths ou ler um manifesto com ler o conteúdo dos arquivos.
 
-Se algum arquivo não estiver realmente disponível para leitura, liste-o como NÃO INSPECIONADO. Não declare cobertura com base apenas no manifesto, nome, resumo ou cabeçalho do bundle.
+## Escopo de inspeção
 
-## Tarefas obrigatórias
+### A. Crates Rust e fronteiras temporais
 
-### A. Matriz de cobertura
+Leia os arquivos-fonte relevantes, manifests e testes dos crates:
 
-Produza uma tabela com cada bundle, quantidade de arquivos e bytes declarados, quantidade efetivamente lida, arquivos não lidos e motivo. Não invente contagens. Identifique explicitamente todos os arquivos Rust e Python examinados, preferencialmente por caminho de repositório.
+- `SUN-V2/crates/chronos-time/`
+- `SUN-V2/crates/observability/`
+- `SUN-V2/crates/bus-core/`
+- `SUN-V2/crates/chronos-coordinator/`
+- `SUN-V2/crates/sms-memory/`
+- `SUN-V2/crates/sms-psg/`
+- `SUN-V2/crates/sms-vdp/`
+- `SUN-V2/crates/z80-bus-adapter/`
+- `SUN-V2/crates/z80-chronos-bridge/`
+- `SUN-V2/crates/z80-core/`
 
-### B. Inspeção técnica dos protótipos
+Verifique separação entre contrato e implementação, determinismo, aritmética exata/overflow, fronteiras de barramento, transações suspensíveis/retomáveis, WAIT/TW, IRQ/NMI/acknowledge, continuidade e autoridade temporal. Não infira comportamento físico sem fonte primária ou medição.
 
-Inspecione diretamente as implementações P-A, P-D e P-E e seus testes:
-- contratos e semântica implementada;
-- causalidade, horizonte seguro e deadlines;
-- ordenação de eventos simultâneos e tratamento de UNKNOWN;
-- transações suspensíveis/retomáveis e commit exactly-once, quando aplicável;
-- snapshots/replay e limites CANDIDATE-LOCAL;
-- equivalência e não comparabilidade entre projeções;
-- separação entre benchmark sintético e comportamento de runtime/hardware.
+### B. Protótipos P-A, P-D e P-E
 
-Para cada afirmação, indique caminho do arquivo e função/classe/teste relevante. Não extrapole um resultado local para hardware físico ou para a máquina SMS completa.
+Leia implementação, testes, fixtures, corpora e runners em `SUN-V2/benchmarks/r3/`. Examine causalidade, simultaneidade/UNKNOWN, avanço limitado, horizonte seguro, deadlines, cancelamento, gerações, atomicidade, transações, snapshots/restore/replay e limites de comparabilidade. Não selecione candidato por preferência ou microbenchmark sintético.
 
-### C. Independência R2 / R2-B
+### C. R2 independente e R2-B derivado
 
-Leia as fontes dos dois modelos e os testes. Verifique concretamente:
-- quais arquivos são byte-a-byte idênticos, quais divergem e por quê;
-- se R2-B deriva do R2 e não é apresentado como oráculo independente;
-- se os testes/relatórios permanecem isolados;
-- se existe risco de compartilhamento de lógica que comprometa a independência do oráculo aprovado.
+Leia diretamente `SUN-V2/verification/r2_reference/` e `SUN-V2/verification/r2b_candidate/`. Verifique dependências/importações, fixtures, relatórios e isolamento real. R2 primário permanece o único oráculo independente aprovado; R2-B é derivado e não deve ser tratado como segundo oráculo independente nem como equivalente diferencial integral de snapshot/replay nos casos excluídos por AUD-005.
 
-Não conclua independência apenas porque os workflows usam diretórios ou relatórios separados.
+### D. Governança, contratos e workflows
 
-### D. Auditoria dos crates Rust e congelamento de produção
+Leia os documentos normativos, closeouts, matriz W05/FUP-01, findings e workflows do mesmo SHA. Confronte README, PROJECT_INSTRUCTIONS, ROADMAP, WORK_STATE, R1 v0.3.22, R2 v0.3.22 e R3. Preserve addenda históricos; classifique supersessão sem reescrever o passado. Examine path filters, SHA esperado, jobs, runners/toolchains e distinção entre PASS/SKIPPED.
 
-Leia os arquivos Rust disponíveis no bundle e os registros de histórico:
-- identifique o papel de cada crate;
-- verifique se há evidência de alteração de produção durante o ciclo R3;
-- compare o inventário com o histórico/escopo declarado;
-- procure integração operacional de máquina SMS, dispatcher, decoder de I/O ou execução de CHRONOS não autorizada.
+## Evidência e método
 
-Se o bundle não permitir provar a origem histórica de um arquivo, classifique como UNKNOWN e solicite evidência adicional; não infira a origem apenas do texto de WORK_STATE.
+Para cada conclusão use `FACT`, `OBSERVATION`, `HYPOTHESIS/INFERENCE` ou `UNKNOWN`. Separe:
+1. inspeção estática;
+2. execução de testes;
+3. compilação;
+4. validação de desempenho;
+5. validação criptográfica;
+6. evidência física/documental de hardware.
 
-### E. Workflows e governança
+Não declare teste executado por ter lido seu código. Não declare hash recalculado por ter lido um digest do manifesto. Se não houver ambiente, marque `NOT RUN`.
 
-Inspecione os YAML completos:
-- condições de execução por paths;
-- SHA esperado e vínculo de artefatos;
-- jobs R2, R2-B e R3;
-- status de jobs esperados versus SKIPPED;
-- toolchains e runners;
-- possibilidade de falso PASS, jobs omitidos ou validação de SHA incompleta.
+## Findings anteriores e limites que devem permanecer visíveis
 
-Diferencie inspeção estática do workflow de execução efetiva do workflow.
+Reavalie F-AUD2-01/02/03 com evidência. Preserve:
+- W05/FUP-01 `PARTIAL`, incluindo limites `NOT COMPARABLE` e `CANDIDATE-LOCAL`;
+- W06 `UNKNOWN`;
+- W07 `UNKNOWN/BLOCKED`;
+- W09 `CANDIDATE-LOCAL`;
+- C16 `SYNTHETIC_EXPERIMENT`; CPU-time `SKIPPED`;
+- R2-B derivado, não independente;
+- `SKIPPED` e `NOT RUN` nunca equivalem a `PASS`;
+- `NO CANDIDATE SELECTED`.
 
-### F. Integridade criptográfica
-
-Se houver acesso real aos bytes:
-- recalcule SHA-256 de cada bundle e compare com os valores registrados;
-- recalcule os hashes dos arquivos extraídos e compare com o manifesto;
-- se o ZIP binário original estiver disponível, recalcule seu SHA-256 e tamanho;
-- esclareça a divergência de transcrição entre:
-  - valor transcrito no relatório da rodada 2: `...832a8d44...`;
-  - valor da verificação local anterior: `...832b8a44...`.
-
-Não declare verificação criptográfica se apenas comparou strings de hash declaradas.
-
-### G. Reexecução
-
-Somente se houver ambiente adequado e dependências disponíveis, execute testes e benchmarks pertinentes. Registre comando, versão de runtime/toolchain, ambiente, SHA, resultado e limitações. Caso contrário, marque cada item como NOT RUN, com motivo. Nunca converta SKIPPED/NOT RUN em PASS.
-
-## Findings da rodada 2 que devem ser reavaliados
-
-- F-AUD2-01: descompasso de SHA de referência na cadeia documental.
-- F-AUD2-02: addenda históricos supersedidos que mencionam R4/R5 CLOSED/APPROVED sob banners atuais de R3 HOLD.
-- F-AUD2-03: cobertura parcial do material técnico e ausência de execução local.
-
-Para cada finding, indique CONFIRMADO, RESOLVIDO, NÃO CONFIRMADO ou AINDA ABERTO, com evidência específica. Não altere nem apague registros históricos para fazer a documentação parecer consistente.
+Não inferir timing físico, snapshot integral de máquina SMS, 60 FPS, frame pacing ou desempenho de runtime Rust a partir dos protótipos Python.
 
 ## Formato obrigatório do relatório
 
-1. Identificação do SHA auditado e materiais realmente recebidos.
-2. Matriz de cobertura por bundle/arquivo.
-3. Integridade criptográfica: PASS, FAIL ou NOT RUN por objeto.
-4. Análise técnica P-A/P-D/P-E.
-5. Análise R2/R2-B.
-6. Análise dos crates Rust e congelamento de produção.
+1. SHA efetivamente examinado e confirmação de acesso.
+2. Matriz de cobertura arquivo a arquivo: estado `READ FULLY`, `READ PARTIALLY`, `NOT VERIFIED` ou `BLOCKED`.
+3. Integridade criptográfica por objeto: `PASS`, `FAIL` ou `NOT RUN`.
+4. Análise técnica de P-A/P-D/P-E com caminhos e funções/testes.
+5. Análise de independência R2/R2-B.
+6. Análise dos crates Rust e limites de produção.
 7. Análise de workflows/CI.
-8. Resultados de execução, com comandos e ambiente, ou NOT RUN.
-9. Findings classificados por severidade, com evidência e caminho/linha.
-10. Reavaliação dos F-AUD2-01/02/03.
-11. Parecer final com escopo e limitações inequívocos.
+8. Execução e compilação, ou `NOT RUN` com motivo.
+9. Findings por severidade, evidência, impacto e disposição.
+10. Reavaliação F-AUD2-01/02/03.
+11. Parecer final, escopo, limitações e itens não examinados.
 
-## Restrições de governança — obrigatórias
+## Restrições de governança
 
-- O SHA auditado é exclusivamente `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`.
-- Não aprovar automaticamente R3.
-- Não iniciar R4 nem R5.
-- Não selecionar P-A, P-D ou P-E.
-- Não autorizar código de produção CHRONOS/V2.
-- Não tratar R2-B como segundo oráculo independente.
-- Não transformar UNKNOWN, NOT COMPARABLE, SKIPPED ou NOT RUN em PASS.
-- Não inferir fidelidade física, timing de hardware, snapshot de máquina SMS completo, 60 FPS ou performance de runtime Rust a partir de protótipos sintéticos.
-- Não propor correções de código fora do escopo desta auditoria. Registre findings e recomendações separadamente.
+- O alvo é exclusivamente `b6acdeb1f4cd0e1649b59bc714a57073e2c82266`; não misture arquivos de outro commit.
+- Não aprovar R3 automaticamente nem escolher P-A/P-D/P-E.
+- Não iniciar R4/R5 dentro desta auditoria.
+- Não modificar R1/R2 ou código de produção.
+- Não promover UNKNOWN, NOT COMPARABLE, CANDIDATE-LOCAL, SKIPPED ou NOT RUN a PASS.
+- Não inferir fidelidade física ou desempenho de runtime a partir de protótipos sintéticos.
 
 ## Critério de qualidade
 
-Uma conclusão só é considerada corroborada quando aponta para conteúdo efetivamente lido ou teste realmente executado. Para toda afirmação técnica importante, forneça caminho e referência de função, teste ou seção. Se não houver evidência suficiente, use UNKNOWN.
-
-O parecer pode ser PASS WITH LIMITATIONS, PARTIAL ou INCONCLUSIVE conforme a cobertura real. Um parecer positivo não muda o estado formal do Gate R3.
+Toda conclusão material deve apontar para arquivo, seção, função, teste ou log realmente examinado. Se o conteúdo não foi acessado, classifique como UNKNOWN/BLOCKED. O resultado pode ser `PASS WITH LIMITATIONS`, `PARTIAL` ou `INCONCLUSIVE`, conforme a cobertura real. O parecer não altera o estado formal do Gate R3; a decisão de gate é registrada separadamente pelo responsável.
