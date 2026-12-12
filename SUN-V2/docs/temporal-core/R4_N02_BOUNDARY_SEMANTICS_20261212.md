@@ -1,7 +1,7 @@
 # R4-N02 — matriz de fronteiras COMMIT/irreversibilidade
 
-**Estado:** OPEN — HIGH; deve ser resolvido antes da aprovação de R5.  
-**Base:** R1 v0.3.22, R2 v0.3.22, R3 transaction core no snapshot main `1c87a6595d30a834fa50a9d0f086a66ec5ca0905`.  
+**Estado:** OPEN — HIGH; deve ser resolvido antes da aprovação de R5.
+**Base:** R1 v0.3.22, R2 v0.3.22, R3 transaction core no snapshot main `1c87a6595d30a834fa50a9d0f086a66ec5ca0905`.
 **Natureza:** revisão semântica de protótipos descartáveis; nenhuma decisão de produção.
 
 ## 1. Termos que não podem ser confundidos
