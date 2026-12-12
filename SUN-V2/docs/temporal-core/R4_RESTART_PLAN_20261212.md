@@ -1,11 +1,11 @@
 # SUN V2 — R4 restart plan and active adversarial review
 
-**Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance  
-**Estado:** IN PROGRESS — NOT APPROVED  
-**Início:** 12/12/2026  
-**Base de gates:** R1 v0.3.22 APPROVED; R2 v0.3.22 APPROVED; R3 APPROVED WITH ACCEPTED LIMITATIONS  
-**R3 evidence snapshot:** main merge `96facb4635fd0b4a7f014df153633d1a9df88de1`; validated PR HEAD `1dce14e51407ff74855a020784a139cd29817b9b`; CI #48930902013 SUCCESS.  
-**Autoridade:** iniciado sob a delegação de autoridade total do responsável e a autorização explícita para começar R4 imediatamente após R3.  
+**Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
+**Estado:** IN PROGRESS — NOT APPROVED
+**Início:** 12/12/2026
+**Base de gates:** R1 v0.3.22 APPROVED; R2 v0.3.22 APPROVED; R3 APPROVED WITH ACCEPTED LIMITATIONS
+**R3 evidence snapshot:** main merge `96facb4635fd0b4a7f014df153633d1a9df88de1`; validated PR HEAD `1dce14e51407ff74855a020784a139cd29817b9b`; CI #48930902013 SUCCESS.
+**Autoridade:** iniciado sob a delegação de autoridade total do responsável e a autorização explícita para começar R4 imediatamente após R3.
 **Produção CHRONOS/V2:** NÃO AUTORIZADA antes da aprovação vigente de R5.
 
 ## 1. Objetivo e limite
