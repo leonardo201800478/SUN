@@ -436,9 +436,10 @@ def cancel_operation(
     at_common: Fraction,
     book_watermark_common: object = _UNSET,
 ) -> OperationResult:
-    """Admit globally first, then classify the local operation boundary.
+    """Validate existing invariants, admit globally, then classify the local boundary.
 
-    C<=A(E) is LateInput before local boundary/lifecycle inspection. If C>A(E),
+    Structural state violations remain InvariantViolation. C<=A(E) is LateInput
+    before local boundary/lifecycle classification. If C>A(E),
     cancellation is accepted only before every declared boundary. C==B is
     Blocked while unresolved; C>B is LateInput even if dispatch has not yet
     applied B. Applied effects are preserved; no rollback is modeled.
@@ -455,6 +456,12 @@ def cancel_operation(
     ):
         return OperationResult(Outcome.INVALID_INPUT, operation, detail="operation/admission owner or profile mismatch")
 
+    state_error = _validate_state(operation)
+    if state_error is not None:
+        return OperationResult(
+            Outcome.INVARIANT_VIOLATION, operation, detail=state_error
+        )
+
     frontier_result = compute_admission_frontier(
         context, book_watermark_common=book_watermark_common
     )
@@ -470,10 +477,6 @@ def cancel_operation(
             Outcome.LATE_INPUT, operation, frontier,
             "C<=A(E) is retroactive; local boundary was not consulted",
         )
-
-    state_error = _validate_state(operation)
-    if state_error is not None:
-        return OperationResult(Outcome.INVARIANT_VIOLATION, operation, frontier, state_error)
     if operation.cancelled_at is not None:
         return OperationResult(
             Outcome.INVALID_INPUT, operation, frontier,
