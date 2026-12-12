@@ -1911,9 +1911,9 @@ Documentos publicados:
 
 ## R4-N02 — PSG address-matrix runtime subtest — 2026-12-12
 
-**PR:** [#1676 — SMS1 PSG address-matrix runtime differential](https://github.com/leonardo201800478/SUN/pull/1676)  
-**Branch:** `research/r4-n02-psg-sms1-differential-20261212`  
-**Base:** `e5642d974e989d44ca19da3abefcb23f09d2c569`  
+**PR:** [#1676 — SMS1 PSG address-matrix runtime differential](https://github.com/leonardo201800478/SUN/pull/1676)
+**Branch:** `research/r4-n02-psg-sms1-differential-20261212`
+**Base:** `e5642d974e989d44ca19da3abefcb23f09d2c569`
 **Scope:** research-only runtime observation; no production PSG/CHRONOS/V2 changes.
 
 ### Runtime evidence
