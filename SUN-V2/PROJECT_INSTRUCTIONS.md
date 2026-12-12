@@ -86,7 +86,7 @@ A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 AP
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** continuar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01/N02 foram dispostos com limitações; N03–N07 foram triados; R4-011/012 revalidados. Próximas verificações: TW/WAIT, IRQ/NMI/acknowledge, transações de barramento retomáveis/exactly-once e restore/replay de transações pendentes. Não alterar R1/R2 nem código de produção antes de R5.
+**Agora:** continuar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01 está disposto com limitação; N02 OPEN/HIGH: resolver COMMIT reversível, fronteira irreversível coincidente e fronteira posterior antes de R5. N03–N08 foram triados; N08 WAIT/TW/IRQ/NMI/ack PASS WITH SCOPE; R4-011/012 revalidados. Próximas verificações: transações de barramento retomáveis/exactly-once e restore/replay de transações pendentes. Não alterar R1/R2 nem código de produção antes de R5.
 
 **Depois:** R5 (decisão arquitetural, ADRs e interfaces) somente após R4 aprovado. Após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
 
