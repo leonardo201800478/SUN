@@ -276,6 +276,14 @@ def _validate_book(book: object) -> str | None:
             for boundary in tx.spec.irreversibility_boundaries
         ):
             return "pending irreversibility boundary precedes saved transaction progress"
+        if any(
+            boundary.identity not in applied_boundary_ids
+            and boundary.effect_marker_identity in completed
+            and boundary.at_common
+            == marker_by_id[boundary.effect_marker_identity].at_common
+            for boundary in tx.spec.irreversibility_boundaries
+        ):
+            return "coincident irreversibility boundary is missing from the atomic effect transition"
         if tx.ready_marker is not None and (
             type(tx.ready_marker) is not str or tx.ready_marker not in marker_by_id
         ):
