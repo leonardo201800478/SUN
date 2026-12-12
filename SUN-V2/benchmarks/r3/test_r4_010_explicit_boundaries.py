@@ -349,6 +349,41 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
                 self.assertEqual(restored_after.code, SnapshotCode.OK)
                 self.assertEqual(restored_after.restored_state, after_state)
 
+    def test_validator_rejects_commit_only_or_sample_only_coincident_intermediate(self):
+        for marker_kind in (MarkerKind.COMMIT, MarkerKind.SAMPLE):
+            with self.subTest(marker_kind=marker_kind):
+                identity = f"tx-forged-coincident-{marker_kind.value}"
+                descriptor = TxSpec(
+                    identity, 0, "cpu", "vdp",
+                    "write" if marker_kind == MarkerKind.COMMIT else "read",
+                    "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(2),
+                    0, 0,
+                    (TxMarker("effect", marker_kind, Fraction(1)),),
+                    (IrreversibilityBoundary("boundary", "effect", Fraction(1)),),
+                )
+                admitted = submit(TransactionBook(), descriptor)
+                active = start(admitted.book, identity)
+                reached = reach_next_marker(active.book, identity, Fraction(1))
+                if marker_kind == MarkerKind.COMMIT:
+                    intermediate_tx = replace(
+                        reached.transaction,
+                        state=TxState.IN_PROGRESS,
+                        ready_marker=None,
+                        committed=("effect",),
+                    )
+                else:
+                    intermediate_tx = replace(
+                        reached.transaction,
+                        state=TxState.IN_PROGRESS,
+                        ready_marker=None,
+                        sampled=(("effect", "0x5A"),),
+                    )
+                intermediate_book = TransactionBook((intermediate_tx,))
+                self.assertIsNotNone(_validate_book(intermediate_book))
+                rejected = cancel(intermediate_book, identity)
+                self.assertEqual(rejected.code, TxCode.INVARIANT_VIOLATION)
+                self.assertIs(rejected.book, intermediate_book)
+
     def test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect(self):
         for marker_kind in (MarkerKind.COMMIT, MarkerKind.SAMPLE):
             with self.subTest(marker_kind=marker_kind):
