@@ -89,8 +89,8 @@ def main() -> int:
         item for item in manifest["writes"]
         if (int(item["port16"]) & 0xC0) == 0x40
     ]
-    if len(expected) != 150:
-        raise RuntimeError(f"expected 150 PSG-selected writes, found {len(expected)}")
+    if len(expected) != 154:
+        raise RuntimeError(f"expected 154 PSG-selected writes, found {len(expected)}")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sun-ares-address-matrix-") as temp:
@@ -155,17 +155,21 @@ def main() -> int:
                     f"write mismatch at {index}: trace={write['address']:04X}/{write['data']:02X}, "
                     f"manifest={item['port16']:04X}/{item['data']:02X}"
                 )
-            expected_volume = item["data"] & 0x0F
+            state_check = item["stage"] not in ("tone0_period_latch", "tone0_period_data")
+            expected_volume = 0 if item["stage"] == "tone0_volume_max" else (item["data"] & 0x0F)
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
                 "data": write["data"], "ares_psg_clock_index": write["tick"],
-                "expected_tone0_volume": expected_volume,
+                "state_checked": state_check,
+                "expected_tone0_volume": expected_volume if state_check else None,
                 "observed_tone0_volume": observed_volume,
-                "pass": observed_volume == expected_volume,
+                "pass": (observed_volume == expected_volume) if state_check else None,
             })
 
-        failures = [item for item in observations if not item["pass"]]
+        failures = [item for item in observations if item["state_checked"] and not item["pass"]]
+        state_checked_count = sum(1 for item in observations if item["state_checked"])
+        state_pass_count = sum(1 for item in observations if item["state_checked"] and item["pass"])
         trace_output = args.output_dir / "ares-address-matrix.bin"
         shutil.copy2(trace, trace_output)
         result = {
@@ -184,8 +188,11 @@ def main() -> int:
             },
             "capture": "all ares-dispatched PSG writes and post-write channel-0 volume state",
             "observations": observations,
-            "pass_count": len(observations) - len(failures),
+            "pass_count": state_pass_count,
             "fail_count": len(failures),
+            "write_match_count": len(observations),
+            "state_checked_count": state_checked_count,
+            "state_not_checked_count": len(observations) - state_checked_count,
             "runtime_exit_code_after_external_trace_stop": exit_code,
             "limitations": [
                 "The ares hook records its own PSG dispatch and post-write software state, not a physical latch edge.",
