@@ -67,7 +67,7 @@ Every audit must pin a complete SHA, not just a moving branch name.
 | ares | https://github.com/ares-emulator/ares | `99a40a48677075c4b6b120ef69c656fe48fbed98` | 2026-12-02 | Broad Sega-family comparator |
 | MAME | https://github.com/mamedev/mame | `8049e6195ea0cdf1b82da4e9945fd5f76e833f9d` | 2026-12-12 | Independent driver/device comparator |
 | PicoDrive | https://github.com/notaz/picodrive | `91a378c503e3ae7fa1966b19b55b18f234b98f60` | 2026-11-22 | 32X/CD specialist comparator |
-| Mesen2 upstream | https://github.com/SourMesen/Mesen2 | `fabc9a62174f8734a113df6d244f5539ef6b8fcf` | 2025-07-15 | SMS/GG comparator; archived upstream |
+| Mesen2 upstream | https://github.com/SourMesen/Mesen2 | `b9fa69ddc6d0a331fb103fdb5eef6904305703c2` | 2026-06-04 | SMS/GG comparator; archived upstream |
 
 These pins are an audit baseline, not permanent recommendations. Re-pin when a new revision is material to a specific investigation and preserve the old SHA in the relevant record.
 
