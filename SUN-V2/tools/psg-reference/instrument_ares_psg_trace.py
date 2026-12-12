@@ -313,7 +313,47 @@ auto SN76489::power() -> void {""",
   }""",
     )
 
-    print("PASS: ares v148 exact-anchor PSG write/tick trace instrumentation")
+    psg = root / "ares/ms/psg/psg.cpp"
+    replace_once(
+        psg,
+        '#include "serialization.cpp"\\n',
+        '#include "serialization.cpp"\\n\\n#include <cstdio>\\n#include <cstdlib>\\n',
+    )
+    replace_once(
+        psg,
+        "    stream->frame(output / 4.0);",
+        """    stream->frame(output / 4.0);
+    // Disposable SUN research capture: native mono PSG sample before host resampling/filtering.
+    {
+      static std::FILE* pcm = nullptr;
+      static std::uint64_t samples = 0;
+      static std::uint64_t limit = 65536;
+      static bool initialized = false;
+      if(!initialized) {
+        initialized = true;
+        if(const char* path = std::getenv("SUN_PSG_PCM_FILE")) {
+          pcm = std::fopen(path, "wb");
+          if(!pcm) std::abort();
+          const char magic[8] = {'S','U','N','P','C','M','1','\\0'};
+          if(std::fwrite(magic, sizeof(magic), 1, pcm) != 1) std::abort();
+          if(const char* value = std::getenv("SUN_PSG_PCM_MAX_SAMPLES")) {
+            auto parsed = std::strtoull(value, nullptr, 10);
+            if(parsed) limit = parsed;
+          }
+        }
+      }
+      if(pcm) {
+        const double sample = output / 4.0;
+        if(std::fwrite(&sample, sizeof(sample), 1, pcm) != 1) std::abort();
+        if(++samples >= limit) {
+          std::fflush(pcm);
+          std::fclose(pcm);
+          pcm = nullptr;
+        }
+      }
+    }""",
+    )
+    print("PASS: ares v148 exact-anchor PSG write/tick and native PCM instrumentation")
     return 0
 
 
