@@ -185,6 +185,7 @@ Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effe
 
 ## 11. Validação e publicação do incremento R4-N02 — 12/12/2026
 
+- Esta alteração é uma extensão de pesquisa R4 sobre o protótipo descartável em `benchmarks/r3/`; não reabre nem reaprova o gate R3, cujo closeout permanece vinculado ao baseline `96facb4635fd0b4a7f014df153633d1a9df88de1` / HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`.
 - PR [#1667](https://github.com/leonardo201800478/SUN/pull/1667) integrada por squash; merge SHA `2dd0c140d6f8e824ddb20c0a07ec3e0c6308cb52`.
 - HEAD validado da PR: `d94ab573296292b7244928633685dec02aabe908`.
 - CI [#48934644166](https://github.com/leonardo201800478/SUN/actions/runs/48934644166): SUCCESS no HEAD exato. Windows Server 2025 x64, Python 3.14.10; suíte R3/R4 completa 550/550 PASS, 0 falhas, 0 erros; relatório `overall=PASS`; change-impact, source package exact SHA, documentation patch hygiene, P-A/P-D/P-E benchmark matrices e quality/unit aggregation SUCCESS.
