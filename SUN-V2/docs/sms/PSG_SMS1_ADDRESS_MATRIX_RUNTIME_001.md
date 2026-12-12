@@ -1,8 +1,8 @@
 # SMS1 PSG — address-matrix runtime differential 001
 
-**Status:** HARNESS IMPLEMENTED — RUNTIME CI PENDING  
-**Scope:** SMS1 PSG write address selection and observable channel-0 attenuation state  
-**Evidence class on successful runs:** OBSERVATION — pinned emulator behavior only  
+**Status:** HARNESS IMPLEMENTED — RUNTIME CI PENDING
+**Scope:** SMS1 PSG write address selection and observable channel-0 attenuation state
+**Evidence class on successful runs:** OBSERVATION — pinned emulator behavior only
 **Physical 315-5124 latch edge:** UNKNOWN
 
 ## 1. Question
