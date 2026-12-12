@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "r2_reference"))
 
 from chronos_reference import (  # noqa: E402
     ClockDomain as R2ClockDomain,
-    ReferenceState as R2ReferenceState,
+    make_state as r2_make_state,
 )
 from deadline_reference import (  # noqa: E402
     DeadlineBook as R2DeadlineBook,
@@ -87,15 +87,15 @@ def r2_frontier(ctx: AdmissionContext, *, book_watermark: object = None):
             domain.local_to_common,
             domain.common_offset,
             domain.progress_local,
+            Fraction(100),  # valid synthetic horizon required by the R2 state validator
         )
         for domain in ctx.domains
     )
-    state = R2ReferenceState(
+    state = r2_make_state(
         profile=ctx.profile,
         domains=r2_domains,
         expected_participants=ctx.expected_participants,
         watermark_common=ctx.watermark_common,
-        input_participants=(("deadline_cancel", ctx.expected_participants),),
     )
     book = R2DeadlineBook(watermark_common=book_watermark)
     return _cancellation_admission_frontier(book, state, owner=ctx.owner)
