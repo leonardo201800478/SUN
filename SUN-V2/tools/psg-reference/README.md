@@ -27,7 +27,8 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 - cold-start: first PSG write is a data byte (0x0F) before any latch byte. Run with BIOS disabled/absent and no prior PSG writes.
 - reset-first-data: same ROM bytes as cold-start, but run after the explicitly named emulator reset/software-init path. The exact path is mandatory manifest metadata.
 - volume-data: selects tone-0 attenuation, then sends data bytes without another latch.
-- address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1.
+- address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1. This is the bounded legacy address-state subtest.
+- address-protocol: for each of the 24 positive low-byte/high-byte candidates, sends the complete Tone-0 setup (period latch/data, channel-0 mute/unmute and the other channel mutes) through that same candidate address, then sends four alternating channel-0 volume writes. BC is loaded once per candidate; each subsequent write is LD A,n; OUT (C),A, with 7 T-states from the end of one OUT to the start of the next and no explicit delay. It is a software-generated stimulus schedule, not a silicon edge claim.
 - tone-period: one cold-start image per Tone-0 period: 0, 1, 2, 3, or 0x3FF.
 - tone2-noise-period: sets Tone-2 period 64, enables Tone-2-derived periodic noise, then rewrites Tone-2 to period 0, 1 or 2 while that noise mode is active.
 - noise-control: one cold-start image per fixed periodic/white rate control: E0, E1, E2, E4, E5, E6.
