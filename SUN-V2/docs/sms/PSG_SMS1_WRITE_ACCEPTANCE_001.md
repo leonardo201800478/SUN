@@ -147,9 +147,9 @@ The procedure is documented in [PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md](PSG_SMS1
 
 The software-visible PSG port and the `$40-$7F` PSG write address class are documented/strongly corroborated. The Bus Signals equation conflicts with the address tables from Charles MacDonald and other SMS Power documentation; it remains a source discrepancy and is not used as the decode model. The discrete SN76489AN timing is not sufficient to resolve the Sega integrated PSG's acceptance edge.
 
-**The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. Production `$7F` integration is pending the emulator differential needed to select a reproducible compatibility commit event; it does not require new physical hardware or equipment.
+**The physical SMS1 PSG silicon latch edge remains UNKNOWN.** The address class is a provisional SMS1 compatibility observation. The bounded emulator differential now corroborates post-instruction register effects for the tested address-matrix and candidate-specific setup/back-to-back stimuli (§§11–12). Production `$7F` integration still requires review of the pinned implementations' dispatch/commit points and completion of the remaining write/data classes; this software observation does not identify the physical latch edge.
 
-## 9. Address-matrix runtime subtest — partial result (2026-12-12)
+## 11. Address-matrix runtime subtest — partial result (2026-12-12)
 
 **Result:** PASS for the bounded software-visible address/register-state subtest. The document's overall status remains **SILICON EDGE UNKNOWN**; this is not acceptance of the physical PSG write boundary.
 
@@ -166,7 +166,7 @@ The candidate-specific complete-setup/back-to-back subtest is now PASS as an emu
 **Disposition:** software-visible address selection is corroborated for this bounded stimulus. Physical PSG write acceptance remains UNKNOWN. No VDP/PSG production integration or CHRONOS boundary selection is authorized by this result.
 
 
-## 10. Candidate-specific complete setup and back-to-back runtime result — 2026-12-12
+## 12. Candidate-specific complete setup and back-to-back runtime result — 2026-12-12
 
 **Result:** PASS for the bounded emulator-visible subtest; overall document status remains **SILICON EDGE UNKNOWN**.
 
