@@ -245,3 +245,41 @@ Sources:
 - A discriminating experiment must capture Z80 `/WAIT`, `/IORQ`, `/WR`, address/data and the PSG-visible output/state under a controlled burst of writes on identified 315-5124/315-5246 and gate-array revisions. No such hardware capture was performed here.
 
 **Decision:** standalone SN76489AN interface facts are not transferable to the SMS integrated PSG without board-specific evidence. N02 remains OPEN/HIGH.
+
+
+## 16. Board-revision cross-check: 315-5216 versus 315-5237
+
+The PAL/NTSC profile dimension cannot safely be represented by region alone.
+
+### 16.1 FACT — Sega service manual, specific board
+
+The Sega Master System Service Manual schematic sheet titled **IC BOARD P3 PAL VA1** identifies IC4 as gate array 315-5216 (with 315-5204 shown as an alternative in the parts listing) and IC5 as VDP 315-5124. This is a source-specific fact for the documented PAL VA1 board, not a universal statement about every PAL console.
+
+Source: [Sega Master System Service Manual, schematic sheet 1/2 and parts list](https://gamesx.com/wiki/lib/exe/fetch.php?media=schematics%3Asega_master_system_service_manual.pdf), PDF page 13 / parts-list entry for IC4/IC5.
+
+### 16.2 OBSERVATION — later PAL I/O ASIC report
+
+The SMS Power reverse-engineering discussion “315-5216 Deep Dive” reports that later PAL Master Systems replaced the 315-5216 with a 315-5237 I/O chip, while NTSC systems continued using 315-5216. This is a forum/reverse-engineering report, not a complete manufacturer revision matrix and not independently verified by this audit.
+
+Source: [SMS Power — 315-5216 Deep Dive](https://www.smspower.org/forums/20163-3155216DeepDive).
+
+### 16.3 HYPOTHESIS / UNKNOWN — revision reconciliation
+
+The service-manual PAL VA1 board and the later-PAL forum report can coexist if the gate-array population changed across board revisions. That explanation is plausible but remains an inference until the board/revision mapping is independently established.
+
+Unknowns:
+- exact board revisions/serial ranges using 315-5216 versus 315-5237;
+- whether 315-5204 is pin/function-compatible in the relevant PAL board;
+- which timing/control differences are introduced by 315-5237's reported clock integration;
+- whether $3E/$3F, controller reads, /KILLGA, interrupt routing or other I/O acceptance boundaries differ between these ASIC revisions;
+- whether the Mesen2 profile selection models these differences.
+
+### 16.4 N02 disposition
+
+- The matrix MUST identify **region + motherboard/PCB revision + gate-array part/revision + VDP part/revision** where the evidence supports those fields.
+- Do not map every PAL SMS1 to 315-5237; the Sega PAL VA1 service-manual schematic is a counterexample to that broad claim.
+- Do not map every PAL SMS1 to 315-5216; the SMS Power report identifies later PAL 315-5237 units.
+- Keep the I/O device/profile boundary for $3E/$3F and controller signals **UNKNOWN by board revision** until the population is resolved.
+- This finding affects profile identity and evidence coverage; it does not establish a specific electrical timing difference.
+
+**Decision:** region-only profile classification is insufficient for the I/O ASIC boundary inventory. N02 remains OPEN/HIGH.
