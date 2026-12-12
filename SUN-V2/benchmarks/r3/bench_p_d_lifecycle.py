@@ -316,8 +316,12 @@ def _measure_pair(
                     raise RuntimeError("CPU timer enabled but sample is absent")
                 samples_cpu.append(cpu)
 
-    _, pa_allocations = measure_traced_allocations(pa_operation)
-    _, pd_allocations = measure_traced_allocations(pd_operation)
+    pa_allocation_output, pa_allocations = measure_traced_allocations(pa_operation)
+    pd_allocation_output, pd_allocations = measure_traced_allocations(pd_operation)
+    if _projection_pa(pa_allocation_output) != expected:
+        raise RuntimeError(f"P-A {operation} allocation probe changed deterministic output")
+    if _projection_pd(pd_allocation_output) != expected:
+        raise RuntimeError(f"P-D {operation} allocation probe changed deterministic output")
 
     return {
         "family": family,
