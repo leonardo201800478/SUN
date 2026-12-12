@@ -7,7 +7,7 @@ from typing import Any
 
 PROTOCOL_VERSION = "2025-11-25"
 GEARSYSTEM_COMMIT = "7babc530c30b5bfd06f300a899e44074f8cadcbc"
-RATE = 223722
+RATE = 110000
 FRAMES = 110
 MAGIC = b"SUNPCM1\0"
 
@@ -82,7 +82,7 @@ def main() -> int:
     config_text="[General]\nVersion=10\n\n[Emulator]\nSystem=1\nZone=2\nRegion=1\nSMSBootrom=false\nSMSBootromPath=\n"
     (binary.parent/"config.ini").write_text(config_text,encoding="utf-8")
     os.environ["SUN_PSG_PCM_FILE"]=str(pcm_path)
-    os.environ["SUN_PSG_PCM_MAX_SAMPLES"]="400000"
+    os.environ["SUN_PSG_PCM_MAX_SAMPLES"]="200000"
     client=McpProcess(binary)
     try:
         initialized=client.request("initialize",{"protocolVersion":PROTOCOL_VERSION,"capabilities":{},"clientInfo":{"name":"sun-psg-pcm-capture","version":"1.0.0"}})
