@@ -206,9 +206,7 @@ def main() -> int:
             if loaded.get("success") is not True:
                 raise RuntimeError(f"diagnostic ROM load failed: {loaded}")
             tool_payload(client, "debug_pause")
-            for case in cases:
-                set_breakpoint(client, case["pc_after_out"])
-
+            set_breakpoint(client, cases[0]["pc_after_out"])
             observations = []
             for index, case in enumerate(cases):
                 if index == 0:
@@ -224,6 +222,7 @@ def main() -> int:
                 observations.append(row)
                 remove_breakpoint(client, case["pc_after_out"])
                 if index + 1 < len(cases):
+                    set_breakpoint(client, cases[index + 1]["pc_after_out"])
                     tool_payload(client, "debug_continue")
 
         failures = [row for row in observations if not row["pass"]]
