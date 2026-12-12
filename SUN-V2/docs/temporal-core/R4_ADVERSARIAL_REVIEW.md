@@ -2,8 +2,10 @@
 
 > **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de revisão adversarial R4, incluindo findings, waivers e limitações aceitas. Após reset de governança determinado pelo responsável, o estado vigente de R4 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
 
+> **Estado operacional vigente — 12/12/2026:** R3 foi APROVADO COM LIMITAÇÕES ACEITAS no closeout `R3_CLOSEOUT.md`; R4 está **IN PROGRESS — NÃO APROVADO**. A revisão atual é conduzida em `R4_RESTART_PLAN_20261212.md`. As conclusões, waivers e findings deste documento permanecem históricos até revalidação contra R1 v0.3.22, R2 v0.3.22 e R3 vigente.
+
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
-- **Estado histórico do relatório:** IN PROGRESS — NOT APPROVED na revisão original. **Estado vigente do gate R4: NÃO APROVADO**, aguardando nova sequência R1–R3 e revisão atual.
+- **Estado histórico do relatório:** IN PROGRESS — NOT APPROVED na revisão original. **Estado vigente do gate R4: IN PROGRESS — NÃO APROVADO**, conforme `R4_RESTART_PLAN_20261212.md` após R3 aprovado.
 - **Resultado desta rodada:** revisão adversarial preliminar concluída; revisão externa Gemini no SHA publicado em main pendente
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
 - **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
@@ -604,3 +606,20 @@ O responsável decide **não solicitar uma nova rodada Gemini para o mesmo conju
 **R4 está encerrado. R5 permanece BLOCKED / NOT STARTED.** A próxima etapa é exclusivamente R5: deliberação arquitetural final, seleção explícita de candidato, ADRs e plano de integração, considerando os limites aceitos acima. Não reabrir R4 apenas para tentar converter UNKNOWN, PARTIAL ou NOT COMPARABLE em PASS; reabrir somente diante de evidência nova que altere materialmente a decisão.
 
 **Autoridade:** decisão explícita do responsável pelo projeto em 30/11/2026: “Se corrigiu finalize a R4, nao temos o que fazer, se mandar ele revisar vai apontar as mesmas brechas”.
+
+
+---
+
+## 13. Reinício vigente de R4 após closeout R3 — 12/12/2026
+
+O histórico das seções anteriores, incluindo os findings R4-001…R4-012, waivers e closeout de 30/11/2026, é preservado sem alteração. Ele não constitui aprovação do gate R4 na sequência vigente após o reset de governança.
+
+R3 foi aprovado com limitações aceitas no closeout de 12/12/2026, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`. R4 foi iniciado imediatamente após esse fechamento sob a delegação de autoridade total do responsável.
+
+**Plano normativo vigente:** [R4_RESTART_PLAN_20261212.md](R4_RESTART_PLAN_20261212.md). Ele reavalia R1 v0.3.22, R2 v0.3.22 e R3 vigente. Não copiar automaticamente status ou waivers históricos: cada finding deve ser confrontado com os contratos e evidências atuais.
+
+**Prioridades iniciais:** R4-N01 (representação/overflow, resto/fase e conversões checked) e R4-N02 (marcadores COMMIT, irreversibilidade e janela de cancelamento). Em paralelo, confirmar que a proposta arquitetural não depende de W06 físico ou W07 B/C, ambos UNKNOWN/BLOCKED, e que W09 permanece candidate-local.
+
+**Inspeção externa:** não solicitada durante R4. Somente será considerada no fechamento da fase e se uma questão material exigir independência além da evidência interna.
+
+**Estado atual:** R4 IN PROGRESS — NOT APPROVED; R5 BLOCKED / NOT APPROVED; NO CANDIDATE SELECTED; nenhuma produção CHRONOS/V2 antes de R5.

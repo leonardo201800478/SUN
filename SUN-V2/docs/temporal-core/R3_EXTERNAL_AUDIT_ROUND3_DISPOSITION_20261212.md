@@ -116,3 +116,10 @@ Após o parecer independente completo, o responsável registra decisão formal e
 - W09: `CANDIDATE-LOCAL`.
 - C16: `SYNTHETIC_EXPERIMENT`; CPU-time `SKIPPED`.
 - Produção CHRONOS/V2: bloqueada até R5 vigente aprovado.
+
+
+---
+
+## Addendum — disposição operacional posterior (12/12/2026)
+
+O parecer INCONCLUSIVE permanece fiel ao que o auditor recebeu: não houve leitura dos seis bundles técnicos nem execução. Ele não é convertido em PASS, FAIL ou finding técnico. Pela política atual do responsável, não será solicitado novo acesso externo durante a fase. A lacuna técnica mensurável de C16 foi fechada por campanha interna vinculada ao SHA `1dce14e51407ff74855a020784a139cd29817b9b` / CI #48930902013. A necessidade de inspeção externa será reavaliada somente ao final de R4 e apenas se houver risco material que a revisão interna não consiga resolver.

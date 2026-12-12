@@ -169,3 +169,12 @@ O problema de entrega tem solução já disponível no GitHub: o push da `main` 
 **Próxima execução:** entregar esses dois links ao auditor; exigir confirmação de download, abertura e leitura arquivo a arquivo; solicitar a matriz e o parecer conforme `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`. Não reenviar duplicatas truncadas. Se o artefato não estiver acessível ao auditor, enviar grupos pequenos com confirmação explícita. Não alterar o SHA durante a avaliação.
 
 **Estado:** Etapa A permanece CONCLUÍDA; a avaliação externa técnica permanece INCOMPLETA; R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. A aprovação R3 exige parecer suficiente e decisão formal separada.
+
+
+## 9. Política de revisão por fase e conclusão interna de C16 (12/12/2026)
+
+O responsável determinou que inspeções externas sejam consideradas somente ao final de cada fase e apenas quando forem realmente necessárias. Portanto, a solicitação externa da rodada 3, que resultou INCONCLUSIVE por insuficiência de acesso, não será repetida nem ficará como dependência ativa. O registro histórico permanece preservado.
+
+A lacuna mensurável de C16 foi resolvida internamente: PR #1657 adicionou a matriz P-A/P-D para publicação contextual, admissão/arbitragem de cancelamento, dispatch, completion e microstep admission. CI #48930902013 no HEAD `1dce14e51407ff74855a020784a139cd29817b9b` passou; 540/540 testes R3; 96 pontos C16 com saídas equivalentes. A PR foi integrada à main pelo merge SHA `96facb4635fd0b4a7f014df153633d1a9df88de1`. Detalhes em `R3_C16_RESOURCE_AUDIT.md` §14.
+
+**Decisão de saída técnica:** FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, CPU-time SKIPPED_COARSE_RESOLUTION e C16 sintético permanecem limitações aceitas. Não há seleção de candidato. Nenhuma inspeção externa é necessária para fechar R3 no escopo dos protótipos descartáveis; o parecer incompleto da rodada 3 não é tratado como PASS nem FAIL técnico. Qualquer nova inspeção será avaliada somente no fechamento de R4, se uma questão material exigir independência externa.

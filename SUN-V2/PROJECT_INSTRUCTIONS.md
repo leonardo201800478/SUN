@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 09/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS nos respectivos closeouts. R3 NÃO APROVADO/HOLD; R4 NÃO INICIADO; R5 NÃO APROVADO. Nenhum candidato CHRONOS selecionado e nenhuma nova produção autorizada antes de R5. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 12/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 **APROVADO COM LIMITAÇÕES ACEITAS** no closeout vinculado ao snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; R4 **IN PROGRESS — NÃO APROVADO** conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; R5 NÃO APROVADO/BLOCKED. **NO CANDIDATE SELECTED.** Nenhuma produção CHRONOS/V2 antes de R5 vigente. Inspeção externa somente ao final da fase e quando materialmente necessária; não é requisito automático. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 ## 1. Papel, missão e escopo
 
@@ -62,23 +62,23 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 APROVADO no closeout exato; R2 v0.3.22 APROVADO no escopo do oracle independente, conforme `R2_CLOSEOUT_V0_3_22_20261209.md` (base `ddfb19b7688f45e47aaed84d0968a998b202c231`, CI #48209502800, merge #1629 `fae7501cb2b56149211ad9f525e7b98f1ff09e41`); R3 NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. R2-B é derivado, não um segundo oracle. Nenhum candidato foi selecionado e nenhuma produção CHRONOS/V2 está autorizada antes de R5.
+A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO no escopo do oracle independente SMS-NTSC; R3 **APROVADO COM LIMITAÇÕES ACEITAS** no snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; R4 **IN PROGRESS — NÃO APROVADO**; R5 NÃO APROVADO/BLOCKED. R2-B é derivado, não um segundo oracle. NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 está autorizada antes de R5.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
 | **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 é o próximo gate e permanece NÃO APROVADO. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
-| **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **GATE ATIVO — HOLD / NÃO APROVADO; correções e reconciliação em andamento.** R1 v0.3.22 e R2 v0.3.22 já estão aprovados. Reconciliar as lacunas materiais W05/FUP-01 e a proveniência das evidências, reutilizando resultados válidos e sem repetir campanhas sem hipótese nova. Nenhum candidato selecionado. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **NÃO INICIADO / NÃO APROVADO.** Revisões, waivers e limitações aceitas anteriormente são registros históricos; a revisão vigente deverá avaliar os artefatos reconciliados nos gates atuais. |
+| **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **APROVADO COM LIMITAÇÕES ACEITAS.** Closeout vigente em `docs/temporal-core/R3_CLOSEOUT.md`, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`; 540/540 testes R3 PASS e C16 pareado ampliado. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. NO CANDIDATE SELECTED. |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **IN PROGRESS — NÃO APROVADO.** Reinício vigente em `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; reavaliar R1 v0.3.22, R2 v0.3.22 e R3 fechado, preservando findings/waivers históricos apenas como insumo. |
 | **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **NÃO APROVADO.** ADR-0004/0005 e o dossiê R5 anterior permanecem históricos/propostas a revalidar. Não há autorização vigente para código de produção CHRONOS/V2. |
 
 ### Regras de transição
 
 1. **R1 v0.3.22 está APROVADO.** Preservar seu closeout e contratos; reabrir somente diante de defeito, contraexemplo ou evidência material nova.
 2. **R2 v0.3.22 está APROVADO** no escopo do oracle independente SMS-NTSC. Preservar o oracle e sua independência; R2-B continua derivado. Reabrir somente diante de defeito ou evidência material nova.
-3. **R3 é o gate ativo.** É descartável e comparativo; não promove código para produção. Resolver/dispor as lacunas materiais e reconciliar evidências antes de emitir closeout.
-4. **R4 começa somente após R3 aprovado** e exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente.
+3. **R3 está APROVADO COM LIMITAÇÕES ACEITAS** no closeout de 12/12/2026. Preservar FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 sintético e NO CANDIDATE SELECTED; não reabrir sem evidência material nova.
+4. **R4 está IN PROGRESS** após o closeout R3 e exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente. Seguir `R4_RESTART_PLAN_20261212.md`.
 5. **R5 começa somente após R4 aprovado** e exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
 6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
@@ -86,13 +86,13 @@ A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 AP
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** concluir R3 conforme o plano operacional do `ROADMAP.md`, incluindo AUD-W05-01, AUD-W05-02, descritores malformados, corpus W05 Windows x64 e reconciliação FUP-01/proveniência. Manter W06/W07/W09 e C16 em suas classificações vigentes. Não reabrir R1/R2 sem evidência material nova.
+**Agora:** executar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md`, priorizando R4-N01 (representação/overflow) e R4-N02 (COMMIT/irreversibilidade), sem alterar R1/R2 nem código de produção. Manter FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL e C16 sintético. Não reabrir R1/R2 sem evidência material nova.
 
-**Depois:** R4 (revisão adversarial do conjunto vigente) somente após R3 aprovado; R5 (decisão arquitetural, ADRs e interfaces) somente após R4 aprovado. Após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
+**Depois:** R5 (decisão arquitetural, ADRs e interfaces) somente após R4 aprovado. Após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
 
-**Disposição histórica R3:** `R3_CLOSEOUT.md` preserva o resultado anterior READY FOR R4 / NO CANDIDATE SELECTED; não é aprovação vigente de R3.
+**Disposição vigente R3:** `R3_CLOSEOUT.md` registra APROVADO COM LIMITAÇÕES ACEITAS no snapshot `96facb...`; não seleciona candidato nem autoriza produção.
 
-**Disposição histórica R4:** `R4_ADVERSARIAL_REVIEW.md` preserva as revisões, limitações e decisões anteriores; o gate atual R4 permanece NÃO APROVADO.
+**Disposição R4:** `R4_ADVERSARIAL_REVIEW.md` preserva revisões e waivers históricos; a revisão vigente está em `R4_RESTART_PLAN_20261212.md` e permanece NÃO APROVADA.
 
 ## 4. Z80, sistemas e escopo funcional
 
@@ -351,21 +351,19 @@ A interface desktop V2 permanece em **Slint**. Login, conta e configurações RA
 
 Referência normativa do escopo: `SUN-V2/docs/integrations/RETROACHIEVEMENTS.md`; acompanhamento: Issue #1619. Esta preparação não altera R0–R5 nem autoriza código de produção CHRONOS/V2 antes da aprovação vigente de R5.
 
-## 13. Protocolo obrigatório de publicação antes de auditoria externa
+## 13. Política de revisão externa por fase
 
-**Regra mandatória:** nenhuma auditoria externa de projeto, gate, arquitetura, código, testes, benchmark ou documentação pode ser solicitada/iniciada enquanto todos os artefatos que o auditor precisa inspecionar não estiverem publicados e acessíveis na branch `main`.
+**Regra mandatória:** inspeção externa não é automática nem requisito padrão de cada gate. Só pode ser considerada **ao final da fase**, depois da conclusão interna, e somente quando houver necessidade técnica material de independência que possa alterar a decisão ou reduzir risco não coberto adequadamente por CI, testes, rastreabilidade e revisão adversarial interna. Não solicitar inspeção externa durante a execução de uma fase nem para substituir trabalho interno incompleto.
 
-1. **Preparar o escopo completo:** identificar previamente todos os arquivos e diretórios necessários à avaliação: código-fonte, testes, fixtures, corpora, runners/scripts, benchmarks, workflows, documentação normativa, matrizes de rastreabilidade, relatórios, logs e manifestos de artefatos. Incluir dependências/submódulos quando aplicável e legalmente distribuíveis.
-2. **Concluir em branches/PRs:** desenvolver e revisar as alterações em branches próprias. Não usar links para branches temporárias, commits não mergeados, workspaces locais, anexos avulsos ou comentários de conversa como substitutos dos artefatos que precisam compor o pacote auditável.
-3. **Validar antes do merge:** executar revisão adversarial do diff, `git diff --check` e os checks/testes proporcionais ao conteúdo alterado. Mudanças somente documentais exigem revisão de conteúdo, links, consistência e higiene do diff; não exigem testes Rust sem justificativa. Respeitar todos os gates e critérios de CI vigentes. Não integrar PR com check obrigatório pendente, falho ou SKIPPED.
-4. **Publicar integralmente:** fazer merge das PRs aprovadas em `main` conforme a política Git vigente. Não iniciar a auditoria enquanto houver artefato obrigatório apenas em branch, PR aberta, commit local, arquivo anexado ou link externo não congelado.
-5. **Congelar a referência:** após o último merge, registrar o SHA completo de `main` que será auditado. Todos os arquivos, links internos, testes, fixtures, corpora, runners e evidências citados no brief devem existir nesse SHA. Não misturar arquivos de SHAs diferentes.
-6. **Preflight de acessibilidade:** conferir mecanicamente a existência dos caminhos e a resolução dos links no SHA congelado; conferir que o auditor consegue obter o conteúdo integral, e não apenas README, resumos ou trechos. Confirmar também que o pacote/ZIP completo foi gerado daquele SHA. Se algum item obrigatório estiver ausente, inacessível, truncado ou não versionável, corrigir/publicar primeiro ou declarar explicitamente a limitação e bloquear a auditoria que dependa dele.
-7. **Entregar um pacote autocontido:** fornecer URL do repositório, SHA completo, branch `main`, escopo, lista de caminhos obrigatórios, instruções de reprodução, comandos, critérios de decisão e limitações conhecidas. Quando a plataforma/revisor não puder navegar pelo repositório integral, gerar um ZIP completo a partir do SHA congelado e disponibilizá-lo junto ao brief. Excluir ROMs, BIOS, credenciais, segredos e artefatos privados; registrar exclusões e não alegar que o pacote é completo quanto a itens excluídos.
-8. **Exigir transparência do auditor:** o relatório deve declarar SHA efetivamente examinado, arquivos/diretórios efetivamente lidos, itens não encontrados/inacessíveis, testes e workflows efetivamente verificados, limites de acesso e conclusões sustentadas por evidência. A lista de escopo solicitada não pode ser apresentada como lista de arquivos efetivamente inspecionados.
-9. **Classificar acesso incompleto corretamente:** se o auditor não conseguir inspecionar material obrigatório, o resultado é `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`, conforme o contexto. Não converter ausência de acesso em defeito técnico, aprovação, reprovação ou finding confirmado. O auditor pode registrar hipóteses/perguntas, claramente rotuladas, mas não concluir sobre código/testes não examinados.
-10. **Manter imutabilidade durante a rodada:** não alterar o SHA auditado durante a avaliação. Toda correção posterior deve entrar por branch/PR e merge em `main`; se afetar o escopo, congelar novo SHA e solicitar nova avaliação desse estado atualizado.
-11. **Separar parecer e autoridade:** parecer de IA não aprova gate, não substitui CI/testes e não autoriza implementação. A decisão de gate permanece explícita, baseada no conjunto de evidências e nos critérios normativos.
-12. **Não abrir auditoria prematuramente:** prompts, briefs, convites ou pedidos a outras IAs só devem ser enviados depois de concluir os passos anteriores. Preparar internamente um prompt não equivale a iniciar a auditoria.
+1. **Concluir internamente primeiro:** implementar e documentar o escopo permitido da fase; executar revisão adversarial interna, testes discriminantes, CI, benchmarks e rastreabilidade proporcionais ao risco.
+2. **Publicar o resultado da fase:** integrar os artefatos aprovados em `main`, validar os checks obrigatórios e registrar o SHA exato. Não pedir revisão externa de branches temporárias, diffs incompletos ou artefatos não publicados.
+3. **Decidir se a inspeção é necessária:** identificar a questão material específica, a evidência independente que falta e como um parecer poderia mudar a decisão. Se não houver benefício técnico claro, registrar `EXTERNAL REVIEW NOT REQUIRED` e a justificativa no closeout.
+4. **Somente se necessária, preparar o pacote:** listar código, testes, fixtures, corpora, runners, benchmarks, workflows, documentação normativa, matrizes, relatórios e manifestos. Congelar um único SHA e conferir existência, links e acessibilidade. Gerar ZIP completo desse SHA quando a plataforma/revisor não puder navegar no repositório.
+5. **Proteger informações:** excluir ROMs, BIOS, credenciais, segredos e artefatos privados; registrar as exclusões e seus impactos. Não declarar o pacote completo quanto aos itens excluídos.
+6. **Entregar o escopo:** fornecer URL do repositório, SHA completo, caminhos, perguntas, critérios, comandos de reprodução e limitações. Gemini é a opção externa padrão quando a inspeção for necessária; outras IAs podem complementar se houver benefício e disponibilidade.
+7. **Exigir transparência:** o parecer deve declarar SHA efetivamente examinado, arquivos efetivamente lidos, itens inacessíveis, testes/workflows verificados, limites e conclusões sustentadas. Manifesto ou índice não equivale à leitura dos arquivos.
+8. **Classificar acesso incompleto:** se material obrigatório não for recebido/lido, registrar `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`. Ausência de acesso não é defeito técnico nem prova de aprovação/reprovação.
+9. **Manter imutabilidade:** não alterar o SHA auditado durante a rodada. Correções posteriores entram por branch/PR; se afetarem o escopo, publicar novo SHA e reavaliar somente o que mudou materialmente.
+10. **Separar parecer e autoridade:** parecer externo não substitui CI/testes nem aprova gate. A decisão permanece explícita e vinculada ao closeout da fase.
 
-**Critério de saída do preflight:** `READY FOR EXTERNAL AUDIT` somente quando todos os artefatos obrigatórios estiverem em `main`, o SHA estiver congelado, os caminhos/links estiverem verificados e o pacote integral estiver acessível. Caso contrário: `NOT READY / BLOCKED`, com a lista exata das pendências.
+**Critério de saída:** a fase pode ser fechada sem revisão externa quando a evidência interna for suficiente e os riscos residuais estiverem explícitos e aceitos. Quando uma inspeção externa for necessária, ela ocorre apenas depois da conclusão interna e publicação do pacote exato. Nunca atrasar a execução de uma fase aguardando uma revisão externa não justificada.

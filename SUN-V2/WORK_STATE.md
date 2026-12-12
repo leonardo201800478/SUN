@@ -1,12 +1,12 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO OPERACIONAL VIGENTE — 12/12/2026:** PR #1655 integrada à `main` pelo merge SHA `fb4084d03f85bb085e942e5cf9d0ff1bc2643fd8`. HEAD validado da PR `3607a0e80e645eb7508e45364a740c4b2425a1c8`; CI #48930114774 SUCCESS: change-impact, documentation patch hygiene, source package exact commit e Windows x64 quality/unit regression PASS. R2/R3/Rust/PowerShell/PSG/workflow validation/V1 isolation SKIPPED por não aplicabilidade, nunca PASS. O pacote-fonte do snapshot imutável `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` foi gerado no CI #48894568219, artifact #16578743908, tamanho externo 6.007.694 bytes, digest GitHub `sha256:1245b6de1524df389f048103423fbcb0efa24039dfb6858c45d321b119492615`. A auditoria externa da rodada 3 foi INCONCLUSIVE por falha de entrega; nenhum fonte Rust/Python foi lido, execução NOT RUN e hash independente NOT VERIFIED. **R3 HOLD / NÃO APROVADO; R4 NÃO INICIADO (autorizado para início imediato após R3 aprovado); R5 NÃO APROVADO; NO CANDIDATE SELECTED.**
+> **ESTADO OPERACIONAL VIGENTE — 12/12/2026:** PR #1657 integrada à `main` pelo merge SHA `96facb4635fd0b4a7f014df153633d1a9df88de1`; HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`, árvore idêntica. CI #48930902013 SUCCESS: R3 suite 540/540 PASS, zero falhas/erros; change-impact, R3 prototypes, workflow validation, V1 isolation, source package e Windows x64 quality/unit PASS. R2 full-suite, Rust workspace, PowerShell, PSG e docs hygiene SKIPPED por path applicability, nunca PASS. C16 pareado: 96 pontos, 30 amostras/ponto, saídas equivalentes P-A/P-D; artefato #16598226597, digest `sha256:ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b`. **R3 APROVADO COM LIMITAÇÕES ACEITAS**; FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 sintético, NO CANDIDATE SELECTED. **R4 IN PROGRESS — NÃO APROVADO**; plano `R4_RESTART_PLAN_20261212.md`. R5 BLOCKED; nenhuma produção CHRONOS/V2 antes de R5 vigente aprovado.
 >
 > **Triagem Etapa A:** F-01/V6 inventário documental dos 11 membros; F-02/V3 PARTIAL (R2→P-A e P-A→P-D diretos nos casos nomeados; P-D→R2 transitivo); F-03 disposto para a mutação persistente de `watermark_common` exercitada (CI #48864924040) e controle restaurado 538/538 (CI #48865472824), sem generalização; F-04 proveniência rastreada; F-05 publicado na `main`; F-06 CPU-time C16 SKIPPED por resolução grosseira; F-07 riscos de overflow/horizonte registrados sem decisão de representação; F-08 ratificado no SHA congelado `992581ced068d0f243355013aba553c20d12d46d`. FUP-01 PARTIAL.
 >
-> **Próximo trabalho:** reexecutar a auditoria externa sobre o SHA imutável `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` usando o artifact exato `16578743908` do CI #48894568219 e o brief `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`. A rodada recebida em 12/12 foi INCONCLUSIVE por falha de entrega; nenhum fonte Rust/Python foi lido. Não confundir a existência do pacote com leitura pelo auditor. Após parecer completo, decidir formalmente R3; somente então iniciar R4 conforme a autorização desta continuidade. R5 permanece dependente de R4 aprovado.
+> **Próximo trabalho:** executar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md`, começando pela revisão adversarial de representação/overflow e da fronteira COMMIT/irreversibilidade. A inspeção externa R3 inconclusiva permanece histórica; não solicitar nova rodada. Reavaliar inspeção externa somente no final de R4 e se materialmente necessária.
 >
-> **Barreiras:** CI verde ou parecer isolado não aprova R3; R4 depende de R3 formalmente aprovado (a autorização para início imediato após esse fechamento já foi concedida nesta continuidade); R5 exige R4 aprovado; nenhuma nova produção CHRONOS/V2 antes de R5 vigente. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
+> **Barreiras:** R3 está aprovado com limitações aceitas; R4 precisa de aprovação formal antes de R5; R5 precisa de aprovação vigente antes de qualquer nova produção CHRONOS/V2. Preservar W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, FUP-01 PARTIAL, C16 sintético e NO CANDIDATE SELECTED. SKIPPED não é PASS.
 >
 > **PRs:** #1634, #1636 e #1639 foram supersedidas pela #1642; preservar histórico e não retomar branches antigas sem inspeção de base/HEAD/dependências.
 
@@ -19,7 +19,7 @@
 **Política vigente de validação:** [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md) — evidência suficiente, testes discriminantes, benchmarks orientados a decisão e tratamento de UNKNOWN; gates e invariantes permanecem inalterados.
 
 **Documento operacional canônico:** este arquivo registra o ponto exato do trabalho ativo e permite retomar em outro chat sem depender de memória conversacional.
-**Última atualização:** 2026-12-11
+**Última atualização:** 2026-12-12
 **Branch do último closeout R1:** `docs/r1-v0.3.22-closeout-20261209`
 **Branch da política de governança proporcional:** `docs/governance-risk-proportional-20261209`
 **Baseline histórica da main após a PR #1494:** `89e9562a792d1e8b0a70dfb74ee6bd9ab4a6ab08` (não é o HEAD atual).
@@ -86,7 +86,7 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 HOLD/NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Ver closeouts vigentes e bloco operacional no topo. |
+| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 IN PROGRESS/NÃO APROVADO; R5 NÃO APROVADO/BLOCKED. Ver closeouts vigentes e bloco operacional no topo. |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | R2 reference oracle | `APROVADO — v0.3.22` | Oracle independente SMS-NTSC aprovado no closeout `R2_CLOSEOUT_V0_3_22_20261209.md`; R2-B permanece derivado, não segundo oracle. |
@@ -1694,3 +1694,15 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **Disposição:** F-AUD2-01 OPEN/NOT VERIFIED; F-AUD2-02 PARTIAL/NOT FULLY REASSESSED; F-AUD2-03 CONFIRMED como limitação de acesso desta rodada, sem defeito técnico confirmado.
 - **Próxima ação:** usar o artifact e a árvore GitHub no SHA congelado, confirmar recebimento/leitura arquivo a arquivo e obter parecer independente completo. Ver `R3_EXTERNAL_AUDIT_ROUND3_DISPOSITION_20261212.md` e `R3_EXTERNAL_AUDIT_ROUND3_REQUEST.md`.
 - **Gates:** R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 HOLD/NÃO APROVADO; R4 NÃO INICIADO, com autorização já concedida para início imediato após R3 aprovado; R5 NÃO APROVADO; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 antes de R5 vigente.
+
+
+---
+
+## Closeout R3 e início R4 — 12/12/2026
+
+- **R3:** APROVADO COM LIMITAÇÕES ACEITAS sob a delegação de autoridade total do responsável. Closeout vinculado ao snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; CI #48930902013 no HEAD validado `1dce14e...` (árvore igual ao merge), suíte R3 540/540 PASS, zero falhas/erros.
+- **C16:** 96 pontos P-A/P-D em publicação contextual, cancelamento, arbitragem, dispatch, completion e microstep admission; 30 amostras por ponto; equivalência de saída em 96/96. P-D tem p50 maior na maioria das categorias, mas não há candidato selecionado. CPU-time SKIPPED_COARSE_RESOLUTION.
+- **Limites aceitos:** FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; sem hardware SMS, runtime Rust, frame pacing ou gameplay validados.
+- **Inspeção externa:** rodada 3 INCONCLUSIVE por acesso insuficiente preservada como histórico. Nenhuma nova inspeção será solicitada agora; a política atual permite inspeção externa somente no final de fase e se materialmente necessária.
+- **R4:** IN PROGRESS — NOT APPROVED. Plano atual `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; prioridade R4-N01 (representação/overflow) e R4-N02 (COMMIT/irreversibilidade). Reavaliar achados históricos R4 contra R1 v0.3.22/R2 v0.3.22/R3 atual.
+- **R5:** NÃO APROVADO/BLOCKED até R4 aprovado. Nenhuma produção CHRONOS/V2 antes de R5.

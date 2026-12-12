@@ -414,3 +414,44 @@ Source inspection of `bench_p_a.py`, `bench_p_d_p_e.py` and `benchmark_statistic
 - Wall-time outliers may include host scheduler effects. These synthetic measurements are not production Rust performance, native heap/RSS, hardware SMS timing, frame pacing or 60 FPS evidence.
 
 This addendum closes identification of the APIs and the CPU-time rejection rule only. It does not upgrade CPU-time evidence or alter the C16 disposition: `SYNTHETIC_EXPERIMENT`.
+
+
+## 14. Paired P-A/P-D lifecycle and microstep matrix — CI #48930902013 (12/12/2026)
+
+**Validated code HEAD:** `1dce14e51407ff74855a020784a139cd29817b9b` (PR #1657).
+**Published main merge SHA:** `96facb4635fd0b4a7f014df153633d1a9df88de1`; Git tree is identical to the validated PR HEAD.
+**Workflow:** [CI #48930902013](https://github.com/leonardo201800478/SUN/actions/runs/48930902013) — SUCCESS for all applicable jobs.
+**Artifact:** `chronos-r3-pd-lifecycle-windows-48930902013`, ID `16598226597`, 30,074 bytes, GitHub digest and independently recalculated ZIP SHA-256: `ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b`. JSON SHA-256: `a36a641aafa2682c396ad7e2d43fdb4a07171c2e7074b4e766101508a1495e9a`. Retention through 11/01/2027.
+**Environment:** Windows Server 2025 x64, CPython 3.14.10; 5 warmups and 30 wall-time samples per point. Observed `thread_time_ns` resolution: 15,625,000 ns; CPU-time correctly `SKIPPED_COARSE_RESOLUTION`.
+
+### Coverage
+
+The matrix contains **96 points**:
+- 18 points each for contextual publication, cancellation admission, cancellation arbitration, dispatch and completion. Each operation crosses 1/4/16 participants × 8/32/128 deadlines × sparse/dense workload.
+- 6 microstep-admission points at chain depths 1, 4, 8, 16, 31 and 32. Depth 31 accepts microstep 32; depth 32 returns `ResourceExhausted` without mutating the input state.
+- P-A/P-D outputs were equivalent in all 96 points. The shared projection includes identity, generation, owner, common instant, effect, status, microstep, commutativity, pending cancellations and watermark.
+- Each point records p50/p95/p99/maximum, workload cardinalities and a separate `tracemalloc` probe (peak/current traced bytes and net-positive retained blocks/bytes). Fixture construction, JSON serialization and allocation probes are outside latency samples.
+
+### Relative p50 observations
+
+Ratio = P-D p50 / P-A p50, calculated per fixture; the table reports the median of the per-point ratios.
+
+| Operation | Points | Median ratio | Range | Points where P-D p50 was lower |
+|---|---:|---:|---:|---:|
+| Contextual publication | 18 | 1.9763x | 1.2563–2.4164x | 0/18 |
+| Cancellation admission | 18 | 1.3964x | 0.8366–1.8296x | 3/18 |
+| Cancellation arbitration | 18 | 1.7854x | 1.2908–2.1084x | 0/18 |
+| Dispatch | 18 | 1.5028x | 1.3056–1.8535x | 0/18 |
+| Completion | 18 | 1.5391x | 1.2877–1.8533x | 0/18 |
+| Microstep admission | 6 | 1.5708x | 1.1221–1.9710x | 0/6 |
+
+### Interpretation and limits
+
+- In this Windows/Python synthetic workload, P-D has higher p50 cost than P-A for most measured lifecycle operations and all six microstep points. Cancellation admission is mixed (P-D lower in 3/18 fixtures). This is a localized observation, not a universal performance ranking or a reason to select P-A.
+- **NO CANDIDATE SELECTED** remains. No P-D/P-E/P-A candidate is promoted by these measurements.
+- P-E remains the causal synchronization candidate; this matrix does not benchmark P-E deadline lifecycle. Watermark claim/close remains in the existing paired P-D/P-A matrix.
+- Microstep timing measures only synthetic admission cost. W06 physical phase remains UNKNOWN; W07 physical B/C relation remains UNKNOWN/BLOCKED. No physical ordering, microtiming or hardware behavior is inferred.
+- CPU-time was skipped due coarse timer resolution. `tracemalloc` is not total allocation churn, native heap, process RSS or Rust allocation evidence.
+- This is not production Rust performance, SMS hardware timing, integrated runtime, frame pacing, input-to-photon or 60 FPS evidence.
+
+**C16 disposition:** the previously missing paired synthetic measurement for P-D `schedule_microstep()` and contextual deadline lifecycle is now present. The accepted limits on native memory, total churn, CPU-time and hardware/runtime remain. This section supersedes earlier statements that no paired microstep benchmark existed; it does not change W06/W07 physical UNKNOWNs.
