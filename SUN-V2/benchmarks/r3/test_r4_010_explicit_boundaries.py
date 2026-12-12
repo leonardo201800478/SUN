@@ -210,6 +210,23 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         cancelled = cancel(sampled.book, descriptor.identity)
         self.assertEqual(cancelled.code, TxCode.LATE_INPUT)
 
+    def test_reversible_commit_without_boundary_remains_cancellable(self):
+        descriptor = TxSpec(
+            "tx-reversible-commit", 0, "cpu", "vdp", "write", "SMS-NTSC",
+            "payload", Fraction(0), Fraction(0), Fraction(2), 0, 0,
+            (TxMarker("effect", MarkerKind.COMMIT, Fraction(1)),),
+        )
+        admitted = submit(TransactionBook(), descriptor)
+        active = start(admitted.book, descriptor.identity)
+        reached = reach_next_marker(active.book, descriptor.identity, Fraction(1))
+        committed = commit_effect(reached.book, descriptor.identity, "effect")
+        cancelled = cancel(committed.book, descriptor.identity)
+        self.assertEqual(committed.code, TxCode.OK)
+        self.assertEqual(cancelled.code, TxCode.OK)
+        self.assertEqual(cancelled.transaction.state, TxState.CANCELLED)
+        self.assertEqual(cancelled.transaction.committed, ("effect",))
+        self.assertEqual(cancelled.transaction.applied_irreversibility_boundaries, ())
+
     def test_reversible_sample_without_boundary_remains_cancellable(self):
         descriptor = TxSpec(
             "tx-reversible-sample", 0, "cpu", "vdp", "read", "SMS-NTSC",
@@ -512,19 +529,24 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         applied = apply_irreversibility_boundary(
             book, "tx-boundary", "boundary", Fraction(2)
         )
-        state = AgendaState(transactions=applied.book)
-        captured = capture(
-            "P-D", state, profile="SMS-NTSC",
-            model_version="P-D-R3-W09-1", input_cursor=1,
+        cases = (
+            ("P-D", AgendaState(transactions=applied.book), "P-D-R3-W09-1", AgendaState()),
+            ("P-E", SyncState((), (), transactions=applied.book), "P-E-R3-W09-1", SyncState((), ())),
         )
-        self.assertEqual(captured.code, SnapshotCode.OK)
-        restored = restore(
-            AgendaState(), captured.artifact,
-            expected_candidate="P-D", expected_profile="SMS-NTSC",
-            expected_version="P-D-R3-W09-1",
-        )
-        self.assertEqual(restored.code, SnapshotCode.OK)
-        self.assertEqual(restored.restored_state, state)
+        for candidate, state, version, active in cases:
+            with self.subTest(candidate=candidate):
+                captured = capture(
+                    candidate, state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=1,
+                )
+                self.assertEqual(captured.code, SnapshotCode.OK)
+                restored = restore(
+                    active, captured.artifact,
+                    expected_candidate=candidate, expected_profile="SMS-NTSC",
+                    expected_version=version,
+                )
+                self.assertEqual(restored.code, SnapshotCode.OK)
+                self.assertEqual(restored.restored_state, state)
 
 
     def test_reach_next_marker_cannot_skip_an_eligible_pending_boundary(self):
