@@ -81,9 +81,8 @@ def main() -> int:
     pcm_path=args.output_dir/"gearsystem-tone0.pcm"
     config_text="[General]\nVersion=10\n\n[Emulator]\nSystem=1\nZone=2\nRegion=1\nSMSBootrom=false\nSMSBootromPath=\n"
     (binary.parent/"config.ini").write_text(config_text,encoding="utf-8")
-    env=os.environ.copy()
-    env["SUN_PSG_PCM_FILE"]=str(pcm_path)
-    env["SUN_PSG_PCM_MAX_SAMPLES"]="400000"
+    os.environ["SUN_PSG_PCM_FILE"]=str(pcm_path)
+    os.environ["SUN_PSG_PCM_MAX_SAMPLES"]="400000"
     client=McpProcess(binary)
     try:
         initialized=client.request("initialize",{"protocolVersion":PROTOCOL_VERSION,"capabilities":{},"clientInfo":{"name":"sun-psg-pcm-capture","version":"1.0.0"}})
