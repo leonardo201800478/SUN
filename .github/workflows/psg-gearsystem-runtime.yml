@@ -148,7 +148,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gearsystem-psg-pcm"
           python3 -u SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
-            --output-dir "$RUNNER_TEMP/gearsystem-psg-pcm" --frames 110
+            --output-dir "$RUNNER_TEMP/gearsystem-psg-pcm" --frames 18
 
       - name: Upload Gearsystem Tone 0 PCM evidence
         if: always()
