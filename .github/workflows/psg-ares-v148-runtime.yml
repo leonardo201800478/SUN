@@ -204,6 +204,11 @@ jobs:
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-address-matrix"
+          python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-address-protocol" \
+            --scenario address-protocol
 
       - name: Upload ares GEAR-005/006 trace artifacts
         if: always()
