@@ -248,8 +248,8 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
                     z.out_c_a_current_port(address, value, f"{prefix}_back_to_back_toggle_{index}")
 
     elif scenario == "tone-period":
-        if parameter not in (0, 1, 2, 3, 0x3FF):
-            raise ValueError("tone-period parameter must be 0, 1, 2, 3 or 0x3FF")
+        if parameter not in (0, 1, 2, 3, 254, 0x3FF):
+            raise ValueError("tone-period parameter must be 0, 1, 2, 3, 254 or 0x3FF")
         z.out_c_a(0x007F, 0x90, "tone0_volume_max")
         z.out_c_a(0x007F, 0xBF, "tone1_volume_mute")
         z.out_c_a(0x007F, 0xDF, "tone2_volume_mute")
