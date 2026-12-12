@@ -349,6 +349,44 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
                 self.assertEqual(restored_after.code, SnapshotCode.OK)
                 self.assertEqual(restored_after.restored_state, after_state)
 
+    def test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effect(self):
+        for marker_kind in (MarkerKind.COMMIT, MarkerKind.SAMPLE):
+            with self.subTest(marker_kind=marker_kind):
+                marker_id = "effect"
+                descriptor = TxSpec(
+                    f"tx-coincident-cancel-{marker_kind.value}", 0, "cpu", "vdp",
+                    "write" if marker_kind == MarkerKind.COMMIT else "read",
+                    "SMS-NTSC", "payload", Fraction(0), Fraction(0), Fraction(2),
+                    0, 0,
+                    (TxMarker(marker_id, marker_kind, Fraction(1)),),
+                    (IrreversibilityBoundary("boundary", marker_id, Fraction(1)),),
+                )
+                admitted = submit(TransactionBook(), descriptor)
+                active = start(admitted.book, descriptor.identity)
+                reached = reach_next_marker(
+                    active.book, descriptor.identity, Fraction(1)
+                )
+                blocked = cancel(reached.book, descriptor.identity)
+                self.assertEqual(blocked.code, TxCode.BLOCKED)
+                self.assertIs(blocked.book, reached.book)
+
+                if marker_kind == MarkerKind.COMMIT:
+                    applied = commit_effect(
+                        reached.book, descriptor.identity, marker_id
+                    )
+                else:
+                    applied = sample_marker(
+                        reached.book, descriptor.identity, marker_id, "0x5A"
+                    )
+                self.assertEqual(applied.code, TxCode.OK)
+                self.assertEqual(
+                    applied.transaction.applied_irreversibility_boundaries,
+                    (("boundary", Fraction(1)),),
+                )
+                late = cancel(applied.book, descriptor.identity)
+                self.assertEqual(late.code, TxCode.LATE_INPUT)
+                self.assertIs(late.book, applied.book)
+
     def test_coincident_boundary_may_not_be_applied_before_its_effect(self):
         descriptor = TxSpec(
             "tx-coincident-not-early", 0, "cpu", "vdp", "write", "SMS-NTSC",
