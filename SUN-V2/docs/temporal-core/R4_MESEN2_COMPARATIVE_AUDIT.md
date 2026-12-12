@@ -287,8 +287,8 @@ Unknowns:
 
 ## 17. Static audit of the Rust bus ledger and adapters
 
-**Baseline:** SUN main `bb667e3826e5874aefa320203716c067e0a8d40d` (the PR changes documentation only; these Rust files are unchanged).  
-**Files:** `crates/bus-core/src/lib.rs`, `crates/z80-bus-adapter/src/lib.rs`, `crates/z80-chronos-bridge/src/lib.rs`.  
+**Baseline:** SUN main `bb667e3826e5874aefa320203716c067e0a8d40d` (the PR changes documentation only; these Rust files are unchanged).
+**Files:** `crates/bus-core/src/lib.rs`, `crates/z80-bus-adapter/src/lib.rs`, `crates/z80-chronos-bridge/src/lib.rs`.
 **Classification:** FACT about candidate source structure; no runtime or hardware claim.
 
 ### 17.1 TransactionDescriptor and marker plans
