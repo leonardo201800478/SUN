@@ -177,6 +177,8 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         stages = {write["stage"] for write in manifest["writes"]}
         self.assertEqual(manifest["scenario"], "volume-data")
         self.assertTrue({"volume_latch_mute", "volume_data_byte_unmute", "volume_data_byte_mute"}.issubset(stages))
+        self.assertEqual(manifest["delay_loop_counts"][0], 0x0100)
+        self.assertGreater(manifest["delay_loop_counts"][1], 0x0100)
 
     def test_full_address_and_high_byte_matrix(self):
         _, manifest = self.build("address-matrix")
