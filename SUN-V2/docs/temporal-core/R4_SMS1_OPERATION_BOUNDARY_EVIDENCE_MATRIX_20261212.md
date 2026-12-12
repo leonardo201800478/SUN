@@ -293,7 +293,7 @@ All unsupported or unresolved operation/profile boundaries remain explicit. No g
 
 ### Runtime references and provenance
 
-- ares v148 SMS core `ms`, commit `0aafd85789215e84e1e43415c07d4c88461b7899`. Runtime workflow [#48981736298](https://github.com/leonardo201800478/SUN/actions/runs/48981736298) SUCCESS on harness commit `77edfa179807f34ada4ac89d4d7af3c5d5185d89`. Artifact `16619716972`, ZIP SHA-256 `b2d3dd16f83f2ed0f1d8be2c4981dec11d95be9eb2d3d7694d735edc84c9ac5e`; raw PSG trace SHA-256 `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
+- ares v148 SMS core `ms`, commit `0aafd85789215e84e1e43415c07d4c88461b7899`. Runtime workflow [#48981759690](https://github.com/leonardo201800478/SUN/actions/runs/48981759690) SUCCESS on harness commit `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. Artifact `16620221631`, ZIP SHA-256 `e908609286aea07b516b2e51e63e71145edbf6e30fd7fa09cdc0331928017777`; raw PSG trace SHA-256 `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
 - Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc). Headless MCP runtime job in workflow [#48981759740](https://github.com/leonardo201800478/SUN/actions/runs/48981759740) SUCCESS on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. Artifact `16620275453`, ZIP SHA-256 `f960c8a187c5d43592c165fe4ff63c02369f0477b13e8574dc040ecd5dc11374`.
 - Both generated ROMs have SHA-256 `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
 
