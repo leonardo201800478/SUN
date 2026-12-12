@@ -191,7 +191,9 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
     elif scenario == "volume-data":
         emit_tone0_setup(z)
         z.out_c_a(0x007F, 0x9F, "volume_latch_mute")
-        z.delay_loop()
+        # Keep the mute interval short enough for the following unmute to
+        # occur inside the bounded ~0.29 s PCM capture window.
+        z.delay_loop(0x0100)
         z.out_c_a(0x007F, 0x00, "volume_data_byte_unmute")
         z.delay_loop()
         z.out_c_a(0x007F, 0x0F, "volume_data_byte_mute")
