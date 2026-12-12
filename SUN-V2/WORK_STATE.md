@@ -290,7 +290,7 @@ Uma tarefa não pode ser marcada PASS porque compilou, porque um teste foi pulad
 
 ---
 
-## 6. Protocolo de fechamento de cada sessão/cha
+## 6. Protocolo de fechamento de cada sessão/chat
 
 Ao terminar qualquer sessão de trabalho, atualizar este documento na mesma branch/PR ou em uma PR documental própria, registrando:
 
@@ -308,7 +308,7 @@ Se nenhuma implementação ocorreu, registrar explicitamente `NO CODE CHANGE`; n
 
 ### Modelo de handoff para copiar no fim da sessão
 
-```tex
+```text
 SUN V2 — HANDOFF
 Data:
 Baseline main SHA:
@@ -1787,7 +1787,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 A(E) / local-boundary model — validation resul
+### R4-N02 A(E) / local-boundary model — validation result
 
 - PR branch `research/r4-n02-frontier-boundary-composition`; validated PR HEAD `1efcba8b9be9cacea281ecd5856fd9cbb3882ebb`.
 - CI [#48937211867](https://github.com/leonardo201800478/SUN/actions/runs/48937211867) SUCCESS.
@@ -1798,7 +1798,7 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - Evidence remains synthetic. N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED.
 
 
-### R4-N02 composition model — final adversarial review resul
+### R4-N02 composition model — final adversarial review result
 
 - Final validated PR HEAD: `a0446511e2b11d2fe3812631be0c04ba131aaa29`.
 - CI [#48937584254](https://github.com/leonardo201800478/SUN/actions/runs/48937584254) SUCCESS; R4-N02 suite 27/27 Windows x64 + 27/27 Ubuntu 24.04 (Python 3.14.4).
@@ -1967,3 +1967,29 @@ The exact-HEAD Ares rerun and complete PR checks were pending when this WORK_STA
 - R4 remains IN PROGRESS / NOT APPROVED; R5 remains BLOCKED.
 - R0/R1/R2/R3 statuses are unchanged. No candidate selected, no R1/R2 edits, no production CHRONOS/V2 implementation.
 - Next discriminating PSG increment: execute the remaining protocol pass with candidate-specific complete setup and back-to-back writes, preserving the same pinned profile/provenance and keeping PCM/software observations separate from physical latch claims.
+
+
+---
+
+## R4-N02 — candidate-specific PSG protocol runtime differential — 2026-12-12
+
+**Validated PR HEAD:** `39151544adab52e52c3fac4a78ea2c7eefd77605` (PR merge commit used by Actions: `128306912ced5ed87f3a2689ec2ebcb1f35ad9fe`). **Base main:** `e5642d974e989d44ca19da3abefcb23f09d2c569`.
+
+### Candidate-specific address protocol
+
+- Generated ROM SHA-256: `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528` (32,768 bytes), identical in both runtime artifacts.
+- 24 positive candidates (six low-byte addresses x four high-byte values), 11 PSG writes per candidate, 264 writes total.
+- Each candidate receives the complete seven-byte Tone-0 setup through that same 16-bit candidate address, followed by four alternating volume writes. BC is loaded once per candidate; adjacent OUT instructions have a generated 7-T-state gap with no explicit delay.
+- ares v148, pinned commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS. Artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. All 264 dispatched writes matched the manifest; 216 channel-0 state assertions PASS, 0 FAIL; two setup period writes per candidate are sequence-checked but not volume assertions.
+- Gearsystem 3.9.27, pinned commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless runtime job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS. Artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. All 264 write boundaries captured; 216 state assertions PASS, 0 FAIL. Runtime media info confirms Sega Master System / Export SMS / NTSC, not Game Gear or SG-1000; SMS boot ROM disabled. The runtime does not expose an SMS1-vs-SMS2 ASIC identity.
+- Independent artifact comparison: same ROM SHA; 264/264 stage identities, full 16-bit addresses and data bytes aligned; 216/216 comparable channel-0 volume states matched; zero mismatches.
+
+**Classification:** OBSERVATION of software-visible register behavior in two pinned emulator implementations. The 7-T-state interval describes only the generated Z80 stimulus. It does not establish a physical minimum, silicon latch edge, setup/hold interval, analog/PCM behavior, or internal SAMPLE/COMMIT boundary.
+
+### Harness-only CI failure and correction
+
+The Gearsystem workflow's separate disposable noise-delay instrumentation job failed after GEAR-003 completed its two 2,048-offset sweeps successfully. It then stopped at GEAR-004 because `gearsystem_volume_data_probe.py` required server version string `3.9.27`, while the instrumented build reports the pinned source short SHA with a `-dirty` suffix (`7babc53-dirty`). This is an identity-check mismatch, not a PSG state assertion failure. The headless address-matrix and address-protocol jobs in the same workflow passed. The probe was corrected to validate the pinned short source SHA prefix; an exact-HEAD rerun is pending.
+
+SUN V2 CI workflow [#49003985483](https://github.com/leonardo201800478/SUN/actions/runs/49003985483) SUCCESS. Documentation hygiene, ROM generator tests, workflow validation, V1 isolation guard, R3 source package and Windows x64 quality/unit aggregation passed. CHRONOS/R2/R3 and other out-of-scope jobs marked SKIPPED are not counted as PASS.
+
+**Gate impact unchanged:** R4-N02 OPEN/HIGH; R4 IN PROGRESS / NOT APPROVED; R5 BLOCKED. R0/R1/R2/R3 unchanged. No production CHRONOS/V2 implementation, no R1/R2 changes, no candidate selected, no merge.
