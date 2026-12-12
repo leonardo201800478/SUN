@@ -62,10 +62,23 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
+
+      - name: Run SMS1 address-matrix runtime capture
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
           mkdir -p "$RUNNER_TEMP/gearsystem-address-matrix"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
             --binary "$GEARSYSTEM_BINARY" \
             --output-dir "$RUNNER_TEMP/gearsystem-address-matrix"
+
+      - name: Run SMS1 candidate-specific back-to-back protocol
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          mkdir -p "$RUNNER_TEMP/gearsystem-address-protocol"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
             --binary "$GEARSYSTEM_BINARY" \
             --output-dir "$RUNNER_TEMP/gearsystem-address-protocol" \
