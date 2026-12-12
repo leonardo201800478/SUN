@@ -28,14 +28,14 @@ The disposable patch records `output / 4.0` in `ares/ms/psg/psg.cpp` after the M
 
 ### Gearsystem
 
-The disposable patch initializes the existing per-oscillator debug Blip buffers at 223,722 samples/s and exports channel 0 after `Sms_Apu::read_debug_samples` in `Audio::EndFrame`.
+The disposable patch initializes the existing per-oscillator debug Blip buffers at 110,000 samples/s and exports channel 0 after `Sms_Apu::read_debug_samples` in `Audio::EndFrame`.
 
 - Format: 8-byte `SUNPCM1\0` magic followed by signed 16-bit little-endian samples.
 - Channel: isolated Tone 0 debug buffer.
-- Default capture: 400,000 samples over 110 synchronous emulated frames.
+- Default capture: up to 200,000 samples over 110 synchronous emulated frames. The rate is deliberately below the 2,048-sample per-frame debug buffer capacity at NTSC frame cadence.
 - This is a Blip-interpolated debug stream, not the normal stereo mixer output.
 
-The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 4,096-sample debug buffer capacity per frame.
+The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 2,048-sample debug buffer capacity per frame.
 
 ## Comparison policy
 
