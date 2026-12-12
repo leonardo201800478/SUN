@@ -616,3 +616,55 @@ O pacote-fonte do SHA solicitado `b6acdeb1f4cd0e1649b59bc714a57073e2c82266` est�
 Disposições: F-AUD2-01 OPEN/NOT VERIFIED; F-AUD2-02 PARTIAL/NOT FULLY REASSESSED; F-AUD2-03 CONFIRMED apenas como limitação de acesso desta rodada. W05/FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 sintético; NO CANDIDATE SELECTED.
 
 **Gate R3: HOLD / NÃO APROVADO. R4: NÃO INICIADO. R5: NÃO APROVADO.** Este addendum não aprova gate, não seleciona candidato e não autoriza produção CHRONOS/V2. A transição para R4 depende de parecer externo suficientemente completo e aprovação formal de R3.
+
+
+---
+
+## 14. Closeout vigente do Gate R3 — aprovação com limitações aceitas (12/12/2026)
+
+### 14.1 Referência exata e autoridade
+
+- **Snapshot técnico publicado na main:** merge SHA `96facb4635fd0b4a7f014df153633d1a9df88de1`.
+- **HEAD validado da PR #1657:** `1dce14e51407ff74855a020784a139cd29817b9b`; a árvore Git do merge é idêntica à árvore do HEAD validado.
+- **CI vinculada ao HEAD exato:** [#48930902013](https://github.com/leonardo201800478/SUN/actions/runs/48930902013) — SUCCESS.
+- **Artefato de validação:** #16598291154; relatório geral `PASS`, suíte R3 540/540, zero falhas e zero erros.
+- **Artefato C16:** #16598226597; 96 pontos, 30 amostras por ponto, saída equivalente P-A/P-D em todos os pontos; digest ZIP `sha256:ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b`.
+- **Pacote-fonte exato:** #16598161468, gerado no mesmo run e associado ao HEAD validado.
+- **Autoridade:** em 12/12/2026, o responsável delegou autoridade total de condução e decisão do projeto e autorizou o início imediato de R4 após a conclusão de R3. Sob essa delegação, esta decisão de gate é registrada no snapshot acima.
+
+### 14.2 Evidência de saída
+
+| Critério | Resultado | Limite |
+|---|---|---|
+| R1 v0.3.22 | APROVADO, preservado | Nenhum contrato foi alterado nesta fase |
+| R2 v0.3.22 | APROVADO, preservado | O job R2 foi SKIPPED nesta CI por path applicability; não é uma nova execução R2 |
+| Suíte funcional R3 | 540/540 PASS, 0 falhas/erros | Protótipos descartáveis Python, Windows x64 |
+| Rastreabilidade FUP-01 | PARTIAL — aceito | NOT COMPARABLE e relações transitivas permanecem explícitas |
+| C16 | Coberto nos escopos sintéticos disponíveis | CPU-time SKIPPED_COARSE_RESOLUTION; tracemalloc não mede churn total/RSS/native heap |
+| P-A/P-D/P-E | NO CANDIDATE SELECTED | P-D teve maior custo p50 na maioria dos novos pontos de lifecycle; não é ranking universal |
+| W06 | UNKNOWN — aceito | Nenhuma fase física inferida |
+| W07 | UNKNOWN / BLOCKED — aceito | Benchmark de microstep mede custo sintético, não ordem física B/C |
+| W09 | CANDIDATE-LOCAL — aceito | Não equivale a snapshot integral da máquina SMS |
+| Hardware/runtime | NOT RUN / NOT VALIDATED | Nenhuma alegação de fidelidade física, Rust runtime ou 60 FPS |
+
+CI #48930902013: V2 change-impact, R3 disposable prototype suite, workflow validation, V1 isolation, source package e Windows x64 quality/unit regression = PASS. R2 full-suite, Rust workspace, PowerShell, PSG e documentation hygiene = SKIPPED por aplicabilidade; nenhum SKIPPED é contado como PASS. O relatório confirma R1/R2 protected-content hashes PASS e worktree CLEAN antes/depois.
+
+### 14.3 C16 — conclusão técnica
+
+R1 §16.14 agora possui observações sintéticas separadas para avanço/catch-up, sincronização, publicação, admissão/arbitragem de cancelamento, dispatch, microsteps, snapshot/restore e replay, nos escopos comparáveis disponíveis. O novo pareamento P-A/P-D mede publicação contextual, cancelamento, arbitragem, dispatch, completion e microstep admission. Os resultados exatos e a interpretação estão em `R3_C16_RESOURCE_AUDIT.md` §14.
+
+O resultado de performance não seleciona candidato. P-D apresentou mediana de razão p50 acima de 1,0 nas seis famílias medidas, exceto três fixtures de admissão de cancelamento; a medição é Python sintética e específica ao runner Windows. O projeto preserva P-A/P-D/P-E como alternativas sem vencedor.
+
+### 14.4 Inspeção externa
+
+A tentativa externa da rodada 3 permanece registrada como `INCONCLUSIVE — INSUFFICIENT ACCESS / DELIVERY BLOCKED`; ela não é convertida em PASS, FAIL ou finding técnico. Conforme a instrução atual do responsável, inspeção externa não é requisito automático de gate: só será considerada ao final de uma fase e se uma questão material exigir independência que CI, testes, rastreabilidade e revisão interna não forneçam.
+
+Para R3, não foi identificada questão residual cuja resposta externa alteraria a decisão permitida pelo gate: nenhum candidato é selecionado, nenhum comportamento físico é afirmado e todas as limitações relevantes foram explicitamente aceitas. Portanto, **não solicitar nova inspeção externa para R3**.
+
+### 14.5 Decisão formal
+
+<badge>APPROVED WITH ACCEPTED LIMITATIONS</badge>
+
+**Gate R3: APROVADO COM LIMITAÇÕES ACEITAS.** A aprovação fecha somente a fase de protótipos descartáveis, rastreabilidade e evidências C16 nos escopos declarados. FUP-01 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT; NO CANDIDATE SELECTED.
+
+**R4: INICIADO** sob a autorização de transição já concedida. **R5: NÃO APROVADO / BLOCKED até R4 aprovado.** Nenhuma nova produção CHRONOS/V2 é autorizada antes de R5 vigente aprovado. A aprovação de R3 não escolhe arquitetura, não aprova MachineTime(u128), estrutura de agenda, dispatcher, fases físicas ou snapshot integral SMS.
