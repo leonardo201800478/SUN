@@ -196,7 +196,7 @@ A FACT about the Z80 bus does not automatically become a FACT about the receivin
 - **Evidence:** Zilog UM008011-0816; R1 §8 and Z80 bus adapter contract.
 - **Limit:** the physical presence/source of external WAIT on supported SMS1 cartridge/peripheral combinations remains UNKNOWN. Do not insert WAIT into VDP/PSG without evidence.
 
-## 4. Cross-check of the Mesen2 audi
+## 4. Cross-check of the Mesen2 audit
 
 The existing comparative audit pins Mesen2 at commit b9fa69ddc6d0a331fb103fdb5eef6904305703c2 and inspects CPU, memory manager, VDP, PSG, control manager, FM and cartridge sources.
 
@@ -268,7 +268,7 @@ After this increment, apply the same evidence discipline to the VDP write path; 
 
 ### Reverse-engineering and board observations
 
-5. Charles MacDonald, *Sega Master System VDP documentation*, revision 04/14, pinned repository commit b7615f379f6685788a42100d71ba9474e82f783e: https://github.com/franckverrot/EmulationResources/blob/b7615f379f6685788a42100d71ba9474e82f783e/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.tx
+5. Charles MacDonald, *Sega Master System VDP documentation*, revision 04/14, pinned repository commit b7615f379f6685788a42100d71ba9474e82f783e: https://github.com/franckverrot/EmulationResources/blob/b7615f379f6685788a42100d71ba9474e82f783e/consoles/sms-gg/Sega%20Master%20System%20VDP%20documentation.txt
 6. SMS Power, *SMS I/O Controller Chips*: https://www.smspower.org/Development/SMSIOControllerChips
 7. SMS Power, *PAL Master System: POWER BASE PAL VA3*: https://www.smspower.org/Development/PALMasterSystemPOWERBASEPALVA3
 8. SMS Power, *PAL Master System: M4 POWER BASE/PAL 837-6097*: https://www.smspower.org/Development/PALMasterSystemM4POWERBASEPAL837-6097
