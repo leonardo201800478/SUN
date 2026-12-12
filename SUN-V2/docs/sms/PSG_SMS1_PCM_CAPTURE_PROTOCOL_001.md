@@ -13,7 +13,7 @@ Neither implementation is treated as a physical hardware oracle.
 
 ## Stimulus
 
-Both probes build the same SUN-authored `volume-data` diagnostic ROM through `build_sms1_psg_diag.py`. The fixture configures Tone 0 with the builder default period 254, enables it, and mutes the other channels. It then mutes Tone 0 briefly (0x0100 loop iterations), unmutes it using a data byte without a new latch, and leaves it audible for longer than the bounded ~0.29 s capture window before the final attenuation write. This avoids the Gearsystem audio path suppression for periods at or below 128 and ensures the PCM window contains a sustained tone after the volume-data operation. ROM bytes and SHA-256 are emitted in the capture metadata.
+Both probes build the same SUN-authored `volume-data` diagnostic ROM through `build_sms1_psg_diag.py`. The fixture configures Tone 0 with the builder default period 254, enables it, and mutes the other channels. It then mutes Tone 0 briefly (0x0100 loop iterations), unmutes it using a data byte without a new latch, and leaves it audible for longer than the bounded ~0.29 s capture window before the final attenuation write. The short mute delay is intentional: the default 0xFFFF delay would place the unmute outside the PCM capture interval. This avoids the Gearsystem audio path suppression for periods at or below 128 and ensures the PCM window contains a sustained tone after the volume-data operation. ROM bytes and SHA-256 are emitted in the capture metadata.
 
 ## Capture paths
 
@@ -35,7 +35,7 @@ The disposable patch initializes the existing per-oscillator debug Blip buffers 
 - Default capture: up to 32,000 samples over 18 synchronous emulated frames (~0.291 s). The rate is deliberately below the 2,048-sample per-frame debug buffer capacity at NTSC frame cadence.
 - This is a Blip-interpolated debug stream, not the normal stereo mixer output.
 
-The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 2,048-sample debug buffer capacity per frame.
+The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 2,048-sample debug buffer capacity per frame. The runner rejects a capture unless the DC-removed RMS exceeds 1e-5 and at least 100 mean-centered zero crossings are present, preventing a correctly sized but silent/transient-only artifact from being reported as PASS.
 
 ## Comparison policy
 
@@ -47,6 +47,9 @@ It intentionally does not:
 - treat the Gearsystem Blip stream as equivalent to ares native mixer samples;
 - infer physical SMS1 latch or analog behavior from PCM;
 - classify either emulator as correct based only on agreement.
+- compare captures unless both metadata files report PASS and contain the same ROM SHA-256 and scenario.
+
+The comparator also requires at least 100 mean-centered zero crossings in each capture. It is invoked with both PCM files and their adjacent JSON metadata files; see the runner CLI arguments.
 
 ## Evidence status
 
