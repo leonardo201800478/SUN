@@ -1709,3 +1709,51 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **Inspeção externa:** rodada 3 INCONCLUSIVE por acesso insuficiente preservada como histórico. Nenhuma nova inspeção será solicitada agora; a política atual permite inspeção externa somente no final de fase e se materialmente necessária.
 - **R4:** IN PROGRESS — NOT APPROVED. Plano atual `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; disposições iniciais em `R4_INITIAL_FINDINGS_20261212.md`. N01 disposto com limitação; N02 OPEN/HIGH; N03–N08 triados; N08 WAIT/TW/IRQ/NMI/ack PASS WITH SCOPE; R4-011/012 revalidados. Próximas verificações: transações de barramento retomáveis/exactly-once e restore/replay.
 - **R5:** NÃO APROVADO/BLOCKED até R4 aprovado. Nenhuma produção CHRONOS/V2 antes de R5.
+
+
+---
+
+## Auditoria comparativa Mesen2 — 12/12/2026
+
+- **PR:** [#1669](https://github.com/leonardo201800478/SUN/pull/1669), branch `research/r4-mesen2-sms-comparative-audit`, baseada na main `bb667e3826e5874aefa320203716c067e0a8d40d`.
+- **Documento:** `docs/temporal-core/R4_MESEN2_COMPARATIVE_AUDIT.md`; crosswalk referenciado em `R4_N02_BOUNDARY_SEMANTICS_20261212.md`.
+- **Referência fixada:** SourMesen/Mesen2 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, 2026-06-04; snapshot de arquivo Mesen2 v2.1.1, não MesenCE.
+- **Escopo inspecionado:** CPU, memory manager, VDP, PSG, FM, control I/O, console e mappers. Source inspection only; build/runtime Mesen2, ROM differential e hardware measurement NOT RUN.
+- **OBSERVATIONS:** status read VDP limpa flags; data read faz prefetch/incremento; data write usa slot VDP pendente; PSG atualiza estado após Run; $3E remapeia enable bits; $3F pode solicitar latch HCounter em TH rising; mappers têm janelas distintas; IRQ/NMI path inspecionado não expõe INT acknowledge independente por dispositivo.
+- **Decisão:** ADAPT para fixtures de software; REJECT ordem de chamada C++ como prova de timing físico; INSUFFICIENT EVIDENCE para boundaries de hardware. Nenhuma observação Mesen2 foi promovida a FACT de hardware.
+- **A(E):** permanece global e distinta; Mesen2 não demonstra admission frontier com participantes/conversões completos. R2 continua como oracle independente.
+- **Gate:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
+- **Integração:** PR #1669 aberta; CI e SHA final serão registrados após validação exata do HEAD.
+
+
+### PSG evidence refinement — 12/12/2026
+
+- TI SN76489AN data sheet is primary evidence for the **discrete SN76489AN only**: active-low CE/WE, READY, approximately 32-chip-clock transfer.
+- Sega PAL VA1 service-manual board inventory identifies 315-5216 + 315-5124 and no separate SN76489AN package; this does not reveal the custom integrated PSG's internal write interface.
+- SMS Power discussion of CPU waits explicitly leaves integrated SMS PSG timing unresolved. It is OBSERVATION/HYPOTHESIS, not physical proof.
+- SMS1 integrated PSG READY/WAIT coupling and acceptance latency remain UNKNOWN. The standalone chip's 32-cycle transfer must not be imported into SMS1.
+- References and exact limitations are in `R4_MESEN2_COMPARATIVE_AUDIT.md` §15. N02 OPEN/HIGH; R4 BLOCKED.
+
+
+### I/O ASIC board-revision cross-check — 12/12/2026
+
+- Sega PAL VA1 service-manual schematic identifies IC4=315-5216 (315-5204 alternate) and IC5=315-5124.
+- SMS Power 315-5216 deep-dive reports later PAL units with 315-5237 and NTSC units retaining 315-5216; this remains an OBSERVATION, not a complete board population specification.
+- Region-only profile identity is insufficient. Record PCB revision and gate-array/VDP part numbers where known; do not generalize 315-5216 or 315-5237 to all PAL systems.
+- Exact population and any timing/control differences remain UNKNOWN. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §16; N02 OPEN/HIGH.
+
+
+### Rust bus-ledger audit — 12/12/2026
+
+- Static review of `bus-core`, `z80-bus-adapter`, `z80-chronos-bridge` on the main baseline found no profile/device identity in `TransactionDescriptor`, opaque unregistered `DeviceSpecific(u16)`, four-marker fixed capacity, transaction-wide sample cancellability, and cancellation after any COMMIT without a separate irreversibility ledger.
+- Generic `InterruptAcknowledge` requires SAMPLE but does not require an explicit per-profile device-effect disposition/COMMIT.
+- Bridge only represents the DeviceSpecific edge at the current T3 grant; sub-T-state remains unsupported.
+- No Rust code changed. These are candidate-structure facts, not hardware behavior. N02 OPEN/HIGH. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §17.
+
+
+### Mesen2 profile identity limitation — 12/12/2026
+
+- Pinned Mesen2 source selects SMS model, region and SmsRevision; region is forwarded to VDP/PSG and selects its clock constants.
+- The inspected profile path has no explicit PCB revision or 315-5216/315-5237 gate-array part selector. It cannot resolve the PAL board population discrepancy.
+- SUN profile evidence must include PCB/gate-array/VDP part revisions when available. Exact mapping remains UNKNOWN; Mesen2 profile settings are not hardware identification.
+- See `R4_MESEN2_COMPARATIVE_AUDIT.md` §18; N02 OPEN/HIGH.

@@ -124,7 +124,7 @@ Esta matriz confronta R1 §7.5 com a documentação de interface SMS1 atualmente
 | Leitura VDP data `$BE` | I/O SAMPLE T3 é INFERENCE delimitada | Efeito de prefetch/read-buffer existe; relação da amostragem com alteração interna precisa de contrato de operação | Não generalizar boundary; mapear separadamente por operação de leitura |
 | Escrita VDP data/control `$BE/$BF` | I/O COMMIT periférico específico | Captura física interna do 315-5124 permanece UNKNOWN; integração VDP write continua BLOCKED | Sem boundary local aprovada; não conceder I/O write commit plan |
 | Escrita PSG SMS1 `$40-$7F` | I/O COMMIT periférico específico | Endereço de escrita é OBSERVATION bem corroborada; latch edge interno do 315-5124 permanece UNKNOWN | Requer diferencial de emuladores com versões/commits fixados para escolher evento de compatibilidade; não inferir T3/WR edge |
-| Escrita I/O control `$3E/$3F` (315-5216) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
+| Escrita I/O control `$3E/$3F` (315-5216/315-5237, conforme revisão de placa) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
 | Leitura controller `$DC/$DD`, counter/gun `$7E/$7F` | I/O SAMPLE T3 é INFERENCE delimitada | Nenhum efeito destrutivo comum foi demonstrado nesta auditoria; latch/strobe e diferenças regionais permanecem por perfil | Sem boundary universal; exigir mapping se um periférico tiver efeito destrutivo |
 | INT acknowledge — vetor Z80 | Ciclo M1/IORQ especial com dois TW automáticos; borda exata de captura do vetor UNKNOWN | A amostragem do vetor não implica o commit do dispositivo | Manter marcadores separados; não classificar vetor como boundary do efeito periférico |
 | INT acknowledge — efeito de dispositivo | `ACK_DEVICE_COMMIT(profile, device)` | Presença e fronteira do efeito interno permanecem UNKNOWN no R0/R1 para VDP/dispositivo | `NONE` exige evidência; se efeito existir, precisa de boundary própria; snapshot na janela ambígua continua UnsupportedSnapshot |
@@ -193,3 +193,72 @@ Teste: `test_cancel_at_coincident_boundary_frontier_is_blocked_until_atomic_effe
 - CI de push da `main` [#48934826609](https://github.com/leonardo201800478/SUN/actions/runs/48934826609) é uma execução separada vinculada ao merge SHA; seu resultado deve ser lido do GitHub, não inferido da CI da PR.
 
 **Disposição:** o incremento de representação candidate-local foi integrado e validado. Isso não resolve o mapping físico por operação/dispositivo/perfil; R4-N02 permanece OPEN/HIGH e R5 permanece BLOCKED. A execução 056309... FAIL permanece registrada como contraexemplo histórico, não como resultado do HEAD validado.
+
+
+## 12. Auditoria comparativa Mesen2 — 12/12/2026
+
+A inspeção estática do Mesen2 foi publicada em [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_MESEN2_COMPARATIVE_AUDIT.md), fixada no commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2` (04/06/2026). O repositório declara ser um arquivo da linha Mesen 2.1.1; a auditoria não usa um branch móvel como identidade de evidência.
+
+**OBSERVATIONS úteis para cobertura de testes:**
+- `SmsVdp::ReadPort()` limpa flags de status/IRQ/sprite; `ReadPort(data)` faz prefetch e incrementa o endereço.
+- Escritas de dados VDP são marcadas como pendentes e aplicadas em slots disponíveis pelo loop do VDP.
+- `SmsPsg::Write()` avança o PSG antes de alterar o registrador e reinicia o LFSR em escrita de controle de ruído.
+- `$3E` atualiza mapeamentos/enable bits; `$3F` pode solicitar latch do HCounter após transição TH.
+- Os mappers inspecionados têm janelas de registradores distintas; SRAM/cart RAM usa o caminho de memória mapeada, enquanto persistência de bateria é operação separada.
+- O caminho IRQ/NMI examinado não expõe uma transação independente de INT acknowledge com commit por dispositivo.
+
+**Limite decisivo:** as posições das chamadas C++ e dos efeitos no estado Mesen2 são OBSERVATIONS de software. Não estabelecem bordas elétricas, aceitação física, irreversibilidade ou fase comum de dispositivos SMS1. O commit não foi compilado nem executado nesta auditoria; nenhum teste de ROM ou medição física foi realizado.
+
+**Decisões:** ADAPT para novos fixtures diferenciais de software; REJECT para usar ordem de chamada como timing físico; INSUFFICIENT EVIDENCE para boundaries físicas. Nenhuma boundary física foi promovida a FACT e nenhuma linha do mapping SMS1 foi encerrada apenas por Mesen2.
+
+A(E) permanece independente e global conforme R1 §§16.1/16.12. O Mesen2 auditado não demonstra admissão causal com conjunto completo de participantes/conversões; não substitui R2 nem os testes R2/P-A existentes.
+
+**Estado:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; nenhum candidato selecionado.
+
+
+## 13. SN76489AN versus SMS integrated PSG — 12/12/2026
+
+A follow-up source cross-check is recorded in [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_MESEN2_COMPARATIVE_AUDIT.md), §15.
+
+- **FACT (chip-specific):** TI's SN76489AN data sheet defines active-low CE/WE, READY, and an approximately 32-chip-clock transfer for that discrete device.
+- **FACT (board-specific):** the inspected Sega PAL VA1 service-manual board lists IC4=315-5216 and IC5=315-5124, with no separate SN76489AN package in the board inventory.
+- **OBSERVATION/HYPOTHESIS:** SMS Power discussion differentiates the discrete SG-1000-style SN76489A wait path from the Sega integrated VDP/PSG and leaves SMS-specific timing unresolved.
+- **UNKNOWN:** whether the SMS 315-5124 integrated PSG has 32-clock latency, READY/WAIT coupling, internal buffering or a different acceptance mechanism.
+
+Do not import discrete SN76489AN READY/WAIT semantics into SMS1. Mesen2's software `Run()`-then-register-write order does not prove the SMS physical acceptance edge. N02 remains OPEN/HIGH.
+
+
+## 14. Revisão do perfil de I/O por placa — 12/12/2026
+
+A matriz da seção 7 deve identificar a revisão da placa e o gate array, não apenas NTSC/PAL. A auditoria Mesen2 §16 registra duas evidências com escopos diferentes:
+
+- **FACT (placa específica):** o service manual Sega para a placa PAL VA1 lista IC4=315-5216 (alternativa 315-5204) e IC5=315-5124.
+- **OBSERVATION (relato de reverse engineering):** a discussão SMS Power “315-5216 Deep Dive” relata substituição do 315-5216 por 315-5237 em sistemas PAL posteriores, mantendo 315-5216 em NTSC.
+- **HYPOTHESIS:** a divergência pode refletir revisões/épocas diferentes de placas PAL.
+- **UNKNOWN:** população exata por revisão/serial e qualquer diferença elétrica/temporal em $3E/$3F, controllers, /KILLGA ou IRQ.
+
+Consequência: não generalizar 315-5216 para todo PAL nem 315-5237 para todo PAL. Registrar região + PCB revision + gate-array part/revision + VDP part/revision quando identificados. A fronteira de I/O permanece UNKNOWN por placa. N02 OPEN/HIGH.
+
+
+## 15. Auditoria estática do ledger Rust candidato — 12/12/2026
+
+A auditoria de código foi consolidada em [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_MESEN2_COMPARATIVE_AUDIT.md), §17. Os arquivos examinados são `bus-core/src/lib.rs`, `z80-bus-adapter/src/lib.rs` e `z80-chronos-bridge/src/lib.rs`, na base main `bb667e3826e5874aefa320203716c067e0a8d40d`.
+
+**FACT sobre o candidato:**
+- `TransactionDescriptor` não contém profile nem identidade tipada de destino/dispositivo; `DeviceSpecific(u16)` é token opaco e não há registry ligando token a operação/endereço/device/profile/proveniência.
+- `MAX_MARKERS=4` limita cada array; a suficiência para todas as operações/perfis não foi demonstrada.
+- `cancellable_after_sample` é um booleano transacional, não classificação por SAMPLE marker.
+- `cancel()` rejeita após qualquer COMMIT; não existe ledger separado de irreversibilidade.
+- `InterruptAcknowledge` exige SAMPLE, mas o descritor genérico não exige disposição explícita do efeito do dispositivo nem COMMIT próprio.
+- O bridge só aceita a boundary DeviceSpecific representável no grant T3; sub-T-state permanece sem suporte e não é aproximado.
+
+**Implicação:** o ledger Rust candidato não representa ainda COMMIT reversível, boundary coincidente/posterior, irreversibilidade por marcador nem ACK_DEVICE_EFFECT por perfil. Isso não é defeito de hardware nem código de produção; é uma limitação estrutural da fatia candidata que impede seleção arquitetural sem revisão R5.
+
+Nenhum código Rust foi alterado. N02 OPEN/HIGH.
+
+
+## 16. Limite de identidade de perfil no Mesen2 — 12/12/2026
+
+A auditoria Mesen2 §18 confirmou que a seleção observada distingue `SmsModel`, região e `SmsRevision`, mas não identifica explicitamente revisão de PCB nem part number do gate array 315-5216/315-5237. A região PAL/NTSC define constantes de clock no código e é encaminhada ao VDP/PSG; isso é OBSERVATION da implementação, não medição física.
+
+Portanto, Mesen2 não resolve a divergência de população de I/O ASIC documentada na seção 14. A matriz SUN deve registrar model + region + console revision + PCB revision + gate-array part/revision + VDP part/revision quando disponíveis. O mapeamento exato continua UNKNOWN; não atribuir validade física ao perfil genérico de Mesen2.
