@@ -1741,3 +1741,11 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - SMS Power 315-5216 deep-dive reports later PAL units with 315-5237 and NTSC units retaining 315-5216; this remains an OBSERVATION, not a complete board population specification.
 - Region-only profile identity is insufficient. Record PCB revision and gate-array/VDP part numbers where known; do not generalize 315-5216 or 315-5237 to all PAL systems.
 - Exact population and any timing/control differences remain UNKNOWN. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §16; N02 OPEN/HIGH.
+
+
+### Rust bus-ledger audit — 12/12/2026
+
+- Static review of `bus-core`, `z80-bus-adapter`, `z80-chronos-bridge` on the main baseline found no profile/device identity in `TransactionDescriptor`, opaque unregistered `DeviceSpecific(u16)`, four-marker fixed capacity, transaction-wide sample cancellability, and cancellation after any COMMIT without a separate irreversibility ledger.
+- Generic `InterruptAcknowledge` requires SAMPLE but does not require an explicit per-profile device-effect disposition/COMMIT.
+- Bridge only represents the DeviceSpecific edge at the current T3 grant; sub-T-state remains unsupported.
+- No Rust code changed. These are candidate-structure facts, not hardware behavior. N02 OPEN/HIGH. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §17.
