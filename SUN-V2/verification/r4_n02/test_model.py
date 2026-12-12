@@ -354,6 +354,42 @@ class LocalBoundaryCompositionTests(unittest.TestCase):
         after = apply_boundary(committed, "b1", at_common=Fraction(8)).operation
         self.assertEqual(restore_operation(snapshot_operation(after)).operation, after)
 
+    def test_cancelled_suffix_cannot_apply_a_later_boundary(self):
+        ctx = context(cpu=Fraction(3), vdp=Fraction(2))
+        op = operation(
+            markers=(EffectMarker("write", MarkerKind.COMMIT, Fraction(2),
+                                  BoundaryStatus.DECLARED),),
+            boundaries=(IrreversibilityBoundary("b1", "write", Fraction(8)),),
+            progress=Fraction(2),
+            applied_markers=("write",),
+        )
+        cancelled = cancel_operation(ctx, op, at_common=Fraction(4))
+        self.assertEqual(cancelled.code, Outcome.ACCEPTED)
+        after = apply_boundary(
+            cancelled.operation, "b1", at_common=Fraction(8)
+        )
+        self.assertEqual(after.code, Outcome.INVARIANT_VIOLATION)
+        self.assertEqual(after.operation, cancelled.operation)
+
+    def test_invalid_global_conversion_blocks_before_local_boundary(self):
+        ctx = context(
+            domains=(
+                ClockDomain("cpu", Fraction(1), progress_local=Fraction(3)),
+                ClockDomain("vdp", Fraction(0)),
+            )
+        )
+        op = operation(
+            markers=(EffectMarker("write", MarkerKind.COMMIT, Fraction(2),
+                                  BoundaryStatus.DECLARED),),
+            boundaries=(IrreversibilityBoundary("b1", "write", Fraction(2)),),
+            progress=Fraction(2),
+            applied_markers=("write",),
+            applied_boundaries=("b1",),
+        )
+        result = cancel_operation(ctx, op, at_common=Fraction(100))
+        self.assertEqual(result.code, Outcome.INDETERMINATE)
+        self.assertEqual(result.operation, op)
+
     def test_same_instant_unordered_peer_does_not_gain_insertion_precedence(self):
         op = operation(
             markers=(
