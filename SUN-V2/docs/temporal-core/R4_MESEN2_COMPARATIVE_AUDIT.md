@@ -1,10 +1,10 @@
 # R4 — Mesen2 comparative audit of SMS bus and device effects
 
-**Status:** completed static source inspection; comparative observations only.  
-**Gate:** R4 IN PROGRESS / BLOCKED — NOT APPROVED.  
-**Finding:** R4-N02 OPEN / HIGH.  
-**SUN base:** `bb667e3826e5874aefa320203716c067e0a8d40d`.  
-**Branch:** `research/r4-mesen2-sms-comparative-audit`.  
+**Status:** completed static source inspection; comparative observations only.
+**Gate:** R4 IN PROGRESS / BLOCKED — NOT APPROVED.
+**Finding:** R4-N02 OPEN / HIGH.
+**SUN base:** `bb667e3826e5874aefa320203716c067e0a8d40d`.
+**Branch:** `research/r4-mesen2-sms-comparative-audit`.
 **Date:** 2026-12-12.
 
 ## 1. Purpose and evidentiary boundary
