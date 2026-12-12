@@ -1858,3 +1858,14 @@ Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4
 - Main HEAD desta base: `4b147f429cffc8648cfb3f65f5e2bf96548f2a79`. PR #1671 e PR #1672 já integradas; main push CI #48937949248 validou o merge de #1671 e main push CI #48938175773 validou o merge documental de #1672.
 
 **Estado final preservado:** N02 OPEN/HIGH; R4 IN PROGRESS / BLOCKED / NOT APPROVED; R5 BLOCKED. Próximo trabalho: matriz física SMS1 operation/device/profile com evidência primária.
+
+
+## R4-N02 — matriz de evidências físicas SMS1 (12/12/2026)
+
+- **Novo artefato documental na branch de continuidade:** [R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md](docs/temporal-core/R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md).
+- Escopo: operação × dispositivo × perfil, incluindo SAMPLE, COMMIT, aceitação interna, cancelabilidade, efeitos aplicados, snapshot/replay, fonte/revisão e incertezas.
+- Resultado: **PARTIAL INVENTORY**. Zilog define fronteiras do CPU/barramento, mas não as bordas internas de aceitação dos periféricos. A documentação Sega PAL VA1 confirma componentes de uma placa específica, não microtiming interno. VDP/PSG/gate-array/mapper/controller/INT-ack device boundaries permanecem UNKNOWN ou OBSERVATION conforme a linha.
+- A matriz preserva separadamente PAL VA1, PAL VA3, Japanese SMS1 e export NTSC; região isolada não é chave suficiente de perfil.
+- Próximo experimento proposto: executar o protocolo PSG differential já existente com ares v148 e MAME pinned master. Isso poderá estabelecer OBSERVATION de compatibilidade entre implementações, nunca um edge físico por si só.
+- **Gate:** N02 OPEN/HIGH; R4 BLOCKED / NOT APPROVED; R5 BLOCKED. Nenhuma implementação de produção CHRONOS/V2 ou alteração de R1/R2.
+- **Validação:** documentação apenas; testes Rust não aplicáveis. CI de higiene documental ainda pendente no HEAD resultante da branch.
