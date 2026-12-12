@@ -27,6 +27,16 @@ A arquitetura CHRONOS **híbrida mínima permanece uma proposta histórica em re
 
 O benchmark S0 da V1 foi encerrado como **não executado** e está fora dos gates do V2. Não procurar ROM OutRun, executar ou corrigir `perf-baseline-s0.ps1`, repetir medições ou criar benchmarks substitutos para preencher essa lacuna.
 
+## Estratégia de produto e compatibilidade
+
+A direção do produto, os critérios de priorização e o uso de referências comparativas estão formalizados em:
+- [Estratégia de produto, desempenho e compatibilidade](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md).
+- [Política e matriz de emuladores de referência](docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md).
+- [Auditoria técnica Genesis Plus GX](docs/research/GENESIS_PLUS_GX_TECHNICAL_AUDIT.md).
+- [Matriz de compatibilidade de jogos](docs/testing/GAME_COMPATIBILITY_MATRIX.md).
+
+Esses documentos ampliam a estratégia de pesquisa e validação, sem alterar a prioridade SMS-first, os gates R0–R5 ou a proibição de produção antes de R5.
+
 ## Instruções permanentes
 
 As regras oficiais de arquitetura, escopo, pesquisa, gates, Git/PR, CI, testes, agentes, desempenho e validação estão em [PROJECT_INSTRUCTIONS.md](PROJECT_INSTRUCTIONS.md). Em caso de conflito, prevalecem o estado vigente registrado em `ROADMAP.md` e as aprovações atuais dos gates; registros históricos não substituem decisões vigentes.
