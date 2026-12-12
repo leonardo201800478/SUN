@@ -2,8 +2,10 @@
 
 > **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de revisão adversarial R4, incluindo findings, waivers e limitações aceitas. Após reset de governança determinado pelo responsável, o estado vigente de R4 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
 
+> **Estado operacional vigente — 12/12/2026:** R3 foi APROVADO COM LIMITAÇÕES ACEITAS no closeout `R3_CLOSEOUT.md`; R4 está **IN PROGRESS — NÃO APROVADO**. A revisão atual é conduzida em `R4_RESTART_PLAN_20261212.md`. As conclusões, waivers e findings deste documento permanecem históricos até revalidação contra R1 v0.3.22, R2 v0.3.22 e R3 vigente.
+
 - **Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance
-- **Estado histórico do relatório:** IN PROGRESS — NOT APPROVED na revisão original. **Estado vigente do gate R4: NÃO APROVADO**, aguardando nova sequência R1–R3 e revisão atual.
+- **Estado histórico do relatório:** IN PROGRESS — NOT APPROVED na revisão original. **Estado vigente do gate R4: IN PROGRESS — NÃO APROVADO**, conforme `R4_RESTART_PLAN_20261212.md` após R3 aprovado.
 - **Resultado desta rodada:** revisão adversarial preliminar concluída; revisão externa Gemini no SHA publicado em main pendente
 - **Main-base da auditoria:** `c90df09d7b649afc2f35f1826165647482b4c99e`
 - **HEAD validado do pacote R4 e protótipos:** `74773e797dc066c6eaaca11d78800aca7930c5d5`
