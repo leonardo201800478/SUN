@@ -160,7 +160,15 @@ def _validate_spec(spec: object) -> str | None:
             or type(boundary.effect_marker_identity) is not str
             or target is None
             or not _exact(boundary.at_common)
-            or boundary.at_common <= target.at_common
+            or boundary.at_common < target.at_common
+            or (
+                boundary.at_common == target.at_common
+                and any(
+                    marker.identity != target.identity
+                    and marker.at_common == target.at_common
+                    for marker in spec.markers
+                )
+            )
         ):
             return "invalid irreversibility boundary descriptor"
         boundary_ids.add(boundary.identity)
@@ -529,9 +537,23 @@ def sample_marker(book: TransactionBook, identity: str, marker_id: str, sampled_
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid sample marker or value")
     if tx.state is not TxState.READY or tx.ready_marker != marker_id:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="sample is not the reached frontier")
+    # A coincident irreversibility boundary is part of the same immutable
+    # state transition as its SAMPLE effect. No TransactionBook value can
+    # expose the sample as applied while its coincident boundary is pending.
+    coincident_boundaries = tuple(
+        (boundary.identity, Fraction(boundary.at_common))
+        for boundary in tx.spec.irreversibility_boundaries
+        if (
+            boundary.effect_marker_identity == marker_id
+            and boundary.at_common == marker.at_common
+        )
+    )
     updated = replace(
         tx, state=TxState.IN_PROGRESS, ready_marker=None,
         sampled=tx.sampled + ((marker_id, sampled_value),),
+        applied_irreversibility_boundaries=(
+            tx.applied_irreversibility_boundaries + coincident_boundaries
+        ),
     )
     new_book = _store(book, updated)
     return _result(TxCode.OK, new_book, updated, sampled_value)
@@ -555,9 +577,23 @@ def commit_effect(book: TransactionBook, identity: str, marker_id: str) -> TxRes
         return _result(TxCode.INVALID_INPUT, book, tx, detail="invalid commit marker")
     if tx.state is not TxState.READY or tx.ready_marker != marker_id:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail="commit is not the reached frontier")
+    # A coincident irreversibility boundary is committed atomically with
+    # its effect marker. The returned immutable book exposes both ledgers
+    # together or neither; a later boundary remains independently applicable.
+    coincident_boundaries = tuple(
+        (boundary.identity, Fraction(boundary.at_common))
+        for boundary in tx.spec.irreversibility_boundaries
+        if (
+            boundary.effect_marker_identity == marker_id
+            and boundary.at_common == marker.at_common
+        )
+    )
     updated = replace(
         tx, state=TxState.IN_PROGRESS, ready_marker=None,
         committed=tx.committed + (marker_id,),
+        applied_irreversibility_boundaries=(
+            tx.applied_irreversibility_boundaries + coincident_boundaries
+        ),
     )
     new_book = _store(book, updated)
     return _result(TxCode.OK, new_book, updated)
