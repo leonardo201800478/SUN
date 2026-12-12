@@ -110,3 +110,36 @@ O TransactionBook continua sem calcular a fronteira global. A admissão C>A(E) d
 ### Resultado provisório
 
 A lacuna de representação para COMMIT/irreversibilidade coincidentes é **tecnicamente representável no protótipo** para um efeito indivisível sem marker concorrente no mesmo instante. Isso não fecha N02: falta mapear as operações SMS suportadas e integrar a admissão global com a regra local, inclusive cancelamento com C igual/antes/depois de A(E) e snapshot/restore de transações retomáveis. Nenhuma alteração em R1/R2 ou código de produção CHRONOS/V2 foi feita.
+
+## 7. Mapping preliminar por operação e dispositivo — SMS1
+
+Esta matriz confronta R1 §7.5 com a documentação de interface SMS1 atualmente publicada. Ela é um inventário de evidência e bloqueios, não uma declaração de que todas as operações já estão implementadas no V2.
+
+| Operação/dispositivo | Fronteira de SAMPLE/COMMIT | Classificação atual da irreversibilidade | Decisão R4-N02 |
+|---|---|---|---|
+| M1 opcode fetch / memória ROM | SAMPLE em T3 do M1 | Sem efeito de escrita identificado; irreversibilidade não atribuída ao SAMPLE de leitura | FACT para T3 conforme Zilog/R1; manter marcador de leitura sem boundary local, salvo dispositivo que declare efeito |
+| Leitura padrão de memória (RAM/ROM) | SAMPLE em T3 | Não há efeito destrutivo geral documentado para leitura comum; comportamento especial do destino não pode ser generalizado | INFERENCE delimitada para T3 não-M1; sem boundary universal |
+| Escrita em memória (RAM, janela de cartucho ou mapper) | COMMIT no WR deactivation | A borda de aceitação interna é específica do destino; o conjunto de fontes auditado não fornece mapping completo por chip/mapper/perfil | FACT para a desativação do pulso WR; irreversibilidade local ainda UNKNOWN por destino. Não inferir boundary coincidente apenas do COMMIT |
+| Leitura VDP status `$BF` | I/O SAMPLE T3 após TW automático é INFERENCE delimitada | A leitura limpa status/IRQ segundo a interface/documentação; a borda exata em que o efeito é aplicado não está demonstrada | Efeito destrutivo documentado, mas SAMPLE irreversível coincidente permanece UNKNOWN até localizar a fronteira compatível |
+| Leitura VDP data `$BE` | I/O SAMPLE T3 é INFERENCE delimitada | Efeito de prefetch/read-buffer existe; relação da amostragem com alteração interna precisa de contrato de operação | Não generalizar boundary; mapear separadamente por operação de leitura |
+| Escrita VDP data/control `$BE/$BF` | I/O COMMIT periférico específico | Captura física interna do 315-5124 permanece UNKNOWN; integração VDP write continua BLOCKED | Sem boundary local aprovada; não conceder I/O write commit plan |
+| Escrita PSG SMS1 `$40-$7F` | I/O COMMIT periférico específico | Endereço de escrita é OBSERVATION bem corroborada; latch edge interno do 315-5124 permanece UNKNOWN | Requer diferencial de emuladores com versões/commits fixados para escolher evento de compatibilidade; não inferir T3/WR edge |
+| Escrita I/O control `$3E/$3F` (315-5216) | WR do ciclo I/O como envelope; captura interna específica do periférico | O manual define a função software-visível; a borda interna de aceitação não foi estabelecida no conjunto auditado | UNKNOWN por dispositivo/perfil; não atribuir boundary universal |
+| Leitura controller `$DC/$DD`, counter/gun `$7E/$7F` | I/O SAMPLE T3 é INFERENCE delimitada | Nenhum efeito destrutivo comum foi demonstrado nesta auditoria; latch/strobe e diferenças regionais permanecem por perfil | Sem boundary universal; exigir mapping se um periférico tiver efeito destrutivo |
+| INT acknowledge — vetor Z80 | Ciclo M1/IORQ especial com dois TW automáticos; borda exata de captura do vetor UNKNOWN | A amostragem do vetor não implica o commit do dispositivo | Manter marcadores separados; não classificar vetor como boundary do efeito periférico |
+| INT acknowledge — efeito de dispositivo | `ACK_DEVICE_COMMIT(profile, device)` | Presença e fronteira do efeito interno permanecem UNKNOWN no R0/R1 para VDP/dispositivo | `NONE` exige evidência; se efeito existir, precisa de boundary própria; snapshot na janela ambígua continua UnsupportedSnapshot |
+| YM2413 Japanese SMS `$F0-$F2` | Fora do conjunto de operações suportadas nesta fase | Ports/roteamento são OBSERVATION; integração e edge não aprovados | Não incluir na matriz de suporte atual nem usar para fechar N02 |
+
+### Fontes e limites da matriz
+
+- R1 v0.3.22 §7.3–§7.6: marcadores independentes, WR deactivation, I/O write device-specific, INT acknowledge e restore.
+- `SMS_IO_DECODE_EVIDENCE.md`: manual Mark III para as funções software-visíveis; read de status VDP limpa a requisição de interrupção; borda de write VDP permanece UNKNOWN/BLOCKED.
+- `VDP_SMS1_001.md`: clear de flags/status read é OBSERVATION; edge físico de captura de escrita VDP UNKNOWN.
+- `PSG_SMS1_WRITE_ACCEPTANCE_001.md`: endereço PSG $40-$7F é OBSERVATION corroborada; latch edge interno UNKNOWN; integração depende de comparação de referências fixadas.
+- `Z80_BUS_ADAPTER_CONTRACT.md` e `Z80_IO_001.md`: o adaptador exige plano DeviceSpecific não-UNKNOWN para I/O write; sem plano bloqueia antes de avançar tempo.
+
+### Disposição
+
+A matriz mostra que o COMMIT de memória possui uma fronteira externa nomeada, mas a irreversibilidade interna ainda depende do destino; VDP/PSG/315-5216 e ACK de dispositivo têm fronteiras não resolvidas; status read tem efeito de estado documentado, mas a coincidência física com T3 não está estabelecida. Portanto, não há mapping suficiente para encerrar N02 como PASS. As operações com fronteira UNKNOWN devem continuar bloqueadas ou explicitamente fora do perfil executável até existir evento de compatibilidade sustentado por evidência. Isso não autoriza reduzir o escopo de gameplay por uma suposição silenciosa.
+
+A evidência A(E) permanece global e separada: R2 `test_cancel_frontier_includes_every_participant_progress`, `test_cancel_frontier_blocks_on_incomplete_participants`, `test_cancel_frontier_rejects_invalid_clock_conversion_without_mutation`, `test_cancel_frontier_accepts_exact_rational_participant_conversions` e `test_cancel_at_or_before_admission_frontier_is_late` são a referência normativa independente; os crosswalks P-A/R2 em R3 só valem para os casos explicitamente nomeados. O TransactionBook local não substitui esse cálculo.
