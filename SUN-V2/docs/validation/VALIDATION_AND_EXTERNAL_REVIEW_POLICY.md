@@ -20,23 +20,28 @@ A ausência de hardware físico é uma restrição operacional assumida, não um
 - Outras IAs poderão ser acionadas quando houver disponibilidade de créditos/tokens e benefício técnico claro.
 - A revisão externa não precisa ocorrer em toda alteração documental ou correção trivial; será usada conforme risco, complexidade e exigência do gate.
 
-### 2.2 Publicação integral, preflight e congelamento do SHA
+### 2.2 Momento e necessidade da revisão externa
 
-**Regra mandatória:** a revisão externa só pode ser solicitada depois que todo o material necessário à avaliação estiver publicado na branch `main`. Não basta que o README ou o relatório-resumo esteja disponível.
+**Regra vigente:** revisão externa é opcional, ocorre somente ao final de uma fase e só deve ser solicitada quando houver questão técnica material cuja avaliação independente possa alterar a decisão do gate ou reduzir risco que CI, testes, rastreabilidade e revisão adversarial interna não cubram adequadamente.
 
-1. Elaborar uma lista de escopo antes de pedir a auditoria: código, testes, fixtures, corpora, runners/scripts, benchmarks, workflows, documentação normativa, matrizes, relatórios, logs e manifestos que o auditor precisa examinar.
-2. Concluir cada alteração em branch e PR para `main`; executar auto-revisão, `git diff --check` e os checks proporcionais. Não fazer merge com checks obrigatórios pendentes, falhos ou SKIPPED. Para mudanças somente documentais, revisar conteúdo, links, consistência e higiene do diff; testes Rust não são exigidos sem justificativa.
-3. Fazer merge de todas as PRs que compõem o pacote. Nenhum artefato obrigatório pode permanecer apenas em branch, PR aberta, commit local, anexo da conversa ou link temporário.
-4. Depois do último merge, congelar e registrar o SHA completo de `main`. Todos os caminhos e referências do brief devem resolver nesse mesmo SHA; não combinar documentos, código ou resultados de SHAs diferentes.
-5. Executar preflight de existência e acessibilidade: abrir os arquivos completos, verificar links e caminhos, confirmar acesso aos testes/fixtures/corpora/runners e conferir a geração de um ZIP integral a partir do SHA congelado. Se o auditor não puder navegar no GitHub, entregar esse ZIP e o brief juntos.
-6. Excluir do pacote apenas itens que não podem ser distribuídos (ROMs, BIOS, segredos, credenciais e artefatos privados), registrar as exclusões e declarar o impacto delas no escopo. Não chamar o pacote de completo em relação ao que foi excluído.
-7. Entregar URL do repositório, branch `main`, SHA completo, lista de caminhos, escopo, perguntas, critérios de aceite, comandos de reprodução e limitações conhecidas.
-8. O auditor deve separar arquivos solicitados de arquivos efetivamente inspecionados e declarar SHA examinado, itens inacessíveis/não encontrados, testes e workflows verificados e limites de acesso.
-9. Se material obrigatório estiver ausente, truncado ou inacessível, não iniciar a auditoria dependente dele: corrigir/publicar primeiro. Se a limitação surgir durante a avaliação, classificar o resultado como `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`; ausência de acesso não é defeito técnico nem prova de aprovação/reprovação.
-10. Manter o SHA congelado durante a rodada. Correções posteriores entram por branch/PR; se afetarem o escopo, publicar novo SHA e repetir a avaliação sobre o estado atualizado.
-11. Parecer externo não substitui CI/testes e não aprova gate. A decisão permanece explícita e pertence ao responsável pelo projeto.
+- Não solicitar revisão externa no meio da fase, para substituir trabalho interno incompleto ou por rotina a cada PR.
+- Primeiro concluir internamente o escopo permitido, executar testes discriminantes e CI proporcional ao risco, reconciliar evidências e registrar findings/limitações.
+- Ao final, identificar a questão exata que exige independência externa, qual evidência falta e como o parecer poderia mudar a decisão.
+- Se não houver benefício material, registrar `EXTERNAL REVIEW NOT REQUIRED` no closeout, com justificativa. Não manter a fase bloqueada esperando uma revisão externa redundante.
+- Se a revisão for necessária, Gemini é o revisor externo padrão; outras IAs podem complementar quando houver benefício e disponibilidade.
 
-**Gate de prontidão:** somente solicitar/iniciar a revisão quando o preflight terminar como `READY FOR EXTERNAL AUDIT`. Caso contrário, registrar `NOT READY / BLOCKED` e as pendências exatas. Preparar um prompt internamente não constitui início da auditoria.
+#### Preflight obrigatório quando a revisão externa for necessária
+
+1. Elaborar uma lista de escopo: código, testes, fixtures, corpora, runners/scripts, benchmarks, workflows, documentação normativa, matrizes, relatórios, logs e manifestos.
+2. Concluir as alterações em branches/PRs e fazer merge em `main`. Executar auto-revisão, `git diff --check` e checks/testes proporcionais; não integrar com check obrigatório pendente, falho ou SKIPPED.
+3. Congelar um único SHA completo de `main`. Todos os arquivos e resultados citados devem pertencer a esse snapshot; não misturar SHAs.
+4. Conferir mecanicamente caminhos, links e acessibilidade integral. Gerar ZIP completo do SHA quando o revisor não puder navegar pelo GitHub.
+5. Excluir ROMs, BIOS, credenciais, segredos e artefatos privados; registrar exclusões e seus impactos.
+6. Entregar URL, SHA, caminhos, escopo, perguntas, critérios, comandos de reprodução e limitações.
+7. Exigir que o auditor declare o SHA examinado, arquivos realmente lidos, itens inacessíveis, testes/workflows verificados e limites. Índice/manifesto não equivale a leitura.
+8. Se houver acesso insuficiente, classificar como `BLOCKED` ou `INCONCLUSIVE — INSUFFICIENT ACCESS/EVIDENCE`; não inferir defeito técnico ou aprovação.
+9. Manter o SHA imutável durante a rodada. Correções posteriores entram por PR e, se materiais, exigem novo snapshot.
+10. Parecer externo não substitui CI/testes nem aprova gate; a decisão continua explícita no closeout da fase.
 
 ### 2.3 Autoridade e tratamento dos pareceres
 
@@ -130,8 +135,8 @@ A ausência de consoles físicos não reduz os critérios de desempenho do SUN:
 Esta política não altera retroativamente gates aprovados nem relaxa seus critérios técnicos. Ela define o método viável de revisão externa e obtenção de evidências:
 
 - R0/R1/R2 preservam seus registros e resultados originais.
-- R3/R4 podem usar revisão Gemini vinculada ao SHA completo publicado em `main`; não há requisito de revisor humano.
-- R5 continua exigindo aprovação arquitetural explícita do responsável, com relatório Gemini, CI, testes, evidências e findings devidamente dispostos.
+- R3/R4 podem usar revisão externa Gemini somente ao final da fase e se uma questão material exigir independência; não é requisito automático. A ausência de revisão externa deve ser justificada no closeout quando não for necessária.
+- R5 exige aprovação arquitetural explícita do responsável, com CI, testes, evidências e findings devidamente dispostos; revisão externa só é solicitada se materialmente necessária ao final da fase.
 - Nenhum código de produção CHRONOS/V2 antes da aprovação R5.
 - Testes de console físico não são exigidos para R4, R5 ou para os gates posteriores; UNKNOWNs físicos permanecem documentados e são tratados conforme impacto em jogos.
 
