@@ -158,3 +158,17 @@ A revisão estática de `SUN-V2/crates/bus-core/src/lib.rs`, `z80-bus-adapter/sr
 **Classificação:** FACT sobre a estrutura/código atual do candidato Rust; UNKNOWN sobre se cada SAMPLE é irreversível e sobre as boundaries internas de dispositivos SMS. Não foi feita alteração nesses crates, pois N02 está em R4 e produção CHRONOS/V2 permanece vedada até R5.
 
 **Implicação para R5:** não selecionar nem integrar o ledger Rust sem revisar a semântica de `cancellable_after_sample`, separar efeito COMMIT de irreversibilidade e fornecer mapping por marker/operação/dispositivo/perfil. O limite de quatro markers e a ausência de snapshot composto são questões de capacidade/integração, não justificativa para inventar fases físicas.
+
+## 9. Evidência PSG já existente — PR #1551, limite para N02
+
+A pesquisa paralela `research/psg-pcm-001-capture` foi inspecionada para evitar duplicar campanhas. PR [#1551](https://github.com/leonardo201800478/SUN/pull/1551) permanece OPEN e não integrada; o HEAD da PR é `c54d9698cf6a686f70b58709c4db75fc530a0368`, enquanto a execução documentada #47341748807 validou o snapshot `76a9249dab6303a9b460d1c026980c408fa1de50`.
+
+- Ares v148 é fixado em `0aafd85789215e84e1e43415c07d4c88461b7899`; MAME source-only em `20d278a27f121c8ef0ca561622267775fa9cab9d`; Gearsystem continua non-authoritative.
+- O instrumentador Ares registra `psg_write_before/after` dentro de `SN76489::write()` com o contador de PSG ticks atual. Isso prova a ordem interna da chamada na implementação Ares, mas o tick registrado é o domínio do PSG, não um timestamp Z80/CHRONOS nem uma medição da borda de I/O.
+- Ares `CPU::out()` encaminha a classe `$40-$7F` para `psg.write(data)`. MAME `sms.cpp` encaminha a mesma classe ao callback `sega315_5124_device::psg_w`; a auditoria MAME do plano é source-only, sem build/runtime trace no SMS1.
+- O trabalho de PR #1551 discrimina estado/output do SN76489 (pré-shift, latch, mute, rewrite e reset) e PCM PSG-only. Não mede o ponto de commit do barramento entre Z80 OUT e a aceitação interna do PSG.
+- A própria documentação de `PSG_SMS1_WRITE_ACCEPTANCE_001.md` mantém o silicon edge UNKNOWN e exige comparação runtime de duas implementações com ROM, trace de I/O e ordem de efeitos fixados antes de escolher um evento de compatibilidade.
+
+**Classificação:** FACT sobre os pontos de chamada e traces das implementações fixadas; OBSERVATION sobre as saídas capturadas; UNKNOWN sobre a borda física e sobre a equivalência de timestamp Z80 do callback. A evidência existente reduz a lacuna de estado interno do PSG, mas não fecha o mapping COMMIT/irreversibilidade para I/O write.
+
+**Ação sem duplicação:** não reexecutar PCM/latch/reset da PR #1551 como se fossem evidência de commit. O próximo discriminante específico de N02 precisa instrumentar, no mesmo fixture e em dois runtimes independentes, o evento CPU I/O-cycle/OUT, callback de dispositivo, clock-domain conversion e primeiro efeito observável. Até isso existir, PSG I/O write permanece BLOCKED para integração temporal e N02 permanece OPEN.
