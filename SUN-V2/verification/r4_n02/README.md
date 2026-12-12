@@ -32,7 +32,7 @@ Global admission has precedence: (C \le A(E)) is LateInput before local boundary
 
 `test_model.py` implements the A(E) calculation independently and compares its results with the approved R2 reference function `_cancellation_admission_frontier`. R2 is imported only by the tests as a differential oracle; `model.py` has no R2 or R3 runtime dependency.
 
-The suite also covers participant-order permutations, exact rational conversion, missing participants, invalid conversion, watermark disagreement, cancellation before/at/after a local boundary, reversible COMMIT prefix preservation, UNKNOWN boundary blocking, coincident SAMPLE/COMMIT boundaries, unordered same-instant peers, idempotent retry and candidate-local snapshot/restore invariants.
+The suite also covers participant-order permutations, exact rational conversion, missing participants, invalid conversion, watermark disagreement, cancellation before/at/after a local boundary, reversible COMMIT prefix preservation, UNKNOWN boundary blocking, coincident SAMPLE/COMMIT boundaries, unordered same-instant peers, same-marker idempotent retry and candidate-local snapshot/restore invariants.
 
 ## Run
 
