@@ -71,8 +71,8 @@ R4 não seleciona automaticamente P-A/P-D/P-E. R3 terminou com **NO CANDIDATE SE
 
 | ID | Área | Estado inicial | Pergunta adversarial | Evidência/saída exigida |
 |---|---|---|---|---|
-| R4-N01 | Representação/overflow | OPEN — VERIFY | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Prova/limite matemático, vetores discriminantes, falhas antes de mutação; sem código de produção |
-| R4-N02 | COMMIT/irreversibilidade | OPEN — REASSESS | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Confronto R1/R2/R3, casos discriminantes e decisão explícita/UNKNOWN |
+| R4-N01 | Representação/overflow | PASS WITH LIMITATION — R5 PRECONDITION | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Aritmética checked e vetores extremos passaram; unidade/epoch e horizonte máximo por perfil ficam para R5 |
+| R4-N02 | COMMIT/irreversibilidade | ACCEPTED WITH LIMITATION — R5 PRECONDITION | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Alternativa C mantida; R5 deve mapear efeitos irreversíveis por operação e verificar a regra strict-after |
 | R4-N03 | W06/W07 | ACCEPTED UNKNOWN / BLOCKED | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | Inspeção de contratos/protótipos e limites preservados |
 | R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Matriz de projeção/escopo e invariantes de restore |
 | R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | Revisão dos JSONs, scripts, SHA, quantis e limites |
