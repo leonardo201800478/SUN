@@ -8,7 +8,7 @@ from typing import Any
 PROTOCOL_VERSION = "2025-11-25"
 GEARSYSTEM_COMMIT = "7babc530c30b5bfd06f300a899e44074f8cadcbc"
 RATE = 110000
-FRAMES = 110
+FRAMES = 18
 MAGIC = b"SUNPCM1\0"
 
 class McpProcess:
@@ -74,7 +74,7 @@ def main() -> int:
     spec=importlib.util.spec_from_file_location("sms1_psg_diag",builder_path)
     if spec is None or spec.loader is None: raise RuntimeError("cannot import diagnostic ROM builder")
     builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
-    rom,manifest=builder.build_scenario("tone-period",3)
+    rom,manifest=builder.build_scenario("volume-data",None)
     builder.validate_artifacts(rom,manifest)
     rom_hash=hashlib.sha256(rom).hexdigest()
     args.output_dir.mkdir(parents=True,exist_ok=True)
@@ -82,7 +82,7 @@ def main() -> int:
     config_text="[General]\nVersion=10\n\n[Emulator]\nSystem=1\nZone=2\nRegion=1\nSMSBootrom=false\nSMSBootromPath=\n"
     (binary.parent/"config.ini").write_text(config_text,encoding="utf-8")
     os.environ["SUN_PSG_PCM_FILE"]=str(pcm_path)
-    os.environ["SUN_PSG_PCM_MAX_SAMPLES"]="200000"
+    os.environ["SUN_PSG_PCM_MAX_SAMPLES"]="32000"
     client=McpProcess(binary)
     try:
         initialized=client.request("initialize",{"protocolVersion":PROTOCOL_VERSION,"capabilities":{},"clientInfo":{"name":"sun-psg-pcm-capture","version":"1.0.0"}})
@@ -110,7 +110,7 @@ def main() -> int:
         count=(len(raw)-len(MAGIC))//2
         if count<10000: raise RuntimeError(f"insufficient PCM samples: {count}")
         result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"Gearsystem","version":"3.9.27","commit":args.expected_commit},
-          "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"tone-period","parameter":3,"sha256":rom_hash},
+          "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"volume-data","parameter":None,"sha256":rom_hash},
           "capture":{"channel":"Tone 0 isolated debug buffer","sample_format":"signed int16 little-endian","sample_rate_hz":RATE,
             "samples":count,"duration_seconds":count/RATE,"frames_stepped":args.frames,"pcm_sha256":hashlib.sha256(raw).hexdigest(),
             "path":str(pcm_path)},"limitations":["Blip-buffer debug stream, not analog output.","Tone 0 is isolated from the normal stereo mixer.","The diagnostic sample rate is research-only and does not change normal output.","This runtime does not identify SMS1 versus SMS2 silicon."]}
