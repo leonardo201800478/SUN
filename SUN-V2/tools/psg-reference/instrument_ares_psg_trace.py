@@ -316,8 +316,8 @@ auto SN76489::power() -> void {""",
     psg = root / "ares/ms/psg/psg.cpp"
     replace_once(
         psg,
-        '#include "serialization.cpp"\\n',
-        '#include "serialization.cpp"\\n\\n#include <cstdio>\\n#include <cstdlib>\\n',
+        '#include "serialization.cpp"\n',
+        '#include "serialization.cpp"\n\n#include <cstdio>\n#include <cstdlib>\n',
     )
     replace_once(
         psg,
