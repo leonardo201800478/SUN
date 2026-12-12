@@ -1,6 +1,6 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO OPERACIONAL VIGENTE — 12/12/2026:** PR #1673 integrada à `main` por squash, merge SHA `10ed37bbe6850da9afd36d82744cc6dad7bfdfb1`; HEAD da `main` confirmado nesse SHA. PR CI #48974759777 SUCCESS no HEAD exato `171b11d52cf3d10ca9b0ab7c1e216a369c3daead`; push CI da main #48977685827 SUCCESS no merge SHA. A PR adicionou a matriz documental SMS1 operation/device/profile e reconciliou o crosswalk R4. A estratégia de produto, pesquisa comparativa, auditoria GPGX e matriz de compatibilidade estão em preparação documental na branch `docs/product-compatibility-reference-strategy`; ainda não integradas. Nenhum código Rust foi alterado.
+> **ESTADO OPERACIONAL VIGENTE — 12/12/2026:** PR #1673 integrada à `main` por squash, merge SHA `10ed37bbe6850da9afd36d82744cc6dad7bfdfb1`; PR CI #48974759777 e push CI #48977685827 SUCCESS. PR #1674 também integrada por squash, merge SHA `29018765f33e5da80677ac454fefd3450df8d339`; PR CI #48978019291 e push CI #48978074306 SUCCESS, ambos nos SHAs exatos correspondentes. A documentação de estratégia de produto, pesquisa comparativa, auditoria GPGX e matriz de compatibilidade está publicada na `main`. Nenhum código Rust foi alterado.
 > **GATE:** R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; **R4 IN PROGRESS / BLOCKED — NÃO APROVADO**; R5 BLOCKED. N01 PASS WITH LIMITATION; N02 OPEN/HIGH; N03 PASS WITH ACCEPTED LIMITATION; N04 ACCEPTED CANDIDATE-LOCAL ONLY; N05 SYNTHETIC/NO CANDIDATE WINNER; N06 PASS WITH SCOPE; N07 PASS BY STRUCTURAL SEPARATION; N08/N09 PASS WITH SCOPE; R4-011/012 candidate-local. W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 SYNTHETIC, NO CANDIDATE SELECTED.
 > **N02:** o modelo abstrato A(E)/boundary local foi validado e a matriz documental SMS1 operation/device/profile foi integrada pela PR #1673. O inventário físico permanece PARTIAL: não estabelece edges internos de VDP/PSG/gate array/mapper/I/O/INT acknowledge. N02 continua OPEN/HIGH; A(E) permanece global e distinto da boundary local. Ver `R4_N02_BOUNDARY_SEMANTICS_20261212.md` e `R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md`.
 > **Próximo trabalho permitido:** revisar adversarialmente a matriz SMS1 recém-integrada; avaliar/ executar o protocolo diferencial PSG já existente com ares e MAME pinned, classificando qualquer concordância apenas como OBSERVATION; continuar o mapeamento por operação/dispositivo/perfil onde a evidência possa alterar N02. Não iniciar R5, não selecionar candidato e não alterar R1/R2. Nenhum código de produção CHRONOS/V2 antes de R5 vigente aprovado.
@@ -1886,3 +1886,22 @@ Releitura documental do estado vigente em `R4_INITIAL_FINDINGS_20261212.md`, `R4
 README, PROJECT_INSTRUCTIONS e ROADMAP foram atualizados para apontar aos novos documentos e formalizar a filosofia do produto. Não houve alteração de código Rust, contratos R1/R2, closeouts ou estado de gates. R4 continua IN PROGRESS / NOT APPROVED; R5 continua BLOCKED; nenhuma produção CHRONOS/V2 é autorizada antes de R5.
 
 **Limites de pesquisa:** Mesen2 upstream arquivado é referência SMS/GG, não Sega CD/32X. Genesis Plus GX cobre SG-1000/SMS/GG/MD/Sega CD, mas não 32X; sua licença principal impede uso comercial e o projeto SUN não deve copiar/portar seu código. ares é o comparador mais abrangente da matriz para a família Sega, enquanto PicoDrive é referência especializada adicional para 32X/CD. Cada uso futuro exige perfil, SHA, ROM SHA-256, cenário e classificação de evidência.
+
+
+---
+
+## Closeout documental — estratégia de produto e referências comparativas — 12/12/2026
+
+PR [#1674](https://github.com/leonardo201800478/SUN/pull/1674) integrada por squash. Merge SHA: `29018765f33e5da80677ac454fefd3450df8d339`. CI da PR #48978019291 SUCCESS no HEAD exato `527df936b1624f8664b63788fca97d63d6c9ef50`; push CI #48978074306 SUCCESS no merge SHA. Main HEAD confirmado no merge SHA.
+
+Documentos publicados:
+- `docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md`
+- `docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md`
+- `docs/research/GENESIS_PLUS_GX_TECHNICAL_AUDIT.md`
+- `docs/testing/GAME_COMPATIBILITY_MATRIX.md`
+
+Índices/instruções atualizados: `README.md`, `PROJECT_INSTRUCTIONS.md` e `ROADMAP.md`. A estratégia mantém compatibilidade, fidelidade funcional, desempenho e determinismo como objetivos conjuntos; não altera prioridade SMS-first, gates R0–R5 ou autorização de produção.
+
+**Validação:** V2 change impact PASS; Documentation patch hygiene PASS; R3 audit source package exact commit PASS; Windows x64 quality/unit aggregation PASS. Jobs Rust, R2/R3 funcionais, PSG, PowerShell, V1 isolation, R4 N02 e workflow validation ficaram SKIPPED por escopo documental e não são contabilizados como PASS. Varredura estática local dos oito arquivos da PR sem trailing whitespace; links internos dos quatro novos documentos verificados. Nenhum teste diferencial de ROM foi executado por esta alteração.
+
+**Estado de gates inalterado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2.
