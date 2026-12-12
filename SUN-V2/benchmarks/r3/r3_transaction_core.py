@@ -738,7 +738,6 @@ def cancel(book: TransactionBook, identity: str) -> TxResult:
         return _result(TxCode.INVARIANT_VIOLATION, book, tx, detail=f"invalid transaction record: {invalid}")
     if tx.applied_irreversibility_boundaries:
         return _result(TxCode.LATE_INPUT, book, tx, detail="irreversibility boundary already applied")
-    completed = _completed_markers(tx)
     applied_boundary_ids = {
         item[0] for item in tx.applied_irreversibility_boundaries
     }
