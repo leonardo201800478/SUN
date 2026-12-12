@@ -192,8 +192,9 @@ inline auto recordClockState(
   std::uint8_t noise_output,
   std::uint8_t noise_volume
 ) -> void {
-  if(!file || !started || !record_clocks) return;
+  if(!file || !started) return;
   ++ticks;
+  if(!record_clocks) return;
   recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
     tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
     tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
