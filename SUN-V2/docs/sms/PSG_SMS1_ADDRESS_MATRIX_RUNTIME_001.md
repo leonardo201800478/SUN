@@ -70,8 +70,8 @@ Each runtime workflow uploads its own JSON result and, for ares, the packed digi
 
 ### 8.1 ares v148
 
-- Workflow run: [#48981736298](https://github.com/leonardo201800478/SUN/actions/runs/48981736298), conclusion SUCCESS, tested harness commit `77edfa179807f34ada4ac89d4d7af3c5d5185d89`.
-- Artifact ID: `16619716972`; ZIP SHA-256: `b2d3dd16f83f2ed0f1d8be2c4981dec11d95be9eb2d3d7694d735edc84c9ac5e`.
+- Workflow run: [#48981759690](https://github.com/leonardo201800478/SUN/actions/runs/48981759690), conclusion SUCCESS on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`.
+- Artifact ID: `16620221631`; ZIP SHA-256: `e908609286aea07b516b2e51e63e71145edbf6e30fd7fa09cdc0331928017777`.
 - ares PSG trace SHA-256: `09d9fe82d3f86e313cdc09d3fd1a92c98286b9710ddc36cbf8d302625f93d779`.
 - Generated ROM SHA-256: `f8debe4555f2dfd4f99536dd63753054d157affc738a27d40a49681ef2fb4f99`.
 - 154 PSG-dispatched writes matched the generator manifest; 152 channel-0 state assertions PASS, zero FAIL. The two tone-period setup writes were sequence-checked but intentionally excluded from volume-register assertions.
@@ -103,4 +103,4 @@ This is not the full `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` acceptance campaig
 
 No physical bus waveform, 315-5124 internal latch, analog output, setup/hold interval or internal acceptance edge was measured. The post-instruction register state does not identify the physical commit/irreversibility boundary. MAME remains source-only.
 
-The ares run above is a successful runtime result on the same runner code, while exact-HEAD PR validation after the final workflow separation remains pending. Do not treat this as full PSG acceptance or N02 closure. R4-N02 remains OPEN/HIGH; R4 remains NOT APPROVED; R5 remains BLOCKED.
+The ares and Gearsystem runtime jobs both completed successfully on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. A subsequent documentation-only addendum changed the PR HEAD; final-HEAD reruns remain pending. Do not treat this as full PSG acceptance or N02 closure. R4-N02 remains OPEN/HIGH; R4 remains NOT APPROVED; R5 remains BLOCKED.
