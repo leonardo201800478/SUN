@@ -238,3 +238,20 @@ A matriz da seção 7 deve identificar a revisão da placa e o gate array, não 
 - **UNKNOWN:** população exata por revisão/serial e qualquer diferença elétrica/temporal em $3E/$3F, controllers, /KILLGA ou IRQ.
 
 Consequência: não generalizar 315-5216 para todo PAL nem 315-5237 para todo PAL. Registrar região + PCB revision + gate-array part/revision + VDP part/revision quando identificados. A fronteira de I/O permanece UNKNOWN por placa. N02 OPEN/HIGH.
+
+
+## 15. Auditoria estática do ledger Rust candidato — 12/12/2026
+
+A auditoria de código foi consolidada em [R4_MESEN2_COMPARATIVE_AUDIT.md](R4_MESEN2_COMPARATIVE_AUDIT.md), §17. Os arquivos examinados são `bus-core/src/lib.rs`, `z80-bus-adapter/src/lib.rs` e `z80-chronos-bridge/src/lib.rs`, na base main `bb667e3826e5874aefa320203716c067e0a8d40d`.
+
+**FACT sobre o candidato:**
+- `TransactionDescriptor` não contém profile nem identidade tipada de destino/dispositivo; `DeviceSpecific(u16)` é token opaco e não há registry ligando token a operação/endereço/device/profile/proveniência.
+- `MAX_MARKERS=4` limita cada array; a suficiência para todas as operações/perfis não foi demonstrada.
+- `cancellable_after_sample` é um booleano transacional, não classificação por SAMPLE marker.
+- `cancel()` rejeita após qualquer COMMIT; não existe ledger separado de irreversibilidade.
+- `InterruptAcknowledge` exige SAMPLE, mas o descritor genérico não exige disposição explícita do efeito do dispositivo nem COMMIT próprio.
+- O bridge só aceita a boundary DeviceSpecific representável no grant T3; sub-T-state permanece sem suporte e não é aproximado.
+
+**Implicação:** o ledger Rust candidato não representa ainda COMMIT reversível, boundary coincidente/posterior, irreversibilidade por marcador nem ACK_DEVICE_EFFECT por perfil. Isso não é defeito de hardware nem código de produção; é uma limitação estrutural da fatia candidata que impede seleção arquitetural sem revisão R5.
+
+Nenhum código Rust foi alterado. N02 OPEN/HIGH.
