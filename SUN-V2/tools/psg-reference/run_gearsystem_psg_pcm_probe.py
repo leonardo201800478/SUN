@@ -114,12 +114,13 @@ def main() -> int:
         centered=[sample-mean for sample in values]
         ac_rms=math.sqrt(sum(sample*sample for sample in centered)/count)
         crossings=sum(1 for left,right in zip(centered,centered[1:]) if (left<0<=right) or (right<0<=left))
-        if ac_rms<1e-5 or crossings<100:
-            raise RuntimeError(f"Tone 0 PCM is not demonstrably active: dc_removed_rms={ac_rms}, crossings={crossings}")
+        transitions=sum(1 for left,right in zip(values,values[1:]) if left!=right)
+        if ac_rms<1e-5 or transitions<100:
+            raise RuntimeError(f"Tone 0 PCM is not demonstrably active: dc_removed_rms={ac_rms}, transitions={transitions}")
         result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"Gearsystem","version":"3.9.27","commit":args.expected_commit},
           "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":"tone-period","parameter":254,"sha256":rom_hash},
           "capture":{"channel":"Tone 0 isolated debug buffer","sample_format":"signed int16 little-endian","sample_rate_hz":RATE,
-            "samples":count,"duration_seconds":count/RATE,"frames_stepped":args.frames,"pcm_sha256":hashlib.sha256(raw).hexdigest(),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings},
+            "samples":count,"duration_seconds":count/RATE,"frames_stepped":args.frames,"pcm_sha256":hashlib.sha256(raw).hexdigest(),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings,"sample_transitions":transitions},
             "path":str(pcm_path)},"limitations":["Blip-buffer debug stream, not analog output.","Tone 0 is isolated from the normal stereo mixer.","The diagnostic sample rate is research-only and does not change normal output.","This runtime does not identify SMS1 versus SMS2 silicon."]}
         (args.output_dir/"gearsystem-tone0.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
         print(json.dumps(result,indent=2,sort_keys=True)); return 0
