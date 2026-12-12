@@ -174,3 +174,17 @@ The evidence is classified **OBSERVATION**, not FACT about silicon. The test obs
 The full acceptance protocol remains incomplete: candidate-specific complete setup through each address, a separate back-to-back pass, PCM comparison, and other required write/data classes remain outstanding. No physical bus or analog capture was made. MAME was not built or executed; it remains source-only under the SUN V2 research policy.
 
 **Disposition:** software-visible address selection is corroborated for this bounded stimulus. Physical PSG write acceptance remains UNKNOWN. No VDP/PSG production integration or CHRONOS boundary selection is authorized by this result.
+
+
+## 10. Candidate-specific complete setup and back-to-back runtime result — 2026-12-12
+
+**Result:** PASS for the bounded emulator-visible subtest; overall document status remains **SILICON EDGE UNKNOWN**.
+
+- Tested PR HEAD: `39151544adab52e52c3fac4a78ea2c7eefd77605`; Actions merge commit: `128306912ced5ed87f3a2689ec2ebcb1f35ad9fe`; base main: `e5642d974e989d44ca19da3abefcb23f09d2c569`.
+- Same 32 KiB ROM in both runtimes, SHA-256 `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`.
+- ares v148 workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447), SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. 264/264 writes matched the manifest; 216 state assertions PASS, zero FAIL.
+- Gearsystem 3.9.27 headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445), SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. 264 write boundaries captured; 216 state assertions PASS, zero FAIL.
+- Artifact comparison: 264/264 write stages, full 16-bit addresses and data aligned; 216/216 comparable channel-0 volume states matched; zero mismatches.
+- The 7T inter-write gap is generated CPU stimulus, not a hardware timing limit or silicon acceptance edge. No PCM/analog, bus waveform, physical latch, or internal commit/irreversibility boundary was measured.
+
+**Classification:** OBSERVATION only. The physical 315-5124 SAMPLE/COMMIT/acceptance boundary remains UNKNOWN. No production integration or gate promotion follows from this result.
