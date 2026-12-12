@@ -1,7 +1,7 @@
 # SUN V2 — game compatibility matrix
 
-**Status:** normative test-record format; initial inventory only  
-**Scope:** commercial software, homebrew, ports, conversions, translations and hacks  
+**Status:** normative test-record format; initial inventory only
+**Scope:** commercial software, homebrew, ports, conversions, translations and hacks
 **Current implementation priority:** SMS first; SG-1000 after SMS stabilization; later Sega systems remain phase-gated.
 
 ## 1. Purpose
