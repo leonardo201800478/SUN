@@ -1,0 +1,53 @@
+# PSG SMS1 PCM Capture Protocol 001
+
+Status: research implementation / not hardware evidence
+Scope: disposable instrumentation of pinned ares v148 and Gearsystem 3.9.27 builds.
+Profile target: SMS NTSC-U diagnostic ROM. Runtime profile checks remain authoritative for each runner.
+
+## Pinned implementations
+
+- ares v148: `0aafd85789215e84e1e43415c07d4c88461b7899`
+- Gearsystem 3.9.27: `7babc530c30b5bfd06f300a899e44074f8cadcbc`
+
+Neither implementation is treated as a physical hardware oracle.
+
+## Stimulus
+
+Both probes build the same SUN-authored `tone-period` diagnostic ROM with parameter 3 through `build_sms1_psg_diag.py`. The fixture configures Tone 0 to period 3, enables Tone 0 at maximum volume, and mutes the other channels. ROM bytes and SHA-256 are emitted in the capture metadata.
+
+## Capture paths
+
+### ares
+
+The disposable patch records `output / 4.0` in `ares/ms/psg/psg.cpp` after the Master System mono mix is formed and before `Node::Audio::Stream::frame` applies the stream's filters and resampler.
+
+- Format: 8-byte `SUNPCM1\0` magic followed by little-endian IEEE-754 binary64 samples.
+- Nominal sample frequency: `(315,000,000 / 88) / 16` Hz.
+- Default capture: 65,536 samples.
+- This is the four-channel mono mixer output, not an isolated oscillator buffer.
+
+### Gearsystem
+
+The disposable patch initializes the existing per-oscillator debug Blip buffers at 223,722 samples/s and exports channel 0 after `Sms_Apu::read_debug_samples` in `Audio::EndFrame`.
+
+- Format: 8-byte `SUNPCM1\0` magic followed by signed 16-bit little-endian samples.
+- Channel: isolated Tone 0 debug buffer.
+- Default capture: 400,000 samples over 110 synchronous emulated frames.
+- This is a Blip-interpolated debug stream, not the normal stereo mixer output.
+
+The debug rate is research-only and does not change the normal audio device sample rate. The capture is bounded to the existing 4,096-sample debug buffer capacity per frame.
+
+## Comparison policy
+
+`compare_sms1_psg_pcm.py` validates both containers and reports independent sample count, peak, RMS, mean, zero crossings, duration and SHA-256.
+
+It intentionally does not:
+- compare sample values one-to-one;
+- infer phase equivalence;
+- treat the Gearsystem Blip stream as equivalent to ares native mixer samples;
+- infer physical SMS1 latch or analog behavior from PCM;
+- classify either emulator as correct based only on agreement.
+
+## Evidence status
+
+Implementation and CI execution are separate statuses. Until both pinned runtime jobs complete and artifacts are inspected, PCM capture and differential comparison remain NOT RUN. A successful build alone does not close R4-N02.
