@@ -73,11 +73,11 @@ R4 não seleciona automaticamente P-A/P-D/P-E. R3 terminou com **NO CANDIDATE SE
 |---|---|---|---|---|
 | R4-N01 | Representação/overflow | PASS WITH LIMITATION — R5 PRECONDITION | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Aritmética checked e vetores extremos passaram; unidade/epoch e horizonte máximo por perfil ficam para R5 |
 | R4-N02 | COMMIT/irreversibilidade | ACCEPTED WITH LIMITATION — R5 PRECONDITION | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Alternativa C mantida; R5 deve mapear efeitos irreversíveis por operação e verificar a regra strict-after |
-| R4-N03 | W06/W07 | ACCEPTED UNKNOWN / BLOCKED | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | Inspeção de contratos/protótipos e limites preservados |
-| R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Matriz de projeção/escopo e invariantes de restore |
-| R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | Revisão dos JSONs, scripts, SHA, quantis e limites |
-| R4-N06 | Independência R2 | APPROVED WITH SCOPE | R2 permanece isolado e é o único oracle independente? | Inspeção de imports/dependências, closeout e hashes protegidos |
-| R4-N07 | Host/time isolation | OPEN — VERIFY | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Revisão de contratos e fronteiras de integração |
+| R4-N03 | W06/W07 | PASS WITH ACCEPTED LIMITATION | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | P-D/P-E retornam Indeterminate para UNKNOWN/ciclos; W06/W07 físicos continuam UNKNOWN/BLOCKED |
+| R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Módulo e testes declaram P-D/P-E candidate-local; não é snapshot integral SMS |
+| R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | 96 pontos P-A/P-D equivalentes; P-D mais lento na maioria das operações; sem extrapolação Rust |
+| R4-N06 | Independência R2 | PASS WITH SCOPE | R2 permanece isolado e é o único oracle independente? | R2 usa modelo/package próprio; R2-B é derivado; hashes protegidos PASS |
+| R4-N07 | Host/time isolation | PASS BY CURRENT STRUCTURAL SEPARATION | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Workspace V2 contém somente crates backend/benchmarks; host ainda não integrado, portanto runtime não validado |
 
 Os estados acima são uma triagem inicial, não findings finais. Cada finding deverá registrar severidade, arquivo/função/teste, reprodução, impacto, status e disposição.
 
