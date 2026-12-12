@@ -19,7 +19,7 @@ This experiment does not measure an internal latch edge, electrical bus waveform
 - Gearsystem 3.9.27: `7babc530c30b5bfd06f300a899e44074f8cadcbc`; official Ubuntu 24.04 x64 release asset SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`.
 - MAME master: `20d278a27f121c8ef0ca561622267775fa9cab9d`, source-only reference. Its source is inspected; no MAME binary is built or executed by this SUN V2 workflow.
 
-The pinned test target is SMS1 NTSC-U. Neither runtime harness independently emits enough configuration state to assert the active region/model: Gearsystem's MCP probe does not report it, and the ares trace records PSG events without system-region metadata. This limitation is retained in both results and prevents overclaiming a profile-specific hardware conclusion.
+The pinned test target is SMS1 NTSC-U. ares is launched with the exact enumerated configuration `[Sega] Master System (NTSC-U)`, which selects `Model::MasterSystemI` and `Region::NTSCU` at the pinned ares source revision. Gearsystem is launched with a version-10 portable config forcing SMS, Export SMS, NTSC and `SMSBootrom=false`; `get_media_info` must report Sega Master System / Export SMS / NTSC. Gearsystem does not expose an SMS1-versus-SMS2 ASIC distinction. The ares runner supplies no external BIOS and isolates HOME, but does not query BIOS state from the running core.
 
 ## 3. Stimulus and sampling
 
@@ -33,7 +33,7 @@ The generator records the full 16-bit `OUT (C),A` address and instruction start/
 
 ### ares
 
-A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the 154 PSG-dispatched writes in the generated manifest: six setup writes, the 24 address groups with their canonical restore/end writes and toggles, and four canonical restore/end writes around the negative controls. The first two tone-period setup writes are sequence-checked but excluded from channel-0 volume-state assertions; the remaining 152 writes are state-checked. The raw trace and JSON summary are uploaded as a workflow artifact. The trace does not independently identify the active ares region/model or BIOS state.
+A disposable exact-anchor source instrumentation hook records each PSG-dispatched port write and the PSG software state immediately after the write. For this scenario, clock records are disabled and the trace closes after the 154 PSG-dispatched writes in the generated manifest: six setup writes, the 24 address groups with their canonical restore/end writes and toggles, and four canonical restore/end writes around the negative controls. The first two tone-period setup writes are sequence-checked but excluded from channel-0 volume-state assertions; the remaining 152 writes are state-checked. The raw trace and JSON summary are uploaded as a workflow artifact. The trace records the exact ares system configuration in its manifest; no external BIOS is supplied, although BIOS absence is not independently queried from the running core.
 
 ### Gearsystem
 
