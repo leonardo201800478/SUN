@@ -744,7 +744,6 @@ def cancel(book: TransactionBook, identity: str) -> TxResult:
     }
     boundary_at_current_frontier = any(
         boundary.identity not in applied_boundary_ids
-        and boundary.effect_marker_identity in completed
         and boundary.at_common <= tx.progress_common
         for boundary in tx.spec.irreversibility_boundaries
     )
