@@ -99,8 +99,34 @@ The downloaded JSON artifacts were compared independently:
 
 ### 8.4 Remaining limitations and gate impact
 
-This is not the full `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` acceptance campaign. The ROM configures the tone through canonical `$7F` and then applies the volume-toggle sequence through candidate addresses; it does not send the complete setup sequence through each candidate address. It also does not execute the protocol's separate back-to-back pass or capture PCM.
+The legacy address-matrix fixture alone is not the full `PSG_SMS1_WRITE_CAPTURE_PROTOCOL_001.md` acceptance campaign: it configures tone through canonical `$7F` before candidate-address toggles. A separate `address-protocol` fixture now sends complete setup and four back-to-back volume writes through each candidate address (runtime result in §9). PCM comparison and other required write/data classes remain outstanding.
 
 No physical bus waveform, 315-5124 internal latch, analog output, setup/hold interval or internal acceptance edge was measured. The post-instruction register state does not identify the physical commit/irreversibility boundary. MAME remains source-only.
 
 The ares and Gearsystem runtime jobs both completed successfully on PR HEAD `a99d6fee0d8f8429a4ef56b3909282726a09e21b`. A subsequent documentation-only addendum changed the PR HEAD; final-HEAD reruns remain pending. Do not treat this as full PSG acceptance or N02 closure. R4-N02 remains OPEN/HIGH; R4 remains NOT APPROVED; R5 remains BLOCKED.
+
+
+## 9. Candidate-specific setup and back-to-back protocol — 2026-12-12
+
+**Disposition:** PASS for the bounded candidate-specific software-observation subtest in both pinned runtimes; physical acceptance edge remains UNKNOWN.
+
+### 9.1 Stimulus and provenance
+
+- Scenario: `address-protocol`; 24 positive candidates (six low-byte addresses × four high-byte values).
+- Generated ROM: 32 KiB; SHA-256 `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`, identical in both artifacts.
+- Each candidate receives seven setup bytes through that same 16-bit address (Tone-0 period latch/data, channel-0 mute/unmute, and the other channel mutes), followed by four alternating channel-0 volume writes. Total: 11 writes/candidate, 264 writes.
+- BC is loaded once per candidate. Each subsequent write is `LD A,n; OUT (C),A`; generated spacing from the end of one OUT to the start of the next is 7 Z80 T-states, with no explicit delay. This is only the CPU stimulus schedule.
+
+### 9.2 Runtime results
+
+- ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS. Artifact #16629631971; ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`. All 264 PSG-dispatched writes matched the manifest; 216 channel-0 volume assertions PASS, zero FAIL.
+- Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS. Artifact #16629103738; ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`. All 264 write boundaries captured; 216 channel-0 volume assertions PASS, zero FAIL. Media info confirms Sega Master System / Export SMS / NTSC; SMS boot ROM disabled. ASIC revision identity is not exposed.
+- Independent comparison of downloaded JSON artifacts: same ROM SHA-256; 264/264 stages matched on stage identity, full 16-bit address and data; 216/216 comparable channel-0 volume states matched; zero mismatches.
+
+### 9.3 Evidence boundary
+
+**OBSERVATION:** two pinned software implementations produced matching post-instruction channel-0 volume-register results for this complete candidate-specific setup and back-to-back stimulus.
+
+This does not establish a physical minimum write interval, silicon latch edge, setup/hold interval, bus waveform, PCM/analog equivalence, or internal SAMPLE/COMMIT/irreversibility boundary. The 7T interval belongs to the generated Z80 instruction sequence only. The scenario has no negative controls (the legacy address-matrix fixture retains them). MAME remains source-only.
+
+**Gate impact:** R4-N02 remains OPEN/HIGH; R4 remains IN PROGRESS / NOT APPROVED; R5 remains BLOCKED. No candidate selected and no production CHRONOS/V2 or R1/R2 change is authorized.
