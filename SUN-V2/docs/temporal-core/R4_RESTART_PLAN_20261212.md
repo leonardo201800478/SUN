@@ -105,4 +105,4 @@ Nenhuma inspeção externa será solicitada durante a execução de R4. Ao final
 
 ## 8. Estado inicial
 
-**R4 IN PROGRESS — NOT APPROVED.** Primeira prioridade: R4-N01 (representação/overflow) e R4-N02 (fronteira COMMIT/irreversibilidade), pois podem alterar contratos e interfaces R5. Em paralelo, fazer triagem R4-N03/N04 para garantir que as limitações aceitas não sejam escondidas na arquitetura proposta.
+**R4 IN PROGRESS — NOT APPROVED.** Disposições iniciais N01–N07 em `R4_INITIAL_FINDINGS_20261212.md`: N01 PASS WITH LIMITATION; N02 ACCEPTED WITH LIMITATION/R5 PRECONDITION; N03 PASS WITH ACCEPTED LIMITATION; N04 CANDIDATE-LOCAL; N05 SYNTHETIC OBSERVATION; N06 PASS WITH SCOPE; N07 PASS BY STRUCTURAL SEPARATION. R4-011/S8-S9/preflight e R4-012/canonicalização/restore foram revalidados com testes existentes e aceitos nos limites candidate-local. Próxima prioridade: TW/WAIT, IRQ/NMI/acknowledge, transações de barramento retomáveis/exactly-once e restore/replay de transações pendentes.
