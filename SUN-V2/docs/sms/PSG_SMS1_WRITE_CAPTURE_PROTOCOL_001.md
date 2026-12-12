@@ -1,6 +1,6 @@
 # SMS1 PSG — write-select and acceptance differential protocol 001
 
-**Status:** REFERENCE-BASED TEST PLAN — emulator differential pending; no physical hardware required
+**Status:** PARTIAL RUNTIME OBSERVATION — candidate-specific software differential PASS; physical acceptance edge UNKNOWN
 **Target:** SMS1 board using VDP 315-5124 and I/O gate array 315-5216/315-5204
 **Related:** `PSG_SMS1_WRITE_ACCEPTANCE_001.md`, `SMS_IO_DECODE_EVIDENCE.md`, issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
 
@@ -145,16 +145,31 @@ A second generated scenario, `address-protocol`, now complements (and does not r
 - The builder loads `BC` once per candidate. Each following write is `LD A,n; OUT (C),A`; the next OUT begins 7 Z80 T-states after the previous OUT instruction ends. No explicit delay loop or padding is inserted between writes.
 - The fixture therefore contains 11 writes per candidate and 264 PSG-selected writes total. The first two tone-period writes are sequence-checked but excluded from the channel-0 volume-register assertion; subsequent writes are checked.
 
-Both pinned runtime probes accept this scenario as a separate run and emit separate artifacts from the legacy address-matrix run. The expected result is still **NOT RUN** until both exact-head runtime jobs finish and their artifacts are independently compared.
+Both pinned runtime probes executed this scenario as a separate run and emitted artifacts distinct from the legacy address-matrix run. Exact results and independent artifact comparison are recorded below. The result is **PASS for this bounded software-observation subtest only**; it is not physical PSG acceptance.
 
 The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. No PCM/analog comparison is introduced by this increment.
 
 ## 8. Current status
 
-- Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; independent emulator differential pending**.
+- Address class `$40-$7F`: **OBSERVATION — corroborated by sources and the bounded address-matrix runtime differential**.
 - PAL-M PSG clock: **UNKNOWN**. MAME's 10.726833 MHz / 3 model and community XTAL values are candidate references; compare pinned emulator profiles and existing recordings if available. No physical measurement is required by this project.
-- High-byte ignored: **OBSERVATION — reported in reverse-engineering notes; cross-emulator differential pending**.
-- Observable write-response ordering: **NOT RUN** in the new controlled differential harness.
+- High-byte behavior across `$00/$40/$80/$C0`: **OBSERVATION — same post-instruction state across the tested positive candidates in both pinned runtimes**; not a silicon decode proof.
+- Observable write-response ordering for the tested candidate-specific setup and four immediate volume writes: **PASS / OBSERVATION** in both pinned runtimes.
 - Emulator implementation commit points: **NOT COMPARED**.
 - Physical internal PSG latch acceptance edge: **UNKNOWN**; cannot be inferred from software-visible behavior alone.
 - No production Z80 bus commit plan is selected by this protocol. The next implementation decision must be based on a bounded observable compatibility contract, not an invented silicon edge.
+
+
+### 7.4 Candidate-specific runtime result — 2026-12-12
+
+**Exact tested PR HEAD:** `39151544adab52e52c3fac4a78ea2c7eefd77605`; Actions merge commit `128306912ced5ed87f3a2689ec2ebcb1f35ad9fe`; base main `e5642d974e989d44ca19da3abefcb23f09d2c569`.
+
+- Generated ROM SHA-256: `387bfb57868d81d49b916e3cd5ecb74d4d2e90cb372062616576838b5997f528`.
+- ares v148, commit `0aafd85789215e84e1e43415c07d4c88461b7899`: workflow [#49003985447](https://github.com/leonardo201800478/SUN/actions/runs/49003985447) SUCCESS; artifact #16629631971, ZIP SHA-256 `bb36ab34c666c4291b24e2fab2b9d796ca0ae6ed2db3a8df219553880f48c3b0`; 264/264 PSG-dispatched writes matched the manifest and 216 state assertions PASS, zero FAIL.
+- Gearsystem 3.9.27, commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`: headless runtime job in workflow [#49003985445](https://github.com/leonardo201800478/SUN/actions/runs/49003985445) SUCCESS; artifact #16629103738, ZIP SHA-256 `1ca19746157adacaa963f015c41b7fdc25bc88d5726c81f0af71470dc8b331e3`; 264 write boundaries captured and 216 state assertions PASS, zero FAIL.
+- Both artifacts used the same ROM. Independent comparison found 264/264 stages aligned on stage identity, full 16-bit address and data; 216/216 comparable post-instruction channel-0 volume states matched; zero mismatches.
+- The generated 7T gap is the CPU instruction schedule only. It is not a physical minimum or device acceptance interval.
+
+**Classification:** OBSERVATION of pinned emulator software behavior. No PCM/analog output, physical bus waveform, internal 315-5124 latch edge, setup/hold interval, or silicon SAMPLE/COMMIT/irreversibility boundary was measured. Gearsystem does not expose SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
+
+The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage.
