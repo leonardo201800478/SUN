@@ -1709,3 +1709,18 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - **Inspeção externa:** rodada 3 INCONCLUSIVE por acesso insuficiente preservada como histórico. Nenhuma nova inspeção será solicitada agora; a política atual permite inspeção externa somente no final de fase e se materialmente necessária.
 - **R4:** IN PROGRESS — NOT APPROVED. Plano atual `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; disposições iniciais em `R4_INITIAL_FINDINGS_20261212.md`. N01 disposto com limitação; N02 OPEN/HIGH; N03–N08 triados; N08 WAIT/TW/IRQ/NMI/ack PASS WITH SCOPE; R4-011/012 revalidados. Próximas verificações: transações de barramento retomáveis/exactly-once e restore/replay.
 - **R5:** NÃO APROVADO/BLOCKED até R4 aprovado. Nenhuma produção CHRONOS/V2 antes de R5.
+
+
+---
+
+## Auditoria comparativa Mesen2 — 12/12/2026
+
+- **PR:** [#1669](https://github.com/leonardo201800478/SUN/pull/1669), branch `research/r4-mesen2-sms-comparative-audit`, baseada na main `bb667e3826e5874aefa320203716c067e0a8d40d`.
+- **Documento:** `docs/temporal-core/R4_MESEN2_COMPARATIVE_AUDIT.md`; crosswalk referenciado em `R4_N02_BOUNDARY_SEMANTICS_20261212.md`.
+- **Referência fixada:** SourMesen/Mesen2 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, 2026-06-04; snapshot de arquivo Mesen2 v2.1.1, não MesenCE.
+- **Escopo inspecionado:** CPU, memory manager, VDP, PSG, FM, control I/O, console e mappers. Source inspection only; build/runtime Mesen2, ROM differential e hardware measurement NOT RUN.
+- **OBSERVATIONS:** status read VDP limpa flags; data read faz prefetch/incremento; data write usa slot VDP pendente; PSG atualiza estado após Run; $3E remapeia enable bits; $3F pode solicitar latch HCounter em TH rising; mappers têm janelas distintas; IRQ/NMI path inspecionado não expõe INT acknowledge independente por dispositivo.
+- **Decisão:** ADAPT para fixtures de software; REJECT ordem de chamada C++ como prova de timing físico; INSUFFICIENT EVIDENCE para boundaries de hardware. Nenhuma observação Mesen2 foi promovida a FACT de hardware.
+- **A(E):** permanece global e distinta; Mesen2 não demonstra admission frontier com participantes/conversões completos. R2 continua como oracle independente.
+- **Gate:** N02 OPEN/HIGH; R4 BLOCKED/NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 autorizada.
+- **Integração:** PR #1669 aberta; CI e SHA final serão registrados após validação exata do HEAD.
