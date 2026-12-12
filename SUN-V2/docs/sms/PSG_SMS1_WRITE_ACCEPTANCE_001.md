@@ -18,7 +18,7 @@ This document distinguishes:
 
 The first two have useful documentation. The third has a reverse-engineering equation with an address discrepancy. The fourth remains UNKNOWN.
 
-## 2. FACT — software-visible por
+## 2. FACT — software-visible port
 
 The Sega Mark III software reference manual and SMS software documentation identify output port `$7F` for PSG writes. The Game Gear official documentation also describes PSG writes through `$7F`, but GG is a separate profile and is not used as SMS1 proof.
 
