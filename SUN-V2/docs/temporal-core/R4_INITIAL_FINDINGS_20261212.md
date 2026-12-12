@@ -132,18 +132,43 @@ W09 remains CANDIDATE-LOCAL and is not a blocker to R4 so long as no architectur
 
 **Decision:** the current workspace boundary is consistent with the architecture contract. R5 and later integration must preserve coarse-grained calls only; GUI, renderer, audio, input and OS must never advance virtual time, execute instructions or own hardware state. This is a design-level PASS, not runtime evidence.
 
-## 8. R4 remaining work
+## 8. R4-011 / R4-012 — revalidação histórica de TransactionBook e W09
 
-- Revalidate historical R4-011 target-local mutation/invariant findings against the current R3 shared transaction core and snapshot validators.
-- Revalidate historical R4-012 canonical snapshot encoding/semantic restore findings against W09 current tests; keep W09 candidate-local.
-- Reconcile historical R4-001 external review requirement with the new phase-end/necessity policy (external inspection is optional, not a mid-phase gate).
-- Inspect R1/R2/R3 consistency for WAIT/TW, IRQ/NMI/acknowledge, bus sampling/commit and restore/replay invariants.
-- Complete the final R4 findings matrix and risk acceptance before any R5 work.
+**Disposição:** CLOSED WITH ACCEPTED LIMITATIONS para o protótipo descartável; não representa snapshot integral SMS.
 
-## 9. External inspection decision
+### R4-011 — invariantes e política de preflight
+
+**FACT:** `test_r4_011_disposition_policy.py` verifica:
+- estado CANCELLED não pode reter `ready_marker` ou `wait_source` (S8);
+- `failure` após recovery permanece diagnóstico histórico, enquanto `state` governa o lifecycle (S9);
+- `capture` e `restore` executam preflight do TransactionBook inteiro para P-D/P-E e rejeitam irmão estruturalmente inválido sem alterar o estado ativo.
+
+A disposição histórica aceita restringe preflight global a `submit`, `reach_next_marker`, `recover`, `capture` e `restore`; os demais mutadores são target-local e preservam irmãos inválidos. `apply_irreversibility_boundary()` integra o grupo target-local. A política está documentada em `R4_ADVERSARIAL_REVIEW.md` e nos addenda R4-011.
+
+**Decisão:** manter a política aceita para o modelo candidato. Reabrir somente se surgir contraexemplo de invariantes ou se a integração R5 exigir semântica global diferente. O resultado é candidate-local e não demonstra hardware.
+
+### R4-012 — canonicalização e restore semântico
+
+**FACT:** `test_r4_012_canonical_snapshot_encoding.py` verifica que P-D/P-E restore e replay rejeitam frações equivalentes mas não reduzidas; o cursor e o estado ativo permanecem inalterados. `test_r4_012_snapshot_semantic_restore.py` altera o ledger de duração de TransactionBook mantendo um digest válido e confirma rejeição semântica atômica. `r3_candidate_snapshots.py` usa schema versionado, tipos registrados, racionais exatos, hash de payload e validação semântica antes de produzir estado restaurado.
+
+**Decisão:** manter canonicalização e rejeição atômica como evidência válida de W09 candidate-local. O digest SHA-256 é integridade do payload, não autenticação. P-D/P-E continuam sem CPU/Z80, barramento, IRQ/NMI, VDP, PSG/YM2413 e estado integral da máquina SMS. R1 C11 permanece requisito futuro de integração pós-R5.
+
+### Execução e limite
+
+Os testes acima estão na suíte R3 validada em CI #48930902013 (540/540 PASS, Windows x64, Python 3.14.10). O R3 closeout aceitou explicitamente o escopo candidate-local. Não repetir campanha externa para os mesmos findings; reavaliar somente se R4 encontrar risco novo/material.
+
+## 9. R4 remaining work
+
+- Revisar TW automático do Z80 versus WAIT externo e WAIT de fixture; confrontar amostragem, progresso e resume.
+- Revisar IRQ/NMI/acknowledge e os pontos exatos de observação, sem inferir microtiming não documentado.
+- Revisar transações de barramento suspensíveis/retomáveis, exactly-once, commit/irreversibilidade e snapshot de transações pendentes.
+- Revisar consistência final entre R1, R2, R3 e a baseline CHRONOS, mantendo todos os UNKNOWN e limites aceitos.
+- Fazer revisão adversarial interna final, dispor findings e registrar decisão R4 no SHA exato.
+
+## 10. External inspection decision
 
 No external inspection is requested during R4. The two initial findings above were resolved/disposed using the approved normative contract, exact source, independent R2 evidence, R3 candidate tests and Windows x64 CI. Reconsider external review only after the full R4 phase is complete and if one of R4-N03…N07 leaves a material question that internal evidence cannot resolve.
 
-## 10. Gate state
+## 11. Gate state
 
 R4 remains **IN PROGRESS — NOT APPROVED**. R5 remains BLOCKED. No candidate is selected. No production CHRONOS/V2 code is authorized before R5 approval.
