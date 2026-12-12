@@ -204,6 +204,11 @@ jobs:
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-address-matrix"
+
+      - name: Run SMS1 candidate-specific back-to-back protocol
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
             --binary "$ARES_BIN" \
             --working-dir "$ARES_RUNDIR" \
