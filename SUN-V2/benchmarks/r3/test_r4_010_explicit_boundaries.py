@@ -275,43 +275,62 @@ class ExplicitIrreversibilityBoundaryTests(unittest.TestCase):
         admitted = submit(TransactionBook(), descriptor)
         active = start(admitted.book, descriptor.identity)
 
-        before_state = AgendaState(transactions=active.book)
-        before = capture(
-            "P-D", before_state, profile="SMS-NTSC",
-            model_version="P-D-R3-W09-1", input_cursor=0,
+        candidates = (
+            (
+                "P-D",
+                AgendaState(transactions=active.book),
+                "P-D-R3-W09-1",
+                AgendaState(),
+            ),
+            (
+                "P-E",
+                SyncState((), (), transactions=active.book),
+                "P-E-R3-W09-1",
+                SyncState((), ()),
+            ),
         )
-        self.assertEqual(before.code, SnapshotCode.OK)
-        restored_before = restore(
-            AgendaState(), before.artifact,
-            expected_candidate="P-D", expected_profile="SMS-NTSC",
-            expected_version="P-D-R3-W09-1",
-        )
-        self.assertEqual(restored_before.code, SnapshotCode.OK)
-        self.assertEqual(restored_before.restored_state, before_state)
+        for candidate, before_state, version, empty_state in candidates:
+            with self.subTest(candidate=candidate):
+                before = capture(
+                    candidate, before_state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=0,
+                )
+                self.assertEqual(before.code, SnapshotCode.OK)
+                restored_before = restore(
+                    empty_state, before.artifact,
+                    expected_candidate=candidate, expected_profile="SMS-NTSC",
+                    expected_version=version,
+                )
+                self.assertEqual(restored_before.code, SnapshotCode.OK)
+                self.assertEqual(restored_before.restored_state, before_state)
 
-        reached = reach_next_marker(
-            restored_before.restored_state.transactions,
-            descriptor.identity, Fraction(1),
-        )
-        committed = commit_effect(reached.book, descriptor.identity, "effect")
-        after_state = AgendaState(transactions=committed.book)
-        self.assertEqual(committed.transaction.committed, ("effect",))
-        self.assertEqual(
-            committed.transaction.applied_irreversibility_boundaries,
-            (("boundary", Fraction(1)),),
-        )
-        after = capture(
-            "P-D", after_state, profile="SMS-NTSC",
-            model_version="P-D-R3-W09-1", input_cursor=1,
-        )
-        self.assertEqual(after.code, SnapshotCode.OK)
-        restored_after = restore(
-            AgendaState(), after.artifact,
-            expected_candidate="P-D", expected_profile="SMS-NTSC",
-            expected_version="P-D-R3-W09-1",
-        )
-        self.assertEqual(restored_after.code, SnapshotCode.OK)
-        self.assertEqual(restored_after.restored_state, after_state)
+                reached = reach_next_marker(
+                    restored_before.restored_state.transactions,
+                    descriptor.identity, Fraction(1),
+                )
+                committed = commit_effect(reached.book, descriptor.identity, "effect")
+                self.assertEqual(committed.transaction.committed, ("effect",))
+                self.assertEqual(
+                    committed.transaction.applied_irreversibility_boundaries,
+                    (("boundary", Fraction(1)),),
+                )
+                after_state = (
+                    AgendaState(transactions=committed.book)
+                    if candidate == "P-D"
+                    else SyncState((), (), transactions=committed.book)
+                )
+                after = capture(
+                    candidate, after_state, profile="SMS-NTSC",
+                    model_version=version, input_cursor=1,
+                )
+                self.assertEqual(after.code, SnapshotCode.OK)
+                restored_after = restore(
+                    empty_state, after.artifact,
+                    expected_candidate=candidate, expected_profile="SMS-NTSC",
+                    expected_version=version,
+                )
+                self.assertEqual(restored_after.code, SnapshotCode.OK)
+                self.assertEqual(restored_after.restored_state, after_state)
 
     def test_coincident_boundary_may_not_be_applied_before_its_effect(self):
         descriptor = TxSpec(
