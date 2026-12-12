@@ -9,7 +9,6 @@ on:
       - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
       - "SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py"
-      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
       - "SUN-V2/tools/psg-reference/reference-pins.json"
   workflow_dispatch:
@@ -124,7 +123,8 @@ jobs:
           python3 -m py_compile \
             SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
             SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py
 
       - name: Install ares build and Xvfb dependencies
         shell: bash
