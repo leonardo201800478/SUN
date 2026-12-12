@@ -76,7 +76,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sun-gearsystem-address-matrix-${{ github.sha }}
-          path: ${{ runner.temp }}/gearsystem-address-matrix/*
+          path: |
+            ${{ runner.temp }}/gearsystem-address-matrix/*
+            ${{ runner.temp }}/gearsystem-address-protocol/*
           if-no-files-found: warn
           retention-days: 14
 
