@@ -1,10 +1,10 @@
 # SUN V2 — Genesis Plus GX technical audit
 
-**Audit date:** 12/12/2026  
-**Repository:** https://github.com/ekeeke/Genesis-Plus-GX  
-**Pinned revision:** `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`  
-**Commit date:** 2026-11-11  
-**Language:** C  
+**Audit date:** 12/12/2026
+**Repository:** https://github.com/ekeeke/Genesis-Plus-GX
+**Pinned revision:** `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`
+**Commit date:** 2026-11-11
+**Language:** C
 **Purpose:** comparative source/architecture research; no code reuse and no change to SUN gates.
 
 ## 1. Executive result
