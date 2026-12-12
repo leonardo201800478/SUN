@@ -56,3 +56,10 @@ O FUP-01 não deve ser rotulado como completo. Os casos UNKNOWN, BLOCKED, NOT CO
 - A PR deve permanecer OPEN / DRAFT e a issue OPEN até nova instrução explícita.
 
 Este registro formaliza a aceitação dos limites e a recomendação técnica; não antecipa nem substitui a aprovação do gate R3.
+
+
+## 6. Complemento C16 — paired lifecycle/microstep evidence (12/12/2026)
+
+The earlier accepted limitation that `schedule_microstep()` had no paired performance benchmark is superseded by the 96-point P-A/P-D Windows x64 synthetic campaign in CI #48930902013, exact code HEAD `1dce14e51407ff74855a020784a139cd29817b9b`, merged tree SHA `96facb4635fd0b4a7f014df153633d1a9df88de1`. The artifact and exact ratios are recorded in `R3_C16_RESOURCE_AUDIT.md` §14.
+
+This closes the missing *synthetic paired cost observation* only. It does not change the accepted limitations: W07 physical B/C relation remains UNKNOWN/BLOCKED; CPU-time remains SKIPPED_COARSE_RESOLUTION; tracemalloc is not total churn/native heap/RSS; runtime Rust, hardware SMS, frame pacing and 60 FPS remain unvalidated; FUP-01 remains PARTIAL; NO CANDIDATE SELECTED. No R1/R2 contract or oracle was modified.
