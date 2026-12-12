@@ -47,6 +47,8 @@ Prefer at least two independently developed, sufficiently accurate emulators (fo
 A recording of real SMS1 hardware, if already available from a trustworthy source, may be added as an external golden reference. Preserve its original file and document provenance, console model/revision if known, region, recording chain, sample rate/frame rate, edits/compression and uncertainty. Obtaining such a recording is optional, not a prerequisite.
 ## 4. Diagnostic signal pattern
 
+**Indexing note:** “channel 1” here means the first tone generator (one-based protocol naming); its software/debug register index is zero (`Tone0` / channel 0). Therefore the `0x90`/`0x9F` volume-latch bytes below are consistent with the protocol's channel-1 marker.
+
 Use only PSG channel 1 for the observable amplitude marker:
 
 1. Disable interrupts.
@@ -147,7 +149,7 @@ A second generated scenario, `address-protocol`, now complements (and does not r
 
 Both pinned runtime probes executed this scenario as a separate run and emitted artifacts distinct from the legacy address-matrix run. Exact results and independent artifact comparison are recorded below. The result is **PASS for this bounded software-observation subtest only**; it is not physical PSG acceptance.
 
-The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. This is a channel-0 volume-register state probe, not the channel-1 audible-carrier pattern defined in §4, and it does not capture PCM/analog output.
+The 7T value is derived from the generated instruction sequence (the 7T `LD A,n` followed by the 12T `OUT (C),A`); it is not a measured device acceptance interval, minimum hardware spacing, or internal latch edge. The scenario adds no negative controls; those remain in the legacy matrix. The fixture uses §4's channel-1 (zero-based Tone0/channel-0) volume-marker sequence. This subtest asserts only the internal volume-register state; it does not capture PCM/analog output.
 
 ## 8. Current status
 
@@ -172,7 +174,7 @@ The 7T value is derived from the generated instruction sequence (the 7T `LD A,n`
 
 **Classification:** OBSERVATION of pinned emulator software behavior. No PCM/analog output, physical bus waveform, internal 315-5124 latch edge, setup/hold interval, or silicon SAMPLE/COMMIT/irreversibility boundary was measured. Gearsystem does not expose SMS1-vs-SMS2 ASIC identity; MAME remains source-only.
 
-The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage. It samples channel-0 software register state rather than executing §4's channel-1 audio marker, so audible response/onset and PCM equivalence remain untested.
+The legacy address-matrix result and its negative controls remain documented in §7.2. The candidate-specific fixture has no negative controls and does not replace other required write/data classes or full acceptance coverage. It executes §4's channel-1 (zero-based Tone0/channel-0) audio-marker stimulus but samples only software register state; audible response/onset and PCM equivalence remain untested.
 
 
 ## 10. Source-level dispatch and temporal placement comparison — 2026-12-12
