@@ -10,6 +10,7 @@ Run from the repository root:
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-protocol
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario noise-control --parameter 0xE0
