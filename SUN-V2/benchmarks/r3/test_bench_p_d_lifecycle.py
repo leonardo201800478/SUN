@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from bench_p_d_lifecycle import run_lifecycle_point
+from bench_p_d_lifecycle import run_lifecycle_point, run_microstep_point
 
 
 class PaPdLifecycleBenchmarkTests(unittest.TestCase):
@@ -39,6 +39,23 @@ class PaPdLifecycleBenchmarkTests(unittest.TestCase):
                 self.assertIn("max", point["p_d"]["summary_wall_ns"])
                 self.assertIn("peak_tracemalloc_bytes_separate_probe", point["p_a"])
                 self.assertIn("net_positive_traced_blocks_separate_probe", point["p_d"])
+
+    def test_microstep_admission_measures_success_and_limit_boundary(self):
+        accepted = run_microstep_point(
+            depth=4, warmup=0, repeats=2, cpu_enabled=False
+        )
+        exhausted = run_microstep_point(
+            depth=32, warmup=0, repeats=2, cpu_enabled=False
+        )
+
+        self.assertEqual(accepted["operation"], "schedule_microstep")
+        self.assertEqual(accepted["parameters"]["expected_result"], "Accepted")
+        self.assertTrue(accepted["equivalent_output"])
+        self.assertEqual(exhausted["parameters"]["expected_result"], "ResourceExhausted")
+        self.assertTrue(exhausted["equivalent_output"])
+        self.assertEqual(len(exhausted["p_a"]["samples_wall_ns"]), 2)
+        self.assertEqual(len(exhausted["p_d"]["samples_wall_ns"]), 2)
+
 
 
 if __name__ == "__main__":
