@@ -621,7 +621,7 @@ jobs:
           R3_PD_LIFECYCLE_RESULT_PATH: ${{ runner.temp }}/r3-pd-lifecycle-windows.json
         shell: pwsh
         run: |
-          python bench_p_d_lifecycle.py --domains 1,4,16 --deadlines 8,32,128 --densities sparse,dense --warmup 5 --repeats 30 --output "$env:R3_PD_LIFECYCLE_RESULT_PATH"
+          python bench_p_d_lifecycle.py --domains 1,4,16 --deadlines 8,32,128 --densities sparse,dense --microstep-depths 1,4,8,16,31,32 --warmup 5 --repeats 30 --output "$env:R3_PD_LIFECYCLE_RESULT_PATH"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload paired P-A/P-D lifecycle benchmark JSON
         if: always()
