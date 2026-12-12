@@ -256,3 +256,18 @@ A candidata adiciona `test_schedule_microstep_chain_zero_one_two_then_rejects_ov
 ## 15. Pós-auditoria externa — rastreabilidade da Etapa A (11/12/2026)
 
 A primeira inspeção documental pós-auditoria está registrada em [R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md](R3_POST_AUDIT_STAGE_A_EVIDENCE_20261211.md), na PR #1646. O inventário cobre os 11 membros do workspace Rust/benchmark e os mantém como baseline histórico a revalidar; não os promove a arquitetura aprovada. A relação `schedule_microstep` P-D→R2 é transitiva, FUP-01 continua PARTIAL e C16 não mede essa operação. O teste `ResourceExhausted` verifica projeção canônica e identidade do objeto, e o mutante persistente de `watermark_common` foi morto em CI #48864924040; controle no código restaurado #48865472824 PASS (538/538 testes, 0 erros), limitado à classe de mutação executada. F-06 registra wall-time `time.perf_counter_ns()` e CPU-time `time.thread_time_ns()`; CPU-time permanece SKIPPED por resolução grosseira. F-07 é risco futuro de overflow/horizonte, não decisão de representação. R3 HOLD / NÃO APROVADO; R4 não iniciado; R5 não aprovado.
+
+
+## 16. C16 paired lifecycle/microstep completion — 12/12/2026
+
+PR #1657 added `bench_p_d_lifecycle.py`, its smoke tests and Windows x64 CI execution. Validated HEAD `1dce14e51407ff74855a020784a139cd29817b9b`; merged to main as `96facb4635fd0b4a7f014df153633d1a9df88de1` with identical Git tree. CI [#48930902013](https://github.com/leonardo201800478/SUN/actions/runs/48930902013) SUCCESS.
+
+The campaign generated 96 points / 30 samples each, covering P-A/P-D contextual publication, cancellation admission, cancellation arbitration, dispatch, completion and microstep admission. It includes sparse/dense fixtures, 1/4/16 participants, 8/32/128 deadlines, microstep depths 1/4/8/16/31/32, p50/p95/p99/max and separate traced-memory probes. P-A/P-D normalized outputs were equivalent in all 96 points. The exact metrics and artifact hashes are in `R3_C16_RESOURCE_AUDIT.md` §14.
+
+The new microstep matrix measures admission cost and the ResourceExhausted boundary only. It does not establish W07 physical ordering. P-D was slower than P-A by median per-fixture p50 ratio in all lifecycle categories except three cancellation-admission fixtures; this does not select a candidate or prove universal performance.
+
+**Current C16 status:** all operation families named by R1 §16.14 now have synthetic observations in the available comparable scopes: advance/catch-up, synchronization, publication, cancellation, dispatch, microsteps, snapshot/restore and replay. CPU-time remains SKIPPED_COARSE_RESOLUTION; tracemalloc remains a Python-traced proxy, not native allocation churn/RSS. No Rust runtime, hardware SMS, frame pacing or gameplay evidence is claimed.
+
+**R3 suite:** 540/540 PASS, zero failures/errors, Windows x64, Python 3.14.10, exact HEAD `1dce14e...`; R1/R2 protected-content hashes PASS; worktree clean before/after. R2 full suite was SKIPPED in this workflow because R2 was not modified; this is not a new R2 PASS. Rust workspace, PowerShell and PSG jobs were SKIPPED by path applicability. The workflow and V1 isolation jobs passed.
+
+No candidate is selected. W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 candidate-local and FUP-01 PARTIAL remain. These are accepted scope limits, not silently promoted to PASS.
