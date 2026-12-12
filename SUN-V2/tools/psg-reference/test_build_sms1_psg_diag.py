@@ -209,13 +209,16 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
     def test_address_protocol_back_to_back_spacing_has_no_explicit_delay(self):
         _, manifest = self.build("address-protocol")
         writes = manifest["writes"]
-        for previous, current in zip(writes, writes[1:]):
-            if previous["stage"].rsplit("_", 1)[0] == current["stage"].rsplit("_", 1)[0]:
-                self.assertEqual(
-                    current["out_instruction_start_tstate"] - previous["out_instruction_end_tstate"],
-                    7,
-                    current["stage"],
-                )
+        for low in BUILDER.ADDRESS_PORTS:
+            for high in BUILDER.ADDRESS_HIGH_BYTES:
+                prefix = f"protocol_{low:02X}_high_{high:02X}"
+                group = [w for w in writes if str(w["stage"]).startswith(prefix + "_")]
+                for previous, current in zip(group, group[1:]):
+                    self.assertEqual(
+                        current["out_instruction_start_tstate"] - previous["out_instruction_end_tstate"],
+                        7,
+                        current["stage"],
+                    )
 
     def test_address_protocol_machine_code_matches_manifest(self):
         rom, manifest = self.build("address-protocol")
