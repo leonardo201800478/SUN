@@ -13,7 +13,7 @@ Neither implementation is treated as a physical hardware oracle.
 
 ## Stimulus
 
-Both probes build the same SUN-authored `volume-data` diagnostic ROM through `build_sms1_psg_diag.py`. The fixture configures Tone 0 with the builder default period 254, enables it, mutes the other channels, then exercises an audible volume-data interval followed by attenuation. This avoids the Gearsystem audio path suppression for periods at or below 128. ROM bytes and SHA-256 are emitted in the capture metadata.
+Both probes build the same SUN-authored `volume-data` diagnostic ROM through `build_sms1_psg_diag.py`. The fixture configures Tone 0 with the builder default period 254, enables it, and mutes the other channels. It then mutes Tone 0 briefly (0x0100 loop iterations), unmutes it using a data byte without a new latch, and leaves it audible for longer than the bounded ~0.29 s capture window before the final attenuation write. This avoids the Gearsystem audio path suppression for periods at or below 128 and ensures the PCM window contains a sustained tone after the volume-data operation. ROM bytes and SHA-256 are emitted in the capture metadata.
 
 ## Capture paths
 
