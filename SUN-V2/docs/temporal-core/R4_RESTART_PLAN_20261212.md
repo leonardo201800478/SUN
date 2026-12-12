@@ -1,0 +1,108 @@
+# SUN V2 — R4 restart plan and active adversarial review
+
+**Gate:** R4 — revisão adversarial de contratos, oráculo, protótipos, evidências, riscos e performance  
+**Estado:** IN PROGRESS — NOT APPROVED  
+**Início:** 12/12/2026  
+**Base de gates:** R1 v0.3.22 APPROVED; R2 v0.3.22 APPROVED; R3 APPROVED WITH ACCEPTED LIMITATIONS  
+**R3 evidence snapshot:** main merge `96facb4635fd0b4a7f014df153633d1a9df88de1`; validated PR HEAD `1dce14e51407ff74855a020784a139cd29817b9b`; CI #48930902013 SUCCESS.  
+**Autoridade:** iniciado sob a delegação de autoridade total do responsável e a autorização explícita para começar R4 imediatamente após R3.  
+**Produção CHRONOS/V2:** NÃO AUTORIZADA antes da aprovação vigente de R5.
+
+## 1. Objetivo e limite
+
+Reavaliar adversarialmente a base normativa e experimental atual, sem reabrir R1/R2 por rotina e sem promover protótipos descartáveis para produção. R4 deve descobrir contradições, lacunas que alterem a decisão arquitetural, riscos de implementação e alegações que excedam a evidência.
+
+R4 não seleciona automaticamente P-A/P-D/P-E. R3 terminou com **NO CANDIDATE SELECTED**. R5 continua sendo o gate que decide arquitetura, representação, estrutura de agenda, interfaces e plano de integração.
+
+## 2. Referências imutáveis de entrada
+
+- R1: `docs/temporal-core/R1_TEMPORAL_CONTRACTS.md`, versão v0.3.22 e closeout vigente.
+- R2: `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`, oráculo independente SMS-NTSC.
+- R3: `docs/temporal-core/R3_CLOSEOUT.md`, `R3_V0_3_22_EXECUTION_PLAN.md`, `R3_C16_RESOURCE_AUDIT.md`, `R3_OWNER_ACCEPTANCE_LIMITS_20261209.md`, matrizes FUP-01/W05/W03-W04/W06-W09 e artefatos CI do SHA acima.
+- Baseline proposta: `docs/temporal-core/CHRONOS_IMPLEMENTATION_BASELINE.md`. É hipótese técnica para deliberação R5, não decisão aprovada.
+- Histórico R4: `docs/temporal-core/R4_ADVERSARIAL_REVIEW.md`. Findings, waivers e closeout de 30/11 são histórico; devem ser revalidados contra R1 v0.3.22/R2 v0.3.22/R3 vigente, não copiados como status atual.
+
+## 3. Frentes de revisão adversarial
+
+### R4-A — semântica temporal e representação
+
+- Confrontar progresso local, horizonte seguro, watermark global, conversões exatas, resto/fase e avanço limitado.
+- Verificar intervalo representável, overflow checked, comportamento de conversão e limites de perfil sem assumir que `MachineTime(u128)` já foi aprovado.
+- Separar custo de conversão, comparação racional, avanço e snapshot. Microbenchmarks antigos só valem para os workloads/SHAs descritos.
+- Verificar que nenhum caminho usa ponto flutuante como verdade temporal ou descarta resíduo/fase.
+- Resultado esperado: hipóteses sustentadas, refutadas ou mantidas UNKNOWN; nenhuma seleção de representação por preferência.
+
+### R4-B — deadlines, causalidade e simultaneidade
+
+- Confrontar publicação, cancelamento, claim, dispatch e completion com R1 §16.5.
+- Verificar a precedência causal entre C<D, C=D e C>D; conferir que o atraso operacional do dispatcher não reabre janela de cancelamento.
+- Revalidar classes de participantes, admission frontier, watermark e atomicidade antes de mutação.
+- Preservar W06 físico UNKNOWN e W07 relação B/C UNKNOWN/BLOCKED. Microstep é ordem lógica de software, não fase física.
+- Nenhuma ordem de inserção, thread, dispatcher ou host pode resolver conflito físico não comutativo sem evidência.
+
+### R4-C — transações, WAIT/TW e exactly-once
+
+- Revisar o descritor normativo R1 §7: identidade/geração, origem, perfil, instante, marcos, progresso, WAIT, amostragem, commit e efeitos irreversíveis.
+- Reavaliar a ambiguidade histórica R4-010: se/como o contrato distingue marcador COMMIT, efeito irreversível e fronteira de cancelamento; não presumir que um teste compartilhado entre R2/P-A prova a interpretação normativa.
+- Distinguir TW automático do Z80, WAIT externo e WAIT de fixture.
+- Verificar retomada, cancelamento, falha e recovery sem repetir/omitir efeitos.
+
+### R4-D — snapshots, restore e replay
+
+- Verificar identidade de máquina/perfil, cursores, lotes aceitos, ledger de efeitos e transações pendentes.
+- Preservar R2 como único oracle independente; R2-B é derivado.
+- P-D/P-E W09 permanece CANDIDATE-LOCAL e não representa snapshot integral SMS.
+- Invalid restore/replay deve falhar atomicamente; UNKNOWN/NOT COMPARABLE não pode ser convertido em PASS.
+
+### R4-E — desempenho, memória e evidência
+
+- Reavaliar os artefatos C16 por SHA, ambiente, schema, cardinalidade, amostras e comparabilidade.
+- O novo C16 P-A/P-D mostra maior custo p50 de P-D na maioria dos workloads sintéticos de lifecycle/microstep. Tratar como observação localizada; não selecionar candidato nem extrapolar para Rust.
+- CPU-time Windows permanece SKIPPED_COARSE_RESOLUTION; tracemalloc não mede churn total, native heap ou RSS.
+- Nenhum benchmark sintético prova 60 FPS, frame pacing, input-to-photon, áudio integrado ou performance de runtime.
+
+### R4-F — isolamento e fronteiras do host
+
+- Confirmar que CPU, barramentos, VDP, PSG, IRQ/NMI, snapshots/replay e autoridade temporal permanecem no backend Rust.
+- Slint, WGPU, CPAL, SDL3, VSync e SO não controlam tempo virtual nem executam instruções.
+- Integração do host permanece coarse-grained; não introduzir callbacks por instrução/ciclo.
+
+## 4. Matriz inicial de triagem
+
+| ID | Área | Estado inicial | Pergunta adversarial | Evidência/saída exigida |
+|---|---|---|---|---|
+| R4-N01 | Representação/overflow | OPEN — VERIFY | Os limites de `MachineTime(u128)`, conversões checked e resto/fase estão demonstrados para os domínios/perfis pretendidos? | Prova/limite matemático, vetores discriminantes, falhas antes de mutação; sem código de produção |
+| R4-N02 | COMMIT/irreversibilidade | OPEN — REASSESS | R1 v0.3.22 define inequivocamente quando COMMIT fecha cancelamento ou a semântica continua dependente do contrato da operação? | Confronto R1/R2/R3, casos discriminantes e decisão explícita/UNKNOWN |
+| R4-N03 | W06/W07 | ACCEPTED UNKNOWN / BLOCKED | A proposta arquitetural evita depender de fase física ou precedência B/C não demonstrada? | Inspeção de contratos/protótipos e limites preservados |
+| R4-N04 | W09 snapshot/replay | ACCEPTED CANDIDATE-LOCAL | Alguma proposta R5 depende indevidamente de snapshot integral ou equivalência P-D/P-E→R2? | Matriz de projeção/escopo e invariantes de restore |
+| R4-N05 | C16/performance | OBSERVATION — SYNTHETIC | As comparações são equivalentes, reproduzíveis e não usadas para inferir runtime Rust? | Revisão dos JSONs, scripts, SHA, quantis e limites |
+| R4-N06 | Independência R2 | APPROVED WITH SCOPE | R2 permanece isolado e é o único oracle independente? | Inspeção de imports/dependências, closeout e hashes protegidos |
+| R4-N07 | Host/time isolation | OPEN — VERIFY | Nenhum host/renderer/audio/input altera o tempo virtual ou a execução de hardware? | Revisão de contratos e fronteiras de integração |
+
+Os estados acima são uma triagem inicial, não findings finais. Cada finding deverá registrar severidade, arquivo/função/teste, reprodução, impacto, status e disposição.
+
+## 5. Método e evidência
+
+1. Fazer leitura estática dos contratos R1, implementação do oracle R2, protótipos R3, testes, fixtures, corpora, runners e artefatos.
+2. Executar somente testes discriminantes que respondam a uma hipótese/finding material. Reutilizar resultados válidos do SHA exato; não repetir campanhas integrais sem mudança ou risco novo.
+3. Para cada claim, classificar FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
+4. Vincular PASS/FAIL/BLOCKED/NOT RUN/SKIPPED ao SHA e ambiente exatos.
+5. Não modificar R1/R2 nem código de produção CHRONOS/V2 nesta fase.
+6. Fazer revisão adversarial interna do próprio diff e do relatório antes do closeout.
+
+## 6. Política de inspeção externa
+
+Nenhuma inspeção externa será solicitada durante a execução de R4. Ao final de R4, avaliar se existe questão material cuja validação independente possa alterar a decisão do gate ou reduzir risco não coberto por CI, testes, rastreabilidade e revisão interna. Se não existir, registrar a justificativa e encerrar sem revisão externa. Se existir, publicar primeiro o pacote exato na main e só então solicitar a inspeção. Gemini permanece opção padrão quando uma revisão externa for realmente necessária.
+
+## 7. Critérios de saída R4
+
+- R4-A a R4-F revisados no escopo vigente.
+- Findings críticos/materiais resolvidos ou aceitos formalmente com justificativa, risco residual e gatilho de reabertura.
+- UNKNOWN, PARTIAL, NOT COMPARABLE, CANDIDATE-LOCAL, SKIPPED e NOT RUN preservados.
+- Relatório vinculado ao SHA exato e CI aplicável.
+- Decisão explícita do gate R4, com limites e decisão de candidato claramente separados.
+- R5 só inicia após R4 aprovado. Nenhuma produção CHRONOS/V2 antes de R5 aprovado.
+
+## 8. Estado inicial
+
+**R4 IN PROGRESS — NOT APPROVED.** Primeira prioridade: R4-N01 (representação/overflow) e R4-N02 (fronteira COMMIT/irreversibilidade), pois podem alterar contratos e interfaces R5. Em paralelo, fazer triagem R4-N03/N04 para garantir que as limitações aceitas não sejam escondidas na arquitetura proposta.
