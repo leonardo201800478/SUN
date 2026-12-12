@@ -115,6 +115,12 @@ A reference result is admissible only when accompanied by:
 - **Observable write-response ordering:** the same sequence produces consistent externally visible register/audio effects and ordering across references.
 - **Implementation commit-point comparison:** compare emulator source/trace commit points and document each implementation. This does not close the physical chip latch edge.
 - **Internal silicon acceptance-edge closure:** remains UNKNOWN unless an authoritative primary chip-level source or a synchronized real-hardware digital bus/internal-signal recording actually defines it. It is not required to proceed with a compatibility model if the observable contract is sufficiently constrained, but no physical edge may be invented.
+## 7.1 Runtime address-matrix harness and reference policy
+
+The address-matrix runtime harness is documented in [PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md](PSG_SMS1_ADDRESS_MATRIX_RUNTIME_001.md). It uses pinned ares v148 and Gearsystem 3.9.27 runtime observations. MAME remains pinned for source inspection only and must not be built or executed by the SUN V2 PSG workflow, as specified by `SUN-V2/tools/psg-reference/README.md`.
+
+The harness samples PSG channel-0 volume state after each diagnostic OUT instruction. This is an emulator-visible post-instruction observation, not a capture of the internal 315-5124 latch. Gearsystem runtime region is not independently asserted by its MCP probe and remains a stated profile limitation.
+
 ## 8. Current status
 
 - Address class `$40-$7F`: **OBSERVATION — strongly corroborated by multiple SMS Power sources; independent emulator differential pending**.
