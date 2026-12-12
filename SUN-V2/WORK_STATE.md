@@ -1749,3 +1749,11 @@ CI #48893665651 SUCCESS no SHA `1505c5f77c1371770a9ebd14e1ccf2cfdb9aa7a4`; artif
 - Generic `InterruptAcknowledge` requires SAMPLE but does not require an explicit per-profile device-effect disposition/COMMIT.
 - Bridge only represents the DeviceSpecific edge at the current T3 grant; sub-T-state remains unsupported.
 - No Rust code changed. These are candidate-structure facts, not hardware behavior. N02 OPEN/HIGH. See `R4_MESEN2_COMPARATIVE_AUDIT.md` §17.
+
+
+### Mesen2 profile identity limitation — 12/12/2026
+
+- Pinned Mesen2 source selects SMS model, region and SmsRevision; region is forwarded to VDP/PSG and selects its clock constants.
+- The inspected profile path has no explicit PCB revision or 315-5216/315-5237 gate-array part selector. It cannot resolve the PAL board population discrepancy.
+- SUN profile evidence must include PCB/gate-array/VDP part revisions when available. Exact mapping remains UNKNOWN; Mesen2 profile settings are not hardware identification.
+- See `R4_MESEN2_COMPARATIVE_AUDIT.md` §18; N02 OPEN/HIGH.
