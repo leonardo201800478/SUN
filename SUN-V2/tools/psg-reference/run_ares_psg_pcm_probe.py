@@ -80,7 +80,21 @@ def main() -> int:
             raise RuntimeError(f"PSG mono PCM is not demonstrably active: dc_removed_rms={ac_rms}, transitions={transitions}")
         shutil.copy2(pcm,pcm_out)
         if trace.is_file(): shutil.copy2(trace,trace_out)
-    trace_meta={"path":str(trace_out),"bytes":trace_out.stat().st_size,"sha256":hashlib.sha256(trace_out.read_bytes()).hexdigest(),"record_scope":"PSG port writes and post-write digital state only; per-tick records disabled"} if trace_out.is_file() else {"status":"NOT_CAPTURED"}
+    if not trace_out.is_file():
+        raise RuntimeError("ares write/post-write trace was not captured")
+    trace_raw=trace_out.read_bytes()
+    trace_record_size=37
+    if len(trace_raw)<8 or trace_raw[:8]!=b"SUNPSG1\\0" or (len(trace_raw)-8)%trace_record_size:
+        raise RuntimeError("invalid ares SUNPSG1 trace container")
+    trace_record_count=(len(trace_raw)-8)//trace_record_size
+    expected_trace_records=2*len(manifest.get("writes", []))
+    if trace_record_count!=expected_trace_records:
+        raise RuntimeError(f"incomplete ares write/post-write trace: {trace_record_count} != {expected_trace_records} records")
+    trace_meta={"format":"SUNPSG1","format_version":1,"path":str(trace_out),"bytes":len(trace_raw),
+      "record_size_bytes":trace_record_size,"record_count":trace_record_count,
+      "write_records":len(manifest.get("writes", [])),"post_write_state_records":len(manifest.get("writes", [])),
+      "clock_records":0,"sha256":hashlib.sha256(trace_raw).hexdigest(),
+      "record_scope":"PSG port writes and post-write digital state only; per-tick records disabled"}
     result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"ares","revision":"v148","commit":args.expected_commit},
       "profile":"Master System NTSC-U; runtime model configured by ROM/system selection","rom":{"scenario":scenario,"parameter":parameter,"sha256":rom_hash,"manifest_sha256":hashlib.sha256(args.manifest_path.read_bytes()).hexdigest() if args.manifest_path else None},
       "capture":{"channel":"PSG mono mixer output before Node::Audio::Stream filters/resampler","sample_format":"IEEE-754 float64 little-endian (runner x86_64)",
