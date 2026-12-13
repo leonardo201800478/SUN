@@ -250,3 +250,15 @@ R4 permanece IN PROGRESS / BLOCKED — NOT APPROVED. O critério essencial de N0
 Não foi solicitada inspeção externa nesta etapa: o bloqueio decorre de evidência técnica ausente e mapping incompleto, não de uma interpretação interna que um auditor externo possa resolver sem novos dados. Reavaliar somente ao final da R4 se surgir questão material de independência.
 
 R5 continua BLOCKED; nenhuma produção CHRONOS/V2, integração real Z80/barramento, seleção de candidato ou alteração de R1/R2 é autorizada por este incremento.
+
+## R4-N02 VDP source differential checkpoint — 13/12/2026
+
+The pinned Mesen2/MAME source comparison is documented in [R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md](R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md).
+
+- **OBSERVATION:** Mesen2 defers SMS VRAM/CRAM data writes to modeled available VDP slots; MAME applies them synchronously in its data-write handler. Mesen2 explicitly leaves back-to-back writes while a previous write is pending as a TODO.
+- **OBSERVATION:** both references expose destructive status-read effects and buffered read/address advancement, but their exact state-clearing and scheduling models are not identical.
+- **UNKNOWN:** neither source establishes the physical 315-5124 acceptance/irreversibility edge. Neither callback order nor VDP slot dispatch is promoted to hardware fact.
+- **NOT RUN:** Mesen2/MAME runtime differential, SMS VDP Test v1.31 re-execution and physical capture.
+- **Disposition:** no VDP write plan selected; VDP write integration remains BLOCKED. N02 remains OPEN/HIGH because operation/device/profile irreversibility mapping is incomplete. A(E) remains global and separate from the local device boundary.
+
+Next R4 action: implement only disposable diagnostic fixtures for VDP-W01..W05, VDP-R01, VDP-C01, VDP-S01 and VDP-SNAP01 as listed in the audit. Preserve the current device-state core and do not change production Rust, R1 or R2.
