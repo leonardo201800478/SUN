@@ -41,6 +41,11 @@ def main() -> int:
     """Run the latch/data-byte sequence and verify each write boundary."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument(
+        "--instrumented",
+        action="store_true",
+        help="accept the pinned source-instrumented Gearsystem build identity",
+    )
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
@@ -60,7 +65,14 @@ def main() -> int:
             "initialize",
         )
         server = initialized.get("serverInfo", {})
-        if server.get("name") != "gearsystem-mcp-server" or server.get("version") != "3.9.27":
+        expected_version = (
+            server.get("version") == "3.9.27"
+            or (
+                args.instrumented
+                and str(server.get("version", "")).startswith("7babc53")
+            )
+        )
+        if server.get("name") != "gearsystem-mcp-server" or not expected_version:
             raise RuntimeError(f"Unexpected Gearsystem identity/version: {server}")
         if initialized.get("protocolVersion") != PROTOCOL_VERSION:
             raise RuntimeError(f"Unexpected MCP protocol version: {initialized}")
@@ -118,7 +130,7 @@ def main() -> int:
                     {"kind": "data_without_latch", "data": "0x03", "expected_volume": 3, "observed_volume": after_second_data},
                 ],
                 "status": "PASS",
-                "interpretation": "Gearsystem 3.9.27 updated the selected channel-0 attenuation register for both subsequent data bytes without another latch. Implementation-specific runtime observation; not a physical hardware verdict or ares differential.",
+                "interpretation": "The pinned Gearsystem runtime updated the selected channel-0 attenuation register for both subsequent data bytes without another latch. Implementation-specific runtime observation; not a physical hardware verdict or ares differential.",
             }, indent=2, sort_keys=True))
         return 0
     finally:
