@@ -5,7 +5,16 @@ on:
     branches:
       - research/r4-n02-psg-sms1-differential-20261212
     paths:
-  paths:
+      - ".github/workflows/psg-ares-v148-runtime.yml"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear004_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear005_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_gear006_probe.py"
+      - "SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/reference-pins.json"
+  pull_request:
+    paths:
       - ".github/workflows/psg-ares-v148-runtime.yml"
       - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
       - "SUN-V2/tools/psg-reference/run_ares_gear004_probe.py"
