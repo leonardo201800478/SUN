@@ -331,17 +331,16 @@ auto SN76489::power() -> void {""",
 auto SN76489::power() -> void {""",
     )
 
+    psg_cpp = root / "ares/ms/psg/psg.cpp"
     replace_once(
-        sn_cpp,
-        "  if(noise.output) output[3] = noise.volume;\n  return output;",
-        """  if(noise.output) output[3] = noise.volume;
-  sunpsg::recordPcm(
-    static_cast<double>(static_cast<unsigned>(output[0])) +
-    static_cast<double>(static_cast<unsigned>(output[1])) +
-    static_cast<double>(static_cast<unsigned>(output[2])) +
-    static_cast<double>(static_cast<unsigned>(output[3]))
-  );
-  return output;""",
+        psg_cpp,
+        """    if(io.mute) output = 0.0;
+
+    stream->frame(output / 4.0);""",
+        """    if(io.mute) output = 0.0;
+    sunpsg::recordPcm(output / 4.0);
+
+    stream->frame(output / 4.0);""",
     )
 
     memory = root / "ares/ms/cpu/memory.cpp"
