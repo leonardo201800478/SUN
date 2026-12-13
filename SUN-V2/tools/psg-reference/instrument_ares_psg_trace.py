@@ -47,6 +47,9 @@ inline bool initialized = false;
 inline bool started = false;
 inline std::uint64_t ticks = 0;
 inline std::uint64_t max_ticks = 65536;
+inline std::uint64_t max_writes = 0;
+inline std::uint64_t writes = 0;
+inline bool record_clocks = true;
 inline std::uint16_t last_address = 0;
 
 inline auto initialize() -> void {
@@ -62,6 +65,12 @@ inline auto initialize() -> void {
     auto parsed = std::strtoull(limit, nullptr, 10);
     if(parsed) max_ticks = parsed;
   }
+  if(const char* limit = std::getenv("SUN_PSG_TRACE_MAX_WRITES")) {
+    max_writes = std::strtoull(limit, nullptr, 10);
+  }
+  if(const char* enabled = std::getenv("SUN_PSG_TRACE_CLOCKS")) {
+    record_clocks = std::strtol(enabled, nullptr, 10) != 0;
+  }
 }
 
 inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
@@ -72,6 +81,7 @@ inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
     ticks = 0;
   }
   last_address = address;
+  ++writes;
   Record record{};
   record.kind = 1;
   record.tick = ticks;
@@ -154,6 +164,11 @@ inline auto recordWriteState(
     tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
     tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
     noise_enable, noise_flip, noise_output, noise_volume);
+  if(max_writes && writes >= max_writes) {
+    std::fflush(file);
+    std::fclose(file);
+    file = nullptr;
+  }
 }
 
 inline auto recordClockState(
@@ -178,10 +193,12 @@ inline auto recordClockState(
 ) -> void {
   if(!file || !started) return;
   ++ticks;
-  recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
-    tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
-    tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
-    noise_enable, noise_flip, noise_output, noise_volume);
+  if(record_clocks) {
+    recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
+      tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
+      tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
+      noise_enable, noise_flip, noise_output, noise_volume);
+  }
   if(ticks >= max_ticks) {
     std::fflush(file);
     std::fclose(file);
