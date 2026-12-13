@@ -94,3 +94,18 @@ The exact source revisions are recorded in `reference-pins.json`. The MAME commi
 To run the ares-only build workflow, use Actions → SMS1 PSG pinned ares reference build → Run workflow, or update the workflow/build script on `main`. The script verifies the pinned ares commit, builds the Master System core, records compiler/CMake/Ninja versions and the binary SHA-256, and packages ares runtime staging files and metadata.
 
 The build workflow performs no diagnostic ROM execution, reset-path validation, PSG trace capture or PCM comparison. These remain separate test activities. A successful ares build is not a compatibility verdict.
+
+
+## Eight-register four-emulator capture
+
+Generate the eight independent ROM/manifest pairs:
+
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+
+Run a pinned reference emulator against the generated corpus (example for ares):
+
+    python SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py --emulator ares --binary <ares-binary> --working-dir <ares-rundir> --rom-dir <rom-dir> --output-dir <capture-dir>
+
+Supported references: `ares`, `gearsystem`, `mesen2`, and `genplus-gx`. The CI workflow `.github/workflows/psg-register-sweep-capture.yml` builds disposable pinned references, executes each ROM in a fresh process/session, captures raw PCM, and preserves ares write/post-write state records. The collator verifies that all four references used byte-identical ROM and manifest inputs and that raw capture hashes match. It deliberately does not rank raw RMS/gain or claim sample-wise equivalence because the capture topologies and resamplers differ.
+
+See [PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md](../../docs/sms/PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md) for the evidence contract and current runtime status.
