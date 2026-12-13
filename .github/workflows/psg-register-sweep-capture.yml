@@ -139,8 +139,8 @@ jobs:
           persist-credentials: false
       - name: Build and install pinned SDL3
         run: |
-          cmake -S SDL3 -B SDL3/build -G Ninja -DCMAKE_BUILD_TYPE=Release \\
-            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_SHARED=ON -DSDL_STATIC=OFF \\
+          cmake -S SDL3 -B SDL3/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_SHARED=ON -DSDL_STATIC=OFF \
             -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
           cmake --build SDL3/build --parallel 2
           sudo cmake --install SDL3/build
