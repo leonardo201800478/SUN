@@ -3,7 +3,7 @@
   "corpus": "SUN SMS1 PSG register-data-sweep",
   "corpus_revision": "volume-register-latch-byte-sweep-v2",
   "generator": "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py",
-  "generator_source_head": "3526df6d7c9cc6925d2164279baf13863bfdc69f",
+  "generator_source_head": "0df4cfd2eaa5b35f4f64ddfb3d0dfa6a62fabe2d",
   "previous_source_artifact": {
     "workflow_run_id": 49050537301,
     "artifact_id": 16648704974,
