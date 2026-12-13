@@ -1,7 +1,7 @@
 # SMS1 PSG — diagnostic ROM generator 001
 
-**Date:** 2026-12-03
-**Status:** GENERATOR / STATIC VALIDATION PASS — EMULATOR EXECUTION NOT RUN
+**Date:** 2026-12-03 (runtime campaign closeout added 2026-12-13)
+**Status:** GENERATOR / STATIC VALIDATION PASS — FOUR-EMULATOR EIGHT-REGISTER CAPTURE PASS (implementation observations only)
 **Target:** SMS1 NTSC-U, integrated PSG in VDP 315-5124
 **Source plan:** PSG_SMS1_DIFFERENTIAL_EXECUTION_PLAN_001.md
 **Local output:** SUN-V2/tests/roms/ (Git-ignored)
@@ -115,7 +115,20 @@ All samples below are 32 KiB. SHA-256 values are reproduced in the local JSON ma
 
 ## 7.2 Four-emulator runtime capture
 
-Workflow `.github/workflows/psg-register-sweep-capture.yml` is wired to the PR and runs pinned ares v148, Gearsystem 3.9.27, Mesen2 2.1.1 and Genesis Plus GX in disposable CI worktrees. It runs all eight ROMs independently and uploads raw PCM plus per-run metadata; ares additionally emits a bounded write/post-write digital trace. Earlier attempts were superseded by subsequent source changes and canceled before runtime results were accepted. The current exact-HEAD capture run and its result are tracked in the PR checks; until all four jobs and the four-way identity collator complete, runtime capture remains **PENDING**.
+Workflow `.github/workflows/psg-register-sweep-capture.yml` runs pinned ares v148, Gearsystem 3.9.27, Mesen2 2.1.1 and Genesis Plus GX in disposable CI worktrees. It runs all eight ROMs independently and uploads raw PCM plus per-run metadata; ares additionally emits a bounded write/post-write digital trace. Final run **49058934185** completed all four emulator jobs and the four-way identity collator with **SUCCESS** on SUN HEAD `b0c3c37a526e2f27f3eb52e4edda1029e513fda2`. Each emulator reported 8/8 captures PASS; the collator confirmed byte-identical ROM and canonical manifest inputs for all eight registers across all four implementations (32/32 capture records PASS). See `PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md`, Section 8, for exact artifact IDs, ZIP hashes, source commits, binary hashes, instrumentation hashes, capture boundaries and evidence classification. This result validates emulator execution and artifact capture only; it is not a physical SMS1 hardware verdict.
+
+## 7.3 Final four-emulator runtime result
+
+- Workflow run: [49058934185](https://github.com/leonardo201800478/SUN/actions/runs/49058934185).
+- Exact SUN source HEAD: `b0c3c37a526e2f27f3eb52e4edda1029e513fda2`.
+- Workflow conclusion: **SUCCESS**; four emulator jobs and the collator all completed successfully.
+- Coverage: 8 independent register ROMs × 4 pinned emulator implementations = **32/32 PASS**.
+- Identity: for each register, all four emulator artifacts contain the same ROM SHA-256 and canonical manifest SHA-256; 8/8 stimulus pairs verified by the collator.
+- The Mesen2 per-run metadata reports PASS for all eight captures; volume-register cases have nonzero RMS and sample transitions. This is a capture-health observation, not a calibrated volume curve.
+- The collator explicitly marks cross-pipeline amplitude ranking as **NOT VALID** and direct waveform comparison as **NOT PERFORMED**.
+- Exact artifact and build provenance is recorded in `PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md`, Section 8.
+
+**Evidence class:** FACT for the exact workflow execution, source revisions, artifact hashes and capture records; OBSERVATION for cross-implementation results. Physical SMS1 behavior remains UNKNOWN. The campaign does not close R4-N02, authorize a production PSG model, or authorize CHRONOS/V2 runtime changes.
 
 ## 8. Remaining execution gates
 
@@ -125,11 +138,11 @@ Workflow `.github/workflows/psg-register-sweep-capture.yml` is wired to the PR a
 | Static generator tests | PASS in CI run 49050537301 |
 | Both 2048-ROM rewrite batch modes | PASS — prior generator validation |
 | Eight-register ROM corpus and manifest SHA | PASS — artifact 16648704974 |
-| ares v148 eight-ROM runtime capture | PENDING — workflow 49051297526 |
-| Gearsystem 3.9.27 eight-ROM runtime capture | PENDING — workflow 49051297526 |
-| Mesen2 2.1.1 eight-ROM runtime capture | PENDING — workflow 49051297526 |
-| Genesis Plus GX eight-ROM runtime capture | PENDING — workflow 49051297526 |
-| Four-emulator identical-ROM/hash collation | PENDING — workflow 49051297526 |
+| ares v148 eight-ROM runtime capture | PASS — workflow 49058934185 |
+| Gearsystem 3.9.27 eight-ROM runtime capture | PASS — workflow 49058934185 |
+| Mesen2 2.1.1 eight-ROM runtime capture | PASS — workflow 49058934185 |
+| Genesis Plus GX eight-ROM runtime capture | PASS — workflow 49058934185 |
+| Four-emulator identical-ROM/hash collation | PASS — workflow 49058934185 |
 | Reset/software-init execution in reference emulators | NOT RUN |
 | Fixed-noise 65,536-shift capture | NOT RUN |
 | PSG internal trace comparison beyond ares write/post-write states | NOT RUN |
