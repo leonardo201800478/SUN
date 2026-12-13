@@ -1,10 +1,10 @@
 # R4 — SMS1 VDP diagnostic fixture set 001
 
-**Date:** 2026-12-13  
-**Status:** GENERATOR AND STATIC TESTS ADDED; REFERENCE RUNTIME NOT RUN  
-**Gate:** R4 IN PROGRESS — NOT APPROVED  
-**Related:** [R4 VDP operation-boundary source audit](https://github.com/leonardo201800478/SUN/pull/1685), PR #1685  
-**Profile:** SMS1 NTSC-U / VDP 315-5124  
+**Date:** 2026-12-13
+**Status:** GENERATOR AND STATIC TESTS ADDED; REFERENCE RUNTIME NOT RUN
+**Gate:** R4 IN PROGRESS — NOT APPROVED
+**Related:** [R4 VDP operation-boundary source audit](https://github.com/leonardo201800478/SUN/pull/1685), PR #1685
+**Profile:** SMS1 NTSC-U / VDP 315-5124
 **Branch baseline:** `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`
 
 ## 1. Deliverables
