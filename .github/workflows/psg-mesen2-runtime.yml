@@ -1,0 +1,90 @@
+name: Mesen2 SMS PSG PCM reference
+
+on:
+  push:
+    branches:
+      - research/r4-n02-psg-mesen2-20261213
+    paths:
+      - ".github/workflows/psg-mesen2-runtime.yml"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/docs/sms/PSG_MESEN2_PCM_REFERENCE_001.md"
+  pull_request:
+    branches:
+      - research/r4-n02-psg-pcm-capture-20261213
+    paths:
+      - ".github/workflows/psg-mesen2-runtime.yml"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/docs/sms/PSG_MESEN2_PCM_REFERENCE_001.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mesen2-sms-psg-pcm:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+        with:
+          ref: research/r4-n02-psg-mesen2-20261213
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test diagnostic ROM generator
+        run: python SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
+
+      - name: Install Mesen2 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libx11-dev
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Checkout pinned Mesen2 2.1.1 source
+        uses: actions/checkout@v4
+        with:
+          repository: SourMesen/Mesen2
+          ref: 137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1
+          path: mesen2
+          fetch-depth: 1
+
+      - name: Apply disposable SMS PSG PCM instrumentation
+        run: |
+          python SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
+
+      - name: Build Mesen2 Linux x64
+        run: |
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false
+
+      - name: Capture Mesen2 steady Tone 0 period-254 PCM
+        run: |
+          python SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py \
+            --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            --output-dir "$RUNNER_TEMP/mesen2-psg-pcm" --scenario tone-period --parameter 254
+
+      - name: Capture Mesen2 volume-latch data-byte PCM
+        run: |
+          python SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py \
+            --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            --output-dir "$RUNNER_TEMP/mesen2-psg-pcm" --scenario volume-data
+
+      - name: Upload Mesen2 SMS PSG PCM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-mesen2-2.1.1-sms-psg-pcm-${{ github.sha }}
+          path: ${{ runner.temp }}/mesen2-psg-pcm/*
+          if-no-files-found: warn
+          retention-days: 14
