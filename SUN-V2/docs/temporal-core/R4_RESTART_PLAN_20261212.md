@@ -154,3 +154,18 @@ Executar o protocolo PSG differential já existente, sem criar novo modelo:
 A saída só poderá ser classificada como OBSERVATION de compatibilidade entre implementações. Ela não prova o edge físico do PSG integrado. Em caso de divergência, manter integração bloqueada.
 
 **Gate inalterado:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 autorizado.
+
+
+---
+
+## Closeout consolidation — 13/12/2026
+
+O pacote de saída foi consolidado em [R4_CLOSEOUT_CANDIDATE_20261213.md](R4_CLOSEOUT_CANDIDATE_20261213.md). Ele reúne as disposições R4-A..F, N01..N09, o inventário N02, a auditoria VDP e os achados BUS-A01..A08.
+
+**Resultado objetivo:** R4-A/B/D/E/F têm disposições com limites explícitos; R4-C foi revisada em nível de fonte e deixou precondições de implementação para R5. O único blocker de gate permanece **N02 OPEN/HIGH**. Os achados BUS-A01..A08 e os testes ainda NOT RUN não são promovidos a PASS; ficam como precondições R5, sem selecionar candidato.
+
+**Não repetir:** benchmark pareado Mesen2/GPGX (#1680), varreduras amplas de emuladores ou novas matrizes sem uma hipótese que possa mudar N02. O benchmark #1680 não é critério de saída R4.
+
+**Decisão pendente do responsável:** escolher explicitamente entre (A) manter R4 bloqueado até evidência adicional para VDP/PSG writes no perfil SMS1 suportado; ou (B) aceitar N02 como limitação restrita, mantendo `BlockUnresolved` e os ports não resolvidos desconectados/unsupported, para permitir apenas a seleção arquitetural R5. Nenhuma opção é presumida.
+
+R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 autorizado.
