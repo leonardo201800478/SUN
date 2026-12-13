@@ -8,6 +8,12 @@ import json
 from pathlib import Path
 
 EMULATORS = ("ares", "gearsystem", "mesen2", "genplus-gx")
+EXPECTED_COMMITS = {
+    "ares": "0aafd85789215e84e1e43415c07d4c88461b7899",
+    "gearsystem": "7babc530c30b5bfd06f300a899e44074f8cadcbc",
+    "mesen2": "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1",
+    "genplus-gx": "2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0",
+}
 
 
 def sha256(path: Path) -> str:
@@ -20,6 +26,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     indexes = {}
+    source_heads = set()
     for path in args.capture_root.rglob("sweep-index.json"):
         item = json.loads(path.read_text(encoding="utf-8"))
         emulator = item.get("emulator")
@@ -31,11 +38,25 @@ def main() -> int:
     if missing:
         raise ValueError(f"missing capture indexes: {missing}")
 
+    if len(source_heads) != 1:
+        raise ValueError(f"emulator artifacts were built from different SUN HEADs: {sorted(source_heads)}")
+
     by_register = {}
     for emulator in EMULATORS:
         base, index = indexes[emulator]
         if index.get("status") != "PASS" or len(index.get("results", [])) != 8:
             raise ValueError(f"{emulator}: incomplete capture index")
+        reference = index.get("reference", {})
+        provenance = index.get("build_provenance", {})
+        if reference.get("commit") != EXPECTED_COMMITS[emulator]:
+            raise ValueError(f"{emulator}: emulator source pin mismatch")
+        if provenance.get("emulator_source_commit") != EXPECTED_COMMITS[emulator]:
+            raise ValueError(f"{emulator}: build provenance source commit mismatch")
+        if not provenance.get("binary_sha256") or not provenance.get("instrumentation_patch_sha256"):
+            raise ValueError(f"{emulator}: missing binary/instrumentation provenance hashes")
+        if not index.get("source_head"):
+            raise ValueError(f"{emulator}: missing exact SUN source HEAD")
+        source_heads.add(index["source_head"])
         for item in index["results"]:
             register = int(item["register"])
             metadata_path = base / item["metadata"]
@@ -79,6 +100,7 @@ def main() -> int:
         "direct_waveform_comparison": "NOT PERFORMED",
         "cross_pipeline_amplitude_ranking": "NOT VALID",
         "emulators": list(EMULATORS),
+        "sun_source_head": next(iter(source_heads)),
         "registers": {},
         "interpretation": [
             "All four captures must use byte-identical ROM and manifest inputs per register.",
