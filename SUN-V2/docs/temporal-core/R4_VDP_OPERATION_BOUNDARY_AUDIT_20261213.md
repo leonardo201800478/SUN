@@ -1,9 +1,9 @@
 # R4 — VDP operation-boundary source audit (SMS1 / 315-5124)
 
-**Date:** 2026-12-13  
-**Gate:** R4 IN PROGRESS — NOT APPROVED  
-**Finding:** R4-N02 OPEN — HIGH / R5 PRECONDITION  
-**Main baseline:** `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`  
+**Date:** 2026-12-13
+**Gate:** R4 IN PROGRESS — NOT APPROVED
+**Finding:** R4-N02 OPEN — HIGH / R5 PRECONDITION
+**Main baseline:** `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`
 **Scope:** source-level comparison of SMS VDP data/control/status operations and pending-operation state. No emulator build, runtime ROM execution, physical hardware capture, or production code change is claimed.
 
 ## 1. Purpose and evidence policy
