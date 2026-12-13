@@ -80,7 +80,7 @@ emu.addEventCallback(function()
     end
 end, emu.eventType.endFrame)
 """
-    with tempfile.TemporaryDirectory(prefix="sun-mesen2-psg-") as temp:
+    # Mesen2 skips the first-run GUI wizard only when a portable settings file exists.\n    config_path = binary.parent / "settings.json"\n    if not config_path.exists():\n        config_path.write_text("{}", encoding="utf-8")\n\n    with tempfile.TemporaryDirectory(prefix="sun-mesen2-psg-") as temp:
         temp_path = Path(temp)
         rom_path = temp_path / "sms1-diagnostic.sms"
         lua_path = temp_path / "capture.lua"
