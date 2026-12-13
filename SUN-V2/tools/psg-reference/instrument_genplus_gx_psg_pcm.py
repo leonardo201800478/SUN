@@ -87,9 +87,23 @@ def main() -> int:
             raise RuntimeError(f"{main_c}: shared.h include anchor not found")
         main_text = main_text.replace(
             '#include "shared.h"',
-            '#include "shared.h"\\n#include <stdio.h>\\n#include <stdlib.h>',
+            '#include "shared.h"\n#include <stdio.h>\n#include <stdlib.h>',
             1,
         )
+        # The upstream SDL2 port indexes SDL_GetKeyboardState with obsolete SDLK_KPn names.
+        for old_key, new_key in (
+            ("SDLK_KP9", "SDL_SCANCODE_KP_9"),
+            ("SDLK_KP8", "SDL_SCANCODE_KP_8"),
+            ("SDLK_KP7", "SDL_SCANCODE_KP_7"),
+            ("SDLK_KP6", "SDL_SCANCODE_KP_6"),
+            ("SDLK_KP5", "SDL_SCANCODE_KP_5"),
+            ("SDLK_KP4", "SDL_SCANCODE_KP_4"),
+            ("SDLK_KP3", "SDL_SCANCODE_KP_3"),
+            ("SDLK_KP2", "SDL_SCANCODE_KP_2"),
+            ("SDLK_KP1", "SDL_SCANCODE_KP_1"),
+            ("SDLK_KP0", "SDL_SCANCODE_KP_0"),
+        ):
+            main_text = main_text.replace(old_key, new_key)
         main_c.write_text(main_text, encoding="utf-8")
     replace_once(
         main_c,
