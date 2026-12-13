@@ -285,3 +285,21 @@ After this increment, apply the same evidence discipline to the VDP write path; 
 **R4-N02 remains OPEN / HIGH.** This matrix improves operation/device/profile traceability and identifies which boundaries are supported by primary CPU/interface documentation versus software observation or UNKNOWN. It does not prove physical SMS1 irreversibility, does not close N02, does not promote R4 or R5 and does not authorize production CHRONOS/V2 code.
 
 All unsupported or unresolved operation/profile boundaries remain explicit. No generic T3, WR edge, internal WAIT, phase, device precedence or silicon timing is invented.
+
+## 3.12 VDP operation-boundary source differential — 13/12/2026
+
+The source-level audit is recorded in [R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md](R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md), based on main baseline `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`.
+
+Pinned implementations:
+- Mesen2 `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsVdp.cpp`.
+- MAME `20d278a27f121c8ef0ca561622267775fa9cab9d`, `src/devices/video/315_5124.cpp`.
+
+**OBSERVATION:** both implement the two-byte control command, buffered data read and destructive status read. Their data-write paths differ materially: Mesen2 loads the VDP buffer and queues VRAM/CRAM mutation for a modeled available slot; MAME applies VRAM/CRAM mutation synchronously in `data_write()` and increments the address in that handler. Mesen2 explicitly retains a TODO about a second write arriving while a previous write is pending.
+
+**UNKNOWN:** neither implementation establishes the physical 315-5124 write-capture edge, whether the available-slot model corresponds to silicon acceptance, or the physical irreversibility boundary. Source-level MAME/Mesen2 disagreement is not resolved by majority vote and does not select a production COMMIT event.
+
+Mesen2 serializes `_readPending`/`_writePending`; MAME's inspected SMS path does not have an equivalent queued data-write state. This is emulator-state representation, not proof of physical pending state.
+
+**Next discriminants:** active-display phase sweep for VRAM/CRAM writes; back-to-back writes; write followed by status/control/data access; VRAM read-ahead; and snapshot/restore before and after pending/applied effects. Runtime differential, ROM re-execution and hardware capture remain NOT RUN.
+
+**Disposition:** VDP data/control write remains BLOCKED; status/data read internal ordering remains UNKNOWN; R4-N02 OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 change or R1/R2 edit.
