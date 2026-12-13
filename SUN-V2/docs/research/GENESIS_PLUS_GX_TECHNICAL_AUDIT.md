@@ -264,3 +264,36 @@ No SDL2 build, ROM execution or PCM artifact is claimed by this static audit upd
 - [Audio integration](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/sound/sound.c)
 - [Audio resampling and output](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/system.c)
 - [Blip Buffer API](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/sound/blip_buf.h)
+
+
+## 17. Runtime PSG PCM experiment — 2026-12-13
+
+**Status:** PASS for disposable build and both captures; implementation-level OBSERVATION only.
+
+- Upstream revision: `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`.
+- SUN harness commit: `682df4ac6f8ef983f1a3e935d5e9aa4b51309608`.
+- GitHub Actions run: `49048480572` — build, Tone 0 period-254 capture and volume-data capture all PASS.
+- Runtime profile: SMS NTSC diagnostic ROM; YM2413 explicitly disabled; host filters/EQ/mono processing disabled.
+- PCM boundary: after `blip_read_samples`, before optional host-side filters; stereo output downmixed by arithmetic average to mono signed int16 at 48 kHz.
+- Both captures executed exactly 18 frames and produced 14,418 samples (300.375 ms).
+
+### 17.1 Tone period 254
+
+- ROM SHA-256: `f1bd57f53489bcda646acee562ffcecfad5ed7564ae38f46fb3bafb08acb48ab`.
+- PCM SHA-256: `54a732801b2522001bf56bb2d4c00b21cb9ce0710072fb096a5a6b658fe3d380`.
+- DC-removed RMS: 2041.4491; sample transitions: 13,658; zero crossings: 252.
+- Peak: 4,157; mean/DC: 74.7918.
+
+### 17.2 Volume-data
+
+- ROM SHA-256: `1ca63ea3f3d2e545a72a670c32ab3734591f1b09fa2f07f9500fa37383476c94`.
+- PCM SHA-256: `e3992db859617a6213d8019a977ac90652061a19abdcec86a96c2c28ac7b722f`.
+- DC-removed RMS: 2032.6308; sample transitions: 13,569; zero crossings: 257.
+- Peak: 4,211; mean/DC: 74.5383.
+- The capture contains a sustained active signal. This is consistent with the Gearsystem observation and differs from the near-silent ares v148 capture for this fixture. It is an implementation-level distinction only; it does not decide which write behavior matches physical SMS1 silicon.
+
+### 17.3 Performance interpretation and limits
+
+The 18-frame runner process took approximately 0.1314 s (about 137 emulated frames/s including process startup and ROM loading). This is a short headless throughput observation, not a controlled benchmark, not frame pacing, and not evidence of real-time 60 FPS audio stability. A comparative performance conclusion requires a longer fixed-frame run on the same host with repeated measurements.
+
+The successful captures validate the disposable GPGX harness and provide an additional software implementation observation. They do not establish hardware accuracy, analog output fidelity, or R4-N02 closure. No upstream source was modified and no production CHRONOS/V2 code was changed.
