@@ -206,8 +206,9 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
         else:
             z.out_c_a(0x007F, 0xE4, "register_6_noise_carrier_white_rate0")
         if is_volume:
-            # Volume registers are written only by latch bytes; continuation bytes
-            # do not update volume. Emit one latch byte for every attenuation value.
+            # Use an explicit latch byte for each attenuation value so every
+            # sweep write selects its target register. The separate volume-data
+            # scenario tests continuation bytes after a volume latch.
             values = range(16)
         elif register == 6:
             z.out_c_a(0x007F, 0xF0, "register_6_noise_volume_full")
