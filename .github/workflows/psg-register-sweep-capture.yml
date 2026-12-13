@@ -67,8 +67,10 @@ jobs:
         run: |
           python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root ares
           git -C ares diff --check
-          echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C ares rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C ares rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
       - name: Build pinned Master System core
         run: |
           cmake -S ares -B ares/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
@@ -77,10 +79,12 @@ jobs:
           ARES_BIN="$ARES_RUNDIR/bin/ares"
           if [ ! -x "$ARES_BIN" ]; then ARES_BIN="$(find ares/build -type f -name ares -perm -u+x -print -quit)"; fi
           test -x "$ARES_BIN"
-          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
-          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
-          echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$ARES_BIN" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-          echo "SUN_BUILD_TOOLCHAIN=$(cmake --version | head -n1); Ninja $(ninja --version); $(g++ --version | head -n1)" >> "$GITHUB_ENV"
+          {
+            echo "ARES_BIN=$ARES_BIN"
+            echo "ARES_RUNDIR=$ARES_RUNDIR"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$ARES_BIN" | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(cmake --version | head -n1); Ninja $(ninja --version); $(g++ --version | head -n1)"
+          } >> "$GITHUB_ENV"
       - name: Capture all eight ROMs in fresh ares processes
         run: |
           python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
@@ -129,15 +133,19 @@ jobs:
         run: |
           python3 SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py --source-root gearsystem
           git -C gearsystem diff --check
-          echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C gearsystem rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C gearsystem rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
       - name: Build pinned Gearsystem
         run: |
           make -C gearsystem/platforms/linux -j2
           test -x gearsystem/platforms/linux/gearsystem
-          echo "GEARSYSTEM_BIN=$PWD/gearsystem/platforms/linux/gearsystem" >> "$GITHUB_ENV"
-          echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum gearsystem/platforms/linux/gearsystem | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-          echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); SDL3 $(pkg-config --modversion sdl3)" >> "$GITHUB_ENV"
+          {
+            echo "GEARSYSTEM_BIN=$PWD/gearsystem/platforms/linux/gearsystem"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum gearsystem/platforms/linux/gearsystem | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); SDL3 $(pkg-config --modversion sdl3)"
+          } >> "$GITHUB_ENV"
       - name: Capture all eight ROMs in fresh Gearsystem sessions
         env:
           SDL_AUDIODRIVER: dummy
@@ -191,16 +199,20 @@ jobs:
         run: |
           python3 SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
           git -C mesen2 diff --check
-          echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C mesen2 rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C mesen2 rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
       - name: Build pinned Mesen2 Linux x64
         run: |
           make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false
           MESEN_BIN="$PWD/mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
           test -x "$MESEN_BIN"
-          echo "MESEN_BIN=$MESEN_BIN" >> "$GITHUB_ENV"
-          echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$MESEN_BIN" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-          echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); .NET $(dotnet --version)" >> "$GITHUB_ENV"
+          {
+            echo "MESEN_BIN=$MESEN_BIN"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$MESEN_BIN" | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); .NET $(dotnet --version)"
+          } >> "$GITHUB_ENV"
       - name: Capture all eight ROMs in fresh Mesen2 processes
         run: |
           python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
@@ -247,16 +259,20 @@ jobs:
         run: |
           python3 SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py --source genplus
           git -C genplus diff --check
-          echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C genplus rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py | cut -d ' ' -f1)" >> "$GITHUB_ENV"
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C genplus rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
       - name: Build pinned SDL2 harness
         run: |
           make -C genplus/sdl -f Makefile.sdl2 -j2 \
             CFLAGS="$(sdl2-config --cflags) -march=native -O6 -fomit-frame-pointer -Wall -Wno-strict-aliasing -std=c99 -pedantic-errors -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE"
           test -x genplus/sdl/gen_sdl2
-          echo "GPGX_BIN=$PWD/genplus/sdl/gen_sdl2" >> "$GITHUB_ENV"
-          echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum genplus/sdl/gen_sdl2 | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-          echo "SUN_BUILD_TOOLCHAIN=$(gcc --version | head -n1); SDL2 $(sdl2-config --version)" >> "$GITHUB_ENV"
+          {
+            echo "GPGX_BIN=$PWD/genplus/sdl/gen_sdl2"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum genplus/sdl/gen_sdl2 | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(gcc --version | head -n1); SDL2 $(sdl2-config --version)"
+          } >> "$GITHUB_ENV"
       - name: Capture all eight ROMs in fresh Genesis Plus GX processes
         run: |
           python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
