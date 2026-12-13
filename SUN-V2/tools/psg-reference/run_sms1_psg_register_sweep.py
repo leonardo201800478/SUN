@@ -42,7 +42,7 @@ def expected_duration(manifest: dict) -> float:
     writes = [w for w in manifest["writes"] if str(w["stage"]).startswith(prefix)]
     if not writes:
         raise ValueError(f"register {register}: no data writes in manifest")
-    hold_tstates = int(manifest["capture_policy"]["minimum_cpu_tstates_after_each_data_write"])
+    hold_tstates = int(manifest["capture_policy"]["minimum_cpu_tstates_after_each_register_write"])
     final_tstate = int(writes[-1]["out_instruction_end_tstate"]) + hold_tstates
     # The 250 ms guard covers frontend startup/audio-buffer priming. It is not
     # used as an emulated-time conversion or as a timing/fidelity assertion.

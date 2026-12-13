@@ -206,7 +206,8 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
         else:
             z.out_c_a(0x007F, 0xE4, "register_6_noise_carrier_white_rate0")
         if is_volume:
-            z.out_c_a(0x007F, 0x9F | (channel << 5), f"register_{register}_volume_latch_mute")
+            # Volume registers are written only by latch bytes; continuation bytes
+            # do not update volume. Emit one latch byte for every attenuation value.
             values = range(16)
         elif register == 6:
             z.out_c_a(0x007F, 0xF0, "register_6_noise_volume_full")
@@ -217,7 +218,8 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             z.out_c_a(0x007F, 0x80 | (channel << 5) | 0x0E, f"register_{register}_tone_period_latch")
             values = range(64)
         for value in values:
-            z.out_c_a(0x007F, value, f"register_{register}_data_{value:02X}")
+            data = (0x90 | (channel << 5) | value) if is_volume else value
+            z.out_c_a(0x007F, data, f"register_{register}_data_{value:02X}")
             z.delay_loop(REGISTER_SWEEP_DELAY)
 
     elif scenario == "address-matrix":
@@ -355,7 +357,7 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             if scenario in ("tone2-steady", "tone2-noise-period") else
             {"continue_after_cpu_halt": True, "minimum_psg_ticks_after_target_write": 1024}
             if scenario in ("tone2-rewrite", "noise-control-rewrite") else
-            {"continue_after_cpu_halt": False, "data_value_count": (16 if int(parameter) & 1 else (8 if int(parameter) == 6 else 64)), "minimum_cpu_tstates_after_each_data_write": 26 * REGISTER_SWEEP_DELAY + 32, "sample_window_basis": "one delay interval after each data byte; use manifest write timestamps to segment PCM"}
+            {"continue_after_cpu_halt": False, "data_value_count": (16 if int(parameter) & 1 else (8 if int(parameter) == 6 else 64)), "minimum_cpu_tstates_after_each_register_write": 26 * REGISTER_SWEEP_DELAY + 32, "sample_window_basis": "one delay interval after each register write; use manifest write timestamps to segment PCM"}
             if scenario == "register-data-sweep" else
             {"continue_after_cpu_halt": False}
         ),

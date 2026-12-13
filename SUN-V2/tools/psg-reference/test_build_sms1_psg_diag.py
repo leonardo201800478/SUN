@@ -184,13 +184,20 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             expected = list(range(16 if register & 1 else (8 if register == 6 else 64)))
             prefix = f"register_{register}_data_"
             writes = [w for w in manifest["writes"] if w["stage"].startswith(prefix)]
-            self.assertEqual([w["data"] for w in writes], expected)
+            expected_bytes = (
+                [0x90 | ((register >> 1) << 5) | value for value in expected]
+                if register & 1 else expected
+            )
+            self.assertEqual([w["data"] for w in writes], expected_bytes)
             self.assertEqual(manifest["capture_policy"]["data_value_count"], len(expected))
-            self.assertEqual(manifest["capture_policy"]["minimum_cpu_tstates_after_each_data_write"], 26 * BUILDER.REGISTER_SWEEP_DELAY + 32)
+            self.assertEqual(manifest["capture_policy"]["minimum_cpu_tstates_after_each_register_write"], 26 * BUILDER.REGISTER_SWEEP_DELAY + 32)
+            if register & 1:
+                self.assertTrue(all((w["data"] & 0x90) == 0x90 for w in writes))
+                self.assertTrue(all(((w["data"] >> 5) & 0x03) == (register >> 1) for w in writes))
             self.assertEqual(manifest["delay_loop_counts"].count(BUILDER.REGISTER_SWEEP_DELAY), len(expected))
 
     def test_register_data_sweep_machine_code_matches_manifest(self):
-        for register in (0, 6, 7):
+        for register in (0, 1, 3, 5, 6, 7):
             rom, manifest = self.build("register-data-sweep", register)
             actual = execute_rom_subset(rom, max_steps=10_000_000)
             expected = manifest["writes"]
