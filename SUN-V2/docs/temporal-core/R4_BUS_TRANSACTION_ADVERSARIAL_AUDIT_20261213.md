@@ -35,7 +35,7 @@ No code was changed and no Rust tests were executed by this audit.
 
 ### 3.1 Single-marker idempotency
 
-**FACT:** `PendingBusTransaction::sample` and `sample_with` return the recorded sample for a repeated marker with the same boundary/value; conflicting values are rejected. `commit_with` returns the previous receipt for the same marker/boundary/effect ID and does not invoke the closure again.
+**FACT:** `PendingBusTransaction::sample` returns the recorded sample for a repeated marker with the same boundary/value and rejects a conflicting supplied value. `sample_with` returns the already-recorded sample for a repeated marker without invoking its closure, so it does not compare a prospective value on that retry. `commit_with` returns the previous receipt for the same marker/boundary/effect ID and does not invoke the closure again.
 
 **OBSERVATION:** existing unit tests cover a single read sample, side-effectful sample retry, a single memory-write commit, failed effect closure with no commit marker, and adapter restore before/after sample or commit. Adapter integration tests cover NOP/M1, LD A,n and LD (HL),A.
 
