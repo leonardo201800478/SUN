@@ -59,6 +59,10 @@ def load_rom_pair(rom_dir: Path, register: int) -> tuple[Path, Path, dict]:
         raise ValueError(f"{stem}: scenario/parameter mismatch")
     if manifest.get("sha256") != actual:
         raise ValueError(f"{stem}: ROM SHA-256 does not match manifest")
+    expected_path = Path(__file__).with_name("sms1_psg_register_sweep_sha256.json")
+    expected = json.loads(expected_path.read_text(encoding="utf-8"))["registers"][str(register)]
+    if actual != expected["rom_sha256"] or sha256(manifest_path) != expected["manifest_sha256"]:
+        raise ValueError(f"{stem}: ROM/manifest do not match the pinned diagnostic corpus SHA-256 inventory")
     return rom_path, manifest_path, manifest
 
 
