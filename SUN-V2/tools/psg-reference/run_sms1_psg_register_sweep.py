@@ -154,6 +154,12 @@ def main() -> int:
         "reference": json.loads(json.dumps(metadata.get("reference", {}))),
         "profile": "SMS NTSC-U diagnostic ROM; emulator model, not physical ASIC identification",
         "source_head": os.environ.get("GITHUB_SHA"),
+        "build_provenance": {
+            "emulator_source_commit": os.environ.get("SUN_EMULATOR_SOURCE_COMMIT"),
+            "binary_sha256": os.environ.get("SUN_EMULATOR_BINARY_SHA256"),
+            "instrumentation_patch_sha256": os.environ.get("SUN_PSG_INSTRUMENTATION_PATCH_SHA256"),
+            "build_toolchain": os.environ.get("SUN_BUILD_TOOLCHAIN"),
+        },
         "rom_corpus": "SUN SMS1 PSG register-data-sweep, registers 0..7",
         "capture_policy": "one fresh emulator process per ROM; raw PCM preserved; no cross-pipeline amplitude or sample-phase ranking",
         "results": results,
