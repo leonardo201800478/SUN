@@ -85,7 +85,7 @@ inline auto recordPcm(double sample) -> void {
     if(!path || !*path) return;
     pcm_file = std::fopen(path, "wb");
     if(!pcm_file) std::abort();
-    const char magic[8] = {'S','U','N','P','C','M','1','\\0'};
+    const char magic[8] = {'S','U','N','P','C','M','1',0};
     if(std::fwrite(magic, sizeof(magic), 1, pcm_file) != 1) std::abort();
     pcm_max_samples = 65536;
     if(const char* limit = std::getenv("SUN_PSG_PCM_MAX_SAMPLES")) {
