@@ -1,6 +1,7 @@
 name: Gearsystem 3.9.27 runtime MCP smoke
 
 on:
+  # Keep branch-head reference runs available for every harness revision.
   push:
     branches:
       - research/r4-n02-psg-sms1-differential-20261212
