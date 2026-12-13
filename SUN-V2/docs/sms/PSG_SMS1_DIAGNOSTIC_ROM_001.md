@@ -113,7 +113,7 @@ All samples below are 32 KiB. SHA-256 values are reproduced in the local JSON ma
 
 ## 7.2 Four-emulator runtime capture
 
-Workflow `.github/workflows/psg-register-sweep-capture.yml`, run **49051297526**, was created for the same PR HEAD. It builds pinned ares v148, Gearsystem 3.9.27, Mesen2 2.1.1 and Genesis Plus GX in disposable CI worktrees; it runs all eight ROMs independently and uploads raw PCM plus per-run metadata. Ares additionally emits a bounded write/post-write digital trace. Runtime captures and the four-way identity collator are **PENDING** until the workflow completes.
+Workflow `.github/workflows/psg-register-sweep-capture.yml` is wired to the PR and runs pinned ares v148, Gearsystem 3.9.27, Mesen2 2.1.1 and Genesis Plus GX in disposable CI worktrees. It runs all eight ROMs independently and uploads raw PCM plus per-run metadata; ares additionally emits a bounded write/post-write digital trace. Earlier attempts were superseded by subsequent source changes and canceled before runtime results were accepted. The current exact-HEAD capture run and its result are tracked in the PR checks; until all four jobs and the four-way identity collator complete, runtime capture remains **PENDING**.
 
 ## 8. Remaining execution gates
 
