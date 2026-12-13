@@ -1,6 +1,6 @@
 # Mesen2 SMS PSG PCM Reference 001
 
-Status: disposable third-party implementation observation; not hardware evidence.
+Status: disposable third-party implementation observation; not hardware evidence. Validation is tied to the exact SUN branch commit and pinned Mesen2 source commit recorded in the CI artifact.
 
 ## Reference identity
 
