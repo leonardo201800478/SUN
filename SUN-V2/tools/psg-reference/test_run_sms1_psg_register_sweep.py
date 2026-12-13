@@ -28,30 +28,31 @@ class RegisterSweepRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for register in range(8):
-                rom, manifest = BUILDER.build_scenario("register-data-sweep", register)
-                stem = f"sms1_psg_diag_001_register-data-sweep_{register:04d}"
-                rom_path = root / f"{stem}.sms"
-                manifest_path = root / f"{stem}.json"
-                rom_path.write_bytes(rom)
-                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-                loaded_rom, loaded_manifest, loaded_data = RUNNER.load_rom_pair(root, register)
-                self.assertEqual(loaded_rom, rom_path)
-                self.assertEqual(loaded_manifest, manifest_path)
+                BUILDER.write_scenario(root, "register-data-sweep", register)
+                rom_path, manifest_path, loaded_data = RUNNER.load_rom_pair(root, register)
+                self.assertEqual(rom_path.name, f"sms1_psg_diag_001_register-data-sweep_{register:04X}.sms")
                 self.assertEqual(loaded_data["scenario"], "register-data-sweep")
                 self.assertEqual(loaded_data["parameter"], register)
-                self.assertEqual(loaded_data["sha256"], manifest["sha256"])
-                self.assertEqual(hashlib.sha256(rom).hexdigest(), manifest["sha256"])
-                self.assertGreater(RUNNER.expected_duration(manifest), 0.25)
+                self.assertEqual(hashlib.sha256(rom_path.read_bytes()).hexdigest(), loaded_data["sha256"])
+                self.assertGreater(RUNNER.expected_duration(loaded_data), 0.25)
 
     def test_rom_hash_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            rom, manifest = BUILDER.build_scenario("register-data-sweep", 1)
-            stem = "sms1_psg_diag_001_register-data-sweep_0001"
-            (root / f"{stem}.sms").write_bytes(rom[:-1] + bytes([rom[-1] ^ 1]))
-            (root / f"{stem}.json").write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "SHA-256"):
+            BUILDER.write_scenario(root, "register-data-sweep", 1)
+            rom_path = root / "sms1_psg_diag_001_register-data-sweep_0001.sms"
+            rom = rom_path.read_bytes()
+            rom_path.write_bytes(rom[:-1] + bytes([rom[-1] ^ 1]))
+            with self.assertRaisesRegex(ValueError, "ROM SHA-256"):
+                RUNNER.load_rom_pair(root, 1)
+
+    def test_manifest_hash_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            BUILDER.write_scenario(root, "register-data-sweep", 1)
+            manifest_path = root / "sms1_psg_diag_001_register-data-sweep_0001.json"
+            manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "pinned diagnostic corpus"):
                 RUNNER.load_rom_pair(root, 1)
 
 
