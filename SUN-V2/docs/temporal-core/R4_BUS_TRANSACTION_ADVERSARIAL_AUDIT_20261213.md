@@ -101,7 +101,7 @@ No code was changed and no Rust tests were executed by this audit.
 
 **FACT:** `PendingBusTransaction::fail` records a failure code and moves to Failed. The inspected `Z80BusAdapter` exposes admission, WAIT, sample, commit, complete, cancel, snapshot and restore, but no adapter-level fail/recover operation.
 
-**R1 requirement:** failure preserves the exact applied/pendant set; recovery is an explicit owner command and resumes only pending markers. Repeating the original request is not the recovery command.
+**R1 requirement:** failure preserves the exact applied/pending set; recovery is an explicit owner command and resumes only pending markers. Repeating the original request is not the recovery command.
 
 **Disposition:** this is an integration/API coverage gap, not proof that the core primitive cannot represent failure. The current integration tests do not demonstrate adapter-level recovery after partial device effects.
 
