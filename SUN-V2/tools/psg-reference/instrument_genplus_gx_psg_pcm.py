@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Apply disposable PCM/frame-limit instrumentation to pinned Genesis Plus GX SDL2."""
+from __future__ import annotations
+import argparse
+from pathlib import Path
+
+
+def replace_once(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"{path}: expected one exact anchor, found {count}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", required=True, type=Path)
+    args = parser.parse_args()
+    source = args.source.resolve()
+    system = source / "core/system.c"
+    main_c = source / "sdl/sdl2/main.c"
+
+    replace_once(
+        system,
+        '#include "eq.h"\n',
+        '#include "eq.h"\n#include <stdio.h>\n#include <stdlib.h>\n',
+    )
+    replace_once(
+        system,
+        """  /* Audio filtering */
+  if (config.filter)
+""",
+        """  /* Disposable SUN capture: mono average of the native stereo Blip output,
+   * before optional host low-pass/EQ and mono processing. */
+  {
+    static int initialized = 0;
+    static FILE *pcm = NULL;
+    static unsigned int written = 0;
+    static unsigned int limit = 32000;
+    if (!initialized)
+    {
+      const char *path = getenv("SUN_GPGX_PCM_FILE");
+      initialized = 1;
+      if (path && path[0])
+      {
+        const char magic[8] = {'S','U','N','P','C','M','1','\\0'};
+        const char *limit_text = getenv("SUN_GPGX_PCM_MAX_SAMPLES");
+        pcm = fopen(path, "wb");
+        if (!pcm || fwrite(magic, sizeof(magic), 1, pcm) != 1) exit(2);
+        if (limit_text && limit_text[0])
+        {
+          unsigned long parsed = strtoul(limit_text, NULL, 10);
+          if (parsed > 0 && parsed <= 1000000) limit = (unsigned int)parsed;
+        }
+      }
+    }
+    if (pcm && written < limit)
+    {
+      unsigned int remaining = limit - written;
+      unsigned int count = ((unsigned int)size < remaining) ? (unsigned int)size : remaining;
+      int i;
+      for (i = 0; i < (int)count; i++)
+      {
+        int32 mono = ((int32)buffer[i * 2] + (int32)buffer[i * 2 + 1]) / 2;
+        int16 sample = (int16)mono;
+        if (fwrite(&sample, sizeof(sample), 1, pcm) != 1) exit(2);
+      }
+      written += count;
+      fflush(pcm);
+      if (written >= limit)
+      {
+        fclose(pcm);
+        pcm = NULL;
+      }
+    }
+  }
+
+  /* Audio filtering */
+  if (config.filter)
+""",
+    )
+
+    replace_once(
+        main_c,
+        """  FILE *fp;
+  int running = 1;
+""",
+        """  FILE *fp;
+  int running = 1;
+  int sun_max_frames = 0;
+  int sun_frames = 0;
+""",
+    )
+    replace_once(
+        main_c,
+        """  error_init();
+  set_config_defaults();
+""",
+        """  error_init();
+  set_config_defaults();
+  /* PSG-only fixture: disable FM and all host-side audio processing. */
+  config.ym2413 = 0;
+  config.filter = 0;
+  config.mono = 0;
+  turbo_mode = 1;
+  if (getenv("SUN_GPGX_MAX_FRAMES"))
+    sun_max_frames = atoi(getenv("SUN_GPGX_MAX_FRAMES"));
+  if (sun_max_frames < 1 || sun_max_frames > 10000)
+    sun_max_frames = 18;
+""",
+    )
+    replace_once(
+        main_c,
+        """    sdl_video_update();
+    sdl_sound_update(use_sound);
+
+    if(!turbo_mode""",
+        """    sdl_video_update();
+    sdl_sound_update(use_sound);
+    sun_frames++;
+    if (sun_frames >= sun_max_frames)
+      running = 0;
+
+    if(!turbo_mode""",
+    )
+    replace_once(
+        main_c,
+        """  audio_shutdown();
+  error_shutdown();
+""",
+        """  fprintf(stderr, "SUN_GPGX_FRAMES=%d\\n", sun_frames);
+  audio_shutdown();
+  error_shutdown();
+""",
+    )
+    print("PASS: pinned Genesis Plus GX disposable PSG PCM/frame instrumentation")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
