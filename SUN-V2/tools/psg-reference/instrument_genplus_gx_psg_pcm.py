@@ -16,11 +16,17 @@ def replace_once(path: Path, old: str, new: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True, type=Path)
+    parser.add_argument("--sample-rate", type=int, choices=(48000, 96000), default=48000)
     args = parser.parse_args()
     source = args.source.resolve()
     system = source / "core/system.c"
     main_c = source / "sdl/sdl2/main.c"
 
+    replace_once(
+        main_c,
+        "#define SOUND_FREQUENCY 48000\\n",
+        f"#define SOUND_FREQUENCY {args.sample_rate}\\n",
+    )
     replace_once(
         system,
         '#include "eq.h"\n',
