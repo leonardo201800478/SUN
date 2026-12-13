@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Test diagnostic ROM generator
-        run: python -m unittest SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
+        run: python SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
 
       - name: Install Mesen2 build dependencies
         run: |
