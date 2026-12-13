@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-MAGIC = b"SUNPCM1\\0"
+MAGIC = b"SUNPCM1\0"
 GPGX_COMMIT = "2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0"
 SAMPLE_RATE = 48000
 MAX_SAMPLES = 32000
@@ -97,8 +97,8 @@ def main() -> int:
 
     if completed.returncode != 0:
         raise RuntimeError(
-            f"GPGX SDL2 runner failed ({completed.returncode})\\n"
-            f"stdout:\\n{completed.stdout[-4000:]}\\nstderr:\\n{completed.stderr[-4000:]}"
+            f"GPGX SDL2 runner failed ({completed.returncode})\n"
+            f"stdout:\n{completed.stdout[-4000:]}\nstderr:\n{completed.stderr[-4000:]}"
         )
     marker = f"SUN_GPGX_FRAMES={args.frames}"
     if marker not in completed.stderr:
@@ -149,7 +149,7 @@ def main() -> int:
             "Throughput includes process startup and is not directly comparable across different CI hosts.",
         ],
     }
-    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
