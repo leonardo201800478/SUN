@@ -73,6 +73,36 @@ inline auto initialize() -> void {
   }
 }
 
+inline std::FILE* pcm_file = nullptr;
+inline bool pcm_initialized = false;
+inline std::uint64_t pcm_samples = 0;
+inline std::uint64_t pcm_max_samples = 0;
+
+inline auto recordPcm(double sample) -> void {
+  if(!pcm_initialized) {
+    pcm_initialized = true;
+    const char* path = std::getenv("SUN_PSG_PCM_FILE");
+    if(!path || !*path) return;
+    pcm_file = std::fopen(path, "wb");
+    if(!pcm_file) std::abort();
+    const char magic[8] = {'S','U','N','P','C','M','1','\\0'};
+    if(std::fwrite(magic, sizeof(magic), 1, pcm_file) != 1) std::abort();
+    pcm_max_samples = 65536;
+    if(const char* limit = std::getenv("SUN_PSG_PCM_MAX_SAMPLES")) {
+      auto parsed = std::strtoull(limit, nullptr, 10);
+      if(parsed) pcm_max_samples = parsed;
+    }
+  }
+  if(!pcm_file || pcm_samples >= pcm_max_samples) return;
+  if(std::fwrite(&sample, sizeof(sample), 1, pcm_file) != 1) std::abort();
+  ++pcm_samples;
+  if(pcm_samples >= pcm_max_samples) {
+    std::fflush(pcm_file);
+    std::fclose(pcm_file);
+    pcm_file = nullptr;
+  }
+}
+
 inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
   initialize();
   if(!file) return;
@@ -299,6 +329,19 @@ auto SN76489::power() -> void {""",
 }
 
 auto SN76489::power() -> void {""",
+    )
+
+    replace_once(
+        sn_cpp,
+        "  if(noise.output) output[3] = noise.volume;\n  return output;",
+        """  if(noise.output) output[3] = noise.volume;
+  sunpsg::recordPcm(
+    static_cast<double>(static_cast<unsigned>(output[0])) +
+    static_cast<double>(static_cast<unsigned>(output[1])) +
+    static_cast<double>(static_cast<unsigned>(output[2])) +
+    static_cast<double>(static_cast<unsigned>(output[3]))
+  );
+  return output;""",
     )
 
     memory = root / "ares/ms/cpu/memory.cpp"
