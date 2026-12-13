@@ -5,7 +5,15 @@ on:
     branches:
       - research/r4-n02-psg-sms1-differential-20261212
     paths:
-  paths:
+      - ".github/workflows/psg-gearsystem-runtime.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py"
+      - "SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py"
+  pull_request:
+    paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
       - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
