@@ -30,7 +30,8 @@ jobs:
       - name: Checkout SUN test harness
         uses: actions/checkout@v4
         with:
-          ref: research/r4-n02-psg-genesis-plus-gx-20261213
+          # Validate the proposed PR head, not a fixed branch that can drift.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
