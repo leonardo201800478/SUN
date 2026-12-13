@@ -1,6 +1,6 @@
 # SMS1 PSG — eight-register data sweep and four-emulator capture protocol 001
 
-**Status:** ROM corpus generated; static validation PASS; four-emulator runtime capture and identity collation PASS on SUN HEAD `b0c3c37a526e2f27f3eb52e4edda1029e513fda2` (workflow `49058934185`).
+**Status:** Eight-register corpus and four-emulator capture PASS; Gearsystem GEAR-001..004 probes PASS on pinned Gearsystem 3.9.27/source `7babc530c30b5bfd06f300a899e44074f8cadcbc`. GEAR-003 full sweep PASS on SUN HEAD `2dc038c9886ee9c4d620cdf56c3bea3f95f7d9fd` (workflow `49067827399`); final-HEAD repeat pending in workflow `49111429623`.
 **Target profile:** SMS1 NTSC-U diagnostic stimulus. Emulator-reported SMS profile is not a physical ASIC identity.
 **Research item:** R4-N02 / PSG write-select, latch persistence and observable output.
 **Production impact:** none. No production PSG, CHRONOS, V2, mixer, CPAL or YM2413 code is changed.
@@ -189,7 +189,7 @@ The PCM hashes are intentionally different between implementations. Sample rates
 - **UNKNOWN:** physical SMS1 silicon acceptance/commit timing, analog output levels, and any behavior not directly represented by these capture boundaries.
 - **NOT PERFORMED:** sample-aligned direct waveform comparison, physical hardware capture, and a full digital register-state comparison across all four implementations. Only ares provides the bounded supplemental write/post-write trace, which does not expose complete Tone 1 internal state.
 
-The capture campaign is complete. R4-N02 itself remains open: these results are evidence inputs, not a production-model approval or closure of the wider PSG research item.
+The eight-register capture campaign is complete. The GEARsystem probes are documented in Section 9. Their results close the planned emulator-observation campaign only; R4-N02's physical SMS1 conclusion remains open/unknown, and these results are not production-model approval.
 
 ## 8.6 Updated evidence ledger
 
@@ -217,3 +217,74 @@ The resulting corpus is intended as an external regression/evidence dataset for 
 - PCM only after explicitly documenting SUN's sample rate, gain, downmix and resampler boundary.
 
 Keep emulator implementation traces, SUN V2 traces and any physical hardware recordings in separate evidence classes. Do not use the emulator majority vote as proof of silicon behavior.
+
+
+## 9. Gearsystem noise-delay and latch/data probes
+
+This section records the disposable Gearsystem runtime probes used to close the planned emulator-observation campaign. Gearsystem source was pinned to `7babc530c30b5bfd06f300a899e44074f8cadcbc`; all instrumentation was applied only to a disposable checkout. No upstream Gearsystem source or SUN production PSG/CHRONOS code was modified.
+
+### 9.1 GEAR-001 — noise LFSR progression under attenuation
+
+**Result:** PASS — instrumented Gearsystem runtime, workflow `49067827399`, SUN HEAD `2dc038c9886ee9c4d620cdf56c3bea3f95f7d9fd`.
+
+The exposed LFSR changed from `16384` at the audible-start sample to `32768` after the audible interval and mute write. It remained `32768` across the attenuation-15 interval, sampled before the unmute write. This is a Gearsystem implementation observation about its exposed state and the tested fixture, not a statement about physical PSG behavior.
+
+### 9.2 GEAR-002 — rate-3 noise follows live Tone 2 period
+
+**Result:** PASS — same instrumented runtime and workflow as GEAR-001.
+
+Tone 2 period changed from `64` to `128` while noise rate remained `3`. The runtime-reported noise frequency changed from `1747.82470703125 Hz` to `873.912353515625 Hz`, ratio `0.5`. This demonstrates the pinned implementation's live register coupling for this sequence. It does not test preservation of divider remainder.
+
+### 9.3 GEAR-003 — Tone 2 period rewrite and carried noise delay
+
+**Result:** PASS — full sweep, workflow `49067827399`, SUN HEAD `2dc038c9886ee9c4d620cdf56c3bea3f95f7d9fd`.
+
+The test compares a same-period Tone 2 rewrite (`0x04`, effective noise period `2048` ticks) against a doubled-period rewrite (`0x08`, effective noise period `4096` ticks) at identical elapsed CPU T-state gaps. Instrumentation samples the state immediately after `run_until(time)` and before the Tone 2 data mutation.
+
+| Sweep property | Result |
+|---|---:|
+| Exact offsets | 2,048 |
+| Offset range | 18–2,065 T-states |
+| Fresh-load repeats | 2 |
+| Control/rewritten pairs | 4,096 |
+| Pairs passing all invariants | 4,096 |
+| Nonzero, discriminating pre-mutation remainders | 4,094 |
+| Zero, non-discriminating remainders | 2 |
+| Observed control delay range | 0–2,047 |
+| Observed LFSR states | 16,384; 32,768 |
+
+Every pair passed these checks: control period is 2,048 ticks; rewritten period is 4,096 ticks; pre-mutation delay, effective period, LFSR and APU timestamp match; post-mutation LFSR and APU timestamp match. Post-mutation delay is intentionally not compared literally because the selected period has changed. The two zero-remainder pairs are valid equal-state observations but cannot discriminate carry from reload; they are reported separately and are not counted as discriminating evidence.
+
+The initial smoke sequence also reported control and doubled-period states with pre-existing delay `2001`, LFSR `16384` and APU timestamp `0` in both variants, while the effective period changed from `2048` to `4096`.
+
+**Interpretation:** within the pinned Gearsystem implementation and the tested offset domain, the pre-existing noise delay is carried across the Tone 2 period rewrite for all tested pairs. This does not establish silicon behavior, does not compare against ares, and does not establish untested timing domains.
+
+### 9.4 GEAR-004 — attenuation data bytes without a new latch
+
+**Result:** PASS — official Gearsystem 3.9.27 release, workflow `49111429607`, SUN HEAD `ef5a0d9165c725ceabf3f0e30e0e57071f566650`.
+
+ROM SHA-256: `8164ffc2ee96eb561ff21c1df13886d8eeab37d64b0a684c5d2aa98400ab8fda`.
+
+| Write | Expected channel-0 attenuation | Observed |
+|---|---:|---:|
+| Latch `0x90` | 0 | 0 |
+| Data-only `0x0F` | 15 | 15 |
+| Data-only `0x03` | 3 | 3 |
+
+Both data-only bytes updated the selected channel-0 attenuation register without another latch in the pinned release runtime. This is an implementation-specific observation, not a hardware verdict.
+
+### 9.5 Workflow identity correction
+
+The first combined run completed GEAR-001, GEAR-002 and the complete GEAR-003 sweep successfully, then exited nonzero because GEAR-004's identity guard accepted only release version `3.9.27` and rejected the disposable instrumented binary identity `7babc53-dirty`. The probe now has an explicit `--instrumented` opt-in that accepts only the pinned source SHA prefix; the default still requires official release `3.9.27`. The workflow passes that flag only to the disposable instrumented build. The shell continuation was also simplified after actionlint/ShellCheck identified an invalid escaped line break. These are harness corrections, not changes to the PSG experiment or emulator.
+
+The final-HEAD full-sweep rerun is tracked by workflow `49111429623` at SUN HEAD `ef5a0d9165c725ceabf3f0e30e0e57071f566650`; its result must be recorded before this closeout is merged.
+
+### 9.6 Scoped conclusion and evidence classification
+
+- **FACT (execution):** the pinned Gearsystem builds executed the named ROM fixtures and the complete GEAR-003 offset/repeat matrix; the emitted state comparisons satisfied the encoded invariants.
+- **OBSERVATION:** in this implementation, noise LFSR advanced during the audible interval and remained stable during attenuation 15; rate-3 frequency tracked the live Tone 2 period; the tested Tone 2 rewrite preserved the pre-mutation noise delay; attenuation data-only writes changed the selected volume register.
+- **HYPOTHESIS/INFERENCE:** these results can guide future discriminating PSG tests, but they do not establish the physical SMS1 SN76489's exact commit timing or analog behavior.
+- **UNKNOWN:** physical SMS1 divider/remainder behavior, silicon-specific write timing, analog levels and any behavior outside the instrumented observation boundaries.
+- **NOT PERFORMED:** physical SMS1 hardware capture, calibrated analog measurement, and an independent ares-vs-Gearsystem digital state differential for GEAR-003.
+
+The planned PSG emulator-evidence campaign is considered complete only after the final-HEAD GEAR-003 rerun and all required CI checks pass. Closing this campaign does not approve a production PSG implementation, does not close the physical-hardware unknowns, and does not bypass the SUN V2 R0–R5 gates.
