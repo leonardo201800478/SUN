@@ -17,7 +17,8 @@ MAGIC = b"SUNPCM1\0"
 MESEN2_COMMIT = "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
 SAMPLE_RATE = 96000
 FRAMES = 18
-MAX_SAMPLES = 32000
+VOLUME_DATA_FRAMES = 36
+MAX_SAMPLES = 64000
 
 
 def load_builder():
@@ -61,13 +62,16 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--scenario", choices=("tone-period", "volume-data"), required=True)
     parser.add_argument("--parameter", type=lambda value: int(value, 0), default=254)
-    parser.add_argument("--frames", type=int, default=FRAMES)
+    parser.add_argument("--frames", type=int, default=None)
     args = parser.parse_args()
+    frames = args.frames if args.frames is not None else (VOLUME_DATA_FRAMES if args.scenario == "volume-data" else FRAMES)
+    if not 1 <= frames <= 1000:
+        raise SystemExit("--frames must be in 1..1000")
+    if args.scenario == "volume-data" and frames < VOLUME_DATA_FRAMES:
+        raise SystemExit(f"volume-data requires at least {VOLUME_DATA_FRAMES} frames to include the final mute transition")
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise SystemExit(f"missing executable: {binary}")
-    if not 1 <= args.frames <= 1000:
-        raise SystemExit("--frames must be in 1..1000")
 
     builder = load_builder()
     parameter = args.parameter if args.scenario == "tone-period" else None
@@ -87,7 +91,7 @@ def main() -> int:
 local frames = 0
 emu.addEventCallback(function()
     frames = frames + 1
-    if frames >= {args.frames} then
+    if frames >= {frames} then
         print("SUN_MESEN2_CAPTURE_FRAMES=" .. frames)
         emu.stop(0)
     end
@@ -123,6 +127,17 @@ end, emu.eventType.endFrame)
     metrics = pcm_metrics(raw)
     if metrics["dc_removed_rms"] < 1e-5 or metrics["sample_transitions"] < 100:
         raise RuntimeError(f"Mesen2 PSG signal is not demonstrably active: {metrics}")
+    expected_write_times = {
+        write["stage"]: write["out_instruction_end_tstate"] / builder.CPU_CLOCK_HZ
+        for write in manifest["writes"]
+        if write["stage"] in ("volume_data_byte_unmute", "volume_data_byte_mute")
+    }
+    capture_duration = metrics["samples"] / SAMPLE_RATE
+    if args.scenario == "volume-data":
+        final_transition = expected_write_times.get("volume_data_byte_mute")
+        if final_transition is None or capture_duration <= final_transition:
+            raise RuntimeError("PCM capture ended before the final volume-data mute transition")
+
     result = {
         "status": "PASS",
         "classification": "OBSERVATION",
@@ -133,13 +148,15 @@ end, emu.eventType.endFrame)
             "commit": MESEN2_COMMIT,
         },
         "profile": "SMS NTSC diagnostic ROM; runtime is not a physical SMS1 silicon identifier",
+        "sun_harness_commit": os.environ.get("SUN_HARNESS_SHA", "unknown"),
         "rom": {"scenario": args.scenario, "parameter": parameter, "sha256": rom_sha256},
+        "scenario_write_end_seconds": expected_write_times,
         "capture": {
             "channel": "mono average of native left/right PSG PCM",
             "sample_format": "signed int16 little-endian",
             "sample_rate_hz": SAMPLE_RATE,
             "duration_seconds": metrics["samples"] / SAMPLE_RATE,
-            "frames_requested": args.frames,
+            "frames_requested": frames,
             "pcm_sha256": hashlib.sha256(raw).hexdigest(),
             "path": str(pcm_path),
             **metrics,
