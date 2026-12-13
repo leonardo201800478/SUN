@@ -44,7 +44,7 @@ def main() -> int:
         rom_path=root/"sms1-diagnostic.sms"; rom_path.write_bytes(rom)
         pcm=root/"ares-native.pcm"; trace=root/"ares-trace.bin"
         env=os.environ.copy(); env["HOME"]=str(home); env["QT_QPA_PLATFORM"]="xcb"
-        env["SUN_PSG_TRACE_FILE"]=str(trace); env["SUN_PSG_TRACE_MAX_TICKS"]=str(args.max_samples)
+        env["SUN_PSG_TRACE_FILE"]=str(trace); env["SUN_PSG_TRACE_MAX_TICKS"]="1000000000"
         env["SUN_PSG_TRACE_CLOCKS"]="0"
         env["SUN_PSG_TRACE_MAX_WRITES"]=str(len(manifest.get("writes", [])))
         env["SUN_PSG_PCM_FILE"]=str(pcm); env["SUN_PSG_PCM_MAX_SAMPLES"]=str(args.max_samples)
