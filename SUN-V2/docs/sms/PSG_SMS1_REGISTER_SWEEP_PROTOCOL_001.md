@@ -61,6 +61,9 @@ The audio capture length is derived from the final data-write T-state plus its m
 
 ## 5. Required artifact contents
 
+The ares write-state trace uses the versioned `SUNPSG1\0` container: an 8-byte magic followed by packed 37-byte records. With per-clock recording disabled, every PSG port write contributes exactly two records: kind 1 (address/data before the PSG write) and kind 2 (post-write latch/channel and exposed internal state). The runner verifies the record count equals twice the manifest PSG write count and closes the trace on the final write. This bounded trace avoids storing millions of per-clock records.
+
+
 For each emulator and each register:
 - original .sms image and matching .json manifest;
 - raw PCM bytes without lossy encoding;
