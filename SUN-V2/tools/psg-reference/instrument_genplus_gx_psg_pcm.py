@@ -24,8 +24,8 @@ def main() -> int:
 
     replace_once(
         main_c,
-        "#define SOUND_FREQUENCY 48000\\n",
-        f"#define SOUND_FREQUENCY {args.sample_rate}\\n",
+        "#define SOUND_FREQUENCY 48000\n",
+        f"#define SOUND_FREQUENCY {args.sample_rate}\n",
     )
     replace_once(
         system,
