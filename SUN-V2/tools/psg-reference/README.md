@@ -9,6 +9,8 @@ Run from the repository root:
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario cold-start
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario register-data-sweep --parameter 1
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
@@ -25,7 +27,8 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 
 - cold-start: first PSG write is a data byte (0x0F) before any latch byte. Run with BIOS disabled/absent and no prior PSG writes.
 - reset-first-data: same ROM bytes as cold-start, but run after the explicitly named emulator reset/software-init path. The exact path is mandatory manifest metadata.
-- volume-data: selects tone-0 attenuation, then sends data bytes without another latch.
+- volume-data: selects tone-0 attenuation, then sends data bytes without another latch; retained as the minimal discriminator.
+- register-data-sweep: one independent ROM per register index 0..7. Tone registers sweep all 64 data-byte values, attenuation registers sweep all 16 levels, and the noise-control register sweeps all 8 legal values. Each data byte is followed by a deterministic ~59.6 ms observation window at SMS1 NTSC-U. The manifest records register, value order, write T-states and capture windows.
 - address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1.
 - tone-period: one cold-start image per Tone-0 period: 0, 1, 2, 3, or 0x3FF.
 - tone2-noise-period: sets Tone-2 period 64, enables Tone-2-derived periodic noise, then rewrites Tone-2 to period 0, 1 or 2 while that noise mode is active.
@@ -33,6 +36,16 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 - tone2-steady: one image for periodic (E3) and one for white (E7) Tone-2-derived noise.
 - tone2-rewrite: one image per exact gap between Tone-2 noise enable and the Tone-2 rewrite. The gap parameter is 18–4096 T-states; the actual next OUT instruction begins 17 T-states later because of LD BC,nn and LD A,n.
 - noise-control-rewrite: same gap mechanism, rewriting the noise control value.
+
+## Full eight-register data sweep
+
+Generate one ROM and JSON manifest for each of the eight SN76489 registers:
+
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+
+The batch contains three 10-bit tone-period registers (64 data values each), four 4-bit attenuation registers (16 values each), and one 3-bit noise-control register (8 values). Use the manifest OUT timestamps to segment captures; raw PCM gain is not comparable across emulator capture paths. This sweep targets latch persistence and data-byte handling, including the pinned ares volume-data divergence.
+
+An independent interactive reference is available: [SMS Power SN76489 TestRom](https://www.smspower.org/Homebrew/SN76489TestRom-SMS), version 1.00 by JoppyFurr (2024), with source at [JoppyFurr/SN76489-TestRom](https://github.com/JoppyFurr/SN76489-TestRom). It is designed for comparison against real hardware and emulators and has separate PAL/NTSC builds. Treat it as a manual listening/behavior cross-check, not the deterministic automated capture ROM.
 
 ## Full 2048-offset rewrite sweeps
 
