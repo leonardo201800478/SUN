@@ -128,8 +128,9 @@ def main() -> int:
         capture = metadata.get("capture", {})
         if emulator == "ares":
             trace = metadata.get("digital_trace", {})
-            if not trace.get("sha256") or int(trace.get("bytes", 0)) <= 8:
-                raise RuntimeError(f"ares register {register}: missing bounded write/post-write trace")
+            expected_records = 2 * len(manifest.get("writes", []))
+            if not trace.get("sha256") or int(trace.get("bytes", 0)) <= 8 or int(trace.get("record_count", -1)) != expected_records:
+                raise RuntimeError(f"ares register {register}: missing or incomplete bounded write/post-write trace")
         samples = int(capture.get("samples", -1))
         sample_rate = float(capture.get("sample_rate_hz", rate))
         if samples < sample_count or samples / sample_rate + 1e-9 < duration:
