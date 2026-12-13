@@ -83,6 +83,11 @@ def main() -> int:
 
     replace_once(
         main_c,
+        '#include "shared.h"\\n',
+        '#include "shared.h"\\n#include <stdio.h>\\n#include <stdlib.h>\\n',
+    )
+    replace_once(
+        main_c,
         """  FILE *fp;
   int running = 1;
 """,
