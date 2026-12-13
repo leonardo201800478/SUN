@@ -28,7 +28,7 @@ The batch generator emits eight independent 32 KiB SMS images and JSON manifests
 
 Every data byte is followed by a bounded CPU delay loop of 0x2000 iterations (26*n+32 T-states), approximately 59.6 ms at the SMS1 NTSC-U CPU clock. The manifest records every OUT instruction's ROM offset and start/end T-states. The final observation interval is included in the capture-duration calculation.
 
-The generated artifact is immutable input to every emulator job. The runner verifies the ROM SHA-256 against the manifest before launching the emulator.
+The generated artifact is immutable input to every emulator job. The versioned `sms1_psg_register_sweep_sha256.json` file pins both ROM and manifest SHA-256 for each register; the runner verifies both before launching an emulator.
 
 ## 3. Pinned emulator references
 
