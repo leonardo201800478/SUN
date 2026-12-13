@@ -38,9 +38,6 @@ def main() -> int:
     if missing:
         raise ValueError(f"missing capture indexes: {missing}")
 
-    if len(source_heads) != 1:
-        raise ValueError(f"emulator artifacts were built from different SUN HEADs: {sorted(source_heads)}")
-
     by_register = {}
     for emulator in EMULATORS:
         base, index = indexes[emulator]
@@ -92,6 +89,9 @@ def main() -> int:
                 }),
                 "digital_trace_sha256": digital.get("sha256") if digital else None,
             }
+
+    if len(source_heads) != 1:
+        raise ValueError(f"emulator artifacts were built from different SUN HEADs: {sorted(source_heads)}")
 
     result = {
         "schema_version": 1,
