@@ -27,6 +27,12 @@ def main() -> int:
         "#define SOUND_FREQUENCY 48000\n",
         f"#define SOUND_FREQUENCY {args.sample_rate}\n",
     )
+    if args.sample_rate == 96000:
+        replace_once(
+            main_c,
+            "#define SOUND_SAMPLES_SIZE  2048\\n",
+            "#define SOUND_SAMPLES_SIZE  4096\\n",
+        )
     replace_once(
         system,
         '#include "eq.h"\n',
