@@ -22,6 +22,8 @@ OUT_C_A = (0xED, 0x79)
 ADDRESS_PORTS = (0x40, 0x41, 0x5E, 0x5F, 0x7E, 0x7F)
 ADDRESS_HIGH_BYTES = (0x00, 0x40, 0x80, 0xC0)
 NOISE_CONTROLS = (0xE0, 0xE4, 0xE1, 0xE5, 0xE2, 0xE6)
+REGISTER_SWEEP_DELAY = 0x2000  # ~59.6 ms per data value at SMS1 NTSC-U.
+REGISTER_SWEEP_REGISTERS = tuple(range(8))
 
 
 class Z80Builder:
@@ -157,6 +159,18 @@ def emit_noise_setup(z: Z80Builder) -> None:
     z.out_c_a(0x007F, 0xF0, "noise_volume_max")
 
 
+def emit_all_channels_muted(z: Z80Builder) -> None:
+    for channel in range(4):
+        z.out_c_a(0x007F, 0x9F | (channel << 5), f"channel_{channel}_volume_mute")
+
+
+def emit_tone_period(z: Z80Builder, channel: int, period: int, stage: str) -> None:
+    if channel not in (0, 1, 2) or not 0 <= period <= 0x3FF:
+        raise ValueError("tone channel must be 0..2 and period must be 0..0x3FF")
+    z.out_c_a(0x007F, 0x80 | (channel << 5) | (period & 0x0F), stage + "_latch")
+    z.out_c_a(0x007F, (period >> 4) & 0x3F, stage + "_data")
+
+
 def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | None = None) -> tuple[bytes, dict[str, object]]:
     z = Z80Builder()
     emit_bootstrap(z)
@@ -179,6 +193,32 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
         z.delay_loop()
         z.out_c_a(0x007F, 0x0F, "volume_data_byte_mute")
         z.delay_loop()
+
+    elif scenario == "register-data-sweep":
+        if parameter not in REGISTER_SWEEP_REGISTERS:
+            raise ValueError("register-data-sweep parameter must be register index 0..7")
+        register = int(parameter)
+        channel = register >> 1
+        is_volume = bool(register & 1)
+        emit_all_channels_muted(z)
+        if channel < 3:
+            emit_tone_period(z, channel, 254, f"register_{register}_carrier_tone{channel}")
+        else:
+            z.out_c_a(0x007F, 0xE4, "register_6_noise_carrier_white_rate0")
+        if is_volume:
+            z.out_c_a(0x007F, 0x9F | (channel << 5), f"register_{register}_volume_latch_mute")
+            values = range(16)
+        elif register == 6:
+            z.out_c_a(0x007F, 0xF0, "register_6_noise_volume_full")
+            z.out_c_a(0x007F, 0xE0, "register_6_noise_control_latch")
+            values = range(8)
+        else:
+            z.out_c_a(0x007F, 0x90 | (channel << 5), f"register_{register}_tone_volume_full")
+            z.out_c_a(0x007F, 0x80 | (channel << 5) | 0x0E, f"register_{register}_tone_period_latch")
+            values = range(64)
+        for value in values:
+            z.out_c_a(0x007F, value, f"register_{register}_data_{value:02X}")
+            z.delay_loop(REGISTER_SWEEP_DELAY)
 
     elif scenario == "address-matrix":
         emit_tone0_setup(z)
@@ -315,6 +355,8 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             if scenario in ("tone2-steady", "tone2-noise-period") else
             {"continue_after_cpu_halt": True, "minimum_psg_ticks_after_target_write": 1024}
             if scenario in ("tone2-rewrite", "noise-control-rewrite") else
+            {"continue_after_cpu_halt": False, "data_value_count": (16 if int(parameter) & 1 else (8 if int(parameter) == 6 else 64)), "minimum_cpu_tstates_after_each_data_write": 26 * REGISTER_SWEEP_DELAY + 32, "sample_window_basis": "one delay interval after each data byte; use manifest write timestamps to segment PCM"}
+            if scenario == "register-data-sweep" else
             {"continue_after_cpu_halt": False}
         ),
         "rom_size_bytes": ROM_SIZE,
@@ -340,7 +382,8 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             "The ROM is a deterministic stimulus generator, not a physical hardware oracle.",
             "Internal PSG/LFSR state and sub-cycle acceptance require disposable instrumented emulator builds; PCM alone is insufficient.",
             "Tone periods 0 and 1 require digital traces; ordinary PCM cannot resolve their output frequency reliably.",
-            "Tone-2 rewrite scenarios are independent cold-start runs. The chosen offset set must be recorded; one offset does not close the full phase sweep."
+            "Tone-2 rewrite scenarios are independent cold-start runs. The chosen offset set must be recorded; one offset does not close the full phase sweep.",
+            "register-data-sweep exercises all eight selected registers, but PCM level is descriptive only; capture digital register/channel state for semantic comparison."
         ]
     }
     validate_artifacts(bytes(rom), manifest)
@@ -382,6 +425,17 @@ def validate_artifacts(rom: bytes, manifest: dict[str, object]) -> None:
         reset_path = manifest.get("reset_procedure")
         if manifest["scenario"] == "reset-first-data" and (not isinstance(reset_path, str) or not reset_path.strip()):
             raise ValueError("reset-first-data requires an explicit external reset procedure")
+    if manifest["scenario"] == "register-data-sweep":
+        register = int(manifest["parameter"])
+        expected_values = list(range(16 if register & 1 else (8 if register == 6 else 64)))
+        prefix = f"register_{register}_data_"
+        data_writes = [write for write in writes if str(write["stage"]).startswith(prefix)]
+        if [int(write["data"]) for write in data_writes] != expected_values:
+            raise ValueError("register-data-sweep does not emit the complete ordered data-value range")
+        if any(int(write["data"]) & 0x80 for write in data_writes):
+            raise ValueError("register-data-sweep data bytes must have bit 7 clear")
+        if len([count for count in manifest["delay_loop_counts"] if count == REGISTER_SWEEP_DELAY]) != len(expected_values):
+            raise ValueError("register-data-sweep must provide one bounded observation window per data byte")
     if manifest["scenario"] == "tone2-noise-period":
         period = int(manifest["parameter"])
         stages = {str(write["stage"]) for write in writes}
@@ -430,21 +484,31 @@ def write_scenario(output_dir: Path, scenario: str, parameter: int | None, reset
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build original scenario-isolated SUN SMS1 PSG diagnostic ROMs.")
     parser.add_argument("--scenario", choices=(
-        "cold-start", "reset-first-data", "volume-data", "address-matrix", "tone-period",
+        "cold-start", "reset-first-data", "volume-data", "register-data-sweep", "address-matrix", "tone-period",
         "noise-control", "tone2-noise-period", "tone2-steady", "tone2-rewrite", "noise-control-rewrite"
     ))
     parser.add_argument("--parameter", help="scenario parameter: period, noise control byte, or exact T-state gap (use 0x prefix for hex)")
     parser.add_argument("--reset-procedure", help="exact external emulator reset API/path used for reset-first-data; required for that scenario")
     parser.add_argument("--batch-tone2-sweep", action="store_true", help="generate one cold-start ROM for each Tone-2 rewrite gap 18..2065")
     parser.add_argument("--batch-noise-control-sweep", action="store_true", help="generate one cold-start ROM for each noise-control rewrite gap 18..2065")
+    parser.add_argument("--batch-register-data-sweep", action="store_true", help="generate eight ROMs, one for each PSG register, sweeping all legal data values")
     parser.add_argument("--out-dir", type=Path, default=Path("SUN-V2/tests/roms"), help="local ignored ROM directory")
     args = parser.parse_args()
 
-    if args.batch_tone2_sweep and args.batch_noise_control_sweep:
+    batch_modes = (args.batch_tone2_sweep, args.batch_noise_control_sweep, args.batch_register_data_sweep)
+    if sum(bool(value) for value in batch_modes) > 1:
         parser.error("choose only one batch sweep per invocation")
-    if args.batch_tone2_sweep or args.batch_noise_control_sweep:
+    if any(batch_modes):
         if args.scenario is not None or args.parameter is not None or args.reset_procedure is not None:
             parser.error("batch sweeps cannot be combined with --scenario, --parameter or --reset-procedure")
+        if args.batch_register_data_sweep:
+            results = [write_scenario(args.out_dir, "register-data-sweep", register) for register in REGISTER_SWEEP_REGISTERS]
+            print("Static ROM validation: PASS")
+            print("Generated 8 register-data sweep ROMs covering all PSG registers.")
+            print(f"Output: {args.out_dir}")
+            for result in results:
+                print(f"writes={result['writes']} SHA-256={result['sha256']}")
+            return
         scenario = "tone2-rewrite" if args.batch_tone2_sweep else "noise-control-rewrite"
         results = [write_scenario(args.out_dir, scenario, gap) for gap in SWEEP_GAPS]
         print("Static ROM validation: PASS")
