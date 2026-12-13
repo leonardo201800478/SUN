@@ -9,13 +9,15 @@ MESEN2_COMMIT = "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
-    """Replace one exact source anchor; fail closed when the pinned source drifts."""
-    source = path.read_text(encoding="utf-8")
+    """Replace one exact anchor while preserving the upstream file's line endings."""
+    raw = path.read_bytes()
+    newline = b"\\r\\n" if b"\\r\\n" in raw else b"\\n"
+    source = raw.decode("utf-8").replace("\\r\\n", "\\n")
     count = source.count(old)
     if count != 1:
         raise RuntimeError(f"{path}: expected exactly one anchor, found {count}: {old[:120]!r}")
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
-
+    updated = source.replace(old, new, 1)
+    path.write_bytes(updated.replace("\\n", newline.decode("ascii")).encode("utf-8"))
 
 def main() -> int:
     parser = argparse.ArgumentParser()

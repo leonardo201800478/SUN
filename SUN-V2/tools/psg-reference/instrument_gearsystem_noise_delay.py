@@ -8,13 +8,15 @@ from pathlib import Path
 
 
 def replace_once(path: Path, old: str, new: str) -> None:
-    """Replace one exact source fragment and fail closed if the pin has drifted."""
-    source = path.read_text(encoding="utf-8")
+    """Replace one exact anchor while preserving the upstream file's line endings."""
+    raw = path.read_bytes()
+    newline = b"\\r\\n" if b"\\r\\n" in raw else b"\\n"
+    source = raw.decode("utf-8").replace("\\r\\n", "\\n")
     count = source.count(old)
     if count != 1:
-        raise RuntimeError(f"{path}: expected one instrumentation anchor, found {count}")
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
-
+        raise RuntimeError(f"{path}: expected exactly one anchor, found {count}: {old[:120]!r}")
+    updated = source.replace(old, new, 1)
+    path.write_bytes(updated.replace("\\n", newline.decode("ascii")).encode("utf-8"))
 
 def main() -> None:
     """Expose private noise timing fields and the pre-mutation write boundary."""
