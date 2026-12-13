@@ -141,8 +141,11 @@ jobs:
       - name: Build and install pinned SDL3
         run: |
           cmake -S SDL3 -B SDL3/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_SHARED=ON -DSDL_STATIC=OFF \
-            -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_INSTALL=ON -DSDL_UNIX_CONSOLE_BUILD=ON \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_X11=OFF -DSDL_WAYLAND=OFF \
+            -DSDL_GPU=OFF -DSDL_VULKAN=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF \
+            -DSDL_RENDER_GPU=OFF
           cmake --build SDL3/build --parallel 2
           sudo cmake --install SDL3/build
           sudo ldconfig
