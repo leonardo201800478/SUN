@@ -43,7 +43,7 @@ Generate one ROM and JSON manifest for each of the eight SN76489 registers:
 
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
 
-The batch contains three 10-bit tone-period registers (64 data values each), four 4-bit attenuation registers (16 values each), and one 3-bit noise-control register (8 values). Use the manifest OUT timestamps to segment captures; raw PCM gain is not comparable across emulator capture paths. This sweep targets latch persistence and data-byte handling, including the pinned ares volume-data divergence.
+The pinned ROM/manifest hash inventory is `sms1_psg_register_sweep_sha256.json`; every runner rejects a ROM or manifest that differs from this corpus. The batch contains three 10-bit tone-period registers (64 data values each), four 4-bit attenuation registers (16 values each), and one 3-bit noise-control register (8 values). Use the manifest OUT timestamps to segment captures; raw PCM gain is not comparable across emulator capture paths. This sweep targets latch persistence and data-byte handling, including the pinned ares volume-data divergence.
 
 An independent interactive reference is available: [SMS Power SN76489 TestRom](https://www.smspower.org/Homebrew/SN76489TestRom-SMS), version 1.00 by JoppyFurr (2024), with source at [JoppyFurr/SN76489-TestRom](https://github.com/JoppyFurr/SN76489-TestRom). It is designed for comparison against real hardware and emulators and has separate PAL/NTSC builds. Treat it as a manual listening/behavior cross-check, not the deterministic automated capture ROM.
 
