@@ -242,13 +242,13 @@ inline auto recordClockState(
 def replace_once(path: Path, old: str, new: str) -> None:
     """Replace one exact anchor while preserving the upstream file's line endings."""
     raw = path.read_bytes()
-    newline = b"\\r\\n" if b"\\r\\n" in raw else b"\\n"
-    source = raw.decode("utf-8").replace("\\r\\n", "\\n")
+    newline = b"\r\n" if b"\r\n" in raw else b"\n"
+    source = raw.decode("utf-8").replace("\r\n", "\n")
     count = source.count(old)
     if count != 1:
         raise RuntimeError(f"{path}: expected exactly one anchor, found {count}: {old[:120]!r}")
     updated = source.replace(old, new, 1)
-    path.write_bytes(updated.replace("\\n", newline.decode("ascii")).encode("utf-8"))
+    path.write_bytes(updated.replace("\n", newline.decode("ascii")).encode("utf-8"))
 
 def main() -> int:
     """Patch only the checked-out disposable ares source tree; fail closed on drift."""
