@@ -46,6 +46,15 @@ jobs:
       - name: Validate shared diagnostic ROM generator
         run: python SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
 
+      - name: Validate Python benchmark harness syntax
+        run: |
+          python -m py_compile \
+            SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py \
+            SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py \
+            SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py \
+            SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \
+            SUN-V2/tools/psg-reference/summarize_psg_runtime_benchmark.py
+
       - name: Install native build dependencies
         run: |
           sudo apt-get update
