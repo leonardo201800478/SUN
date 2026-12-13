@@ -77,8 +77,11 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     pcm_path = args.output_dir / f"mesen2-{args.scenario}.pcm"
     metadata_path = args.output_dir / f"mesen2-{args.scenario}.json"
+    # Never allow metadata from an earlier attempt to survive a failed recapture.
     if pcm_path.exists():
         pcm_path.unlink()
+    if metadata_path.exists():
+        metadata_path.unlink()
 
     lua = f"""
 local frames = 0
