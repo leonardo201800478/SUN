@@ -126,6 +126,10 @@ def main() -> int:
         if metadata.get("rom", {}).get("sha256") != sha256(rom_path):
             raise RuntimeError(f"{emulator} register {register}: capture ROM identity mismatch")
         capture = metadata.get("capture", {})
+        if emulator == "ares":
+            trace = metadata.get("digital_trace", {})
+            if not trace.get("sha256") or int(trace.get("bytes", 0)) <= 8:
+                raise RuntimeError(f"ares register {register}: missing bounded write/post-write trace")
         samples = int(capture.get("samples", -1))
         sample_rate = float(capture.get("sample_rate_hz", rate))
         if samples < sample_count or samples / sample_rate + 1e-9 < duration:
