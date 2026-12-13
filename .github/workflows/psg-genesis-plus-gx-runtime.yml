@@ -1,0 +1,81 @@
+name: Genesis Plus GX SMS PSG PCM reference
+
+on:
+  push:
+    branches:
+      - research/r4-n02-psg-genesis-plus-gx-20261213
+    paths:
+      - ".github/workflows/psg-genesis-plus-gx-runtime.yml"
+      - "SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+  pull_request:
+    branches:
+      - research/r4-n02-psg-pcm-capture-20261213
+    paths:
+      - ".github/workflows/psg-genesis-plus-gx-runtime.yml"
+      - "SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  genplus-gx-sms-psg-pcm:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout SUN test harness
+        uses: actions/checkout@v4
+        with:
+          ref: research/r4-n02-psg-genesis-plus-gx-20261213
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test shared diagnostic ROM generator
+        run: python SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
+
+      - name: Install SDL2 and compression dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev zlib1g-dev
+
+      - name: Checkout pinned Genesis Plus GX source
+        uses: actions/checkout@v4
+        with:
+          repository: ekeeke/Genesis-Plus-GX
+          ref: 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+          path: genplus
+          fetch-depth: 1
+
+      - name: Apply disposable PSG PCM instrumentation
+        run: python SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py --source genplus
+
+      - name: Build pinned SDL2 harness
+        run: make -C genplus/sdl -f Makefile.sdl2 -j2
+
+      - name: Capture steady Tone 0 period-254 PCM
+        run: |
+          python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \
+            --binary genplus/sdl/gen_sdl2 --output-dir "$RUNNER_TEMP/genplus-psg-pcm" \
+            --scenario tone-period --parameter 254
+
+      - name: Capture volume-latch data-byte PCM
+        run: |
+          python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \
+            --binary genplus/sdl/gen_sdl2 --output-dir "$RUNNER_TEMP/genplus-psg-pcm" \
+            --scenario volume-data
+
+      - name: Upload Genesis Plus GX PCM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-genplus-gx-sms-psg-pcm-${{ github.sha }}
+          path: ${{ runner.temp }}/genplus-psg-pcm/*
+          if-no-files-found: warn
+          retention-days: 14
