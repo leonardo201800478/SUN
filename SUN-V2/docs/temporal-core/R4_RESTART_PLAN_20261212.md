@@ -154,3 +154,11 @@ Executar o protocolo PSG differential já existente, sem criar novo modelo:
 A saída só poderá ser classificada como OBSERVATION de compatibilidade entre implementações. Ela não prova o edge físico do PSG integrado. Em caso de divergência, manter integração bloqueada.
 
 **Gate inalterado:** R4 IN PROGRESS / BLOCKED / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhum código de produção CHRONOS/V2 autorizado.
+
+## 9. VDP source differential checkpoint — 13/12/2026
+
+The PSG emulator-evidence stage is closed with explicit limitations. The next operation/device slice is the SMS1 VDP, documented in [R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md](R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md).
+
+The pinned Mesen2/MAME source comparison found divergent software scheduling for VDP data writes (pending available-slot processing versus synchronous data-write handler). This is a material compatibility observation, not physical evidence. The exact 315-5124 acceptance edge remains UNKNOWN; do not map it to T3, generic WR deactivation or the Mesen2 available slot.
+
+**Next bounded work:** build disposable VDP data/control/status/read-buffer and snapshot discriminants. No production integration, R1/R2 edits or candidate selection. Once the VDP operation pass is documented, continue resumable bus transaction/exactly-once and pending-transaction restore/replay review. R4 remains IN PROGRESS — NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED.
