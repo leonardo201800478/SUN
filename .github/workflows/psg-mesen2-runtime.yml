@@ -1,6 +1,15 @@
 name: Mesen2 SMS PSG PCM reference
 
 on:
+  push:
+    branches:
+      - research/r4-n02-psg-mesen2-20261213
+    paths:
+      - ".github/workflows/psg-mesen2-runtime.yml"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/docs/sms/PSG_MESEN2_PCM_REFERENCE_001.md"
   pull_request:
     branches:
       - research/r4-n02-psg-pcm-capture-20261213
