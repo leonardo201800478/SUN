@@ -7,6 +7,8 @@ on:
       - research/r4-n02-psg-sms1-differential-20261212
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
+      - ".github/workflows/psg-ares-v148-runtime.yml"
+      - ".github/workflows/psg-ares-v148-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
       - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
