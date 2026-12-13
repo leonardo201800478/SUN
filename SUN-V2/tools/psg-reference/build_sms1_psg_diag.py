@@ -471,7 +471,7 @@ def write_scenario(output_dir: Path, scenario: str, parameter: int | None, reset
     rom_path = output_dir / f"{stem}.sms"
     manifest_path = output_dir / f"{stem}.json"
     rom_path.write_bytes(rom)
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     return {
         "rom": str(rom_path),
         "manifest": str(manifest_path),
