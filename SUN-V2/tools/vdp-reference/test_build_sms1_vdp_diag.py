@@ -110,7 +110,7 @@ class Sms1VdpDiagnosticRomTests(unittest.TestCase):
         _, manifest = self.build("vram-write", 0x2345)
         events = manifest["events"]
         self.assertEqual([(e["port16"], e["value"]) for e in events if e["kind"] == "OUT"], [
-            (0x00BF, 0x45), (0x00BF, 0x52), (0x00BE, 0x12), (0x00BE, 0x34)
+            (0x00BF, 0x45), (0x00BF, 0x63), (0x00BE, 0x12), (0x00BE, 0x34)
         ])
 
     def test_cram_write_uses_code_three_and_data_port(self):
