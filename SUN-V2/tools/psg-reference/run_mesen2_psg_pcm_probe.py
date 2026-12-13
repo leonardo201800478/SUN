@@ -13,11 +13,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-MAGIC = b"SUNPCM1\0"
+MAGIC = b"SUNPCM1\\0"
 MESEN2_COMMIT = "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
 SAMPLE_RATE = 96000
 FRAMES = 18
 MAX_SAMPLES = 32000
+
 
 def load_builder():
     path = Path(__file__).with_name("build_sms1_psg_diag.py")
@@ -27,6 +28,7 @@ def load_builder():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
 
 def pcm_metrics(raw: bytes) -> dict[str, float | int]:
     if not raw.startswith(MAGIC) or (len(raw) - len(MAGIC)) % 2:
@@ -38,14 +40,20 @@ def pcm_metrics(raw: bytes) -> dict[str, float | int]:
     centered = [value - mean for value in values]
     ac_rms = math.sqrt(sum(value * value for value in centered) / len(centered))
     transitions = sum(1 for left, right in zip(values, values[1:]) if left != right)
-    crossings = sum(1 for left, right in zip(centered, centered[1:]) if (left < 0 <= right) or (right < 0 <= left))
+    crossings = sum(
+        1 for left, right in zip(centered, centered[1:])
+        if (left < 0 <= right) or (right < 0 <= left)
+    )
     return {
         "samples": len(values),
+        "peak": max(abs(value) for value in values),
+        "rms": math.sqrt(sum(value * value for value in values) / len(values)),
         "mean": mean,
         "dc_removed_rms": ac_rms,
         "dc_removed_zero_crossings": crossings,
         "sample_transitions": transitions,
     }
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -69,6 +77,8 @@ def main() -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     pcm_path = args.output_dir / f"mesen2-{args.scenario}.pcm"
     metadata_path = args.output_dir / f"mesen2-{args.scenario}.json"
+    if pcm_path.exists():
+        pcm_path.unlink()
 
     lua = f"""
 local frames = 0
@@ -80,11 +90,12 @@ emu.addEventCallback(function()
     end
 end, emu.eventType.endFrame)
 """
-    # Mesen2 skips the first-run GUI wizard only when a portable settings file exists.
+    # Mesen2 skips its first-run GUI wizard when a portable settings file exists.
     config_path = binary.parent / "settings.json"
     if not config_path.exists():
         config_path.write_text("{}", encoding="utf-8")
 
+    with tempfile.TemporaryDirectory(prefix="sun-mesen2-psg-") as temp:
         temp_path = Path(temp)
         rom_path = temp_path / "sms1-diagnostic.sms"
         lua_path = temp_path / "capture.lua"
@@ -94,7 +105,9 @@ end, emu.eventType.endFrame)
         env["SUN_MESEN2_PSG_PCM_FILE"] = str(pcm_path)
         env["SUN_MESEN2_PSG_PCM_MAX_SAMPLES"] = str(MAX_SAMPLES)
         command = [str(binary), "--testRunner", str(lua_path), str(rom_path)]
-        completed = subprocess.run(command, env=env, text=True, capture_output=True, timeout=180)
+        completed = subprocess.run(
+            command, env=env, text=True, capture_output=True, timeout=180
+        )
         if completed.returncode != 0:
             raise RuntimeError(
                 f"Mesen2 testRunner failed ({completed.returncode})\\n"
@@ -117,11 +130,7 @@ end, emu.eventType.endFrame)
             "commit": MESEN2_COMMIT,
         },
         "profile": "SMS NTSC diagnostic ROM; runtime is not a physical SMS1 silicon identifier",
-        "rom": {
-            "scenario": args.scenario,
-            "parameter": parameter,
-            "sha256": rom_sha256,
-        },
+        "rom": {"scenario": args.scenario, "parameter": parameter, "sha256": rom_sha256},
         "capture": {
             "channel": "mono average of native left/right PSG PCM",
             "sample_format": "signed int16 little-endian",
@@ -134,7 +143,7 @@ end, emu.eventType.endFrame)
         },
         "limitations": [
             "Native Mesen2 SMS PSG output after Blip resampling, before the shared host mixer.",
-            "Mono capture is the arithmetic average of left and right samples.",
+            "Mono capture is the arithmetic average of native left and right samples.",
             "Disposable instrumentation does not modify the upstream source repository.",
             "Implementation observation only; no physical hardware or analog-output claim.",
         ],
@@ -144,9 +153,10 @@ end, emu.eventType.endFrame)
             "stderr_tail": completed.stderr[-2000:],
         },
     }
-    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
