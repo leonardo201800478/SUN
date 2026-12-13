@@ -211,6 +211,24 @@ jobs:
             git status --short
             exit 1
           }
+      - name: Generate all eight register-data sweep ROMs
+        shell: pwsh
+        run: |
+          python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$env:RUNNER_TEMP\\sun-psg-roms\\register-data-sweep"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "PSG register sweep modified the repository worktree"
+            git status --short
+            exit 1
+          }
+      - name: Upload eight-register PSG ROM corpus
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-data-sweep-${{ github.sha }}
+          path: ${{ runner.temp }}/sun-psg-roms/register-data-sweep/
+          if-no-files-found: error
+          retention-days: 30
+
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)

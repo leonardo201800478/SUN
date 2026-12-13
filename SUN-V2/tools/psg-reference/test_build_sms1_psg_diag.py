@@ -178,6 +178,34 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(manifest["scenario"], "volume-data")
         self.assertTrue({"volume_latch_mute", "volume_data_byte_unmute", "volume_data_byte_mute"}.issubset(stages))
 
+    def test_register_data_sweep_covers_all_eight_registers(self):
+        for register in BUILDER.REGISTER_SWEEP_REGISTERS:
+            _, manifest = self.build("register-data-sweep", register)
+            expected = list(range(16 if register & 1 else (8 if register == 6 else 64)))
+            prefix = f"register_{register}_data_"
+            writes = [w for w in manifest["writes"] if w["stage"].startswith(prefix)]
+            expected_bytes = (
+                [0x90 | ((register >> 1) << 5) | value for value in expected]
+                if register & 1 else expected
+            )
+            self.assertEqual([w["data"] for w in writes], expected_bytes)
+            self.assertEqual(manifest["capture_policy"]["data_value_count"], len(expected))
+            self.assertEqual(manifest["capture_policy"]["minimum_cpu_tstates_after_each_register_write"], 26 * BUILDER.REGISTER_SWEEP_DELAY + 32)
+            if register & 1:
+                self.assertTrue(all((w["data"] & 0x90) == 0x90 for w in writes))
+                self.assertTrue(all(((w["data"] >> 5) & 0x03) == (register >> 1) for w in writes))
+            self.assertEqual(manifest["delay_loop_counts"].count(BUILDER.REGISTER_SWEEP_DELAY), len(expected))
+
+    def test_register_data_sweep_machine_code_matches_manifest(self):
+        for register in (0, 1, 3, 5, 6, 7):
+            rom, manifest = self.build("register-data-sweep", register)
+            actual = execute_rom_subset(rom, max_steps=10_000_000)
+            expected = manifest["writes"]
+            self.assertEqual(len(actual), len(expected))
+            for observed, declared in zip(actual, expected):
+                for key in ("port16", "data", "rom_offset", "out_instruction_start_tstate", "out_instruction_end_tstate"):
+                    self.assertEqual(observed[key], declared[key], f"register {register}: {key}")
+
     def test_full_address_and_high_byte_matrix(self):
         _, manifest = self.build("address-matrix")
         stages = {write["stage"] for write in manifest["writes"]}
@@ -266,7 +294,7 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
             self.assertEqual(builder.exact_gaps, [gap])
 
     def test_emitted_machine_code_matches_manifest_schedule(self):
-        for scenario, parameter, reset_path in (("cold-start", None, None), ("reset-first-data", None, "test harness reset path"), ("volume-data", None, None), ("tone2-rewrite", 18, None), ("tone2-noise-period", 1, None)):
+        for scenario, parameter, reset_path in (("cold-start", None, None), ("reset-first-data", None, "test harness reset path"), ("volume-data", None, None), ("register-data-sweep", 1, None), ("tone2-rewrite", 18, None), ("tone2-noise-period", 1, None)):
             rom, manifest = self.build(scenario, parameter, reset_path)
             actual = execute_rom_subset(rom)
             expected = manifest["writes"]

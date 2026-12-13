@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "corpus": "SUN SMS1 PSG register-data-sweep",
+  "corpus_revision": "volume-register-latch-byte-sweep-v2",
+  "generator": "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py",
+  "generator_source_head": "0df4cfd2eaa5b35f4f64ddfb3d0dfa6a62fabe2d",
+  "previous_source_artifact": {
+    "workflow_run_id": 49050537301,
+    "artifact_id": 16648704974,
+    "zip_sha256": "46a60b507e99eae3b724b994d47e08e289b9b813b20f408ccf92d43dd1a6d93e"
+  },
+  "registers": {
+    "0": {
+      "rom_sha256": "0e671754f5e8d06671488d947c93f1b48368b4983f10fdfa58afe4839e605d1a",
+      "manifest_sha256": "1de9afad5b35542aae7cd4708c28e8e49d2aad513f8cfbe88425fc7cc1e124e2",
+      "previous_source_artifact_manifest_sha256": "8c6e3b250b5e2a66922bb6059abc5b3ac07755f8538ee834c17bf8daf391bce3"
+    },
+    "1": {
+      "rom_sha256": "8610fe033494f6d6c99c9415aae12d7765355829295b417357c56193ac86b8ca",
+      "manifest_sha256": "7bc4e5c0c68f315f34b4917fcdf280b1f0afb53c9fc0a03643fdd69a8cd3955c",
+      "previous_source_artifact_manifest_sha256": "d2b3bbcc415c9cad733e0be3873906b1c4753ff78f51ede6105c00eb8f9516ae"
+    },
+    "2": {
+      "rom_sha256": "954637ad77c3faeb9139e3f996424a4f5a391c3ce47fe2abba2be2abae0a5276",
+      "manifest_sha256": "99e6fc53dbdb0cb460fe201cb8c40170a2531aa6bf8ee61d569372466df0bb73",
+      "previous_source_artifact_manifest_sha256": "ea1c9f928574cae9d1999f4c5734691fd3f13fd404e828953e88b7308c2030c8"
+    },
+    "3": {
+      "rom_sha256": "a0cb41cf4218eeb1da9c535ad1ce3e0e25c80848c1622776f2df29d010612260",
+      "manifest_sha256": "100fa36c22cc7df6199526ae38e53aa95597ac80c1b9e9d6a2c008c88bb0eaa1",
+      "previous_source_artifact_manifest_sha256": "2828a1cdb68813e6edf61aeaaebccb17661ae275432f5388d7555ce1fa9af36b"
+    },
+    "4": {
+      "rom_sha256": "5959282b4589c7d5f8e9af44740e21ebe8b477127f6f67d96550aa52952a3129",
+      "manifest_sha256": "808b2e3f3a337000a990b6a571001049d7b9036010932ebe8bb4c14c6cc4bc6b",
+      "previous_source_artifact_manifest_sha256": "c0c76f1e4988381716ec6f11ac6ebdda4ace05e192393e68a12c291e8ebdd0be"
+    },
+    "5": {
+      "rom_sha256": "c2a44986434bb9cef2283e1fd3df2b959ebde8ddc77b45ea45d6efb1dbfdc262",
+      "manifest_sha256": "66cce0351e06195c37ea419ae5f43d981cb81eb4a63c4e7f71d7954b263ca7c3",
+      "previous_source_artifact_manifest_sha256": "ba4c4e40b2ab260e9cbb3918858d470307e20455021d85a31b1cb92db29c2eb2"
+    },
+    "6": {
+      "rom_sha256": "ec7280320fdbe0fc533523c891b73fcff36f9c9237f75e838f2c1b93a6f7d285",
+      "manifest_sha256": "d72b28783d774029827af9f4d988452a534c93b14406e2c856a168dd55ae44f0",
+      "previous_source_artifact_manifest_sha256": "36e13a9756082b17758d858454953abb1c326408fd8d567f2cbf1a457ec2d34b"
+    },
+    "7": {
+      "rom_sha256": "db89e1e3376b25f7b087b4a2d5c3b6fc6ab19e8fd79017f9caddb57b83d0595f",
+      "manifest_sha256": "2ef21b0329ccd2713cb8e4e1f1ee2cc2ba89a1fb50c2c4584c5efcd1072903bc",
+      "previous_source_artifact_manifest_sha256": "459f527aed702e8d946f88d3230a606f5331631fcb0d5af0da9463a4d1a64b3a"
+    }
+  },
+  "manifest_line_endings": "LF",
+  "canonical_manifest_writer_commit": "3bc66067912de9a102e5e449fa420b520e2203e0"
+}

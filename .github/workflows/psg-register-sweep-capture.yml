@@ -1,0 +1,358 @@
+name: SMS1 PSG eight-register differential capture
+# ROM and manifest bytes are pinned; JSON manifests use canonical UTF-8/LF line endings.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/psg-register-sweep-capture.yml"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/sms1_psg_register_sweep_sha256.json"
+      # SHA inventory is a fixed input; all four jobs reject changed ROM/manifest bytes.
+      - "SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py"
+      - "SUN-V2/tools/psg-reference/compare_sms1_psg_register_sweep.py"
+      - "SUN-V2/tools/psg-reference/test_run_sms1_psg_register_sweep.py"
+      - "SUN-V2/tools/psg-reference/test_compare_sms1_psg_register_sweep.py"
+      - "SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SUN_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  group: sun-sms1-psg-register-sweep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ares-v148:
+    name: ares v148 — eight-register PCM and write-state traces
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BUILD_JOBS: "3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate generator and capture runners
+        run: |
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
+      - name: Generate immutable eight-ROM corpus
+        run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
+      - name: Install pinned ares build and Xvfb dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config git curl python3 xvfb xauth \
+            libgtk-3-dev libcanberra-gtk3-module libgl-dev libasound2-dev libpulse-dev libudev-dev \
+            libsdl2-dev libsdl2-ttf-dev libfontconfig1-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev libegl1-mesa-dev \
+            libgbm-dev libwayland-dev libpipewire-0.3-dev libsamplerate0-dev libsndio-dev \
+            libjack-jackd2-dev libdbus-1-dev libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev \
+            libzstd-dev liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev libutf8proc-dev \
+            qt6-base-dev qt6-base-dev-tools qtchooser
+      - name: Checkout pinned ares v148
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ares-emulator/ares
+          ref: 0aafd85789215e84e1e43415c07d4c88461b7899
+          path: ares
+          submodules: recursive
+          persist-credentials: false
+      - name: Apply disposable PSG write-state and PCM instrumentation
+        run: |
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root ares
+          git -C ares diff --check
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C ares rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
+      - name: Build pinned Master System core
+        run: |
+          cmake -S ares -B ares/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
+          cmake --build ares/build --target desktop-ui --parallel "$BUILD_JOBS"
+          ARES_RUNDIR="$PWD/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          if [ ! -x "$ARES_BIN" ]; then ARES_BIN="$(find ares/build -type f -name ares -perm -u+x -print -quit)"; fi
+          test -x "$ARES_BIN"
+          {
+            echo "ARES_BIN=$ARES_BIN"
+            echo "ARES_RUNDIR=$ARES_RUNDIR"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$ARES_BIN" | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(cmake --version | head -n1); Ninja $(ninja --version); $(g++ --version | head -n1)"
+          } >> "$GITHUB_ENV"
+      - name: Capture all eight ROMs in fresh ares processes
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
+            --emulator ares --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
+            --rom-dir "$RUNNER_TEMP/psg-roms" --output-dir "$RUNNER_TEMP/captures/ares"
+      - name: Upload ares raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-sweep-ares-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/psg-roms/*
+            ${{ runner.temp }}/captures/ares/*
+          if-no-files-found: warn
+          retention-days: 90
+
+  gearsystem-3-9-27:
+    name: Gearsystem 3.9.27 — eight isolated-channel PCM captures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate generator and capture runners
+        run: |
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
+      - name: Generate immutable eight-ROM corpus
+        run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
+      - name: Install Gearsystem SDL3 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential cmake ninja-build pkg-config libgl-dev
+      - name: Checkout pinned SDL3 3.4.22
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: libsdl-org/SDL
+          ref: 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          path: SDL3
+          persist-credentials: false
+      - name: Build and install pinned SDL3
+        run: |
+          cmake -S SDL3 -B SDL3/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_INSTALL=ON -DSDL_UNIX_CONSOLE_BUILD=ON \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_X11=OFF -DSDL_WAYLAND=OFF \
+            -DSDL_GPU=OFF -DSDL_VULKAN=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF \
+            -DSDL_RENDER_GPU=OFF
+          cmake --build SDL3/build --parallel 2
+          sudo cmake --install SDL3/build
+          sudo ldconfig
+          SDL3_PC="$(find /usr/local -name sdl3.pc -print -quit)"
+          test -n "$SDL3_PC"
+          echo "PKG_CONFIG_PATH=$(dirname "$SDL3_PC"):$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+          pkg-config --modversion sdl3
+      - name: Checkout pinned Gearsystem 3.9.27
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: drhelius/Gearsystem
+          ref: 7babc530c30b5bfd06f300a899e44074f8cadcbc
+          path: gearsystem
+          persist-credentials: false
+      - name: Apply disposable per-channel PCM instrumentation
+        run: |
+          python3 SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py --source-root gearsystem
+          git -C gearsystem diff --check
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C gearsystem rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
+      - name: Build pinned Gearsystem
+        run: |
+          make -C gearsystem/platforms/linux -j2
+          test -x gearsystem/platforms/linux/gearsystem
+          {
+            echo "GEARSYSTEM_BIN=$PWD/gearsystem/platforms/linux/gearsystem"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum gearsystem/platforms/linux/gearsystem | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); SDL3 $(pkg-config --modversion sdl3)"
+          } >> "$GITHUB_ENV"
+      - name: Capture all eight ROMs in fresh Gearsystem sessions
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
+            --emulator gearsystem --binary "$GEARSYSTEM_BIN" \
+            --rom-dir "$RUNNER_TEMP/psg-roms" --output-dir "$RUNNER_TEMP/captures/gearsystem"
+      - name: Upload Gearsystem raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-sweep-gearsystem-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/psg-roms/*
+            ${{ runner.temp }}/captures/gearsystem/*
+          if-no-files-found: warn
+          retention-days: 90
+
+  mesen2-2-1-1:
+    name: Mesen2 2.1.1 — eight-register PCM captures
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate generator and capture runners
+        run: |
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
+      - name: Generate immutable eight-ROM corpus
+        run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
+      - name: Install Mesen2 build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libx11-dev
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "8.0.x"
+      - name: Checkout pinned Mesen2 2.1.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SourMesen/Mesen2
+          ref: 137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1
+          path: mesen2
+          persist-credentials: false
+      - name: Apply disposable PSG PCM instrumentation
+        run: |
+          python3 SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
+          git -C mesen2 diff --check
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C mesen2 rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
+      - name: Build pinned Mesen2 Linux x64
+        run: |
+          make -C mesen2 -j2 USE_GCC=true LTO=false SYSTEM_LIBEVDEV=false PUBLISHFLAGS="-r linux-x64 --no-self-contained -p:PublishSingleFile=true"
+          MESEN_BIN="$PWD/mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
+          test -x "$MESEN_BIN"
+          {
+            echo "MESEN_BIN=$MESEN_BIN"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum "$MESEN_BIN" | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(g++ --version | head -n1); .NET $(dotnet --version)"
+          } >> "$GITHUB_ENV"
+      - name: Capture all eight ROMs in fresh Mesen2 processes
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
+            --emulator mesen2 --binary "$MESEN_BIN" \
+            --rom-dir "$RUNNER_TEMP/psg-roms" --output-dir "$RUNNER_TEMP/captures/mesen2"
+      - name: Upload Mesen2 raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-sweep-mesen2-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/psg-roms/*
+            ${{ runner.temp }}/captures/mesen2/*
+          if-no-files-found: warn
+          retention-days: 90
+
+  genesis-plus-gx:
+    name: Genesis Plus GX — eight-register PCM captures
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate generator and capture runners
+        run: |
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
+      - name: Generate immutable eight-ROM corpus
+        run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
+      - name: Install SDL2 and compression dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev zlib1g-dev
+      - name: Checkout pinned Genesis Plus GX source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ekeeke/Genesis-Plus-GX
+          ref: 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+          path: genplus
+          persist-credentials: false
+      - name: Apply disposable PSG PCM instrumentation
+        run: |
+          python3 SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py --source genplus
+          # The pinned upstream SDL frontend is CRLF; treat CR as line-ending whitespace.
+          git -C genplus config core.whitespace cr-at-eol
+          git -C genplus diff --check
+          {
+            echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C genplus rev-parse HEAD)"
+            echo "SUN_PSG_INSTRUMENTATION_PATCH_SHA256=$(sha256sum SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py | cut -d ' ' -f1)"
+          } >> "$GITHUB_ENV"
+      - name: Build pinned SDL2 harness
+        run: |
+          make -C genplus/sdl -f Makefile.sdl2 -j2 \
+            CFLAGS="$(sdl2-config --cflags) -march=native -O6 -fomit-frame-pointer -Wall -Wno-strict-aliasing -std=c99 -pedantic-errors -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE"
+          test -x genplus/sdl/gen_sdl2
+          {
+            echo "GPGX_BIN=$PWD/genplus/sdl/gen_sdl2"
+            echo "SUN_EMULATOR_BINARY_SHA256=$(sha256sum genplus/sdl/gen_sdl2 | cut -d ' ' -f1)"
+            echo "SUN_BUILD_TOOLCHAIN=$(gcc --version | head -n1); SDL2 $(sdl2-config --version)"
+          } >> "$GITHUB_ENV"
+      - name: Capture all eight ROMs in fresh Genesis Plus GX processes
+        run: |
+          python3 -u SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py \
+            --emulator genplus-gx --binary "$GPGX_BIN" \
+            --rom-dir "$RUNNER_TEMP/psg-roms" --output-dir "$RUNNER_TEMP/captures/genplus-gx"
+      - name: Upload Genesis Plus GX raw evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-sweep-genplus-gx-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/psg-roms/*
+            ${{ runner.temp }}/captures/genplus-gx/*
+          if-no-files-found: warn
+          retention-days: 90
+
+  collate:
+    name: Verify identical ROMs and collate capture metadata
+    needs: [ares-v148, gearsystem-3-9-27, mesen2-2-1-1, genesis-plus-gx]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Download all four raw capture artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: sun-sms1-psg-register-sweep-*
+          path: ${{ runner.temp }}/psg-captures
+          merge-multiple: false
+      - name: Validate cross-emulator stimulus identity and raw hashes
+        run: |
+          python3 SUN-V2/tools/psg-reference/compare_sms1_psg_register_sweep.py \
+            --capture-root "$RUNNER_TEMP/psg-captures" \
+            --output "$RUNNER_TEMP/psg-captures/four-emulator-comparison.json"
+      - name: Upload combined four-emulator evidence index
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-sms1-psg-register-sweep-four-emulator-index-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/psg-captures/four-emulator-comparison.json
+          if-no-files-found: error
+          retention-days: 90

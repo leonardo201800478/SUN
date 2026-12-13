@@ -9,6 +9,8 @@ Run from the repository root:
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario cold-start
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario reset-first-data --reset-procedure "<exact external emulator reset API/path>"
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario volume-data
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario register-data-sweep --parameter 1
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario address-matrix
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone-period --parameter 0
     python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario tone2-noise-period --parameter 1
@@ -25,7 +27,8 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 
 - cold-start: first PSG write is a data byte (0x0F) before any latch byte. Run with BIOS disabled/absent and no prior PSG writes.
 - reset-first-data: same ROM bytes as cold-start, but run after the explicitly named emulator reset/software-init path. The exact path is mandatory manifest metadata.
-- volume-data: selects tone-0 attenuation, then sends data bytes without another latch.
+- volume-data: selects tone-0 attenuation, then sends data bytes without another latch; retained as the minimal discriminator.
+- register-data-sweep: one independent ROM per register index 0..7. Tone registers sweep all 64 data-byte values, attenuation registers sweep all 16 levels using one explicit latch byte per level; this is the sweep's encoding choice, while the separate `volume-data` scenario tests data-only continuation writes after a volume latch, and the noise-control register sweeps all 8 legal values. Each register write is followed by a deterministic ~59.6 ms observation window at SMS1 NTSC-U. The manifest records register, value order, write T-states and capture windows.
 - address-matrix: tests $40, $41, $5E, $5F, $7E, $7F with B=$00/$40/$80/$C0, plus negative controls $C0/$C1.
 - tone-period: one cold-start image per Tone-0 period: 0, 1, 2, 3, or 0x3FF.
 - tone2-noise-period: sets Tone-2 period 64, enables Tone-2-derived periodic noise, then rewrites Tone-2 to period 0, 1 or 2 while that noise mode is active.
@@ -33,6 +36,16 @@ The reset-first-data ROM has the same bytes as cold-start. Its manifest is disti
 - tone2-steady: one image for periodic (E3) and one for white (E7) Tone-2-derived noise.
 - tone2-rewrite: one image per exact gap between Tone-2 noise enable and the Tone-2 rewrite. The gap parameter is 18–4096 T-states; the actual next OUT instruction begins 17 T-states later because of LD BC,nn and LD A,n.
 - noise-control-rewrite: same gap mechanism, rewriting the noise control value.
+
+## Full eight-register data sweep
+
+Generate one ROM and JSON manifest for each of the eight SN76489 registers:
+
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+
+The pinned ROM/manifest hash inventory is `sms1_psg_register_sweep_sha256.json`; every runner rejects a ROM or manifest that differs from this corpus. Manifest output uses explicit UTF-8 LF line endings to keep hashes identical on Windows and Linux. The batch contains three 10-bit tone-period registers (64 data values each), four 4-bit attenuation registers (16 latch-byte values each), and one 3-bit noise-control register (8 values). Use the manifest OUT timestamps to segment captures; raw PCM gain is not comparable across emulator capture paths. This sweep targets latch persistence and data-byte handling. Volume-register sweeps issue a fresh latch byte for each attenuation value; the separate `volume-data` scenario intentionally tests the behavior of data-only writes after a volume latch.
+
+An independent interactive reference is available: [SMS Power SN76489 TestRom](https://www.smspower.org/Homebrew/SN76489TestRom-SMS), version 1.00 by JoppyFurr (2024), with source at [JoppyFurr/SN76489-TestRom](https://github.com/JoppyFurr/SN76489-TestRom). It is designed for comparison against real hardware and emulators and has separate PAL/NTSC builds. Treat it as a manual listening/behavior cross-check, not the deterministic automated capture ROM.
 
 ## Full 2048-offset rewrite sweeps
 
@@ -81,3 +94,18 @@ The exact source revisions are recorded in `reference-pins.json`. The MAME commi
 To run the ares-only build workflow, use Actions → SMS1 PSG pinned ares reference build → Run workflow, or update the workflow/build script on `main`. The script verifies the pinned ares commit, builds the Master System core, records compiler/CMake/Ninja versions and the binary SHA-256, and packages ares runtime staging files and metadata.
 
 The build workflow performs no diagnostic ROM execution, reset-path validation, PSG trace capture or PCM comparison. These remain separate test activities. A successful ares build is not a compatibility verdict.
+
+
+## Eight-register four-emulator capture
+
+Generate the eight independent ROM/manifest pairs:
+
+    python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep
+
+Run a pinned reference emulator against the generated corpus (example for ares):
+
+    python SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py --emulator ares --binary <ares-binary> --working-dir <ares-rundir> --rom-dir <rom-dir> --output-dir <capture-dir>
+
+Supported references: `ares`, `gearsystem`, `mesen2`, and `genplus-gx`. The CI workflow `.github/workflows/psg-register-sweep-capture.yml` builds disposable pinned references, executes each ROM in a fresh process/session, captures raw PCM, and preserves ares write/post-write state records. Gearsystem's SDL3 dependency is built from the pinned SDL 3.4.22 source commit `4efb4a0d95e8187a77f2574d197e6843e483c5bf`; the Ubuntu 24.04 runner does not provide the required `libsdl3-dev` package in its configured repositories. Mesen2 and Genesis Plus GX use disposable, exact-anchor PCM taps; the ares tap records its native four-channel chip output before host resampling. The collator verifies that all four references used byte-identical ROM and manifest inputs and that raw capture hashes match. It deliberately does not rank raw RMS/gain or claim sample-wise equivalence because the capture topologies and resamplers differ.
+
+See [PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md](../../docs/sms/PSG_SMS1_REGISTER_SWEEP_PROTOCOL_001.md) for the evidence contract and current runtime status.

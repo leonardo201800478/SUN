@@ -47,6 +47,9 @@ inline bool initialized = false;
 inline bool started = false;
 inline std::uint64_t ticks = 0;
 inline std::uint64_t max_ticks = 65536;
+inline std::uint64_t max_writes = 0;
+inline std::uint64_t writes = 0;
+inline bool record_clocks = true;
 inline std::uint16_t last_address = 0;
 
 inline auto initialize() -> void {
@@ -62,6 +65,42 @@ inline auto initialize() -> void {
     auto parsed = std::strtoull(limit, nullptr, 10);
     if(parsed) max_ticks = parsed;
   }
+  if(const char* limit = std::getenv("SUN_PSG_TRACE_MAX_WRITES")) {
+    max_writes = std::strtoull(limit, nullptr, 10);
+  }
+  if(const char* enabled = std::getenv("SUN_PSG_TRACE_CLOCKS")) {
+    record_clocks = std::strtol(enabled, nullptr, 10) != 0;
+  }
+}
+
+inline std::FILE* pcm_file = nullptr;
+inline bool pcm_initialized = false;
+inline std::uint64_t pcm_samples = 0;
+inline std::uint64_t pcm_max_samples = 0;
+
+inline auto recordPcm(double sample) -> void {
+  if(!pcm_initialized) {
+    pcm_initialized = true;
+    const char* path = std::getenv("SUN_PSG_PCM_FILE");
+    if(!path || !*path) return;
+    pcm_file = std::fopen(path, "wb");
+    if(!pcm_file) std::abort();
+    const char magic[8] = {'S','U','N','P','C','M','1',0};
+    if(std::fwrite(magic, sizeof(magic), 1, pcm_file) != 1) std::abort();
+    pcm_max_samples = 65536;
+    if(const char* limit = std::getenv("SUN_PSG_PCM_MAX_SAMPLES")) {
+      auto parsed = std::strtoull(limit, nullptr, 10);
+      if(parsed) pcm_max_samples = parsed;
+    }
+  }
+  if(!pcm_file || pcm_samples >= pcm_max_samples) return;
+  if(std::fwrite(&sample, sizeof(sample), 1, pcm_file) != 1) std::abort();
+  ++pcm_samples;
+  if(pcm_samples >= pcm_max_samples) {
+    std::fflush(pcm_file);
+    std::fclose(pcm_file);
+    pcm_file = nullptr;
+  }
 }
 
 inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
@@ -72,6 +111,7 @@ inline auto recordPortWrite(std::uint16_t address, std::uint8_t data) -> void {
     ticks = 0;
   }
   last_address = address;
+  ++writes;
   Record record{};
   record.kind = 1;
   record.tick = ticks;
@@ -154,6 +194,11 @@ inline auto recordWriteState(
     tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
     tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
     noise_enable, noise_flip, noise_output, noise_volume);
+  if(max_writes && writes >= max_writes) {
+    std::fflush(file);
+    std::fclose(file);
+    file = nullptr;
+  }
 }
 
 inline auto recordClockState(
@@ -178,10 +223,12 @@ inline auto recordClockState(
 ) -> void {
   if(!file || !started) return;
   ++ticks;
-  recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
-    tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
-    tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
-    noise_enable, noise_flip, noise_output, noise_volume);
+  if(record_clocks) {
+    recordState(3, 0, latch_type, latch_channel, tone0_counter, tone0_pitch,
+      tone0_output, tone0_volume, tone2_counter, tone2_pitch, tone2_output,
+      tone2_volume, noise_counter, noise_pitch, noise_lfsr, noise_rate,
+      noise_enable, noise_flip, noise_output, noise_volume);
+  }
   if(ticks >= max_ticks) {
     std::fflush(file);
     std::fclose(file);
@@ -193,12 +240,15 @@ inline auto recordClockState(
 '''
 
 def replace_once(path: Path, old: str, new: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    count = text.count(old)
+    """Replace one exact anchor while preserving the upstream file's line endings."""
+    raw = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in raw else b"\n"
+    source = raw.decode("utf-8").replace("\r\n", "\n")
+    count = source.count(old)
     if count != 1:
-        raise RuntimeError(f"{path}: expected exactly one anchor, found {count}: {old[:100]!r}")
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
+        raise RuntimeError(f"{path}: expected exactly one anchor, found {count}: {old[:120]!r}")
+    updated = source.replace(old, new, 1)
+    path.write_bytes(updated.replace("\n", newline.decode("ascii")).encode("utf-8"))
 
 def main() -> int:
     """Patch only the checked-out disposable ares source tree; fail closed on drift."""
@@ -284,6 +334,18 @@ auto SN76489::power() -> void {""",
 auto SN76489::power() -> void {""",
     )
 
+    psg_cpp = root / "ares/ms/psg/psg.cpp"
+    replace_once(
+        psg_cpp,
+        """    if(io.mute) output = 0.0;
+
+    stream->frame(output / 4.0);""",
+        """    if(io.mute) output = 0.0;
+    sunpsg::recordPcm(output / 4.0);
+
+    stream->frame(output / 4.0);""",
+    )
+
     memory = root / "ares/ms/cpu/memory.cpp"
     replace_once(
         memory,
@@ -296,7 +358,7 @@ auto SN76489::power() -> void {""",
   }""",
     )
 
-    print("PASS: ares v148 exact-anchor PSG write/tick trace instrumentation")
+    print("PASS: ares v148 write-state trace and native post-mix PCM instrumentation")
     return 0
 
 
