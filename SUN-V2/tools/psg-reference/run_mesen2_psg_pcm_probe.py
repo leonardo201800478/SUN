@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-MAGIC = b"SUNPCM1\\0"
+MAGIC = b"SUNPCM1\0"
 MESEN2_COMMIT = "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
 SAMPLE_RATE = 96000
 FRAMES = 18
@@ -110,8 +110,8 @@ end, emu.eventType.endFrame)
         )
         if completed.returncode != 0:
             raise RuntimeError(
-                f"Mesen2 testRunner failed ({completed.returncode})\\n"
-                f"stdout:\\n{completed.stdout[-6000:]}\\nstderr:\\n{completed.stderr[-6000:]}"
+                f"Mesen2 testRunner failed ({completed.returncode})\n"
+                f"stdout:\n{completed.stdout[-6000:]}\nstderr:\n{completed.stderr[-6000:]}"
             )
 
     if not pcm_path.is_file():
@@ -153,7 +153,7 @@ end, emu.eventType.endFrame)
             "stderr_tail": completed.stderr[-2000:],
         },
     }
-    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    metadata_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
