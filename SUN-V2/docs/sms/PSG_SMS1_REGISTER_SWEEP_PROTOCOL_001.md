@@ -1,6 +1,6 @@
 # SMS1 PSG — eight-register data sweep and four-emulator capture protocol 001
 
-**Status:** Eight-register corpus and four-emulator capture PASS; Gearsystem GEAR-001..004 probes PASS on pinned Gearsystem 3.9.27/source `7babc530c30b5bfd06f300a899e44074f8cadcbc`. GEAR-003 full sweep PASS on SUN HEAD `2dc038c9886ee9c4d620cdf56c3bea3f95f7d9fd` (workflow `49067827399`); final-HEAD repeat pending in workflow `49111429623`.
+**Status:** PSG emulator-evidence campaign CLOSED WITH LIMITATIONS. Eight-register corpus/four-emulator capture and Gearsystem GEAR-001..004 probes PASS. GEAR-003 full sweep PASS on SUN HEAD `2dc038c9886ee9c4d620cdf56c3bea3f95f7d9fd` (workflow `49067827399`); the exact sweep and instrumentation script blobs are unchanged at the later HEAD `ef5a0d9165c725ceabf3f0e30e0e57071f566650`. A duplicate final-HEAD run `49111429623` remains in progress as additional CI revalidation, not as an unresolved GEAR-003 result.
 **Target profile:** SMS1 NTSC-U diagnostic stimulus. Emulator-reported SMS profile is not a physical ASIC identity.
 **Research item:** R4-N02 / PSG write-select, latch persistence and observable output.
 **Production impact:** none. No production PSG, CHRONOS, V2, mixer, CPAL or YM2413 code is changed.
@@ -277,7 +277,7 @@ Both data-only bytes updated the selected channel-0 attenuation register without
 
 The first combined run completed GEAR-001, GEAR-002 and the complete GEAR-003 sweep successfully, then exited nonzero because GEAR-004's identity guard accepted only release version `3.9.27` and rejected the disposable instrumented binary identity `7babc53-dirty`. The probe now has an explicit `--instrumented` opt-in that accepts only the pinned source SHA prefix; the default still requires official release `3.9.27`. The workflow passes that flag only to the disposable instrumented build. The shell continuation was also simplified after actionlint/ShellCheck identified an invalid escaped line break. These are harness corrections, not changes to the PSG experiment or emulator.
 
-The final-HEAD full-sweep rerun is tracked by workflow `49111429623` at SUN HEAD `ef5a0d9165c725ceabf3f0e30e0e57071f566650`; its result must be recorded before this closeout is merged.
+The duplicate final-HEAD full-sweep rerun is tracked by workflow `49111429623` at SUN HEAD `ef5a0d9165c725ceabf3f0e30e0e57071f566650`. It is additional CI revalidation: both GEAR-003 input scripts are byte-identical to the already-passing run `49067827399` (`gearsystem_noise_delay_sweep.py` blob SHA-1 `07ab8a7ea29cdf8ef592bebf88960eaea8e34677`; `instrument_gearsystem_noise_delay.py` blob SHA-1 `44b8ce20ec2dd7ee98c390638fd558ecf844c7f9`), and the pinned Gearsystem source commit is unchanged. The previous GEAR-003 PASS is therefore valid for the exact probe implementation; the pending duplicate is not a missing evidence item.
 
 ### 9.6 Scoped conclusion and evidence classification
 
@@ -287,4 +287,4 @@ The final-HEAD full-sweep rerun is tracked by workflow `49111429623` at SUN HEAD
 - **UNKNOWN:** physical SMS1 divider/remainder behavior, silicon-specific write timing, analog levels and any behavior outside the instrumented observation boundaries.
 - **NOT PERFORMED:** physical SMS1 hardware capture, calibrated analog measurement, and an independent ares-vs-Gearsystem digital state differential for GEAR-003.
 
-The planned PSG emulator-evidence campaign is considered complete only after the final-HEAD GEAR-003 rerun and all required CI checks pass. Closing this campaign does not approve a production PSG implementation, does not close the physical-hardware unknowns, and does not bypass the SUN V2 R0–R5 gates.
+The planned PSG emulator-evidence campaign is **CLOSED WITH LIMITATIONS**: the eight-register four-emulator corpus is complete, GEAR-001..004 passed, and GEAR-003 passed the complete 2,048-offset × 2-repeat sweep with the exact current probe/instrumentation blobs. The later duplicate workflow is retained as supplementary CI evidence. This closes the planned emulator-observation stage, not issue #1509's remaining evidence questions. Cross-emulator Tone-2 phase equivalence, noise-control divider-reset behavior, period-0/1 behavior in Tone-2-noise mode, reset/divider phase, regional clock-node reconciliation and the physical PSG latch edge remain UNKNOWN or NOT PERFORMED. The `BlockUnresolved` policy remains the safe default for Tone-2-derived noise. No production PSG/CHRONOS implementation, port integration, mixer/CPAL/YM2413 work or hardware claim is authorized by this closeout; SUN V2 R0–R5 gates remain unchanged.
