@@ -129,12 +129,12 @@ def main() -> int:
         crossings=sum(1 for left,right in zip(centered,centered[1:]) if (left<0<=right) or (right<0<=left))
         transitions=sum(1 for left,right in zip(values,values[1:]) if left!=right)
         if ac_rms<1e-5 or transitions<100:
-            raise RuntimeError(f"Tone 0 PCM is not demonstrably active: dc_removed_rms={ac_rms}, transitions={transitions}")
+            raise RuntimeError(f"{channel_name} PCM is not demonstrably active: dc_removed_rms={ac_rms}, transitions={transitions}")
         result={"status":"PASS","classification":"OBSERVATION","reference":{"name":"Gearsystem","version":"3.9.27","commit":args.expected_commit},
           "profile":"SMS NTSC Export; SMS1 ASIC identity not exposed by runtime","rom":{"scenario":scenario,"parameter":parameter,"sha256":rom_hash,"manifest_sha256":hashlib.sha256(args.manifest_path.read_bytes()).hexdigest() if args.manifest_path else None},
           "capture":{"channel":f"{channel_name} isolated debug buffer","channel_index":channel,"sample_format":"signed int16 little-endian","sample_rate_hz":RATE,
             "samples":count,"duration_seconds":count/RATE,"frames_stepped":args.frames,"pcm_sha256":hashlib.sha256(raw).hexdigest(),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings,"sample_transitions":transitions},
-            "path":str(pcm_path)},"limitations":["Blip-buffer debug stream, not analog output.","Tone 0 is isolated from the normal stereo mixer.","The diagnostic sample rate is research-only and does not change normal output.","This runtime does not identify SMS1 versus SMS2 silicon."]}
+            "path":str(pcm_path)},"limitations":["Blip-buffer debug stream, not analog output.","The selected PSG channel is isolated from the normal stereo mixer.","The diagnostic sample rate is research-only and does not change normal output.","This runtime does not identify SMS1 versus SMS2 silicon."]}
         (args.output_dir/f"gearsystem-{rom_stem}.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
         print(json.dumps(result,indent=2,sort_keys=True)); return 0
     finally: client.close()
