@@ -1,6 +1,6 @@
 # SMS1 PSG — eight-register data sweep and four-emulator capture protocol 001
 
-**Status:** ROM corpus generated and static validation PASS; four-emulator runtime capture workflow prepared; runtime matrix pending.
+**Status:** ROM corpus generated; static validation PASS; four-emulator runtime capture and identity collation PASS on SUN HEAD `b0c3c37a526e2f27f3eb52e4edda1029e513fda2` (workflow `49058934185`).
 **Target profile:** SMS1 NTSC-U diagnostic stimulus. Emulator-reported SMS profile is not a physical ASIC identity.
 **Research item:** R4-N02 / PSG write-select, latch persistence and observable output.
 **Production impact:** none. No production PSG, CHRONOS, V2, mixer, CPAL or YM2413 code is changed.
@@ -111,23 +111,103 @@ These are previously collected reference captures using the earlier short `tone-
 - The raw AC RMS values cannot be ranked across implementations: Ares captures its native high-rate stream, Gearsystem uses an isolated debug channel, Mesen2 and Genesis Plus GX capture different Blip output rates and downmix boundaries. Their numerical scales are not calibrated to a common analog or digital reference.
 - The old short captures do not cover all eight registers, and the durations do not establish the full value-by-value response. The new corpus and runtime campaign in Sections 2–6 supersede them for coverage, while retaining these original files/hashes as historical evidence.
 
-## 8. Current evidence ledger
+## 8. Final runtime capture — workflow 49058934185
+
+<details>
+<summary>Exact run identity and artifacts</summary>
+
+- Workflow: https://github.com/leonardo201800478/SUN/actions/runs/49058934185
+- Conclusion: **SUCCESS**; all five jobs completed successfully.
+- SUN source HEAD: `b0c3c37a526e2f27f3eb52e4edda1029e513fda2`.
+- Branch: `research/r4-n02-psg-register-sweep-20261213`; PR #1681; base `main`.
+- ares artifact: `16653415378`, ZIP SHA-256 `99cf62a1e71d95971c8f57cfba65cb506746feaf4e1fcaa4fdad605bc08a96e9`.
+- Gearsystem artifact: `16652658921`, ZIP SHA-256 `9d5398499eb7f5000fc9d873985cda1c51d403e1dc03aaca95c88a8c6c5afc42`.
+- Mesen2 artifact: `16652758693`, ZIP SHA-256 `c91524dcfb81986c258fe214c8e2d71f6930d09f95000a87e715752173d3799e`.
+- Genesis Plus GX artifact: `16652343496`, ZIP SHA-256 `25e6c0d553a978cb6ba55d3ff6b52c94ed122235a043981701ac3ca452facd6b`.
+- Four-emulator collator artifact: `16653346441`, ZIP SHA-256 `2c0eb6c4a8316172c8dc43eeb05154959d46f41be4190748140969eb290eedbc`.
+
+</details>
+
+### 8.1 Job results
+
+| Job | Result |
+|---|---|
+| ares v148 — eight-register PCM and write-state traces | PASS |
+| Gearsystem 3.9.27 — eight isolated-channel PCM captures | PASS |
+| Mesen2 2.1.1 — eight-register PCM captures | PASS |
+| Genesis Plus GX — eight-register PCM captures | PASS |
+| Verify identical ROMs and collate capture metadata | PASS |
+
+All four emulator indexes report `status=PASS`, exactly eight register results and the same SUN source HEAD. The collator reports `status=PASS`, classification `CROSS-IMPLEMENTATION OBSERVATION`, and explicitly sets cross-pipeline amplitude ranking to `NOT VALID` and direct waveform comparison to `NOT PERFORMED`.
+
+### 8.2 Build provenance
+
+| Emulator | Source commit | Binary SHA-256 | Instrumentation patch SHA-256 | Build toolchain |
+|---|---|---|---|---|
+| ares v148 | `0aafd85789215e84e1e43415c07d4c88461b7899` | `66dab55a3f62c0de316b29c1fd1658afe1fa28901c9472b1369c3c0539034099` | `2376f16d8e3bc04f4abe2797fc7a1d16e44442307e4928300a2c3faa967dc039` | CMake 3.31.6; Ninja 1.13.2; g++ 13.3.0 |
+| Gearsystem 3.9.27 | `7babc530c30b5bfd06f300a899e44074f8cadcbc` | `168018af8fabd720cec185171d7d2e32ceb2576bc0ad9aa37ac0eb634dbc28ad` | `71d7be932fb3a629085c44b81f894716abf1764bfe2a46d584504e0f3d63fcc7` | g++ 13.3.0; SDL3 3.4.22 |
+| Mesen2 2.1.1 | `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1` | `1289e8410f5a647fb12024e1ba35e9e13840cfec1bc3e15ad812940cfe236374` | `276e89cfeb6451e758949d19b18c76efdd6f56b324f8b1a5313b33d3b21f1d6e` | g++ 11.4.0; .NET 11.0.100 |
+| Genesis Plus GX | `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0` | `e23de05a0a3b540038119b90a36bce21c46723bdb47201db52203c50d469a5af` | `beafbbc2ea3a0197154e9a7b3a5212c0b616ede6f6b8c9968bcabb49c1bf1767` | GCC 11.4.0; SDL2 2.0.20 |
+
+The four builds used disposable instrumented source checkouts. No third-party emulator source or production SUN source was modified by instrumentation.
+
+### 8.3 Eight-register result matrix
+
+Each cell is the per-register runtime result. All 32 captures passed.
+
+| Register | ares | Gearsystem | Mesen2 | Genesis Plus GX |
+|---:|---|---|---|---|
+| 0 — Tone 0 period | PASS | PASS | PASS | PASS |
+| 1 — Tone 0 attenuation | PASS | PASS | PASS | PASS |
+| 2 — Tone 1 period | PASS | PASS | PASS | PASS |
+| 3 — Tone 1 attenuation | PASS | PASS | PASS | PASS |
+| 4 — Tone 2 period | PASS | PASS | PASS | PASS |
+| 5 — Tone 2 attenuation | PASS | PASS | PASS | PASS |
+| 6 — Noise control | PASS | PASS | PASS | PASS |
+| 7 — Noise attenuation | PASS | PASS | PASS | PASS |
+
+The four-way collator independently confirmed, for each of the eight register cases, one identical ROM SHA-256 and one identical canonical manifest SHA-256 across all four implementations. This is 8/8 byte-identical stimulus pairs and 32/32 successful capture records.
+
+The Mesen2 per-run metadata also reports PASS for all eight cases. Its four volume-register cases (1, 3, 5, 7) have nonzero PCM RMS and sample transitions; this establishes successful non-empty capture in that pipeline, not a calibrated attenuation curve or a physical output-level measurement. The same caution applies to the other implementations.
+
+### 8.4 Signal and capture-boundary observations
+
+| Emulator | Capture boundary | Sample rate |
+|---|---|---:|
+| ares | Native PSG mono mixer before Node::Audio::Stream filters/resampler; supplementary write-state trace | 223,721.5909 Hz |
+| Gearsystem | Selected isolated debug channel buffer | 110,000 Hz |
+| Mesen2 | Native PSG output after Blip; arithmetic mono average of left/right | 96,000 Hz |
+| Genesis Plus GX | Native stereo Blip output before optional filters; arithmetic mono average | 48,000 Hz |
+
+The PCM hashes are intentionally different between implementations. Sample rates, gain, channel topology, downmix and resampling boundaries differ. Do not compare RMS, peak or raw PCM hashes as an accuracy ranking. The collator verifies provenance/completeness and stimulus identity only.
+
+### 8.5 Evidence classification and remaining unknowns
+
+- **FACT (campaign execution):** these exact pinned binaries, built from the recorded commits and instrumented with the recorded patches, executed all eight byte-identical ROM/manifest pairs and emitted the captured files whose hashes are stored in the artifacts.
+- **OBSERVATION:** all four implementations completed all 32 register captures; all eight stimulus pairs were identical across implementations; their capture pipelines produce different PCM representations.
+- **HYPOTHESIS/INFERENCE:** cross-implementation agreement may guide the next discriminating test, but cannot by itself identify physical SN76489 behavior.
+- **UNKNOWN:** physical SMS1 silicon acceptance/commit timing, analog output levels, and any behavior not directly represented by these capture boundaries.
+- **NOT PERFORMED:** sample-aligned direct waveform comparison, physical hardware capture, and a full digital register-state comparison across all four implementations. Only ares provides the bounded supplemental write/post-write trace, which does not expose complete Tone 1 internal state.
+
+The capture campaign is complete. R4-N02 itself remains open: these results are evidence inputs, not a production-model approval or closure of the wider PSG research item.
+
+## 8.6 Updated evidence ledger
 
 | Evidence | Status |
 |---|---|
 | Eight ROMs generated | PASS |
-| ROM/manifest SHA-256 validation | PASS in generator CI |
-| Static generator tests and bytecode/manifest agreement | PASS in generator CI |
-| ares 8-ROM runtime PCM/write-state capture | PENDING |
-| Gearsystem 8-ROM isolated-channel PCM capture | PENDING |
-| Mesen2 8-ROM PCM capture | PENDING |
-| Genesis Plus GX 8-ROM PCM capture | PENDING |
-| Four-emulator identical-stimulus collation | PENDING |
+| ROM/manifest SHA-256 validation | PASS |
+| Static generator tests and bytecode/manifest agreement | PASS |
+| ares 8-ROM runtime PCM/write-state capture | PASS — run 49058934185 |
+| Gearsystem 8-ROM isolated-channel PCM capture | PASS — run 49058934185 |
+| Mesen2 8-ROM PCM capture | PASS — run 49058934185 |
+| Genesis Plus GX 8-ROM PCM capture | PASS — run 49058934185 |
+| Four-emulator identical-stimulus collation | PASS — run 49058934185 |
 | Direct PCM phase/waveform comparison | NOT PERFORMED |
 | Physical SMS1 hardware verdict | UNKNOWN |
 | Production PSG/CHRONOS changes | NOT AUTHORIZED |
 
-## 9. Relation to SUN V2
+## 10. Relation to SUN V2
 
 The resulting corpus is intended as an external regression/evidence dataset for future SUN V2 work. When the SUN V2 PSG becomes eligible for runtime comparison, run the same eight ROMs against the exact SUN V2 commit and profile, then compare:
 - register selected after each latch/data byte;
