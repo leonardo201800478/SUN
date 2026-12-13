@@ -153,7 +153,7 @@ def main() -> int:
         "emulator": emulator,
         "reference": json.loads(json.dumps(metadata.get("reference", {}))),
         "profile": "SMS NTSC-U diagnostic ROM; emulator model, not physical ASIC identification",
-        "source_head": os.environ.get("GITHUB_SHA"),
+        "source_head": os.environ.get("SUN_SOURCE_HEAD") or os.environ.get("GITHUB_SHA"),
         "build_provenance": {
             "emulator_source_commit": os.environ.get("SUN_EMULATOR_SOURCE_COMMIT"),
             "binary_sha256": os.environ.get("SUN_EMULATOR_BINARY_SHA256"),
