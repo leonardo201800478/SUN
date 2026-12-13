@@ -171,7 +171,7 @@ def main() -> int:
             "PCM capture boundaries differ between emulators and are not sample-aligned.",
             "The 250 ms capture guard is frontend buffer margin, not a hardware timing claim.",
             "A passing capture proves artifact execution and signal acquisition only, not physical hardware accuracy.",
-            "Ares records its native pre-resampler four-channel mono mixer; Gearsystem records the selected isolated debug channel; Mesen2 and Genesis Plus GX record their post-Blip mono downmixes.",
+            "Ares records its native pre-resampler four-channel mono mixer; its supplementary write-state trace exposes Tone 0, Tone 2 and noise internals but not the complete Tone 1 counter/volume state. Gearsystem records the selected isolated debug channel; Mesen2 and Genesis Plus GX record their post-Blip mono downmixes.",
         ],
     }
     index_path = output_dir / "sweep-index.json"
