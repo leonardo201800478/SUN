@@ -11,6 +11,7 @@ import statistics
 import struct
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 MAGIC = b"SUNPCM1\0"
@@ -105,9 +106,11 @@ end, emu.eventType.endFrame)
         env["SUN_MESEN2_PSG_PCM_FILE"] = str(pcm_path)
         env["SUN_MESEN2_PSG_PCM_MAX_SAMPLES"] = str(MAX_SAMPLES)
         command = [str(binary), "--testRunner", str(lua_path), str(rom_path)]
+        start = time.perf_counter()
         completed = subprocess.run(
             command, env=env, text=True, capture_output=True, timeout=180
         )
+        elapsed = time.perf_counter() - start
         if completed.returncode != 0:
             raise RuntimeError(
                 f"Mesen2 testRunner failed ({completed.returncode})\n"
@@ -147,6 +150,12 @@ end, emu.eventType.endFrame)
             "Disposable instrumentation does not modify the upstream source repository.",
             "Implementation observation only; no physical hardware or analog-output claim.",
         ],
+        "runtime": {
+            "elapsed_seconds": elapsed,
+            "emulated_frames": args.frames,
+            "throughput_frames_per_second": args.frames / elapsed,
+            "measurement_scope": "headless Mesen2 testRunner process wall time including startup and ROM load; not real-time frame pacing",
+        },
         "runner": {
             "returncode": completed.returncode,
             "stdout_tail": completed.stdout[-2000:],
