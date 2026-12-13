@@ -1907,3 +1907,12 @@ Documentos publicados:
 **Validação:** V2 change impact PASS; Documentation patch hygiene PASS; R3 audit source package exact commit PASS; Windows x64 quality/unit aggregation PASS. Jobs Rust, R2/R3 funcionais, PSG, PowerShell, V1 isolation, R4 N02 e workflow validation ficaram SKIPPED por escopo documental e não são contabilizados como PASS. Varredura estática local dos oito arquivos da PR sem trailing whitespace; links internos dos quatro novos documentos verificados. Nenhum teste diferencial de ROM foi executado por esta alteração.
 
 **Estado de gates inalterado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2.
+
+### R4 checkpoint — VDP operation-boundary source audit (13/12/2026)
+
+- **Audit:** `docs/temporal-core/R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md`, source-only comparison of Mesen2 `b9fa69ddc6d0a331fb103fdb5eef6904305703c2` and MAME `20d278a27f121c8ef0ca561622267775fa9cab9d`.
+- **OBSERVATION:** Mesen2 queues SMS VRAM/CRAM data writes for modeled available VDP slots; MAME mutates VRAM/CRAM synchronously in `data_write()`. Mesen2 flags a TODO for a new data write arriving while one is pending. Buffered read and status-read side effects are present in both, with implementation differences.
+- **UNKNOWN:** physical 315-5124 write acceptance/irreversibility edge; physical relation of status SAMPLE to flag clear and data-read SAMPLE to prefetch/address increment.
+- **NOT RUN:** Mesen2/MAME runtime differential, SMS VDP Test v1.31 re-execution, physical hardware capture.
+- **Next:** disposable VDP-W01..W05 / VDP-R01 / VDP-C01 / VDP-S01 / VDP-SNAP01 diagnostic fixtures; then R4 bus transaction resumability/exactly-once and pending-transaction restore/replay review.
+- **Gate:** R4 IN PROGRESS — NOT APPROVED; R4-N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2, R1 or R2 changes.
