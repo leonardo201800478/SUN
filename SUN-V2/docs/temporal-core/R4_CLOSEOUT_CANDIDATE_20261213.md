@@ -83,7 +83,7 @@ These PRs are supporting evidence, not merged mainline evidence until their exac
 - #1686 — deterministic VDP diagnostic fixtures, HEAD `f308f978873fbaa95fdb0b3ef5af48152a1682e8`.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
-- PSG evidence branches #1676–#1679 add register/address/PCM observations. They do not turn software agreement into physical hardware evidence. The Mesen2 volume-data recapture and its CI are still being revalidated after the capture-window correction.
+- PSG evidence branches #1676–#1679 add register/address/PCM observations. They do not turn software agreement into physical hardware evidence. Mesen2 2.1.1 build plus steady Tone 0 period-254 and volume-latch data-byte PCM captures passed on PR #1678 HEAD `bd9b4ce762230b95ccef2f0f067a105009228ce9`, workflow #49121618716 (job `mesen2-sms-psg-pcm`). This closes the capture-job execution status only; waveform interpretation remains OBSERVATION, not physical SMS1 evidence.
 - #1680 paired Mesen2/GPGX throughput benchmark is not an R4 exit criterion and is excluded from this closeout decision. A crash/benchmark result must not delay R4 unless it reveals a material temporal-contract issue.
 
 ## 6. R4 exit decision — one owner disposition required
