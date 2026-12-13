@@ -34,7 +34,7 @@ The generated artifact is immutable input to every emulator job. The runner veri
 
 | Emulator | Source revision | Runtime capture boundary |
 |---|---|---|
-| ares | v148, `0aafd85789215e84e1e43415c07d4c88461b7899` | Native pre-resampler four-channel mono PSG mixer; supplementary write/post-write state trace |
+| ares | v148, `0aafd85789215e84e1e43415c07d4c88461b7899` | Native pre-resampler four-channel mono PSG mixer; supplementary write/post-write state trace (Tone 0, Tone 2 and noise internals; Tone 1 internals not included) |
 | Gearsystem | 3.9.27, `7babc530c30b5bfd06f300a899e44074f8cadcbc` | Selected isolated channel's research-only Blip debug buffer at 110 kHz |
 | Mesen2 | 2.1.1, `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1` | Native stereo PSG samples after Blip, averaged to mono at 96 kHz |
 | Genesis Plus GX | `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0` | Native stereo Blip samples before optional host filters, averaged to mono at 48 kHz; YM2413 disabled |
