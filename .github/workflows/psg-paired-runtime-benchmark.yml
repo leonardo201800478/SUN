@@ -36,7 +36,7 @@ jobs:
       - name: Checkout SUN benchmark harness
         uses: actions/checkout@v4
         with:
-          ref: research/r4-n02-psg-runtime-benchmark-20261213
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -113,15 +113,13 @@ jobs:
           cat > "$RUNNER_TEMP/gpgx-gdb-wrapper" <<'EOF'
           #!/usr/bin/env bash
           set +e
-          gdb --batch --quiet -ex run -ex "thread apply all bt full" \\
-            --args "$SUN_GPGX_REAL_BINARY" "$@" 2>&1 | tee "$SUN_GPGX_GDB_LOG"
-          exit "${PIPESTATUS[0]}"
+          gdb --batch --quiet -ex run -ex "thread apply all bt full" --args "$SUN_GPGX_REAL_BINARY" "$@" > "$SUN_GPGX_GDB_LOG" 2>&1
+          status=$?
+          cat "$SUN_GPGX_GDB_LOG"
+          exit "$status"
           EOF
           chmod +x "$RUNNER_TEMP/gpgx-gdb-wrapper"
-          python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \\
-            --binary "$RUNNER_TEMP/gpgx-gdb-wrapper" \\
-            --output-dir "$RUNNER_TEMP/gpgx-gdb-diagnostic" \\
-            --scenario tone-period --parameter 254 --frames 600 --sample-rate 96000
+          python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py --binary "$RUNNER_TEMP/gpgx-gdb-wrapper" --output-dir "$RUNNER_TEMP/gpgx-gdb-diagnostic" --scenario tone-period --parameter 254 --frames 600 --sample-rate 96000
 
       - name: Run three paired 600-frame measurements at 96 kHz
         run: |
@@ -158,7 +156,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sun-paired-mesen2-genplus-runtime-benchmark-${{ github.sha }}
+          name: sun-paired-mesen2-genplus-runtime-benchmark-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             ${{ runner.temp }}/mesen2-benchmark/
             ${{ runner.temp }}/genplus-benchmark/
