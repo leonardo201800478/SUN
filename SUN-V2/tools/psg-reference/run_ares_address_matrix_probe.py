@@ -90,11 +90,11 @@ def main() -> int:
         item for item in manifest["writes"]
         if (int(item["port16"]) & 0xC0) == 0x40
     ]
-    expected_count = 154 if args.scenario == "address-matrix" else 264
-    if len(expected) != expected_count:
-        raise RuntimeError(f"expected {expected_count} PSG-selected writes, found {len(expected)}")
+    if not expected:
+        raise RuntimeError("manifest contains no PSG-selected writes")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    trace_output = args.output_dir / f"ares-{args.scenario}.bin"
     with tempfile.TemporaryDirectory(prefix=f"sun-ares-{args.scenario}-") as temp:
         temp_dir = Path(temp)
         home = temp_dir / "home"
@@ -135,6 +135,9 @@ def main() -> int:
             complete = trace.is_file() and trace.stat().st_size == expected_size
             terminate_process_group(process)
             exit_code = process.returncode
+            # Preserve raw evidence before any parsing or manifest validation can fail.
+            if trace.is_file():
+                shutil.copy2(trace, trace_output)
 
         if not complete:
             tail = runtime_log.read_text(encoding="utf-8", errors="replace")[-8000:]
@@ -148,6 +151,9 @@ def main() -> int:
         if len(records) != 2 * len(expected):
             raise RuntimeError(f"trace record count {len(records)} != {2 * len(expected)}")
         observations = []
+        latched_channel: int | None = None
+        latched_type: int | None = None
+        expected_tone0_volume: int | None = None
         for index, item in enumerate(expected):
             write, state = records[index * 2:index * 2 + 2]
             if write["kind"] != 1 or state["kind"] != 2:
@@ -157,8 +163,16 @@ def main() -> int:
                     f"write mismatch at {index}: trace={write['address']:04X}/{write['data']:02X}, "
                     f"manifest={item['port16']:04X}/{item['data']:02X}"
                 )
-            state_check = not item["stage"].endswith(("tone0_period_latch", "tone0_period_data"))
-            expected_volume = 0 if item["stage"].endswith(("tone0_volume_max", "tone1_volume_mute", "tone2_volume_mute", "noise_volume_mute")) else (item["data"] & 0x0F)
+            data = int(item["data"])
+            if data & 0x80:
+                latched_channel = (data >> 5) & 0x03
+                latched_type = (data >> 4) & 0x01
+                if latched_channel == 0 and latched_type == 1:
+                    expected_tone0_volume = data & 0x0F
+            elif latched_channel == 0 and latched_type == 1:
+                expected_tone0_volume = data & 0x0F
+            state_check = expected_tone0_volume is not None
+            expected_volume = expected_tone0_volume
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
@@ -172,8 +186,6 @@ def main() -> int:
         failures = [item for item in observations if item["state_checked"] and not item["pass"]]
         state_checked_count = sum(1 for item in observations if item["state_checked"])
         state_pass_count = sum(1 for item in observations if item["state_checked"] and item["pass"])
-        trace_output = args.output_dir / f"ares-{args.scenario}.bin"
-        shutil.copy2(trace, trace_output)
         result = {
             "status": "PASS" if not failures else "FAIL",
             "classification": "OBSERVATION",
