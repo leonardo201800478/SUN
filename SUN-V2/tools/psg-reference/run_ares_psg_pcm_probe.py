@@ -89,7 +89,7 @@ def main() -> int:
         "pcm_sha256":hashlib.sha256(raw).hexdigest(),"path":str(pcm_out),"signal_quality":{"dc_removed_rms":ac_rms,"dc_removed_zero_crossings":crossings,"sample_transitions":transitions}},
       "digital_trace":trace_meta,
       "limitations":["Pre-resampler digital mixer output, not analog output.","Mixer combines all four PSG channels; this is not isolated Tone 0.","Host-endian float64 capture is valid for the pinned Linux x86_64 runner.","The runtime implementation is a comparison reference, not a hardware oracle."]}
-    (args.output_dir/"ares-native-mono.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    (args.output_dir/f"ares-native-mono-{rom_stem}.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     print(json.dumps(result,indent=2,sort_keys=True)); return 0
 
 if __name__=="__main__": raise SystemExit(main())
