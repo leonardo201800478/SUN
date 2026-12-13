@@ -58,7 +58,7 @@ jobs:
       - name: Install native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libsdl2-dev libx11-dev zlib1g-dev
+          sudo apt-get install -y build-essential libsdl2-dev libx11-dev zlib1g-dev gdb
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
@@ -102,6 +102,27 @@ jobs:
           uname -a > "$RUNNER_TEMP/benchmark-host.txt"
           lscpu >> "$RUNNER_TEMP/benchmark-host.txt"
 
+      # Diagnostic-only reproduction. This is intentionally excluded from all throughput samples.
+      - name: Capture GPGX 600-frame crash diagnostics under GDB
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gpgx-gdb-diagnostic"
+          export SUN_GPGX_REAL_BINARY="$GITHUB_WORKSPACE/genplus/sdl/gen_sdl2"
+          export SUN_GPGX_GDB_LOG="$RUNNER_TEMP/gpgx-gdb-diagnostic/gdb-backtrace.log"
+          cat > "$RUNNER_TEMP/gpgx-gdb-wrapper" <<'EOF'
+          #!/usr/bin/env bash
+          set +e
+          gdb --batch --quiet -ex run -ex "thread apply all bt full" \\
+            --args "$SUN_GPGX_REAL_BINARY" "$@" 2>&1 | tee "$SUN_GPGX_GDB_LOG"
+          exit "${PIPESTATUS[0]}"
+          EOF
+          chmod +x "$RUNNER_TEMP/gpgx-gdb-wrapper"
+          python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \\
+            --binary "$RUNNER_TEMP/gpgx-gdb-wrapper" \\
+            --output-dir "$RUNNER_TEMP/gpgx-gdb-diagnostic" \\
+            --scenario tone-period --parameter 254 --frames 600 --sample-rate 96000
+
       - name: Run three paired 600-frame measurements at 96 kHz
         run: |
           set -euo pipefail
@@ -143,5 +164,6 @@ jobs:
             ${{ runner.temp }}/genplus-benchmark/
             ${{ runner.temp }}/paired-runtime-benchmark.json
             ${{ runner.temp }}/benchmark-host.txt
+            ${{ runner.temp }}/gpgx-gdb-diagnostic/
           if-no-files-found: warn
           retention-days: 14
