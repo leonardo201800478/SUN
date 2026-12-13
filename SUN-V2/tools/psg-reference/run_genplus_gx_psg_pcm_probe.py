@@ -59,6 +59,7 @@ def main() -> int:
     parser.add_argument("--scenario", choices=("tone-period", "volume-data"), required=True)
     parser.add_argument("--parameter", type=lambda value: int(value, 0), default=254)
     parser.add_argument("--frames", type=int, default=18)
+    parser.add_argument("--sample-rate", type=int, choices=(48000, 96000), default=SAMPLE_RATE)
     args = parser.parse_args()
     binary = args.binary.resolve()
     if not binary.is_file() or not os.access(binary, os.X_OK):
@@ -125,8 +126,8 @@ def main() -> int:
             "channel": "mono arithmetic average of native stereo Blip output",
             "boundary": "after blip_read_samples, before optional low-pass/EQ/mono processing",
             "sample_format": "signed int16 little-endian",
-            "sample_rate_hz": SAMPLE_RATE,
-            "duration_seconds": signal["samples"] / SAMPLE_RATE,
+            "sample_rate_hz": args.sample_rate,
+            "duration_seconds": signal["samples"] / args.sample_rate,
             "frames_executed": args.frames,
             "pcm_sha256": hashlib.sha256(raw).hexdigest(),
             **signal,
