@@ -14,7 +14,7 @@ on:
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
   pull_request:
     branches:
-      - research/r4-n02-psg-pcm-capture-20261213
+      - research/r4-n02-psg-genesis-plus-gx-20261213
     paths:
       - ".github/workflows/psg-paired-runtime-benchmark.yml"
       - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
