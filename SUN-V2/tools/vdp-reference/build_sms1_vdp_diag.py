@@ -65,7 +65,7 @@ class Z80Builder:
             "stage": stage,
             "port16": address,
             "value": value & 0xFF,
-            "rom_offset": BOOTSTRAP_OFFSET + len(self.code) - 2,
+            "rom_offset": TEST_ENTRY + len(self.code) - 2,
             "instruction_start_tstate": start,
             "instruction_end_tstate": self.tstates,
         })
@@ -82,7 +82,7 @@ class Z80Builder:
             "kind": "IN",
             "stage": stage,
             "port16": address,
-            "rom_offset": BOOTSTRAP_OFFSET + len(self.code) - 5,
+            "rom_offset": TEST_ENTRY + len(self.code) - 5,
             "instruction_start_tstate": start,
             "instruction_end_tstate": start + 12,
             "store_address": store,
