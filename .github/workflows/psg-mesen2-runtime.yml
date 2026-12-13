@@ -28,6 +28,8 @@ jobs:
   mesen2-sms-psg-pcm:
     runs-on: ubuntu-22.04
     timeout-minutes: 35
+    env:
+      SUN_HARNESS_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout SUN test harness
         uses: actions/checkout@v4
@@ -85,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sun-mesen2-2.1.1-sms-psg-pcm-${{ github.sha }}
+          name: sun-mesen2-2.1.1-sms-psg-pcm-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/mesen2-psg-pcm/*
           if-no-files-found: warn
           retention-days: 14
