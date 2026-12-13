@@ -1,0 +1,138 @@
+name: Paired SMS PSG runtime benchmark — Mesen2 vs Genesis Plus GX
+
+on:
+  push:
+    branches:
+      - research/r4-n02-psg-runtime-benchmark-20261213
+    paths:
+      - ".github/workflows/psg-paired-runtime-benchmark.yml"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/summarize_psg_runtime_benchmark.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+  pull_request:
+    branches:
+      - research/r4-n02-psg-pcm-capture-20261213
+    paths:
+      - ".github/workflows/psg-paired-runtime-benchmark.yml"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py"
+      - "SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py"
+      - "SUN-V2/tools/psg-reference/summarize_psg_runtime_benchmark.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paired-sms-psg-benchmark:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout SUN benchmark harness
+        uses: actions/checkout@v4
+        with:
+          ref: research/r4-n02-psg-runtime-benchmark-20261213
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate shared diagnostic ROM generator
+        run: python SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev libx11-dev zlib1g-dev
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Checkout pinned Mesen2 2.1.1
+        uses: actions/checkout@v4
+        with:
+          repository: SourMesen/Mesen2
+          ref: 137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1
+          path: mesen2
+          fetch-depth: 1
+
+      - name: Instrument Mesen2 SMS PSG capture
+        run: python SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
+
+      - name: Build Mesen2 Linux x64
+        run: |
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
+            PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
+
+      - name: Checkout pinned Genesis Plus GX
+        uses: actions/checkout@v4
+        with:
+          repository: ekeeke/Genesis-Plus-GX
+          ref: 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+          path: genplus
+          fetch-depth: 1
+
+      - name: Instrument Genesis Plus GX at 96 kHz
+        run: python SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py --source genplus --sample-rate 96000
+
+      - name: Build Genesis Plus GX SDL2 harness
+        run: |
+          make -C genplus/sdl -f Makefile.sdl2 -j2 \
+            CFLAGS="$(sdl2-config --cflags) -march=native -O6 -fomit-frame-pointer -Wall -Wno-strict-aliasing -std=c99 -pedantic-errors -D_LARGEFILE_SOURCE"
+
+      - name: Record benchmark host
+        run: |
+          uname -a > "$RUNNER_TEMP/benchmark-host.txt"
+          lscpu >> "$RUNNER_TEMP/benchmark-host.txt"
+
+      - name: Run three paired 600-frame measurements at 96 kHz
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mesen2-benchmark" "$RUNNER_TEMP/genplus-benchmark"
+          for iteration in 1 2 3; do
+            if [ "$iteration" -eq 2 ]; then
+              python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \
+                --binary genplus/sdl/gen_sdl2 --output-dir "$RUNNER_TEMP/genplus-benchmark/$iteration" \
+                --scenario tone-period --parameter 254 --frames 600 --sample-rate 96000
+              python SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py \
+                --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+                --output-dir "$RUNNER_TEMP/mesen2-benchmark/$iteration" \
+                --scenario tone-period --parameter 254 --frames 600
+            else
+              python SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py \
+                --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+                --output-dir "$RUNNER_TEMP/mesen2-benchmark/$iteration" \
+                --scenario tone-period --parameter 254 --frames 600
+              python SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py \
+                --binary genplus/sdl/gen_sdl2 --output-dir "$RUNNER_TEMP/genplus-benchmark/$iteration" \
+                --scenario tone-period --parameter 254 --frames 600 --sample-rate 96000
+            fi
+          done
+
+      - name: Summarize paired throughput
+        run: |
+          python SUN-V2/tools/psg-reference/summarize_psg_runtime_benchmark.py \
+            --mesen2-dir "$RUNNER_TEMP/mesen2-benchmark" \
+            --gpgx-dir "$RUNNER_TEMP/genplus-benchmark" \
+            --frames 600 --output "$RUNNER_TEMP/paired-runtime-benchmark.json"
+
+      - name: Upload paired benchmark evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sun-paired-mesen2-genplus-runtime-benchmark-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mesen2-benchmark/
+            ${{ runner.temp }}/genplus-benchmark/
+            ${{ runner.temp }}/paired-runtime-benchmark.json
+            ${{ runner.temp }}/benchmark-host.txt
+          if-no-files-found: warn
+          retention-days: 14
