@@ -43,7 +43,7 @@ jobs:
           python-version: "3.12"
       - name: Validate generator and capture runners
         run: |
-          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
           python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
@@ -117,7 +117,7 @@ jobs:
           python-version: "3.12"
       - name: Validate generator and capture runners
         run: |
-          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
           python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
@@ -181,7 +181,7 @@ jobs:
           python-version: "3.12"
       - name: Validate generator and capture runners
         run: |
-          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
           python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
@@ -245,7 +245,7 @@ jobs:
           python-version: "3.12"
       - name: Validate generator and capture runners
         run: |
-          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+          python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
           python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
