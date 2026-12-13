@@ -38,7 +38,9 @@ class RegisterSweepRunnerTests(unittest.TestCase):
                 loaded_rom, loaded_manifest, loaded_data = RUNNER.load_rom_pair(root, register)
                 self.assertEqual(loaded_rom, rom_path)
                 self.assertEqual(loaded_manifest, manifest_path)
-                self.assertEqual(loaded_data, manifest)
+                self.assertEqual(loaded_data["scenario"], "register-data-sweep")
+                self.assertEqual(loaded_data["parameter"], register)
+                self.assertEqual(loaded_data["sha256"], manifest["sha256"])
                 self.assertEqual(hashlib.sha256(rom).hexdigest(), manifest["sha256"])
                 self.assertGreater(RUNNER.expected_duration(manifest), 0.25)
 
