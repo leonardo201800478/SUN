@@ -49,7 +49,7 @@ jobs:
       - name: Validate generator and capture runners
         run: |
           python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
-          python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
       - name: Install pinned ares build and Xvfb dependencies
@@ -123,13 +123,32 @@ jobs:
       - name: Validate generator and capture runners
         run: |
           python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
-          python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
-      - name: Install Gearsystem SDL3 dependencies
+      - name: Install Gearsystem SDL3 build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
+          sudo apt-get install --yes --no-install-recommends build-essential cmake ninja-build pkg-config libgl-dev
+      - name: Checkout pinned SDL3 3.4.22
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: libsdl-org/SDL
+          ref: 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          path: SDL3
+          persist-credentials: false
+      - name: Build and install pinned SDL3
+        run: |
+          cmake -S SDL3 -B SDL3/build -G Ninja -DCMAKE_BUILD_TYPE=Release \\
+            -DCMAKE_INSTALL_PREFIX=/usr/local -DSDL_SHARED=ON -DSDL_STATIC=OFF \\
+            -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+          cmake --build SDL3/build --parallel 2
+          sudo cmake --install SDL3/build
+          sudo ldconfig
+          SDL3_PC="$(find /usr/local -name sdl3.pc -print -quit)"
+          test -n "$SDL3_PC"
+          echo "PKG_CONFIG_PATH=$(dirname "$SDL3_PC"):$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+          pkg-config --modversion sdl3
       - name: Checkout pinned Gearsystem 3.9.27
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,7 +206,7 @@ jobs:
       - name: Validate generator and capture runners
         run: |
           python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
-          python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
       - name: Install Mesen2 build dependencies
@@ -251,7 +270,7 @@ jobs:
       - name: Validate generator and capture runners
         run: |
           python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_*.py" -v
-          python -m py_compile SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py SUN-V2/tools/psg-reference/run_genplus_gx_psg_pcm_probe.py
+          python -m py_compile SUN-V2/tools/psg-reference/*.py
       - name: Generate immutable eight-ROM corpus
         run: python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --batch-register-data-sweep --out-dir "$RUNNER_TEMP/psg-roms"
       - name: Install SDL2 and compression dependencies
