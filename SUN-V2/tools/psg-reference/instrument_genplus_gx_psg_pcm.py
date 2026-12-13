@@ -34,7 +34,7 @@ def main() -> int:
     replace_once(
         main_c,
         '#include "SDL_thread.h"\n',
-        '''#include "SDL_thread.h"\n#include <stdio.h>\n#include <stdlib.h>\n\n/* SDL 1.x keypad names retained by this pinned upstream frontend. */\n#ifndef SDLK_KP1\n#define SDLK_KP1 SDLK_KP_1\n#define SDLK_KP2 SDLK_KP_2\n#define SDLK_KP3 SDLK_KP_3\n#define SDLK_KP4 SDLK_KP_4\n#define SDLK_KP5 SDLK_KP_5\n#define SDLK_KP6 SDLK_KP_6\n#define SDLK_KP7 SDLK_KP_7\n#define SDLK_KP8 SDLK_KP_8\n#define SDLK_KP9 SDLK_KP_9\n#endif\n\n/* SDL 1.x keypad names retained by this pinned upstream frontend. */\n#ifndef SDLK_KP1\n#define SDLK_KP1 SDLK_KP_1\n#define SDLK_KP2 SDLK_KP_2\n#define SDLK_KP3 SDLK_KP_3\n#define SDLK_KP4 SDLK_KP_4\n#define SDLK_KP5 SDLK_KP_5\n#define SDLK_KP6 SDLK_KP_6\n#define SDLK_KP7 SDLK_KP_7\n#define SDLK_KP8 SDLK_KP_8\n#define SDLK_KP9 SDLK_KP_9\n#endif\n''',
+        '''#include "SDL_thread.h"\n#include <stdio.h>\n#include <stdlib.h>\n\n/* SDL 1.x keypad names retained by this pinned upstream frontend. */\n#ifndef SDLK_KP1\n#define SDLK_KP1 SDLK_KP_1\n#define SDLK_KP2 SDLK_KP_2\n#define SDLK_KP3 SDLK_KP_3\n#define SDLK_KP4 SDLK_KP_4\n#define SDLK_KP5 SDLK_KP_5\n#define SDLK_KP6 SDLK_KP_6\n#define SDLK_KP7 SDLK_KP_7\n#define SDLK_KP8 SDLK_KP_8\n#define SDLK_KP9 SDLK_KP_9\n#endif''',
     )
     replace_once(
         main_c,

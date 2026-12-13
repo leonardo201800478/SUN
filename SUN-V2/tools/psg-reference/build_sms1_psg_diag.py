@@ -432,12 +432,21 @@ def validate_artifacts(rom: bytes, manifest: dict[str, object]) -> None:
         expected_values = list(range(16 if register & 1 else (8 if register == 6 else 64)))
         prefix = f"register_{register}_data_"
         data_writes = [write for write in writes if str(write["stage"]).startswith(prefix)]
-        if [int(write["data"]) for write in data_writes] != expected_values:
-            raise ValueError("register-data-sweep does not emit the complete ordered data-value range")
-        if any(int(write["data"]) & 0x80 for write in data_writes):
-            raise ValueError("register-data-sweep data bytes must have bit 7 clear")
+        expected_bytes = (
+            [0x90 | ((register >> 1) << 5) | value for value in expected_values]
+            if register & 1 else expected_values
+        )
+        if [int(write["data"]) for write in data_writes] != expected_bytes:
+            raise ValueError("register-data-sweep does not emit the complete ordered register-value range")
+        if register & 1:
+            if any((int(write["data"]) & 0x90) != 0x90 for write in data_writes):
+                raise ValueError("volume register sweep must use latch bytes with bit 7 and bit 4 set")
+            if any(((int(write["data"]) >> 5) & 0x03) != (register >> 1) for write in data_writes):
+                raise ValueError("volume register sweep latch bytes target the wrong channel")
+        elif any(int(write["data"]) & 0x80 for write in data_writes):
+            raise ValueError("tone-period/noise continuation data bytes must have bit 7 clear")
         if len([count for count in manifest["delay_loop_counts"] if count == REGISTER_SWEEP_DELAY]) != len(expected_values):
-            raise ValueError("register-data-sweep must provide one bounded observation window per data byte")
+            raise ValueError("register-data-sweep must provide one bounded observation window per register value")
     if manifest["scenario"] == "tone2-noise-period":
         period = int(manifest["parameter"])
         stages = {str(write["stage"]) for write in writes}
