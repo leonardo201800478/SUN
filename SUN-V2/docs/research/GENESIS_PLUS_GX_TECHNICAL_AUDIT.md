@@ -204,3 +204,63 @@ Pinned source URLs:
 - [Libretro core documentation](https://docs.libretro.com/library/genesis_plus_gx/)
 
 This is a static source audit. No ROM execution, timing capture or differential run is claimed by this document. The existing SUN PSG differential protocol remains NOT RUN until executed and recorded separately.
+
+
+## 16. SDL2 standalone port: research harness suitability
+
+The pinned upstream contains `sdl/Makefile.sdl2`, `sdl/config.c` and `sdl/sdl2/main.c`. This is enough to identify a buildable SDL2 frontend target, but the upstream `sdl/README.txt` explicitly describes the SDL port as very basic and unstable, intended for core debugging on Windows rather than end-user distribution. It recommends the libretro port for end users.
+
+**Disposition:** use the SDL2 target only as a disposable research/build harness if its pinned build is reproducible. Do not treat it as a stable desktop frontend or as the SUN runtime. The Makefile's existence does not prove every host platform or CI environment is supported.
+
+### 16.1 OPLL build and runtime selection
+
+At the pinned revision:
+
+- `sdl/Makefile.sdl2` defines `HAVE_OPLL_CORE`, so the optional Nuked OPLL implementation is compiled into this target.
+- `sdl/config.c` defaults `config.ym2413 = 2` (AUTO) and `config.opll = 0`.
+- In `core/sound/sound.c`, `config.opll != 0` selects the Nuked OPLL path; `config.opll == 0` selects the alternate `YM2413Init/YM2413Update` implementation.
+- `config.ym2413 = 1` forces YM2413 enabled; `config.ym2413 = 0` disables it. AUTO is profile/game detection and must not be confused with a forced Japanese SMS configuration.
+
+For a future Japanese SMS FM experiment, the disposable harness should record the exact system/region profile and explicitly set both the YM2413 enable policy and OPLL core. Run the alternate OPLL implementations as separate configurations; never collapse them into one generic “Genesis Plus GX” result.
+
+For PSG-only R4-N02 experiments, disable YM2413 and preserve the same PSG ROM fixture and profile across references. The OPLL selection must not be allowed to contaminate a PSG-only result.
+
+### 16.2 Observable PCM extraction path
+
+The pinned source exposes a useful internal path:
+
+1. `core/sound/psg.c` advances PSG state to the supplied clock timestamp in `psg_write(clocks, data)`. Its transition deltas are accumulated into `snd.blips[0]`.
+2. `core/sound/sound.c` advances the PSG and optional FM generator to the frame boundary. FM output is also converted to timestamped deltas in the same Blip stream.
+3. `core/system.c:audio_update` calls `sound_update(mcycles_vdp)`, then reads the mixed PSG/FM Blip stream through `blip_read_samples` (or `blip_mix_samples` when other sound streams are present).
+4. The same function subsequently applies the optional low-pass filter / EQ and mono conversion.
+5. The SDL2 frontend calls `audio_update(soundframe)` and copies those samples to its SDL audio buffer.
+
+The Blip API returns signed 16-bit stereo samples and has a caller-selected output sample rate. `audio_set_rate` configures the Blip input rate from the emulated master-clock/frame-rate model and the output rate from the frontend's requested sample rate. Therefore, do not label a hard-coded rate as an intrinsic GPGX PSG rate without recording the frontend configuration.
+
+**Capture candidate:** instrument a disposable build immediately after `blip_read_samples` and before host filtering, with the FM path disabled for PSG-only fixtures. Alternatively capture the `audio_update` output with all optional filters/EQ/mono disabled and document that exact boundary. The first option is preferable for separating chip-model resampling from host-facing audio filters.
+
+This source inspection establishes a candidate capture point, not a completed PCM capture. The runner still needs to prove headless ROM execution, deterministic frame advancement, reset state, exact sample count, and a timestamp relation to the first controlled PSG write.
+
+### 16.3 Minimum validation sequence
+
+1. Pin the full source commit and record the Makefile/config/source blob identities.
+2. Compile the SDL2 target in a disposable worktree; do not patch the upstream repository.
+3. Confirm the exact system and region profile, BIOS policy, PSG type, YM2413 enable state, OPLL core, output sample rate, filter/EQ/mono settings and frame-rate input.
+4. Run the existing SUN `tone-period 254` and `volume-data` fixtures as independent cold-start scenarios.
+5. Capture raw stereo PCM at the documented internal boundary, plus ROM/source/config/PCM SHA-256 and sample-count metadata.
+6. Repeat the same run to test byte-for-byte determinism.
+7. Compare signal metrics and write-relative timing; do not compare absolute sample indices across different resamplers or infer physical SMS1 behavior from emulator agreement.
+8. Only after PSG-only capture is validated, add a separate Japanese SMS/YM2413 experiment with MAME OPLL and Nuked OPLL as two explicitly distinct configurations.
+
+No SDL2 build, ROM execution or PCM artifact is claimed by this static audit update.
+
+### 16.4 Pinned source locations
+
+- [SDL2 Makefile](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/sdl/Makefile.sdl2)
+- [SDL config defaults](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/sdl/config.c)
+- [SDL2 frontend](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/sdl/sdl2/main.c)
+- [SDL port limitations](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/sdl/README.txt)
+- [PSG core](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/sound/psg.c)
+- [Audio integration](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/sound/sound.c)
+- [Audio resampling and output](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/system.c)
+- [Blip Buffer API](https://github.com/ekeeke/Genesis-Plus-GX/blob/2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0/core/sound/blip_buf.h)
