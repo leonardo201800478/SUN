@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/psg-register-sweep-capture.yml"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/sms1_psg_register_sweep_sha256.json"
       - "SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py"
       - "SUN-V2/tools/psg-reference/compare_sms1_psg_register_sweep.py"
       - "SUN-V2/tools/psg-reference/test_run_sms1_psg_register_sweep.py"
