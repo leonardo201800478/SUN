@@ -1,4 +1,5 @@
 name: SMS1 PSG eight-register differential capture
+# ROM and manifest bytes are pinned; JSON manifests use canonical UTF-8/LF line endings.
 
 on:
   pull_request:
