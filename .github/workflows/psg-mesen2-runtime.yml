@@ -61,12 +61,12 @@ jobs:
           fetch-depth: 1
 
       - name: Apply disposable SMS PSG PCM instrumentation
-        run: |
-          python SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
+        run: python SUN-V2/tools/psg-reference/instrument_mesen2_psg_pcm.py --source mesen2
 
       - name: Build Mesen2 Linux x64
         run: |
-          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
+            PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
 
       - name: Capture Mesen2 steady Tone 0 period-254 PCM
         run: |
