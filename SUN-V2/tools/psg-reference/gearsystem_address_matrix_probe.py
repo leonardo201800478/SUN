@@ -196,10 +196,13 @@ def main() -> int:
         "SMSBootrom=false\nSMSBootromPath=\n"
     )
     config_path = binary.parent / "config.ini"
-    config_path.write_text(config_text, encoding="utf-8")
+    config_existed = config_path.exists()
+    previous_config = config_path.read_bytes() if config_existed else None
     config_sha256 = hashlib.sha256(config_text.encode("utf-8")).hexdigest()
-    client = McpProcess(binary)
+    client: McpProcess | None = None
     try:
+        config_path.write_text(config_text, encoding="utf-8")
+        client = McpProcess(binary)
         initialized = require_success(client.request("initialize", {
             "protocolVersion": PROTOCOL_VERSION, "capabilities": {},
             "clientInfo": {"name": "sun-gearsystem-address-matrix", "version": "1.0.0"},
@@ -302,7 +305,13 @@ def main() -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if not failures else 1
     finally:
-        client.close()
+        if client is not None:
+            client.close()
+        if config_existed:
+            assert previous_config is not None
+            config_path.write_bytes(previous_config)
+        else:
+            config_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
