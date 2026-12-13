@@ -79,7 +79,36 @@ The combined collator checks that all four emulators used byte-identical ROM and
 - Build success is not runtime PASS. A runtime PASS proves that the pinned emulator executed the fixture and produced a valid captured artifact; it does not prove hardware accuracy.
 - Emulator disagreements remain implementation-level observations until resolved with primary hardware evidence or additional independent references.
 
-## 7. Current evidence ledger
+
+## 7. Historical short-probe baseline (before the eight-register corpus)
+
+These are previously collected reference captures using the earlier short `tone-period` and `volume-data` ROMs. They are preserved as a historical starting point, not merged with the new eight-ROM register sweep. The two stimuli used the same ROM hashes across the four emulator runs.
+
+**Tone-period ROM SHA-256:** `f1bd57f53489bcda646acee562ffcecfad5ed7564ae38f46fb3bafb08acb48ab`
+
+| Emulator | Samples | Sample rate | Duration | AC RMS | Peak | Mean/DC | Transitions | Zero crossings | PCM SHA-256 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ares v148 | 65,536 | 223,721.5909 Hz | 292.94 ms | 0.125000 | — | — | 267 | — | Not recorded |
+| Gearsystem 3.9.27 | 32,000 | 110,000 Hz | 290.91 ms | 0.210848 | — | — | 31,857 | — | Not recorded |
+| Mesen2 2.1.1 | 28,164 | 96,000 Hz | 293.375 ms | 4085.8663 | 8210 | 70.4374 | 28,123 | 263 | `bbd636234192008094dc578dc46c84e8c005bfc5746167bdb92168f1f7d807b3` |
+| Genesis Plus GX | 14,418 | 48,000 Hz | 300.375 ms | 2041.4491 | 4157 | 74.7918 | 13,658 | 252 | `54a732801b2522001bf56bb2d4c00b21cb9ce0710072fb096a5a6b658fe3d380` |
+
+**Volume-data ROM SHA-256:** `1ca63ea3f3d2e545a72a670c32ab3734591f1b09fa2f07f9500fa37383476c94`
+
+| Emulator | Samples | Sample rate | Duration | AC RMS | Peak | Mean/DC | Transitions | Zero crossings | PCM SHA-256 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ares v148 | 65,536 | 223,721.5909 Hz | ~292.94 ms | 0.0025836 | — | — | — | — | `a2e903ad4ad3942579bb25f98df9a3f77c56d3d4647c5d5bb0776bf355b91581` |
+| Gearsystem 3.9.27 | 32,000 | 110,000 Hz | ~290.91 ms | 6891.8349 | — | — | — | 258 | `7beefc17b09b99ab9140e29cd2ad25c9045c6e9c0436a786b99181d14f17e1e7` |
+| Mesen2 2.1.1 | 27,907 | 96,000 Hz | 290.6979 ms | 4070.4849 | 8151 | 68.6024 | 27,648 | 256 | `f813aa74e78de3a7d7b1f5e6d900bf3ba3bd7217fee4fd322a59d1cd2bd0f723` |
+| Genesis Plus GX | 14,418 | 48,000 Hz | 300.375 ms | 2032.6308 | 4211 | 74.5383 | 13,569 | 257 | `e3992db859617a6213d8019a977ac90652061a19abdcec86a96c2c28ac7b722f` |
+
+**Interpretation of this baseline:**
+- The Ares `volume-data` output is near silent while Gearsystem, Mesen2 and Genesis Plus GX produce active output. The pinned Ares source audit found its volume-register update path only in the latch-byte branch; the ROM sends subsequent data bytes without another latch.
+- This is a code-level implementation divergence consistent with the documented SN76489 latch/data protocol. It does not establish which emulator is globally more accurate or independently prove physical SMS1 behavior.
+- The raw AC RMS values cannot be ranked across implementations: Ares captures its native high-rate stream, Gearsystem uses an isolated debug channel, Mesen2 and Genesis Plus GX capture different Blip output rates and downmix boundaries. Their numerical scales are not calibrated to a common analog or digital reference.
+- The old short captures do not cover all eight registers, and the durations do not establish the full value-by-value response. The new corpus and runtime campaign in Sections 2–6 supersede them for coverage, while retaining these original files/hashes as historical evidence.
+
+## 8. Current evidence ledger
 
 | Evidence | Status |
 |---|---|
@@ -95,7 +124,7 @@ The combined collator checks that all four emulators used byte-identical ROM and
 | Physical SMS1 hardware verdict | UNKNOWN |
 | Production PSG/CHRONOS changes | NOT AUTHORIZED |
 
-## 8. Relation to SUN V2
+## 9. Relation to SUN V2
 
 The resulting corpus is intended as an external regression/evidence dataset for future SUN V2 work. When the SUN V2 PSG becomes eligible for runtime comparison, run the same eight ROMs against the exact SUN V2 commit and profile, then compare:
 - register selected after each latch/data byte;
