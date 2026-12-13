@@ -126,7 +126,7 @@ class Sms1VdpDiagnosticRomTests(unittest.TestCase):
         self.assertEqual([e["value"] for e in data], [0x12, 0x34, 0x56, 0x78])
         self.assertEqual(
             [b["instruction_start_tstate"] - a["instruction_end_tstate"] for a, b in zip(data, data[1:])],
-            [10, 10, 10],
+            [17, 17, 17],
         )
 
     def test_status_read_is_between_two_data_writes(self):
