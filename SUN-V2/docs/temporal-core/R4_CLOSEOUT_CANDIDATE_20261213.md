@@ -1,0 +1,117 @@
+# SUN V2 — R4 closeout candidate (13/12/2026)
+
+**Gate:** R4 IN PROGRESS — NOT APPROVED  
+**Base:** `main` at `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`  
+**Purpose:** consolidate the adversarial review and expose the single owner decision required to close R4.  
+**Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
+
+## 1. Executive result
+
+R4-A through R4-F have been reviewed to the extent supported by the current R1/R2/R3 evidence and the source audits listed below. The review does **not** select a temporal candidate.
+
+The remaining gate blocker is **R4-N02: operation/device/profile commit and irreversibility boundaries**. The abstract A(E)+local-boundary model is validated, but the SMS1 device mapping is not. The PSG software-reference campaign adds implementation observations; the VDP audit exposes incompatible scheduling models. Neither establishes the physical device acceptance edge.
+
+The new bus-adapter audit also identifies eight candidate implementation gaps (BUS-A01..A08). They are recorded as R5 implementation preconditions, not silently treated as proof of a hardware defect. The required discriminating tests are explicitly NOT RUN.
+
+## 2. Consolidated dispositions
+
+| Area | Disposition | What is established | Residual boundary |
+|---|---|---|---|
+| R4-A — time representation | PASS WITH LIMITATION | Checked `u128` arithmetic, rational ordering and boundary vectors pass on the reviewed candidate. | Profile time unit, epoch, ratio bounds and maximum session horizon remain R5 decisions. |
+| R4-B — deadlines/causality | PASS WITH ACCEPTED LIMITATION | R2/R3 comparisons preserve conservative UNKNOWN/Indeterminate behavior for W06/W07. | W06 physical phase UNKNOWN; W07 physical B/C relation UNKNOWN/BLOCKED. |
+| R4-C — transactions/WAIT | REVIEWED; R5 PRECONDITIONS | R1/R2 abstractions and R3 lifecycle tests distinguish automatic TW, external WAIT and fixture WAIT. | Rust adapter source audit identifies BUS-A01..A08; see §4. No integrated machine/device exactly-once proof. |
+| R4-D — snapshot/restore/replay | ACCEPTED — CANDIDATE-LOCAL | P-D/P-E canonical snapshots preserve the fields represented by their disposable models. | No full CPU+bus+device+CHRONOS snapshot. W09 remains candidate-local. |
+| R4-E — performance/evidence | OBSERVATION — SYNTHETIC | C16 compares equivalent synthetic P-A/P-D workloads and records p50/p95/p99. | No inference to Rust runtime, 60 FPS, frame pacing, audio or whole-machine performance. |
+| R4-F — host isolation | PASS BY STRUCTURAL SEPARATION | The V2 workspace keeps hardware/time authority out of Slint/WGPU/CPAL/host code. | Desktop host is not yet integrated; runtime isolation is not claimed as executed. |
+
+### Prior findings
+
+- N01: PASS WITH LIMITATION; profile time-base decisions remain for R5.
+- N03: PASS WITH ACCEPTED LIMITATION; preserve W06/W07 UNKNOWN.
+- N04: ACCEPTED — candidate-local snapshots only.
+- N05: SYNTHETIC OBSERVATION; no candidate winner.
+- N06: PASS WITH SCOPE; R2 remains the only independent oracle.
+- N07: PASS BY STRUCTURAL SEPARATION.
+- N08: PASS WITH SCOPE; physical WAIT/IRQ/acknowledge boundaries remain profile/device preconditions.
+- N09: PASS WITH SCOPE for the tested disposable lifecycle; it does not prove the Rust adapter or physical bus.
+- R4-011/S8-S9 and R4-012 remain limited to the documented candidate-local dispositions; neither establishes full-machine transaction recovery or snapshots.
+
+## 3. R4-N02 — remaining blocker
+
+### Established
+
+1. The disposable `verification/r4_n02/` model validates the abstract composition of global A(E) and a local operation boundary: 27/27 tests on Windows x64 and 27/27 on Ubuntu 24.04 (PR #1671 and exact-SHA CI recorded in the N02 semantics document).
+2. The SMS1 operation/device/profile matrix distinguishes CPU bus envelopes, software-visible interface behavior, implementation observations and physical device acceptance.
+3. The PSG reference campaign is useful for cross-implementation observations only. Its results do not prove the integrated PSG's silicon latch/acceptance edge.
+4. The VDP source audit compares pinned Mesen2 and MAME implementations. Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME applies them synchronously in its handler. The references therefore do not provide a shared internal event that can be asserted as the physical 315-5124 COMMIT.
+5. VDP status/data reads have documented or implementation-observed software-visible effects, but the physical relationship between CPU SAMPLE and destructive device-state mutation remains UNKNOWN.
+
+### Still UNKNOWN / BLOCKED
+
+- SMS1 PSG write acceptance and irreversible boundary by exact board/device profile.
+- SMS1 VDP data/control write acceptance and irreversible boundary.
+- Device-side SAMPLE/COMMIT relationship for destructive VDP reads.
+- Gate-array, mapper/SRAM, peripheral-latch and device-side INT-acknowledge boundaries where applicable.
+- Composition of each local boundary with the complete participant frontier A(E).
+
+The available evidence cannot justify selecting an emulator callback, next free VDP slot, Z80 T-state, generic WR edge or insertion order as a universal internal silicon boundary.
+
+**Disposition:** R4-N02 remains OPEN / HIGH. Keep `BlockUnresolved` as the default for an operation/profile whose boundary is not established. Do not connect unresolved PSG/VDP writes or claim full SMS1 compatibility from the current evidence.
+
+## 4. Rust bus-adapter source audit — BUS-A01..A08
+
+Source audit: PR #1687, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`. Source review only; no production changes or runtime execution claimed.
+
+| Finding | Result | Required R5 treatment |
+|---|---|---|
+| BUS-A01 | Ordered multi-marker prefix is not enforced by the candidate ledger. | Add order/prefix validation and snapshot-between-markers discriminants. |
+| BUS-A02 | Device-effect atomicity is a caller/owner obligation; partial mutation on error is not represented. | Define an atomic device-effect boundary or explicit partial-effect/Fault state. |
+| BUS-A03 | Candidate irreversibility is transaction-wide/commit-coupled, not per marker. | Represent SAMPLE/COMMIT reversibility and coincident/later boundaries per operation. |
+| BUS-A04 | Adapter clears terminal records; retries return terminal rejection, not the prior result. | Define bounded terminal-result retention or another R1-compatible idempotency mechanism. |
+| BUS-A05 | Core has failure state; adapter does not expose fail/recover. | Define adapter/owner failure and explicit recovery semantics. |
+| BUS-A06 | Adapter snapshot is ledger-local, not a composite CPU/device/CHRONOS cut. | Keep full-machine restore blocked until composition is designed and validated. |
+| BUS-A07 | Device/profile identity and boundary provenance are incomplete. | Bind boundary tokens to profile/device/source evidence before using them. |
+| BUS-A08 | Adapter cancellation does not receive or compute global A(E). | Temporal coordinator must decide global admission before local cancellation. |
+
+The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-W01 and BUS-AE01 discriminants are **NOT RUN**. These are not claimed as PASS. They belong in the R5 implementation validation plan; no candidate is selected in R4.
+
+## 5. Evidence package in review
+
+These PRs are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
+
+- #1685 — SMS1 VDP operation-boundary source audit, HEAD `abcd69d621db2bfa578765a59a06d6449b2be433`.
+- #1686 — deterministic VDP diagnostic fixtures, HEAD `f308f978873fbaa95fdb0b3ef5af48152a1682e8`.
+- #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
+- #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
+- PSG evidence branches #1676–#1679 add register/address/PCM observations. They do not turn software agreement into physical hardware evidence. The Mesen2 volume-data recapture and its CI are still being revalidated after the capture-window correction.
+- #1680 paired Mesen2/GPGX throughput benchmark is not an R4 exit criterion and is excluded from this closeout decision. A crash/benchmark result must not delay R4 unless it reveals a material temporal-contract issue.
+
+## 6. R4 exit decision — one owner disposition required
+
+The evidence supports two coherent choices. The gate must not silently choose between them.
+
+**Option A — keep R4 blocked (recommended if full SMS1 write support is required at the first implementation slice).**
+- Keep N02 OPEN/HIGH.
+- Do not approve R4 or start R5.
+- Continue only with evidence that can discriminate the PSG/VDP operation boundary for the exact supported profile. Stop unrelated throughput benchmarking and broad emulator surveys.
+
+**Option B — accept N02 as a bounded limitation and close R4.**
+- Owner explicitly accepts that unsupported operation/profile boundaries remain UNKNOWN.
+- `BlockUnresolved` remains mandatory; unresolved PSG/VDP write ports and other affected operations stay disconnected/unsupported.
+- R5 may begin architecture selection only within this restricted scope. No production code is authorized until R5 itself is approved.
+- The resulting architecture must not claim a playable/full-compatibility SMS profile until the blocked operations are resolved and their integration gates pass.
+
+**Recommendation:** Option A if the first SMS vertical slice must include functioning VDP and PSG writes; Option B only if the project accepts a deliberately restricted first slice to move the architecture gate forward.
+
+## 7. Gate status
+
+- R0: APPROVED.
+- R1 v0.3.22: APPROVED.
+- R2 v0.3.22: APPROVED.
+- R3: APPROVED WITH ACCEPTED LIMITATIONS.
+- R4: IN PROGRESS — NOT APPROVED; blocked by the owner disposition of N02.
+- R5: BLOCKED.
+- Candidate: NONE SELECTED.
+- Production CHRONOS/V2: NOT AUTHORIZED.
+
+This document is a closeout candidate and decision brief, not an approval. The owner disposition in §6 is the only gate-level decision requested; all other unknowns and implementation preconditions are explicitly carried forward rather than expanded into another open-ended research campaign.
