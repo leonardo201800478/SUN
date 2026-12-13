@@ -190,6 +190,7 @@ def main() -> int:
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result_path = args.output_dir / f"gearsystem-{args.scenario}.json"
+    result_path.unlink(missing_ok=True)
     config_text = (
         "[General]\nVersion=10\n\n"
         "[Emulator]\nSystem=1\nZone=2\nRegion=1\n"
@@ -200,6 +201,9 @@ def main() -> int:
     previous_config = config_path.read_bytes() if config_existed else None
     config_sha256 = hashlib.sha256(config_text.encode("utf-8")).hexdigest()
     client: McpProcess | None = None
+    observations: list[dict[str, Any]] = []
+    media_info: dict[str, Any] | None = None
+    server: dict[str, Any] = {}
     try:
         config_path.write_text(config_text, encoding="utf-8")
         client = McpProcess(binary)
@@ -240,7 +244,6 @@ def main() -> int:
                 raise RuntimeError(f"runtime profile assertion failed: {media_info}")
             tool_payload(client, "debug_pause")
             set_breakpoint(client, cases[0]["pc_after_out"])
-            observations = []
             for index, case in enumerate(cases):
                 if index == 0:
                     tool_payload(client, "debug_continue")
@@ -304,6 +307,43 @@ def main() -> int:
         result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if not failures else 1
+    except Exception as exc:
+        partial = {
+            "status": "INCOMPLETE",
+            "classification": "OBSERVATION",
+            "incomplete": True,
+            "error": {"type": type(exc).__name__, "message": str(exc)},
+            "reference": {
+                "name": "Gearsystem", "release": "3.9.27",
+                "commit": args.expected_commit,
+                "release_asset_sha256": GEARSYSTEM_RELEASE_SHA256,
+                "role": "secondary independent runtime implementation; not a hardware oracle",
+            },
+            "server": server,
+            "profile": "SMS1 NTSC-U target; runtime profile is not a physical ASIC identity",
+            "runtime_media_info": media_info,
+            "runtime_config": {
+                "file": "config.ini", "sha256": config_sha256,
+                "version": 10, "system": "SMS", "zone": "Export SMS",
+                "region": "NTSC", "sms_bootrom_enabled": False,
+                "sms_bootrom_path": "",
+            },
+            "rom": {"scenario": args.scenario, "sha256": rom_sha256, "size_bytes": len(rom)},
+            "expected_case_count": len(cases),
+            "completed_case_count": len(observations),
+            "cases": observations,
+            "pass_count": sum(1 for row in observations if row.get("pass") is True),
+            "state_checked_count": sum(1 for row in observations if row.get("state_checked") is True),
+            "fail_count": sum(1 for row in observations if row.get("pass") is False),
+            "limitations": [
+                "Partial observations are diagnostic only and are not a completed PASS/FAIL run.",
+                "A debugger breakpoint after OUT observes post-instruction software state, not the chip's internal acceptance edge.",
+                "No physical bus waveform, internal PSG latch signal, PCM, or analog output equivalence is claimed.",
+            ],
+        }
+        result_path.write_text(json.dumps(partial, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(json.dumps(partial, indent=2, sort_keys=True))
+        raise
     finally:
         try:
             if client is not None:
