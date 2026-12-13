@@ -117,6 +117,9 @@ end, emu.eventType.endFrame)
                 f"stdout:\n{completed.stdout[-6000:]}\nstderr:\n{completed.stderr[-6000:]}"
             )
 
+    marker = f"SUN_MESEN2_CAPTURE_FRAMES={args.frames}"
+    if marker not in completed.stdout + completed.stderr:
+        raise RuntimeError(f"Mesen2 did not confirm requested frame count: {marker}")
     if not pcm_path.is_file():
         raise RuntimeError("Mesen2 instrumentation did not create PCM output")
     raw = pcm_path.read_bytes()
