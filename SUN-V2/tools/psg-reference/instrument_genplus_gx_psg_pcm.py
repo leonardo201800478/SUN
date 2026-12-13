@@ -81,11 +81,16 @@ def main() -> int:
 """,
     )
 
-    replace_once(
-        main_c,
-        '#include "shared.h"\\n',
-        '#include "shared.h"\\n#include <stdio.h>\\n#include <stdlib.h>\\n',
-    )
+    main_text = main_c.read_text(encoding="utf-8")
+    if "#include <stdlib.h>" not in main_text:
+        if '#include "shared.h"' not in main_text:
+            raise RuntimeError(f"{main_c}: shared.h include anchor not found")
+        main_text = main_text.replace(
+            '#include "shared.h"',
+            '#include "shared.h"\\n#include <stdio.h>\\n#include <stdlib.h>',
+            1,
+        )
+        main_c.write_text(main_text, encoding="utf-8")
     replace_once(
         main_c,
         """  FILE *fp;
