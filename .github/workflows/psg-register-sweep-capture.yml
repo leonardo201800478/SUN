@@ -6,6 +6,7 @@ on:
       - ".github/workflows/psg-register-sweep-capture.yml"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
       - "SUN-V2/tools/psg-reference/run_sms1_psg_register_sweep.py"
+      - "SUN-V2/tools/psg-reference/test_run_sms1_psg_register_sweep.py"
       - "SUN-V2/tools/psg-reference/run_ares_psg_pcm_probe.py"
       - "SUN-V2/tools/psg-reference/run_gearsystem_psg_pcm_probe.py"
       - "SUN-V2/tools/psg-reference/run_mesen2_psg_pcm_probe.py"
