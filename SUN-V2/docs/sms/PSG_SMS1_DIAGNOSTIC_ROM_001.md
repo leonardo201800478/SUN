@@ -33,7 +33,8 @@ The generator uses only Python's standard library and emits original SUN-authore
 |---|---|---|
 | cold-start | none | First data byte before any latch byte; selected-register discriminator |
 | reset-first-data | exact reset API/path string | Same ROM bytes as cold-start, distinct manifest; records the external reset/software-init path actually invoked |
-| volume-data | none | Data-byte writes after selecting tone-0 attenuation |
+| volume-data | none | Minimal data-byte write discriminator for Tone-0 attenuation |
+| register-data-sweep | register index 0..7 | All legal data-byte values for each of the eight PSG registers, one isolated ROM per register |
 | address-matrix | none | $40-$7F aliases, B high-byte variants, $C0/$C1 negative controls |
 | tone-period | 0, 1, 2, 3, 0x3FF | Tone-0 boundary/ordinary period cases |
 | tone2-noise-period | 0, 1, 2 | Rewrites Tone-2 period while Tone-2-derived periodic noise is already active |
@@ -54,7 +55,9 @@ For the candidate Tone-2 period 64 model, the candidate interval 2 * N * 16 is 2
 - Tone-2/noise-control rewrite scenarios request at least 1,024 PSG ticks after the target write.
 - HALT stops CPU instruction execution, not the machine scheduler or PSG. The emulator harness must continue virtual time according to the manifest capture policy.
 
-The delay loop inside a ROM is not evidence that the required trace duration was captured.
+The delay loop inside a ROM is not evidence that the required trace duration was captured. For `register-data-sweep`, each data byte is followed by a 0x2000-iteration CPU delay (26*n+32 T-states, approximately 59.6 ms at SMS1 NTSC-U); manifest write timestamps define the observation windows.
+
+**Correction to the earlier interpretation:** the `volume-data` PCM difference is not explained by the 0xFFFF delay loop. The stimulus deliberately latches Tone-0 volume at mute (`0x9F`) and then sends data bytes (`0x00`, `0x0F`) without another latch. SMS Power documents that the selected register remains latched and subsequent data bytes update the selected attenuation register. The pinned ares v148 source observation is that its `write` path only updates volume in the latch-byte branch; therefore the Ares channel remains muted in this discriminator. This is an implementation-level discrepancy, not proof of the physical chip, and no Ares source is changed here. The eight-register sweep expands the same discriminator to all four attenuation registers, all three tone-period registers and the noise-control register.
 
 ## 5. Static validation
 
