@@ -236,7 +236,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Build pinned Mesen2 Linux x64
         run: |
-          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false
+          make -C mesen2 -j2 USE_GCC=true LTO=false SYSTEM_LIBEVDEV=false PUBLISHFLAGS="-r linux-x64 --no-self-contained -p:PublishSingleFile=true"
           MESEN_BIN="$PWD/mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
           test -x "$MESEN_BIN"
           {
@@ -289,6 +289,8 @@ jobs:
       - name: Apply disposable PSG PCM instrumentation
         run: |
           python3 SUN-V2/tools/psg-reference/instrument_genplus_gx_psg_pcm.py --source genplus
+          # The pinned upstream SDL frontend is CRLF; treat CR as line-ending whitespace.
+          git -C genplus config core.whitespace cr-at-eol
           git -C genplus diff --check
           {
             echo "SUN_EMULATOR_SOURCE_COMMIT=$(git -C genplus rev-parse HEAD)"
