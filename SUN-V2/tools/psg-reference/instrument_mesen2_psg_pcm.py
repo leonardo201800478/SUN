@@ -45,7 +45,7 @@ def main() -> int:
         """\tblip_read_samples(_rightChannel, _soundBuffer + 1, SmsPsg::MaxSamples, 1);
 
 \t// Research-only mono PCM tap after the native PSG Blip resampler and before host mixing.
-\tstatic FILE* sunPsgPcm = nullptr;
+\tstatic std::FILE* sunPsgPcm = nullptr;
 \tstatic bool sunPsgPcmInitialized = false;
 \tstatic uint64_t sunPsgPcmSamples = 0;
 \tstatic uint64_t sunPsgPcmMaxSamples = 0;
