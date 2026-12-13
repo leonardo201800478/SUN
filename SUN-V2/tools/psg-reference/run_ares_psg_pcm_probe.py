@@ -84,7 +84,7 @@ def main() -> int:
         raise RuntimeError("ares write/post-write trace was not captured")
     trace_raw=trace_out.read_bytes()
     trace_record_size=37
-    if len(trace_raw)<8 or trace_raw[:8]!=b"SUNPSG1\\0" or (len(trace_raw)-8)%trace_record_size:
+    if len(trace_raw)<8 or trace_raw[:8]!=b"SUNPSG1\0" or (len(trace_raw)-8)%trace_record_size:
         raise RuntimeError("invalid ares SUNPSG1 trace container")
     trace_record_count=(len(trace_raw)-8)//trace_record_size
     expected_trace_records=2*len(manifest.get("writes", []))
