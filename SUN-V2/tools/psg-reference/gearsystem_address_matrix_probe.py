@@ -305,13 +305,15 @@ def main() -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if not failures else 1
     finally:
-        if client is not None:
-            client.close()
-        if config_existed:
-            assert previous_config is not None
-            config_path.write_bytes(previous_config)
-        else:
-            config_path.unlink(missing_ok=True)
+        try:
+            if client is not None:
+                client.close()
+        finally:
+            if config_existed:
+                assert previous_config is not None
+                config_path.write_bytes(previous_config)
+            else:
+                config_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
