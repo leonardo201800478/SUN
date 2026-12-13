@@ -355,7 +355,7 @@ auto SN76489::power() -> void {""",
   }""",
     )
 
-    print("PASS: ares v148 exact-anchor PSG write/tick trace instrumentation")
+    print("PASS: ares v148 write-state trace and native post-mix PCM instrumentation")
     return 0
 
 
