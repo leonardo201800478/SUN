@@ -1,5 +1,8 @@
 # R4-N02 — matriz de fronteiras COMMIT/irreversibilidade
 
+**Nota de supersessão de estado — 14/12/2026:** o cabeçalho OPEN — HIGH abaixo registra o estado histórico desta análise em 12/12. A disposição vigente é R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS e R5 IN PROGRESS — NOT APPROVED, conforme [R4_R5_PRECONDITIONS_MATRIX_20261214.md](R4_R5_PRECONDITIONS_MATRIX_20261214.md). A aceitação de R4 não declara todas as operações conformes: os casos não aceitos permanecem UNKNOWN, NOT RUN ou BLOCKED e foram transferidos como precondições vinculantes para R5. Este documento continua válido como análise histórica dos discriminantes de irreversibilidade, mas não é a autoridade atual de status do gate.
+
+
 **Estado:** OPEN — HIGH; deve ser resolvido antes da aprovação de R5.
 **Base:** R1 v0.3.22, R2 v0.3.22, R3 transaction core no snapshot main `1c87a6595d30a834fa50a9d0f086a66ec5ca0905`.
 **Natureza:** revisão semântica de protótipos descartáveis; nenhuma decisão de produção.
