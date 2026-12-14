@@ -205,6 +205,8 @@ A matriz normativa `R4_R5_PRECONDITIONS_MATRIX_20261214.md` §6 afirma que R5 de
 
 A reconciliação não altera a matriz normativa. O responsável precisa ratificar se esta separação corresponde à intenção do gate ou exigir outra forma de evidência não produtiva antes de R5. Até lá, este ponto impede declarar a proposta pronta para aprovação final.
 
+**Limite da revisão:** esta leitura adversarial preliminar foi realizada no mesmo fluxo que preparou a proposta; portanto, não é revisão independente e não satisfaz o requisito de revisor distinto. A inspeção estática dos modelos confirma seus limites declarados: #1702 mantém registro/closures de transação isolados e não modela A(E), atomicidade real de dispositivo ou composição de máquina; #1703 usa participantes, payload digests e cortes abstratos, não adapters/dispositivos SMS integrados. As 21/21 e 45/45 execuções demonstram os casos definidos nesses modelos Python, não overflow de tipos finitos Rust, efeitos reais de dispositivos, gameplay ou snapshot integral. Não foi identificado nesta leitura um finding que transforme esses resultados em evidência de produção; a revisão independente ainda precisa tentar falsificar as propriedades e os casos negativos.
+
 ## 9. Decisões que exigem aceite explícito do responsável
 
 1. Aceitar ou rejeitar F como arquitetura semântica proposta, reconhecendo que P-F não foi medido.
