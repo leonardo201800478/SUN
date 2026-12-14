@@ -58,6 +58,6 @@ A proposta deve ser rejeitada ou simplificada se a fatia integrada demonstrar qu
 
 A composição deve ser validada na primeira fatia vertical integrada SMS gameplay-first. O alvo exige ROM local identificada por título, região/revisão, perfil, SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares. Integração CPU Z80 + bus/memória + VDP + PSG e validação diferencial exclusivamente entre emuladores são obrigatórias para o escopo exercitado.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.  
-**R5:** NOT APPROVED.  
+**Decisão:** PENDING OWNER ACCEPTANCE.
+**R5:** NOT APPROVED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
