@@ -25,6 +25,17 @@ class ExactClockConversionTests(unittest.TestCase):
         self.assertEqual(whole.common_progress, chunked.common_progress)
         self.assertEqual(whole.remainder, chunked.remainder)
 
+    def test_snapshot_restore_preserves_conversion_remainder(self):
+        uninterrupted = ExactClockConverter(numerator=5, denominator=7, remainder=3)
+        resumed = ExactClockConverter(numerator=5, denominator=7, remainder=3)
+
+        uninterrupted.advance(11)
+        resumed.advance(4)
+        resumed = ExactClockConverter.restore(resumed.snapshot())
+        self.assertEqual(resumed.advance(7), (
+            uninterrupted.common_progress, uninterrupted.remainder
+        ))
+
     def test_invalid_conversion_rejects_without_mutating_phase(self):
         converter = ExactClockConverter(numerator=1, denominator=0, remainder=0)
         before = (converter.common_progress, converter.remainder)
