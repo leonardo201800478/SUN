@@ -237,7 +237,7 @@ class CompositeSnapshotTests(unittest.TestCase):
     def make_wait(self):
         return WaitRecord(
             "fixture_wait", 2, 1, 1,
-            (("T2", True), ("TW1", True)),
+            (("T2", 100, True), ("TW1", 101, True)),
             "WAITING", "TW2", "progress-token-1",
         )
 
@@ -246,7 +246,7 @@ class CompositeSnapshotTests(unittest.TestCase):
             "INT", True, True, False, "present", "pending",
             iff1=False, iff2=False, ei_delay=1,
             int_line_asserted=True, nmi_line_asserted=False,
-            pending_transitions=(("int-transition-2", "INT", False),),
+            pending_transitions=(("int-transition-2", "INT", False, 155),),
             pending_nmi_edge=True,
             last_sample_boundary="z80-int-sample-1",
         )
@@ -257,9 +257,9 @@ class CompositeSnapshotTests(unittest.TestCase):
             "R2-model-v1", self.PROFILE, "line-root",
         )
         entries = (
-            InputEntry(1, "input-1", "p1"),
-            InputEntry(2, "input-2", "p2"),
-            InputEntry(3, "input-3", "p3"),
+            InputEntry(1, "input-1", 100, "p1"),
+            InputEntry(2, "input-2", 101, "p2"),
+            InputEntry(3, "input-3", 102, "p3"),
         )
         return ReplayEnvelope(
             identity, entries, 2, ("input-1", "input-2"),
@@ -363,8 +363,8 @@ class CompositeSnapshotTests(unittest.TestCase):
     def test_replay_duplicate_input_identity_is_rejected(self):
         replay = self.make_replay()
         duplicate_entries = (
-            InputEntry(1, "same", "p1"),
-            InputEntry(2, "same", "p2"),
+            InputEntry(1, "same", 100, "p1"),
+            InputEntry(2, "same", 101, "p2"),
         )
         invalid = replace(
             replay, entries=duplicate_entries, input_cursor=0, consumed_ids=(),
