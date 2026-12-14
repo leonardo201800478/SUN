@@ -32,6 +32,7 @@ A pinned emulator implementation is not a hardware oracle. Do not promote method
 |---|---|---|---|
 | Mesen2 SMS VDP | `SourMesen/Mesen2` commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsVdp.cpp` | `WritePort`, `ReadPort`, `Exec`, `ProcessVramAccess`, `ProcessVramWrite`, `Serialize` | SOURCE-ONLY |
 | MAME SMS VDP | `mamedev/mame` commit `20d278a27f121c8ef0ca561622267775fa9cab9d`, `src/devices/video/315_5124.cpp` | `data_read`, `control_read`, `write_memory`, `data_write`, `control_write`, `device_start` state registration | SOURCE-ONLY |
+| ares SMS VDP | `ares-emulator/ares` v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`, `ares/ms/cpu/memory.cpp`, `ares/ms/vdp/io.cpp` | `CPU::out`, `VDP::data`, `VDP::control`, `VDP::data` read, `VDP::status` | SOURCE-ONLY |
 | SUN device-state contract | `SUN-V2/docs/sms/VDP_SMS1_001.md` at main baseline above | Existing port, command, buffer, status and integration limits | DOCUMENT REVIEW |
 | SUN I/O decode evidence | `SUN-V2/docs/sms/SMS_IO_DECODE_EVIDENCE.md` at main baseline above | Software-visible ports and unresolved internal write edge | DOCUMENT REVIEW |
 | Existing diagnostic observation | User-provided SMS VDP Test v1.31 comparison report | One-byte command-write address tests and other VDP test results | OBSERVATION; no new execution |
@@ -214,11 +215,12 @@ The user-provided VDP Test v1.31 result remains useful for functional regression
 
 ## 9. Validation record
 
-- Source inspection at exact Mesen2 and MAME commits: **PASS** for the functions listed in Section 2.
+- Source inspection at exact Mesen2, MAME and ares v148 commits: **PASS** for the functions listed in Section 2.
 - SUN V2 production Rust changes: **NONE**.
 - R1/R2 changes: **NONE**.
 - Mesen2 build/runtime differential: **NOT RUN**.
 - MAME build/runtime differential: **NOT RUN**.
+- ares v148 build/runtime VDP differential: **NOT RUN**.
 - SMS VDP Test v1.31 re-execution: **NOT RUN**.
 - Physical SMS1/315-5124 capture: **NOT RUN**.
 - Documentation patch hygiene and PR CI: pending exact branch/HEAD validation.
