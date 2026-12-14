@@ -1,5 +1,7 @@
 # SUN V2 — instruções permanentes do projeto
-\n> **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.\n
+
+> **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.
+
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
