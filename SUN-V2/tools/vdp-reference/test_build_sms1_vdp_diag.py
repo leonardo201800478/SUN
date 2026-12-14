@@ -113,6 +113,46 @@ class Sms1VdpDiagnosticRomTests(unittest.TestCase):
             (0x00BF, 0x45), (0x00BF, 0x63), (0x00BE, 0x12), (0x00BE, 0x34)
         ])
 
+    def test_back_to_back_write_readback_fixture_preserves_all_four_bytes(self):
+        _, manifest = self.build("vram-back-to-back-readback")
+        events = manifest["events"]
+        writes = [e for e in events if e["stage"].startswith("vram_back_to_back_readback_write_")]
+        reads = [e for e in events if e["stage"].startswith("vram_back_to_back_readback_") and e["kind"] == "IN"]
+        self.assertEqual([e["value"] for e in writes], [0x12, 0x34, 0x56, 0x78])
+        self.assertEqual([e["store_address"] for e in reads], [0xC000, 0xC001, 0xC002, 0xC003])
+        self.assertEqual(manifest["expected_readback"], [0x12, 0x34, 0x56, 0x78])
+
+    def test_status_interleaved_write_readback_fixture_preserves_order(self):
+        _, manifest = self.build("write-status-write-readback")
+        events = manifest["events"]
+        stages = [e["stage"] for e in events]
+        self.assertLess(stages.index("vram_write_before_status"), stages.index("status_read_between_writes"))
+        self.assertLess(stages.index("status_read_between_writes"), stages.index("vram_write_after_status"))
+        self.assertEqual(manifest["expected_readback"], [0xA5, 0x5A])
+        reads = [e for e in events if e["kind"] == "IN" and e["port16"] == BUILDER.DATA_PORT]
+        self.assertEqual([e["store_address"] for e in reads], [0xC001, 0xC002])
+
+    def test_write_then_read_returns_written_vram_byte(self):
+        _, manifest = self.build("write-then-read")
+        self.assertEqual(manifest["expected_readback"], [0xA5])
+        self.assertEqual(manifest["expected_readback_stages"], ["data_read_0"])
+
+    def test_one_byte_control_read_address_updates_readback_pointer(self):
+        _, manifest = self.build("one-byte-control-read-address")
+        events = manifest["events"]
+        stages = [event["stage"] for event in events]
+        self.assertLess(stages.index("one_byte_control_low_address"), stages.index("one_byte_control_readback"))
+        self.assertEqual(manifest["expected_readback"], [0x5A])
+        self.assertEqual(manifest["expected_readback_stages"], ["one_byte_control_readback"])
+
+    def test_one_byte_control_write_address_updates_write_pointer(self):
+        _, manifest = self.build("one-byte-control-write-address")
+        events = manifest["events"]
+        stages = [event["stage"] for event in events]
+        self.assertLess(stages.index("one_byte_control_low_address"), stages.index("one_byte_control_write"))
+        self.assertEqual(manifest["expected_readback"], [0xA5])
+        self.assertEqual(manifest["expected_readback_stages"], ["one_byte_control_write_readback"])
+
     def test_cram_write_uses_code_three_and_data_port(self):
         _, manifest = self.build("cram-write", 0x001F)
         events = manifest["events"]
@@ -161,7 +201,7 @@ class Sms1VdpDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(events[-1]["stage"], "vram_write_after_wrap")
 
     def test_machine_code_io_schedule_matches_manifest(self):
-        input_values = [0xA5, 0x5A, 0xC3]
+        input_values = [0xA5, 0x5A, 0xC3, 0x7E, 0x81, 0x42, 0x19, 0x20]
         for scenario in BUILDER.SCENARIOS:
             rom, manifest = self.build(scenario)
             writes, reads, memory = execute_rom_subset(rom, input_values)
