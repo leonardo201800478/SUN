@@ -1,5 +1,7 @@
 # SUN V2 — roadmap de execução
-\n> **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.\n
+
+> **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.
+
 > **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12; R5 **IN PROGRESS — NÃO APROVADO**. PR #1698 integrada; base desta revisão documental: `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`. N02 aceita no escopo dos casos testados, com UNKNOWNs explícitos. BUS-A01/A04 seguem gaps reproduzidos e não corrigidos; as operações afetadas ficam em `BlockUnresolved` até os critérios R5. NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes da aprovação formal de R5.
 
 **Sistema inicial:** Sega Master System (SMS)
