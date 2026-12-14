@@ -320,3 +320,12 @@ The existing VDP diagnostic builder's `vram-back-to-back` fixture uses `LD BC,nn
 The TI SN76489AN discrete-chip 32-clock READY handshake is not evidence for SMS1 integrated PSG WAIT behavior. SMS Power's 2016 discussion states that discrete SN76489 busy output is wired to Z80 `/WAIT` on SC-3000/SG-1000, while Sega VDP PSG versions do not expose that busy output. A 2018 discussion records that the available SMS schematic appears to connect `/WAIT` only to the cartridge port; Charles MacDonald's explanation of a faster/asynchronous integrated interface remains HYPOTHESIS. Classify these as community OBSERVATION / HYPOTHESIS, not Sega primary specification.
 
 **R1/R4 consequence:** do not import the discrete 32-clock READY/WAIT handshake or invent automatic TW for SMS1 PSG writes. This does not establish the internal PSG latch edge. Add a fastest-CPU stimulus with consecutive `OUT (C),r` instructions at 12T OUT-start spacing, while preserving the existing 19T fixture unchanged; compare 7E/7F and capture software state/PCM. This remains emulator OBSERVATION until hardware evidence exists.
+
+
+### PSG volume DATA-byte semantics addendum — 14/12/2026
+
+Maxim's SMS Power 2002 experimentation note reports a physical SMS test in which a bit-7-clear DATA byte updates the currently latched register regardless of type; for a 4-bit volume register, the upper two data bits are discarded and the low four bits update attenuation. This is **OBSERVATION**; board/ASIC revision is unspecified. [Source](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
+
+Pinned emulator sources diverge: Mesen2 `b9fa69d...` updates volume from `value & 0x0F` for either byte form; ares v148 `0aafd857...` applies non-latch DATA bytes only when the latched type is not volume. Gearsystem 3.9.27's first fast-burst runtime capture accepted all 12 writes and expected volume transitions. Ares's first run captured all 12 dispatches but reported 8/12 state matches; the two 0x00 continuation writes per port left the prior attenuation at 15. This favors the physical SMS observation and indicates ares v148 is not a reliable oracle for this behavior.
+
+The refined fast-burst ROM uses distinct continuation values 0x00, 0x05 and 0x0A so every DATA byte changes the expected volume. It is still only an emulator differential and does not establish the physical PSG latch edge or write COMMIT boundary.
