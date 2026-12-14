@@ -358,3 +358,10 @@ This addendum updates the software-visible evidence inventory; it does not estab
 For the tested PSG/VDP operations, use a deterministic operation-local compatibility event in the R5 model, without naming a physical pin edge or inventing a sub-cycle phase. A(E) remains the separate global admission frontier. Mapper-specific writes, advanced peripherals, external WAIT and device-side INT acknowledge remain `BlockUnresolved` until a selected game/profile and discriminating evidence exist. A destructive VDP status read must remain one deterministic read operation with returned pre-clear status and documented post-read clear; the exact internal SAMPLE/clear edge remains UNKNOWN.
 
 **Updated inventory status:** PARTIAL — selected PSG/VDP software-visible subset characterized; internal device edges and untested operation/profile combinations remain UNKNOWN. N02 candidate PASS WITH ACCEPTED LIMITATION is pending owner acceptance; R4 is not approved and R5 remains blocked.
+
+
+## 6. Final portable VDP differential — 14/12/2026
+
+The provisional runner-local VDP result #49217162916 is superseded by [run #49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), exact SUN HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`. Five selected fixtures PASS in Mesen2 2.1.1 and ares v148, three cold starts per scenario. The ares executable is the portable x86-64-v2 build from #49218216596 (artifact #16719726694, binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`). Final run #492187 validated its manifest/hash, skipped compilation and migrated the cache to `cmake331-ninja113`; Mesen2 was also reused from cache.
+
+The earlier ares `-march=native` cache is runner-specific and is not accepted for reuse. The portable run confirms the same five software-visible readback results; it still does not establish physical VDP acceptance edges or untested status/read-ahead behavior. See [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) for ROM hashes, artifact digests and limits.
