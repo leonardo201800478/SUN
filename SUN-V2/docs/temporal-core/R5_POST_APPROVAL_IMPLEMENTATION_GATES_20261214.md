@@ -5,7 +5,7 @@
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
- > R5 / Modelo F foi aprovado e publicado pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação G0/G1 está autorizada pela instrução do responsável. Este plano não declara review independente de terceiro concluído: o comentário complementar na PR não o substitui. Cada PR de produção deve receber review/checks exigidos no SHA exato. O plano não altera a matriz normativa nem declara operações suportadas.
+> R5 / Modelo F foi aprovado e publicado pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação G0/G1 está autorizada pela instrução do responsável. Este plano não declara review independente de terceiro concluído: o comentário complementar na PR não o substitui. Cada PR de produção deve receber review/checks exigidos no SHA exato. O plano não altera a matriz normativa nem declara operações suportadas.
 
 ## 1. Princípios de execução
 
