@@ -82,11 +82,11 @@ F3 (expansão funcional), F4 (refinamento temporal seletivo), F5 (áudio/YM2413)
 ### Regras de execução
 
 - R1 e R2 estão concluídos e não devem ser reabertos sem defeito, contraexemplo ou evidência material nova.
-- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado pelo responsável com autorização de produção condicionada. Até a publicação/checks, avançar somente a formalização documental.
+- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado pelo responsável com autorização de produção condicionada. A revisão final e os checks são avaliados no HEAD atual da PR #1711; produção só começa quando a condição passa nesse SHA.
 - Uma PR por fatia coerente, branch derivada da base correta, CI aplicável vinculada ao SHA exato e revisão antes do merge.
 - Aplicar a [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não repetir campanhas integrais sem mudança de contrato, contraexemplo, regressão ou risco material.
 - `SKIPPED`, `NOT RUN`, `BLOCKED`, `NOT COMPARABLE` e `CANDIDATE-LOCAL` mantêm significados distintos; nenhum equivale automaticamente a `PASS`.
-- Nenhum código de produção CHRONOS/V2 antes da publicação da decisão/ADRs revisados e do PASS dos checks aplicáveis. Protótipos descartáveis não podem ser promovidos para runtime.
+- Nenhum código de produção CHRONOS/V2 antes da publicação da decisão/ADRs revisados, da revisão independente final e do PASS dos checks aplicáveis no HEAD atual da PR. Qualquer novo commit exige repetir a verificação para o novo SHA. Protótipos descartáveis não podem ser promovidos para runtime.
 - Sem datas-limite que incentivem aprovação prematura. O avanço depende de evidência e decisão, não do calendário.
 
 ---
@@ -370,9 +370,9 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
 - **R4 APROVADO COM LIMITAÇÕES ACEITAS** por decisão registrada em 14/12/2026. N02 limitada aos casos testados; BUS-A01/A04 seguem confirmados e não corrigidos, com critérios de fechamento na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
-- **R5: F e execução serial inicial aprovados pelo responsável;** closeout publicado em PR e checks aplicáveis ainda pendentes. Operações em `BlockUnresolved` continuam sem habilitação.
+- **R5: F e execução serial inicial aprovados pelo responsável;** closeout publicado na PR #1711, aberta e sem merge conforme a instrução vigente. O estado da revisão final e dos checks aplicáveis deve ser lido no HEAD atual da PR. Operações em `BlockUnresolved` continuam sem habilitação.
 
-**Próxima ação vigente (14/12/2026):** concluir publicação do closeout/ADRs em PR, revisão final do pacote corrigido e checks aplicáveis. Produção permanece bloqueada até essa condição ser satisfeita. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos antes de habilitar operações dependentes. Hardware físico não é critério de validação.
+**Próxima ação vigente (14/12/2026):** manter a PR #1711 sem merge e exigir revisão final e checks aplicáveis PASS no HEAD corrente antes do início da primeira fatia. Qualquer alteração de conteúdo cria um novo SHA e reinicia essa validação. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos antes de habilitar operações dependentes. Hardware físico não é critério de validação.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)

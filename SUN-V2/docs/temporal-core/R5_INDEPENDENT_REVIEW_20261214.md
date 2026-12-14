@@ -49,7 +49,7 @@
 - **Requisito afetado:** demonstrar revisão adversarial independente dos contratos, decisões e limitações.
 - **Contraexemplo concreto:** o closeout dizia que segundo revisor independente estava pendente, embora três avaliações separadas já tivessem ocorrido fora do repositório.
 - **Correção mínima:** registrar escopo, baseline, vereditos, findings, limitações e disposição em artefato versionado, sem chamar essa revisão de aprovação humana do responsável.
-- **Disposição neste branch:** este documento registra as três revisões iniciais; uma verificação independente final deve examinar o pacote corrigido no SHA da PR.
+- **Disposição neste branch:** este documento registra as três revisões iniciais. A revisão final deve ser registrada para o HEAD atual da PR #1711; qualquer novo commit exige revalidá-la nesse SHA.
 
 ## Limites preservados
 
@@ -57,4 +57,4 @@ As revisões não declaram BUS-A01/A04 corrigidos. BUS-A02..A08 ainda requerem i
 
 ## Estado da revisão após as correções
 
-Os findings de governança foram tratados nos documentos do branch. Este parecer inicial permanece ligado ao baseline `d33ccec1e00bd29c68033c42240290edba01f6cb`; ele não é apresentado como revisão do pacote corrigido. A revisão independente final do branch e a verificação dos checks aplicáveis devem ser registradas contra o SHA final da PR antes de liberar o início de produção.
+Os findings de governança foram tratados nos documentos do branch. Este parecer inicial permanece ligado ao baseline `d33ccec1e00bd29c68033c42240290edba01f6cb`; ele não é a revisão final do pacote. A revisão final e os checks aplicáveis são vinculados ao HEAD atual da PR #1711; um novo commit exige nova revisão e validação antes do início de produção.

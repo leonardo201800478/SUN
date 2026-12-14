@@ -1,13 +1,13 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **R5 CLOSEOUT — 14/12/2026:** o responsável aprovou F e execução serial inicial nos termos registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Revisões independentes iniciais concluídas; revisão final do pacote no SHA exato da PR, publicação e checks aplicáveis ainda pendentes. Produção continua bloqueada até essa condição ser satisfeita. BUS-A01/A04 permanecem NOT FIXED; operações dependentes continuam bloqueadas até validação pós-R5.
+> **R5 CLOSEOUT — 14/12/2026:** o responsável aprovou F e execução serial inicial nos termos registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). A PR [#1711](https://github.com/leonardo201800478/SUN/pull/1711) permanece aberta e sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual da PR. Produção só começa quando essa condição estiver satisfeita. BUS-A01/A04 permanecem NOT FIXED; operações dependentes continuam bloqueadas até validação pós-R5.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos registrados; para R5, o responsável aprovou F, execução serial inicial, escopo com `BlockUnresolved` e limitações remanescentes. Formalização documental e checks aplicáveis da PR ainda pendentes. Produção só começa após publicação do pacote e PASS dos checks. BUS-A01/A04 continuam não corrigidos e bloqueiam operações dependentes até validação pós-R5. N02 mantém o escopo PSG/VDP documentado; UNKNOWNs permanecem. A validação segue [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos registrados; para R5, o responsável aprovou F, execução serial inicial, escopo com `BlockUnresolved` e limitações remanescentes. A revisão final e os checks aplicáveis são avaliados no HEAD atual da PR #1711, que deve permanecer sem merge por instrução do responsável. Produção só começa após publicação do pacote e PASS dos checks aplicáveis no SHA corrente. BUS-A01/A04 continuam não corrigidos e bloqueiam operações dependentes até validação pós-R5. N02 mantém o escopo PSG/VDP documentado; UNKNOWNs permanecem. A validação segue [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 ## 1. Papel, missão e escopo
 
