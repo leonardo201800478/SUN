@@ -1,8 +1,8 @@
 # R4-N02 — SMS1 software-visible compatibility disposition (2026-12-14)
 
-**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — Mesen2 PSG EXECUTABLE IDENTITY PENDING
+**Status:** PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR EXPLICIT OWNER ACCEPTANCE
 
-**Gate status:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW; R5 BLOCKED
+**Gate status:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED
 
 **Scope:** SMS1 software-visible operation semantics and operation-local COMMIT/irreversibility abstraction. No physical edge claim, no production integration, no temporal candidate selection.
 
@@ -189,7 +189,7 @@ Therefore, this is not evidence of an SMS physical timing edge or a need to infe
 
 ### Reference executable identity follow-up
 
-Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / workflow #49278370721 (HEAD `db2c8221ec93f74ea44ee8e91613537fdcde2d68`): release tag/source reference commit `7babc530c30b5bfd06f300a899e44074f8cadcbc` (not independently established as the compiler commit), official release ZIP SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`, extracted executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe`, artifact #16747411460 (ZIP SHA-256 `4dc46eb7984416fa8e31b6915d5b774e8ca44f2d4fb727905b030848e5c6525a`), report JSON SHA-256 `4f8b0ad3ee367497ae3a988443c1bcedeb80619caef1e78ba0bf87ce16630b9b`; result 12/12. The Gearsystem asset is an upstream prebuilt release: its executable identity and release origin are exact, but upstream compiler/build flags are not published in the artifact and remain UNKNOWN; no local rebuild is substituted for the release binary. Mesen2 PSG run #49210458053 pins source commit `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1`, but its artifact #16715659957 contains trace output, not the executable. PR #1698 is rebuilding/rerunning Mesen2 with exact executable SHA-256, toolchain/dependency manifest and raw trace. Until the Mesen2 job completes, the PSG reference executable identity chain remains **INCOMPLETE**.
+Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / workflow #49278370721 (HEAD `db2c8221ec93f74ea44ee8e91613537fdcde2d68`): release tag/source reference commit `7babc530c30b5bfd06f300a899e44074f8cadcbc` (not independently established as the compiler commit), official release ZIP SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`, extracted executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe`, artifact #16747411460 (ZIP SHA-256 `4dc46eb7984416fa8e31b6915d5b774e8ca44f2d4fb727905b030848e5c6525a`), report JSON SHA-256 `4f8b0ad3ee367497ae3a988443c1bcedeb80619caef1e78ba0bf87ce16630b9b`; result 12/12. The Gearsystem asset is an upstream prebuilt release: its executable identity and release origin are exact, but upstream compiler/build flags are not published in the artifact and remain UNKNOWN; no local rebuild is substituted for the release binary. Mesen2 PSG exact identity is now complete in PR #1698 / workflow #49278370721 (SUN HEAD `db2c8221ec93f74ea44ee8e91613537fdcde2d68`): source commit `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1`, PSG instrumentation SHA-256 `db7e37a9522caa0da7985c56b524945607f60f3e69fa42e1f8220bc18414ef0a`, executable SHA-256 `2dc13fb47911468cec34c2bf66181bee51c0db5084c75d22a65363bec27e0fe7`, Ubuntu 22.04, .NET CLI SDK 11.0.100, GCC 11.4.0, GNU Make 4.3, Release Linux x64 single-file, LTO=false, STATICLINK=false. Artifact #16746617969 ZIP SHA-256 `93cea5385ebf9b8ff6028afeea3c081fb9cd565883291763f3c67ddc57f39d37`; JSON SHA-256 `d2365531ac964b9dc66d9a13cdfde25e1247b19b0cab4b9a34964131e6cf47aa`; trace SHA-256 `a7b0424330fe4ea2ee2227d6c9b763d97a99ae574854445caf4d1580bc39a682`; result 12 writes/12 states, 12/12. The earlier #49210458053 artifact remains historical trace evidence, not the source of the new executable hash.
 
 ### Updated N02 disposition
 
@@ -197,7 +197,7 @@ Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / work
 
 The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
 
-No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is not yet ready for owner review until PR #1698 supplies the exact Mesen2 PSG executable identity and rerun.
+No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is ready for owner review, NOT APPROVED, pending explicit owner acceptance of the recorded limitation and R5 preconditions.
 
 
 ## 9. VDP raw artifact audit and executable identity
