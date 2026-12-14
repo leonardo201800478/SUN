@@ -88,6 +88,7 @@ The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-
 These PRs/branches are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
 
 - #1685 — SMS1 VDP operation-boundary source audit, HEAD `88001e8bbc133b10cab763e89824309438ed06d2`; exact-SHA CI #49196693377 completed SUCCESS (documentation hygiene, source package and aggregate quality). No VDP hardware/runtime execution is claimed.
+- V1 baseline addendum — `docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` now distinguishes NTSC and PAL VA1 clock sources and records the PAL-M 315-5124 pin-35 schematic conflict (`!N-L` in Tec Toy PAL-M versus `!H-L` in Sega PAL VA1 manual). This remains UNKNOWN for PAL-M and does not alter SMS1 NTSC-U scope; documentation-only update on this closeout branch.
 - #1686 — deterministic VDP diagnostic fixtures, HEAD `bad55d6e54bf277ee679a08993b2883c572937f1`; exact-SHA CI #49195536186 completed SUCCESS. VDP diagnostic generator tests and batch fixture generation passed; runtime execution remains NOT RUN.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`; exact-SHA CI #49116934286 completed SUCCESS.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `2e38e4101b6cb5a01cdfb48b0780da9e513ba9a0`; exact-SHA CI #49195062684 completed SUCCESS.
