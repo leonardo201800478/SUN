@@ -79,14 +79,20 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 ## 4. SMS device evidence remains a separate blocker
 
 ### SMS I/O / VDP — issue #1506
-- Port families and direction-dependent behavior are not sufficiently established for a production decoder in this package.
+- **FACT — software-visible canonical ports:** the Mark III Software Reference Manual lists $3E/$3F control, $7E/$7F counters (with $7F OUT as PSG), $BE VDP data, $BF VDP command/status, and $DC/$DD controller inputs. $BE/$BF direction semantics and the status-read interrupt side effect are documented.
+- **OBSERVATION — mirrors:** SMS Power/Charles MacDonald evidence supports low-byte decode by A7/A6/A0, high-byte ignored, VDP even/odd mirrors and PSG writes across $40-$7F. This is not a Sega-published internal decoder specification or physical capture. The SMS Power Bus Signals PSG equation remains a conflicting source discrepancy; the address table is retained as the bounded compatibility observation.
 - The documented 16/29-T-state VDP access interval is a throughput constraint, not proof of the physical write-acceptance/commit edge.
-- Per-bit bus ownership, undefined status bits, open-bus behavior, FM overlap and exact profile overrides remain UNKNOWN where the evidence ledger says so.
-- Do not connect the VDP or PSG production I/O path, and do not advance virtual time through an UNKNOWN write boundary.
+- **VDP source comparison:** pinned Mesen2 and MAME source paths diverge on data writes (queued to modeled available VDP slots versus synchronous handler mutation); pinned ares v148 also mutates synchronously. This is implementation OBSERVATION only. The audit is SOURCE-ONLY: no Mesen2/MAME/ares VDP runtime ROM differential was run. Do not select either scheduling point as physical COMMIT.
+- Per-bit electrical bus ownership, lower status-bit drive/hold, open-bus resolution, FM overlap and board/profile overrides remain UNKNOWN where the evidence ledger says so.
+- The 315-5124 physical write-acceptance edge remains UNKNOWN. A bounded compatibility event may be selected only if a pinned, reproducible emulator differential constrains the observable operation; if not, keep VDP writes blocked. No new physical measurement is a project prerequisite.
+- Do not connect the VDP production I/O path or advance virtual time through an UNKNOWN write boundary.
 
 ### SMS1 PSG — issue #1509
-- Existing device-local digital core is not an integrated PSG/CHRONOS/SMS runtime.
-- Period 0/1, integrated 16-bit LFSR sequence/taps/reset seed, Tone 2/noise phase interactions, reset state, and profile/revision distinctions remain evidence questions where not closed in the SMS PSG ledger.
+- The device-local Rust digital core already exists and its review is **PASS WITH LIMITATIONS** as an isolated slice. It is not integrated into the SMS machine, Z80 I/O decoder or CHRONOS; this R5 package does not modify it.
+- The eight-register diagnostic corpus has a four-emulator runtime capture result: 8 ROMs × 4 pinned implementations = 32/32 captures PASS with identical ROM/canonical manifest identities. This is implementation-level OBSERVATION/capture-health evidence, not a physical SMS1 golden vector, waveform-equivalence verdict or write-acceptance edge.
+- Gearsystem GEAR-003 completed its 2,048-offset × 2 fresh-load Tone-2 noise-delay sweep (4,096/4,096 PASS) for that implementation. ares runtime for the same GEAR-003 phase discriminant and cross-emulator Tone-2 phase equivalence remain UNKNOWN. Noise-control divider reset behavior and period 0/1 in Tone-2-noise mode remain NOT RUN/UNKNOWN.
+- SMS Power documents the /16 input divider, an SMS-specific 16-bit LFSR model and a separate noise countdown whose reload period may derive from Tone 2. The manual's Clock/2, Clock/4, Clock/8 labels remain unreconciled with the reverse-engineered counter model. The derived vectors are not physical golden vectors; absolute reset/divider phase remains UNKNOWN.
+- The SMS1 PSG physical latch-acceptance edge remains UNKNOWN. The controlled write-select/acceptance differential is still pending; the physical edge itself is not required if a bounded observable compatibility commit event can be established from pinned independent emulator traces and outputs. Do not assume T3, WR deactivation or the discrete TI SN76489AN handshake.
 - Keep digital state separate from PCM/analog gain and board output network. No port `$7F` integration, mixer/CPAL or YM2413 expansion is authorized by these model PRs.
 
 ### VDP comparative evidence
