@@ -212,6 +212,7 @@ class EffectLedger:
     failure: str | None = None
     failure_history: list[str] = field(default_factory=list)
     terminal_result: Any = None
+    ambiguous_effect: str | None = None
 
     def __post_init__(self):
         if not self.pending:
@@ -223,7 +224,16 @@ class EffectLedger:
         if self.status != "pending" or not self.pending:
             raise InvalidInput("no pending effect can be applied")
         effect_id = self.pending[0]
-        value = closure()
+        try:
+            value = closure()
+        except Exception as exc:
+            # The closure may have applied an external prefix before raising.
+            self.status = "failed"
+            self.failure = str(exc)
+            self.failure_history.append(self.failure)
+            self.ambiguous_effect = effect_id
+            self.terminal_result = ("indeterminate", effect_id, str(exc))
+            raise
         self.committed[effect_id] = value
         self.pending.pop(0)
         return effect_id, value
@@ -242,12 +252,16 @@ class EffectLedger:
             "committed": tuple(self.committed.items()),
             "pending": tuple(self.pending),
             "failure": self.failure,
+            "failure_history": tuple(self.failure_history),
+            "ambiguous_effect": self.ambiguous_effect,
             "terminal_result": self.terminal_result,
         }
 
     def recover(self, owner: str, handlers: dict[str, Callable[[], Any]]):
         if owner != self.owner or self.status != "failed":
             raise InvalidInput("recovery requires explicit command from the owner")
+        if self.ambiguous_effect is not None and self.pending[:1] == [self.ambiguous_effect]:
+            raise Blocked("ambiguous effect cannot be retried or recovered")
         self.status = "pending"
         self.failure = None
         while self.pending:
@@ -269,7 +283,7 @@ class EffectLedger:
     def cancel(self, reason: str):
         if self.status == "cancelled":
             return self.terminal_result
-        if self.status != "pending" or not self.cancellable:
+        if self.status != "pending" or not self.cancellable or self.ambiguous_effect is not None:
             raise InvalidInput("operation does not permit cancellation in this state")
         if any(
             spec.irreversible and spec.effect_id in self.committed
@@ -320,7 +334,9 @@ def validate_boundary(
         raise InvalidInput("boundary provenance is incomplete")
     if provenance.evidence_class == "UNKNOWN":
         raise Blocked("UNKNOWN boundary cannot authorize an effect")
-    if provenance.evidence_class not in {"FACT", "OBSERVATION", "HYPOTHESIS/INFERENCE"}:
+    if provenance.evidence_class in {"HYPOTHESIS", "INFERENCE", "HYPOTHESIS/INFERENCE"}:
+        raise Blocked("hypothesis/inference cannot authorize an effect")
+    if provenance.evidence_class not in {"FACT", "OBSERVATION"}:
         raise InvalidInput("unknown evidence classification")
     return True
 
@@ -341,12 +357,32 @@ class WaitRecord:
             raise UnsupportedSnapshot("WAIT source is unknown")
         if self.source not in {"automatic_tw", "external_wait", "fixture_wait"}:
             raise InvalidInput("invalid WAIT source")
+        counters = (self.automatic_tws_required, self.automatic_tws_consumed,
+                    self.external_tws_consumed)
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in counters):
+            raise InvalidInput("WAIT counters must be integers")
         if self.automatic_tws_required < 0 or not (
             0 <= self.automatic_tws_consumed <= self.automatic_tws_required
         ):
             raise InvalidInput("invalid automatic TW accounting")
         if self.external_tws_consumed < 0:
             raise InvalidInput("invalid external TW accounting")
+        if not isinstance(self.samples, tuple) or any(
+            not isinstance(item, tuple) or len(item) != 3
+            or not isinstance(item[0], str) or not item[0]
+            or not isinstance(item[1], int) or isinstance(item[1], bool)
+            or not isinstance(item[2], bool)
+            for item in self.samples
+        ):
+            raise InvalidInput("malformed WAIT samples")
+        if self.external_tws_consumed > len(self.samples):
+            raise InvalidInput("external TW count exceeds preserved samples")
+        if self.source == "automatic_tw" and self.external_tws_consumed:
+            raise InvalidInput("automatic TW source cannot consume external TW")
+        if self.source == "external_wait" and (
+            self.automatic_tws_required or self.automatic_tws_consumed
+        ):
+            raise InvalidInput("external WAIT cannot claim automatic TW accounting")
         if self.state not in {"RUNNING", "WAITING"}:
             raise InvalidInput("invalid WAIT state")
         if self.state == "WAITING" and (
@@ -354,11 +390,8 @@ class WaitRecord:
         ):
             raise UnsupportedSnapshot("WAITING state lacks resume identity")
         sample_ids = [item[0] for item in self.samples]
-        if len(set(sample_ids)) != len(sample_ids) or any(
-            not item[0] or not isinstance(item[1], int) or isinstance(item[1], bool)
-            for item in self.samples
-        ):
-            raise InvalidInput("invalid WAIT sample identity or instant")
+        if len(set(sample_ids)) != len(sample_ids):
+            raise InvalidInput("duplicate WAIT sample identity")
         if self.source == "fixture_wait" and not self.samples:
             raise UnsupportedSnapshot("fixture WAIT must preserve its samples")
 
@@ -417,6 +450,8 @@ class InterruptRecord:
             raise UnsupportedSnapshot("ambiguous acknowledge effect boundary")
         if self.device_effect_presence == "present" and self.device_effect_commit == "none":
             raise InvalidInput("present device effect lacks a commit state")
+        if self.device_effect_presence == "none" and self.device_effect_commit != "none":
+            raise InvalidInput("absent device effect cannot have a commit state")
         if (
             not self.acknowledge_active
             and self.device_effect_presence == "present"
@@ -510,18 +545,20 @@ class SnapshotArtifact:
     wait: WaitRecord
     interrupt: InterruptRecord
     replay: ReplayEnvelope
+    artifact_digest: str
 
-    @property
-    def artifact_digest(self) -> str:
-        return digest({
-            "profile": self.profile,
-            "cut_id": self.cut_id,
-            "required": self.required_components,
-            "payloads": [asdict(item) for item in self.payloads],
-            "wait": asdict(self.wait),
-            "interrupt": asdict(self.interrupt),
-            "replay": asdict(self.replay),
-        })
+
+def snapshot_content_digest(
+    profile: str, cut_id: str, required: tuple[str, ...],
+    payloads: tuple[ParticipantPayload, ...], wait: WaitRecord,
+    interrupt: InterruptRecord, replay: ReplayEnvelope,
+) -> str:
+    return digest({
+        "profile": profile, "cut_id": cut_id, "required": required,
+        "payloads": [asdict(item) for item in payloads],
+        "wait": asdict(wait), "interrupt": asdict(interrupt),
+        "replay": asdict(replay),
+    })
 
 
 def capture_snapshot(
@@ -547,8 +584,12 @@ def capture_snapshot(
     replay.validate(profile)
     if replay.identity.causal_line_id == "":
         raise InvalidInput("causal line identity is required")
+    payloads = deepcopy(payloads)
+    captured_digest = snapshot_content_digest(
+        profile, cut_id, required, payloads, wait, interrupt, replay
+    )
     return SnapshotArtifact(
-        profile, cut_id, required, deepcopy(payloads), wait, interrupt, replay
+        profile, cut_id, required, payloads, wait, interrupt, replay, captured_digest
     )
 
 
@@ -587,6 +628,12 @@ def restore_snapshot(
         raise InvalidInput("caller-owned RestoreRegistry is required")
     if artifact.profile != expected_profile or artifact.replay.identity.causal_line_id != parent_line:
         raise InvalidInput("snapshot profile or parent causal line mismatch")
+    actual_digest = snapshot_content_digest(
+        artifact.profile, artifact.cut_id, artifact.required_components,
+        artifact.payloads, artifact.wait, artifact.interrupt, artifact.replay,
+    )
+    if actual_digest != artifact.artifact_digest:
+        raise InvalidInput("snapshot content digest mismatch")
     # Revalidate all immutable components before creating a published result.
     checked = capture_snapshot(
         artifact.profile, artifact.cut_id, artifact.required_components,

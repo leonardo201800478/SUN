@@ -22,7 +22,9 @@ python -m unittest discover -s SUN-V2/verification/r5-critical-contract-model -v
 
 ## Evidence boundary
 
-The profile, component set, payloads and cut IDs in tests are abstract fixtures. They do not establish a physical SMS boundary or prove that the production CPU, bus, VDP, PSG and CHRONOS can currently contribute such payloads.
+The profile, component set, payloads and cut IDs in tests are abstract fixtures. They do not establish a physical SMS boundary or prove that the production CPU, bus, VDP, PSG and CHRONOS can currently contribute such payloads. Provenance fixtures do not authenticate a source, profile or hardware revision; they only model identity and scope for the contract. A fixture classified as HYPOTHESIS/INFERENCE cannot authorize an effect.
+
+If an effect closure raises after it may have applied an external prefix, the model records that effect as indeterminate and blocks retry, recovery and cancellation at that frontier. This fail-closed state does not establish device atomicity or a safe hardware recovery procedure; it leaves the operation unresolved until an explicit contract can represent the actual subeffects.
 
 R1 §16.1 is modeled using a common integer coordinate only as an abstract comparison domain. The converter test uses an arbitrary integer ratio to prove remainder/phase preservation, chunk invariance and residual snapshot/restore; it selects no tick frequency, physical phase, epoch, hardware ordering or production time representation.
 

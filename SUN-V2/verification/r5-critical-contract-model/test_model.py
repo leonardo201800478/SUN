@@ -190,6 +190,28 @@ class EffectAtomicityAndCancellationTests(unittest.TestCase):
         self.assertEqual(ledger.status, "pending")
         self.assertEqual(tuple(ledger.committed), ("read-sample", "write-commit"))
 
+    def test_closure_failure_after_external_prefix_is_ambiguous_and_not_recoverable(self):
+        ledger = EffectLedger("bus", (EffectSpec("write", True),))
+        external = []
+        def partial_then_raise():
+            external.append("prefix-applied")
+            raise RuntimeError("failed-inside-closure")
+        with self.assertRaisesRegex(RuntimeError, "failed-inside-closure"):
+            ledger.apply_next(partial_then_raise)
+        self.assertEqual(ledger.status, "failed")
+        self.assertEqual(ledger.pending, ["write"])
+        retry_record = ledger.retry()
+        self.assertEqual(retry_record["status"], "failed")
+        self.assertEqual(retry_record["ambiguous_effect"], "write")
+        self.assertEqual(retry_record["terminal_result"], ("indeterminate", "write", "failed-inside-closure"))
+        before_cancel = ledger.retry()
+        with self.assertRaises(InvalidInput):
+            ledger.cancel("unsafe")
+        self.assertEqual(ledger.retry(), before_cancel)
+        with self.assertRaises(Blocked):
+            ledger.recover("bus", {"write": lambda: external.append("duplicated")})
+        self.assertEqual(external, ["prefix-applied"])
+
     def test_reversible_committed_effect_does_not_automatically_close_cancel_window(self):
         ledger = EffectLedger(
             owner="bus",
@@ -228,6 +250,18 @@ class BoundaryProvenanceTests(unittest.TestCase):
                 provenance, device_id="sms-vdp", profile="SG1000-NTSC",
                 revision="315-5124-r1", operation="data-port-write",
             )
+
+    def test_hypothesis_and_inference_cannot_authorize_effect(self):
+        for classification in ("HYPOTHESIS", "INFERENCE", "HYPOTHESIS/INFERENCE"):
+            provenance = BoundaryProvenance(
+                "sms-vdp", "SMS1-NTSC", "315-5124-r1", "data-port-write",
+                "evidence-001", classification, "R1-v0.3.22",
+            )
+            with self.subTest(classification=classification), self.assertRaises(Blocked):
+                validate_boundary(
+                    provenance, device_id="sms-vdp", profile="SMS1-NTSC",
+                    revision="315-5124-r1", operation="data-port-write",
+                )
 
     def test_unknown_boundary_cannot_authorize_effect(self):
         provenance = BoundaryProvenance(
@@ -316,6 +350,18 @@ class CompositeSnapshotTests(unittest.TestCase):
                 wait, self.make_irq(), self.make_replay(),
             )
 
+    def test_wait_cross_field_invariants_reject_missing_samples_auto_external_and_bool(self):
+        cases = (
+            replace(self.make_wait(), external_tws_consumed=7, samples=()),
+            replace(self.make_wait(), source="automatic_tw", external_tws_consumed=1),
+            replace(self.make_wait(), automatic_tws_required=True),
+            replace(self.make_wait(), samples=(("T2", 100, 1),)),
+            replace(self.make_wait(), samples=(("bad",),)),
+        )
+        for wait in cases:
+            with self.subTest(wait=wait), self.assertRaises((InvalidInput, UnsupportedSnapshot)):
+                wait.validate()
+
     def test_waiting_snapshot_preserves_source_budget_samples_and_resume_point(self):
         artifact = self.make_snapshot()
         self.assertEqual(artifact.wait.source, "fixture_wait")
@@ -359,6 +405,16 @@ class CompositeSnapshotTests(unittest.TestCase):
 
     def test_closed_ack_with_pending_required_effect_is_rejected(self):
         impossible = replace(self.make_irq(), acknowledge_active=False)
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), impossible, self.make_replay(),
+            )
+
+    def test_absent_interrupt_device_effect_requires_none_commit(self):
+        impossible = replace(
+            self.make_irq(), device_effect_presence="none", device_effect_commit="pending"
+        )
         with self.assertRaises(InvalidInput):
             capture_snapshot(
                 self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
@@ -485,6 +541,21 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertEqual(sibling.causal_line_id, "line-b")
         self.assertEqual(len(registry2.records), 2)
         self.assertNotEqual(registry2.records[0].child_line, registry2.records[1].child_line)
+
+    def test_restore_rejects_replaced_payload_with_stale_digest_without_mutation(self):
+        artifact = self.make_snapshot()
+        original_digest = artifact.artifact_digest
+        modified_payloads = (replace(artifact.payloads[0], payload_digest="f" * 64),) + artifact.payloads[1:]
+        tampered = replace(artifact, payloads=modified_payloads)
+        registry = RestoreRegistry()
+        with self.assertRaises(InvalidInput):
+            restore_snapshot(
+                tampered, expected_profile=self.PROFILE, parent_line="line-root",
+                restore_operation_id="restore-tampered", new_line_id="line-child",
+                registry=registry,
+            )
+        self.assertEqual(registry, RestoreRegistry())
+        self.assertEqual(tampered.artifact_digest, original_digest)
 
     def test_restore_rejects_profile_mismatch_without_publishing(self):
         artifact = self.make_snapshot()
