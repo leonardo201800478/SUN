@@ -123,7 +123,7 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup default 1.99.1
+          rustup default 1.100.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Assert root Cargo discovery is disabled
         shell: pwsh
@@ -156,7 +156,7 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup default 1.99.1
+          rustup default 1.100.1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Parse active PowerShell scripts
         shell: pwsh
