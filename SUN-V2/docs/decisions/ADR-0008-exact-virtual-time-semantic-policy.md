@@ -48,6 +48,6 @@ A política semântica pode permanecer estável sem antecipar uma codificação 
 
 Após autorização R5, criar protótipo aritmético descartável, separado de produção, com propriedades de monotonicidade, chunk invariance, conversão exata, limites/overflow, perfis e serialização. Selecionar tipos concretos somente após comparação diferencial com R2, prova de bounds e benchmark no ambiente-alvo.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.  
-**R5:** NOT APPROVED.  
+**Decisão:** PENDING OWNER ACCEPTANCE.
+**R5:** NOT APPROVED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
