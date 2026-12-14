@@ -22,13 +22,19 @@
 | Gate | Escopo | Critério mínimo de saída | Se não passar |
 |---|---|---|---|
 | G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; produção autorizada somente no escopo aprovado | BLOCKED; nenhum código de produção |
-| G1 — alvo de gameplay | Jogo SMS local e perfil | Título, região/revisão, perfil, SHA-256, cenário, inputs, legitimidade de uso e operações mapeadas; ROM permanece local | BLOCKED para alegação de gameplay/compatibilidade |
+| G1 — alvo de gameplay | Kenseiden (Japan), dump local e perfil | Título selecionado; ainda exige arquivo/revisão exatos, SHA-256, perfil, cenários automatizados, inputs, legitimidade de uso e operações mapeadas; ROM permanece local | BLOCKED para alegação de gameplay/compatibilidade até fixar o artefato |
 | G2 — bus/adapter | BUS-A01/A04 e BUS-A02..A08 aplicáveis | Prefixo SAMPLE/COMMIT, retry idempotente, atomicidade ou ledger parcial, irreversibilidade por efeito, fail/recover explícito, A(E) global antes da mutação, provenance tipada e testes adversariais | Operações dependentes ficam BlockUnresolved |
 | G3 — fatia vertical integrada | Z80, bus/memória, VDP 315-5124, PSG SN76489 e coordenação CHRONOS | Jogo-alvo executa cenário fixado; traces causais reproduzíveis; IRQ/WAIT e fronteiras necessárias mapeadas; estado/saídas determinísticos; nenhum suporte extrapolado | Bloquear apenas operações/perfil não demonstrados; corrigir antes de habilitar |
 | G4 — compatibilidade diferencial | Operações exercitadas pelo jogo e fixtures auxiliares | Comparação com pelo menos duas referências independentes quando viável; versões/commits e binários pinados; divergências analisadas, não votadas; cada claim limitado ao corpus | OBSERVATION/UNKNOWN; manter BlockUnresolved |
 | G5 — snapshot/replay | Corte composto real | CPU, bus, memória, VDP, PSG, WAIT/TW, IRQ/NMI, deadlines, transações/efeitos e replay identity/log/digest/cursor no mesmo corte; restore atômico; continuous-vs-restored equivalente | Snapshot/replay desabilitado; UnsupportedSnapshot sem artefato/mutação |
 | G6 — performance | Runtime Rust integrado | A/B no mesmo build/workload/ambiente; p50/p95/p99, alocações, memória, throughput; headless separado de frame pacing, input-to-photon, WGPU/VSync e CPAL underruns | Não declarar 60 FPS ou benefício; pausar feature e otimizar |
 | G7 — host e release | Slint, WGPU, CPAL, input/SDL3, lifecycle e rollback | API coarse-grained; host não altera tempo virtual; start/pause/stop/reset/load_rom/step_frame; CI/testes e rollback reproduzíveis | Não publicar release nem habilitar feature |
+
+### 2.1 Alvo escolhido e função na validação
+
+**Kenseiden (Japan) foi selecionado pelo responsável** como alvo gameplay-first, pela extensão/automatização do gameplay, valor de benchmark e suporte FM. A lista de compatibilidade consultada no SMS Power marca `Kenseiden` e `Kenseiden (JP)` como FM `Ok`. A documentação de planejamento já existente no projeto, porém, posiciona Kenseiden Japan como benchmark secundário, OutRun como benchmark principal de desempenho e Phantasy Star Japan Rev 1 como teste específico de inicialização/continuidade FM. Preservar esses papéis: Kenseiden amplia o cenário gameplay/FM, mas não substitui os outros dois casos.
+
+A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo. O arquivo ROM exato, revisão do dump, SHA-256 e perfil regional ainda estão pendentes; não versionar a ROM.
 
 ## 3. Gate G2 — critérios detalhados do adapter
 
