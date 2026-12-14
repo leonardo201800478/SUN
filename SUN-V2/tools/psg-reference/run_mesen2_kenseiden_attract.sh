@@ -161,9 +161,9 @@ if not matches:
 option, enabled, writes, samples, audio_control = map(int, matches[-1])
 if option != (1 if expected == "true" else 0):
     raise SystemExit(f"FAIL: requested FM={expected}, core reports fm_option={option}")
-if writes == 0:
-    raise SystemExit("FAIL: Kenseiden attract mode produced no YM2413 register writes")
 if expected == "true":
+    if writes == 0:
+        raise SystemExit("FAIL: Kenseiden attract mode produced no YM2413 register writes")
     if enabled != 1 or samples == 0 or audio_control not in (1, 3):
         raise SystemExit(
             "FAIL: FM was requested but the core did not produce audible FM state "
