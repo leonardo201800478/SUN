@@ -38,7 +38,7 @@ BUS-A02, BUS-A03, BUS-A05 beyond the narrow explicit-recovery discriminant, BUS-
 4. A transaction cannot complete while any declared SAMPLE/COMMIT marker remains pending; snapshot/restore preserves the accepted prefix and terminal retry registry.
 5. Complete and cancel are independently terminal and idempotent.
 6. Conflicting same-key descriptors fail without changing the digest.
-7. Pending and Failed retries do not advance; only explicit owner recovery resumes the first pending suffix marker.
+7. Pending and Failed retries do not advance; only explicit owner recovery resumes the first pending SAMPLE or COMMIT suffix marker.
 8. Capacity exhaustion rejects without evicting existing terminal records.
 9. Invalid non-prefix snapshots are rejected.
 
