@@ -31,11 +31,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run independent BUS-A01/BUS-A04 contract suite
+        env:
+          SUN_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python SUN-V2/verification/r5-bus-contract-model/run_suite.py
       - name: Upload exact-SHA contract report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: r5-bus-contract-${{ runner.os }}-${{ github.sha }}
+          name: r5-bus-contract-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: r5-bus-contract-report.json
           if-no-files-found: error
