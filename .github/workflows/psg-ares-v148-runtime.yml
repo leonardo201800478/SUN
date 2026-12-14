@@ -58,7 +58,7 @@ jobs:
 
       - name: Restore pinned, instrumented ares SMS runtime
         id: ares-cache
-        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
         with:
           path: ${{ runner.temp }}/ares/build/rundir
           key: ares-ms-psg-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py') }}-release-v2
