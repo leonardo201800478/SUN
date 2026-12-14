@@ -1,6 +1,6 @@
 # SUN V2 — Licensing Decision Record: SUN-CNR 1.0
-**Date:** 2026-12-14  
-**Status:** PROPOSED — OWNER AUTHORIZATION TO PREPARE DRAFT; LEGAL REVIEW AND RIGHTS CLEARANCE REQUIRED  
+**Date:** 2026-12-14
+**Status:** PROPOSED — OWNER AUTHORIZATION TO PREPARE DRAFT; LEGAL REVIEW AND RIGHTS CLEARANCE REQUIRED
 **Scope:** SUN V2 only; no change to legacy V1 or third-party materials
 
 ## 1. Context
