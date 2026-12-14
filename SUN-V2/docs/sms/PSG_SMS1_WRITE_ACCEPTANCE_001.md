@@ -104,6 +104,29 @@ Sources:
 - TI SN76489AN datasheet, interface and data-transfer timing: https://lekstutis.com/Artie/CHROMAtrs/SN76489AN_Specs.pdf
 - SMS Power, GG Official Docs, PSG Manual: https://www.smspower.org/Development/GGOfficialDocs
 
+
+## 6.1 OBSERVATION — the integrated Sega PSG does not expose the discrete SN76489AN busy handshake
+
+The discrete TI SN76489AN datasheet describes a READY output and an approximately 32-input-clock data-transfer interval. That behavior belongs to the discrete chip/interface described by TI; it is not evidence that SMS1's integrated Sega VDP PSG stalls the Z80 for 32 clocks.
+
+Two SMS Power discussions distinguish the discrete and integrated cases:
+
+- In the 2016 *SN76489 & YM2413 Questions* discussion, a contributor states that the discrete SN76489 busy output is wired to Z80 `/WAIT` on SC-3000/SG-1000, while Sega VDP versions do not expose that busy output and can accept data as fast as the CPU sends it. This is a community reverse-engineering statement, classified **OBSERVATION**, not a Sega-published pin-level specification.
+- In the 2018 *SN76489/Sega PSG and CPU waits* discussion, Tom Harte notes that the available SMS schematic does not show a VDP-to-`/WAIT` connection and appears to connect `/WAIT` only to the cartridge port. Charles MacDonald confirms the discrete SC-3000 SN76489A stalls the CPU through `/WAIT`; his explanation that Sega's integrated PSG likely changed to an asynchronous/faster interface is explicitly a **HYPOTHESIS**, not a measured SMS1 result.
+
+**Compatibility consequence:** do not import the discrete SN76489AN's 32-clock READY/WAIT handshake into the SMS1 integrated PSG model, and do not invent automatic Z80 TW or external WAIT for ordinary SMS1 PSG writes. This narrows the R1 bus contract for the SMS1 profile but does not identify the internal PSG register-latch acceptance edge or prove zero-latency state mutation.
+
+### Required fastest-CPU-stimulus discriminant
+
+The existing candidate-specific protocol fixture spaces alternating writes by 19 T-states from OUT start to OUT start (7T `LD A,n` plus 12T `OUT (C),A`). Add a separate no-gap burst using preloaded Z80 registers and consecutive `OUT (C),r` instructions, each 12 T-states, with C fixed to the PSG port and B/D/E/H/L/A carrying the latch/data sequence. Preserve the existing 19T ROM/hash unchanged. Run both 7E and 7F low-byte variants, and capture emulator-side write dispatch plus post-write register state/PCM where available.
+
+A 12T CPU burst can show whether a software reference drops or delays writes under the fastest ordinary OUT sequence. It remains a CPU stimulus and emulator observation, not a physical 315-5124 latch measurement.
+
+Sources:
+- TI SN76489AN datasheet, data transfer and READY: https://lekstutis.com/Artie/CHROMAtrs/SN76489AN_Specs.pdf
+- SMS Power, [SN76489 & YM2413 Questions](https://www.smspower.org/forums/15919-SN76489YM2413Questions), 2016.
+- SMS Power, [SN76489/Sega PSG and CPU waits](https://www.smspower.org/forums/17233-SN76489SegaPSGAndCPUWaits), 2018.
+
 ## 7. UNKNOWN — internal acceptance edge
 
 The available evidence does not establish whether the SMS1 integrated PSG register latch accepts data on:
