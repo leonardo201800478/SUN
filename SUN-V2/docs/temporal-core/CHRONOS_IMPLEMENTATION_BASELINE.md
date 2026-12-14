@@ -2,6 +2,8 @@
 
 **Data:** 2026-12-05
 **Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção
+
+> **Nota de governança vigente — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED e NO CANDIDATE SELECTED. Este documento é um conjunto de propostas para avaliação, não uma baseline ratificada. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher, single-thread, granularidade de avanço e interfaces continuam sujeitos à comparação contra R1 v0.3.22, R2 v0.3.22, evidências R3/R4 e revisão adversarial. A seção 5 não seleciona definitivamente uma estrutura de agenda; o dossiê R5 mantém essa decisão aberta. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
 **Alvo inicial:** Sega Master System (SMS)
 **Base de evidência:** crates `chronos-time` e `chronos-coordinator` existentes; R1 v0.3.20 publicada na main pela PR #1567, ainda NÃO APROVADA; oráculos R2 históricos; protótipos R3/P-A/P-D/P-E; auditorias e benchmarks do SUN.
 
@@ -42,9 +44,9 @@ A arquitetura híbrida é a escolha de engenharia para implementação; não afi
 - Evitar alocação por T-state/instrução/evento recorrente; reservar capacidade e manter hot paths sem alocação sempre que possível.
 - Medir throughput headless, frame pacing, áudio e apresentação separadamente.
 
-## 3. Representação temporal escolhida
+## 3. Representação temporal — proposta para deliberação R5
 
-### 3.1 Modelo
+### 3.1 Modelo candidato
 
 - `MachineTime(u128)` é a coordenada inteira monotônica do perfil ativo.
 - Cada domínio mantém ciclos locais, razão reduzida e resto/fase residual exata.
@@ -53,7 +55,7 @@ A arquitetura híbrida é a escolha de engenharia para implementação; não afi
 - Frequência nominal, divisor, fase inicial, reset phase, revisão do hardware e incerteza continuam campos separados do perfil.
 - Não assumir alinhamento físico de fases só porque frequências são múltiplas matemáticas.
 
-### 3.2 Regra de uso no hot path
+### 3.2 Regra de uso proposta no hot path
 
 O Z80 avança em unidades locais inteiras e o bridge converte fronteiras necessárias. Conversões e comparações racionais ocorrem nas fronteiras entre domínios, não como operação genérica em cada instrução. Fast paths inteiros só podem ser introduzidos mantendo o caminho checked e equivalência exata.
 
@@ -88,9 +90,9 @@ Antes de CPU, barramento ou dispositivo observar/alterar outro dispositivo em T,
 - A semântica de `accept_batch()` é atômica: pré-validar o lote inteiro e publicar uma única vez; erro mantém exatamente o estado anterior.
 - `input_cursor` é a quantidade de entradas consumidas do log aceito; as entradas consumidas formam prefixo contíguo.
 
-## 5. Agenda de deadlines — escolha de implementação
+## 5. Agenda de deadlines — candidata para avaliação
 
-Adotar uma **agenda binária mínima baseada em `BinaryHeap` min-oriented (`Reverse`)**, encapsulada atrás de uma API própria. A agenda conterá somente deadlines autônomos e fronteiras que exigem despacho central; não conterá cada T-state, dot ou transição interna periódica.
+Avaliar uma **agenda binária mínima baseada em `BinaryHeap` min-oriented (`Reverse`)**, encapsulada atrás de uma API própria, como candidata de implementação. A adoção permanece pendente da decisão R5 e da validação exigida. A agenda conterá somente deadlines autônomos e fronteiras que exigem despacho central; não conterá cada T-state, dot ou transição interna periódica.
 
 Cada entrada contém:
 - instante exato comum;
@@ -117,7 +119,7 @@ Cancelamento/substituição usa owner + identity + generation. Entradas antigas 
 
 Capacidade inicial é reservada na criação da máquina. O hot path não deve alocar por T-state. Snapshot serializa a agenda em ordem normalizada, independente da disposição interna do heap.
 
-**Por que BinaryHeap:** fila mínima contígua, inserção/remoção O(log n), implementação padrão e simples, adequada a eventos esparsos. Não se declara ganho medido sobre BTreeMap; a decisão é uma baseline de engenharia, e só será reaberta se benchmark integrado mostrar custo material ou crescimento por cancelamentos.
+**Justificativa da hipótese BinaryHeap:** fila mínima contígua, inserção/remoção O(log n), implementação padrão e simples, potencialmente adequada a eventos esparsos. Não se declara ganho medido sobre BTreeMap. A comparação ainda precisa considerar requisitos R1/R2, snapshot normalizado, cancelamento, capacidade, crescimento por entradas obsoletas e benchmark integrado; nenhuma estrutura está selecionada nesta fase.
 
 ## 6. Transações de barramento e Z80
 
@@ -161,7 +163,7 @@ Restore valida tudo antes da publicação. Falha retorna erro sem substituir par
 
 ## 8. Paralelismo e fronteira com host
 
-Primeira implementação: coordenador single-thread, sem uma thread por dispositivo. O determinismo e a ausência de contenção têm prioridade; paralelismo só será considerado após perfil demonstrar gargalo e uma fronteira causal segura.
+Hipótese inicial a avaliar: coordenador single-thread, sem uma thread por dispositivo. O determinismo e a ausência de contenção são critérios; single-thread não está ratificado como decisão de produção. Paralelismo só poderá ser considerado após perfil demonstrar gargalo e uma fronteira causal segura.
 
 CHRONOS não depende de relógio de parede, VSync, WGPU, Slint, CPAL, SDL3 ou callbacks de host. Vídeo/áudio consomem saídas temporizadas; underrun, VSync e latência de apresentação nunca alteram o tempo virtual.
 
@@ -208,4 +210,4 @@ Diferenças de microbenchmark sem impacto em gameplay, correção, memória ou l
 
 Este documento consolida uma **baseline proposta** para deliberação R5. Não altera contratos R1, não aprova R2/R3/R4/R5, não promove protótipos a produção e não autoriza implementação antes da aprovação vigente de R5.
 
-R1 v0.3.20 foi publicada na main pela PR #1567, mas permanece NÃO APROVADA até revisão independente e aprovação explícita de EXIT-01/02/03. As lacunas AUD-015–019 são validações/composições R2, não decisões adicionais de R1. Após R1, executar somente a revalidação necessária para os contratos efetivamente alterados e avançar pelos gates sem repetir campanhas já concluídas.
+Este documento foi originalmente elaborado contra a publicação da R1 v0.3.20 pela PR #1567. Esse estado é histórico e foi supersedido: a autoridade vigente é R1 v0.3.22 APROVADA, conforme `R1_TEMPORAL_CONTRACTS.md` e seu closeout. Todas as propostas deste documento devem ser reavaliadas contra R1 v0.3.22 e R2 v0.3.22; a menção histórica a v0.3.20 não representa o estado atual. As lacunas AUD-015–019 são validações/composições R2, não decisões adicionais de R1. Não repetir campanhas já concluídas sem risco novo ou contraexemplo.
