@@ -1,7 +1,7 @@
 import unittest
 
 from model import (
-    AdapterModel, CapacityExceeded, Descriptor, InvalidInput,
+    AdapterModel, Blocked, CapacityExceeded, Descriptor, InvalidInput,
     MarkerReceipt, OutOfOrder,
 )
 
@@ -133,7 +133,7 @@ class BusA01OrderedPrefixTests(unittest.TestCase):
 class BusA04TerminalRetryTests(unittest.TestCase):
     def test_complete_retry_returns_exact_terminal_record_after_restore(self):
         model = AdapterModel()
-        desc = descriptor(transaction_id=21)
+        desc = descriptor(transaction_id=21, sample_plan=(3,), commit_plan=())
         tx = model.admit(desc)
         tx.apply_marker("sample", 3, lambda: "sampled")
         terminal = model.complete(desc.key, {"read": 0x5A})
@@ -145,6 +145,25 @@ class BusA04TerminalRetryTests(unittest.TestCase):
         self.assertEqual(retry.status, "completed")
         self.assertEqual(retry.terminal_result, terminal.terminal_result)
         self.assertEqual(restored.digest(), before)
+
+    def test_complete_blocks_until_every_declared_marker_is_applied(self):
+        model = AdapterModel()
+        desc = descriptor(transaction_id=30, sample_plan=(3, 17), commit_plan=(8,))
+        tx = model.admit(desc)
+        before = model.digest()
+        with self.assertRaises(Blocked):
+            model.complete(desc.key, "premature")
+        self.assertEqual(model.digest(), before)
+        self.assertEqual(tx.status, "pending")
+
+    def test_restore_rejects_completed_snapshot_with_pending_markers(self):
+        model = AdapterModel()
+        desc = descriptor(transaction_id=31, sample_plan=(3, 17), commit_plan=())
+        tx = model.admit(desc)
+        tx.status = "completed"
+        tx.terminal_result = ("completed", "forged")
+        with self.assertRaises(InvalidInput):
+            AdapterModel.restore(model.snapshot())
 
     def test_cancel_retry_returns_exact_terminal_record_after_restore(self):
         model = AdapterModel()
@@ -161,7 +180,7 @@ class BusA04TerminalRetryTests(unittest.TestCase):
 
     def test_conflicting_descriptor_is_invalid_before_mutation_and_after_restore(self):
         model = AdapterModel()
-        original = descriptor(transaction_id=23)
+        original = descriptor(transaction_id=23, sample_plan=(), commit_plan=())
         model.admit(original)
         model.complete(original.key, ("done", 123))
         restored = AdapterModel.restore(model.snapshot())
@@ -227,7 +246,7 @@ class BusA04TerminalRetryTests(unittest.TestCase):
 
     def test_capacity_rejects_without_evicting_terminal_identity(self):
         model = AdapterModel(max_entries=1)
-        first = descriptor(transaction_id=27)
+        first = descriptor(transaction_id=27, sample_plan=(), commit_plan=())
         model.admit(first)
         model.complete(first.key, "done")
         before = model.digest()
