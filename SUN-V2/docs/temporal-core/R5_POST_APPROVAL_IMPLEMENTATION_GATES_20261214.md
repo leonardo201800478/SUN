@@ -1,8 +1,8 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
-**Date:** 2026-12-14  
-**Status:** PLAN PROPOSAL — NOT AUTHORIZED BEFORE R5  
-**Normative baseline:** R1 v0.3.22 / R2 v0.3.22  
+**Date:** 2026-12-14
+**Status:** PLAN PROPOSAL — NOT AUTHORIZED BEFORE R5
+**Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — PROPOSED / PENDING OWNER RATIFICATION
 
 > Este plano só pode ser executado após aprovação formal de R5. Ele não altera a matriz normativa, não autoriza antecipação de produção e não declara operação suportada.
@@ -101,7 +101,7 @@ Cada execução deve registrar:
 
 ## 9. Estado
 
-**Gates pós-R5:** PROPOSED — NOT RUN.  
-**R5:** IN PROGRESS — NOT APPROVED.  
-**Candidate:** NONE SELECTED.  
+**Gates pós-R5:** PROPOSED — NOT RUN.
+**R5:** IN PROGRESS — NOT APPROVED.
+**Candidate:** NONE SELECTED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
