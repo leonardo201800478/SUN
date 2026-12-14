@@ -149,10 +149,9 @@ The MAME and ares source paths agree on synchronous software mutation, while Mes
 
 The external documentation adds a useful constraint for designing the next fixtures, but it does not resolve the internal 315-5124 write edge:
 
-- **FACT within the Sega Mark III Software Reference Manual Rev. 1 scope:** the published software access guidance is 16 Z80 T-states during VBlank and 29 T-states during active video for VDP access. This is a host-visible minimum spacing requirement; it does not state the internal latch/VRAM acceptance edge.
-- **OBSERVATION — SMS Power forum, 2014 test reported in the 2016 VDP Timing Constraints discussion:** the contributor reports corruption for VRAM/CRAM writes faster than 26 Z80 cycles, while address-register writes did not show the same problem. The post does not identify a complete board/ASIC/region profile or publish raw traces, so it cannot override the Sega manual or be generalized to all SMS1 revisions.
-- **OBSERVATION — SMS Power 2021 discussion:** a contributor describes one VRAM/CRAM access every 28 Z80 cycles during active display and notes CRAM-dot visual effects when palette writes occur during active display. This is developer guidance, not a pinned physical capture.
-- A separate SMS Power 2003 discussion quotes the 29T active-display rule for VRAM, CRAM and register access; it also references a test on an SMS2. Keep profile identity explicit.
+- **FACT — Sega Mark III Software Reference Manual Rev. 1, page 12:** VDP accesses must be separated by 16 Z80A T-states during VBlank and 29 Z80A T-states during active video. The manual explicitly applies the constraint to VRAM, CRAM and internal VDP registers, and says consecutive IN/OUT instructions must be separated by at least a NOP. This is a host-visible minimum access interval; it does not state the internal latch/VRAM acceptance edge. [Manual scan/OCR](https://www.shadow-eclipse.net/tipus_manuals/consoles/sega/Sega%20Master%20System%203%20Manual.pdf#page=13).
+- **OBSERVATION — SMS Power forum, 2014 test reported in the 2016 VDP Timing Constraints discussion:** the contributor reports corruption for VRAM/CRAM writes faster than 26 Z80 cycles, while address-register writes did not show the same problem. The post does not identify a complete board/ASIC/region profile or publish raw traces, so it cannot override the Sega manual or be generalized to all SMS1 revisions. [Discussion](https://www.smspower.org/forums/16298-VDPTimingConstraints).
+- A separate 2003 SMS Power discussion quotes the 29T active-display rule for VRAM, CRAM and register access and references a test on an SMS2. Keep profile identity explicit; the Mark III manual remains the direct normative source for 16T/29T.
 
 ### Consequence for the existing SUN fixtures
 
