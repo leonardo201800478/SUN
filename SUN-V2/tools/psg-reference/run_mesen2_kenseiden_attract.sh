@@ -9,6 +9,9 @@ DURATION_SECONDS="${DURATION_SECONDS:-300}"
 DISPLAY_NUMBER="${DISPLAY:-:99}"
 PULSE_SOURCE="${PULSE_SOURCE:-kenseiden.monitor}"
 
+MESEN_BIN="$(realpath "$MESEN_BIN")"
+ROM_PATH="$(realpath "$ROM_PATH")"
+
 process_alive() {
   local state
   state="$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ' || true)"
