@@ -77,9 +77,13 @@ class AdmissionSpec:
 class AdmissionBook:
     """R1 §16.1 A(E): complete participant set and exact conversions first."""
 
-    def __init__(self, spec: AdmissionSpec, participants: dict[str, Participant]):
+    def __init__(
+        self, spec: AdmissionSpec, participants: dict[str, Participant],
+        safe_horizons: dict[str, int | None] | None = None,
+    ):
         self.spec = spec
         self.participants = dict(participants)
+        self.safe_horizons = dict(safe_horizons or {})
         self.accepted: list[tuple[str, int, str]] = []
 
     def frontier(self) -> int:
@@ -109,6 +113,7 @@ class AdmissionBook:
         frontier = self.frontier()
         if instant_common <= frontier:
             raise LateInput("input timestamp is not strictly greater than A(E)")
+        self._invalidate_participant_horizons()
         self.accepted.append(candidate)
         return candidate
 
@@ -129,13 +134,21 @@ class AdmissionBook:
         for _, instant, _ in batch:
             if instant <= frontier:
                 raise LateInput("one batch member is not greater than A(E)")
+        self._invalidate_participant_horizons()
         self.accepted.extend(batch)
         return tuple(batch)
+
+    def _invalidate_participant_horizons(self):
+        # Accepted input invalidates limits that assumed its absence.
+        for participant_id in self.spec.participants:
+            if participant_id in self.safe_horizons:
+                self.safe_horizons[participant_id] = None
 
     def state_digest(self) -> str:
         return digest({
             "spec": asdict(self.spec),
             "participants": {k: asdict(v) for k, v in sorted(self.participants.items())},
+            "safe_horizons": self.safe_horizons,
             "accepted": self.accepted,
         })
 
