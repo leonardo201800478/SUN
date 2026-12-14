@@ -59,6 +59,24 @@ class ExactClockConverter:
         self.remainder = next_remainder
         return self.common_progress, self.remainder
 
+    def snapshot(self) -> tuple[int, int, int, int]:
+        return (
+            self.numerator, self.denominator,
+            self.remainder, self.common_progress,
+        )
+
+    @classmethod
+    def restore(cls, state: tuple[int, int, int, int]) -> "ExactClockConverter":
+        if len(state) != 4:
+            raise InvalidInput("invalid clock conversion snapshot")
+        numerator, denominator, remainder, common_progress = state
+        if (
+            numerator <= 0 or denominator <= 0
+            or not 0 <= remainder < denominator or common_progress < 0
+        ):
+            raise InvalidInput("incompatible clock conversion snapshot")
+        return cls(numerator, denominator, remainder, common_progress)
+
 
 @dataclass(frozen=True)
 class Participant:
