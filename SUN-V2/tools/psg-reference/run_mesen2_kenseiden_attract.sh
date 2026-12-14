@@ -144,7 +144,7 @@ grep -Eq 'mean_volume: -?[0-9]+([.][0-9]+)? dB' "$OUTPUT_DIR/audio-volumedetect.
 }
 
 # Validate the core-side FM evidence emitted at clean shutdown.
-python3 - "$LOG" "$FM_ENABLED" <<'PY'
+python3 - "$LOG" "$FM_ENABLED" "$DURATION_SECONDS" <<'PY'
 import pathlib
 import re
 import sys
@@ -177,6 +177,17 @@ print(
     f"option={option} writes={writes} generated_samples={samples} "
     f"audio_control={audio_control}"
 )
+frames = re.findall(r"SUN_KENSEIDEN_FRAME_SUMMARY frames=(\\d+)", log)
+if not frames:
+    raise SystemExit("FAIL: missing Mesen2 SMS frame-count summary")
+frame_count = int(frames[-1])
+minimum_frames = int(float(sys.argv[3]) * 59.9227434 + 0.999999)
+if frame_count < minimum_frames:
+    raise SystemExit(
+        f"FAIL: only {frame_count} SMS frames; need >= {minimum_frames} "
+        "for the requested real-time interval"
+    )
+print(f"PASS: {frame_count} emulated SMS frames (minimum {minimum_frames})")
 PY
 
 ffprobe -v error -show_entries format=duration,size \
