@@ -231,6 +231,31 @@ class BusA04TerminalRetryTests(unittest.TestCase):
         self.assertEqual(list(restored_tx.samples), [10, 40])
         self.assertEqual(restored_tx.failure_history, ["injected-after-prefix"])
 
+    def test_failed_commit_retry_requires_explicit_commit_suffix_recovery(self):
+        model = AdapterModel()
+        desc = descriptor(transaction_id=32, sample_plan=(), commit_plan=(7, 99))
+        tx = model.admit(desc)
+        calls = []
+        tx.apply_marker("commit", 7, lambda: calls.append(7) or "prefix-effect")
+        model.fail(desc.key, "failure-after-first-commit")
+        before = model.digest()
+
+        self.assertEqual(model.admit(desc).status, "failed")
+        self.assertEqual(model.digest(), before)
+        self.assertEqual(calls, [7])
+
+        restored = AdapterModel.restore(model.snapshot())
+        recovered = restored.recover_marker(
+            desc.key, desc.owner, "commit", 99,
+            lambda: calls.append(99) or "suffix-effect",
+        )
+        self.assertEqual(recovered, MarkerReceipt(99, "suffix-effect"))
+        self.assertEqual(calls, [7, 99])
+        self.assertEqual(
+            restored.transactions[desc.key].effects,
+            [(7, "prefix-effect"), (99, "suffix-effect")],
+        )
+
     def test_wrong_owner_cannot_recover(self):
         model = AdapterModel()
         desc = descriptor(transaction_id=26)
