@@ -1,11 +1,13 @@
 # SUN V2 — instruções permanentes do projeto
 
+> **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.
+
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão explícita do responsável registrada no closeout vigente; R5 **IN PROGRESS — NÃO APROVADO**; NO CANDIDATE SELECTED. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos, com operações dependentes bloqueadas por `BlockUnresolved` até os critérios verificáveis da matriz R5. N02 é aceita apenas no escopo documentado de PSG/VDP; UNKNOWNs permanecem. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão explícita do responsável registrada no closeout vigente; R5 **IN PROGRESS — NÃO APROVADO**; Modelo F aceito como arquitetura semântica; tipo concreto e estrutura de agenda adiados. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos, com operações dependentes bloqueadas por `BlockUnresolved` até os critérios verificáveis da matriz R5. N02 é aceita apenas no escopo documentado de PSG/VDP; UNKNOWNs permanecem. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 ## 1. Papel, missão e escopo
 

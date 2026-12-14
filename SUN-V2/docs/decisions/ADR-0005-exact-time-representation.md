@@ -1,6 +1,6 @@
 # ADR-0005 — política de representação exata do tempo virtual
 
-> **Estado vigente após reset de governança de 04/12/2026:** esta ADR permanece como proposta/decisão histórica de 30/11/2026, mas não é aprovação normativa/arquitetural vigente. R1 e R5 atuais estão **NÃO APROVADOS**; a política e sua codificação precisam ser reavaliadas antes de qualquer implementação de produção.
+> **Estado vigente após reset de governança de 04/12/2026:** esta ADR permanece como proposta/decisão histórica de 30/11/2026, mas não é aprovação arquitetural vigente de R5. **R1 v0.3.22 está APROVADA** no closeout vigente; a aceitação histórica aqui registrada foi avaliada contra R1 v0.3.18 e precisa ser reavaliada contra a baseline atual antes de ser ratificada novamente. R5 permanece **NÃO APROVADA** e não autoriza implementação de produção.
 
 - **Status histórico:** ACCEPTED BY OWNER em 30/11/2026 para a política semântica; não constitui aprovação vigente após reset de governança de 04/12/2026.
 - **Data:** 2026-11-30.
