@@ -1,6 +1,6 @@
 # SUN V2 — R4 closeout candidate (13/12/2026)
 
-**Gate:** R4 IN PROGRESS — NOT APPROVED
+**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED
 **Base:** `main` at `914067f546a9071a2c6fbe319462542683b93fe6`
 **Purpose:** consolidate the current adversarial review and record the remaining software-reference evidence work for R4.
 **Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
@@ -177,7 +177,7 @@ R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for con
 
 ### PSG executable identity
 
-The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. N02 must not be closed for owner acceptance until this rerun is reconciled.
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. This rerun and source-level discrepancy are now reconciled; N02 remains subject only to explicit owner acceptance of the bounded limitation.
 
 ### Updated status
 
