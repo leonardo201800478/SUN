@@ -60,7 +60,7 @@
 - **Obrigatório antes de congelar o alvo:** título, região/revisão, perfil, caminho/identidade local, ROM SHA-256, cenário e sequência de inputs; mapear todas as operações requeridas.
 - **ROMs diagnósticas:** fixtures auxiliares, não substitutos de gameplay. ROMs/BIOS não serão versionadas.
 - **Decisão do responsável:** ACCEPTED — Kenseiden (Japan) como alvo gameplay-first. Motivação declarada: gameplay automatizável/abrangente, benchmark e exercício de suporte FM.
-- **Identidade binária:** PENDING — ainda é necessário identificar o arquivo ROM local exato, região/revisão do dump e SHA-256. A seleção do título não equivale à fixação do artefato.
+- **Identidade binária:** FIXED — arquivo `Kenseiden (Japan).sms`, 262.144 bytes, SHA-256 `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`. O responsável confirmou expressamente que se trata de um dump válido. A identidade binária é determinada pelo SHA-256; a revisão comercial/proveniência histórica não é requisito bloqueador para esta campanha.
 
 ### 7.2 Identidade do artefato ROM recebido
 
@@ -70,9 +70,31 @@
 **Cabeçalho Sega:** assinatura `TMR SEGA` presente em `0x7FF0`; campo de região declara Japão; campo de tamanho declara 256 KiB.  
 **Checksum do cabeçalho:** armazenado `0xD863`; soma recalculada dos bytes fora do cabeçalho também `0xD863` — MATCH.
 
-**Classificação da evidência:** OBSERVATION para nome/tamanho/hash/bytes do cabeçalho/checksum calculado. A região japonesa é declarada pelo cabeçalho (FACT sobre o conteúdo do campo, não sobre procedência). A revisão comercial exata, origem/proveniência do dump e correspondência com uma revisão catalogada permanecem UNKNOWN; a busca pública pelo SHA-256 não retornou correspondência verificável.
+**Classificação da evidência:** OBSERVATION para nome/tamanho/hash/bytes do cabeçalho/checksum calculado. A região japonesa é declarada pelo cabeçalho (FACT sobre o conteúdo do campo). **Validade do dump:** CONFIRMADA PELO RESPONSÁVEL. A revisão comercial exata e a proveniência histórica não foram independentemente catalogadas, mas não bloqueiam o uso do artefato selecionado, cuja identidade está fixada pelo SHA-256.
 
-**Estado da fixação:** identidade binária local agora FIXED pelo SHA-256 acima. O perfil pretendido é SMS Japan, sujeito à confirmação no manifesto de execução. Cenários automatizados, sequência de inputs e prova de FM ativo continuam PENDING. A ROM permanece fora do repositório e não foi enviada ao GitHub.
+**Estado da fixação:** identidade binária FIXED e dump VALID (confirmação do responsável). Perfil pretendido: SMS Japan, a confirmar no manifesto de execução. Cenários e roteiro semântico definidos abaixo; offsets exatos de input, captura de referência e prova executável de FM ativo continuam PENDING. A ROM permanece fora do repositório e não foi enviada ao GitHub.
+
+
+### 7.3 Matriz proposta de cenários Kenseiden
+
+Os cenários abaixo são **PLAN / NOT RUN**. São derivados do fluxo de jogo documentado; não representam resultados já obtidos pelo SUN. Os scripts devem ser gravados como sequência de inputs por frame somente depois de uma captura de referência reproduzível, sem inventar offsets temporais.
+
+| ID | Cenário | Preparação e estímulo | Evidência/critério | Estado |
+|---|---|---|---|---|
+| KEN-BOOT-01 | Cold boot até título | Reset/power-on lógico; nenhum input até estabilizar o título | ROM SHA, perfil, frame inicial, framebuffer/digest e estado de áudio reproduzíveis | PLAN / NOT RUN |
+| KEN-GAME-01 | Round 1 — Higo | Iniciar pelo botão 1; roteiro de movimento, espada (1), salto (2), direção e interação conforme checkpoints observados | Transições de estado, leitura/escrita/porta, VRAM/CRAM, IRQ/WAIT realmente exercitados; digest por checkpoint | PLAN / NOT RUN |
+| KEN-GAME-02 | Round 2 — Chikuzen e chefe | Concluir Higo, seguir para Chikuzen; registrar combate contra Fire Wheel Warlock e obtenção do pergaminho | Estado de vida/progressão, transição chefe/pergaminho, eventos e saída determinísticos | PLAN / NOT RUN |
+| KEN-MAP-01 | Mapa e escolha de rota | Após limpar Round 2, usar botão 1 para percorrer destinos e botão 2 para confirmar | Estado do mapa, destino selecionado e transição reproduzíveis; não usar cheat de seleção de fase | PLAN / NOT RUN |
+| KEN-TRAIN-01 | Campo de treinamento | Alcançar o primeiro treinamento pela progressão normal; registrar input de esquiva e resultado | Colisão, movimento, temporização de projéteis e resultado do treinamento reproduzíveis | PLAN / NOT RUN |
+| KEN-BOSS-01 | Ciclo de chefe | Repetir combate do chefe de Chikuzen com roteiro fixo de aproximação/ataque/salto | Padrões observáveis, dano, knockback, morte/vitória e transição sem divergência | PLAN / NOT RUN |
+| KEN-FM-BOOT-01 | FM no título | Perfil SMS Japan com YM2413 habilitado; iniciar sem input e capturar desde o boot | Escritas/enable do FM correlacionadas com saída FM; captura PCM e trace de registradores | PLAN / NOT RUN |
+| KEN-FM-MAP-01 | FM no mapa | Capturar a música do mapa após progressão natural | Mudança de sequência FM e saída sonora determinísticas na transição | PLAN / NOT RUN |
+| KEN-FM-GAME-01 | FM em gameplay | Capturar trecho estável de Round 1 e Round 2 | Escritas YM2413, estados/registradores e PCM correlacionados; provar FM ativo no trecho, não inferir pelo nome do jogo | PLAN / NOT RUN |
+| KEN-FM-TRANS-01 | Transição de música | Capturar round → chefe → resultado/mapa | Sem estado FM obsoleto, perda indevida de escrita ou transição não determinística | PLAN / NOT RUN |
+
+**Regras do roteiro:** (1) usar progressão normal para os cenários base; cheats/debug de seleção de fase ficam fora da evidência principal; (2) separar inputs do jogo de reset/boot do host; (3) registrar checkpoints sem depender de velocidade do frontend; (4) fixar estado inicial, perfil, build SHA, input script, frame de cada evento e digest; (5) capturar FM por trace YM2413 + saída PCM, e executar controle PSG-only quando suportado pela referência, sem tratar diferença auditiva subjetiva como prova suficiente; (6) comparar somente emuladores pinados, nunca votação por maioria.
+
+**Ordem recomendada:** KEN-BOOT-01 → KEN-GAME-01 → KEN-GAME-02 → KEN-MAP-01 → KEN-TRAIN-01 → KEN-BOSS-01; em paralelo, KEN-FM-BOOT-01 → KEN-FM-MAP-01 → KEN-FM-GAME-01 → KEN-FM-TRANS-01. O roteiro executável exato só será congelado após capturar os estados/transições em pelo menos uma referência fixada.
 
 ### 7.1 Delimitação do papel de Kenseiden
 
