@@ -140,7 +140,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ares/build/rundir
-          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
+          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake331-ninja113-cpu-x86-64-v2
+          restore-keys: |
+            ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
 
       - name: Install ares runtime dependencies
         shell: bash
@@ -148,8 +150,35 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libopengl0 libpulse0 xvfb xauth
 
+      - name: Validate restored portable ares cache
+        id: ares-cache-validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          valid=false
+          if [[ -x "$ARES_BIN" && -f "$ARES_RUNDIR/BUILD_IDENTITY.txt" ]]; then
+            expected_binary_sha="$(sed -n 's/^binary_sha256=//p' "$ARES_RUNDIR/BUILD_IDENTITY.txt")"
+            actual_binary_sha="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+            instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+            if [[ "$actual_binary_sha" == "$expected_binary_sha" ]] \
+              && grep -qx 'source_commit=0aafd85789215e84e1e43415c07d4c88461b7899' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx "instrument_script_sha256=$instrument_sha256" "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ARES_BUILD_LOCAL=OFF' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ARES_ENABLE_MINIMUM_CPU=ON' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'cpu_baseline=x86-64-v2' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'cmake=cmake version 3.31.6' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ninja=1.13.2' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -q '^compiler=c++ (Ubuntu 13\.3\.0' "$ARES_RUNDIR/BUILD_IDENTITY.txt"; then
+              valid=true
+            fi
+          fi
+          echo "valid=$valid" >> "$GITHUB_OUTPUT"
+          echo "Portable ares cache validation: $valid"
+
       - name: Install ares build dependencies
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+        if: steps.ares-cache-validation.outputs.valid != 'true'
         shell: bash
         run: |
           sudo apt-get install -y --no-install-recommends \
@@ -167,7 +196,7 @@ jobs:
             xvfb xauth gdb
 
       - name: Checkout and instrument pinned ares v148
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+        if: steps.ares-cache-validation.outputs.valid != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -180,7 +209,7 @@ jobs:
           git -C "$RUNNER_TEMP/ares" diff --check
 
       - name: Build only ares Master System core
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+        if: steps.ares-cache-validation.outputs.valid != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -190,7 +219,7 @@ jobs:
           cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
 
       - name: Record portable ares build identity
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+        if: steps.ares-cache-validation.outputs.valid != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -232,7 +261,7 @@ jobs:
           echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
 
       - name: Archive first instrumented ares SMS build
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+        if: steps.ares-cache-validation.outputs.valid != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reference-ares-v148-sms-instrumented-linux-x64-ubuntu24-gcc13-x86-64-v2-0aafd85789215e84e1e43415c07d4c88461b7899
