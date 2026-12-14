@@ -327,6 +327,18 @@ class BusA04TerminalRetryTests(unittest.TestCase):
         self.assertEqual(model.digest(), before)
         self.assertEqual(model.admit(first).terminal_result, ("completed", "done"))
 
+    def test_restore_rejects_commit_effect_ledger_divergence(self):
+        model = AdapterModel()
+        desc = descriptor(transaction_id=33, sample_plan=(), commit_plan=(7,))
+        tx = model.admit(desc)
+        tx.apply_marker("commit", 7, lambda: "committed-effect")
+        tx.effects.clear()
+        before = model.digest()
+
+        with self.assertRaises(InvalidInput):
+            AdapterModel.restore(model.snapshot())
+        self.assertEqual(model.digest(), before)
+
     def test_restore_rejects_non_prefix_snapshot(self):
         model = AdapterModel()
         desc = descriptor(transaction_id=29, sample_plan=(10, 40))
