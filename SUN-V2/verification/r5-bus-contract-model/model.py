@@ -159,6 +159,28 @@ class AdapterModel:
         tx.failure_history.append(reason)
         return tx
 
+    def recover_marker(
+        self,
+        key: tuple[int, int, int],
+        owner: int,
+        stream: str,
+        marker_id: int,
+        closure: Callable[[], Any],
+    ) -> MarkerReceipt:
+        """Explicit owner command; resumes the first pending marker in either stream."""
+        tx = self._get(key)
+        if owner != tx.descriptor.owner or tx.status != "failed":
+            raise InvalidInput("recovery requires failed state and owning caller")
+        tx.status = "pending"
+        tx.failure = None
+        try:
+            return tx.apply_marker(stream, marker_id, closure)
+        except Exception as exc:
+            tx.status = "failed"
+            tx.failure = str(exc)
+            tx.failure_history.append(str(exc))
+            raise
+
     def recover_sample(
         self,
         key: tuple[int, int, int],
@@ -166,19 +188,7 @@ class AdapterModel:
         marker_id: int,
         closure: Callable[[], Any],
     ) -> MarkerReceipt:
-        """Explicit owner command; resumes the pending suffix, never the prefix."""
-        tx = self._get(key)
-        if owner != tx.descriptor.owner or tx.status != "failed":
-            raise InvalidInput("recovery requires failed state and owning caller")
-        tx.status = "pending"
-        tx.failure = None
-        try:
-            return tx.apply_marker("sample", marker_id, closure)
-        except Exception as exc:
-            tx.status = "failed"
-            tx.failure = str(exc)
-            tx.failure_history.append(str(exc))
-            raise
+        return self.recover_marker(key, owner, "sample", marker_id, closure)
 
     def snapshot(self) -> dict[str, Any]:
         return {
