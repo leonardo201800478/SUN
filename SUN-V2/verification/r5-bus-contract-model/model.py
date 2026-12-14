@@ -24,6 +24,10 @@ class OutOfOrder(ContractError):
     """A marker is not the first still-pending marker in its own stream."""
 
 
+class Blocked(ContractError):
+    """A required marker or dependency is still pending."""
+
+
 class CapacityExceeded(ContractError):
     """Admission rejected without evicting retained transaction history."""
 
@@ -125,6 +129,11 @@ class AdapterModel:
             return tx
         if tx.status != "pending":
             raise InvalidInput("only a pending transaction can complete")
+        if (
+            any(marker not in tx.samples for marker in tx.descriptor.sample_plan)
+            or any(marker not in tx.commits for marker in tx.descriptor.commit_plan)
+        ):
+            raise Blocked("transaction still has declared markers pending")
         tx.status = "completed"
         tx.terminal_result = ("completed", result)
         return tx
@@ -202,6 +211,30 @@ class AdapterModel:
                     expected_prefix.append(marker)
                 if list(records) != expected_prefix:
                     raise InvalidInput(f"snapshot has non-prefix {stream} markers")
+                if any(
+                    not isinstance(receipt, MarkerReceipt) or receipt.marker_id != marker
+                    for marker, receipt in records.items()
+                ):
+                    raise InvalidInput(f"snapshot has invalid {stream} receipt identity")
+            if tx.status == "completed" and (
+                tx.terminal_result is None or tx.failure is not None
+                or any(marker not in tx.samples for marker in tx.descriptor.sample_plan)
+                or any(marker not in tx.commits for marker in tx.descriptor.commit_plan)
+            ):
+                raise InvalidInput("completed snapshot has pending markers or invalid terminal state")
+            if tx.status == "cancelled" and (
+                tx.terminal_result is None or tx.failure is not None
+            ):
+                raise InvalidInput("cancelled snapshot has invalid terminal state")
+            if tx.status == "failed" and (
+                tx.terminal_result is not None or not tx.failure
+                or not tx.failure_history
+            ):
+                raise InvalidInput("failed snapshot lacks failure identity")
+            if tx.status == "pending" and (
+                tx.terminal_result is not None or tx.failure is not None
+            ):
+                raise InvalidInput("pending snapshot contains terminal/failure state")
             restored.transactions[key] = deepcopy(tx)
         if restored.max_entries is not None and len(restored.transactions) > restored.max_entries:
             raise InvalidInput("snapshot exceeds declared capacity")
