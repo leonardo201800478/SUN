@@ -1,7 +1,7 @@
 # SDL3 — auditoria de dependência e compatibilidade
 
-**Data:** 14/12/2026  
-**Baseline auditada:** `main` em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`  
+**Data:** 14/12/2026
+**Baseline auditada:** `main` em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`
 **Estado:** AUDITORIA DE VERSÕES CONCLUÍDA; SDL3 NÃO ADOTADO NO WORKSPACE V2; GATE DE INPUT NÃO EXECUTADO.
 
 ## 1. Escopo e regra de independência
