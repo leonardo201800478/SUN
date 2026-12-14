@@ -8,6 +8,9 @@
 
 > This record is an operational audit and work-package definition. It does not approve R5, select a CHRONOS candidate, change R1/R2, or authorize production implementation.
 
+
+> **Supersession — 2026-12-14:** this baseline records the earlier audit snapshot at 5a763cc. The current closeout branch audited main at c50ae9638b24d0c86ca7c850b4fe081dc7b894af and consolidated the decision in R5_CLOSEOUT_20261214.md. Use that closeout as the current architectural decision record; this file remains the historical execution baseline and BUS finding record.
+
 ## 1. Frozen repository baseline
 
 - The live `refs/heads/main` was read directly and resolved to `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`.
