@@ -22,6 +22,20 @@ def descriptor(
     )
 
 
+class DescriptorValidationTests(unittest.TestCase):
+    def test_duplicate_sample_and_commit_marker_identities_are_invalid(self):
+        with self.assertRaises(InvalidInput):
+            descriptor(sample_plan=(10, 10))
+        with self.assertRaises(InvalidInput):
+            descriptor(commit_plan=(7, 7))
+
+    def test_marker_plan_requires_tuple_of_integer_identities(self):
+        with self.assertRaises(InvalidInput):
+            descriptor(sample_plan=[10, 40])
+        with self.assertRaises(InvalidInput):
+            descriptor(commit_plan=(7, True))
+
+
 class BusA01OrderedPrefixTests(unittest.TestCase):
     def test_sample_rejects_later_non_contiguous_id_without_call_or_mutation(self):
         model = AdapterModel()
