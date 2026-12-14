@@ -172,9 +172,13 @@ Permanecem `BlockUnresolved` até evidência e identidade operação × disposit
 - efeito device-side de INT acknowledge;
 - snapshot de transação real ou snapshot integral da máquina SMS ainda não implementado.
 
-**Jogo de compatibilidade:** NONE SELECTED. A diretriz permanente do projeto é gameplay-first: a primeira fatia vertical deve estar vinculada a um jogo SMS disponível localmente, com título, região/revisão, perfil, ROM SHA-256, cenário e sequência de inputs fixados. ROMs diagnósticas permanecem fixtures auxiliares de validação de subsistemas; não substituem o alvo de gameplay nem autorizam alegação de compatibilidade. ROMs/BIOS não serão versionadas no repositório.
+**Jogo de compatibilidade:** Kenseiden (Japan) — SELECTED BY OWNER. Motivação declarada: gameplay automatizável/abrangente, benchmark e suporte ao som FM. A diretriz permanente do projeto é gameplay-first: a primeira fatia vertical deve estar vinculada a um jogo SMS disponível localmente, com título, região/revisão, perfil, ROM SHA-256, cenário e sequência de inputs fixados. ROMs diagnósticas permanecem fixtures auxiliares de validação de subsistemas; não substituem o alvo de gameplay nem autorizam alegação de compatibilidade. ROMs/BIOS não serão versionadas no repositório.
 
-O responsável precisa selecionar o título/arquivo local e registrar seu SHA-256 antes de fechar o escopo de compatibilidade. Todas as operações exigidas pelo jogo devem ser mapeadas à matriz operação × dispositivo × perfil × fronteira. A seleção do jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispositivo.
+O título está selecionado; ainda é necessário identificar o arquivo ROM local exato e registrar seu SHA-256 antes de fechar o escopo de compatibilidade. Todas as operações exigidas pelo jogo devem ser mapeadas à matriz operação × dispositivo × perfil × fronteira. A seleção do jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispositivo.
+
+### 6.3 Papel do alvo e limites de benchmark/FM
+
+A documentação de planejamento do projeto classifica Kenseiden Japan como benchmark secundário, OutRun como benchmark principal de desempenho e Phantasy Star Japan Rev 1 como referência específica para validação de inicialização e continuidade FM. A lista de compatibilidade do SMS Power registra Kenseiden e Kenseiden (JP) com FM `Ok`. Assim, Kenseiden foi selecionado como alvo integrado gameplay/FM, mas não substitui OutRun como referência principal de throughput nem Phantasy Star como teste dedicado de continuidade FM. A execução deve registrar cenas, entradas, duração e evidência de FM efetivamente ativo; não presumir que todo o gameplay use FM continuamente.
 
 ## 7. Snapshot, restore e replay
 
