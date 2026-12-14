@@ -43,7 +43,7 @@ The new bus-adapter audit also identifies eight candidate implementation gaps (B
 1. The disposable `verification/r4_n02/` model validates the abstract composition of global A(E) and a local operation boundary: 27/27 tests on Windows x64 and 27/27 on Ubuntu 24.04 (PR #1671 and exact-SHA CI recorded in the N02 semantics document).
 2. The SMS1 operation/device/profile matrix distinguishes CPU bus envelopes, software-visible interface behavior, implementation observations and physical device acceptance.
 3. The PSG reference campaign is useful for cross-implementation observations only. Its results do not prove the integrated PSG's silicon latch/acceptance edge.
-4. The VDP source audit compares three pinned implementations: Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME and ares v148 mutate VRAM/CRAM synchronously in their software data-write handlers. This is a two-model software divergence, not a vote: none of the three establishes the physical 315-5124 COMMIT edge. The ares cross-check was added in PR #1685 HEAD `511cb6936e5d3256b6568a77e20016cc2317bc02`; its runtime VDP differential remains NOT RUN.
+4. The VDP source audit compares three pinned implementations: Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME and ares v148 mutate VRAM/CRAM synchronously in their software data-write handlers. This is a two-model software divergence, not a vote: none of the three establishes the physical 315-5124 COMMIT edge. The ares cross-check and VDP access-rate evidence were added to PR #1685 HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`; runtime VDP differential remains NOT RUN. The Mark III manual's 16T blanking / 29T active-video intervals constrain software access cadence, while SMS Power's 26T/28T forum reports remain profile-limited OBSERVATIONS. Existing VDP-W03 emits 29T between OUT starts and does not synchronize display state/phase, so it is not an active-display phase test.
 5. VDP status/data reads have documented or implementation-observed software-visible effects, but the physical relationship between CPU SAMPLE and destructive device-state mutation remains UNKNOWN.
 
 ### Still UNKNOWN / BLOCKED
@@ -79,8 +79,8 @@ The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-
 
 These PRs are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
 
-- #1685 — SMS1 VDP operation-boundary source audit, updated HEAD `511cb6936e5d3256b6568a77e20016cc2317bc02`; adds pinned ares v148 source cross-check. Its exact-SHA aggregate status is success; no VDP runtime execution is claimed.
-- #1686 — deterministic VDP diagnostic fixtures, HEAD `f308f978873fbaa95fdb0b3ef5af48152a1682e8`.
+- #1685 — SMS1 VDP operation-boundary source audit, updated HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`; adds pinned ares v148 source cross-check and access-rate/fixture-spacing evidence. CI run #49194560017 was IN PROGRESS at the last check; no VDP runtime execution is claimed.
+- #1686 — deterministic VDP diagnostic fixtures, updated HEAD `79d0967edd998cd23dc05382c9b1d6ce10061799`; clarifies that VDP-W03 uses 29T OUT-start spacing. Exact-SHA CI was not yet visible at the last check.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
 - PSG evidence branches #1676–#1679 add register/address/PCM observations. They do not turn software agreement into physical hardware evidence. Mesen2 2.1.1 build plus steady Tone 0 period-254 and volume-latch data-byte PCM captures passed on PR #1678 HEAD `bd9b4ce762230b95ccef2f0f067a105009228ce9`, workflow #49121618716 (job `mesen2-sms-psg-pcm`). This closes the capture-job execution status only; waveform interpretation remains OBSERVATION, not physical SMS1 evidence.
