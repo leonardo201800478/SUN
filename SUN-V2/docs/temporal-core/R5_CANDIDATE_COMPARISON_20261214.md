@@ -20,6 +20,14 @@ The decision separates six dimensions that must not be conflated:
 5. causal ordering and simultaneous events;
 6. snapshot/replay, concurrency and host isolation.
 
+## 1.1 Comparative validation boundary
+
+- Experimental compatibility comparisons are exclusively between pinned emulators. The project will not perform or require comparative tests with physical consoles, boards, chips, oscilloscopes, logic analyzers or electrical captures.
+- Pin emulator name/version/commit, ROM/fixture SHA-256, profile/region, initial state, input sequence, configuration and scenario.
+- Manuals, schematics and technical documents may support documentary FACT; they are not physical measurements performed by this project.
+- Divergence between emulators is not resolved by majority vote. Preserve OBSERVATION/UNKNOWN and restrict only the affected operation/profile when evidence does not discriminate.
+- Agreement between emulators supports software-visible compatibility relative to those references; it does not independently prove the original console's electrical behavior.
+
 ## 2. Coordination models A–F
 
 | Model | Strength | Critical limitation as a sole architecture | R5 disposition |
@@ -112,8 +120,9 @@ Unresolved hardware semantics do not need invented answers to approve an archite
 1. Complete independent adversarial review of the R5-02 and R5-03 reference models.
 2. Reconcile R2-T11/T12/R2-B gaps as coverage/composition follow-ups; do not call them closed merely because the R5 models pass.
 3. Freeze an explicit supported SMS operation/profile subset with typed provenance and local BlockUnresolved behavior for the rest.
-4. Compare F against A–E using R1/R2 contract coverage and a post-approval integrated measurement plan; keep the agenda structure and numeric representation open unless a proof selects them.
-5. Publish decision-ready ADRs with alternatives, rejected options, evidence, risks, limitations and rollback criteria.
-6. Conduct adversarial architecture review and obtain explicit owner approval before any production implementation.
+4. Select the gameplay-first first-slice target from a local SMS ROM, recording title, region/revision, profile, ROM SHA-256, scenario and inputs; diagnostic ROMs remain auxiliary fixtures and ROMs/BIOS are not versioned.
+5. Compare F against A–E using R1/R2 contract coverage and a post-approval integrated measurement plan; keep the agenda structure and numeric representation open unless a proof selects them.
+6. Publish decision-ready ADRs with alternatives, rejected options, evidence, risks, limitations and rollback criteria.
+7. Conduct adversarial architecture review and obtain explicit owner approval before any production implementation.
 
 **Current disposition:** F is the preferred candidate to examine next, not an approved architecture. No time type, agenda structure, dispatcher, threading model or microsequencing granularity is selected. R5 remains IN PROGRESS — NOT APPROVED; production CHRONOS/V2 remains blocked until formal approval.
