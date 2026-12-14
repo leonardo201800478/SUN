@@ -53,7 +53,7 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 ## 3. Snapshot, replay, WAIT and interrupts
 
 ### BUS-A06 / W09 / R2-T11/T12
-- **Model coverage:** CHRONOS, CPU, bus, WAIT, IRQ, deadlines, memory, mapper, VDP and PSG fixture payloads are typed/versioned/profiled and share one causal cut; missing or inconsistent participants reject capture; restore validates before returning a new state; replay identity/log/digest/cursor are bound; cursor is the exact consumed prefix; future accepted inputs remain in the log.
+- **Model coverage:** CHRONOS, CPU, bus, WAIT, IRQ, deadlines, memory, mapper, VDP and PSG fixture payloads are typed/versioned/profiled and share one causal cut; missing or inconsistent participants reject capture; restore validates before returning a new state; replay identity/log/digest/cursor are bound; cursor is the exact consumed prefix; future accepted inputs remain in the log with their causal instants.
 - **Required participant fixtures:** CHRONOS, CPU, bus, WAIT, IRQ, VDP and PSG. These are abstract fixtures, not claims that the integrated SMS machine currently provides them.
 - **Remaining:** full-machine SMS snapshot is NOT IMPLEMENTED/BLOCKED. Candidate-local snapshots do not qualify. Unsupported cuts must fail closed without artifact or mutation.
 
@@ -62,7 +62,7 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 - **Remaining:** no physical WAIT source or undocumented sampling point is inferred. UNKNOWN remains Blocked/Unsupported for the affected operation/profile; R2 T11 composition finding remains open.
 
 ### IRQ/NMI/acknowledge — issues #1461 and #1463
-- **Model coverage:** preserves IFF1/IFF2, EI delay, INT/NMI line levels, pending transitions, NMI edge, last CPU sample boundary, accepted interrupt, acknowledge, vector and per-device effect ledger; active acknowledge requires accepted INT; sampled vector requires accepted INT and started acknowledge; NMI is not INT acknowledge; closed acknowledge cannot retain a required pending effect; UNKNOWN effect presence/commit returns UnsupportedSnapshot.
+- **Model coverage:** preserves IFF1/IFF2, EI delay, INT/NMI line levels, timestamped pending transitions, NMI edge, last CPU sample boundary, accepted interrupt, acknowledge, vector and per-device effect ledger; active acknowledge requires accepted INT; sampled vector requires accepted INT and started acknowledge; NMI is not INT acknowledge; closed acknowledge cannot retain a required pending effect; UNKNOWN effect presence/commit returns UnsupportedSnapshot.
 - **Remaining:** this is an abstract validator. It does not implement CPU IRQ/NMI behavior or close the R2 oracle findings. The actual CPU/device composition and acknowledge effect boundary remain separately gated.
 
 ### Replay/restore identity — issues #1435, #1439, #1624 and #1625
