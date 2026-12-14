@@ -45,6 +45,13 @@ For every reference run, record:
 Prefer at least two independently developed, sufficiently accurate emulators (for example ares and MAME; other references such as Gearsystem or jgenesis may be added after version and SMS1 profile are pinned). Do not count multiple builds or forks of the same implementation as independent corroboration.
 
 A recording of real SMS1 hardware, if already available from a trustworthy source, may be added as an external golden reference. Preserve its original file and document provenance, console model/revision if known, region, recording chain, sample rate/frame rate, edits/compression and uncertainty. Obtaining such a recording is optional, not a prerequisite.
+
+### 3.1 Integrated PSG busy/WAIT distinction and fastest OUT burst
+
+The discrete TI SN76489AN's 32-clock READY handshake is not to be imported into the SMS1 integrated Sega PSG. SMS Power's 2016 discussion states that the discrete SN76489 busy output is wired to Z80 `/WAIT` on SC-3000/SG-1000, while Sega VDP PSG versions do not expose that busy output. The 2018 discussion records a schematic observation that SMS `/WAIT` appears connected only to the cartridge port, and Charles MacDonald explicitly labels the asynchronous integrated-PSG explanation as a hypothesis. These are community observations/inference, not a primary Sega interface specification.
+
+Add a separate fastest-CPU-stimulus ROM scenario using preloaded registers and consecutive `OUT (C),r` instructions: 12 T-states between OUT starts, no explicit instruction between writes. Keep the existing 19T `LD A,n; OUT (C),A` fixture unchanged. Use low-byte ports 7E and 7F in separate runs, record full BC, register source, data, OUT start/end T-states, and post-write state/PCM. Do not interpret this as a physical acceptance-edge measurement.
+
 ## 4. Diagnostic signal pattern
 
 **Indexing note:** “channel 1” here means the first tone generator (one-based protocol naming); its software/debug register index is zero (`Tone0` / channel 0). Therefore the `0x90`/`0x9F` volume-latch bytes below are consistent with the protocol's channel-1 marker.
