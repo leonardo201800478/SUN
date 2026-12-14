@@ -62,6 +62,18 @@
 - **Decisão do responsável:** ACCEPTED — Kenseiden (Japan) como alvo gameplay-first. Motivação declarada: gameplay automatizável/abrangente, benchmark e exercício de suporte FM.
 - **Identidade binária:** PENDING — ainda é necessário identificar o arquivo ROM local exato, região/revisão do dump e SHA-256. A seleção do título não equivale à fixação do artefato.
 
+### 7.2 Identidade do artefato ROM recebido
+
+**Arquivo recebido nesta conversa:** `Kenseiden (Japan).sms`  
+**Tamanho:** 262.144 bytes (256 KiB).  
+**SHA-256:** `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`.  
+**Cabeçalho Sega:** assinatura `TMR SEGA` presente em `0x7FF0`; campo de região declara Japão; campo de tamanho declara 256 KiB.  
+**Checksum do cabeçalho:** armazenado `0xD863`; soma recalculada dos bytes fora do cabeçalho também `0xD863` — MATCH.
+
+**Classificação da evidência:** OBSERVATION para nome/tamanho/hash/bytes do cabeçalho/checksum calculado. A região japonesa é declarada pelo cabeçalho (FACT sobre o conteúdo do campo, não sobre procedência). A revisão comercial exata, origem/proveniência do dump e correspondência com uma revisão catalogada permanecem UNKNOWN; a busca pública pelo SHA-256 não retornou correspondência verificável.
+
+**Estado da fixação:** identidade binária local agora FIXED pelo SHA-256 acima. O perfil pretendido é SMS Japan, sujeito à confirmação no manifesto de execução. Cenários automatizados, sequência de inputs e prova de FM ativo continuam PENDING. A ROM permanece fora do repositório e não foi enviada ao GitHub.
+
 ### 7.1 Delimitação do papel de Kenseiden
 
 A documentação técnica consultada no projeto classifica Kenseiden Japan como benchmark secundário; OutRun permanece o benchmark principal de desempenho e Phantasy Star Japan Rev 1 é citado especificamente para validação de inicialização e continuidade FM. A lista de compatibilidade consultada no SMS Power registra Kenseiden e Kenseiden (JP) com FM `Ok`. Portanto, Kenseiden é adequado como alvo gameplay/FM, mas não substitui automaticamente os cenários dedicados de continuidade FM nem a referência principal de throughput. Não inferir que todo o percurso do jogo mantém FM ativo: o roteiro deverá registrar cenas, duração, estados de áudio e entradas reproduzíveis.
