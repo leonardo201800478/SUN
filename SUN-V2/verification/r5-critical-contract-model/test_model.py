@@ -42,6 +42,7 @@ class AdmissionFrontierTests(unittest.TestCase):
                 "vdp": Participant("vdp", 88),
                 "psg": Participant("psg", 84),
             },
+            safe_horizons={"cpu": 120, "vdp": 130, "psg": 140},
         )
 
     def test_incomplete_participant_set_blocks_without_mutation(self):
@@ -66,6 +67,18 @@ class AdmissionFrontierTests(unittest.TestCase):
         accepted = book.accept("input-1", 92, "payload")
         self.assertEqual(accepted, ("input-1", 92, "payload"))
 
+    def test_new_accepted_input_invalidates_all_participant_horizons(self):
+        book = self.make_book()
+        book.accept("input-1", 92, "payload")
+        self.assertEqual(book.safe_horizons, {"cpu": None, "vdp": None, "psg": None})
+
+    def test_idempotent_input_retry_does_not_mutate_horizons_again(self):
+        book = self.make_book()
+        accepted = book.accept("input-1", 92, "payload")
+        before = book.state_digest()
+        self.assertEqual(book.accept("input-1", 92, "payload"), accepted)
+        self.assertEqual(book.state_digest(), before)
+
     def test_equal_or_earlier_timestamp_is_late_without_mutation(self):
         book = self.make_book()
         before = book.state_digest()
@@ -87,6 +100,7 @@ class AdmissionFrontierTests(unittest.TestCase):
             book.accept_batch(batch)
         self.assertEqual(book.state_digest(), before)
         self.assertEqual(book.accepted, [])
+        self.assertEqual(book.safe_horizons, {"cpu": 120, "vdp": 130, "psg": 140})
 
     def test_batch_duplicate_identity_rejected_before_mutation(self):
         book = self.make_book()
