@@ -8,6 +8,9 @@ on:
       - "SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py"
       - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py"
       - "SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh"
+      - "artifact/Kenseiden (Japan).sms"
   workflow_dispatch:
 
 permissions:
@@ -19,9 +22,9 @@ concurrency:
 
 jobs:
   mesen2-psg-fast-burst:
-    name: Mesen2 2.1.1 SMS1 PSG 12T fast-burst runtime
+    name: Mesen2 2.1.1 SMS1 PSG fixtures + Kenseiden PSG/FM attract mode
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       SUN_HARNESS_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -31,6 +34,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - name: Validate Kenseiden ROM identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROM="artifact/Kenseiden (Japan).sms"
+          test -s "$ROM"
+          test "$(stat -c '%s' "$ROM")" = "262144"
+          echo "7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93  $ROM" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/kenseiden-evidence"
+          sha256sum "$ROM" > "$RUNNER_TEMP/kenseiden-evidence/rom.sha256"
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -39,10 +53,14 @@ jobs:
       - name: Validate PSG fixture generator and 12T instruction stream
         run: python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
 
-      - name: Install Mesen2 build dependencies
+      - name: Install Mesen2 build, X11, audio capture and evidence dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libsdl2-dev libx11-dev
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libsdl2-dev libx11-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxinerama-dev libxkbcommon-dev \
+            libfontconfig1-dev ffmpeg xvfb xauth openbox xdotool wmctrl \
+            pulseaudio pulseaudio-utils python3-pil
 
       - name: Set up .NET 8
         uses: actions/setup-dotnet@v4
@@ -61,10 +79,24 @@ jobs:
       - name: Apply disposable PSG state-trace instrumentation
         run: python SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
 
+      - name: Apply non-functional Kenseiden FM telemetry
+        shell: bash
+        run: |
+          set -euo pipefail
+          python SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py --source-root mesen2
+          git -C mesen2 diff --check
+          git -C mesen2 rev-parse HEAD | tee "$RUNNER_TEMP/kenseiden-evidence/mesen2-source-sha.txt"
+          git -C mesen2 diff -- Core/SMS/SmsFmAudio.cpp > "$RUNNER_TEMP/kenseiden-evidence/mesen2-fm-instrumentation.patch"
+          python -m py_compile SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py
+          bash -n SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh
+
       - name: Build pinned Mesen2 Linux x64
         run: |
           make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
             PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
+          MESEN_BIN="mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
+          test -x "$MESEN_BIN"
+          sha256sum "$MESEN_BIN" > "$RUNNER_TEMP/kenseiden-evidence/mesen2-binary.sha256"
 
       - name: Run exact SUN 12T fast-burst ROM
         run: |
@@ -72,11 +104,73 @@ jobs:
             --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
             --output-dir "$RUNNER_TEMP/mesen2-psg-fast-burst"
 
-      - name: Upload exact-SHA Mesen2 digital trace
+      - name: Start isolated X11 display and PulseAudio capture sink
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset \
+            > "$RUNNER_TEMP/kenseiden-xvfb.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/kenseiden-xvfb.pid"
+          for _ in $(seq 1 20); do
+            if xdpyinfo -display :99 >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          xdpyinfo -display :99 >/dev/null
+          openbox --sm-disable > "$RUNNER_TEMP/kenseiden-openbox.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/kenseiden-openbox.pid"
+          pulseaudio --start --exit-idle-time=-1
+          pactl info >/dev/null
+          pactl load-module module-null-sink sink_name=kenseiden sink_properties=device.description=Kenseiden
+          pactl set-default-sink kenseiden
+          pactl list short sources | grep -q 'kenseiden.monitor'
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "PULSE_SOURCE=kenseiden.monitor" >> "$GITHUB_ENV"
+          echo "SDL_AUDIODRIVER=pulseaudio" >> "$GITHUB_ENV"
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+
+      - name: Run five minutes with FM disabled (PSG baseline)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DURATION_SECONDS=300 bash SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh \
+            mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            "artifact/Kenseiden (Japan).sms" false \
+            "$RUNNER_TEMP/kenseiden-evidence/psg-only"
+
+      - name: Run five minutes with FM enabled (YM2413)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DURATION_SECONDS=300 bash SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh \
+            mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            "artifact/Kenseiden (Japan).sms" true \
+            "$RUNNER_TEMP/kenseiden-evidence/fm-enabled"
+
+      - name: Write Kenseiden run manifest
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "workflow_sha=${{ github.sha }}"
+            echo "tested_sha=${{ github.event.pull_request.head.sha || github.sha }}"
+            echo "mesen2_source=137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
+            echo "rom_sha256=7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93"
+            echo "psg_only_target_seconds=300"
+            echo "fm_enabled_target_seconds=300"
+            echo "capture=real-time X11 video + PulseAudio monitor"
+            echo "note=FM telemetry is a disposable source instrumentation patch; no ROM or emulator source is committed"
+          } > "$RUNNER_TEMP/kenseiden-evidence/manifest.txt"
+
+      - name: Upload Mesen2 traces and Kenseiden audiovisual evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: r4-n02-mesen2-psg-fast-burst-${{ github.event.pull_request.head.sha || github.sha }}
-          path: ${{ runner.temp }}/mesen2-psg-fast-burst/*
-          if-no-files-found: error
+          name: r4-n02-mesen2-psg-kenseiden-fm-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/mesen2-psg-fast-burst/*
+            ${{ runner.temp }}/kenseiden-evidence/
+            ${{ runner.temp }}/kenseiden-xvfb.log
+            ${{ runner.temp }}/kenseiden-openbox.log
+          if-no-files-found: warn
           retention-days: 30
