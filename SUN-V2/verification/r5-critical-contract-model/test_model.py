@@ -64,6 +64,21 @@ class AdmissionFrontierTests(unittest.TestCase):
             book.accept("input-1", 100, "payload")
         self.assertEqual(book.state_digest(), before)
 
+    def test_participant_map_identity_mismatch_is_invalid(self):
+        book = self.make_book()
+        book.participants["psg"] = Participant("vdp", 84)
+        before = book.state_digest()
+        with self.assertRaises(InvalidInput):
+            book.accept("input-1", 100, "payload")
+        self.assertEqual(book.state_digest(), before)
+
+    def test_malformed_batch_is_rejected_before_mutation(self):
+        book = self.make_book()
+        before = book.state_digest()
+        with self.assertRaises(InvalidInput):
+            book.accept_batch((("valid", 92, "A"), ("", 93, "B")))
+        self.assertEqual(book.state_digest(), before)
+
     def test_invalid_conversion_is_indeterminate_not_partial_maximum(self):
         book = self.make_book()
         book.participants["psg"] = Participant("psg", 84, conversion_valid=False)
@@ -344,6 +359,22 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertEqual(artifact.replay.input_cursor, 2)
         self.assertEqual(artifact.replay.consumed_ids, ("input-1", "input-2"))
         self.assertEqual(artifact.replay.entries[2].input_id, "input-3")
+
+    def test_replay_duplicate_input_identity_is_rejected(self):
+        replay = self.make_replay()
+        duplicate_entries = (
+            InputEntry(1, "same", "p1"),
+            InputEntry(2, "same", "p2"),
+        )
+        invalid = replace(
+            replay, entries=duplicate_entries, input_cursor=0, consumed_ids=(),
+            log_digest=ReplayEnvelope.expected_digest(duplicate_entries),
+        )
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), self.make_irq(), invalid,
+            )
 
     def test_replay_digest_and_cursor_mismatch_are_rejected(self):
         replay = self.make_replay()
