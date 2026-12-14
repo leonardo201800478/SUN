@@ -190,17 +190,6 @@ class BoundaryProvenanceTests(unittest.TestCase):
             )
 
 
-class AdapterSnapshotProbe:
-    def __init__(self, artifact):
-        self.iff1 = artifact.interrupt.iff1
-        self.iff2 = artifact.interrupt.iff2
-        self.ei_delay = artifact.interrupt.ei_delay
-        self.int_line_asserted = artifact.interrupt.int_line_asserted
-        self.pending_nmi_edge = artifact.interrupt.pending_nmi_edge
-        self.last_sample_boundary = artifact.interrupt.last_sample_boundary
-        self.pending_transitions = artifact.interrupt.pending_transitions
-
-
 class CompositeSnapshotTests(unittest.TestCase):
     PROFILE = "SMS1-NTSC"
     REQUIRED = ("chronos", "cpu", "bus", "wait", "irq", "deadlines", "memory", "mapper", "vdp", "psg")
@@ -300,7 +289,7 @@ class CompositeSnapshotTests(unittest.TestCase):
 
     def test_interrupt_snapshot_preserves_cpu_latches_lines_and_edges(self):
         artifact = self.make_snapshot()
-        restored = AdapterSnapshotProbe(artifact)
+        restored = artifact.interrupt
         self.assertEqual(restored.iff1, False)
         self.assertEqual(restored.iff2, False)
         self.assertEqual(restored.ei_delay, 1)
