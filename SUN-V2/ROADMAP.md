@@ -41,22 +41,35 @@ Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
 ### 2. R4 — revisão adversarial e encerramento
 
-**Estado: READY FOR OWNER REVIEW / NOT APPROVED.** PR #1694 e #1695 estão integradas na `main` (HEAD atual registrado em `WORK_STATE.md`). O rerun portátil ares #49277015324 confirmou 6/12 e foi reconciliado por auditoria de fonte; Gearsystem e Mesen2 foram rerun com executáveis exatos na PR #1698 / workflow #49278370721 (12/12 cada). N02 é PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. O proprietário deve aceitar explicitamente os limites e a matriz R5 antes da aprovação formal.
+**Estado formal: CLOSED — APPROVED WITH ACCEPTED LIMITATIONS (14/12/2026).** A aprovação decorre da decisão explícita do responsável e está registrada no [closeout R4](docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md) e na [disposição N02](docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md). PRs #1696–#1699 consolidaram evidências e documentação na `main`; consulte os closeouts para SHAs, workflows e proveniência exatos.
 
-BUS-A01 e BUS-A04 foram reproduzidos por probes no adapter candidato (PR #1690 / CI #49194820141); o PASS do probe significa reprodução do gap. A matriz [R4_R5_PRECONDITIONS_MATRIX_20261214.md](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md) registra BUS-A01..A08, W05..W09, C16, WAIT/TW, INT acknowledge, mappers/periféricos, PSG/VDP e isolamento do host com critérios objetivos e `BlockUnresolved`.
+**Limite da aprovação N02:** PSG cobre a sequência diagnóstica 12T de volume-latch/DATA; VDP cobre cinco cenários de readback, com três cold starts por referência. O resultado 6/12 do ares v148 foi reconciliado como divergência de implementação de software no tratamento de DATA após volume-latch, não como prova de timing físico. Gearsystem e Mesen2 apresentaram 12/12 no mesmo diagnóstico. Isso não prova comportamento elétrico, não generaliza para todos os registradores/aliases e não fecha fases internas.
 
-R4-A — PASS WITH LIMITATION; R4-B — PASS WITH ACCEPTED LIMITATION (W06/W07 UNKNOWN preservados); R4-C — REVIEWED / R5 PRECONDITIONS, sem prova de integração de máquina; R4-D — ACCEPTED CANDIDATE-LOCAL; R4-E — SYNTHETIC OBSERVATION; R4-F — PASS BY STRUCTURAL SEPARATION, runtime NOT RUN. N02 permanece candidato a PASS WITH ACCEPTED LIMITATION, condicionado à identidade/reprodução portátil e à aceitação explícita do proprietário.
+**Gaps transferidos para R5:** BUS-A01 e BUS-A04 foram reproduzidos e permanecem não corrigidos. BUS-A01 trata da ordenação/admissão de marcadores SAMPLE/COMMIT após snapshot/restore; BUS-A04 trata da repetição de transação terminal e da classificação de descritores conflitantes. Os critérios verificáveis estão na [matriz de precondições R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md). Operações e perfis dependentes permanecem em `BlockUnresolved`; a aprovação de R4 não os declara conformes.
 
-**Critério de saída R4:** N02 reconciliado com a evidência portátil; findings contratuais resolvidos ou formalmente bloqueados/transferidos com condições verificáveis; README/ROADMAP/WORK_STATE/closeout alinhados; CI e artefatos vinculados aos SHAs exatos; limitações aceitas explicitamente pelo proprietário. Não selecionar candidato nem autorizar produção.
+R4-A..F e N02 foram encerrados somente nos escopos documentados, preservando W06/W07 UNKNOWN, snapshot candidate-local, observações sintéticas C16 e runtime/frame pacing NOT RUN quando aplicável. Não há seleção de candidato temporal nem autorização de produção decorrente da aprovação de R4.
+
+**Critério de saída R4:** satisfeito por closeout e aceitação explícita das limitações. R4 não deve ser reaberta sem contraexemplo, regressão ou evidência material nova.
+
 ### 3. R5 — decisão arquitetural final
 
-**Estado: BLOCKED até R4 aprovado / NÃO APROVADO.**
+**Estado: IN PROGRESS — NOT APPROVED. NO CANDIDATE SELECTED.**
 
-Com base em R1–R4 vigentes, decidir e registrar: modelo de coordenação temporal; representação e conversões; estrutura de agenda/dispatch; causalidade e simultaneidade; fronteiras de barramento e WAIT; snapshot/replay; interfaces entre CHRONOS, Z80, bus, VDP e PSG; UNKNOWNs bloqueadores/isoláveis/adiados; orçamento e plano de validação da primeira fatia SMS.
+R5 é o único gate ativo. Deve decidir e registrar, com revisão adversarial e evidências rastreáveis: modelo de coordenação temporal; representação e conversões; estrutura de agenda/dispatch; causalidade e simultaneidade; fronteiras de barramento e WAIT/TW; lifecycle de transações; snapshot/restore/replay; IRQ/NMI/acknowledge; interfaces entre CHRONOS, Z80, bus, VDP e PSG; tratamento de UNKNOWNs; orçamento e plano de validação da primeira fatia SMS.
 
-A baseline CHRONOS e os ADRs anteriores são insumos para revisão, não escolhas automaticamente aprovadas. Não selecionar `MachineTime(u128)`, `BinaryHeap`, dispatcher, codificação, fases físicas ou commit edges sem decisão sustentada.
+**Precondições técnicas prioritárias:**
+1. Resolver BUS-A01 e BUS-A04 com contratos e testes discriminantes, sem mascarar os gaps por mudança de nomenclatura.
+2. Fechar composição de snapshot/restore/replay, incluindo identidade, cursor, registry, eventos e transações pendentes.
+3. Consolidar WAIT/TW, cancelamento, SAMPLE/COMMIT exactly-once e efeitos irreversíveis.
+4. Definir IRQ/NMI/acknowledge nos pontos de observação suportados pela evidência.
+5. Delimitar mapa/decode de I/O SMS, ownership de barramento e integração PSG/VDP; manter operações sem evidência em `BlockUnresolved`.
+6. Selecionar e justificar arquitetura, ADRs, interfaces e plano de validação; não presumir que propostas ou protótipos históricos já foram aprovados.
 
-**Critério de saída R5:** ADRs e interfaces finais aprovados, limites residuais aceitos, plano de integração e validação definido e autorização explícita registrada no closeout R5. **Somente R5 vigente aprovado libera nova implementação de produção CHRONOS/V2.**
+A baseline CHRONOS e ADRs anteriores são insumos de avaliação, não escolhas automaticamente vigentes. Não selecionar `MachineTime(u128)`, `BinaryHeap`, dispatcher, codificação temporal, fases físicas ou commit edges sem decisão sustentada. R2-B é derivado e não constitui segundo oracle independente.
+
+**Critério de saída R5:** contratos e ADRs finais aprovados; gaps bloqueadores resolvidos ou explicitamente isolados/adiados com critérios verificáveis; limites residuais aceitos; plano de integração e validação definido; revisão adversarial concluída; closeout e autorização formal registrados.
+
+**Regra de bloqueio:** até R5 ser formalmente aprovado, não iniciar, ampliar ou integrar código de produção CHRONOS/V2. Alterações documentais, auditorias, contratos, modelos de referência e protótipos descartáveis são permitidos somente dentro do escopo de R5 e não podem ser promovidos automaticamente a runtime.
 
 ### 4. Depois de R5 — execução da primeira fatia SMS
 
