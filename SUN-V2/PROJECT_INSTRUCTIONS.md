@@ -5,7 +5,7 @@
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 12/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 **APROVADO COM LIMITAÇÕES ACEITAS** no closeout vinculado ao snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; R4 **IN PROGRESS — NÃO APROVADO** conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; R5 NÃO APROVADO/BLOCKED. **NO CANDIDATE SELECTED.** Nenhuma produção CHRONOS/V2 antes de R5 vigente. Inspeção externa somente ao final da fase e quando materialmente necessária; não é requisito automático. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão explícita do responsável registrada no closeout vigente; R5 **IN PROGRESS — NÃO APROVADO**; NO CANDIDATE SELECTED. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos, com operações dependentes bloqueadas por `BlockUnresolved` até os critérios verificáveis da matriz R5. N02 é aceita apenas no escopo documentado de PSG/VDP; UNKNOWNs permanecem. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5. A validação segue a política proporcional ao risco em [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
 
 ## 1. Papel, missão e escopo
 
@@ -65,7 +65,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 APROVADO; R2 v0.3.22 APROVADO no escopo do oracle independente SMS-NTSC; R3 **APROVADO COM LIMITAÇÕES ACEITAS** no snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`; R4 **IN PROGRESS — NÃO APROVADO**; R5 NÃO APROVADO/BLOCKED. R2-B é derivado, não um segundo oracle. NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 está autorizada antes de R5.
+A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** conforme closeout de 14/12/2026; R5 **IN PROGRESS — NÃO APROVADO**. R2-B é derivado, não um segundo oracle. NO CANDIDATE SELECTED. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
@@ -73,29 +73,29 @@ A ordem R0–R5 continua mandatória. Estado vigente: R0 APROVADO; R1 v0.3.22 AP
 | **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 é o próximo gate e permanece NÃO APROVADO. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **APROVADO COM LIMITAÇÕES ACEITAS.** Closeout vigente em `docs/temporal-core/R3_CLOSEOUT.md`, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`; 540/540 testes R3 PASS e C16 pareado ampliado. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. NO CANDIDATE SELECTED. |
-| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **IN PROGRESS — NÃO APROVADO.** Reinício vigente em `docs/temporal-core/R4_RESTART_PLAN_20261212.md`; reavaliar R1 v0.3.22, R2 v0.3.22 e R3 fechado, preservando findings/waivers históricos apenas como insumo. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **NÃO APROVADO.** ADR-0004/0005 e o dossiê R5 anterior permanecem históricos/propostas a revalidar. Não há autorização vigente para código de produção CHRONOS/V2. |
+| **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12/2026; closeout em `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md`. N02 limitada aos casos testados; BUS-A01/A04 são gaps confirmados transferidos como precondições verificáveis R5, não conformidade atual. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **IN PROGRESS — NÃO APROVADO.** ADRs/propostas devem ser revalidados contra R1–R4 atuais. Nenhum código de produção CHRONOS/V2 antes de closeout e aprovação explícita de R5. |
 
 ### Regras de transição
 
 1. **R1 v0.3.22 está APROVADO.** Preservar seu closeout e contratos; reabrir somente diante de defeito, contraexemplo ou evidência material nova.
 2. **R2 v0.3.22 está APROVADO** no escopo do oracle independente SMS-NTSC. Preservar o oracle e sua independência; R2-B continua derivado. Reabrir somente diante de defeito ou evidência material nova.
 3. **R3 está APROVADO COM LIMITAÇÕES ACEITAS** no closeout de 12/12/2026. Preservar FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 sintético e NO CANDIDATE SELECTED; não reabrir sem evidência material nova.
-4. **R4 está IN PROGRESS** após o closeout R3 e exige revisão adversarial do conjunto atual, com findings e limitações explicitamente resolvidos ou aceitos por decisão vigente. Seguir `R4_RESTART_PLAN_20261212.md`.
-5. **R5 começa somente após R4 aprovado** e exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
+4. **R4 está APROVADO COM LIMITAÇÕES ACEITAS** no closeout vigente de 14/12/2026. A disposição N02 cobre somente comportamentos PSG/VDP explicitamente testados. BUS-A01/A04 permanecem gaps confirmados, não conformes, e são precondições vinculantes de R5; operações dependentes permanecem `BlockUnresolved`. Reabrir R4 somente diante de evidência material nova que invalide o closeout.
+5. **R5 está IN PROGRESS após a aprovação limitada de R4.** Exige decisão arquitetural explícita baseada nos resultados atuais de R1–R4. Somente a aprovação vigente de R5 autoriza iniciar nova implementação de produção CHRONOS/V2.
 6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
 **Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Entretanto, não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até R5 vigente. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** continuar R4 conforme `docs/temporal-core/R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01 está disposto com limitação; N02 OPEN/HIGH: resolver COMMIT reversível, fronteira irreversível coincidente e fronteira posterior, separando A(E) global da boundary local; usar `docs/temporal-core/R4_N02_BOUNDARY_SEMANTICS_20261212.md` antes de R5. N03–N09 foram triados; N08 WAIT/TW/IRQ/NMI/ack e N09 TransactionBook lifecycle/exactly-once PASS WITH SCOPE; R4-011/012 revalidados. Próximas verificações: transações de barramento retomáveis e restore/replay de transações pendentes. Não alterar R1/R2 nem código de produção antes de R5.
+**Agora:** concluir a deliberação R5. R4 foi encerrada com limitações aceitas no closeout datado de 14/12/2026. Tratar BUS-A01/A04 como gaps ainda reproduzidos e satisfazer os critérios de R5 na matriz `R4_R5_PRECONDITIONS_MATRIX_20261214.md`; preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`. Não iniciar produção CHRONOS/V2 antes do closeout formal R5.
 
-**Depois:** R5 (decisão arquitetural, ADRs e interfaces) somente após R4 aprovado. Após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
+**Depois:** após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
 
 **Disposição vigente R3:** `R3_CLOSEOUT.md` registra APROVADO COM LIMITAÇÕES ACEITAS no snapshot `96facb...`; não seleciona candidato nem autoriza produção.
 
-**Disposição R4:** `R4_ADVERSARIAL_REVIEW.md` preserva revisões e waivers históricos; a revisão vigente está em `R4_RESTART_PLAN_20261212.md` e permanece NÃO APROVADA.
+**Disposição R4:** encerrada como APROVADO COM LIMITAÇÕES ACEITAS no closeout de 14/12/2026. N02 limitada ao escopo testado; BUS-A01/A04 permanecem gaps não corrigidos e precondições verificáveis de R5.
 
 ## 4. Z80, sistemas e escopo funcional
 
@@ -382,3 +382,12 @@ Regras obrigatórias:
 - Emuladores externos são referências comparativas seletivas, nunca autoridade física nem oráculos por maioria.
 - Registrar linhagem de código e licença antes de considerar independência ou reutilização. GPGX é somente referência de pesquisa sob a licença atual; não copiar nem portar código.
 - Nenhuma destas políticas altera R0–R5 ou autoriza código de produção CHRONOS/V2 antes de R5 vigente aprovado.
+
+
+## Addendum vigente — closeout R4 e início de R5 (14/12/2026)
+
+O responsável orientou: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. Esta decisão encerra R4 como **APROVADO COM LIMITAÇÕES ACEITAS** e inicia a deliberação R5. Ela não transforma findings reproduzidos em conformidade nem dispensa os gates R5 antes de código de produção.
+
+BUS-A01 e BUS-A04 continuam reproduzíveis nos probes registrados: o ledger aceita marcador posterior antes do prefixo e o adapter não retorna o resultado terminal idempotente exigido pelo R1. Não há correção de código registrada nesta atualização. Os critérios de correção/validação e as restrições `BlockUnresolved` constam da matriz R5. N02 é aceita somente para a sequência PSG de 12T e os cinco cenários VDP descritos em seu relatório; flags ativos, read-ahead exaustivo, outras operações/perfis, edges físicos, integração de máquina e runtime continuam UNKNOWN/NOT RUN conforme indicado.
+
+R5 está **IN PROGRESS — NÃO APROVADO** e **NO CANDIDATE SELECTED** permanece. A abertura de R5 autoriza a deliberação arquitetural e o trabalho documental/testes necessários aos gates. A produção CHRONOS/V2 continua vedada até o closeout e a aprovação formal de R5. Estado publicado na PR documental #1697, baseado em main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; a aprovação final de CI é vinculada ao HEAD da PR.

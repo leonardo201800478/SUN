@@ -1,10 +1,10 @@
 # SUN V2 — estado de trabalho e continuidade
 
-> **ESTADO OPERACIONAL VIGENTE — 14/12/2026:** PR #1693 integrada à `main` (merge SHA `d6a96d785d72845040071c8bfc4425250b631f6d`). PR #1694 também integrada por squash à `main` (merge SHA `523a1492e4978366c481c1cce78b00d9b6dc83de`). HEAD validado do PR #1694: `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`; VDP differential #49219133294 PASS nos cinco fixtures, três cold starts por cenário, Mesen2 2.1.1 × ares v148; CI #49219133276: required status `Rust quality and unit regression` SUCCESS. Documentation patch hygiene, workflow validation, V1 isolation e gerador VDP SUCCESS; testes Rust não aplicáveis SKIPPED por ausência de alterações Rust, não PASS.
-> **ARTEFATO DE REFERÊNCIA:** ares v148 portable SMS build #49218216596, artifact #16719726694, SHA do binário `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`; baseline x86-64-v2, `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, GCC 13.3.0, CMake 3.31.6, Ninja 1.13.2. Cache final `cmake331-ninja113` validado e reutilizado sem recompilação; Mesen2 também cache hit. O binário antigo `-march=native` permanece runner-specific e não deve ser reutilizado.
-> **GATE:** R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; **R4 READY FOR OWNER REVIEW / NOT APPROVED**; R5 BLOCKED. N02 possui disposição candidata PASS WITH ACCEPTED LIMITATION, sujeita à aceitação explícita do proprietário. Nenhum candidato temporal selecionado.
-> **N02:** PSG 12T: Gearsystem 3.9.27 (12/12), ares v148 (6/12), Mesen2 2.1.1 (12/12), ROM SHA `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`. VDP: cinco sequências PASS em Mesen2/ares com ares portátil x86-64-v2. A divergência ares PSG é reconciliada como limitação de implementação para o comportamento testado, não como evidência de edge físico. Edges internos de PSG/VDP continuam UNKNOWN; operações/perfis não caracterizados permanecem `BlockUnresolved`. Ver `docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md`.
-> **Próximo passo:** revisão e aceitação explícita do closeout R4-N02, incluindo limites e gatilhos de reabertura. R5 só pode iniciar após aprovação formal de R4; nenhuma produção CHRONOS/V2 antes do R5 aprovado.
+> **BASE DA ATUALIZAÇÃO DOCUMENTAL — PR #1697 (14/12/2026):** `main` antes desta PR em `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; PR #1698 integrada por squash. #1698 fixa executáveis PSG Gearsystem/Mesen2 e registra 12/12 em cada; Gearsystem upstream build flags permanecem UNKNOWN. PR #1696 mantém ares portátil em 6/12, explicado pelo caminho de volume-DATA de ares e limitado ao teste. VDP: cinco fixtures PASS em Mesen2/ares no SHA documentado; resultado não se generaliza além deles.
+> **EVIDÊNCIA VDP:** workflow #49219133294, SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, cinco fixtures PASS em três cold starts por cenário para Mesen2 2.1.1 e ares v148 portátil; artefatos e hashes preservados na disposição N02. CI root #49219133276 SUCCESS nos jobs aplicáveis; Rust SKIPPED não é PASS.
+> **GATES:** R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12/2026; R5 **IN PROGRESS — NÃO APROVADO**. BUS-A01/A04 seguem gaps reproduzidos e não corrigidos; critérios verificáveis e `BlockUnresolved` em `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. NO CANDIDATE SELECTED; produção CHRONOS/V2 não autorizada.
+> **N02:** PASS WITH ACCEPTED LIMITATION somente para o PSG 12T diagnostic e cinco cenários VDP; identidades executáveis e resultados estão nos relatórios #1696/#1698. Gearsystem upstream build flags permanecem UNKNOWN. Limites físicos e outras operações/perfis permanecem UNKNOWN/NOT RUN.
+> **PRÓXIMO PASSO:** avançar a deliberação arquitetural de R5, revisar ADRs/interfaces e satisfazer os critérios verificáveis da matriz. R5 está aberto, mas não aprovado; produção permanece bloqueada até sua aprovação formal.
 
 > **Snapshot histórico — 12/12/2026:** PR #1673 integrada à `main` por squash, merge SHA `10ed37bbe6850da9afd36d82744cc6dad7bfdfb1`; PR CI #48974759777 e push CI #48977685827 SUCCESS. PR #1674 também integrada por squash, merge SHA `29018765f33e5da80677ac454fefd3450df8d339`; PR CI #48978019291 e push CI #48978074306 SUCCESS, ambos nos SHAs exatos correspondentes. A documentação de estratégia de produto, pesquisa comparativa, auditoria GPGX e matriz de compatibilidade está publicada na `main`. Nenhum código Rust foi alterado.
 > **GATE:** R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; **R4 IN PROGRESS / BLOCKED — NÃO APROVADO**; R5 BLOCKED. N01 PASS WITH LIMITATION; N02 OPEN/HIGH; N03 PASS WITH ACCEPTED LIMITATION; N04 ACCEPTED CANDIDATE-LOCAL ONLY; N05 SYNTHETIC/NO CANDIDATE WINNER; N06 PASS WITH SCOPE; N07 PASS BY STRUCTURAL SEPARATION; N08/N09 PASS WITH SCOPE; R4-011/012 candidate-local. W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 SYNTHETIC, NO CANDIDATE SELECTED.
@@ -97,7 +97,7 @@
 
 | Área | Estado | Limite explícito |
 |---|---|---|
-| R0–R5 | Status histórico dos closeouts anteriores | Estado vigente: R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 IN PROGRESS/NÃO APROVADO; R5 NÃO APROVADO/BLOCKED. Ver closeouts vigentes e bloco operacional no topo. |
+| R0–R5 | Estado vigente dos gates | R0/R1 v0.3.22/R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 IN PROGRESS — NÃO APROVADO. BUS-A01/A04 confirmados, não corrigidos, precondições R5; ver closeout atual no topo. |
 | CHRONOS exact-time | `PASS` na fatia publicada | Representação concreta ainda sujeita a prova/testes |
 | CHRONOS coordinator | `PASS` delimitado; lifecycle de deadlines parcial | Fundação e `DeadlineBook`/lifecycle owner-managed publicados; sem agenda/dispatcher operacional, admission/watermark global ou orquestração integrada de participantes |
 | R2 reference oracle | `APROVADO — v0.3.22` | Oracle independente SMS-NTSC aprovado no closeout `R2_CLOSEOUT_V0_3_22_20261209.md`; R2-B permanece derivado, não segundo oracle. |
@@ -1912,7 +1912,7 @@ Documentos publicados:
 
 **Validação:** V2 change impact PASS; Documentation patch hygiene PASS; R3 audit source package exact commit PASS; Windows x64 quality/unit aggregation PASS. Jobs Rust, R2/R3 funcionais, PSG, PowerShell, V1 isolation, R4 N02 e workflow validation ficaram SKIPPED por escopo documental e não são contabilizados como PASS. Varredura estática local dos oito arquivos da PR sem trailing whitespace; links internos dos quatro novos documentos verificados. Nenhum teste diferencial de ROM foi executado por esta alteração.
 
-**Estado de gates inalterado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2.
+**Estado de gates inalterado:** R4 READY FOR OWNER REVIEW / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED. Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2.
 
 ### R4 checkpoint — VDP operation-boundary source audit (13/12/2026)
 
@@ -1928,7 +1928,7 @@ Documentos publicados:
 
 ## R4-N02 — continuidade com escopo de referências de software — 14/12/2026
 
-**Estado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
+**Estado:** R4 READY FOR OWNER REVIEW / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
 
 ### Evidência integrada
 
@@ -1953,3 +1953,7 @@ N02 permanece OPEN/HIGH porque a divergência PSG 12T ainda precisa do resultado
 4. Preservar UNKNOWN onde o software não expõe o comportamento; usar `BlockUnresolved` somente para a operação/perfil cuja semântica de compatibilidade determinística não esteja caracterizada.
 
 Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2 nesta atualização documental.
+
+## Atualização vigente de gates — 14/12/2026
+
+Base main desta atualização, após PR #1698 e antes da PR #1697: `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`. PR #1697 atualiza o closeout documental. R4 está CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 está IN PROGRESS — NOT APPROVED. N02 é aceita apenas no escopo dos casos PSG/VDP testados. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos; os critérios R5 e restrições `BlockUnresolved` estão na matriz de precondições. Nenhuma produção CHRONOS/V2 antes da aprovação formal de R5. Os estados mais antigos neste registro são snapshots históricos e ficam supersedidos por este bloco e pelo cabeçalho operacional.

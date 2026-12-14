@@ -1,17 +1,18 @@
-# SUN V2 — R4 closeout candidate (13/12/2026)
+# SUN V2 — R4 closeout record
 
-**Gate:** R4 IN PROGRESS — NOT APPROVED
-**Base:** `main` at `914067f546a9071a2c6fbe319462542683b93fe6`
-**Purpose:** consolidate the current adversarial review and record the remaining software-reference evidence work for R4.
+**Gate:** R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 IN PROGRESS — NÃO APROVADO (decisão do responsável registrada no §12, 14/12/2026)
+**Evidence baseline (before PR #1697):** `main` at `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436` (PR #1698 merge; verified 14/12/2026).
+**Historical starting point:** `914067f546a9071a2c6fbe319462542683b93fe6` (BUS probe integration before PR #1694/#1695).
+**Purpose:** consolidate adversarial R4 evidence, bounded software-reference campaigns, accepted limitations and R5 preconditions. Sections 1–11 preserve the evidence and their then-current status; §12 records the owner decision that supersedes pending-status statements.
 **Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
 
 ## 1. Executive result
 
-R4-A through R4-F have been reviewed to the extent supported by the current R1/R2/R3 evidence and the source audits listed below. The review does **not** select a temporal candidate.
+R4-A through R4-F were reviewed against the current R1/R2/R3 evidence. The project owner closed R4 with accepted limitations on 14/12/2026; §12 records the decision and its scope. No temporal candidate is selected.
 
-The remaining gate blocker is **R4-N02: operation/device/profile compatibility boundaries**. The abstract A(E)+local-boundary model is validated, but the software-visible SMS1 operation mapping is not yet reconciled. The PSG reference campaign contains a reproducible implementation divergence; the VDP source audit identifies different write-scheduling models. The task is to establish a deterministic compatibility model from documentation, pinned emulator implementations and reproducible software differentials. An unobservable internal silicon edge remains UNKNOWN and is not an R4 prerequisite.
+N02 is accepted only for the tested PSG 12T volume-latch sequence and the five VDP readback fixtures. Untested operation/profile behavior and physical internal edges remain UNKNOWN or NOT RUN as listed in the N02 disposition.
 
-The new bus-adapter audit also identifies eight candidate implementation gaps (BUS-A01..A08). They are recorded as R5 implementation preconditions, not silently treated as proof of a device defect. The required discriminating tests are explicitly NOT RUN.
+BUS-A01 and BUS-A04 remain confirmed, reproducible gaps in the candidate adapter. They were not corrected by the evidence reviewed here. The owner transferred these and the other matrix items to R5 as explicit preconditions, with `BlockUnresolved` restrictions and objective acceptance tests. R5 is IN PROGRESS — NOT APPROVED; production CHRONOS/V2 remains unauthorized until formal R5 approval.
 
 ## 2. Consolidated dispositions
 
@@ -133,11 +134,11 @@ This addendum supersedes the earlier “smallest next actions” and N02 status 
 
 ### Updated N02 disposition
 
-**N02 is a candidate for PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance.** The tested PSG/VDP software-visible behaviors are reconciled sufficiently for the bounded baseline. Physical 315-5124/PSG acceptance edges, active VDP status-flag clearing, exhaustive multi-byte read-ahead, untested PSG registers/aliases, mapper-specific operations, advanced peripherals, external WAIT, device-side INT acknowledge and real-device pending-transaction snapshot/restore remain UNKNOWN or NOT RUN. Keep `BlockUnresolved` for each uncharacterized operation/profile; do not generalize a characterized operation to another device.
+**N02 is a candidate for PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance.** The tested PSG/VDP software-visible behaviors are reconciled sufficiently for the bounded baseline. Non-software-visible internal PSG/VDP boundaries, active VDP status-flag clearing, exhaustive multi-byte read-ahead, untested PSG registers/aliases, mapper-specific operations, advanced peripherals, external WAIT, device-side INT acknowledge and full-machine pending-transaction snapshot/restore remain UNKNOWN or NOT RUN. Keep `BlockUnresolved` for each uncharacterized operation/profile; do not generalize a characterized operation to another device.
 
 MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant, Mesen2 already represents the pending-slot model and ares the synchronous model; the inspected MAME handler adds no distinct scheduling class. This is a deliberate no-build decision, not a MAME runtime PASS.
 
-**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2 code is authorized. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
+**Historical gate snapshot before reference identity audit:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §11 and the later executable-identity addendum. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
 
 
 ## 9. Ares binary portability qualification — resolved (14/12/2026)
@@ -161,4 +162,65 @@ This section supersedes the provisional VDP result referenced in section 8 and r
 - ares cache restore validated source/instrumentation identity, x86-64-v2 baseline, CMake 3.31.6, Ninja 1.13.2 and binary SHA; it skipped compilation and migrated the cache to `cmake331-ninja113`. Mesen2 was also a cache hit. No emulator rebuild occurred in the final differential run.
 - Final SUN V2 CI #49218763789 passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not classified as PASS.
 
-**R4 technical evidence is READY FOR OWNER REVIEW, NOT APPROVED.** N02 is a candidate PASS WITH ACCEPTED LIMITATION. The owner must explicitly accept the residual UNKNOWN/NOT RUN list in the N02 disposition document before R4 can be approved. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
+**Historical gate snapshot before the Mesen2/Gearsystem executable identity audit:** R4 technical evidence was marked READY FOR OWNER REVIEW, NOT APPROVED. This snapshot is superseded by the final N02 identity addendum and §11. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
+
+
+## 11. Adversarial continuation — bus probes and PSG executable identity (14/12/2026)
+
+### BUS-A01 / BUS-A04 probe result
+
+PR #1690 was merged in `914067f546a9071a2c6fbe319462542683b93fe6`. Its isolated probes ran against the candidate bus-core/adapter on HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`; workflow #49194820141 and root CI #49194820105 completed SUCCESS. The probe PASS is **reproduction of the gap**, not conformance:
+
+- BUS-A01 SAMPLE and COMMIT: later marker accepted before marker 0; out-of-order state survives snapshot/restore.
+- BUS-A04: identical terminal retry returns `TransactionAlreadyTerminal`; conflicting same-identity descriptor receives the same rejection.
+
+R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for conflicting descriptors, and resume from the first unperformed marker. These are confirmed candidate violations. The current R4-C disposition does not rely on these candidate capabilities as integrated SMS guarantees; they may be transferred only as explicit R5 preconditions with operation-local `BlockUnresolved` restrictions and the acceptance tests in [R4_R5_PRECONDITIONS_MATRIX_20261214.md](R4_R5_PRECONDITIONS_MATRIX_20261214.md). No production adapter integration or full-machine guarantee is claimed.
+
+### PSG executable identity
+
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. This rerun and source-level discrepancy are now reconciled; N02 remains subject only to explicit owner acceptance of the bounded limitation.
+
+### Updated status
+
+- R4-A: PASS WITH LIMITATION.
+- R4-B: PASS WITH ACCEPTED LIMITATION; W06 UNKNOWN and W07 UNKNOWN/BLOCKED remain.
+- R4-C: REVIEWED; BUS-A01..A08 are candidate implementation preconditions; BUS-A01/A04 are confirmed gaps, not passes.
+- R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
+- R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
+
+R4-E/C16 raw artifacts were independently reopened and recomputed: P-A/P-D lifecycle 96/96 equivalent points (CI #48930902013, artifact #16598226597); P-D/P-E paired 38/38 comparable outputs with two W09 candidate-local exclusions (CI #48304610521, artifact #16285384822). Both matrices have 5 warmups/30 samples per point and p50/p95/p99 (Hyndman–Fan Type 7). Median per-point ratios: P-A/P-D lifecycle p50/p95/p99 = 1.5776/1.6224/1.5518; P-D/P-A basic close = 0.8227/0.8198/0.8394; P-E/P-A causal sync = 0.8788/0.8314/0.4994. All remain SYNTHETIC_EXPERIMENT; CPU-time SKIPPED_COARSE_RESOLUTION, tracemalloc is not native heap/RSS/churn, and no candidate is selected.
+- R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
+- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest complete in PR #1698 / workflow #49278370721. Explicit owner acceptance remains pending.
+
+**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. Ares, Gearsystem and Mesen2 PSG executable identities are complete; VDP executable identities and raw captures are verified. Owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
+
+Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
+
+
+## 12. Owner decision — R4 closed with accepted limitations; R5 opened (14/12/2026)
+
+### Decision record
+
+The project owner instructed: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. This instruction is recorded as approval to close R4 **WITH ACCEPTED LIMITATIONS** and to start R5. It authorizes documentary publication through the existing PR, not a claim that every source finding has been corrected.
+
+The owner accepts the bounded N02 disposition in `R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md`: PSG evidence is limited to the exact 12T volume-latch stimulus; VDP evidence is limited to the five named readback fixtures. The remaining UNKNOWN, NOT RUN and excluded hardware evidence stays as listed in that disposition. No universal PSG/VDP or physical-timing guarantee is made.
+
+The owner accepts transfer of the BUS findings to R5 as explicit, testable preconditions in `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. This transfer is not a waiver of R1 and does not classify any candidate gap as conforming. In particular, BUS-A01 and BUS-A04 remain confirmed, reproducible implementation gaps. No code correction is established by the current evidence. Operations that depend on their missing guarantees remain `BlockUnresolved` until R5 criteria are met and validated. BUS-A02/A03/A05/A06/A07/A08 and the other UNKNOWN/NOT RUN items retain the matrix's stated scope and criteria.
+
+### Final gate disposition
+
+- R4: **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. N02 is accepted within its stated evidence boundary. R4 does not select a temporal candidate.
+- R5: **IN PROGRESS — NOT APPROVED**. Architectural review, ADRs, interfaces and validation plan remain to be completed.
+- BUS-A01/A04: **CONFIRMED GAPS — NOT FIXED**. They are mandatory R5 preconditions with objective acceptance tests.
+- Candidate: **NONE SELECTED**.
+- Production CHRONOS/V2: **NOT AUTHORIZED** until formal R5 approval.
+- Hardware/host/runtime: physical hardware measurement is not required; integrated Rust runtime, host/frame pacing, full-machine snapshot/replay and 60 FPS remain NOT RUN/NOT VALIDATED where applicable. SKIPPED and NOT RUN are not PASS.
+
+### Evidence anchors
+
+- PR #1698 merged to main as `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; exact Gearsystem/Mesen2 PSG executable identity and 12/12 checks: workflow #49278370721. Gearsystem upstream compiler/build flags remain UNKNOWN.
+- ares portable PSG rerun: PR #1696, workflow #49277015324; executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; 6/12, source-level volume-DATA behavior explained. This discrepancy remains a scoped limitation, not a majority vote.
+- VDP: workflow #49219133294, five fixtures PASS for Mesen2/ares portable; exact hashes and raw artifact digests in the N02 disposition.
+- BUS probes: PR #1690 / workflow #49194820141 reproduce BUS-A01 and BUS-A04; probe PASS means reproduction of the gap, not conformance.
+
+This section supersedes the earlier pending-owner-acceptance and R5-BLOCKED status statements in §§1, 7, 8 and 11. Those entries remain as dated snapshots of the status before the owner's decision. The current documentation is being published by PR #1697, based on main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; required checks must pass on the final PR HEAD.

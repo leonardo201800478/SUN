@@ -455,3 +455,49 @@ Ratio = P-D p50 / P-A p50, calculated per fixture; the table reports the median 
 - This is not production Rust performance, SMS hardware timing, integrated runtime, frame pacing, input-to-photon or 60 FPS evidence.
 
 **C16 disposition:** the previously missing paired synthetic measurement for P-D `schedule_microstep()` and contextual deadline lifecycle is now present. The accepted limits on native memory, total churn, CPU-time and hardware/runtime remain. This section supersedes earlier statements that no paired microstep benchmark existed; it does not change W06/W07 physical UNKNOWNs.
+
+
+## 15. R4 adversarial audit of p50/p95/p99 and workload equivalence — 14/12/2026
+
+This addendum re-opened the retained raw artifacts, recomputed quantiles/ratios from per-point samples and verified comparability. It does not change the historical R3 gate decision or select a candidate.
+
+### P-A/P-D lifecycle — 96 points
+
+- **Workflow:** #48930902013 SUCCESS; code HEAD `1dce14e51407ff74855a020784a139cd29817b9b` (published main merge `96facb4635fd0b4a7f014df153633d1a9df88de1`).
+- **Artifact:** #16598226597; ZIP SHA-256 `ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b`; JSON SHA-256 `a36a641aafa2682c396ad7e2d43fdb4a07171c2e7074b4e766101508a1495e9a`.
+- Windows Server 2025 x64, CPython 3.14.10, 5 warmups and 30 wall-time samples per point; Hyndman–Fan Type 7 quantiles. All 96 P-A/P-D points have `equivalent_output=true`; fixture construction, JSON serialization and allocation probes are outside timed regions. CPU-time is `SKIPPED_COARSE_RESOLUTION`.
+- Recomputed median of per-point P-D/P-A ratios:
+
+| Quantile | Median ratio | Per-point range | P-D lower |
+|---|---:|---:|---:|
+| p50 | 1.5776 | 0.8366–2.4164 | 3/96 |
+| p95 | 1.6224 | 0.7504–2.3804 | 7/96 |
+| p99 | 1.5518 | 0.5711–3.0132 | 3/96 |
+
+### P-D/P-E paired matrix — 40 points
+
+- **Workflow:** #48304610521 SUCCESS; HEAD `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`.
+- **Artifact:** #16285384822; ZIP SHA-256 `be5fdbd2f1dc1f31fba4ad88c4be1e75176ce3d0c36e7eb6250ed776652a2921`; JSON SHA-256 `36bc717caeba0bbdf8a8703cf73e27a0c2f7821b2402424411f4b8862a7cb5f6`.
+- Windows x64, CPython 3.14.10, 5 warmups and 30 wall-time samples per point; Hyndman–Fan Type 7. CPU-time is `SKIPPED_COARSE_RESOLUTION`.
+- Composition: 18 P-D/P-A basic atomic `close_watermark` points; 18 P-E/P-A causal synchronization points; one W08 shared TransactionBook point; one W08 standalone ResourceLedger point; two W09 candidate-local snapshot/replay points. The two W09 points are explicitly non-comparable. All **38 comparable points** have equivalent outputs; 2 W09 points are excluded from cross-candidate equivalence.
+- Recomputed median of per-point candidate/P-A ratios:
+
+| Family | Quantile | Median ratio | Per-point range | Candidate lower |
+|---|---|---:|---:|---:|
+| P-D basic watermark close | p50 | 0.8227 | 0.4643–1.3414 | 15/18 |
+| P-D basic watermark close | p95 | 0.8198 | 0.4531–1.3460 | 13/18 |
+| P-D basic watermark close | p99 | 0.8394 | 0.4869–1.4099 | 13/18 |
+| P-E causal synchronization | p50 | 0.8788 | 0.2461–1.1545 | 13/18 |
+| P-E causal synchronization | p95 | 0.8314 | 0.2366–1.2579 | 13/18 |
+| P-E causal synchronization | p99 | 0.4994 | 0.1317–1.1608 | 15/18 |
+
+- W08 shared TransactionBook single-point quantiles (ns): P-A p50/p95/p99 = 128,150 / 134,040 / 146,896; P-D = 474,800 / 499,710 / 500,297; P-E = 495,300 / 524,615 / 532,421. This is one synthetic point, not a generalization.
+
+### Comparability and disposition
+
+- P-D paired comparison is limited to the basic atomic `close_watermark` path. Participant-context checks, cancellation arbitration, unwatermarked `claim_next()` and `schedule_microstep()` are excluded.
+- P-E measures the stated causal synchronization workload; it does not benchmark P-E deadline lifecycle.
+- The 96-point P-A/P-D lifecycle matrix and 40-point paired matrix are distinct campaigns/SHAs and must not be merged into one homogeneous sample population.
+- p50/p95/p99 are wall-time quantiles of synthetic Python workloads. `tracemalloc` is not native heap/RSS or total allocation churn; CPU-time is skipped due coarse resolution. No Rust runtime, gameplay, throughput, frame pacing, audio, 60 FPS or production performance conclusion is supported.
+- **No candidate winner is selected.** The p50/p95/p99 data are retained as synthetic observations with per-workload variance; they do not authorize architecture selection or R5 implementation.
+- Any historical use of the term “physical” in W06/W07 context is not a hardware validation requirement. W06/W07 remain UNKNOWN/BLOCKED only because no software-visible causal discriminator was established in the retained reference evidence. No console or electrical validation is used or required.
