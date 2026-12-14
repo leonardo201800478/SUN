@@ -80,7 +80,7 @@ F3 (expansão funcional), F4 (refinamento temporal seletivo), F5 (áudio/YM2413)
 ### Regras de execução
 
 - R1 e R2 estão concluídos e não devem ser reabertos sem defeito, contraexemplo ou evidência material nova.
-- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado pelo responsável com autorização de produção condicionada. A revisão final e os checks são avaliados no HEAD atual da PR #1711; produção só começa quando a condição passa nesse SHA.
+- R3 e R4 estão encerrados conforme seus closeouts; R5 foi aprovado e publicado pela PR #1711. A preparação G0/G1 está autorizada; implementar e habilitar operações conforme G2–G7 e review/checks no SHA exato de cada PR de produção.
 - Uma PR por fatia coerente, branch derivada da base correta, CI aplicável vinculada ao SHA exato e revisão antes do merge.
 - Aplicar a [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não repetir campanhas integrais sem mudança de contrato, contraexemplo, regressão ou risco material.
 - `SKIPPED`, `NOT RUN`, `BLOCKED`, `NOT COMPARABLE` e `CANDIDATE-LOCAL` mantêm significados distintos; nenhum equivale automaticamente a `PASS`.
@@ -358,7 +358,7 @@ Nenhuma etapa é concluída somente por compilação.
 - Mudança de host: validação da integração exposta sem contaminar o core.
 - Mudança documental: revisão de links, consistência e escopo; não executar testes de código sem motivo.
 
-Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descartados. Código de produção só é autorizado após R1, R2, R3, R4 e R5 concluídos na ordem obrigatória. Para este closeout, o início também depende de publicar a decisão/ADRs revisados em PR e confirmar PASS dos checks aplicáveis no SHA final; a aprovação arquitetural, por si só, não satisfaz essa condição.
+Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descartados. R1–R5 estão concluídos nos escopos aprovados. A implementação pós-R5 segue G0–G7; cada PR de produção exige review e checks aplicáveis PASS no SHA exato.
 
 ## 9. Estado inicial e próxima ação
 
