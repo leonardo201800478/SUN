@@ -207,6 +207,8 @@ The candidate-specific complete-setup/back-to-back subtest is now PASS as an emu
 
 Maxim's SMS Power SN76489 experimentation note (2002) reports a test performed on an SMS and states that a DATA byte (bit 7 clear) updates bits 9..4 of the currently latched register regardless of register type; for a 4-bit volume register, the high bits are discarded and the low four bits are updated. The page explicitly gives volume-register examples where a latch byte sets attenuation 15 and a following data byte changes it to 0. This is a **hardware OBSERVATION** from an SMS of unspecified board/ASIC revision, not a primary Sega specification. [SMS Power — SN76489 experimentation results/doc](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
 
+The TI SN76489AN datasheet describes attenuator updates as a single-byte transfer. That is the documented minimum transaction for the discrete part; it does not settle whether the Sega integrated PSG accepts an additional DATA byte after a volume latch. Do not use the discrete TI datasheet as sole authority for the integrated SMS1 device.
+
 Pinned software implementations diverge:
 
 - **Mesen2** `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsPsg.cpp`: after selecting a volume register, `SmsPsg::Write` assigns `value & 0x0F` regardless of bit 7. DATA bytes therefore update the volume register.
