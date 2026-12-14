@@ -125,10 +125,12 @@ jobs:
           pactl load-module module-null-sink sink_name=kenseiden sink_properties=device.description=Kenseiden
           pactl set-default-sink kenseiden
           pactl list short sources | grep -q 'kenseiden.monitor'
-          echo "DISPLAY=:99" >> "$GITHUB_ENV"
-          echo "PULSE_SOURCE=kenseiden.monitor" >> "$GITHUB_ENV"
-          echo "SDL_AUDIODRIVER=pulseaudio" >> "$GITHUB_ENV"
-          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+          {
+            echo "DISPLAY=:99"
+            echo "PULSE_SOURCE=kenseiden.monitor"
+            echo "SDL_AUDIODRIVER=pulseaudio"
+            echo "LIBGL_ALWAYS_SOFTWARE=1"
+          } >> "$GITHUB_ENV"
 
       - name: Run five minutes with FM disabled (PSG baseline)
         shell: bash
