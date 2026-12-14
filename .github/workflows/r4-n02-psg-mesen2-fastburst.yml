@@ -87,7 +87,7 @@ jobs:
           python SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py --source-root mesen2
           git -C mesen2 diff --check
           git -C mesen2 rev-parse HEAD | tee "$RUNNER_TEMP/kenseiden-evidence/mesen2-source-sha.txt"
-          git -C mesen2 diff -- Core/SMS/SmsFmAudio.cpp > "$RUNNER_TEMP/kenseiden-evidence/mesen2-fm-instrumentation.patch"
+          git -C mesen2 diff -- Core/SMS/SmsFmAudio.cpp Core/SMS/SmsConsole.cpp > "$RUNNER_TEMP/kenseiden-evidence/mesen2-kenseiden-instrumentation.patch"
           python -m py_compile SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py
           bash -n SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh
 
