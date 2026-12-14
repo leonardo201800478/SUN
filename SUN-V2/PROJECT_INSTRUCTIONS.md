@@ -72,11 +72,11 @@ A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos s
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
 | **R0 — pesquisa e evidências** | Inventário V1, fontes primárias, clocks, limites observáveis, incertezas e referências comparativas | **APROVADO** no escopo documental em 24/11/2026. Preservar `R0_CLOSEOUT.md`; R0 não autoriza produção. |
-| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 é o próximo gate e permanece NÃO APROVADO. |
+| **R1 — contratos temporais** | Definir semântica normativa e verificável para tempo, conversões, avanço limitado, causalidade, deadlines, transações, WAIT, IRQ/NMI, snapshots e erros | **APROVADO — v0.3.22.** O closeout `docs/temporal-core/R1_V0_3_22_CLOSEOUT.md` vincula EXIT-01/02/03 ao commit e blob exatos, registra a revisão complementar sem blocker normativo novo e preserva a correção C16 da PR #1613. R2 v0.3.22 está APROVADO no closeout próprio; R3 está APROVADO COM LIMITAÇÕES ACEITAS no closeout vigente. |
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **APROVADO COM LIMITAÇÕES ACEITAS.** Closeout vigente em `docs/temporal-core/R3_CLOSEOUT.md`, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`; 540/540 testes R3 PASS e C16 pareado ampliado. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. NO CANDIDATE SELECTED. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12/2026; closeout em `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md`. N02 limitada aos casos testados; BUS-A01/A04 são gaps confirmados transferidos como precondições verificáveis R5, não conformidade atual. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **APROVADO PELO RESPONSÁVEL.** F e execução serial inicial aceitos; PR #1711 permanece sem merge. Início de produção condicionado à publicação dos documentos, revisão final e PASS dos checks aplicáveis no HEAD atual; novo commit exige revalidação. Operações dependentes e snapshot seguem sujeitos aos gates pós-R5. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **APROVADO PELO RESPONSÁVEL E PUBLICADO.** F e execução serial inicial aceitos; PR #1711 MERGED em `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Preparação G0/G1 autorizada; implementação/habilitação continua limitada por G2–G7 e pelos contratos de cada operação. Review formal de terceiro não é inferido do comentário complementar. |
 
 ### Regras de transição
 
@@ -87,13 +87,13 @@ A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos s
 5. **R5 foi aprovado pelo responsável.** A primeira fatia será serial; produção só pode iniciar após publicação dos documentos revisados, revisão final e PASS dos checks aplicáveis no HEAD atual da PR #1711. Nenhuma operação em `BlockUnresolved` é habilitada por esse aceite.
 6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
-**Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até revisão final e PASS dos checks aplicáveis no HEAD atual da PR #1711. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
+**Código já existente:** preservar commits e componentes validados. Novas alterações de produção devem seguir a issue #1712, branch própria, PR focada, testes do subsistema e revisão/checks no SHA exato. Não habilitar operações `BlockUnresolved`; correções mínimas e incrementais, sem reescrever subsistemas validados.
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** manter a PR #1711 aberta e sem merge; revisar e confirmar os checks aplicáveis no HEAD atual antes de iniciar a primeira fatia. Um novo commit exige nova revisão e CI. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir os critérios pós-R5 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`.
+**Agora:** executar G0/G1 pela issue #1712 e branch `production/sms-first-slice-20261214`. Fixar baseline, rollback, toolchain e manifesto local Kenseiden. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir G2 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`.
 
-**Depois:** quando a revisão final e os checks aplicáveis passarem no HEAD atual da PR #1711, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
+**Depois:** após G0/G1 e a liberação dos contratos aplicáveis em G2, implementar serialmente a fatia vertical SMS (Z80, bus/memória, VDP e PSG) sob CHRONOS; seguir G4–G7. YM2413 somente após PSG/áudio estáveis; SG-1000 após SMS. Não há calendário artificial para aprovação de gates.
 
 **Disposição vigente R3:** `R3_CLOSEOUT.md` registra APROVADO COM LIMITAÇÕES ACEITAS no snapshot `96facb...`; não seleciona candidato nem autoriza produção.
 
@@ -384,7 +384,7 @@ Regras obrigatórias:
 - Compatibilidade inclui releases comerciais, homebrew, ports, conversões, traduções e hacks; cada artefato executado precisa de SHA-256, perfil, inputs e cenário reproduzível.
 - Emuladores externos são referências comparativas seletivas, nunca autoridade física nem oráculos por maioria.
 - Registrar linhagem de código e licença antes de considerar independência ou reutilização. GPGX é somente referência de pesquisa sob a licença atual; não copiar nem portar código.
-- Nenhuma destas políticas altera R0–R5 ou autoriza código de produção CHRONOS/V2 antes de a revisão final e os checks aplicáveis passarem no HEAD atual da PR #1711.
+- R5 está aprovado e publicado; o início controlado segue `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Nenhuma operação `BlockUnresolved` é liberada sem seu gate próprio.
 
 
 ## Addendum histórico — closeout R4 e início de R5 (14/12/2026)
