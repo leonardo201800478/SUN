@@ -3,12 +3,34 @@ from dataclasses import replace
 
 from model import (
     AdmissionBook, AdmissionSpec, Blocked, BoundaryProvenance,
-    EffectLedger, EffectSpec, IndeterminateCausalOrder, InputEntry,
+    EffectLedger, EffectSpec, ExactClockConverter, IndeterminateCausalOrder, InputEntry,
     InterruptRecord, InvalidInput, LateInput, Participant, ReplayEnvelope,
     ReplayIdentity, RestoreRegistry, SnapshotArtifact, UnsupportedSnapshot,
     WaitRecord, ParticipantPayload, apply_atomic_effects, capture_snapshot,
     digest, restore_snapshot, validate_boundary,
 )
+
+
+class ExactClockConversionTests(unittest.TestCase):
+    def test_chunked_advance_preserves_integer_remainder_and_phase(self):
+        whole = ExactClockConverter(numerator=2, denominator=3, remainder=1)
+        chunked = ExactClockConverter(numerator=2, denominator=3, remainder=1)
+
+        whole_result = whole.advance(7)
+        chunked.advance(2)
+        chunked_result = chunked.advance(5)
+
+        self.assertEqual(whole_result, chunked_result)
+        self.assertEqual(whole_result, (5, 0))
+        self.assertEqual(whole.common_progress, chunked.common_progress)
+        self.assertEqual(whole.remainder, chunked.remainder)
+
+    def test_invalid_conversion_rejects_without_mutating_phase(self):
+        converter = ExactClockConverter(numerator=1, denominator=0, remainder=0)
+        before = (converter.common_progress, converter.remainder)
+        with self.assertRaises(IndeterminateCausalOrder):
+            converter.advance(10)
+        self.assertEqual((converter.common_progress, converter.remainder), before)
 
 
 class AdmissionFrontierTests(unittest.TestCase):
