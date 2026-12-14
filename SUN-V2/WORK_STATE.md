@@ -1910,3 +1910,28 @@ Documentos publicados:
 
 
 > **CONTINUIDADE R4 — 13/12/2026:** pacote de fechamento consolidado em `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md`. R4-A..F revisadas com limitações explícitas; R4-C também recebeu auditoria source-only do adapter de barramento (PR #1687, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`), que identificou BUS-A01..A08 como precondições de implementação R5. Testes BUS-M/E/T/F/S/W/A-E listados no relatório permanecem NOT RUN; não contar como PASS. Auditoria VDP source-only PR #1685 HEAD `abcd69d621db2bfa578765a59a06d6449b2be433`: Mesen2 e MAME divergem no modelo de aplicação de VRAM/CRAM write; edge físico 315-5124 continua UNKNOWN. Fixtures VDP #1686 e quality gate #1688 permanecem PRs separadas, não evidência física. Evidência PSG #1676–#1679 permanece software OBSERVATION; recaptura Mesen2 no HEAD atual ainda exige CI própria. Benchmark pareado #1680 foi excluído dos critérios de saída R4 por não alterar decisão temporal. **Único blocker de gate: R4-N02 OPEN/HIGH.** O responsável precisa decidir entre manter R4 bloqueado até evidência adicional para VDP/PSG writes ou aceitar N02 como limitação restrita, com `BlockUnresolved` obrigatório e portas não resolvidas desconectadas/unsupported, permitindo apenas seleção arquitetural R5. R4 NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED; sem produção CHRONOS/V2.
+
+
+---
+
+## Continuidade R4 — auditoria adversarial e PSG/VDP — 14/12/2026
+
+**Gate:** R4 IN PROGRESS / NOT APPROVED; R4-N02 OPEN/HIGH; R5 BLOCKED; nenhum candidato selecionado; produção CHRONOS/V2 NÃO AUTORIZADA.
+
+### Evidência atualizada
+
+- **V1:** baseline documental/código permanece congelada; não reabrir S0/OutRun nem transportar implementação V1 para V2. O inventário e as limitações continuam em `docs/architecture/V1_BASELINE_EVIDENCE_MATRIX.md` e `V1_TO_V2_INVENTORY.md`.
+- **Barramento:** PR [#1687](https://github.com/leonardo201800478/SUN/pull/1687), HEAD `2e38e4101b6cb5a01cdfb48b0780da9e513ba9a0`, CI #49195062684 SUCCESS. PR [#1690](https://github.com/leonardo201800478/SUN/pull/1690), HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`, executou três probes isolados; CI #49194820141 e root CI #49194820105 SUCCESS. BUS-A01 (prefixo de marcadores) e BUS-A04 (retry terminal/idempotência) foram reproduzidos. PASS do probe significa reprodução da lacuna, não conformidade do adapter. BUS-A02/A03/A05/A06/A07/A08 permanecem precondições R5.
+- **VDP:** PR [#1685](https://github.com/leonardo201800478/SUN/pull/1685), HEAD `88001e8bbc133b10cab763e89824309438ed06d2`, CI #49196693377 SUCCESS. PR [#1686](https://github.com/leonardo201800478/SUN/pull/1686), HEAD `bad55d6e54bf277ee679a08993b2883c572937f1`, CI #49195536186 SUCCESS; geração de fixtures passou, execução física permanece NOT RUN. Manual Mark III Rev. 1 especifica intervalos de acesso 16T VBlank / 29T active video; isso não identifica o COMMIT interno do 315-5124.
+- **PSG:** SN76489AN discreto e PSG integrado Sega não devem compartilhar automaticamente READY/WAIT de 32 clocks. SMS Power relata ausência do busy output nas versões Sega VDP; classificar como OBSERVATION/HYPOTHESIS, não pinout oficial. A observação de Maxim em SMS físico relata DATA byte atualizando os quatro bits inferiores do volume; board revision não identificada. Mesen2 e Gearsystem implementam esse comportamento; ares v148 não aplica DATA byte quando o latch seleciona volume.
+- **Fast burst:** PR stacked de validação [#1691](https://github.com/leonardo201800478/SUN/pull/1691), HEAD `f7db89bca1fcf93f2e62da06effc12845a95a553`, testou snapshot da branch PSG `602697e91b18184340747dcdb21454d095ef2678`. Root CI #49196280200 SUCCESS; Gearsystem 3.9.27 #49196280138 12/12; ares v148 #49196280195 6/12, com 12/12 writes dispatch e seis DATA bytes ignorados. ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`. Resultado é software OBSERVATION, não hardware acceptance edge. A branch mãe #1676 divergiu de main (133 ahead / 3 behind), não mergear como está; PR #1691 é evidência de validação stacked e não integração mainline.
+- **Hardware:** plano de captura criado em `docs/temporal-core/R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md`; PLAN ONLY / NOT EXECUTED. Exige identidade exata PCB/VDP, raw Z80 I/O, vídeo e áudio; não rotular `/WR` ou `/IORQ` como COMMIT sem prova.
+
+### Documentos de consolidação
+
+- `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md` — disposições R4-A..F, BUS-A01..A08, N02 e decisão de saída.
+- `docs/temporal-core/R4_BUS_TRANSACTION_ADVERSARIAL_AUDIT_20261213.md` — auditoria e probes BUS-A01/A04.
+- `docs/temporal-core/R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md` e `R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md` — fronteiras VDP/PSG e proveniência.
+- `docs/temporal-core/R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md` — plano físico pendente.
+
+**Estado final desta atualização:** nenhum merge em main; nenhuma alteração de código de produção; N02 continua OPEN/HIGH; R4 não aprovada; R5 bloqueada. A opção conservadora permanece manter R4 bloqueada até evidência discriminante ou aceitação explícita de limitação pelo responsável.
