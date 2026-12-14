@@ -50,3 +50,14 @@ No Windows, também podem ser usados os wrappers mantidos em `scripts/compile-fa
 ## Legado V1 — preservado e isolado
 
 O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos antigos continuam consultáveis. Consulte [legacy/v1/README.md](legacy/v1/README.md). Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática. Qualquer comportamento reaproveitado deve ser criticado, rastreado e reimplementado de forma independente.
+
+
+## Licensing status
+
+The root `LICENSE` remains MIT for the repository's previously distributed
+materials and legacy scope. A proposal for a future SUN V2 source-available
+license with no commercial resale of Copies is under review in
+[`SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md`](SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md).
+The proposal is not effective, does not change the current MIT grant, and does
+not require or change the GitHub Free plan. See the
+[license transition note](SUN-V2/docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
