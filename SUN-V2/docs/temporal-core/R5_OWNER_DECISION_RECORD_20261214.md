@@ -64,10 +64,10 @@
 
 ### 7.2 Identidade do artefato ROM recebido
 
-**Arquivo recebido nesta conversa:** `Kenseiden (Japan).sms`  
-**Tamanho:** 262.144 bytes (256 KiB).  
-**SHA-256:** `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`.  
-**Cabeçalho Sega:** assinatura `TMR SEGA` presente em `0x7FF0`; campo de região declara Japão; campo de tamanho declara 256 KiB.  
+**Arquivo recebido nesta conversa:** `Kenseiden (Japan).sms`
+**Tamanho:** 262.144 bytes (256 KiB).
+**SHA-256:** `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`.
+**Cabeçalho Sega:** assinatura `TMR SEGA` presente em `0x7FF0`; campo de região declara Japão; campo de tamanho declara 256 KiB.
 **Checksum do cabeçalho:** armazenado `0xD863`; soma recalculada dos bytes fora do cabeçalho também `0xD863` — MATCH.
 
 **Classificação da evidência:** OBSERVATION para nome/tamanho/hash/bytes do cabeçalho/checksum calculado. A região japonesa é declarada pelo cabeçalho (FACT sobre o conteúdo do campo). **Validade do dump:** CONFIRMADA PELO RESPONSÁVEL. A revisão comercial exata e a proveniência histórica não foram independentemente catalogadas, mas não bloqueiam o uso do artefato selecionado, cuja identidade está fixada pelo SHA-256.
