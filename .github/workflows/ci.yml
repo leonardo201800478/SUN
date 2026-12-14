@@ -211,6 +211,16 @@ jobs:
             git status --short
             exit 1
           }
+      - name: Generate fastest OUT burst ROM outside the worktree
+        shell: pwsh
+        run: |
+          python SUN-V2/tools/psg-reference/build_sms1_psg_diag.py --scenario fast-burst --out-dir "$env:RUNNER_TEMP\sun-psg-fast-burst"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "PSG fast-burst ROM generator modified the repository worktree"
+            git status --short
+            exit 1
+          }
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)
