@@ -308,7 +308,7 @@ Mesen2 serializes `_readPending`/`_writePending`; the inspected MAME SMS path ap
 
 ### VDP access-rate evidence addendum — 13/12/2026
 
-The Sega Mark III Software Reference Manual Rev. 1 specifies host-visible VDP access intervals of 16 Z80 T-states during VBlank and 29 T-states during active video. SMS Power discussions add 26T (reported corruption threshold from a 2014 test with incomplete board/profile provenance) and 28T (developer guidance) observations. These values constrain safe software access cadence only; they do not identify a 315-5124 internal write-capture/irreversibility edge.
+The Sega Mark III Software Reference Manual Rev. 1 specifies host-visible VDP access intervals of 16 Z80 T-states during VBlank and 29 T-states during active video. SMS Power's 2016 discussion reports a 26T corruption threshold from a 2014 test, with incomplete board/profile provenance. Treat this as OBSERVATION, not a universal SMS1 requirement. These values constrain safe software access cadence only; they do not identify a 315-5124 internal write-capture/irreversibility edge.
 
 The existing VDP diagnostic builder's `vram-back-to-back` fixture uses `LD BC,nn` (10T) + `LD A,n` (7T) + `OUT (C),A` (12T) per event. Adjacent OUT starts are 29T apart. The ROM does not establish a controlled display-enabled state or active-display phase, so this fixture is not a phase sweep and does not validate the 16T/29T hardware cadence. It is a repeatable 29T CPU-stimulus sequence only.
 
