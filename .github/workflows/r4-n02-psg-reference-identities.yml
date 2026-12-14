@@ -16,7 +16,7 @@ permissions:
 jobs:
   gearsystem:
     name: Gearsystem 3.9.27 portable release binary identity + 12T
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       EXPECTED_ROM_SHA256: "6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66"
@@ -30,6 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libsdl3-0 unzip
+          cat /etc/os-release
 
       - name: Download and verify pinned official Gearsystem release
         shell: bash
