@@ -103,7 +103,7 @@ class Z80Builder:
         })
 
     def out_c_r_current_port(self, address: int, register: str, value: int, stage: str) -> None:
-        """Emit one 12T OUT (C),r using a preloaded register and current BC."""
+        """Emit one 12T OUT (C),r; consecutive calls start exactly 12T apart."""
         opcodes = {
             "B": (0xED, 0x41),
             "D": (0xED, 0x51),
