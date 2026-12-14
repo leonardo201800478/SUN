@@ -181,4 +181,20 @@ ffprobe -v error -show_entries format=duration,size \
   -show_entries stream=codec_type,codec_name,sample_rate,channels,width,height \
   -of json "$VIDEO" > "$OUTPUT_DIR/media-info.json"
 
+python3 - "$OUTPUT_DIR/media-info.json" "$DURATION_SECONDS" <<'PY'
+import json
+import pathlib
+import sys
+
+metadata = json.loads(pathlib.Path(sys.argv[1]).read_text())
+minimum = float(sys.argv[2]) - 1.0
+duration = float(metadata["format"]["duration"])
+types = {stream["codec_type"] for stream in metadata.get("streams", [])}
+if duration < minimum:
+    raise SystemExit(f"FAIL: captured {duration:.3f}s, expected at least {minimum:.3f}s")
+if not {"video", "audio"}.issubset(types):
+    raise SystemExit(f"FAIL: missing audiovisual streams: {sorted(types)}")
+print(f"PASS: audiovisual duration {duration:.3f}s; streams={sorted(types)}")
+PY
+
 echo "PASS: ${DURATION_SECONDS}s unattended Kenseiden session; FM=$FM_ENABLED"
