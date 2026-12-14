@@ -229,7 +229,11 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(
             [b["out_instruction_start_tstate"] - a["out_instruction_start_tstate"]
              for a, b in zip(executed, executed[1:]) if (a["port16"] & 0xFF) == (b["port16"] & 0xFF)],
-            [12] * 5 + [49],
+            [12] * 5,
+        )
+        self.assertEqual(
+            executed[6]["out_instruction_start_tstate"] - executed[5]["out_instruction_start_tstate"],
+            49,
         )
 
     def test_address_protocol_sends_complete_setup_through_each_candidate(self):
