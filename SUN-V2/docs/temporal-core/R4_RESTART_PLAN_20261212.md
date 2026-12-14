@@ -191,3 +191,10 @@ The complete operation map, exact ROM/source/artifact hashes, residual UNKNOWNs 
 **External review decision:** no external review is requested for this bounded closeout. R4 selects no candidate and authorizes no production code; the claims being closed are limited to reproducible software-visible observations, while physical and untested behavior remains explicitly UNKNOWN. The residual decision is owner acceptance of the stated limits, not a hidden hardware claim. Reopen for external review if a material counterexample or new profile changes the decision.
 
 The next action is owner review/acceptance. No R1/R2 changes, no candidate selection and no production CHRONOS/V2 code.
+
+
+## 11. Portability correction before N02 owner review — 14/12/2026
+
+The initial VDP differential #49217162916 passed, but its cached ares binary was compiled with the pinned source's default `ARES_BUILD_LOCAL=ON` / `-march=native`. A later cache hit on another runner failed with SIGILL (#49217630918). This demonstrates that the old cache identity was incomplete, not a VDP semantic divergence.
+
+Before closing N02, rebuild ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), include the CPU baseline/toolchain in the cache and artifact identity, and rerun the five exact-ROM VDP fixtures. Mesen2 remains cached and reusable; its job passed. The R4 closeout candidate is provisional until the portable ares rerun and final-HEAD CI both PASS.
