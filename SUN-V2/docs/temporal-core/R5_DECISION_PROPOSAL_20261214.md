@@ -25,11 +25,11 @@ A proposta abaixo é deliberadamente dividida em:
 |---|---|---|
 | PR #1701 — baseline/comparação | `66896d370355ff6341e72fc8d7e899cb36e9a48a` | CI #49346679859 SUCCESS nos jobs aplicáveis |
 | PR #1702 — BUS-A01/A04 | `119e4ebcb5717055661c7283dbb9f4c8117fc540` | 26/26 Linux e 26/26 Windows, workflow #49345408168; CI #49345408043 SUCCESS |
-| PR #1703 — contratos críticos | código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `bea279ab6de4ddb86412f9e6409674bbf9c2f432` | 45/45 Linux e Windows, workflow #49347455260; CI #49347455201 SUCCESS nos jobs aplicáveis |
+| PR #1703 — contratos críticos | HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1`; código/teste descartável `bf90f067d6043d595177a170b1a23607d5f53280` | 45/45 Linux e Windows, workflow #49347886734; CI #49347886794 SUCCESS nos jobs aplicáveis |
 | PR #1704 — reconciliação documental | `305bdd757b8a8b4fee8d92e3e411a57901e4f53a` | CI #49345977255 SUCCESS, incluindo composição R4-N02 Linux/Windows |
 | PR #1705 — escopo SMS1 | `ade9885e33c5455bf93b71e99406bfd10d063f36` | CI #49345857910 SUCCESS nos jobs aplicáveis |
 | PR #1706 — checklist (HEAD no snapshot desta revisão) | `5d62e73708537fd2c1f98656f49d37abdc261676` | CI #49347549276 SUCCESS nos jobs aplicáveis |
-| PR #1707 — proposta (HEAD no snapshot desta revisão) | `853d8323e196d0759a2b82158e27b9d1519fc5b5` | CI #49347564977 SUCCESS nos jobs aplicáveis |
+| PR #1707 — pacote documental antes desta revisão | `5b2ee4c6964fdeed18f158fdea17f6e7bb093811` | Novos ADRs/gates adicionados nesta revisão; CI do HEAD atualizado ainda não executado |
 
 Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, gameplay ou snapshot integral; não envolvem ensaios em hardware físico. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
 
@@ -194,16 +194,32 @@ Os resultados de PR #1702/#1703 não são equivalência integral R2-T11/T12 nem 
 
 A matriz `R4_R5_PRECONDITIONS_MATRIX_20261214.md` §1 define suas entradas como precondições para a deliberação e a implementação posterior de R5; §§5–6 registram BUS-A01/A04 como precondições vinculantes e mantêm operações dependentes em `BlockUnresolved` até implementação e evidência. A matriz, porém, não explicita se a implementação/evidência é condição para a aprovação arquitetural de R5 ou condição para habilitar cada operação após R5. A regra do projeto proíbe código de produção CHRONOS/V2 antes da aprovação formal de R5.
 
-**Estado: BLOCKED — interpretação do responsável necessária.** Se “precondição de R5” significar que o adapter/runtime de produção precisa ser corrigido e integrado antes da aprovação, há circularidade: a evidência dependeria de código cuja implementação está proibida até R5. Se significar condição para habilitar operações após a aprovação arquitetural, não há circularidade, mas essa fronteira precisa ser ratificada explicitamente. Os modelos descartáveis #1702/#1703 não satisfazem integração de produção e não devem ser apresentados como se satisfizessem.
+**Interpretação de trabalho recomendada:** as precondições descrevem findings e obrigações que precisam estar delimitados na deliberação R5 e satisfeitos antes de habilitar cada operação dependente; a aprovação arquitetural autoriza iniciar a implementação da fatia aprovada, não declara adapter conforme. Essa leitura é coerente com §1 da matriz (deliberação e implementação posterior) e com §§5–6 (operações permanecem BlockUnresolved até implementação/evidência).
+
+O responsável orientou a continuidade após a recomendação (“prossiga”). Essa orientação foi aplicada para preparar ADRs e gates sob essa interpretação; não foi convertida em aprovação formal de R5, seleção de candidato ou autorização de produção. A ratificação normativa de ADR-0006 continua PENDING OWNER RATIFICATION. Os modelos descartáveis #1702/#1703 não satisfazem integração de produção e não são apresentados como se satisfizessem.
 
 **Reconciliação proposta, ainda não ratificada:** separar:
 1. **R5 arquitetural:** aprovar contratos, ownership, semântica, escopo restrito, decisões ADR, evidência independente descartável e plano executável de implementação/validação; R5 autoriza somente o início da implementação da fatia aprovada.
 2. **Gates pós-R5 por feature/operação:** antes de habilitar cada operação no runtime, corrigir e validar BUS-A01/A04; demonstrar BUS-A02..A08 aplicáveis, A(E), cancelamento, falhas/recovery e exatamente-uma-vez; operações sem evidência continuam `BlockUnresolved`.
 3. **Snapshot/replay:** não expor suporte a snapshot de transação real ou snapshot integral SMS até a composição real passar round-trip, replay e rejeição atômica. Enquanto isso, qualquer corte não suportado retorna `UnsupportedSnapshot` sem artefato e sem mutação. Execução comum sem snapshot não deve ser confundida com suporte a snapshot.
 
-A reconciliação não altera a matriz normativa. O responsável precisa ratificar se a expressão “precondição de R5” se refere à decisão arquitetural ou à habilitação pós-R5 de operações, ou exigir uma evidência descartável integrada adicional antes do aceite. Até lá, este ponto impede declarar a proposta pronta para aprovação final.
+A reconciliação não altera a matriz normativa. A interpretação de trabalho está documentada em [ADR-0006](../decisions/ADR-0006-r5-approval-boundary-and-post-r5-operation-gates.md), ainda PROPOSED — PENDING OWNER RATIFICATION. O plano verificável correspondente está em [R5_POST_APPROVAL_IMPLEMENTATION_GATES_20261214.md](R5_POST_APPROVAL_IMPLEMENTATION_GATES_20261214.md). Até a ratificação explícita e a conclusão da revisão independente, este ponto não pode ser declarado normativamente fechado.
 
 **Limite da revisão:** esta leitura adversarial preliminar foi realizada no mesmo fluxo que preparou a proposta; portanto, não é revisão independente e não satisfaz o requisito de revisor distinto. A inspeção estática dos modelos confirma seus limites declarados: #1702 mantém registro/closures de transação isolados e não modela A(E), atomicidade real de dispositivo ou composição de máquina; #1703 usa participantes, payload digests e cortes abstratos, não adapters/dispositivos SMS integrados. As 21/21 e 45/45 execuções demonstram os casos definidos nesses modelos Python, não overflow de tipos finitos Rust, efeitos reais de dispositivos, gameplay ou snapshot integral. Não foi identificado nesta leitura um finding que transforme esses resultados em evidência de produção; a revisão independente ainda precisa tentar falsificar as propriedades e os casos negativos.
+
+
+
+### 8.2 ADRs e plano de gates preparados nesta revisão
+
+Foram criados, na branch desta proposta, os seguintes registros **PROPOSED — PENDING OWNER ACCEPTANCE/RATIFICATION**:
+
+- [ADR-0006 — fronteira R5 arquitetural × gates pós-R5 por operação](../decisions/ADR-0006-r5-approval-boundary-and-post-r5-operation-gates.md): separa aprovação arquitetural de habilitação operacional e mantém snapshot/replay como gate independente.
+- [ADR-0007 — arquitetura semântica híbrida mínima](../decisions/ADR-0007-chronos-minimal-hybrid-semantic-architecture.md): propõe F, ownership CHRONOS/Z80/Bus/dispositivos/host e execução causal serial inicial; P-F permanece não prototipado/não medido.
+- [ADR-0008 — política semântica de tempo exato](../decisions/ADR-0008-exact-virtual-time-semantic-policy.md): propõe inteiros locais, conversões racionais exatas, resto/fase preservados e erros explícitos; não escolhe tipo concreto.
+- [ADR-0009 — deadlines seletivos e ordem causal](../decisions/ADR-0009-selective-deadline-and-causal-order-policy.md): propõe lifecycle/identidade/generation e mantém W06/W07 UNKNOWN/BLOCKED; não escolhe estrutura de agenda.
+- [Plano de gates pós-R5](R5_POST_APPROVAL_IMPLEMENTATION_GATES_20261214.md): organiza autorização, escolha de jogo local, correção do adapter, fatia vertical, compatibilidade diferencial, snapshot/replay, performance, host e rollback.
+
+Nenhum desses documentos é ADR aceito. Os registros históricos ADR-0004/0005 não são automaticamente reativados; os novos ADRs precisam de decisão explícita do responsável. A matriz normativa permanece inalterada.
 
 ## 9. Decisões que exigem aceite explícito do responsável
 
