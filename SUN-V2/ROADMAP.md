@@ -7,7 +7,7 @@
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal selecionada:** CHRONOS híbrido mínimo F — avanço limitado, sincronização sob demanda e deadlines seletivos; execução serial na primeira fatia. Tipos concretos e estrutura física de agenda permanecem adiados.
-**Status vigente:** R0–R4 aprovados nos escopos registrados; o responsável aprovou F e execução serial inicial em R5. O estado da revisão final e dos checks aplicáveis está vinculado ao HEAD atual da PR #1711; produção só começa após ambos passarem nesse SHA. N02 permanece limitada às evidências PSG/VDP registradas. BUS-A01/A04 não foram corrigidos; operações dependentes seguem `BlockUnresolved` até critérios pós-R5.
+**Status vigente:** R0–R5 aprovados nos escopos registrados; PR #1711 MERGED. A preparação da primeira fatia SMS está em G0/G1; G2 deve corrigir BUS-A01/A04 no adapter Rust antes de habilitar operações dependentes. N02 permanece limitada às evidências PSG/VDP registradas; UNKNOWNs seguem `BlockUnresolved`.
 **Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não há calendário artificial; prazo nunca é critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
 
 **Estratégia de produto e compatibilidade:** o SUN otimiza em conjunto compatibilidade de jogos, fidelidade funcional observável, desempenho/frame pacing e determinismo. A precisão é gameplay-led e proporcional à evidência; não é uma busca por detalhe interno sem benefício demonstrável. O corpus deve crescer para incluir comerciais, homebrew, ports, conversões, traduções e hacks, cada qual identificado por SHA-256 e perfil. Consulte [estratégia de produto](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md), [matriz de jogos](docs/testing/GAME_COMPATIBILITY_MATRIX.md) e [política de referências](docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md). Essa estratégia não altera a sequência SMS → SG-1000 → sistemas futuros nem os gates R0–R5.
@@ -71,7 +71,7 @@ A baseline CHRONOS e ADRs anteriores são insumos de avaliação, não escolhas 
 
 **Critério de saída R5:** contratos e ADRs finais aprovados; gaps bloqueadores explicitamente isolados/adiados com critérios verificáveis; limites residuais aceitos; plano de integração e validação definido; revisão adversarial registrada; closeout e autorização formal ligados ao SHA exato, com checks aplicáveis PASS. A aprovação R5 não habilita operações ainda em `BlockUnresolved`.
 
-**Regra de bloqueio:** até a publicação do pacote aprovado e a confirmação dos checks aplicáveis no SHA exato, não iniciar, ampliar ou integrar código de produção CHRONOS/V2. A aprovação arquitetural não habilita operações bloqueadas; alterações documentais e protótipos descartáveis não podem ser promovidos automaticamente a runtime.
+**Regra de execução:** R5 foi publicado; seguir G0–G7 na issue #1712. A aprovação arquitetural autoriza apenas o início controlado; operações bloqueadas não são habilitadas. Alterações documentais/protótipos descartáveis não podem ser promovidos automaticamente a runtime.
 
 ### 4. Depois de R5 — execução da primeira fatia SMS
 
