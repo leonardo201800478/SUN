@@ -254,7 +254,7 @@ class CompositeSnapshotTests(unittest.TestCase):
     def make_replay(self):
         identity = ReplayIdentity(
             "replay-1", "a" * 64, "b" * 64, "R1-v0.3.22",
-            "R2-model-v1", self.PROFILE, "line-root",
+            "R2-model-v1", self.PROFILE, "315-5124-r1", "line-root",
         )
         entries = (
             InputEntry(1, "input-1", 100, "p1"),
