@@ -52,12 +52,20 @@ class DescriptorIdentityTypeTests(unittest.TestCase):
         with self.assertRaises(InvalidInput):
             descriptor(address=True)
         with self.assertRaises(InvalidInput):
-            descriptor(write_data=False)
+            Descriptor(
+                owner=7, transaction_id=11, generation=2, operation="io_write",
+                address=0xC000, write_data=False,
+                sample_plan=(3, 17), commit_plan=(8, 29),
+            )
 
     def test_operation_must_be_non_empty_text(self):
         for operation in ("", None, 7):
             with self.subTest(operation=operation), self.assertRaises(InvalidInput):
-                descriptor(operation=operation)
+                Descriptor(
+                    owner=7, transaction_id=11, generation=2, operation=operation,
+                    address=0xC000, write_data=0xA5,
+                    sample_plan=(3, 17), commit_plan=(8, 29),
+                )
 
 
 class RegistryCapacityTypeTests(unittest.TestCase):
