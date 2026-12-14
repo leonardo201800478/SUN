@@ -59,7 +59,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 - **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
 
 
-- [Registro consolidado de decisões do responsável](R5_OWNER_DECISION_RECORD_20261214.md) — defaults recomendados; todas as decisões permanecem PENDING.
+- [Registro consolidado de decisões do responsável](https://github.com/leonardo201800478/SUN/blob/r5/r5-07-decision-proposal-20261214/SUN-V2/docs/temporal-core/R5_OWNER_DECISION_RECORD_20261214.md) — defaults recomendados; todas as decisões permanecem PENDING.
 
 ### 3.2 Pacote de ADRs e gates pós-R5
 
