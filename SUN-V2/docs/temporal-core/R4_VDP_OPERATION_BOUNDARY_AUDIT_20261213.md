@@ -251,3 +251,36 @@ The user-provided VDP Test v1.31 result remains useful for functional regression
 - Documentation patch hygiene and PR CI: pending exact branch/HEAD validation.
 
 This document records a bounded source audit and a test plan. It does not close R4-N02, select a temporal candidate, or authorize VDP I/O integration.
+
+
+## 10. Runtime differential addendum — 14/12/2026
+
+The previously listed Mesen2/ares runtime items were NOT RUN at the time of the 13/12 source audit. They are now executed for the bounded fixture subset below; this addendum supersedes those NOT RUN entries only for these named cases.
+
+- Workflow: [#49217162916](https://github.com/leonardo201800478/SUN/actions/runs/49217162916), exact SUN HEAD `e559ebd6256c50fac93be93773ad786cc9e717c3`.
+- Mesen2 2.1.1 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`; ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`.
+- Five exact-ROM scenarios, three cold starts per scenario per reference: `vram-back-to-back-readback`, `write-status-write-readback`, `one-byte-control-read-address`, `one-byte-control-write-address`, `write-then-read`. All five comparison statuses PASS; exact ROM hashes and artifact digests are in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+- Mesen2 artifact #16719272173 (SHA-256 `bfdf09315cd0e4ae3f7cd4c8081c54b713fdcc4c80f7ec8c2e2104ae7dcbf5e0`); ares artifact #16718997336 (SHA-256 `daef7ef19b3169219e0ecede9a9b52ab86a39306cf76b5da96deda80cc4f9a01`); comparison artifact #16719666174 (SHA-256 `2f57761e70606c002eb8e7d0939e891e61daa57687b08b21d8e0f1f5e481a91d`).
+- The cached Mesen2/ares binaries were reused; runtime dependencies were installed on cache hits. No emulator rebuild was performed in this run.
+
+**Interpretation:** Mesen2's pending-write model and ares's synchronous handler produce matching software-visible results for the selected sequences. This does not make their internal models identical and does not establish the physical 315-5124 acceptance edge. The VDP fixture OUT starts are 29T apart, not adjacent OUT instructions or a minimum-spacing stress test. The status interleave case does not raise active VINT/HINT/sprite flags; it does not validate destructive clearing. The write-then-read case is not an exhaustive multi-byte read-ahead campaign.
+
+**MAME:** SOURCE-ONLY / NOT BUILT / NOT RUN. The inspected MAME handler is in the same synchronous implementation class as ares for this question. No third runtime build was justified by the present discriminant; if a future test separates these paths, compile only the SMS1 driver/machine target.
+
+**Updated disposition:** selected VDP software-visible read/write/control sequences are OBSERVATION-backed; internal acceptance and destructive-read timing remain UNKNOWN. N02 is a candidate for PASS WITH ACCEPTED LIMITATION pending owner acceptance. R4 remains NOT APPROVED; R5 BLOCKED. No production integration is authorized.
+
+
+## 11. Ares binary portability qualification — 14/12/2026
+
+The PASS comparison in #49217162916 used a cached ares binary that subsequently terminated with SIGILL (exit 132) on another runner in #49217630918. Pinned ares v148 CMake defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native` in Release builds; the old cache key omitted CPU baseline. The #49217162916 ares result is therefore a runner-local OBSERVATION, not portable-artifact acceptance.
+
+The workflow now forces `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), adds the baseline/toolchain to the cache key, and archives a build identity plus dynamic dependency manifest. The portable rebuild and VDP differential are PENDING. Until they pass, the five-fixture VDP result remains provisional for cross-runner reuse.
+
+
+## 12. Final portable runtime qualification — 14/12/2026
+
+The pending portable rerun from section 11 is complete. [Run #49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), exact SUN HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`, PASS for all five selected fixtures in Mesen2 2.1.1 and ares v148, three cold starts per scenario. ares was the x86-64-v2 binary from artifact #16719726694 (binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`); the run validated the manifest/hash, skipped build steps and migrated the cache to `cmake331-ninja113`. Mesen2 was also a cache hit.
+
+The earlier `-march=native` cached binary and its #492171 result remain runner-local and are superseded for portable reference use. The final artifacts and build identity are recorded in the N02 disposition document. The five selected software-visible results are now portable/reproducible for the pinned build; physical 315-5124 acceptance edges, active status-flag clearing, exhaustive read-ahead and other untested cases remain UNKNOWN/NOT RUN.
+
+Final SUN V2 CI run #49218763789 at the same code SHA passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not reported as PASS.

@@ -1,0 +1,331 @@
+name: R4-N02 SMS1 VDP software-visible readback differential
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/r4-n02-vdp-readback.yml"
+      - "SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py"
+      - "SUN-V2/tools/vdp-reference/test_build_sms1_vdp_diag.py"
+      - "SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py"
+      - "SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py"
+      - "SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py"
+      - "SUN-V2/tools/vdp-reference/compare_vdp_readback.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r4-n02-vdp-readback-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mesen2:
+    name: Mesen2 2.1.1 VDP readback fixtures
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate VDP fixture generator and runner syntax
+        run: |
+          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
+          python -m py_compile SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py
+
+      - name: Install Mesen2 runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
+
+      - name: Restore pinned Mesen2 binary
+        id: mesen2-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mesen2/bin/linux-x64/Release/linux-x64/publish
+          key: mesen2-sms-vdp-linux-x64-b9fa69ddc6d0a331fb103fdb5eef6904305703c2-gcc-lto0-static0-singlefile1-v1
+
+      - name: Install Mesen2 build dependencies
+        if: steps.mesen2-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev libx11-dev
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Checkout pinned Mesen2 2.1.1
+        if: steps.mesen2-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SourMesen/Mesen2
+          ref: b9fa69ddc6d0a331fb103fdb5eef6904305703c2
+          path: mesen2
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Build pinned Mesen2 Linux x64
+        if: steps.mesen2-cache.outputs.cache-hit != 'true'
+        run: |
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
+            PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
+
+      - name: Verify cached or newly built Mesen2 binary
+        run: |
+          test -x mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen
+          sha256sum mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen
+
+      - name: Archive first pinned Mesen2 build
+        if: steps.mesen2-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-mesen2-2.1.1-linux-x64-b9fa69ddc6d0a331fb103fdb5eef6904305703c2
+          path: mesen2/bin/linux-x64/Release/linux-x64/publish/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Run VDP readback fixtures in Mesen2
+        run: |
+          python SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py \
+            --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            --output-dir "$RUNNER_TEMP/mesen2-vdp"
+
+      - name: Upload Mesen2 VDP readback
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r4-n02-mesen2-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mesen2-vdp/*
+          if-no-files-found: error
+          retention-days: 30
+
+  ares:
+    name: ares v148 VDP I/O and readback fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BUILD_JOBS: "3"
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate VDP runner syntax
+        run: |
+          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
+          python -m py_compile \
+            SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py \
+            SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py
+
+      - name: Restore instrumented ares SMS binary
+        id: ares-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ares/build/rundir
+          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake331-ninja113-cpu-x86-64-v2
+          restore-keys: |
+            ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
+
+      - name: Install ares runtime dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopengl0 libpulse0 xvfb xauth
+
+      - name: Validate restored portable ares cache
+        id: ares-cache-validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          valid=false
+          if [[ -x "$ARES_BIN" && -f "$ARES_RUNDIR/BUILD_IDENTITY.txt" ]]; then
+            expected_binary_sha="$(sed -n 's/^binary_sha256=//p' "$ARES_RUNDIR/BUILD_IDENTITY.txt")"
+            actual_binary_sha="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+            instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+            if [[ "$actual_binary_sha" == "$expected_binary_sha" ]] \
+              && grep -qx 'source_commit=0aafd85789215e84e1e43415c07d4c88461b7899' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx "instrument_script_sha256=$instrument_sha256" "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ARES_BUILD_LOCAL=OFF' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ARES_ENABLE_MINIMUM_CPU=ON' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'cpu_baseline=x86-64-v2' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'cmake=cmake version 3.31.6' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -qx 'ninja=1.13.2' "$ARES_RUNDIR/BUILD_IDENTITY.txt" \
+              && grep -q '^compiler=c++ (Ubuntu 13\.3\.0' "$ARES_RUNDIR/BUILD_IDENTITY.txt"; then
+              valid=true
+            fi
+          fi
+          echo "valid=$valid" >> "$GITHUB_OUTPUT"
+          echo "Portable ares cache validation: $valid"
+
+      - name: Install ares build dependencies
+        if: steps.ares-cache-validation.outputs.valid != 'true'
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git curl python3 \
+            libgtk-3-dev libcanberra-gtk3-module libgl-dev \
+            libasound2-dev libpulse-dev libudev-dev \
+            libsdl2-dev libsdl2-ttf-dev libfontconfig1-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev \
+            libegl1-mesa-dev libgbm-dev libwayland-dev libpipewire-0.3-dev \
+            libsamplerate0-dev libsndio-dev libjack-jackd2-dev libdbus-1-dev \
+            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
+            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
+            libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
+            xvfb xauth gdb
+
+      - name: Checkout and instrument pinned ares v148
+        if: steps.ares-cache-validation.outputs.valid != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --filter=blob:none --no-checkout https://github.com/ares-emulator/ares.git "$RUNNER_TEMP/ares"
+          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
+          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
+          python SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py --source-root "$RUNNER_TEMP/ares"
+          git -C "$RUNNER_TEMP/ares" diff --check
+
+      - name: Build only ares Master System core
+        if: steps.ares-cache-validation.outputs.valid != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms \
+            -DARES_BUILD_LOCAL=OFF -DARES_ENABLE_MINIMUM_CPU=ON
+          cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
+
+      - name: Record portable ares build identity
+        if: steps.ares-cache-validation.outputs.valid != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          test -x "$ARES_BIN"
+          binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+          instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+          cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
+          compiler_version="$(c++ --version | head -n1)"
+          cmake_version="$(cmake --version | head -n1)"
+          ninja_version="$(ninja --version)"
+          ldd "$ARES_BIN" > "$ARES_RUNDIR/BUILD_DEPENDENCIES.txt"
+          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\ncompiler=%s\ncmake=%s\nninja=%s\nbinary_sha256=%s\n' \
+            "$instrument_sha256" "$cpu_model" "$compiler_version" "$cmake_version" "$ninja_version" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+
+      - name: Verify cached or newly built ares binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          test -x "$ARES_BIN"
+          test -f "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'ARES_BUILD_LOCAL=OFF' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'ARES_ENABLE_MINIMUM_CPU=ON' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'cpu_baseline=x86-64-v2' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          expected_binary_sha="$(sed -n 's/^binary_sha256=//p' "$ARES_RUNDIR/BUILD_IDENTITY.txt")"
+          actual_binary_sha="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+          test "$actual_binary_sha" = "$expected_binary_sha"
+          ldd "$ARES_BIN" | tee "$RUNNER_TEMP/ares-ldd-runtime.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/ares-ldd-runtime.txt"; then
+            echo 'Missing ares runtime dependencies' >&2
+            exit 1
+          fi
+          lscpu | sed -n '1,25p'
+          "$ARES_BIN" --version
+          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
+          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
+
+      - name: Archive first instrumented ares SMS build
+        if: steps.ares-cache-validation.outputs.valid != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-ares-v148-sms-instrumented-linux-x64-ubuntu24-gcc13-x86-64-v2-0aafd85789215e84e1e43415c07d4c88461b7899
+          path: ${{ runner.temp }}/ares/build/rundir/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Run VDP readback fixtures in ares
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -u SUN-V2/tools/vdp-reference/run_ares_vdp_readback.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-vdp"
+
+      - name: Upload ares VDP readback
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r4-n02-ares-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ares-vdp/*
+          if-no-files-found: error
+          retention-days: 30
+
+  compare:
+    name: Compare exact-ROM software-visible VDP readback
+    runs-on: ubuntu-22.04
+    needs: [mesen2, ares]
+    steps:
+      - name: Checkout SUN harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Download Mesen2 readback
+        uses: actions/download-artifact@v4
+        with:
+          name: r4-n02-mesen2-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mesen2-vdp
+
+      - name: Download ares readback
+        uses: actions/download-artifact@v4
+        with:
+          name: r4-n02-ares-vdp-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ares-vdp
+
+      - name: Compare exact-ROM readback values
+        run: |
+          python SUN-V2/tools/vdp-reference/compare_vdp_readback.py \
+            --mesen2-dir "$RUNNER_TEMP/mesen2-vdp" \
+            --ares-dir "$RUNNER_TEMP/ares-vdp" \
+            --output "$RUNNER_TEMP/vdp-readback-comparison.json"
+
+      - name: Upload VDP comparison report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r4-n02-vdp-comparison-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/vdp-readback-comparison.json
+          if-no-files-found: error
+          retention-days: 30

@@ -175,3 +175,35 @@ O pacote de revisão foi consolidado em [R4_CLOSEOUT_CANDIDATE_20261213.md](R4_C
 `BlockUnresolved` permanece aplicável somente às operações/perfis cuja semântica de compatibilidade determinística ainda não esteja estabelecida; isso não exige desconectar operações já caracterizadas. UNKNOWN de edge interno não observável não é, por si só, finding bloqueador nem critério de R4. Não planejar captura física ou aquisição de equipamento.
 
 R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 autorizado.
+
+
+## 10. Checkpoint — software-visible N02 differentials completed (14/12/2026)
+
+The two bounded runtime increments named in the 14/12 closeout consolidation are now complete:
+
+1. **PSG 12T fast-burst:** Gearsystem 3.9.27 #49196280138 = 12/12; ares v148 #49196280195 = 6/12; Mesen2 2.1.1 #49210458053 = 12/12, same ROM SHA. The ares difference is explained by its pinned generic SN76489 path and is reconciled for the tested SMS1 volume-latch DATA behavior against the SMS Power software-visible observation. No physical latch edge is claimed.
+2. **VDP selected readback fixtures:** #49217162916 PASS in Mesen2 2.1.1 and ares v148 for five exact-ROM scenarios, three cold starts each. The pending-slot vs synchronous source-model difference did not produce a readback divergence in those cases. No physical 315-5124 acceptance edge is claimed.
+
+The complete operation map, exact ROM/source/artifact hashes, residual UNKNOWNs and proposed N02 disposition are in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+
+**Proposed gate disposition:** N02 PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance. R4 is READY FOR OWNER REVIEW but remains NOT APPROVED. R5 remains BLOCKED. Mapper-specific writes, advanced peripherals, external WAIT, device-side INT acknowledge, active VDP status-flag clearing, exhaustive multi-byte read-ahead, physical internal edges and real-device pending-transaction restore/replay remain UNKNOWN/NOT RUN and are fenced with `BlockUnresolved` until a selected game/profile requires them.
+
+**External review decision:** no external review is requested for this bounded closeout. R4 selects no candidate and authorizes no production code; the claims being closed are limited to reproducible software-visible observations, while physical and untested behavior remains explicitly UNKNOWN. The residual decision is owner acceptance of the stated limits, not a hidden hardware claim. Reopen for external review if a material counterexample or new profile changes the decision.
+
+The next action is owner review/acceptance. No R1/R2 changes, no candidate selection and no production CHRONOS/V2 code.
+
+
+## 11. Portability correction before N02 owner review — 14/12/2026
+
+The initial VDP differential #49217162916 passed, but its cached ares binary was compiled with the pinned source's default `ARES_BUILD_LOCAL=ON` / `-march=native`. A later cache hit on another runner failed with SIGILL (#49217630918). This demonstrates that the old cache identity was incomplete, not a VDP semantic divergence.
+
+Before closing N02, rebuild ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), include the CPU baseline/toolchain in the cache and artifact identity, and rerun the five exact-ROM VDP fixtures. Mesen2 remains cached and reusable; its job passed. The R4 closeout candidate is provisional until the portable ares rerun and final-HEAD CI both PASS.
+
+
+## 12. Portable ares rerun completed — 14/12/2026
+
+The portability correction from section 11 is complete. ares v148 was built once with `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON` and x86-64-v2 baseline in run #49218216596; binary artifact #16719726694, SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`. Build identity: GCC 13.3.0, CMake 3.31.6, Ninja 1.13.2, runner CPU Intel Xeon Platinum 8573C.
+
+Final run #49218763768 at exact HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931` restored and validated the portable artifact, skipped compilation, migrated the cache to `cmake331-ninja113`, and passed all five VDP fixtures in Mesen2/ares with three cold starts each. Final CI #49218763789 passed the aggregate required status; Rust workspace tests were SKIPPED because no Rust files changed.
+
+**R4 technical evidence is now ready for owner review.** N02 remains a candidate PASS WITH ACCEPTED LIMITATION pending explicit owner acceptance. The remaining physical edges and untested operations/profiles are scoped UNKNOWN/NOT RUN, not hidden PASS. R5 remains BLOCKED until R4 is formally approved.
