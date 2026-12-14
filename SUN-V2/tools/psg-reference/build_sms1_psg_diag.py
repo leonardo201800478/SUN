@@ -2,7 +2,9 @@
 """Build original, scenario-isolated SMS1 PSG diagnostic ROMs.
 
 Only standard-library Python is required. Generated .sms files belong in the
-ignored SUN-V2/tests/roms directory and must never be committed.
+ignored SUN-V2/tests/roms directory and must never be committed. The fast-burst
+scenario is an exact 12T OUT (C),r stimulus intended for software differential
+and optional physical SMS1 capture.
 """
 from __future__ import annotations
 
