@@ -54,9 +54,10 @@ O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, fer
 
 ## Licensing status
 
-The root `LICENSE` remains MIT for the repository's previously distributed
-materials and legacy scope. A proposal for a future SUN V2 source-available
-license with no commercial resale of Copies is under review in
+The root `LICENSE` and SUN V2 Cargo metadata currently declare MIT; this PR does
+not narrow or re-scope that existing grant. A proposal for future SUN V2
+distributions under a source-available license with no commercial resale of
+Copies is under review in
 [`SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md`](SUN-V2/docs/legal/SUN_CNR_LICENSE_ADR_20261214.md).
 The proposal is not effective, does not change the current MIT grant, and does
 not require or change the GitHub Free plan. See the
