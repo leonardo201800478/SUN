@@ -1,0 +1,177 @@
+name: R4-N02 PSG reference executable identity (Gearsystem and Mesen2)
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/r4-n02-psg-reference-identities.yml"
+      - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gearsystem:
+    name: Gearsystem 3.9.27 portable release binary identity + 12T
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPECTED_ROM_SHA256: "6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66"
+      GEARSYSTEM_COMMIT: "7babc530c30b5bfd06f300a899e44074f8cadcbc"
+      RELEASE_ARCHIVE_SHA256: "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7"
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@v4
+
+      - name: Install Gearsystem runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl3-0 unzip
+          cat /etc/os-release
+
+      - name: Download and verify pinned official Gearsystem release
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          curl --fail --location --retry 3 --output "$archive" \
+            "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
+          echo "$RELEASE_ARCHIVE_SHA256  $archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/gearsystem"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
+          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
+          test -n "$binary"
+          chmod +x "$binary"
+          binary_sha="$(sha256sum "$binary" | awk '{print $1}')"
+          printf 'emulator=Gearsystem\nrelease=3.9.27\nsource_commit=%s\nrelease_archive_sha256=%s\nbinary_sha256=%s\nrunner_image=ubuntu-24.04\nrunner_cpu=%s\ncompiler_provenance=official_release_asset\n' \
+            "$GEARSYSTEM_COMMIT" "$RELEASE_ARCHIVE_SHA256" "$binary_sha" \
+            "$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)" \
+            > "$RUNNER_TEMP/gearsystem-BUILD_IDENTITY.txt"
+          file "$binary" > "$RUNNER_TEMP/gearsystem-file.txt"
+          ldd "$binary" > "$RUNNER_TEMP/gearsystem-dependencies.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/gearsystem-dependencies.txt"; then exit 1; fi
+          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
+          echo "GEARSYSTEM_BINARY_SHA=$binary_sha" >> "$GITHUB_ENV"
+          cat "$RUNNER_TEMP/gearsystem-BUILD_IDENTITY.txt"
+
+      - name: Run exact 12T fast-burst ROM and verify all 12 PSG states
+        shell: bash
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          set -euo pipefail
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
+            --binary "$GEARSYSTEM_BINARY" \
+            --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
+            --scenario fast-burst
+          python3 - "$RUNNER_TEMP/gearsystem-fast-burst/gearsystem-fast-burst.json" "$EXPECTED_ROM_SHA256" <<'PY'
+          import json, pathlib, sys
+          d=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert d["status"]=="PASS"
+          assert d["rom"]["sha256"]==sys.argv[2]
+          assert d["pass_count"]==12 and d["state_checked_count"]==12 and d["fail_count"]==0
+          assert d["stimulus"]=="fastest consecutive OUT (C),r burst; 12T between OUT starts"
+          print("PASS: Gearsystem 3.9.27 exact 12T PSG state sequence, 12/12.")
+          PY
+          sha256sum "$GEARSYSTEM_BINARY" "$RUNNER_TEMP/gearsystem-fast-burst/gearsystem-fast-burst.json"
+
+      - name: Upload Gearsystem identity and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-n02-gearsystem-psg-12t-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/gearsystem-BUILD_IDENTITY.txt
+            ${{ runner.temp }}/gearsystem-file.txt
+            ${{ runner.temp }}/gearsystem-dependencies.txt
+            ${{ runner.temp }}/gearsystem-fast-burst/*
+          if-no-files-found: warn
+          retention-days: 30
+
+  mesen2:
+    name: Mesen2 2.1.1 portable Linux x64 binary identity + 12T
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      EXPECTED_ROM_SHA256: "6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66"
+      MESEN2_COMMIT: "137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1"
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install Mesen2 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev libx11-dev
+
+      - name: Checkout pinned Mesen2 2.1.1 source
+        uses: actions/checkout@v4
+        with:
+          repository: SourMesen/Mesen2
+          ref: 137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1
+          path: mesen2
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Apply disposable PSG state-trace instrumentation
+        run: |
+          python SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
+          git -C mesen2 diff --check
+
+      - name: Build pinned Mesen2 Linux x64
+        run: |
+          set -euo pipefail
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
+            PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
+          binary="$GITHUB_WORKSPACE/mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
+          test -x "$binary"
+          binary_sha="$(sha256sum "$binary" | awk '{print $1}')"
+          instrument_sha="$(sha256sum SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py | awk '{print $1}')"
+          printf 'emulator=Mesen2\nversion=2.1.1\nsource_commit=%s\ninstrument_script_sha256=%s\nbinary_sha256=%s\nrunner_image=ubuntu-22.04\ndotnet=%s\ncompiler=%s\nmake=%s\n' \
+            "$MESEN2_COMMIT" "$instrument_sha" "$binary_sha" \
+            "$(dotnet --version)" "$(gcc --version | head -n1)" "$(make --version | head -n1)" \
+            > "$RUNNER_TEMP/mesen2-BUILD_IDENTITY.txt"
+          ldd "$binary" > "$RUNNER_TEMP/mesen2-dependencies.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/mesen2-dependencies.txt"; then exit 1; fi
+          echo "MESEN2_BINARY=$binary" >> "$GITHUB_ENV"
+          echo "MESEN2_BINARY_SHA=$binary_sha" >> "$GITHUB_ENV"
+          cat "$RUNNER_TEMP/mesen2-BUILD_IDENTITY.txt"
+
+      - name: Run exact 12T fast-burst ROM and verify all 12 PSG states
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py \
+            --binary "$MESEN2_BINARY" \
+            --output-dir "$RUNNER_TEMP/mesen2-fast-burst"
+          python3 - "$RUNNER_TEMP/mesen2-fast-burst/mesen2-psg-fast-burst.json" "$EXPECTED_ROM_SHA256" <<'PY'
+          import json, pathlib, sys
+          d=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert d["status"]=="PASS"
+          assert d["rom"]["sha256"]==sys.argv[2]
+          assert d["observed"]["write_count"]==12
+          assert d["observed"]["tone0_volume_after_each_write"]==[15,0,15,5,15,10]*2
+          print("PASS: Mesen2 2.1.1 exact 12T PSG state sequence, 12/12.")
+          PY
+          sha256sum "$MESEN2_BINARY" "$RUNNER_TEMP/mesen2-fast-burst/mesen2-psg-fast-burst.json"
+
+      - name: Upload Mesen2 identity and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-n02-mesen2-psg-12t-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mesen2-BUILD_IDENTITY.txt
+            ${{ runner.temp }}/mesen2-dependencies.txt
+            ${{ runner.temp }}/mesen2-fast-burst/*
+          if-no-files-found: warn
+          retention-days: 30
