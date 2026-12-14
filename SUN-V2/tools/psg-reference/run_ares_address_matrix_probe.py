@@ -74,7 +74,7 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--expected-commit", default=ARES_COMMIT)
     parser.add_argument("--timeout", type=int, default=120)
-    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol"), default="address-matrix")
+    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol", "fast-burst"), default="address-matrix")
     args = parser.parse_args()
 
     binary = args.binary.resolve()
@@ -176,7 +176,10 @@ def main() -> int:
             observed_volume = state["tone0_volume"]
             observations.append({
                 "stage": item["stage"], "port16": write["address"],
-                "data": write["data"], "ares_psg_clock_index": write["tick"],
+                "data": write["data"], "source_register": item.get("source_register"),
+                "out_instruction_start_tstate": item["out_instruction_start_tstate"],
+                "out_instruction_end_tstate": item["out_instruction_end_tstate"],
+                "ares_psg_clock_index": write["tick"],
                 "state_checked": state_check,
                 "expected_tone0_volume": expected_volume if state_check else None,
                 "observed_tone0_volume": observed_volume,
@@ -204,7 +207,7 @@ def main() -> int:
                 "records": len(records), "record_size": RECORD.size,
             },
             "capture": "all ares-dispatched PSG writes and post-write channel-0 volume state",
-            "stimulus": "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup",
+            "stimulus": ("fastest consecutive OUT (C),r burst; 12T between OUT starts" if args.scenario == "fast-burst" else "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup"),
             "observations": observations,
             "pass_count": state_pass_count,
             "fail_count": len(failures),
