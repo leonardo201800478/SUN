@@ -1,5 +1,8 @@
 # CHRONOS — contratos temporais R1
 
+**Atualização de estado dos gates — 14/12/2026 (não altera o contrato normativo):** R1 v0.3.22 permanece APROVADA; R2 v0.3.22 também está APROVADA; R3 e R4 estão APROVADOS COM LIMITAÇÕES ACEITAS; R5 está IN PROGRESS — NOT APPROVED. A frase “R2–R5 continuam não aprovados” no parágrafo datado de 09/12 abaixo é um registro histórico daquela data e não descreve o estado atual de R2. A aprovação de R5 continua sendo pré-condição para qualquer nova implementação de produção CHRONOS/V2. A autoridade de estado atual é a matriz [R4_R5_PRECONDITIONS_MATRIX_20261214.md](R4_R5_PRECONDITIONS_MATRIX_20261214.md).
+
+
 **Estado vigente em 09/12/2026:** R1 v0.3.22 está **APROVADA** no closeout [R1_V0_3_22_CLOSEOUT.md](R1_V0_3_22_CLOSEOUT.md), vinculada ao commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a` e ao blob `d77f30b96a6f34840e1f052a48022f8c43988560`. A v0.3.22 incorpora a correção normativa de rastreabilidade C16 integrada pela PR #1613 (merge SHA `909a3d2934278ed53f432e3faacb7ff1a47e0113`). A revisão independente complementar do objeto exato confirmou EXIT-01, EXIT-02 e EXIT-03 sem blocker normativo novo. R2–R5 continuam não aprovados e código de produção CHRONOS/V2 permanece bloqueado até R5.
 
 **Projeto:** SUN V2
