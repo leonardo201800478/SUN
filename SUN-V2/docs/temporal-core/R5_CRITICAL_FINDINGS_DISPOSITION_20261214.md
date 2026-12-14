@@ -47,7 +47,7 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 - **Remaining:** the operation × device × profile evidence matrix must be completed for actual SMS devices and revisions.
 
 ### BUS-A08 — global A(E)
-- **Model coverage:** complete declared participant set and owner inclusion precede max/frontier calculation; an integer-ratio converter preserves division remainder/phase across chunking and snapshot/restore; accepted inputs invalidate participant horizons; incomplete set -> Blocked; invalid conversion -> IndeterminateCausalOrder; T<=A(E) -> LateInput before mutation; atomic batch admission.
+- **Model coverage:** complete declared participant set and owner inclusion precede max/frontier calculation; an integer-ratio converter preserves division remainder/phase across chunking and snapshot/restore; accepted inputs and cancellation requests both pass through A(E) and invalidate participant horizons; incomplete set -> Blocked; invalid conversion -> IndeterminateCausalOrder; T<=A(E) -> LateInput before mutation; atomic batch admission.
 - **Remaining:** the conversion ratio in the model is an abstract fixture, not a selected clock frequency or domain mapping. Production coordinator/adapter composition and exact profile participant sets are NOT RUN. A local adapter watermark is not a substitute for global A(E).
 
 ## 3. Snapshot, replay, WAIT and interrupts
