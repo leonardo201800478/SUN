@@ -1,9 +1,9 @@
 # SUN V2 — R5 execution baseline and BUS-A01/A04 work package
 
-**Date:** 2026-12-14  
-**Status:** EXECUTION BASELINE — NOT A GATE APPROVAL  
-**Repository:** `leonardo201800478/SUN`  
-**Audited base:** `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48` (`main`)  
+**Date:** 2026-12-14
+**Status:** EXECUTION BASELINE — NOT A GATE APPROVAL
+**Repository:** `leonardo201800478/SUN`
+**Audited base:** `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48` (`main`)
 **Branch:** `r5/r5-01-baseline-bus-a01-a04-20261214`
 
 > This record is an operational audit and work-package definition. It does not approve R5, select a CHRONOS candidate, change R1/R2, or authorize production implementation.
