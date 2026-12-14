@@ -144,7 +144,7 @@ def main() -> int:
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--expected-commit", default=GEARSYSTEM_COMMIT)
-    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol"), default="address-matrix")
+    parser.add_argument("--scenario", choices=("address-matrix", "address-protocol", "fast-burst"), default="address-matrix")
     args = parser.parse_args()
 
     binary = args.binary.resolve()
@@ -163,10 +163,10 @@ def main() -> int:
 
     targets = (
         list(manifest["writes"])
-        if args.scenario == "address-protocol"
+        if args.scenario in ("address-protocol", "fast-burst")
         else [item for item in manifest["writes"] if "_toggle_" in item["stage"]]
     )
-    expected_count = 264 if args.scenario == "address-protocol" else 104
+    expected_count = 12 if args.scenario == "fast-burst" else 264 if args.scenario == "address-protocol" else 104
     if len(targets) != expected_count:
         raise RuntimeError(f"expected {expected_count} {args.scenario} writes, found {len(targets)}")
     cases = []
@@ -182,6 +182,9 @@ def main() -> int:
             expected = item["data"] & 0x0F
         cases.append({
             "stage": stage, "port16": item["port16"], "data": item["data"],
+            "source_register": item.get("source_register"),
+            "out_instruction_start_tstate": item["out_instruction_start_tstate"],
+            "out_instruction_end_tstate": item["out_instruction_end_tstate"],
             "pc_after_out": item["rom_offset"] + 2,
             "expected_volume_reg": expected if state_checked else None,
             "state_checked": state_checked,
@@ -290,7 +293,7 @@ def main() -> int:
             "runtime_full_16bit_address_observed": False,
             "high_byte_variants_independently_tested": False,
             "runtime_address_note": "The pinned Gearsystem Z80 OUT (C),A path passes BC.GetLow() to SmsIOPorts::DoOutput(u8,...); B is discarded before the SMS port handler. port16 values in cases are ROM-manifest metadata only.",
-            "stimulus": "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup",
+            "stimulus": ("fastest consecutive OUT (C),r burst; 12T between OUT starts" if args.scenario == "fast-burst" else "candidate-specific complete setup and no-explicit-delay writes" if args.scenario == "address-protocol" else "bounded address matrix with canonical setup"),
             "cases": observations,
             "pass_count": sum(1 for row in observations if row["pass"] is True),
             "state_checked_count": sum(1 for row in observations if row["state_checked"]),
