@@ -157,7 +157,7 @@ A validação admitida para esta matriz usa:
 
 ### W06 — Fase/ordem de eventos simultâneos
 
-- **Descrição:** evidência de fase física para eventos simultâneos não foi estabelecida; metadados sintéticos não são evidência de fase.
+- **Descrição:** evidência software-visível suficiente para ordenar eventos simultâneos não foi estabelecida; metadados sintéticos não são evidência causal.
 - **Origem:** R3 FUP-01; R1/R2 causal ordering; R4-B.
 - **Risco:** precedência física inventada por ordem de inserção, enum ou prioridade de software.
 - **Bloqueio:** perfil/operação que exija desempate não demonstrado.
@@ -167,7 +167,7 @@ A validação admitida para esta matriz usa:
 - **Evidência de encerramento:** trace reproduzível e fonte/commit de cada referência; ou manter restrição explícita.
 - **Dependências:** W05, W07, N02.
 
-**Estado auditado:** UNKNOWN; nenhuma prioridade física inferida.
+**Estado auditado:** UNKNOWN; nenhuma precedência inferida por ordem de inserção, enum ou metadado sintético.
 
 ### W07 — Relação causal B/C
 
