@@ -138,3 +138,10 @@ This addendum supersedes the earlier “smallest next actions” and N02 status 
 MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant, Mesen2 already represents the pending-slot model and ares the synchronous model; the inspected MAME handler adds no distinct scheduling class. This is a deliberate no-build decision, not a MAME runtime PASS.
 
 **Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2 code is authorized. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
+
+
+## 9. Ares cache portability qualification — 14/12/2026
+
+The successful VDP differential #49217162916 used a cached ares binary that later failed with SIGILL on a different runner in #49217630918. Pinned ares v148 CMake defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native`; the previous cache key omitted CPU baseline. Therefore #49217162916 remains a runner-local software observation, not accepted portable-artifact evidence.
+
+The VDP workflow now builds ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), and keys/archives the binary by that baseline and toolchain identity. A fresh portable build and exact-ROM differential are required before N02 can be presented for owner acceptance. The previous PASS rows remain provisional until that rerun completes.
