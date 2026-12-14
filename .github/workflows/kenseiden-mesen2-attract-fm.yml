@@ -70,7 +70,7 @@ jobs:
           python3 SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py --source-root mesen2
           git -C mesen2 diff --check
           git -C mesen2 rev-parse HEAD | tee "$RUNNER_TEMP/kenseiden-evidence/mesen2-source-sha.txt"
-          git -C mesen2 diff -- SUN/SMS/SmsFmAudio.cpp Core/SMS/SmsFmAudio.cpp > "$RUNNER_TEMP/kenseiden-evidence/mesen2-fm-instrumentation.patch"
+          git -C mesen2 diff -- Core/SMS/SmsFmAudio.cpp > "$RUNNER_TEMP/kenseiden-evidence/mesen2-fm-instrumentation.patch"
           python3 -m py_compile SUN-V2/tools/psg-reference/instrument_mesen2_kenseiden_fm.py
           bash -n SUN-V2/tools/psg-reference/run_mesen2_kenseiden_attract.sh
 
@@ -82,7 +82,6 @@ jobs:
             PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
           MESEN_BIN="mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen"
           test -x "$MESEN_BIN"
-          "$MESEN_BIN" --help > "$RUNNER_TEMP/kenseiden-evidence/mesen2-help.txt" 2>&1 || true
           sha256sum "$MESEN_BIN" > "$RUNNER_TEMP/kenseiden-evidence/mesen2-binary.sha256"
           echo "MESEN_BIN=$MESEN_BIN" >> "$GITHUB_ENV"
 
