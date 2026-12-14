@@ -69,8 +69,7 @@ R5 permanece **NÃO APROVADO** até que o responsável faça revisão explícita
 4. diferencie PASS, FAIL, BLOCKED e NOT RUN; SKIPPED nunca conta como PASS;
 5. resolva explicitamente a circularidade potencial entre as precondições de integração descritas na matriz R5 e a proibição de código de produção antes da aprovação R5;
 6. defina os gates pós-R5 que impedem habilitar operação, snapshot/replay ou perfil sem evidência de integração;
-7. defina
-critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
+7. defina critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
 8. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
 
 Até essa decisão explícita, não criar ou ampliar código de produção CHRONOS/V2. A primeira fatia vertical SMS permanece futura e condicionada à aprovação R5 vigente.
