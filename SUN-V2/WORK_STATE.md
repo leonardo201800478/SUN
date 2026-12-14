@@ -1935,3 +1935,16 @@ Documentos publicados:
 - `docs/temporal-core/R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md` — plano físico pendente.
 
 **Estado final desta atualização:** nenhum merge em main; nenhuma alteração de código de produção; N02 continua OPEN/HIGH; R4 não aprovada; R5 bloqueada. A opção conservadora permanece manter R4 bloqueada até evidência discriminante ou aceitação explícita de limitação pelo responsável.
+
+
+---
+
+## Correção de escopo R4-N02 — 14/12/2026
+
+A referência a `R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md` e a decisão A/B entre captura física e aceitação de limitação não fazem parte do escopo correto do SUN V2 e foram retiradas desta branch. O projeto não exige comparação com console físico, captura de sinais ou aquisição de instrumentação para R4/R5. UNKNOWN sobre um edge interno não observável permanece UNKNOWN; não deve ser convertido em requisito de medição.
+
+**R4-N02 continua OPEN/HIGH por motivos de compatibilidade de software que ainda podem afetar o SMS1 suportado:** (1) o estímulo PSG 12T diverge entre Gearsystem 3.9.27 (12/12) e ares v148 (6/12), enquanto falta o runtime equivalente no Mesen2 pinned; (2) as implementações VDP pinned divergem no agendamento de escrita e os fixtures discriminantes ainda não foram executados nos emuladores de referência. Esses pontos devem ser resolvidos por documentação, auditoria de fonte e diferenciais reproduzíveis entre emuladores identificados, sem votação por maioria.
+
+**Próximos passos dentro do R4 existente:** executar o estímulo PSG 12T no Mesen2 e os fixtures VDP já gerados em referências pinned; comparar estados e efeitos observáveis sob ROM SHA, perfil, reset e inputs idênticos; registrar limitações. Não ampliar a matriz para operações/periféricos sem relevância demonstrada ao escopo de gameplay SMS. `BlockUnresolved` aplica-se somente ao comportamento cuja semântica de compatibilidade ainda não esteja caracterizada, sem desconectar operações já caracterizadas. BUS-A01..A08 permanecem findings/precondições de implementação já descritos; testes NOT RUN não são PASS.
+
+**Estado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5. Esta correção não aprova gate nem seleciona candidato.
