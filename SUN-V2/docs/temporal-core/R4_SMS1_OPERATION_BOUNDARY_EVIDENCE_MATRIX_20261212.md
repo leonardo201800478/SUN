@@ -333,3 +333,28 @@ The corrected 12T burst uses distinct continuation values 0x00, 0x05 and 0x0A, w
 ares v148 workflow #49196280195 completed the fast-burst job with **6/12 state matches**, while all 12 writes were dispatched. All six latch bytes matched; all six continuation DATA bytes left the prior volume at 15. The pinned source is `0aafd85789215e84e1e43415c07d4c88461b7899`, resolved profile `[Sega] Master System (NTSC-U)` with `Model::MasterSystemI` preference. The workflow job's FAIL is the observed implementation divergence, not a build/capture failure. Its trace is software-level and does not expose a physical latch edge.
 
 This favors the physical SMS observation over ares's current behavior but does not prove the exact board revision. It is an emulator differential and does not establish the physical PSG latch edge or write COMMIT boundary.
+
+
+## 5. Runtime differential addendum — 14/12/2026
+
+This addendum updates the software-visible evidence inventory; it does not establish physical device acceptance edges.
+
+### PSG volume latch/DATA continuation
+
+- ROM SHA-256: `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; six consecutive `OUT (C),r` writes per `0x7E` and `0x7F`, 12 T-states between OUT starts.
+- Gearsystem 3.9.27 run #49196280138: 12/12; ares v148 run #49196280195: 6/12; Mesen2 2.1.1 run #49210458053: 12/12.
+- SMS Power's SN76489 development notes describe DATA-byte updates to the selected volume register while the volume latch remains selected. This is an OBSERVATION from reverse-engineering documentation, corroborated by Gearsystem/Mesen2 runtime and pinned source inspection. ares v148's generic path is an implementation divergence for this specific behavior, not a hardware verdict.
+- Physical PSG latch acceptance edge remains UNKNOWN. Do not generalize to all PSG registers or address aliases.
+
+### VDP selected read/write/control sequences
+
+- Workflow #49217162916, exact SUN HEAD `e559ebd6256c50fac93be93773ad786cc9e717c3`, PASS for five ROMs in Mesen2 2.1.1 (`b9fa69ddc6d0a331fb103fdb5eef6904305703c2`) and ares v148 (`0aafd85789215e84e1e43415c07d4c88461b7899`), three cold starts each.
+- Fixtures: `vram-back-to-back-readback`, `write-status-write-readback`, `one-byte-control-read-address`, `one-byte-control-write-address`, `write-then-read`. Exact ROM hashes and artifact digests are recorded in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+- The VDP fixture writes begin 29 T-states apart; this is not an adjacent-OUT or minimum-spacing stress case. Status-read interleave does not raise active VDP flags; it does not validate destructive flag clearing. Readback is selected coverage, not exhaustive multi-byte read-ahead.
+- Source scheduling differs (Mesen2 pending slot; ares synchronous handler), but the selected software-visible outputs match. Physical 315-5124 acceptance edge remains UNKNOWN.
+
+### Operation-boundary policy
+
+For the tested PSG/VDP operations, use a deterministic operation-local compatibility event in the R5 model, without naming a physical pin edge or inventing a sub-cycle phase. A(E) remains the separate global admission frontier. Mapper-specific writes, advanced peripherals, external WAIT and device-side INT acknowledge remain `BlockUnresolved` until a selected game/profile and discriminating evidence exist. A destructive VDP status read must remain one deterministic read operation with returned pre-clear status and documented post-read clear; the exact internal SAMPLE/clear edge remains UNKNOWN.
+
+**Updated inventory status:** PARTIAL — selected PSG/VDP software-visible subset characterized; internal device edges and untested operation/profile combinations remain UNKNOWN. N02 candidate PASS WITH ACCEPTED LIMITATION is pending owner acceptance; R4 is not approved and R5 remains blocked.
