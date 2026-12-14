@@ -190,9 +190,20 @@ class BoundaryProvenanceTests(unittest.TestCase):
             )
 
 
+class AdapterSnapshotProbe:
+    def __init__(self, artifact):
+        self.iff1 = artifact.interrupt.iff1
+        self.iff2 = artifact.interrupt.iff2
+        self.ei_delay = artifact.interrupt.ei_delay
+        self.int_line_asserted = artifact.interrupt.int_line_asserted
+        self.pending_nmi_edge = artifact.interrupt.pending_nmi_edge
+        self.last_sample_boundary = artifact.interrupt.last_sample_boundary
+        self.pending_transitions = artifact.interrupt.pending_transitions
+
+
 class CompositeSnapshotTests(unittest.TestCase):
     PROFILE = "SMS1-NTSC"
-    REQUIRED = ("chronos", "cpu", "bus", "wait", "irq", "vdp", "psg")
+    REQUIRED = ("chronos", "cpu", "bus", "wait", "irq", "deadlines", "memory", "mapper", "vdp", "psg")
 
     def make_wait(self):
         return WaitRecord(
@@ -203,7 +214,12 @@ class CompositeSnapshotTests(unittest.TestCase):
 
     def make_irq(self):
         return InterruptRecord(
-            "INT", True, True, False, "present", "pending"
+            "INT", True, True, False, "present", "pending",
+            iff1=False, iff2=False, ei_delay=1,
+            int_line_asserted=True, nmi_line_asserted=False,
+            pending_transitions=(("int-transition-2", "INT", False),),
+            pending_nmi_edge=True,
+            last_sample_boundary="z80-int-sample-1",
         )
 
     def make_replay(self):
@@ -282,6 +298,25 @@ class CompositeSnapshotTests(unittest.TestCase):
                 self.make_wait(), unknown, self.make_replay(),
             )
 
+    def test_interrupt_snapshot_preserves_cpu_latches_lines_and_edges(self):
+        artifact = self.make_snapshot()
+        restored = AdapterSnapshotProbe(artifact)
+        self.assertEqual(restored.iff1, False)
+        self.assertEqual(restored.iff2, False)
+        self.assertEqual(restored.ei_delay, 1)
+        self.assertTrue(restored.int_line_asserted)
+        self.assertTrue(restored.pending_nmi_edge)
+        self.assertEqual(restored.last_sample_boundary, "z80-int-sample-1")
+        self.assertEqual(restored.pending_transitions, (("int-transition-2", "INT", False),))
+
+    def test_acknowledge_cannot_start_without_accepted_INT(self):
+        impossible = replace(self.make_irq(), accepted=None, acknowledge_active=False)
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), impossible, self.make_replay(),
+            )
+
     def test_closed_ack_with_pending_required_effect_is_rejected(self):
         impossible = replace(self.make_irq(), acknowledge_active=False)
         with self.assertRaises(InvalidInput):
@@ -330,6 +365,9 @@ class CompositeSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(machine.causal_line_id, "line-child-1")
         self.assertEqual(machine.input_cursor, 2)
+        self.assertEqual(machine.wait, artifact.wait)
+        self.assertEqual(machine.interrupt, artifact.interrupt)
+        self.assertEqual(machine.replay, artifact.replay)
         self.assertEqual(len(registry.records), 1)
         self.assertEqual(active_state, before)
 
