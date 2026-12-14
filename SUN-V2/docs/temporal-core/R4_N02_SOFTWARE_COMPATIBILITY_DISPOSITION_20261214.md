@@ -1,8 +1,8 @@
 # R4-N02 — SMS1 software-visible compatibility disposition (2026-12-14)
 
-**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — OWNER ACCEPTANCE REQUIRED
+**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — Mesen2/Gearsystem EXECUTABLE IDENTITY PENDING
 
-**Gate status:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED
+**Gate status:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW; R5 BLOCKED
 
 **Scope:** SMS1 software-visible operation semantics and operation-local COMMIT/irreversibility abstraction. No physical edge claim, no production integration, no temporal candidate selection.
 
