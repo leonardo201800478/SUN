@@ -25,7 +25,7 @@ A proposta abaixo é deliberadamente dividida em:
 |---|---|---|
 | PR #1701 — baseline/comparação | `0d1faadfef3b492f4bac3de56c056a19e4942d4a` | CI #49313910054 SUCCESS nos jobs aplicáveis |
 | PR #1702 — BUS-A01/A04 | `f78cce1062a807c010f6397969e8c8dcee07c4bb` | 21/21 Linux e 21/21 Windows, workflow #49336527897; CI #49336528857 SUCCESS |
-| PR #1703 — contratos críticos | `833a1f89a460b432ce786c3833dcca518363b466` | 45/45 Linux e 45/45 Windows, workflow #49337260734; CI #49337260732 SUCCESS |
+| PR #1703 — contratos críticos | código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `309f5c42367730b0b397a9c8f82b3ed146e9c9ab` | 45/45 Linux e Windows, workflow #49344989064; CI #49344989108 em andamento (Windows quality job ainda executando; jobs condicionais SKIPPED) |
 | PR #1704 — reconciliação documental | `f19f16c5deb3d71b6115e83f476659621ae00af0` | CI #49335562966 SUCCESS nos jobs aplicáveis |
 | PR #1705 — escopo SMS1 | `065c80153646fe6cae873b85d956e05a6fdc96f8` | CI #49343294991 SUCCESS nos jobs aplicáveis |
 | PR #1706 — checklist (HEAD no snapshot desta revisão) | `ac96367f90f53bd303bdb8d7c55ca9f336e0d429` | CI #49343300454 SUCCESS nos jobs aplicáveis |
