@@ -1,0 +1,122 @@
+# SUN V2 — R5 critical findings disposition
+
+**Date:** 2026-12-14
+**Repository baseline:** main `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
+**Gate state:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 IN PROGRESS — NOT APPROVED.
+**Candidate:** NONE SELECTED. **Production CHRONOS/V2:** NOT AUTHORIZED.
+
+> This is a status and evidence crosswalk. It does not amend R1/R2, close their gates, waive unresolved operations, or approve R5.
+
+## 1. Executable R5 model evidence
+
+| Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
+|---|---|---|---|---|---|
+| PR #1702 | BUS-A01/A04 independent model | `36dbede030376d6675a08b4bc703753b5eb8f244` | 14/14 PASS, run #49310428707 | 14/14 PASS, run #49310428707 | run #49310494470 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `ed76a2d1f2c080eb15e1b57d633685f57584b959` | 25/25 PASS, run #49311060710 | 25/25 PASS, run #49311060710 | run #49311061063 SUCCESS for applicable jobs |
+
+Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
+
+Both packages are disposable Python reference models under SUN-V2/verification. They have no dependency on production crates. Their reports identify the candidate HEAD SHA, platform, cases, canonical witness digest and effect count.
+
+## 2. BUS transaction findings
+
+### BUS-A01 — SAMPLE/COMMIT prefix
+- **Current production disposition:** confirmed candidate violation remains unresolved.
+- **Model coverage:** independent SAMPLE and COMMIT streams; first still-pending marker in declared plan order; non-contiguous and non-numeric marker IDs; rejection before closure; digest unchanged; idempotent duplicate; snapshot/restore.
+- **Production status:** NOT FIXED. Multi-marker operations requiring this behavior remain locally `BlockUnresolved`.
+
+### BUS-A04 — terminal retry identity
+- **Current production disposition:** confirmed candidate violation remains unresolved.
+- **Model coverage:** complete and cancel separately; identical identity+descriptor returns stored terminal state/result; conflicting descriptor returns InvalidInput before mutation; pending and Failed retries do not recover; explicit owner recovery resumes only the pending suffix; snapshot/restore; capacity rejects without silent eviction.
+- **Production status:** NOT FIXED. Ambiguous terminal retries remain locally `BlockUnresolved`.
+
+### BUS-A02 — device effect atomicity
+- **Model coverage:** staged pure transformations publish only after all subeffects succeed; alternate explicit partial-effect ledger preserves committed prefix and pending suffix.
+- **Remaining:** production device closure atomicity and effect/ledger linearization are not demonstrated. A closure that mutates external state and then fails remains unsupported unless its operation-specific contract proves atomicity or records partial effects.
+
+### BUS-A03 — irreversibility
+- **Model coverage:** effect-by-effect irreversible classification; a reversible committed effect does not automatically close cancellation; cancellation after the first declared irreversible effect is rejected without mutation.
+- **Remaining:** every real SMS operation/marker needs its own evidence-backed classification. Do not infer that every COMMIT is irreversible.
+
+### BUS-A05 — failure/recovery
+- **Model coverage:** Failed preserves error and exact committed/pending sets; identical retry is observational; explicit owner recovery advances only the suffix.
+- **Remaining:** production adapter does not yet expose the complete failure/recovery lifecycle. Model coverage is not implementation evidence.
+
+### BUS-A07 — boundary provenance
+- **Model coverage:** device, profile, revision, operation, evidence identity/class and contract version must match before authorization; UNKNOWN cannot authorize an effect.
+- **Remaining:** the operation × device × profile evidence matrix must be completed for actual SMS devices and revisions.
+
+### BUS-A08 — global A(E)
+- **Model coverage:** complete declared participant set, owner inclusion and exact conversions precede max/frontier calculation; incomplete set -> Blocked; invalid conversion -> IndeterminateCausalOrder; T<=A(E) -> LateInput before mutation; atomic batch admission.
+- **Remaining:** production coordinator/adapter composition and exact profile participant sets are NOT RUN. A local adapter watermark is not a substitute for global A(E).
+
+## 3. Snapshot, replay, WAIT and interrupts
+
+### BUS-A06 / W09 / R2-T11/T12
+- **Model coverage:** all declared component payloads are typed/versioned/profiled and share one causal cut; missing or inconsistent participants reject capture; restore validates before returning a new state; replay identity/log/digest/cursor are bound; cursor is the exact consumed prefix; future accepted inputs remain in the log.
+- **Required participant fixtures:** CHRONOS, CPU, bus, WAIT, IRQ, VDP and PSG. These are abstract fixtures, not claims that the integrated SMS machine currently provides them.
+- **Remaining:** full-machine SMS snapshot is NOT IMPLEMENTED/BLOCKED. Candidate-local snapshots do not qualify. Unsupported cuts must fail closed without artifact or mutation.
+
+### WAIT/TW — issue #1456
+- **Model coverage:** source distinction (`automatic_tw`, `external_wait`, `fixture_wait`), automatic TW required/consumed, external TW consumed, sample history, WAITING/RUNNING, next sample point and progress token.
+- **Remaining:** no physical WAIT source or undocumented sampling point is inferred. UNKNOWN remains Blocked/Unsupported for the affected operation/profile; R2 T11 composition finding remains open.
+
+### IRQ/NMI/acknowledge — issues #1461 and #1463
+- **Model coverage:** active acknowledge requires accepted INT; sampled vector requires accepted INT and started acknowledge; NMI is not INT acknowledge; closed acknowledge cannot retain a required pending effect; UNKNOWN effect presence/commit returns UnsupportedSnapshot.
+- **Remaining:** this is an abstract validator. It does not implement CPU IRQ/NMI behavior or close the R2 oracle findings. The actual CPU/device composition and acknowledge effect boundary remain separately gated.
+
+### Replay/restore identity — issues #1435, #1439, #1624 and #1625
+- **R1 authority:** R1 v0.3.22 §16.10.11 and §16.11.9 define replay identity, restore operation identity, retry versus fork, causal-line fencing and caller-owned RestoreRegistry continuity.
+- **Model coverage:** replay ID, ROM/initial-state hashes, contract/model/profile revision, causal line, immutable input log/digest/cursor; same restore operation+snapshot+parent is idempotent; conflicting reuse is InvalidInput; a distinct operation creates a sibling line; the complete caller-owned registry is required.
+- **Remaining:** R2-T11/T12 and R2-B derived package gaps are not integrated by these R5 models. The accepted #1625 boundary excludes caller loss/rollback/fabrication of the registry; no MAC or anti-rollback guarantee is claimed.
+- **Issue #1435 correction:** its older claim that R1 leaves retry-versus-fork undefined is superseded by R1 v0.3.22 §16.11.9. The R2-B implementation/validation gap remains; do not close the issue solely from this documentary correction.
+
+### Irreversibility — issue #1445
+- **R1 authority:** R1 §7.3 and §16.7 require classification of the first irreversible effect per operation; they do not make every COMMIT universally irreversible.
+- **Model coverage:** reversible and irreversible effects are discriminated.
+- **Remaining:** R2 oracle coverage and actual operation classifications remain outstanding; keep the issue open until those are validated.
+
+## 4. SMS device evidence remains a separate blocker
+
+### SMS I/O / VDP — issue #1506
+- Port families and direction-dependent behavior are not sufficiently established for a production decoder in this package.
+- The documented 16/29-T-state VDP access interval is a throughput constraint, not proof of the physical write-acceptance/commit edge.
+- Per-bit bus ownership, undefined status bits, open-bus behavior, FM overlap and exact profile overrides remain UNKNOWN where the evidence ledger says so.
+- Do not connect the VDP or PSG production I/O path, and do not advance virtual time through an UNKNOWN write boundary.
+
+### SMS1 PSG — issue #1509
+- Existing device-local digital core is not an integrated PSG/CHRONOS/SMS runtime.
+- Period 0/1, integrated 16-bit LFSR sequence/taps/reset seed, Tone 2/noise phase interactions, reset state, and profile/revision distinctions remain evidence questions where not closed in the SMS PSG ledger.
+- Keep digital state separate from PCM/analog gain and board output network. No port `$7F` integration, mixer/CPAL or YM2413 expansion is authorized by these model PRs.
+
+### VDP comparative evidence
+- The attached comparison reports divergent results between the SUN V1 emulator and ares on SMS VDP data, misc, sprite and X-scroll tests.
+- These are historical software observations, not hardware truth; differing outcomes demonstrate why the VDP boundary/timing questions cannot be resolved by choosing one emulator as authority.
+
+## 5. Inherited limitations and non-claims
+
+- FUP-01: PARTIAL.
+- W06: UNKNOWN.
+- W07: UNKNOWN/BLOCKED.
+- W09: candidate-local only; no full-machine snapshot.
+- C16: synthetic experiment only; no Rust runtime, frame pacing, audio underrun or 60 FPS proof.
+- N02: accepted only for the exact PSG 12T volume-latch diagnostic and five VDP readback fixtures. No generalization to other operations/profiles.
+- R2-B is derived from R2, not an independent second oracle.
+- `SKIPPED` and `NOT RUN` never count as PASS.
+
+## 6. R5 architecture decision status
+
+No candidate has been selected. The hybrid model remains a proposal for formal decision, not an approved production architecture. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher shape, single-thread policy, event representation and Z80 microsequencing are not selected by these test packages.
+
+Production CHRONOS/V2 remains prohibited until R5 receives explicit formal approval. No code in these PRs changes the production adapter defects or integrates the SMS machine.
+
+## 7. Remaining exit work
+
+1. Independent adversarial review of PRs #1702 and #1703, including model assumptions and test completeness.
+2. Reconcile R2-T11/T12/R2-B follow-ups without reopening the approved R2 gate or merging stale stacked branches blindly.
+3. Close or explicitly restrict each actual SMS operation/profile whose boundary remains UNKNOWN; preserve W06/W07 indeterminacy.
+4. Finish operation × device × profile provenance and determine which operations can be supported under `BlockUnresolved`.
+5. Compare temporal architecture proposals against R1/R2 and accepted R3/R4 evidence; issue decision-ready ADRs without selecting unmeasured structures.
+6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
+
+**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. R5 remains IN PROGRESS — NOT APPROVED.
