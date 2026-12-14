@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+MESEN_BIN="${1:?usage: run_mesen2_kenseiden_attract.sh MESEN ROM FM_ENABLED OUTPUT_DIR}"
+ROM_PATH="${2:?ROM path required}"
+FM_ENABLED="${3:?FM mode must be true or false}"
+OUTPUT_DIR="${4:?output directory required}"
+DURATION_SECONDS="${DURATION_SECONDS:-300}"
+DISPLAY_NUMBER="${DISPLAY:-:99}"
+PULSE_SOURCE="${PULSE_SOURCE:-kenseiden.monitor}"
+
+if [[ "$FM_ENABLED" != "true" && "$FM_ENABLED" != "false" ]]; then
+  echo "FM_ENABLED must be true or false" >&2
+  exit 2
+fi
+[[ -x "$MESEN_BIN" ]] || { echo "Mesen2 executable missing: $MESEN_BIN" >&2; exit 2; }
+[[ -s "$ROM_PATH" ]] || { echo "ROM missing or empty: $ROM_PATH" >&2; exit 2; }
+
+mkdir -p "$OUTPUT_DIR/frames"
+LOG="$OUTPUT_DIR/mesen2.log"
+VIDEO="$OUTPUT_DIR/kenseiden-fm-${FM_ENABLED}.mp4"
+
+sha256sum "$ROM_PATH" > "$OUTPUT_DIR/rom.sha256"
+sha256sum "$MESEN_BIN" > "$OUTPUT_DIR/mesen2.sha256"
+printf 'fm_enabled=%s\nduration_seconds=%s\nrom=%s\n' \
+  "$FM_ENABLED" "$DURATION_SECONDS" "$ROM_PATH" > "$OUTPUT_DIR/session.txt"
+
+export DISPLAY="$DISPLAY_NUMBER"
+export SDL_AUDIODRIVER=pulseaudio
+
+"$MESEN_BIN" "$ROM_PATH" "--sms.enableFmAudio=$FM_ENABLED" \
+  --doNotSaveSettings --enableStdout > "$LOG" 2>&1 &
+MESEN_PID=$!
+
+cleanup() {
+  if kill -0 "$MESEN_PID" 2>/dev/null; then
+    kill "$MESEN_PID" 2>/dev/null || true
+    wait "$MESEN_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+# Wait for the actual GUI window; this also catches startup/ROM-load failures.
+WINDOW_ID=""
+for _ in $(seq 1 30); do
+  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+    echo "Mesen2 exited during startup" >&2
+    cat "$LOG" >&2
+    exit 1
+  fi
+  WINDOW_ID="$(xdotool search --onlyvisible --name 'Mesen' 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$WINDOW_ID" ]]; then
+    break
+  fi
+  sleep 1
+done
+if [[ -z "$WINDOW_ID" ]]; then
+  echo "Mesen2 GUI window did not appear" >&2
+  cat "$LOG" >&2
+  exit 1
+fi
+
+# Let the ROM leave startup/loading before beginning the five-minute capture.
+sleep 5
+kill -0 "$MESEN_PID" || { echo "Mesen2 exited before capture" >&2; exit 1; }
+
+ffmpeg -hide_banner -loglevel warning -y \
+  -thread_queue_size 1024 -f x11grab -framerate 15 -video_size 1280x720 \
+  -i "$DISPLAY.0" \
+  -thread_queue_size 1024 -f pulse -i "$PULSE_SOURCE" \
+  -t "$DURATION_SECONDS" \
+  -c:v libx264 -preset ultrafast -crf 29 -pix_fmt yuv420p \
+  -c:a aac -b:a 128k -movflags +faststart "$VIDEO" \
+  > "$OUTPUT_DIR/ffmpeg.log" 2>&1 &
+CAPTURE_PID=$!
+
+while kill -0 "$CAPTURE_PID" 2>/dev/null; do
+  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+    echo "Mesen2 exited during the attract-mode capture" >&2
+    kill "$CAPTURE_PID" 2>/dev/null || true
+    wait "$CAPTURE_PID" 2>/dev/null || true
+    cat "$LOG" >&2
+    exit 1
+  fi
+  sleep 1
+done
+wait "$CAPTURE_PID"
+kill -0 "$MESEN_PID" || { echo "Mesen2 exited at end of capture" >&2; exit 1; }
+
+# Close normally so the disposable FM instrumentation can emit its summary.
+WINDOW_ID="$(xdotool search --onlyvisible --name 'Mesen' 2>/dev/null | head -n 1 || true)"
+if [[ -n "$WINDOW_ID" ]]; then
+  wmctrl -ia "$WINDOW_ID" 2>/dev/null || true
+  xdotool key --clearmodifiers alt+F4 2>/dev/null || true
+fi
+for _ in $(seq 1 15); do
+  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if kill -0 "$MESEN_PID" 2>/dev/null; then
+  echo "Mesen2 did not close cleanly after Alt+F4" >&2
+  exit 1
+fi
+wait "$MESEN_PID" || true
+trap - EXIT
+
+[[ -s "$VIDEO" ]] || { echo "Video/audio capture is empty" >&2; exit 1; }
+
+# Save one visual sample every 30 seconds for quick review.
+ffmpeg -hide_banner -loglevel error -y -i "$VIDEO" \
+  -vf 'fps=1/30' "$OUTPUT_DIR/frames/frame-%03d.png"
+
+# Confirm that the captured display changed during the unattended demo.
+python3 - "$OUTPUT_DIR/frames" <<'PY'
+import hashlib
+import pathlib
+import sys
+from PIL import Image
+
+folder = pathlib.Path(sys.argv[1])
+frames = sorted(folder.glob("frame-*.png"))
+if len(frames) < 8:
+    raise SystemExit(f"FAIL: expected >=8 sampled frames, found {len(frames)}")
+digests = set()
+for frame in frames:
+    with Image.open(frame) as image:
+        digests.add(hashlib.sha256(image.convert("RGB").tobytes()).hexdigest())
+if len(digests) < 2:
+    raise SystemExit("FAIL: sampled display did not visibly change")
+print(f"PASS: {len(frames)} sampled frames; {len(digests)} distinct images")
+PY
+
+# Require a real audio stream with non-silent output.
+ffmpeg -hide_banner -i "$VIDEO" -vn -af volumedetect -f null - \
+  2> "$OUTPUT_DIR/audio-volumedetect.txt"
+grep -Eq 'mean_volume: -?[0-9]+([.][0-9]+)? dB' "$OUTPUT_DIR/audio-volumedetect.txt" || {
+  echo "FAIL: no measurable audio output" >&2
+  cat "$OUTPUT_DIR/audio-volumedetect.txt" >&2
+  exit 1
+}
+
+# Validate the core-side FM evidence emitted at clean shutdown.
+python3 - "$LOG" "$FM_ENABLED" <<'PY'
+import pathlib
+import re
+import sys
+
+log = pathlib.Path(sys.argv[1]).read_text(errors="replace")
+expected = sys.argv[2]
+matches = re.findall(
+    r"SUN_KENSEIDEN_FM_SUMMARY fm_option=(\d+) fm_enabled=(\d+) "
+    r"fm_writes=(\d+) fm_generated_samples=(\d+) audio_control=(\d+)",
+    log,
+)
+if not matches:
+    raise SystemExit("FAIL: missing Mesen2 FM telemetry summary")
+option, enabled, writes, samples, audio_control = map(int, matches[-1])
+if option != (1 if expected == "true" else 0):
+    raise SystemExit(f"FAIL: requested FM={expected}, core reports fm_option={option}")
+if writes == 0:
+    raise SystemExit("FAIL: Kenseiden attract mode produced no YM2413 register writes")
+if expected == "true":
+    if enabled != 1 or samples == 0 or audio_control not in (1, 3):
+        raise SystemExit(
+            "FAIL: FM was requested but the core did not produce audible FM state "
+            f"(enabled={enabled}, samples={samples}, audio_control={audio_control})"
+        )
+else:
+    if samples != 0:
+        raise SystemExit(f"FAIL: FM disabled but core generated {samples} OPLL samples")
+print(
+    "PASS: FM telemetry "
+    f"option={option} writes={writes} generated_samples={samples} "
+    f"audio_control={audio_control}"
+)
+PY
+
+ffprobe -v error -show_entries format=duration,size \
+  -show_entries stream=codec_type,codec_name,sample_rate,channels,width,height \
+  -of json "$VIDEO" > "$OUTPUT_DIR/media-info.json"
+
+echo "PASS: ${DURATION_SECONDS}s unattended Kenseiden session; FM=$FM_ENABLED"
