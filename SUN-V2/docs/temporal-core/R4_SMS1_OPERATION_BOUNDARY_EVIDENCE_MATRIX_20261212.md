@@ -293,13 +293,14 @@ The source-level audit is recorded in [R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.
 Pinned implementations:
 - Mesen2 `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsVdp.cpp`.
 - MAME `20d278a27f121c8ef0ca561622267775fa9cab9d`, `src/devices/video/315_5124.cpp`.
+- ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`, `ares/ms/cpu/memory.cpp` and `ares/ms/vdp/io.cpp`.
 
-**OBSERVATION:** both implement the two-byte control command, buffered data read and destructive status read. Their data-write paths differ materially: Mesen2 loads the VDP buffer and queues VRAM/CRAM mutation for a modeled available slot; MAME applies VRAM/CRAM mutation synchronously in `data_write()` and increments the address in that handler. Mesen2 explicitly retains a TODO about a second write arriving while a previous write is pending.
+**OBSERVATION:** all three implement the two-byte control command, buffered data read and destructive status read. Their data-write paths differ materially: Mesen2 loads the VDP buffer and queues VRAM/CRAM mutation for a modeled available slot; MAME applies VRAM/CRAM mutation synchronously in `data_write()`; ares dispatches to `VDP::data()`, which loads the buffer, immediately mutates VRAM/CRAM and increments the address. Mesen2 explicitly retains a TODO about a second write arriving while a previous write is pending.
 
-**UNKNOWN:** neither implementation establishes the physical 315-5124 write-capture edge, whether the available-slot model corresponds to silicon acceptance, or the physical irreversibility boundary. Source-level MAME/Mesen2 disagreement is not resolved by majority vote and does not select a production COMMIT event.
+**UNKNOWN:** none of the three implementations establishes the physical 315-5124 write-capture edge, whether the Mesen2 available-slot model corresponds to silicon acceptance, or the physical irreversibility boundary. MAME/ares source agreement on synchronous mutation is not a vote and does not disprove a physical queued or clock-qualified implementation. Source call order is not a silicon timing measurement and does not select a production COMMIT event.
 
-Mesen2 serializes `_readPending`/`_writePending`; MAME's inspected SMS path does not have an equivalent queued data-write state. This is emulator-state representation, not proof of physical pending state.
+Mesen2 serializes `_readPending`/`_writePending`; the inspected MAME SMS path applies writes synchronously; ares also mutates state synchronously in its VDP method. These are emulator-state representations, not proof of physical pending state.
 
-**Next discriminants:** active-display phase sweep for VRAM/CRAM writes; back-to-back writes; write followed by status/control/data access; VRAM read-ahead; and snapshot/restore before and after pending/applied effects. Runtime differential, ROM re-execution and hardware capture remain NOT RUN.
+**Next discriminants:** prioritize VDP-W03/W04/W05 (back-to-back writes; write followed by status/control/data access) because they separate queued from synchronous software models. Then run W01/W02/R01/C01/S01. Add disposable ares v148 runtime traces alongside Mesen2, pin exact profile/build/ROM SHA, and record buffer update, memory mutation, address increment and status effects separately. Active-display phase sweep requires a separate fixture only after callback traces identify useful intervals. Snapshot/restore remains unimplemented in the fixture harness. Runtime differential, ROM re-execution and hardware capture remain NOT RUN.
 
 **Disposition:** VDP data/control write remains BLOCKED; status/data read internal ordering remains UNKNOWN; R4-N02 OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 change or R1/R2 edit.
