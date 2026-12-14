@@ -1,11 +1,11 @@
 # ADR-0009 — política semântica de deadlines seletivos e ordem causal
 
-- **Status:** PROPOSED — PENDING OWNER ACCEPTANCE.
+- **Status:** ACCEPTED FOR R5 CLOSEOUT — PHYSICAL SCHEDULER STRUCTURE DEFERRED.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 
-> Esta ADR registra a proposta semântica. Não seleciona estrutura física de agenda, não resolve UNKNOWN e não autoriza produção.
+> Esta ADR consolida a política semântica adotada para o closeout R5. Não seleciona estrutura física de agenda, não resolve UNKNOWN e não autoriza produção antes da aprovação formal de R5.
 
 ## Decisão proposta
 
@@ -40,6 +40,6 @@ A semântica separa identidade/lifecycle de representação física e evita que 
 
 Após autorização R5, validar deadlines, cancelamento, replace, geração, simultaneidade, erro/recovery, snapshot e replay contra R2 e comparadores de emulador quando houver comportamento software-visível discriminante. Sem base suficiente, preservar UNKNOWN/BLOCKED.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.
-**R5:** NOT APPROVED.
+**Decisão:** ACCEPTED FOR R5 CLOSEOUT — identidade/lifecycle de deadlines e causalidade sem precedência por inserção; estrutura física adiada.
+**R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
