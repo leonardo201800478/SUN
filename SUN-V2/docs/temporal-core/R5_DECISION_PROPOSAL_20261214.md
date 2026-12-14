@@ -28,7 +28,7 @@ A proposta abaixo é deliberadamente dividida em:
 | PR #1703 — contratos críticos | HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1`; código/teste descartável `bf90f067d6043d595177a170b1a23607d5f53280` | 45/45 Linux e Windows, workflow #49347886734; CI #49347886794 SUCCESS nos jobs aplicáveis |
 | PR #1704 — reconciliação documental | `305bdd757b8a8b4fee8d92e3e411a57901e4f53a` | CI #49345977255 SUCCESS, incluindo composição R4-N02 Linux/Windows |
 | PR #1705 — escopo SMS1 | `ade9885e33c5455bf93b71e99406bfd10d063f36` | CI #49345857910 SUCCESS nos jobs aplicáveis |
-| PR #1706 — checklist | `9ea106be3c1392d79c04a0125085341f55e81152` | HEAD atual; CI aguardando execução após atualização do registro de decisões |
+| PR #1706 — checklist | `5bddc888b6ab0cb4b63af52b7777d1b3fa475857` | CI #49358007405 SUCCESS nos jobs aplicáveis |
 | PR #1707 — esta proposta | branch `r5/r5-07-decision-proposal-20261214` | HEAD/CI do pacote final registrados no metadado e no corpo desta PR; não usar autorreferência na tabela de evidências |
 
 Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, gameplay ou snapshot integral; não envolvem ensaios em hardware físico. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
