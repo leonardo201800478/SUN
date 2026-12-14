@@ -1,0 +1,41 @@
+name: SUN V2 R5 bus contract model
+
+on:
+  pull_request:
+    paths:
+      - 'SUN-V2/verification/r5-bus-contract-model/**'
+      - '.github/workflows/sun-v2-r5-bus-contract-model.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'SUN-V2/verification/r5-bus-contract-model/**'
+      - '.github/workflows/sun-v2-r5-bus-contract-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-model:
+    name: contract-model (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run independent BUS-A01/BUS-A04 contract suite
+        run: python SUN-V2/verification/r5-bus-contract-model/run_suite.py
+      - name: Upload exact-SHA contract report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r5-bus-contract-${{ runner.os }}-${{ github.sha }}
+          path: r5-bus-contract-report.json
+          if-no-files-found: error
