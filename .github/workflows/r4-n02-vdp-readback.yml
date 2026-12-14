@@ -185,7 +185,7 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms \\
+            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms \
             -DARES_BUILD_LOCAL=OFF -DARES_ENABLE_MINIMUM_CPU=ON
           cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
 
@@ -205,8 +205,8 @@ jobs:
           "$ARES_BIN" --version
           binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
           instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
-          cpu_model="$(lscpu | awk -F: '/Model name/ {gsub(/^[ \\t]+/, \"\", $2); print $2; exit}')"
-          printf 'emulator=ares\\nversion=v148\\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\\ninstrument_script_sha256=%s\\nbuild_type=Release\\ncores=ms\\nARES_BUILD_LOCAL=OFF\\nARES_ENABLE_MINIMUM_CPU=ON\\ncpu_baseline=x86-64-v2\\nrunner_cpu=%s\\nbinary_sha256=%s\\n' \\
+          cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
+          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\nbinary_sha256=%s\n' \
             "$instrument_sha256" "$cpu_model" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
           cp "$RUNNER_TEMP/ares-ldd.txt" "$ARES_RUNDIR/BUILD_DEPENDENCIES.txt"
           echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
