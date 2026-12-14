@@ -28,8 +28,8 @@ A proposta abaixo é deliberadamente dividida em:
 | PR #1703 — contratos críticos | código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `bea279ab6de4ddb86412f9e6409674bbf9c2f432` | 45/45 Linux e Windows, workflow #49347455260; CI #49347455201 SUCCESS nos jobs aplicáveis |
 | PR #1704 — reconciliação documental | `305bdd757b8a8b4fee8d92e3e411a57901e4f53a` | CI #49345977255 SUCCESS, incluindo composição R4-N02 Linux/Windows |
 | PR #1705 — escopo SMS1 | `ade9885e33c5455bf93b71e99406bfd10d063f36` | CI #49345857910 SUCCESS nos jobs aplicáveis |
-| PR #1706 — checklist (HEAD no snapshot desta revisão) | `ac96367f90f53bd303bdb8d7c55ca9f336e0d429` | CI #49345830533 SUCCESS nos jobs aplicáveis |
-| PR #1707 — proposta (HEAD no snapshot desta revisão) | `62517187dec404137580e745a5a9dbbde70d7b72` | CI #49345819840 SUCCESS nos jobs aplicáveis |
+| PR #1706 — checklist (HEAD no snapshot desta revisão) | `5d62e73708537fd2c1f98656f49d37abdc261676` | CI #49347549276 SUCCESS nos jobs aplicáveis |
+| PR #1707 — proposta (HEAD no snapshot desta revisão) | `853d8323e196d0759a2b82158e27b9d1519fc5b5` | CI #49347564977 SUCCESS nos jobs aplicáveis |
 
 Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, gameplay ou snapshot integral; não envolvem ensaios em hardware físico. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
 
