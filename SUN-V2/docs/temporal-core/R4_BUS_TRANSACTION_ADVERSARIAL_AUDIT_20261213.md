@@ -171,3 +171,26 @@ These are test requirements, not executed results.
 6. Only after these results, perform the final R4 adversarial synthesis and decide whether any candidate is suitable for R5 review.
 
 No production Rust, CHRONOS, R1, R2, V1, GUI, audio or scheduler code was changed by this audit.
+
+
+## 8. Disposable adversarial probe results — 14/12/2026
+
+PR [#1690](https://github.com/leonardo201800478/SUN/pull/1690), HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`, adds an isolated test-only crate at `SUN-V2/verification/r4-bus-probes/`. It imports the current `sun-bus-core`, `sun-z80-bus-adapter` and `sun-z80-core` crates by path. No production crate was modified.
+
+Exact-SHA workflow [#49194820141](https://github.com/leonardo201800478/SUN/actions/runs/49194820141) completed SUCCESS:
+
+- `cargo fmt --check`: PASS.
+- Disposable probe tests: 3 passed, 0 failed.
+- `cargo clippy --all-targets -- -D warnings`: PASS.
+- `git diff --check`: PASS.
+- Root SUN V2 CI run #49194820105: SUCCESS.
+
+**Interpretation is deliberately inverted from a conformance suite:** each passing probe reproduces the candidate gap described by the finding; it is not a PASS of the candidate against R1.
+
+| Finding | Reproduced behavior | Evidence status |
+|---|---|---|
+| BUS-A01 sample prefix | Marker 1 is accepted before marker 0; after snapshot/restore, marker 0 can be applied and transaction completed. | CONFIRMED against reviewed bus-core SHA in PR #1690 merge test tree. |
+| BUS-A01 commit prefix | Commit marker 1 is accepted before marker 0; snapshot/restore preserves that out-of-order record and later completion succeeds. | CONFIRMED against reviewed bus-core SHA in PR #1690 merge test tree. |
+| BUS-A04 terminal retry | After completion, an identical retry returns `TransactionAlreadyTerminal` rather than the recorded result. A conflicting descriptor with the same transaction identity receives the same watermark rejection. Snapshot/restore preserves this behavior. | CONFIRMED against reviewed adapter SHA in PR #1690 merge test tree. |
+
+These probes do not establish device-effect atomicity, per-marker irreversibility, failure recovery, global A(E), device/profile provenance, or a composite CPU/device/CHRONOS snapshot. BUS-A02/A03/A05/A06/A07/A08 remain source-audit preconditions and require separate discriminants. No production correction is authorized before R5.
