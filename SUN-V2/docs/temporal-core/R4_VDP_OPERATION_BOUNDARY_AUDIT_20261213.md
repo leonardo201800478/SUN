@@ -275,3 +275,12 @@ The previously listed Mesen2/ares runtime items were NOT RUN at the time of the 
 The PASS comparison in #49217162916 used a cached ares binary that subsequently terminated with SIGILL (exit 132) on another runner in #49217630918. Pinned ares v148 CMake defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native` in Release builds; the old cache key omitted CPU baseline. The #49217162916 ares result is therefore a runner-local OBSERVATION, not portable-artifact acceptance.
 
 The workflow now forces `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), adds the baseline/toolchain to the cache key, and archives a build identity plus dynamic dependency manifest. The portable rebuild and VDP differential are PENDING. Until they pass, the five-fixture VDP result remains provisional for cross-runner reuse.
+
+
+## 12. Final portable runtime qualification — 14/12/2026
+
+The pending portable rerun from section 11 is complete. [Run #49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), exact SUN HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`, PASS for all five selected fixtures in Mesen2 2.1.1 and ares v148, three cold starts per scenario. ares was the x86-64-v2 binary from artifact #16719726694 (binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`); the run validated the manifest/hash, skipped build steps and migrated the cache to `cmake331-ninja113`. Mesen2 was also a cache hit.
+
+The earlier `-march=native` cached binary and its #492171 result remain runner-local and are superseded for portable reference use. The final artifacts and build identity are recorded in the N02 disposition document. The five selected software-visible results are now portable/reproducible for the pinned build; physical 315-5124 acceptance edges, active status-flag clearing, exhaustive read-ahead and other untested cases remain UNKNOWN/NOT RUN.
+
+Final SUN V2 CI run #49218763789 at the same code SHA passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not reported as PASS.
