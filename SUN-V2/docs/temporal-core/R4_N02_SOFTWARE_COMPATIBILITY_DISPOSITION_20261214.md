@@ -1,6 +1,6 @@
 # R4-N02 — SMS1 software-visible compatibility disposition (2026-12-14)
 
-**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — Mesen2/Gearsystem EXECUTABLE IDENTITY PENDING
+**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — Mesen2 PSG EXECUTABLE IDENTITY PENDING
 
 **Gate status:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW; R5 BLOCKED
 
@@ -144,7 +144,7 @@ R5 must:
 - retain separate evidence for VDP, PSG, mapper, gate array, controller and interrupt behavior;
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
-**Current gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. R5 BLOCKED. No candidate selected. No production CHRONOS/V2 code authorized.
+**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §8–§9 executable-identity audit. Current gate is IN PROGRESS / NOT APPROVED until Mesen2 PSG identity completes. No candidate selected. No production CHRONOS/V2 code authorized.
 
 
 ## 7. Cached ares portability audit — resolved (14/12/2026)
@@ -197,7 +197,7 @@ Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / work
 
 The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
 
-No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is not yet ready for owner review until PR #1698 supplies exact Mesen2 and Gearsystem executable identities.
+No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is not yet ready for owner review until PR #1698 supplies the exact Mesen2 PSG executable identity and rerun.
 
 
 ## 9. VDP raw artifact audit and executable identity
