@@ -4,7 +4,7 @@
 **Status:** PARTIALLY DECIDED — F ACCEPTED; OTHER OWNER DECISIONS PENDING
 **Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas
 **R5:** IN PROGRESS — NOT APPROVED
-**Candidate:** NONE SELECTED
+**Candidate:** F — ACCEPTED BY OWNER (CONDITIONAL; P-F NOT PROTOTYPED/MEASURED)
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
 > Este registro consolida as decisões necessárias para fechar R5. Em 2026-12-14, o responsável aprovou explicitamente o Modelo F, condicionado às ressalvas registradas na ADR-0007. Os demais defaults continuam recomendações até aceite explícito.
