@@ -4,6 +4,9 @@
 **Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção
 
 > **Nota de governança vigente — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED e NO CANDIDATE SELECTED. Este documento é um conjunto de propostas para avaliação, não uma baseline ratificada. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher, single-thread, granularidade de avanço e interfaces continuam sujeitos à comparação contra R1 v0.3.22, R2 v0.3.22, evidências R3/R4 e revisão adversarial. A seção 5 não seleciona definitivamente uma estrutura de agenda; o dossiê R5 mantém essa decisão aberta. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
+
+> **Supersessão — 14/12/2026:** a decisão vigente foi consolidada em [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md): Modelo F aceito pelo responsável; política semântica de tempo exato e deadlines adotadas para o closeout; tipo concreto, estrutura física da agenda e otimizações permanecem adiados. Este documento é baseline de implementação e evidência histórica, não fonte de decisão vigente.
+
 **Alvo inicial:** Sega Master System (SMS)
 **Base de evidência vigente:** R1 v0.3.22 APROVADA; R2 v0.3.22 APROVADA; R3/R4 aprovados com limitações aceitas; crates e protótipos existentes como evidência/candidatos, não como seleção de arquitetura. A referência R1 v0.3.20/PR #1567 é histórica e foi supersedida.
 
