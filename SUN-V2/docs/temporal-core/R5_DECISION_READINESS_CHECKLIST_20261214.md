@@ -1,10 +1,10 @@
 # R5 — checklist de prontidão para decisão arquitetural
 
 **Data:** 2026-12-14
-**Estado:** HISTÓRICO DE PREPARAÇÃO — SUPERSEDIDO PELO R5_CLOSEOUT_20261214.md; R5 NÃO APROVADO
+**Estado:** HISTÓRICO DE PREPARAÇÃO — SUPERSEDIDO PELO R5_CLOSEOUT_20261214.md; o status “não aprovado” abaixo é o da data desta checklist
 **Baseline auditada:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
 **Candidato temporal:** F — aceito como arquitetura semântica pelo responsável
-**Produção CHRONOS/V2:** NOT AUTHORIZED.
+**Produção CHRONOS/V2:** condicionada à publicação dos documentos revisados e ao PASS dos checks aplicáveis no SHA final.
 
 ## 1. Objetivo
 
@@ -86,11 +86,11 @@ R5 permanece **NÃO APROVADO** até que o responsável faça revisão explícita
 7. defina critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
 8. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
 
-Até essa decisão explícita, não criar ou ampliar código de produção CHRONOS/V2. A primeira fatia vertical SMS permanece futura e condicionada à aprovação R5 vigente.
+Na data deste checklist, não criar ou ampliar código de produção CHRONOS/V2. A primeira fatia vertical SMS permanece condicionada à aprovação R5 vigente e às condições de publicação/checks do closeout atual.
 
 ## 5. Estado final deste checklist
 
-**Resultado:** preparação parcial; critérios e dependências estão organizados, mas nenhuma decisão arquitetural foi aprovada por este documento. Candidato NONE SELECTED. R5 IN PROGRESS — NOT APPROVED. Produção CHRONOS/V2 NOT AUTHORIZED.
+**Resultado histórico:** preparação parcial; critérios e dependências estavam organizados, mas nenhuma decisão arquitetural foi aprovada por este checklist. R5 estava IN PROGRESS — NOT APPROVED na data. O closeout posterior aprovou F; início de produção segue condicionado à publicação e checks aplicáveis.
 
 
-> **Supersessão (14/12/2026):** usar R5_CLOSEOUT_20261214.md como autoridade consolidada do closeout. A revisão independente e a aprovação formal do gate continuam pendentes.
+> **Supersessão (14/12/2026):** usar `R5_CLOSEOUT_20261214.md` como autoridade vigente do closeout. O aceite R5 consta nesse documento; a revisão final do pacote e os checks aplicáveis no SHA da PR permanecem pendentes antes da produção.

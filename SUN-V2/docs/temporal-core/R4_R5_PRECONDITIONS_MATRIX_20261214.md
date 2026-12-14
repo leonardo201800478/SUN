@@ -1,14 +1,14 @@
 # SUN V2 — Matriz consolidada de precondições para R5
 
 **Data:** 2026-12-14
-**Estado:** PRECONDIÇÕES VIGENTES PARA R5 — R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 NÃO APROVADO
+**Estado:** CRITÉRIOS TÉCNICOS VIGENTES; O STATUS “R5 NÃO APROVADO” REGISTRA A SITUAÇÃO NA DATA DESTA MATRIZ E FOI SUPERSEDIDO PELO CLOSEOUT R5 DE 14/12/2026
 **Baseline documental anterior à PR #1697:** main em `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436` (merge #1698).
 **Contratos normativos:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 aprovado com limitações aceitas.
 **Regra de produção:** nenhuma implementação de produção CHRONOS/V2 antes da aprovação formal de R5.
 
 ## 1. Objetivo e regras de interpretação
 
-Esta matriz transforma limitações e lacunas já identificadas na revisão R4 em precondições verificáveis para a deliberação e implementação posterior de R5. Ela não altera R1/R2/R3, não escolhe candidato temporal e não autoriza código de produção.
+Esta matriz transforma limitações e lacunas identificadas na revisão R4 em critérios verificáveis para a arquitetura R5 e para a implementação/habilitação posterior de cada operação. Seus critérios técnicos continuam vigentes; o status atual da decisão R5 e a autorização condicional de produção estão registrados em `R5_CLOSEOUT_20261214.md`. A matriz não altera R1/R2/R3 nem habilita operações.
 
 A matriz distingue:
 - **Violação contratual:** divergência do candidato perante uma garantia normativa já aprovada. Não pode ser renomeada como limitação aceita sem correção ou bloqueio explícito da operação.
@@ -229,7 +229,7 @@ A validação admitida para esta matriz usa:
 - P-A/P-D lifecycle: CI #48930902013, HEAD `1dce14e51407ff74855a020784a139cd29817b9b`, artifact #16598226597 (ZIP SHA-256 `ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b)); 96/96 pontos equivalentes, 5 warmups, 30 amostras por ponto. Mediana das razões P-D/P-A: p50 1.5776 (range 0.8366–2.4164), p95 1.6224 (0.7504–2.3804), p99 1.5518 (0.5711–3.0132). P-D menor em 3/96, 7/96 e 3/96, respectivamente.
 - P-D/P-E paired: CI #48304610521, HEAD `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, artifact #16285384822 (ZIP SHA-256 `be5fdbd2f1dc1f31fba4ad88c4be1e75176ce3d0c36e7eb6250ed776652a2921)); 40 pontos, 38 comparáveis com saída equivalente, 2 W09 candidate-local excluídos. Medianas de razões P-D/P-A (p50/p95/p99): 0.8227/0.8198/0.8394; P-E/P-A: 0.8788/0.8314/0.4994. O escopo P-D é apenas basic atomic `close_watermark`; P-E é causal synchronization. Os dois W08 são pontos sintéticos únicos; não generalizar.
 - Windows x64, CPython 3.14.10, 5 warmups, 30 amostras, Hyndman–Fan Type 7; CPU-time SKIPPED por resolução grosseira; tracemalloc não mede native heap/RSS/churn.
-- Nenhuma conclusão de runtime Rust, gameplay, throughput, frame pacing, áudio ou 60 FPS; NO CANDIDATE SELECTED.
+- Nenhuma conclusão de runtime Rust, gameplay, throughput, frame pacing, áudio ou 60 FPS. R3 não selecionou candidato por benchmark; F foi selecionado posteriormente como arquitetura semântica em R5.
 
 ### WAIT/TW — Origem e progresso de espera
 
@@ -326,14 +326,14 @@ A validação admitida para esta matriz usa:
 7. C16 continua sintético; qualquer decisão de performance do runtime exige workload real, build SHA, ambiente e métricas equivalentes.
 8. Host/áudio/vídeo não alteram o relógio virtual.
 9. Testes Linux/Windows e CI devem estar vinculados ao SHA exato; SKIPPED/NOT RUN não contam como PASS.
-10. R5 não seleciona candidato antes de revisão adversarial e aprovação explícita.
+10. Critério de decisão registrado na matriz: qualquer seleção de arquitetura exige revisão adversarial e aprovação explícita do responsável; a seleção posterior de F está registrada no closeout R5.
 
 ## 5. Estado de gate e autoridade
 
 - **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS por decisão do responsável em 14/12/2026. N02 limitada ao PSG 12T e aos cinco fixtures VDP. BUS-A01/A04 continuam gaps reproduzidos e não corrigidos; aceitos como precondições vinculantes de R5, não como conformes. Operações dependentes permanecem `BlockUnresolved` até satisfação e validação dos critérios correspondentes.
-- **R5:** IN PROGRESS — NOT APPROVED. A aprovação R4 permite abrir a deliberação R5, mas não autoriza implementação de produção.
-- **Candidato temporal:** NONE SELECTED.
-- **Produção CHRONOS/V2:** NOT AUTHORIZED.
+- **Estado histórico na criação da matriz:** R5 IN PROGRESS — NOT APPROVED; nenhum candidato selecionado.
+- **Estado atual:** F aprovado pelo responsável; ver [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md) para a condição de publicação/checks que precede a produção.
+- **Findings operacionais:** BUS-A01/A04 permanecem não corrigidos; operações dependentes continuam `BlockUnresolved` até validação pós-R5.
 
 Esta matriz registra no §6 o aceite do responsável às limitações e à transferência dos findings. A aceitação não declara os gaps conformes.
 
@@ -344,4 +344,4 @@ O responsável orientou: “correções feitas, finalize a R4 alterando dados se
 
 O aceite é condicionado ao escopo e às restrições verificáveis desta matriz. BUS-A01 e BUS-A04 permanecem violações confirmadas do candidato atual, não foram corrigidos e não recebem status PASS. As operações dependentes permanecem bloqueadas por `BlockUnresolved` até implementação e evidência que satisfaçam seus critérios objetivos. Os demais itens conservam seus estados LIMITED, UNKNOWN, CANDIDATE-LOCAL, NOT RUN ou BLOCKED conforme descrito.
 
-**Estado após a decisão:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED; NO CANDIDATE SELECTED; produção CHRONOS/V2 NOT AUTHORIZED até aprovação formal de R5. Esta matriz registra pré-condições, não aprovação de R5.
+**Estado naquela decisão:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED; nenhum candidato selecionado. Essa fotografia de status foi supersedida. Os critérios técnicos desta matriz permanecem vigentes; a decisão posterior de R5 e a autorização condicional de produção estão no closeout atual. Esta matriz não habilita operações.

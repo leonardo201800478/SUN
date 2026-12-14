@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-14
 **Repository baseline:** main `c50ae9638b24d0c86ca7c850b4fe081dc7b894af` (before this closeout branch)
-**Gate state:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 IN PROGRESS — NOT APPROVED.
-**Candidate:** F — semantic architecture accepted by owner; R5 closeout pending independent review and formal gate approval. **Production CHRONOS/V2:** NOT AUTHORIZED.
+**Gate state at preparation time:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 in progress. This snapshot was superseded by the owner-approved R5 closeout.
+**Candidate:** F — semantic architecture accepted by owner. **Production CHRONOS/V2:** conditioned on publication of the revised decision/ADRs and PASS of applicable checks on the final SHA.
 
-> This is a status and evidence crosswalk. It does not amend R1/R2, close their gates, waive unresolved operations, or approve R5.
+> This is a historical status and evidence crosswalk prepared before the R5 closeout. It does not amend R1/R2, close their gates, waive unresolved operations, or supersede the current closeout.
 
 ## 1. Executable R5 model evidence
 
@@ -110,13 +110,15 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 - R2-B is derived from R2, not an independent second oracle.
 - `SKIPPED` and `NOT RUN` never count as PASS.
 
-## 6. R5 architecture decision status
+## 6. R5 architecture decision status at preparation time
 
-No candidate has been selected. The hybrid model remains a proposal for formal decision, not an approved production architecture. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher shape, single-thread policy, event representation and Z80 microsequencing are not selected by these test packages.
+This section records the pre-closeout state when this crosswalk was prepared. At that time, no candidate had been selected. The hybrid model remained a proposal for formal decision, not an approved production architecture. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher shape, single-thread policy, event representation and Z80 microsequencing were not selected by these test packages.
 
-Production CHRONOS/V2 remains prohibited until R5 receives explicit formal approval. No code in these PRs changes the production adapter defects or integrates the SMS machine.
+At that time, production CHRONOS/V2 remained prohibited pending formal R5 approval. No code in the model PRs changed the production adapter defects or integrated the SMS machine. The later owner-approved F decision and current production conditions are recorded in `R5_CLOSEOUT_20261214.md`.
 
-## 7. Remaining exit work
+## 7. Remaining exit work at preparation time
+
+The following list was the backlog when this crosswalk was written. Its current dispositions are in the R5 closeout and post-approval implementation gates.
 
 1. Independent adversarial review of PRs #1702 and #1703, including model assumptions and test completeness.
 2. Reconcile R2-T11/T12/R2-B follow-ups without reopening the approved R2 gate or merging stale stacked branches blindly.
@@ -125,7 +127,7 @@ Production CHRONOS/V2 remains prohibited until R5 receives explicit formal appro
 5. Compare temporal architecture proposals against R1/R2 and accepted R3/R4 evidence; issue decision-ready ADRs without selecting unmeasured structures.
 6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
 
-**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (21/21 for BUS-A01/A04 in PR #1702 and 45/45 for the critical composition model in PR #1703, on both Linux and Windows), with applicable repository CI successful on the exact HEADs recorded above. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
+**Historical conclusion at preparation time:** the critical semantic preconditions had executable disposable models and cross-platform passing tests (21/21 for BUS-A01/A04 in PR #1702 and 45/45 for the critical composition model in PR #1703, on both Linux and Windows), with applicable repository CI successful on the exact HEADs recorded above. Production candidate defects, full-machine integration and unresolved hardware boundaries remained open. The owner later approved F in the R5 closeout; that closeout governs current R5 status and production conditions.
 
 ---
 

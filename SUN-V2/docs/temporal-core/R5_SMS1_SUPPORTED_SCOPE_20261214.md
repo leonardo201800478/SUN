@@ -1,14 +1,14 @@
 # R5 — inventário de escopo SMS1 caracterizado e restrito
 
 **Data:** 2026-12-14
-**Estado:** DOCUMENTO DE APOIO À DELIBERAÇÃO — NÃO É APROVAÇÃO DE R5
+**Estado:** INVENTÁRIO DE APOIO — FOTOGRAFIA PRÉ-DECISÃO; decisão R5 vigente no closeout de 14/12/2026
 **Baseline:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
-**Gate:** R0–R4 aprovados conforme autoridade atual; R5 IN PROGRESS — NOT APPROVED
-**Produção CHRONOS/V2:** não autorizada antes da aprovação formal de R5.
+**Gate na data deste inventário:** R0–R4 aprovados; R5 ainda em deliberação. Esse status foi supersedido pelo closeout R5 vigente.
+**Produção CHRONOS/V2:** permanece condicionada à publicação dos documentos revisados e ao PASS dos checks aplicáveis no SHA final.
 
 ## 1. Finalidade e autoridade
 
-Este inventário reúne, sem criar nova evidência, os limites software-visíveis aceitos para R4-N02 e as precondições vinculantes da matriz R5. Ele não declara uma lista final de compatibilidade de jogos, não atribui semântica a fronteiras físicas desconhecidas e não seleciona arquitetura temporal.
+Este inventário reúne, sem criar nova evidência, os limites software-visíveis aceitos para R4-N02 e as precondições vinculantes da matriz R5. Ele não declara uma lista final de compatibilidade de jogos, não atribui semântica a fronteiras físicas desconhecidas e não seleciona arquitetura temporal. Seus limites técnicos permanecem como evidência de apoio; seu status de gate é histórico.
 
 A autoridade continua sendo [`R4_R5_PRECONDITIONS_MATRIX_20261214.md`](R4_R5_PRECONDITIONS_MATRIX_20261214.md), complementada pela [`R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md`](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) e pela matriz histórica de fronteiras [`R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md`](R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md). Se este resumo divergir delas, prevalecem os documentos de autoridade.
 
@@ -72,4 +72,4 @@ Uma comparação entre emuladores pode sustentar OBSERVATION de software ou uma 
 
 ## 5. Estado de gate
 
-Este inventário não satisfaz sozinho as precondições R5, não corrige BUS-A01/A04, não encerra BUS-A02..A08, não escolhe candidato temporal e não autoriza código de produção. A matriz R5 continua sendo o critério de aceite. R5 permanece IN PROGRESS — NOT APPROVED e não existe candidato selecionado.
+Este inventário não satisfaz sozinho as precondições R5, não corrige BUS-A01/A04, não encerra BUS-A02..A08 e não autoriza operações em `BlockUnresolved`. A matriz R5 continua sendo o critério técnico de aceite; o closeout vigente registra F como arquitetura semântica aprovada. A produção permanece condicionada à publicação dos documentos revisados e ao PASS dos checks aplicáveis.

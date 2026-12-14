@@ -1,18 +1,18 @@
 # ADR-0007 — arquitetura semântica CHRONOS como híbrido mínimo
 
-- **Status:** ACCEPTED BY OWNER — CONDITIONAL ARCHITECTURAL DECISION.
+- **Status:** ACCEPTED BY OWNER — ARCHITECTURAL DECISION; IMPLEMENTATION AUTHORIZATION CONDITIONAL.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 - **Scope:** arquitetura semântica; não seleciona estruturas físicas nem tipos concretos.
 
-> Esta ADR atualiza a proposta histórica de ADR-0004 para a baseline vigente. O responsável aprovou explicitamente F nesta revisão, com as ressalvas e bloqueios abaixo. Não herda o aceite histórico de 30/11, não declara P-F prototipado/medido e não autoriza produção.
+> Esta ADR atualiza a proposta histórica de ADR-0004 para a baseline vigente. O responsável aprovou explicitamente F e, em decisão subsequente, a execução serial inicial. As ressalvas e bloqueios abaixo permanecem vinculantes. P-F não foi prototipado/medido; produção aguarda publicação do pacote e PASS dos checks aplicáveis.
 
 ## Contexto
 
 R1 define contratos temporais, mas não impõe um scheduler ou estrutura de dados. R2 fornece oracle independente. R3 avaliou protótipos descartáveis P-A/P-D/P-E; C16 é sintético e não representa runtime Rust ou gameplay. W05 permanece PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local. A composição P-F não foi prototipada nem medida.
 
-## Decisão proposta
+## Decisão aprovada
 
 Adotar F como arquitetura semântica composta por três mecanismos complementares:
 
@@ -22,7 +22,7 @@ Adotar F como arquitetura semântica composta por três mecanismos complementare
 
 F é proposta por cobertura semântica complementar, não por superioridade de benchmark. P-F permanece NOT PROTOTYPED / NOT MEASURED.
 
-## Ownership proposto
+## Ownership
 
 - CHRONOS: tempo virtual comum, horizonte seguro, admissão A(E), deadlines e coordenação causal.
 - Z80: estado arquitetural e microsequência; não é autoridade de tempo global.
@@ -30,9 +30,9 @@ F é proposta por cobertura semântica complementar, não por superioridade de b
 - Dispositivos: estado e avanço local, sem alterar tempo global por conta própria.
 - Host: GUI, input, áudio, vídeo, lifecycle e SO; não controla tempo virtual.
 
-## Política de execução proposta
+## Política de execução aprovada
 
-O caminho causal inicial é serial e determinístico. Paralelismo não é requisito de arquitetura; somente poderá ser introduzido com prova de independência, dados imutáveis/versionados e publicação determinística.
+O caminho causal da primeira fatia será serial e determinístico, conforme aceite explícito do responsável. Paralelismo fica fora do escopo inicial; introduzi-lo futuramente requer ADR própria, prova de independência, dados imutáveis/versionados e publicação determinística.
 
 A integração do host permanece coarse-grained: `start()`, `pause()`, `stop()`, `reset()`, `load_rom()` e `step_frame()`. Não haverá callbacks por instrução.
 
@@ -72,6 +72,6 @@ Essas ressalvas não reabrem a escolha arquitetural de F; restringem a implement
 A composição deve ser validada na primeira fatia vertical integrada SMS gameplay-first. O alvo exige ROM local identificada por título, região/revisão, perfil, SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares. Integração CPU Z80 + bus/memória + VDP + PSG e validação diferencial exclusivamente entre emuladores são obrigatórias para o escopo exercitado.
 
 **Decisão:** ACCEPTED BY OWNER — F (HYBRID MINIMAL), WITH THE BINDING CAVEATS ABOVE.
-**Política de execução serial inicial:** ADOTADA para a primeira fatia como caminho causal conservador e determinístico; paralelismo permanece fora do escopo inicial e exige prova futura.
-**R5:** NOT APPROVED.
-**Production CHRONOS/V2:** NOT AUTHORIZED.
+**Política de execução serial inicial:** ACCEPTED BY OWNER em 14/12/2026; paralelismo fora do escopo até ADR e validação futuras.
+**R5:** APROVADO PELO RESPONSÁVEL; closeout documental e checks aplicáveis pendentes.
+**Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis.

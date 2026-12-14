@@ -1,20 +1,20 @@
 # ADR-0006 — fronteira entre aprovação arquitetural R5 e gates pós-R5 por operação
 
-- **Status:** ACCEPTED FOR R5 CLOSEOUT — R5 GATE APPROVAL PENDING.
+- **Status:** ACCEPTED BY OWNER — R5 ARCHITECTURE APPROVED; IMPLEMENTATION AUTHORIZATION CONDITIONAL.
 - **Date:** 2026-12-14.
 - **Context:** SUN V2 / CHRONOS / SMS.
 - **Decision owner:** responsável pelo projeto SUN V2.
 - **Gate:** R5.
 - **Normative baseline:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 e R4 aprovados com limitações aceitas.
-- **Production status:** NOT AUTHORIZED until formal R5 approval.
+- **Production status:** NOT AUTHORIZED until the revised decision/ADRs are published in PR and applicable checks pass.
 
-> Esta ADR consolida a interpretação adotada no fechamento arquitetural: R5 aprova arquitetura e autoriza iniciar a fatia delimitada; cada operação permanece bloqueada até seu gate pós-R5. A adoção desta fronteira não equivale à aprovação formal do gate R5 nem autoriza produção antes dessa aprovação.
+> O responsável aprovou esta fronteira: a decisão arquitetural R5 autoriza somente iniciar a primeira fatia após publicação dos documentos revisados e PASS dos checks aplicáveis; cada operação permanece bloqueada até seu gate pós-R5.
 
 ## 1. Contexto
 
 A matriz `R4_R5_PRECONDITIONS_MATRIX_20261214.md` define no §1 suas entradas como precondições para a deliberação e a implementação posterior de R5. Os §§5–6 registram BUS-A01/A04 como precondições vinculantes, preservam os findings como violações não corrigidas e mantêm operações dependentes em `BlockUnresolved` até implementação e evidência.
 
-A matriz também estabelece que R5 está IN PROGRESS — NOT APPROVED e que nenhuma implementação de produção CHRONOS/V2 pode ocorrer antes da aprovação formal de R5.
+A matriz registrava, na data de sua elaboração, que R5 estava IN PROGRESS — NOT APPROVED e que nenhuma implementação de produção podia ocorrer antes da aprovação formal. O estado posterior de R5 e a condição de autorização estão no closeout vigente.
 
 A leitura conjunta recomendada é:
 - as violações, limitações e UNKNOWNs precisam estar identificados, delimitados e acompanhados de um plano verificável na deliberação R5;
@@ -23,7 +23,7 @@ A leitura conjunta recomendada é:
 
 Essa interpretação não exige corrigir adapter de produção antes de autorizar a própria implementação e evita transformar modelos descartáveis em evidência de produção.
 
-## 2. Decisão proposta
+## 2. Decisão aprovada pelo responsável
 
 Separar formalmente dois níveis de autorização:
 
@@ -74,7 +74,7 @@ Um PASS de modelo descartável, teste unitário isolado ou CI documental não su
 - A aprovação R5 não entrega imediatamente uma máquina SMS compatível.
 - A matriz de operações pode manter boa parte do perfil em `BlockUnresolved` até os gates pós-R5.
 - A seleção do jogo local e a execução da primeira fatia ainda exigem identificação e evidência reproduzível.
-- A interpretação depende de ratificação explícita do responsável; até lá, esta ADR não é normativa.
+- A interpretação foi ratificada pelo responsável em 14/12/2026. A autorização para iniciar produção ainda depende da publicação dos documentos revisados e do PASS dos checks aplicáveis.
 
 ## 4. Alternativa rejeitada
 
@@ -101,11 +101,11 @@ Divergências entre emuladores serão classificadas como OBSERVATION/UNKNOWN con
 ## 7. Registro de decisão
 
 - **Preparação autorizada:** continuidade do trabalho R5 e elaboração desta proposta.
-- **Decisão arquitetural:** ACCEPTED FOR R5 CLOSEOUT sob a autorização delegada de finalização concedida pelo responsável em 14/12/2026.
-- **R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal do responsável.
-- **Candidate selected:** NONE.
-- **Production CHRONOS/V2:** NOT AUTHORIZED.
-- **Effective date:** somente após registro explícito de aceite do responsável.
+- **Decisão arquitetural:** ACCEPTED BY OWNER em 14/12/2026, conforme registro do responsável.
+- **R5:** APROVADO PELO RESPONSÁVEL; publicação do pacote e checks aplicáveis pendentes como condições para produção.
+- **Candidate selected:** F — híbrido mínimo, com limites em ADR-0007.
+- **Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis no SHA final.
+- **Effective date:** aceite registrado em 14/12/2026; autorização de implementação efetiva somente após cumprir as condições acima.
 
 ## 8. Referências
 
