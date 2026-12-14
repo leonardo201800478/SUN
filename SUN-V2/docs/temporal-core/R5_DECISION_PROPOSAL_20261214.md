@@ -30,7 +30,20 @@ A proposta abaixo é deliberadamente dividida em:
 | PR #1705 — escopo SMS1 | `4a67c63b2e1668bc5089ee63226dc73f50cdacc3` | CI #49337191004 SUCCESS nos jobs aplicáveis |
 | PR #1706 — checklist | `c02c693876eabbecb5a93bbc51197fc2ae4066cb` | CI #49337384809 SUCCESS nos jobs aplicáveis |
 
-Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, hardware físico, gameplay ou snapshot integral. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
+Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, gameplay ou snapshot integral; não envolvem ensaios em hardware físico. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
+
+## 1.2 Regra vinculante de validação comparativa
+
+**Não serão realizados testes comparativos contra hardware físico.** O SUN será comparado exclusivamente com outros emuladores. Não fazem parte do plano consoles reais, placas, chips, analisadores lógicos, osciloscópios ou captura elétrica como referência experimental.
+
+Método admitido:
+- Comparação diferencial entre emuladores identificados por nome, versão e commit/revisão fixados.
+- Mesma ROM/fixture e SHA-256, perfil/região, estado inicial, sequência de entradas, configuração e cenário.
+- Registro de resultados, traces disponíveis, divergências, limitações e reprodutibilidade.
+- Quando houver divergência entre emuladores, não decidir por maioria ou votação. Classificar o resultado como OBSERVATION/UNKNOWN conforme a evidência e restringir a operação/perfil dependente.
+- Manuais, esquemas e documentação técnica podem ser usados como fontes documentais para FACT; isso não autoriza nem pressupõe ensaio comparativo com hardware físico.
+
+**Interpretação obrigatória:** FACT documental não é medição física realizada pelo projeto. Concordância entre emuladores sustenta compatibilidade software-visível com as referências testadas, não prova isoladamente o comportamento elétrico do console original. A expressão “fronteira física UNKNOWN” descreve limite epistemológico/documental; não é pendência para executar teste em hardware. Nenhum gate R5 poderá exigir esse tipo de ensaio.
 
 ## 2. Proposta de coordenação temporal
 
@@ -152,7 +165,7 @@ A escolha de um jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispo
 | BUS-A02/A03/A05/A07/A08 | Modelo crítico 45/45 Linux/Windows no código/teste #1703; integração NOT RUN | Ledger e A(E) integrados com dispositivo real do modelo, proveniência por operação/perfil e falhas injetadas |
 | BUS-A06/W09 | Modelo de composição abstrata; full-machine snapshot NOT IMPLEMENTED | Payloads reais CPU/bus/memória/VDP/PSG/WAIT/IRQ no mesmo corte; round-trip/replay e rejeição atômica |
 | W05 | FUP-01 PARTIAL | Completar ou justificar gaps aplicáveis sem extrapolar casos diretos |
-| W06/W07 | UNKNOWN / UNKNOWN-BLOCKED | Manter restrição ou obter fixture discriminante com evidência software-visível |
+| W06/W07 | UNKNOWN / UNKNOWN-BLOCKED | Manter restrição ou obter fixture discriminante com comparação diferencial entre emuladores |
 | N02 | PASS WITH ACCEPTED LIMITATION no escopo exato; bordas físicas UNKNOWN | Não ampliar operações/perfis sem nova evidência |
 | Performance | C16 sintético; P-F e runtime integrado não medidos | Benchmark A/B no runtime Rust integrado; p50/p95/p99, alocações, memória e throughput; frame pacing/CPAL/WGPU separados |
 | Gameplay | Nenhum jogo selecionado | Jogo/perfil/revisão/ROM SHA e operação matrix aprovada |
@@ -180,7 +193,7 @@ R5 só pode ser proposto para aprovação quando:
 - gaps R2-T11/T12/R2-B forem mantidos como limitações/follow-ups, sem alegar fechamento;
 - cada operação habilitada tiver provenance completa; demais operações forem bloqueadas localmente;
 - adapter de produção tiver um plano executável de correção para BUS-A01/A04 e critérios de integração para BUS-A02..A08;
-- a primeira fatia SMS, suas ROMs/diagnósticos e testes diferenciais forem definidos;
+- a primeira fatia SMS, suas ROMs/diagnósticos e testes diferenciais exclusivamente entre emuladores forem definidos;
 - performance, snapshot, replay, host e rollback tiverem gates explícitos;
 - o responsável registrar aprovação formal do gate.
 
