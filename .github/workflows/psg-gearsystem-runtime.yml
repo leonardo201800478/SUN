@@ -44,7 +44,7 @@ jobs:
 
       - name: Restore pinned official Gearsystem release
         id: release-cache
-        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
         with:
           path: ${{ runner.temp }}/gearsystem-release
           key: gearsystem-3.9.27-ubuntu24.04-x64-release-sha256-ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7-v1
@@ -141,7 +141,7 @@ jobs:
 
       - name: Restore pinned instrumented Gearsystem binary
         id: instrumented-cache
-        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
         with:
           path: gearsystem/platforms/linux/gearsystem
           key: gearsystem-3.9.27-linux-x64-7babc530c30b5bfd06f300a899e44074f8cadcbc-noise-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py') }}-release-v1
