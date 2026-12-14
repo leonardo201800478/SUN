@@ -144,7 +144,7 @@ R5 must:
 - retain separate evidence for VDP, PSG, mapper, gate array, controller and interrupt behavior;
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
-**Current gate:** R4 IN PROGRESS / READY FOR OWNER REVIEW / NOT APPROVED. R5 BLOCKED. No candidate selected. No production CHRONOS/V2 code authorized.
+**Current gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. R5 BLOCKED. No candidate selected. No production CHRONOS/V2 code authorized.
 
 
 ## 7. Cached ares portability audit — resolved (14/12/2026)
