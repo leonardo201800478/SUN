@@ -50,4 +50,3 @@ No Windows, também podem ser usados os wrappers mantidos em `scripts/compile-fa
 ## Legado V1 — preservado e isolado
 
 O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos antigos continuam consultáveis. Consulte [legacy/v1/README.md](legacy/v1/README.md). Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática. Qualquer comportamento reaproveitado deve ser criticado, rastreado e reimplementado de forma independente.
-
