@@ -37,6 +37,29 @@ def digest(value: Any) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+@dataclass
+class ExactClockConverter:
+    """Integer ratio conversion preserving the division remainder as phase."""
+
+    numerator: int
+    denominator: int
+    remainder: int = 0
+    common_progress: int = 0
+
+    def advance(self, local_ticks: int) -> tuple[int, int]:
+        if (
+            self.numerator <= 0 or self.denominator <= 0
+            or not 0 <= self.remainder < self.denominator
+            or local_ticks < 0
+        ):
+            raise IndeterminateCausalOrder("invalid exact clock conversion state")
+        total = local_ticks * self.numerator + self.remainder
+        delta, next_remainder = divmod(total, self.denominator)
+        self.common_progress += delta
+        self.remainder = next_remainder
+        return self.common_progress, self.remainder
+
+
 @dataclass(frozen=True)
 class Participant:
     participant_id: str
