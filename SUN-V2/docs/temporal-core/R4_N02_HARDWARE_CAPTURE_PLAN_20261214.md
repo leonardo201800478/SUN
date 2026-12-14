@@ -31,6 +31,10 @@ Before each capture, record:
 
 A result without exact board/VDP identity is an OBSERVATION for an unspecified SMS profile, not SMS1 FACT.
 
+### 2.1 Clock-profile check
+
+For an NTSC-U DUT, the Sega service procedure lists 10.738635 MHz ±100 Hz at IC5 pin 30 and 3.579545 MHz ±30 Hz at IC5 pin 34. A PAL VA1 service-manual-derived schematic instead identifies a 53.203424 MHz oscillator and a 3.546893 MHz CPU/VDP clock; a PAL tolerance is not specified in that source. Do not apply the NTSC tolerances to PAL. PAL-M remains a separate UNKNOWN profile. Record the measured clock and source-board revision for every run.
+
 ## 3. Instrumentation
 
 Use the board schematic corresponding to the identified PCB revision to establish probe points. Do not infer pin numbers from another board revision.
