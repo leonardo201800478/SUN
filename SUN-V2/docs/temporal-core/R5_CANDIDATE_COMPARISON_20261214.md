@@ -7,6 +7,8 @@
 
 > This document compares candidate approaches. It does not ratify the hybrid, select a time representation/agenda, approve an ADR, or authorize production code.
 
+> **Supersession — 2026-12-14:** the owner accepted Model F as the semantic architecture. ADR-0006 through ADR-0009 and R5_CLOSEOUT_20261214.md contain the consolidated decision and limits. This comparison remains historical decision support; it no longer states the current candidate-selection status. Concrete time representation and agenda structure remain deferred.
+
 ## 1. Decision question
 
 R5 must select a coherent architecture and define the limits of the first SMS vertical slice. The decision must satisfy the approved R1 contracts and use R2 as the independent semantic oracle. R3 is evidence about specific disposable models, not proof of production runtime performance or hardware behavior.
