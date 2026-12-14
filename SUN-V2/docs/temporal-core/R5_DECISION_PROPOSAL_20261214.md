@@ -27,8 +27,9 @@ A proposta abaixo é deliberadamente dividida em:
 | PR #1702 — BUS-A01/A04 | `f78cce1062a807c010f6397969e8c8dcee07c4bb` | 21/21 Linux e 21/21 Windows, workflow #49336527897; CI #49336528857 SUCCESS |
 | PR #1703 — contratos críticos | `833a1f89a460b432ce786c3833dcca518363b466` | 45/45 Linux e 45/45 Windows, workflow #49337260734; CI #49337260732 SUCCESS |
 | PR #1704 — reconciliação documental | `f19f16c5deb3d71b6115e83f476659621ae00af0` | CI #49335562966 SUCCESS nos jobs aplicáveis |
-| PR #1705 — escopo SMS1 | `4a67c63b2e1668bc5089ee63226dc73f50cdacc3` | CI #49337191004 SUCCESS nos jobs aplicáveis |
-| PR #1706 — checklist | `c02c693876eabbecb5a93bbc51197fc2ae4066cb` | CI #49337384809 SUCCESS nos jobs aplicáveis |
+| PR #1705 — escopo SMS1 | `065c80153646fe6cae873b85d956e05a6fdc96f8` | CI #49343294991 SUCCESS nos jobs aplicáveis |
+| PR #1706 — checklist (HEAD no snapshot desta revisão) | `ac96367f90f53bd303bdb8d7c55ca9f336e0d429` | CI #49343300454 SUCCESS nos jobs aplicáveis |
+| PR #1707 — proposta (HEAD no snapshot desta revisão) | `62517187dec404137580e745a5a9dbbde70d7b72` | CI #49343281881 SUCCESS nos jobs aplicáveis |
 
 Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, gameplay ou snapshot integral; não envolvem ensaios em hardware físico. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
 
@@ -77,6 +78,24 @@ Método admitido:
 - GUI/Slint, WGPU, CPAL, SDL3, VSync, SO e wall clock nunca avançam, pausam ou retrocedem o tempo virtual.
 
 **Limite:** integração coarse-grained do host permanece em `start()`, `pause()`, `stop()`, `reset()`, `load_rom()` e `step_frame()`; nunca callbacks por instrução.
+
+
+### 2.3 Rastreabilidade semântica R1 → R2 → proposta R5
+
+A proposta é uma seleção de política arquitetural, não uma nova semântica normativa. O crosswalk abaixo delimita o que cada decisão precisa preservar; não declara integração de produção.
+
+| Decisão proposta | Base normativa R1 | Propriedades do oracle R2 | Limite da evidência atual |
+|---|---|---|---|
+| Tempo local inteiro + conversão exata | §§3.1–3.3, 16.4, 16.13 | T01 monotonicidade, T02 chunk invariance, T03 conversão exata, T04 limite seguro | R2 usa inteiros/Fraction sem overflow de máquina; bounds e tipos Rust continuam abertos |
+| Avanço limitado/horizonte/A(E) | §§3.2–3.3, 16.1–16.5 | T01–T04; T06 quando deadlines participam da admissão | Modelos R5 não demonstram A(E) integrado ao adapter de produção |
+| Sincronização sob demanda e dependências causais | §4, §§16.3 e 16.6 | T05 sincronização causal; T07 ordem parcial/UNKNOWN | W06/W07 permanecem UNKNOWN/BLOCKED nos empates não resolvidos |
+| Deadlines seletivos e lifecycle | §§5–6, §§16.5–16.6 e 16.11 | T06 deadlines/cancelamento; T07 ordem parcial; T14 microstep finito | Estrutura física, capacidade e benchmark do runtime não selecionados |
+| Transações suspensíveis, SAMPLE/COMMIT e exactly-once | §§7.2–7.6, 16.7 | T08 transações/efeitos; T15 atomicidade/recursos | Modelos #1702/#1703 são descartáveis; BUS-A01/A04 no adapter permanecem NOT FIXED |
+| WAIT/TW | §8, 16.8 | T09 WAIT | WAIT externo por perfil continua UNKNOWN; não inferir inatividade |
+| IRQ/NMI/acknowledge | §9, 16.9 | T10 IRQ/NMI | Efeito device-side de INT acknowledge continua UNKNOWN |
+| Isolamento do host | §10, 16.13 | T13 independência do host | R2 é sintético; integração Slint/WGPU/CPAL permanece NOT RUN |
+| Snapshot/restore/replay | §§11–12, 16.10–16.12 | T11 snapshot, T12 replay/admissão, T15 atomicidade | R2 comprova o fixture abstrato delimitado; não comprova snapshot integral SMS |
+| Limite finito de microsteps/erros | §§5–6, 12.1, 16.14–16.15 | T14 e T15 | Tipos/recursos finitos do runtime Rust exigem validação própria |
 
 ## 3. Política de tempo proposta
 
@@ -172,6 +191,20 @@ A escolha de um jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispo
 
 Os resultados de PR #1702/#1703 não são equivalência integral R2-T11/T12 nem fecham R2-B. R2 permanece aprovado com os gaps de cobertura/composição aceitos; não reabrir o gate por inferência.
 
+
+### 8.1 Finding adversarial preliminar — fronteira entre gate R5 e gates de implementação
+
+A matriz normativa `R4_R5_PRECONDITIONS_MATRIX_20261214.md` §6 afirma que R5 deve compor operações locais com participantes A(E) reais e transações retomáveis, verificar SAMPLE/COMMIT exactly-once, cancelamento antes/na/depois da fronteira e snapshot/restore/replay de operações pendentes. Ao mesmo tempo, a regra vigente proíbe código de produção CHRONOS/V2 antes da aprovação formal de R5.
+
+**Estado: BLOCKED — interpretação do responsável necessária.** Se “verificar” exigir integração no adapter/runtime de produção antes de aprovar R5, existe circularidade de governança: a evidência dependeria de código cuja implementação está proibida até a aprovação. Os modelos descartáveis #1702/#1703 não satisfazem essa integração e não devem ser apresentados como se satisfizessem.
+
+**Reconciliação proposta, ainda não ratificada:** separar:
+1. **R5 arquitetural:** aprovar contratos, ownership, semântica, escopo restrito, decisões ADR, evidência independente descartável e plano executável de implementação/validação; R5 autoriza somente o início da implementação da fatia aprovada.
+2. **Gates pós-R5 por feature/operação:** antes de habilitar cada operação no runtime, corrigir e validar BUS-A01/A04; demonstrar BUS-A02..A08 aplicáveis, A(E), cancelamento, falhas/recovery e exatamente-uma-vez; operações sem evidência continuam `BlockUnresolved`.
+3. **Snapshot/replay:** não expor suporte a snapshot de transação real ou snapshot integral SMS até a composição real passar round-trip, replay e rejeição atômica. Enquanto isso, qualquer corte não suportado retorna `UnsupportedSnapshot` sem artefato e sem mutação. Execução comum sem snapshot não deve ser confundida com suporte a snapshot.
+
+A reconciliação não altera a matriz normativa. O responsável precisa ratificar se esta separação corresponde à intenção do gate ou exigir outra forma de evidência não produtiva antes de R5. Até lá, este ponto impede declarar a proposta pronta para aprovação final.
+
 ## 9. Decisões que exigem aceite explícito do responsável
 
 1. Aceitar ou rejeitar F como arquitetura semântica proposta, reconhecendo que P-F não foi medido.
@@ -180,7 +213,8 @@ Os resultados de PR #1702/#1703 não são equivalência integral R2-T11/T12 nem 
 4. Aceitar ou rejeitar deadlines seletivos como interface semântica, mantendo estrutura física em aberto.
 5. Decidir se a primeira fatia é diagnóstica sem gameplay ou selecionar jogo legal/homebrew com hash e operações mapeadas.
 6. Aceitar a lista explícita de operações/perfis `BlockUnresolved`.
-7. Aceitar que snapshot integral e replay SMS não são pré-condição de toda execução, mas qualquer snapshot não suportado deve falhar fechado; nenhum snapshot integral será alegado antes da integração.
+7. Ratificar a separação entre decisão arquitetural R5 e gates pós-R5 de implementação/ativação, conforme §8.1; em particular, decidir se a evidência de integração real exigida pela matriz será gate pós-R5 por operação ou se há protótipo descartável adicional obrigatório antes do aceite.
+8. Aceitar o limite de snapshot: execução sem snapshot pode existir na fatia inicial, mas snapshot de transação real e snapshot integral SMS ficam desabilitados até validação composta; qualquer corte não suportado falha fechado com `UnsupportedSnapshot`, sem artefato nem mutação.
 
 Nenhum item acima está marcado como aceito neste documento.
 
@@ -193,8 +227,9 @@ R5 só pode ser proposto para aprovação quando:
 - gaps R2-T11/T12/R2-B forem mantidos como limitações/follow-ups, sem alegar fechamento;
 - cada operação habilitada tiver provenance completa; demais operações forem bloqueadas localmente;
 - adapter de produção tiver um plano executável de correção para BUS-A01/A04 e critérios de integração para BUS-A02..A08;
+- a ambiguidade de fronteira entre precondições R5 e gates pós-R5 de implementação, registrada em §8.1, for ratificada pelo responsável;
 - a primeira fatia SMS, suas ROMs/diagnósticos e testes diferenciais exclusivamente entre emuladores forem definidos;
 - performance, snapshot, replay, host e rollback tiverem gates explícitos;
 - o responsável registrar aprovação formal do gate.
 
-**Conclusão deste documento:** decisão preparada, não tomada. R5 permanece IN PROGRESS — NOT APPROVED. Nenhum código de produção CHRONOS/V2 está autorizado.
+**Conclusão deste documento:** decisão preparada, não tomada. A rastreabilidade R1/R2 foi explicitada; a circularidade potencial entre precondições de integração e a proibição de produção antes de R5 foi identificada e permanece BLOCKED para decisão do responsável. R5 permanece IN PROGRESS — NOT APPROVED. Nenhum código de produção CHRONOS/V2 está autorizado.
