@@ -295,7 +295,7 @@ Somente após SMS estável:
 
 A política de revisão externa, validação sem hardware físico e uso seletivo de emuladores de referência está em [VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md](docs/validation/VALIDATION_AND_EXTERNAL_REVIEW_POLICY.md). O objetivo futuro de compatibilidade inclui homebrew, ports, conversões e hacks recentes, com atenção especial à atividade atual de Mega Drive e 32X. Isso não altera a sequência de gates nem antecipa o desenvolvimento desses sistemas: SMS continua primeiro, seguido do SG-1000 após estabilização.
 
-Com o aceite arquitetural de R5 registrado, o trabalho ativo fica limitado à publicação do pacote revisado e à confirmação dos checks aplicáveis. R1/R2 estão aprovados; R3/R4 estão encerrados com os limites publicados. BUS-A01/A04 continuam gaps não corrigidos. Não criar ou ampliar código de produção CHRONOS/V2, crates integrados ou máquina SMS antes de publicar a decisão/ADRs revisados e confirmar PASS dos checks aplicáveis no SHA final.
+R5 / Modelo F foi publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`), com revisão estática independente e checks aplicáveis registrados no HEAD da PR. O trabalho ativo segue a sequência G0–G7 da issue #1712: concluir baseline/rollback/toolchain em G0, fixar o manifesto local de gameplay em G1 e corrigir BUS-A01/A04 no adapter Rust em G2 antes de habilitar operações dependentes. Cada PR de produção exige revisão final e checks aplicáveis PASS no HEAD exato; não habilitar operações `BlockUnresolved`.
 
 Após R5, seguir a ordem operacional da baseline CHRONOS aprovada e dos ADRs:
 
@@ -366,7 +366,7 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
-- R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
+- R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 APROVADO E PUBLICADO.
 - **R4 APROVADO COM LIMITAÇÕES ACEITAS** por decisão registrada em 14/12/2026. N02 limitada aos casos testados; BUS-A01/A04 seguem confirmados e não corrigidos, com critérios de fechamento na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
 - **R5: F e execução serial inicial aprovados e publicados** pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). Operações em `BlockUnresolved` continuam sem habilitação.
 
