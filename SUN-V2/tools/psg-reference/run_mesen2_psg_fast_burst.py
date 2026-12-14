@@ -111,8 +111,8 @@ end, emu.eventType.endFrame)
         raise RuntimeError(f"volume-state mismatch: {observed_volume}")
     if observed_registers != [1] * 12:
         raise RuntimeError(f"selected-register mismatch: {observed_registers}")
-    if any(right <= left for left, right in zip(clocks, clocks[1:])):
-        raise RuntimeError(f"PSG trace master clocks are not strictly increasing: {clocks}")
+    if any(right < left for left, right in zip(clocks, clocks[1:])):
+        raise RuntimeError(f"PSG trace master clock regressed: {clocks}")
 
     result = {
         "status": "PASS",
@@ -145,6 +145,7 @@ end, emu.eventType.endFrame)
         "limitations": [
             "Mesen2 source is pinned and instrumented only in a disposable build.",
             "The trace records Mesen2's software state after SmsPsg::Write; it is not a physical timing measurement.",
+            "Adjacent master-clock samples may be equal; this counter is not treated as exact Z80 T-state timing.",
             "Agreement with another emulator is compatibility evidence, not hardware proof.",
         ],
         "runner": {
