@@ -11,12 +11,12 @@
 
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
-| PR #1702 | BUS-A01/A04 independent model | `312c0f5e59ec37ba064cc7cd36df7cc83662009d` | 17/17 PASS, run #49314390517 | 17/17 PASS, run #49314390517 | run #49314390555 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `05fd02b7227162078e0f58183dedddb5678da356` | 37/37 PASS, run #49314481079 | 37/37 PASS, run #49314481079 | run #49314480712 SUCCESS for applicable jobs |
+| PR #1702 | BUS-A01/A04 independent model | Latest review HEAD `f78cce1062a807c010f6397969e8c8dcee07c4bb`; predecessor `312c0f5e59ec37ba064cc7cd36df7cc83662009d` | Latest HEAD: NOT RUN; predecessor 17/17 PASS, run #49314390517 | Latest HEAD: NOT RUN; predecessor 17/17 PASS, run #49314390517 | Latest HEAD CI: NOT RUN; predecessor run #49314390555 SUCCESS |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `bf90f067d6043d595177a170b1a23607d5f53280` | 45/45 PASS, run #49336378694 | 45/45 PASS, run #49336378694 | run #49336378743 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
-Both packages are disposable Python reference models under SUN-V2/verification. They have no dependency on production crates. Their reports identify the candidate HEAD SHA, platform, cases, canonical witness digest and effect count. On PR #1703, the 35-case suite also exercises exact integer-ratio conversion with remainder preservation/chunk invariance and residual snapshot/restore; A(E) batch admission invalidates participant safe horizons; WAIT samples, IRQ transitions and replay entries retain causal instants.
+Both packages are disposable Python reference models under SUN-V2/verification. They have no dependency on production crates. Their reports identify the candidate HEAD SHA, platform, cases, canonical witness digest and effect count. On PR #1703, the 45-case suite also exercises exact integer-ratio conversion with remainder preservation/chunk invariance and residual snapshot/restore; A(E) batch admission invalidates participant safe horizons; WAIT samples, IRQ transitions and replay entries retain causal instants.
 
 ## 2. BUS transaction findings
 
