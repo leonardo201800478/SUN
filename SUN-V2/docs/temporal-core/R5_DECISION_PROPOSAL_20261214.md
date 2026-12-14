@@ -221,6 +221,9 @@ Foram criados, na branch desta proposta, os seguintes registros **PROPOSED — P
 
 Nenhum desses documentos é ADR aceito. Os registros históricos ADR-0004/0005 não são automaticamente reativados; os novos ADRs precisam de decisão explícita do responsável. A matriz normativa permanece inalterada.
 
+
+- [Registro consolidado de decisões do responsável](R5_OWNER_DECISION_RECORD_20261214.md): defaults recomendados e campos PENDING para aceite/rejeição explícitos.
+
 ## 9. Decisões que exigem aceite explícito do responsável
 
 1. Aceitar ou rejeitar F como arquitetura semântica proposta, reconhecendo que P-F não foi medido.
