@@ -292,9 +292,9 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
             z.tstates += 10
             z.emit(0x11, 0x9F, 0x00)  # LD DE,$009F -> D=00, E=9F
             z.tstates += 10
-            z.emit(0x21, 0x9F, 0x0F)  # LD HL,$0F9F -> H=0F, L=9F
+            z.emit(0x21, 0x9F, 0x05)  # LD HL,$059F -> H=05, L=9F
             z.tstates += 10
-            z.ld_a(0x00)
+            z.ld_a(0x0A)
             z.tstates += 7
             for index, (register, value) in enumerate(values):
                 z.out_c_r_current_port(
