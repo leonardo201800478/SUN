@@ -27,11 +27,12 @@ licenses and notices continue to apply.
 **“Copy”** means a source or object-code copy of Covered Materials, including a
 modified or compiled version.
 
-**“Commercial Resale”** means selling, renting, leasing, sublicensing for a fee,
-or otherwise charging consideration primarily for the transfer, download,
-delivery, or license of a Copy. It also includes placing a Copy or its source code
-behind a paywall, requiring payment to obtain it, or bundling it in a paid
-download or product where the charge is for the Copy itself.
+**“Commercial Resale”** means offering, transferring, distributing or making
+available a Copy in exchange for payment or other consideration, whether the
+charge is separately itemized or bundled with another product. It includes sale,
+rental, lease, paid sublicensing, paid downloads, paid access to a Copy, and
+placing source code behind a paywall. It also includes distributing a Copy as a
+component of a paid software product, hardware bundle or paid download.
 
 **“Hosted Service”** means operating Covered Materials on infrastructure
 controlled by a provider and allowing users to interact with the running service
@@ -67,11 +68,12 @@ In particular, You must not:
   or access the source code or a distributable Copy; or
 - represent a Copy as a separately licensed commercial product.
 
-A Copy may be supplied as part of a service engagement only if the Copy itself
-is supplied at no charge and any fee is genuinely for separately provided
-professional services, such as installation, configuration, migration,
-integration, customization, maintenance, training or support. A fee must not
-be a disguised charge for the Copy.
+A Copy may be supplied during a paid professional-services engagement only if
+the recipient can obtain that same Copy separately at no charge and the Copy
+is not included as a priced or bundled deliverable. Any fee must be genuinely
+for separately provided labor or services, such as installation, configuration,
+migration, integration, customization, maintenance, training or support. A fee
+must not be a disguised charge for the Copy.
 
 ### 4. Permitted commercial services
 
