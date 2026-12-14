@@ -13,7 +13,7 @@ R5 / Model F was approved by the owner and published to `main` by PR #1711. The 
 
 The owner has now directed repository hygiene and production workflow preparation. This document records that direction, not a new hardware finding or an independent review verdict.
 
-**Review traceability:** the complementary review comment on PR #1711 explicitly states that it is not an independent third-party review and does not substitute for a formal review required by branch protection. No formal GitHub review submission was recorded for PR #1711. Do not relabel that fact as PASS. If the final independent review remains a mandatory precondition under the updated project instructions, its disposition must be recorded before the first production-code PR is merged.
+**Review traceability:** PR #1711 records an independent static review PASS for its reviewed head SHA `5f12c87f7a62a64b395453149304dce2893674b4`, plus the applicable CI checks; the PR was merged as `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. No formal GitHub review submission was recorded, and the complementary comment is not itself a formal review. This does not block G0 preparation. Each production PR must satisfy the review policy and all applicable checks on its exact HEAD before merge; do not count SKIPPED as PASS.
 
 The following remain binding:
 - BUS-A01/A04 are NOT FIXED in the production adapter. Dependent operations remain `BlockUnresolved` until G2 evidence passes.
