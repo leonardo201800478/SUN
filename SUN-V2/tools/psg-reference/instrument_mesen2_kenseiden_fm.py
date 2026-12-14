@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Apply non-functional FM telemetry to a pinned Mesen2 source checkout.
+"""Apply disposable FM and frame-count telemetry to a pinned Mesen2 checkout.
 
-The patch counts SMS YM2413 port writes and generated OPLL samples, then emits
-one summary line when the emulator closes. It does not alter emulation state,
-timing, register values, or audio samples.
+The patch counts SMS YM2413 port writes, generated OPLL samples, and SMS frames.
+It emits summaries at normal emulator shutdown and does not alter emulation
+state, timing decisions, register values, or generated audio samples.
 """
 from __future__ import annotations
 
@@ -11,17 +11,20 @@ import argparse
 from pathlib import Path
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--source-root", required=True, type=Path)
-    args = parser.parse_args()
+def replace_once(text: str, path: Path, old: str, new: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(
+            f"Expected exactly one patch anchor in {path}, found {count}: {old[:100]!r}"
+        )
+    return text.replace(old, new, 1)
 
-    source = args.source_root / "Core/SMS/SmsFmAudio.cpp"
+
+def instrument_fm(source: Path) -> None:
     text = source.read_text(encoding="utf-8-sig")
-
     if "SUN_KENSEIDEN_FM_SUMMARY" in text:
         print("Mesen2 FM telemetry already applied")
-        return 0
+        return
 
     replacements = [
         (
@@ -61,18 +64,54 @@ def main() -> int:
             '\t\t\t_fmEnabled = true;\n',
         ),
     ]
-
     for old, new in replacements:
-        count = text.count(old)
-        if count != 1:
-            raise SystemExit(
-                f"Expected exactly one patch anchor in {source}, found {count}: "
-                f"{old[:100]!r}"
-            )
-        text = text.replace(old, new, 1)
+        text = replace_once(text, source, old, new)
 
     source.write_text(text, encoding="utf-8")
     print(f"Applied FM telemetry to {source}")
+
+
+def instrument_frames(source: Path) -> None:
+    text = source.read_text(encoding="utf-8-sig")
+    if "SUN_KENSEIDEN_FRAME_SUMMARY" in text:
+        print("Mesen2 frame telemetry already applied")
+        return
+
+    replacements = [
+        (
+            '#include "Utilities/CRC32.h"\n',
+            '#include "Utilities/CRC32.h"\n'
+            '#include <cstdio>\n\n'
+            'static uint64_t sunKenseidenFrameCount = 0;\n',
+        ),
+        (
+            'SmsConsole::~SmsConsole()\n{\n}\n',
+            'SmsConsole::~SmsConsole()\n{\n'
+            '    std::fprintf(stderr, "SUN_KENSEIDEN_FRAME_SUMMARY frames=%llu\\n",\n'
+            '        static_cast<unsigned long long>(sunKenseidenFrameCount));\n'
+            '    std::fflush(stderr);\n'
+            '}\n',
+        ),
+        (
+            'void SmsConsole::RunFrame()\n{\n',
+            'void SmsConsole::RunFrame()\n{\n'
+            '    ++sunKenseidenFrameCount;\n',
+        ),
+    ]
+    for old, new in replacements:
+        text = replace_once(text, source, old, new)
+
+    source.write_text(text, encoding="utf-8")
+    print(f"Applied frame telemetry to {source}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source-root", required=True, type=Path)
+    args = parser.parse_args()
+
+    instrument_fm(args.source_root / "Core/SMS/SmsFmAudio.cpp")
+    instrument_frames(args.source_root / "Core/SMS/SmsConsole.cpp")
     return 0
 
 
