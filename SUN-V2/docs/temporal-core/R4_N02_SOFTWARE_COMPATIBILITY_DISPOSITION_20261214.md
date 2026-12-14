@@ -1,7 +1,9 @@
 # R4-N02 — SMS1 software-visible compatibility disposition (2026-12-14)
 
-**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — OWNER ACCEPTANCE REQUIRED  
-**Gate status:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED  
+**Status:** CANDIDATE FOR PASS WITH ACCEPTED LIMITATION — OWNER ACCEPTANCE REQUIRED
+
+**Gate status:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED
+
 **Scope:** SMS1 software-visible operation semantics and operation-local COMMIT/irreversibility abstraction. No physical edge claim, no production integration, no temporal candidate selection.
 
 ## 1. Decision question
