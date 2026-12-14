@@ -162,7 +162,7 @@ This section supersedes the provisional VDP result referenced in section 8 and r
 - ares cache restore validated source/instrumentation identity, x86-64-v2 baseline, CMake 3.31.6, Ninja 1.13.2 and binary SHA; it skipped compilation and migrated the cache to `cmake331-ninja113`. Mesen2 was also a cache hit. No emulator rebuild occurred in the final differential run.
 - Final SUN V2 CI #49218763789 passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not classified as PASS.
 
-**R4 technical evidence is READY FOR OWNER REVIEW, NOT APPROVED.** N02 is a candidate PASS WITH ACCEPTED LIMITATION. The owner must explicitly accept the residual UNKNOWN/NOT RUN list in the N02 disposition document before R4 can be approved. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
+**Historical gate snapshot before the Mesen2/Gearsystem executable identity audit:** R4 technical evidence was marked READY FOR OWNER REVIEW, NOT APPROVED. This snapshot is superseded by §11 and the latest N02 identity addendum: R4 remains IN PROGRESS until Mesen2 PSG executable identity is complete. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
 
 
 ## 11. Adversarial continuation — bus probes and PSG executable identity (14/12/2026)
