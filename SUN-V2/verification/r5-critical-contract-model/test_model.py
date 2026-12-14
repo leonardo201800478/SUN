@@ -410,6 +410,8 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertEqual(machine.wait, artifact.wait)
         self.assertEqual(machine.interrupt, artifact.interrupt)
         self.assertEqual(machine.replay, artifact.replay)
+        self.assertEqual(machine.replay.identity.profile, self.PROFILE)
+        self.assertEqual(machine.replay.identity.profile_revision, "315-5124-r1")
         self.assertEqual(len(registry.records), 1)
 
     def test_restore_retry_is_idempotent_and_conflicting_reuse_rejected(self):
