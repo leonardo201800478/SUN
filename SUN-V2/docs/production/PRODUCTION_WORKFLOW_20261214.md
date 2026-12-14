@@ -89,11 +89,27 @@ For every production PR:
 5. Merge only after required checks and reviews pass on the exact HEAD. No direct commits to `main`.
 6. Do not rewrite validated subsystems without a reproducible defect/regression and causal evidence.
 
-## 7. Current handoff
+## 7. G0 — baseline, rollback and disable path
+
+### Evidência já confirmada no GitHub
+
+- **Main baseline:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`; a referência `refs/heads/main` foi consultada e apontava para esse SHA.
+- **Preparation branch:** `production/sms-first-slice-20261214`, criada a partir dessa baseline. A branch contém somente a preparação documental desta PR; não é uma branch com código de produção.
+- **R5 publication:** PR #1711 merged no SHA acima.
+- **Rollback de mudanças futuras:** reverter a PR/merge que introduziu a mudança, em PR própria, preservando histórico. Para merge commit, usar revert com o parent principal correto (`git revert -m 1 <merge_sha>`); para squash/commit simples, `git revert <commit_sha>`. Em sequência de dependências, reverter na ordem inversa. Não usar reset destrutivo nem force-push em `main`.
+- **Disable/fail-closed:** nenhuma operação `BlockUnresolved` pode ser despachada. Enquanto não existir um mecanismo de habilitação/desabilitação por operação implementado e testado, a via de desativação é não expor/não chamar a operação e manter o resultado bloqueado; não presumir feature flag global ou bypass implícito. A PR que habilitar cada operação deverá incluir seu próprio caminho de disable e teste de regressão.
+- **Toolchain em main:** `rust-toolchain.toml` ainda fixa Rust **1.99.1**. A PR #1714 propõe Rust **1.100.1** e tem CI PASS no HEAD `ae602b48552bb20d4888b5c693223513a2a9177b`, mas continua sem merge/review formal. G0 não deve declarar toolchain 1.100.1 ativa antes da integração dessa PR; até lá, a toolchain efetiva de main permanece 1.99.1.
+- **Worktree local:** CLEAN **NOT VERIFIED** por acesso remoto ao GitHub. O estado limpo do clone Windows x64 deve ser confirmado localmente antes de iniciar alterações de produção.
+
+### Estado de saída G0
+
+G0 permanece **IN PROGRESS**. Baseline, existência da branch e estratégia conservadora de rollback/disable estão documentadas. Faltam: confirmação de worktree local limpo e decisão/publicação da toolchain que será usada pela primeira PR de produção. Não iniciar código de produção enquanto esses itens estiverem pendentes.
+
+## 8. Current handoff
 
 - Production orchestration issue: #1712.
 - Preparation branch: `production/sms-first-slice-20261214`, created from the exact main merge SHA above.
-- G0 is not yet complete: rollback and local environment/toolchain evidence still need recording.
+- G0 remains IN PROGRESS: rollback/disable policy documented; local worktree cleanliness is NOT VERIFIED; toolchain selection is pending PR #1714 review/merge or explicit owner decision.
 - G1 has not run: local ROM/profile/input manifest is still required.
 - No production Rust implementation was performed during repository hygiene.
 - The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
