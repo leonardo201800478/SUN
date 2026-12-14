@@ -1,0 +1,139 @@
+# SUN V2 — gates de implementação e habilitação pós-R5
+
+**Date:** 2026-12-14
+**Status:** PLAN PROPOSAL — NOT AUTHORIZED BEFORE R5
+**Normative baseline:** R1 v0.3.22 / R2 v0.3.22
+**Related ADR:** ADR-0006 — PROPOSED / PENDING OWNER RATIFICATION
+
+> Este plano só pode ser executado após aprovação formal de R5. Ele não altera a matriz normativa, não autoriza antecipação de produção e não declara operação suportada.
+
+## 1. Princípios de execução
+
+1. R5 aprova arquitetura e autoriza iniciar somente a fatia aprovada; não habilita operações por si só.
+2. Cada operação × dispositivo × perfil × revisão possui gate independente. UNKNOWN permanece `BlockUnresolved`.
+3. A primeira fatia é gameplay-first: jogo SMS local identificado por título, região/revisão, perfil, SHA-256, cenário e sequência de inputs. ROMs diagnósticas são fixtures auxiliares e ROMs/BIOS não serão versionadas.
+4. Comparação experimental exclusivamente entre emuladores fixados por nome, versão/commit, executável SHA-256, ROM/fixture SHA-256, perfil, estado inicial, inputs, configuração e cenário.
+5. Nenhum resultado de modelo descartável, teste unitário isolado, job SKIPPED ou benchmark sintético pode ser promovido a evidência de integração/gameplay.
+6. Todo gate registra PASS, FAIL, BLOCKED, NOT RUN ou SKIPPED no SHA exato. SKIPPED nunca equivale a PASS.
+7. Não reescrever subsistemas validados sem evidência de defeito/regressão; manter V2 isolado em `SUN-V2/`, sem dependência/cópia automática de V1.
+
+## 2. Sequência de gates
+
+| Gate | Escopo | Critério mínimo de saída | Se não passar |
+|---|---|---|---|
+| G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; produção autorizada somente no escopo aprovado | BLOCKED; nenhum código de produção |
+| G1 — alvo de gameplay | Kenseiden (Japan), dump local e perfil | Título selecionado; ainda exige arquivo/revisão exatos, SHA-256, perfil, cenários automatizados, inputs, legitimidade de uso e operações mapeadas; ROM permanece local | BLOCKED para alegação de gameplay/compatibilidade até fixar o artefato |
+| G2 — bus/adapter | BUS-A01/A04 e BUS-A02..A08 aplicáveis | Prefixo SAMPLE/COMMIT, retry idempotente, atomicidade ou ledger parcial, irreversibilidade por efeito, fail/recover explícito, A(E) global antes da mutação, provenance tipada e testes adversariais | Operações dependentes ficam BlockUnresolved |
+| G3 — fatia vertical integrada | Z80, bus/memória, VDP 315-5124, PSG SN76489 e coordenação CHRONOS | Jogo-alvo executa cenário fixado; traces causais reproduzíveis; IRQ/WAIT e fronteiras necessárias mapeadas; estado/saídas determinísticos; nenhum suporte extrapolado | Bloquear apenas operações/perfil não demonstrados; corrigir antes de habilitar |
+| G4 — compatibilidade diferencial | Operações exercitadas pelo jogo e fixtures auxiliares | Comparação com pelo menos duas referências independentes quando viável; versões/commits e binários pinados; divergências analisadas, não votadas; cada claim limitado ao corpus | OBSERVATION/UNKNOWN; manter BlockUnresolved |
+| G5 — snapshot/replay | Corte composto real | CPU, bus, memória, VDP, PSG, WAIT/TW, IRQ/NMI, deadlines, transações/efeitos e replay identity/log/digest/cursor no mesmo corte; restore atômico; continuous-vs-restored equivalente | Snapshot/replay desabilitado; UnsupportedSnapshot sem artefato/mutação |
+| G6 — performance | Runtime Rust integrado | A/B no mesmo build/workload/ambiente; p50/p95/p99, alocações, memória, throughput; headless separado de frame pacing, input-to-photon, WGPU/VSync e CPAL underruns | Não declarar 60 FPS ou benefício; pausar feature e otimizar |
+| G7 — host e release | Slint, WGPU, CPAL, input/SDL3, lifecycle e rollback | API coarse-grained; host não altera tempo virtual; start/pause/stop/reset/load_rom/step_frame; CI/testes e rollback reproduzíveis | Não publicar release nem habilitar feature |
+
+### 2.1 Alvo escolhido e função na validação
+
+**Kenseiden (Japan) foi selecionado pelo responsável** como alvo gameplay-first, pela extensão/automatização do gameplay, valor de benchmark e suporte FM. A lista de compatibilidade consultada no SMS Power marca `Kenseiden` e `Kenseiden (JP)` como FM `Ok`. A documentação de planejamento já existente no projeto, porém, posiciona Kenseiden Japan como benchmark secundário, OutRun como benchmark principal de desempenho e Phantasy Star Japan Rev 1 como teste específico de inicialização/continuidade FM. Preservar esses papéis: Kenseiden amplia o cenário gameplay/FM, mas não substitui os outros dois casos.
+
+A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs, escritas YM2413 e saída PCM. Não presumir que FM permaneça ativo durante todo o jogo.
+
+**Artefato local recebido:** `Kenseiden (Japan).sms`, 262.144 bytes (256 KiB), SHA-256 `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`. O cabeçalho Sega contém `TMR SEGA` em `0x7FF0`, declara região Japão e tamanho 256 KiB. Checksum armazenado `0xD863` confere com a soma recalculada dos bytes fora do cabeçalho.
+
+**Validade:** dump confirmado como válido pelo responsável. **Evidência/limites:** tamanho, hash, assinatura, campos do cabeçalho e igualdade do checksum são OBSERVATION; o campo de região declara Japão. A revisão comercial exata/proveniência histórica não foram catalogadas independentemente, mas não bloqueiam o uso deste binário, cuja identidade é fixa pelo SHA-256. Perfil pretendido SMS Japan, a confirmar no manifesto. Cenários planejados na seção 2.2; execução, offsets de input e prova de FM ativo continuam pendentes. ROM local, não versionada.
+
+
+### 2.2 Matriz de cenários Kenseiden — planejamento, não execução
+
+Todos os itens desta matriz estão **PLAN / NOT RUN**. O objetivo é transformar gameplay real em workload reproduzível para G1/G3 e em evidência de comportamento FM. A sequência de inputs por frame e os checkpoints exatos devem ser gravados após uma captura de referência fixada; não estimar nem inventar offsets.
+
+| ID | Cenário | Estímulo reproduzível | Evidência mínima | Estado |
+|---|---|---|---|---|
+| KEN-BOOT-01 | Cold boot → título | Reset lógico; nenhum input até título estável | Framebuffer/digest, estado de áudio, perfil e ROM SHA | PLAN / NOT RUN |
+| KEN-GAME-01 | Round 1 — Higo | Iniciar com botão 1; movimentação, espada (1), salto (2), direção/interação conforme checkpoints | Bus/VDP/CPU/IRQ/WAIT realmente exercitados; digest por checkpoint | PLAN / NOT RUN |
+| KEN-GAME-02 | Round 2 — Chikuzen/chefe | Progressão normal até Fire Wheel Warlock; combate e pergaminho | Vida/progressão, chefe, scroll e transição determinísticos | PLAN / NOT RUN |
+| KEN-MAP-01 | Mapa/rota | Após limpar Round 2, botão 1 percorre destinos; botão 2 confirma | Destino selecionado e transição reproduzíveis; sem cheat | PLAN / NOT RUN |
+| KEN-TRAIN-01 | Treinamento | Atingir treinamento pela progressão normal e executar esquivas | Movimento/colisão/projéteis/resultado reproduzíveis | PLAN / NOT RUN |
+| KEN-BOSS-01 | Repetição do chefe | Mesmo estado inicial e script fixo do chefe de Chikuzen | Dano, knockback, morte/vitória e saída determinísticos | PLAN / NOT RUN |
+| KEN-FM-BOOT-01 | FM no título | SMS Japan + YM2413 habilitado; captura desde boot | Enable/escritas YM2413 correlacionadas com PCM | PLAN / NOT RUN |
+| KEN-FM-MAP-01 | FM no mapa | Captura da música do mapa após progressão natural | Escritas FM, PCM e transição de música determinísticas | PLAN / NOT RUN |
+| KEN-FM-GAME-01 | FM em gameplay | Trecho estável de Higo e Chikuzen | Trace YM2413 + PCM; provar FM ativo no trecho | PLAN / NOT RUN |
+| KEN-FM-TRANS-01 | Transição de música | Round → chefe → resultado/mapa | Sem estado FM obsoleto ou perda não explicada de escrita | PLAN / NOT RUN |
+
+**Regras:** (1) progressão normal nos cenários principais; seleção por cheat/debug não conta como gameplay; (2) inputs de jogo separados de reset/boot do host; (3) cada execução registra estado inicial, perfil, build SHA, input script, frames dos eventos, digests e ambiente; (4) FM não é provado apenas pelo fato de o jogo ser listado como compatível: exigir escrita/enable YM2413 e saída PCM correlacionada; (5) quando possível, executar controle PSG-only com o mesmo script; (6) comparar somente emuladores fixados por versão/commit e SHA do executável, sem votação por maioria.
+
+**Ordem recomendada:** KEN-BOOT-01 → KEN-GAME-01 → KEN-GAME-02 → KEN-MAP-01 → KEN-TRAIN-01 → KEN-BOSS-01. Campanha FM: KEN-FM-BOOT-01 → KEN-FM-MAP-01 → KEN-FM-GAME-01 → KEN-FM-TRANS-01. Essa matriz define escopo; não afirma que qualquer cenário já foi executado.
+
+## 3. Gate G2 — critérios detalhados do adapter
+
+### BUS-A01 — prefixo ordenado
+- SAMPLE e COMMIT são streams independentes e aceitam somente o primeiro marcador pendente.
+- Marcador posterior antes do prefixo é rejeitado antes de closure/efeito.
+- Retry de marcador já aplicado retorna registro existente sem duplicar efeito.
+- Snapshot/restore futuro preserva prefixo aplicado e sufixo pendente.
+
+### BUS-A04 — terminalidade e retry
+- Mesmo ID e descritor após terminalidade retorna resultado/estado terminal registrado.
+- Mesmo ID com descritor divergente retorna `InvalidInput` antes de mutação.
+- Identidade e resultado sobrevivem ao snapshot/restore quando snapshot for habilitado.
+- Watermark isolado não substitui o ledger terminal.
+
+### BUS-A02/A03/A05 — efeitos, irreversibilidade e recovery
+- Efeito all-or-nothing ou ledger explícito de prefixo parcial; nunca fingir rollback.
+- Classificar reversibilidade por efeito/operação; COMMIT não é universalmente irreversível.
+- Falha registra prefixo aplicado e sufixo pendente.
+- Retry idêntico não recupera; somente comando explícito do owner retoma o sufixo.
+- Falha ambígua após possível efeito externo bloqueia reexecução automática.
+
+### BUS-A06/A07/A08 — composição, proveniência e A(E)
+- Snapshot composto exige gate G5; BUS-A06 não é considerado resolvido por ledger-local.
+- Identidade de dispositivo/perfil/revisão/operação/evidência/contrato é tipada e validada.
+- A(E) é calculado pelo coordenador com todos participantes e conversões válidas antes de qualquer mutação local.
+- Conjunto incompleto, conversão inválida ou resultado indeterminado bloqueia antes da mutação.
+
+## 4. Gate G3 — primeira fatia SMS
+
+- Selecionar um jogo da biblioteca local e registrar manifesto sem incluir a ROM no repositório.
+- Mapear cada leitura/escrita/porta/IRQ/WAIT/efeito requerido pelo cenário para a matriz operação × dispositivo × perfil × fronteira.
+- A fatia mínima contém CPU Z80, bus/memória, VDP e PSG integrados sob a única autoridade temporal.
+- PSG/VDP usam apenas fronteiras demonstradas no escopo N02; outras operações permanecem bloqueadas.
+- Não incluir YM2413 nesta fatia; sua entrada depende da estabilização do PSG e do contrato de áudio.
+- Se o jogo exigir mapper, periférico, WAIT externo ou device-side acknowledge UNKNOWN, escolher outro cenário/jogo ou caracterizar a operação antes de habilitá-la. Não ampliar fronteiras por inferência.
+
+## 5. Snapshot, replay e recuperação
+
+Snapshot integral SMS não é pré-requisito para executar a primeira fatia se o escopo aprovado não o exigir; porém, não poderá ser anunciado ou exposto como suportado sem G5. Cortes que contenham estado não serializável/ambíguo falham fechados. Restore valida tudo antes de publicar estado. Replay deve demonstrar identidade de sequência, digest e cursor e equivalência entre execução contínua e restaurada.
+
+## 6. Compatibilidade e desempenho
+
+- Compatibilidade é alegada somente para jogo, perfil, cenário, ROM SHA e operações efetivamente exercitadas.
+- Emuladores de referência são comparadores software; divergência não é decidida por maioria.
+- C16 sintético não demonstra runtime Rust nem 60 FPS.
+- Benchmark de runtime deve fixar build SHA, configuração, workload e ambiente, e medir p50/p95/p99, alocações, memória e throughput.
+- Frame pacing, input-to-photon, VSync/WGPU e underruns CPAL são medições separadas; headless não substitui essas medições.
+
+## 7. Evidência obrigatória por gate
+
+Cada execução deve registrar:
+- gate e operação/perfil cobertos;
+- branch e commit SHA;
+- ROM/fixture e SHA-256;
+- emulador de referência, versão/commit e executável SHA-256;
+- sistema operacional, toolchain, configuração e ambiente;
+- estado inicial e sequência de inputs;
+- comandos/workflows, resultados por plataforma e logs;
+- artefatos brutos, digest e limitações;
+- status PASS/FAIL/BLOCKED/NOT RUN/SKIPPED.
+
+## 8. Rollback e proteção contra regressão
+
+- Cada feature/operação habilitada deve ter flag/capability explícita e caminho de desativação seguro.
+- Falha de gate mantém a operação bloqueada; não degradar silenciosamente para timing aproximado.
+- Regressão em subsistema já validado exige reprodução no SHA anterior e atual, diff causal e correção mínima.
+- Rollback de release deve restaurar build/configuração anterior sem alterar ROMs/BIOS locais nem estado de usuário não relacionado.
+- CI de produção só pode executar após G0; antes disso, este documento permanece plano documental.
+
+## 9. Estado
+
+**Gates pós-R5:** PROPOSED — NOT RUN.
+**R5:** IN PROGRESS — NOT APPROVED.
+**Candidate:** NONE SELECTED.
+**Production CHRONOS/V2:** NOT AUTHORIZED.
