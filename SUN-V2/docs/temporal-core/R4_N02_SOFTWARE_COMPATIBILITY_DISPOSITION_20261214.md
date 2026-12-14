@@ -189,7 +189,7 @@ Therefore, this is not evidence of an SMS physical timing edge or a need to infe
 
 ### Reference executable identity follow-up
 
-The source commits and trace artifacts for Mesen2 2.1.1 and Gearsystem 3.9.27 are pinned, but their earlier PSG 12T campaigns did not record the SHA-256 of the exact executable. Gearsystem run #49196280138 verified the official release archive SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`; its report records the release asset identity but not the extracted executable hash. Mesen2 run #49210458053 pins source commit `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1`, but its artifact #16715659957 contains trace output, not the executable. PR #1698 rebuilds/reruns both references and records exact binary SHA-256, toolchain/dependency manifests and raw trace artifacts. Until workflow #1698 passes, N02's technical disposition is reconciled but the full executable identity chain remains **INCOMPLETE**.
+Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / workflow #49278370721 (HEAD `db2c8221ec93f74ea44ee8e91613537fdcde2d68`): source commit `7babc530c30b5bfd06f300a899e44074f8cadcbc`, official release ZIP SHA-256 `ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7`, extracted executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe`, artifact #16747411460 (ZIP SHA-256 `4dc46eb7984416fa8e31b6915d5b774e8ca44f2d4fb727905b030848e5c6525a`), report JSON SHA-256 `4f8b0ad3ee367497ae3a988443c1bcedeb80619caef1e78ba0bf87ce16630b9b`; result 12/12. Mesen2 PSG run #49210458053 pins source commit `137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1`, but its artifact #16715659957 contains trace output, not the executable. PR #1698 is rebuilding/rerunning Mesen2 with exact executable SHA-256, toolchain/dependency manifest and raw trace. Until the Mesen2 job completes, the PSG reference executable identity chain remains **INCOMPLETE**.
 
 ### Updated N02 disposition
 
@@ -198,3 +198,28 @@ The source commits and trace artifacts for Mesen2 2.1.1 and Gearsystem 3.9.27 ar
 The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
 
 No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is not yet ready for owner review until PR #1698 supplies exact Mesen2 and Gearsystem executable identities.
+
+
+## 9. VDP raw artifact audit and executable identity
+
+Workflow #49219133294 ran on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`; its comparison job and root CI #49219133276 both completed SUCCESS.
+
+**Exact executables**
+- ares v148 source `0aafd85789215e84e1e43415c07d4c88461b7899`; portable x86-64-v2 executable SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`; build artifact #16719726694, archive SHA-256 `986cfc7f451cc7ab7957a54c14a72a5d3bd8853b390e829622caacfcc770a78f`.
+- Mesen2 2.1.1 source `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`; GCC, `LTO=false`, `STATICLINK=false`, single-file Linux x64 publish; executable SHA-256 `33e22338dbc7ddf7f64b2817a8071c8a0f792b8e3230d8ff74fa1160167f1ce4`, verified in the exact #49219133294 Mesen2 job log. The run restored a cache built from the pinned source/parameters and re-hashed the executable before execution.
+
+**Downloaded artifact audit**
+- ares raw captures: artifact #16719439347, 20 JSON files, ZIP SHA-256 `86050563c3dc7add6f4cbf28192b752443a6e9d15d9a4579680113eb32e5d42c`.
+- Mesen2 raw captures: artifact #16720067199, 20 JSON files, ZIP SHA-256 `8fb30563c3dc7add6f4cbf28192b752443a6e9d15d9a4579680113eb32e5d42c`.
+- Comparison artifact #16720276736, ZIP SHA-256 `581268f4...`; comparison JSON SHA-256 `a9ffbb...`.
+- Each reference archive contains five scenario summaries and 15 per-cold-start captures. Independent validation found 5 × 3 × 2 = 30 raw runs; every observed byte sequence matched its expected sequence and the other reference for the same fixture. No mismatch/false positive was found within these fixtures.
+
+| Scenario | ROM SHA-256 | Readback bytes |
+|---|---|---|
+| one-byte-control-read-address | `175855a09a7a7ae8170e2e8c157b7cbc93dfb13148d8f57f0212694af948b948` | `5A` |
+| one-byte-control-write-address | `380a87697080ccd75afbccb988e294e03f25fbe192bf13e24a539016ca8ccef8` | `A5` |
+| vram-back-to-back-readback | `ab2452f0f65435e8077a785f09196b40266108cb520f53ea43de7d32876340f6` | `12 34 56 78` |
+| write-status-write-readback | `3fef637912a9bdbb7a6185be4ec85e7e04c9d6daf53e72a09b844395c9c0b5dc` | `A5 5A` |
+| write-then-read | `1dd18e6a79bb12c162463007ffae221219928b862579a67d5e1396c2a3415885` | `A5` |
+
+This evidence is strictly bounded to these five fixtures. Active VDP status flags, exhaustive multi-byte read-ahead, untested control/data aliases, internal phases/cadence and destructive-read SAMPLE coupling outside these fixtures remain UNKNOWN/NOT RUN and require `BlockUnresolved`. No universal VDP guarantee is inferred.
