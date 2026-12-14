@@ -336,7 +336,7 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertTrue(restored.int_line_asserted)
         self.assertTrue(restored.pending_nmi_edge)
         self.assertEqual(restored.last_sample_boundary, "z80-int-sample-1")
-        self.assertEqual(restored.pending_transitions, (("int-transition-2", "INT", False),))
+        self.assertEqual(restored.pending_transitions, (("int-transition-2", "INT", False, 155),))
 
     def test_acknowledge_cannot_start_without_accepted_INT(self):
         impossible = replace(self.make_irq(), accepted=None, acknowledge_active=False)
