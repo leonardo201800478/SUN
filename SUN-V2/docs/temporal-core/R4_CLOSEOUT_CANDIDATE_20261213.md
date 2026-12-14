@@ -79,10 +79,11 @@ The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-
 
 These PRs are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
 
-- #1685 — SMS1 VDP operation-boundary source audit, updated HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`; adds pinned ares v148 source cross-check and access-rate/fixture-spacing evidence. CI run #49194560017 was IN PROGRESS at the last check; no VDP runtime execution is claimed.
-- #1686 — deterministic VDP diagnostic fixtures, updated HEAD `79d0967edd998cd23dc05382c9b1d6ce10061799`; clarifies that VDP-W03 uses 29T OUT-start spacing. Exact-SHA CI was not yet visible at the last check.
+- #1685 — SMS1 VDP operation-boundary source audit, updated HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`; adds pinned ares v148 source cross-check and access-rate/fixture-spacing evidence. Exact-SHA CI run #49194572944 completed SUCCESS (documentation hygiene, V1 isolation guard, exact-SHA source package and aggregate quality); no VDP runtime execution is claimed.
+- #1686 — deterministic VDP diagnostic fixtures, updated HEAD `79d0967edd998cd23dc05382c9b1d6ce10061799`; clarifies that VDP-W03 uses 29T OUT-start spacing. Exact-SHA CI run #49194585330 completed SUCCESS; VDP diagnostic generator tests and batch fixture generation passed. Runtime execution remains NOT RUN.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
+- #1690 — disposable BUS-A01/BUS-A04 adversarial probes, HEAD `bcc56207d20f65643f7d0fd4538b5cbc889ededf`; workflow #49194756454 was IN PROGRESS at the last check. Probe PASS means reproduction of the candidate gap, not candidate conformance.
 - PSG evidence branches #1676–#1679 add register/address/PCM observations. They do not turn software agreement into physical hardware evidence. Mesen2 2.1.1 build plus steady Tone 0 period-254 and volume-latch data-byte PCM captures passed on PR #1678 HEAD `bd9b4ce762230b95ccef2f0f067a105009228ce9`, workflow #49121618716 (job `mesen2-sms-psg-pcm`). This closes the capture-job execution status only; waveform interpretation remains OBSERVATION, not physical SMS1 evidence.
 - #1680 paired Mesen2/GPGX throughput benchmark is not an R4 exit criterion and is excluded from this closeout decision. A crash/benchmark result must not delay R4 unless it reveals a material temporal-contract issue.
 
