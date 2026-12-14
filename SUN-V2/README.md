@@ -2,7 +2,7 @@
 
 > **R5 CLOSEOUT — 14/12/2026:** arquitetura F e ADRs 0006–0009 consolidados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Estado: CLOSEOUT CANDIDATE — aguardando revisão adversarial independente e aprovação formal do responsável. R5 permanece NOT APPROVED; produção CHRONOS/V2 continua bloqueada. BUS-A01/A04 permanecem NOT FIXED no adapter e bloqueiam as operações dependentes até G2.
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável registrada nesta atualização; R5 **IN PROGRESS — NÃO APROVADO**; NO CANDIDATE SELECTED. N02 fica limitado aos casos de PSG/VDP testados. BUS-A01/A04 seguem reproduzidos e não corrigidos; seus caminhos dependentes ficam em `BlockUnresolved` até satisfazer a matriz R5. Sem hardware físico como requisito. Código de produção CHRONOS/V2 continua bloqueado até aprovação formal de R5.
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável registrada nesta atualização; R5 **IN PROGRESS — NÃO APROVADO**; Modelo F aceito como arquitetura semântica; tipo concreto e estrutura de agenda adiados. N02 fica limitado aos casos de PSG/VDP testados. BUS-A01/A04 seguem reproduzidos e não corrigidos; seus caminhos dependentes ficam em `BlockUnresolved` até satisfazer a matriz R5. Sem hardware físico como requisito. Código de produção CHRONOS/V2 continua bloqueado até aprovação formal de R5.
 
 SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega Master System (SMS).
 
@@ -10,7 +10,7 @@ SUN V2 é uma reconstrução independente do emulador SUN, iniciada com o Sega M
 
 **Continuidade operacional:** [WORK_STATE.md](WORK_STATE.md) registra tarefas ativas, SHA validados, evidências de CI, limites e próximo passo.
 
-**Fase atual:** R5 — decisão arquitetural. R4 foi encerrada com limitações aceitas e com BUS-A01/A04 transferidos como gaps confirmados, não conformes, para tratamento verificável em R5. Acesse o [closeout R4](docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md), a [disposição N02](docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) e a [matriz de precondições R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md). R5 ainda não está aprovada; nenhum candidato temporal foi selecionado e código de produção permanece bloqueado.
+**Fase atual:** R5 — decisão arquitetural. R4 foi encerrada com limitações aceitas e com BUS-A01/A04 transferidos como gaps confirmados, não conformes, para tratamento verificável em R5. Acesse o [closeout R4](docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md), a [disposição N02](docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md) e a [matriz de precondições R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md). R5 ainda não está aprovada; Modelo F foi aceito como arquitetura semântica, mas a implementação e os tipos/estruturas concretos permanecem bloqueados até a aprovação formal.
 
 - **R0:** aprovado no escopo documental em 24/11/2026. Consulte o [parecer R0](docs/temporal-core/R0_CLOSEOUT.md) e a [issue #1267 encerrada](https://github.com/leonardo201800478/SUN/issues/1267).
 - **R1:** **APROVADO — v0.3.22.** Consulte [R1_TEMPORAL_CONTRACTS.md](docs/temporal-core/R1_TEMPORAL_CONTRACTS.md) e [R1_V0_3_22_CLOSEOUT.md](docs/temporal-core/R1_V0_3_22_CLOSEOUT.md).
