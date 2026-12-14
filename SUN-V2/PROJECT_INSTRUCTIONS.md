@@ -67,7 +67,7 @@ Os antigos `native/sega_desktop`, `native/video_output_wgpu` e `native/audio_out
 
 ## 3. Gates obrigatórios do SUN V2
 
-A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos seus closeouts. O responsável aprovou F e as condições registradas para R5; publicação documental e checks aplicáveis da PR ainda são pré-condições para iniciar produção. R2-B é derivado, não um segundo oracle. BUS-A01/A04, UNKNOWNs e operações sem validação continuam bloqueados localmente.
+A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos seus closeouts. O responsável aprovou F e as condições registradas para R5; revisão final e checks aplicáveis devem passar no HEAD atual da PR #1711 antes de iniciar produção. R2-B é derivado, não um segundo oracle. BUS-A01/A04, UNKNOWNs e operações sem validação continuam bloqueados localmente.
 
 | Gate | Objetivo | Estado vigente e regra |
 |---|---|---|
@@ -76,7 +76,7 @@ A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos s
 | **R2 — modelo de referência independente** | Oráculo simples e independente, propriedades executáveis, cenários adversariais e reprodução determinística | **APROVADO — v0.3.22**, no escopo do oracle independente SMS-NTSC. Closeout `docs/temporal-core/R2_CLOSEOUT_V0_3_22_20261209.md`; base auditada `ddfb19b7688f45e47aaed84d0968a998b202c231`; CI #48209502800 SUCCESS; PR #1629 merge SHA `fae7501cb2b56149211ad9f525e7b98f1ff09e41`. R2-B é derivado, não segundo oracle, e não reivindica equivalência diferencial integral de snapshot/replay. |
 | **R3 — protótipos descartáveis** | Comparar alternativas sob semântica, cenários e cargas equivalentes | **APROVADO COM LIMITAÇÕES ACEITAS.** Closeout vigente em `docs/temporal-core/R3_CLOSEOUT.md`, snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1`, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`; 540/540 testes R3 PASS e C16 pareado ampliado. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. NO CANDIDATE SELECTED. |
 | **R4 — revisão adversarial** | Revisar contratos, modelo, protótipos, evidências, riscos e performance | **APROVADO COM LIMITAÇÕES ACEITAS** por decisão do responsável em 14/12/2026; closeout em `docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md`. N02 limitada aos casos testados; BUS-A01/A04 são gaps confirmados transferidos como precondições verificáveis R5, não conformidade atual. |
-| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **ACEITE DO RESPONSÁVEL REGISTRADO; PUBLICAÇÃO/CHECKS PENDENTES.** F e execução serial inicial aceitos; operações dependentes e snapshot permanecem sujeitos aos gates pós-R5. Produção bloqueada até publicação dos documentos revisados e PASS dos checks aplicáveis no SHA exato. |
+| **R5 — aprovação arquitetural** | Aprovar arquitetura final, ADRs, limites, plano de integração e evidências | **APROVADO PELO RESPONSÁVEL.** F e execução serial inicial aceitos; PR #1711 permanece sem merge. Início de produção condicionado à publicação dos documentos, revisão final e PASS dos checks aplicáveis no HEAD atual; novo commit exige revalidação. Operações dependentes e snapshot seguem sujeitos aos gates pós-R5. |
 
 ### Regras de transição
 
@@ -84,16 +84,16 @@ A ordem R0–R5 continua mandatória. R0–R4 estão aprovados nos escopos dos s
 2. **R2 v0.3.22 está APROVADO** no escopo do oracle independente SMS-NTSC. Preservar o oracle e sua independência; R2-B continua derivado. Reabrir somente diante de defeito ou evidência material nova.
 3. **R3 está APROVADO COM LIMITAÇÕES ACEITAS** no closeout de 12/12/2026. Preservar FUP-01 PARTIAL, W06 UNKNOWN, W07 UNKNOWN/BLOCKED, W09 CANDIDATE-LOCAL, C16 sintético e NO CANDIDATE SELECTED; não reabrir sem evidência material nova.
 4. **R4 está APROVADO COM LIMITAÇÕES ACEITAS** no closeout vigente de 14/12/2026. A disposição N02 cobre somente comportamentos PSG/VDP explicitamente testados. BUS-A01/A04 permanecem gaps confirmados, não conformes, e são precondições vinculantes de R5; operações dependentes permanecem `BlockUnresolved`. Reabrir R4 somente diante de evidência material nova que invalide o closeout.
-5. **R5 tem aceite arquitetural do responsável registrado.** A primeira fatia será serial; produção só pode iniciar após publicação dos documentos revisados e confirmação dos checks aplicáveis no SHA exato. Nenhuma operação em `BlockUnresolved` é habilitada por esse aceite.
+5. **R5 foi aprovado pelo responsável.** A primeira fatia será serial; produção só pode iniciar após publicação dos documentos revisados, revisão final e PASS dos checks aplicáveis no HEAD atual da PR #1711. Nenhuma operação em `BlockUnresolved` é habilitada por esse aceite.
 6. CI, merges, closeouts históricos, decisões anteriores e compilação não promovem automaticamente qualquer gate atual.
 
-**Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Entretanto, não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até R5 vigente. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
+**Código já existente:** commits e componentes anteriormente publicados permanecem preservados para auditoria e não serão removidos/revertidos automaticamente por este reset. Não adicionar novas funcionalidades, integrações ou refatorações de produção CHRONOS/V2 até revisão final e PASS dos checks aplicáveis no HEAD atual da PR #1711. Correções estritamente necessárias para segurança de repositório/build/CI podem ser tratadas separadamente, sem ampliar o escopo de emulação.
 
 ### Sequência operacional atual e trabalho após os gates
 
-**Agora:** formalizar em PR o closeout R5 aprovado pelo responsável e confirmar os checks aplicáveis. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir os critérios pós-R5 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`. Não iniciar produção CHRONOS/V2 antes da publicação do pacote e dos checks PASS.
+**Agora:** manter a PR #1711 aberta e sem merge; revisar e confirmar os checks aplicáveis no HEAD atual antes de iniciar a primeira fatia. Um novo commit exige nova revisão e CI. BUS-A01/A04 continuam reproduzidos e não corrigidos; cumprir os critérios pós-R5 antes de habilitar operações dependentes. Preservar N02 no escopo testado, UNKNOWNs e `BlockUnresolved`.
 
-**Depois:** após aprovação vigente de R5, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
+**Depois:** quando a revisão final e os checks aplicáveis passarem no HEAD atual da PR #1711, iniciar a fatia vertical SMS pequena (Z80, barramento/memória, VDP e PSG) sob a autoridade temporal aprovada; seguir compatibilidade, refinamento temporal seletivo, áudio/YM2413 e hardening. SG-1000 continua posterior à estabilização SMS. Não há calendário artificial para aprovação de gates.
 
 **Disposição vigente R3:** `R3_CLOSEOUT.md` registra APROVADO COM LIMITAÇÕES ACEITAS no snapshot `96facb...`; não seleciona candidato nem autoriza produção.
 
@@ -384,7 +384,7 @@ Regras obrigatórias:
 - Compatibilidade inclui releases comerciais, homebrew, ports, conversões, traduções e hacks; cada artefato executado precisa de SHA-256, perfil, inputs e cenário reproduzível.
 - Emuladores externos são referências comparativas seletivas, nunca autoridade física nem oráculos por maioria.
 - Registrar linhagem de código e licença antes de considerar independência ou reutilização. GPGX é somente referência de pesquisa sob a licença atual; não copiar nem portar código.
-- Nenhuma destas políticas altera R0–R5 ou autoriza código de produção CHRONOS/V2 antes de R5 vigente aprovado.
+- Nenhuma destas políticas altera R0–R5 ou autoriza código de produção CHRONOS/V2 antes de a revisão final e os checks aplicáveis passarem no HEAD atual da PR #1711.
 
 
 ## Addendum histórico — closeout R4 e início de R5 (14/12/2026)
@@ -393,4 +393,4 @@ O responsável orientou: “correções feitas, finalize a R4 alterando dados se
 
 BUS-A01 e BUS-A04 continuam reproduzíveis nos probes registrados: o ledger aceita marcador posterior antes do prefixo e o adapter não retorna o resultado terminal idempotente exigido pelo R1. Não há correção de código registrada nesta atualização. Os critérios de correção/validação e as restrições `BlockUnresolved` constam da matriz R5. N02 é aceita somente para a sequência PSG de 12T e os cinco cenários VDP descritos em seu relatório; flags ativos, read-ahead exaustivo, outras operações/perfis, edges físicos, integração de máquina e runtime continuam UNKNOWN/NOT RUN conforme indicado.
 
-Esse parágrafo registrava o estado de abertura de R5 publicado na PR documental #1697, baseado em main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; está supersedido pelo closeout atual. O responsável aprovou F e execução serial inicial; a produção permanece vedada até publicação dos documentos revisados e PASS dos checks aplicáveis no SHA exato.
+Esse parágrafo registrava o estado de abertura de R5 publicado na PR documental #1697, baseado em main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; está supersedido pelo closeout atual. O responsável aprovou F e execução serial inicial; a produção depende da publicação, revisão final e PASS dos checks aplicáveis no HEAD atual da PR #1711. Um novo commit exige repetir a validação.
