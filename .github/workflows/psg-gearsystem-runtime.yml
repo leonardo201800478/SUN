@@ -97,6 +97,17 @@ jobs:
             --output-dir "$RUNNER_TEMP/gearsystem-address-protocol" \
             --scenario address-protocol
 
+      - name: Run SMS1 fastest consecutive OUT burst (12T start spacing)
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          mkdir -p "$RUNNER_TEMP/gearsystem-fast-burst"
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
+            --binary "$GEARSYSTEM_BINARY" \
+            --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
+            --scenario fast-burst
+
       - name: Upload Gearsystem address-matrix evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -105,6 +116,7 @@ jobs:
           path: |
             ${{ runner.temp }}/gearsystem-address-matrix/*
             ${{ runner.temp }}/gearsystem-address-protocol/*
+            ${{ runner.temp }}/gearsystem-fast-burst/*
           if-no-files-found: warn
           retention-days: 14
 
