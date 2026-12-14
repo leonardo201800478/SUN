@@ -44,6 +44,20 @@ class Descriptor:
     commit_plan: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
+        for label, value in (
+            ("owner", self.owner),
+            ("transaction_id", self.transaction_id),
+            ("generation", self.generation),
+            ("address", self.address),
+        ):
+            if not isinstance(value, int) or isinstance(value, bool):
+                raise InvalidInput(f"{label} must be an integer identity/value")
+        if not isinstance(self.operation, str) or not self.operation:
+            raise InvalidInput("operation must be a non-empty string")
+        if self.write_data is not None and (
+            not isinstance(self.write_data, int) or isinstance(self.write_data, bool)
+        ):
+            raise InvalidInput("write_data must be an integer or None")
         for label, plan in (("SAMPLE", self.sample_plan), ("COMMIT", self.commit_plan)):
             if not isinstance(plan, tuple) or any(
                 not isinstance(marker, int) or isinstance(marker, bool)
@@ -114,8 +128,11 @@ class AdapterModel:
     SNAPSHOT_VERSION = 1
 
     def __init__(self, max_entries: int | None = None) -> None:
-        if max_entries is not None and max_entries < 1:
-            raise ValueError("max_entries must be positive or None")
+        if max_entries is not None and (
+            not isinstance(max_entries, int) or isinstance(max_entries, bool)
+            or max_entries < 1
+        ):
+            raise ValueError("max_entries must be a positive integer or None")
         self.max_entries = max_entries
         self.transactions: dict[tuple[int, int, int], Transaction] = {}
 
@@ -230,7 +247,10 @@ class AdapterModel:
         transactions = snapshot.get("transactions")
         if not isinstance(transactions, dict):
             raise InvalidInput("invalid transaction registry")
-        restored = cls(snapshot.get("max_entries"))
+        try:
+            restored = cls(snapshot.get("max_entries"))
+        except (TypeError, ValueError) as exc:
+            raise InvalidInput("invalid snapshot registry capacity") from exc
         for key, tx in transactions.items():
             if not isinstance(tx, Transaction) or key != tx.descriptor.key:
                 raise InvalidInput("snapshot identity mismatch")
