@@ -122,24 +122,17 @@ ffmpeg -hide_banner -loglevel error -y -i "$VIDEO" \
   -vf 'fps=1/30' "$OUTPUT_DIR/frames/frame-%03d.png"
 
 # Confirm that the captured display changed during the unattended demo.
-python3 - "$OUTPUT_DIR/frames" <<'PY'
-import hashlib
-import pathlib
-import sys
-from PIL import Image
-
-folder = pathlib.Path(sys.argv[1])
-frames = sorted(folder.glob("frame-*.png"))
-if len(frames) < 8:
-    raise SystemExit(f"FAIL: expected >=8 sampled frames, found {len(frames)}")
-digests = set()
-for frame in frames:
-    with Image.open(frame) as image:
-        digests.add(hashlib.sha256(image.convert("RGB").tobytes()).hexdigest())
-if len(digests) < 2:
-    raise SystemExit("FAIL: sampled display did not visibly change")
-print(f"PASS: {len(frames)} sampled frames; {len(digests)} distinct images")
-PY
+mapfile -t FRAME_FILES < <(find "$OUTPUT_DIR/frames" -maxdepth 1 -type f -name 'frame-*.png' | sort)
+if [[ "${#FRAME_FILES[@]}" -lt 8 ]]; then
+  echo "FAIL: expected >=8 sampled frames, found ${#FRAME_FILES[@]}" >&2
+  exit 1
+fi
+UNIQUE_FRAMES="$(sha256sum "${FRAME_FILES[@]}" | awk '{print $1}' | sort -u | wc -l)"
+if [[ "$UNIQUE_FRAMES" -lt 2 ]]; then
+  echo "FAIL: sampled display did not visibly change" >&2
+  exit 1
+fi
+echo "PASS: ${#FRAME_FILES[@]} sampled frames; $UNIQUE_FRAMES distinct images"
 
 # Require a real audio stream with non-silent output.
 ffmpeg -hide_banner -i "$VIDEO" -vn -af volumedetect -f null - \
