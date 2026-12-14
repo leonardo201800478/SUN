@@ -27,6 +27,14 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 | Concorrência/host | Host não tem autoridade temporal; serial é estratégia de referência, não decisão final | Decidir política inicial e condições para paralelismo | Reprodutibilidade e causalidade; workers não alteram tempo confirmado; VSync, OS, WGPU e CPAL não movem tempo virtual |
 | Validação/performance | C16 sintético; sem benchmark integrado ou frame pacing validado | Fixar plano e gates posteriores sem promover métricas sintéticas | Diferencial R2, testes discriminantes, benchmark A/B com build SHA/ambiente/workload, p50/p95/p99; separar headless, frame pacing, input-to-photon e áudio |
 
+### Regra vinculante de validação
+
+- [x] Comparações experimentais exclusivamente entre emuladores; nenhum teste comparativo com hardware físico será realizado ou exigido.
+- [x] Manuais, esquemas e documentos técnicos podem fundamentar FACT documental, sem alegação de medição física pelo projeto.
+- [x] Divergências entre emuladores não serão resolvidas por maioria; registrar OBSERVATION/UNKNOWN e manter bloqueio local da operação/perfil sem evidência suficiente.
+- [x] “Fronteira física UNKNOWN” não constitui pendência para ensaio em console real, placa, chip ou instrumento de laboratório.
+- [x] Comparações devem fixar emulador/versão/commit, ROM e SHA-256, perfil, estado inicial, inputs, configuração e cenário.
+
 ## 3. Estado das entradas
 
 | Entrada | Estado observado na baseline | Próxima ação admissível na deliberação |
