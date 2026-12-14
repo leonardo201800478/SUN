@@ -12,7 +12,7 @@
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
 | PR #1702 | BUS-A01/A04 independent model | `119e4ebcb5717055661c7283dbb9f4c8117fc540` | 26/26 PASS, run #49345408168 | 26/26 PASS, run #49345408168 | run #49345408043 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs/test HEAD `c466d775ad0be4530a3762e7112035f869820be8` | 45/45 PASS, run #49346147344 | 45/45 PASS, run #49346147344 | run #49346147367 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs/test HEAD `bea279ab6de4ddb86412f9e6409674bbf9c2f432` | 45/45 PASS, run #49347455260 | 45/45 PASS, run #49346147344 | run #49347455201 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
