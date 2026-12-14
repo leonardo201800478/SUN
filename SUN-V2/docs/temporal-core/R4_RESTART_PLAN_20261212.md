@@ -175,3 +175,19 @@ O pacote de revisão foi consolidado em [R4_CLOSEOUT_CANDIDATE_20261213.md](R4_C
 `BlockUnresolved` permanece aplicável somente às operações/perfis cuja semântica de compatibilidade determinística ainda não esteja estabelecida; isso não exige desconectar operações já caracterizadas. UNKNOWN de edge interno não observável não é, por si só, finding bloqueador nem critério de R4. Não planejar captura física ou aquisição de equipamento.
 
 R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 autorizado.
+
+
+## 10. Checkpoint — software-visible N02 differentials completed (14/12/2026)
+
+The two bounded runtime increments named in the 14/12 closeout consolidation are now complete:
+
+1. **PSG 12T fast-burst:** Gearsystem 3.9.27 #49196280138 = 12/12; ares v148 #49196280195 = 6/12; Mesen2 2.1.1 #49210458053 = 12/12, same ROM SHA. The ares difference is explained by its pinned generic SN76489 path and is reconciled for the tested SMS1 volume-latch DATA behavior against the SMS Power software-visible observation. No physical latch edge is claimed.
+2. **VDP selected readback fixtures:** #49217162916 PASS in Mesen2 2.1.1 and ares v148 for five exact-ROM scenarios, three cold starts each. The pending-slot vs synchronous source-model difference did not produce a readback divergence in those cases. No physical 315-5124 acceptance edge is claimed.
+
+The complete operation map, exact ROM/source/artifact hashes, residual UNKNOWNs and proposed N02 disposition are in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+
+**Proposed gate disposition:** N02 PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance. R4 is READY FOR OWNER REVIEW but remains NOT APPROVED. R5 remains BLOCKED. Mapper-specific writes, advanced peripherals, external WAIT, device-side INT acknowledge, active VDP status-flag clearing, exhaustive multi-byte read-ahead, physical internal edges and real-device pending-transaction restore/replay remain UNKNOWN/NOT RUN and are fenced with `BlockUnresolved` until a selected game/profile requires them.
+
+**External review decision:** no external review is requested for this bounded closeout. R4 selects no candidate and authorizes no production code; the claims being closed are limited to reproducible software-visible observations, while physical and untested behavior remains explicitly UNKNOWN. The residual decision is owner acceptance of the stated limits, not a hidden hardware claim. Reopen for external review if a material counterexample or new profile changes the decision.
+
+The next action is owner review/acceptance. No R1/R2 changes, no candidate selection and no production CHRONOS/V2 code.
