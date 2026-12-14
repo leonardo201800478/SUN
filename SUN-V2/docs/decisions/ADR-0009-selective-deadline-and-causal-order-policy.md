@@ -40,6 +40,6 @@ A semântica separa identidade/lifecycle de representação física e evita que 
 
 Após autorização R5, validar deadlines, cancelamento, replace, geração, simultaneidade, erro/recovery, snapshot e replay contra R2 e comparadores de emulador quando houver comportamento software-visível discriminante. Sem base suficiente, preservar UNKNOWN/BLOCKED.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.  
-**R5:** NOT APPROVED.  
+**Decisão:** PENDING OWNER ACCEPTANCE.
+**R5:** NOT APPROVED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
