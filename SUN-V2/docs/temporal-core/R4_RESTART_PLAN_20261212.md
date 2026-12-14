@@ -118,15 +118,15 @@ PR #1671 foi integrada por squash. O pacote `verification/r4_n02/` agora demonst
 
 **O que avançou:** fronteira global completa, conversão racional exata, precedência de invariantes estruturais, precedência de A(E) sobre classificação local, distinção KNOWN_NONE/DECLARED/UNKNOWN, boundary coincidente atômica e cancelamento antes/no/depois da boundary.
 
-**O que não foi resolvido:** mapa físico operation/device/profile para SMS1; irreversibilidade por operação/dispositivo/revisão de placa; integração da boundary local com participantes reais de A(E); semântica física de SAMPLE/COMMIT e efeitos externos. Mesen2 permanece OBSERVATION de implementação, não autoridade de hardware.
+**O que não foi resolvido:** semântica de compatibilidade software por operação/dispositivo/perfil SMS1; integração da boundary local com participantes reais de A(E); efeitos observáveis de SAMPLE/COMMIT ainda não reconciliados entre referências. Mesen2 é uma implementação comparativa, não autoridade absoluta.
 
 ### Próxima fatia obrigatória
 
-1. Construir matriz operation/device/profile para SMS1, separando NTSC/PAL e revisões de placa comprovadas.
-2. Para cada linha, registrar SAMPLE, COMMIT, reversibilidade, boundary irreversível, propagação externa, cancelamento e snapshot.
-3. Vincular cada conclusão a manual/esquema/medição primária; manter UNKNOWN quando a fonte não sustentar o ponto.
-4. Usar Mesen2 somente para gerar casos diferenciais e observações de implementação.
-5. Revisar o ledger Rust contra a matriz sem alterar produção antes de R5.
+1. Manter a matriz operation/device/profile limitada aos perfis e operações relevantes ao conjunto de jogos SMS suportado.
+2. Para cada operação, registrar o comportamento software-visível de SAMPLE/COMMIT, efeitos, cancelamento e snapshot conforme documentação e implementações de referência.
+3. Vincular conclusões a fontes técnicas e a versões/commits exatos de emuladores; classificar divergências e UNKNOWN sem votação por maioria.
+4. Usar Mesen2, MAME, ares e Gearsystem seletivamente como referências comparativas independentes, conforme o subsistema e a questão investigada.
+5. Revisar o ledger Rust contra as semânticas de compatibilidade estabelecidas, sem alterar produção antes de R5. Não exigir captura ou comparação com console físico.
 
 R4 permanece IN PROGRESS / BLOCKED. N02 OPEN/HIGH; R5 BLOCKED. Não selecionar candidato nem iniciar implementação de produção.
 
@@ -162,3 +162,16 @@ The PSG emulator-evidence stage is closed with explicit limitations. The next op
 The pinned Mesen2/MAME source comparison found divergent software scheduling for VDP data writes (pending available-slot processing versus synchronous data-write handler). This is a material compatibility observation, not physical evidence. The exact 315-5124 acceptance edge remains UNKNOWN; do not map it to T3, generic WR deactivation or the Mesen2 available slot.
 
 **Next bounded work:** build disposable VDP data/control/status/read-buffer and snapshot discriminants. No production integration, R1/R2 edits or candidate selection. Once the VDP operation pass is documented, continue resumable bus transaction/exactly-once and pending-transaction restore/replay review. R4 remains IN PROGRESS — NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED.
+
+
+## Closeout consolidation — 14/12/2026
+
+O pacote de revisão foi consolidado em [R4_CLOSEOUT_CANDIDATE_20261213.md](R4_CLOSEOUT_CANDIDATE_20261213.md). Ele reúne as disposições R4-A..F, N01..N09, o inventário N02, a auditoria VDP e os achados BUS-A01..A08.
+
+**Resultado objetivo:** R4-A/B/D/E/F têm disposições com limites explícitos; R4-C foi revisada em nível de fonte e deixou precondições de implementação para R5. O único blocker de gate permanece **N02 OPEN/HIGH**, delimitado às divergências e lacunas de compatibilidade observáveis em software. Os achados BUS-A01..A08 e os testes ainda NOT RUN não são promovidos a PASS; ficam como precondições R5, sem selecionar candidato.
+
+**Próximo trabalho R4 já delimitado:** executar o estímulo PSG 12T existente no Mesen2 pinned e comparar com os artefatos Gearsystem 3.9.27/ares v148; em seguida executar os fixtures VDP existentes nos emuladores pinned, priorizando as sequências discriminantes de escrita consecutiva e escrita seguida de leitura/status. Registrar SHA da ROM, perfil, versão/commit, estado inicial, sequência e observáveis. Não decidir por maioria; reconciliar os resultados com as fontes e os caminhos de implementação.
+
+`BlockUnresolved` permanece aplicável somente às operações/perfis cuja semântica de compatibilidade determinística ainda não esteja estabelecida; isso não exige desconectar operações já caracterizadas. UNKNOWN de edge interno não observável não é, por si só, finding bloqueador nem critério de R4. Não planejar captura física ou aquisição de equipamento.
+
+R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 autorizado.
