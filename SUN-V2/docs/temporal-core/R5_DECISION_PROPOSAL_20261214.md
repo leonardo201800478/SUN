@@ -23,7 +23,7 @@ A proposta abaixo é deliberadamente dividida em:
 
 | Entrega | HEAD exato | Resultado |
 |---|---|---|
-| PR #1701 — baseline/comparação | `0d1faadfef3b492f4bac3de56c056a19e4942d4a` | CI #49313910054 SUCCESS nos jobs aplicáveis |
+| PR #1701 — baseline/comparação | `66896d370355ff6341e72fc8d7e899cb36e9a48a` | CI #49346679859 SUCCESS nos jobs aplicáveis |
 | PR #1702 — BUS-A01/A04 | `119e4ebcb5717055661c7283dbb9f4c8117fc540` | 26/26 Linux e 26/26 Windows, workflow #49345408168; CI #49345408043 SUCCESS |
 | PR #1703 — contratos críticos | código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `c466d775ad0be4530a3762e7112035f869820be8` | 45/45 Linux e Windows, workflow #49346147344; CI #49346147367 SUCCESS nos jobs aplicáveis |
 | PR #1704 — reconciliação documental | `305bdd757b8a8b4fee8d92e3e411a57901e4f53a` | CI #49345977255 SUCCESS, incluindo composição R4-N02 Linux/Windows |
