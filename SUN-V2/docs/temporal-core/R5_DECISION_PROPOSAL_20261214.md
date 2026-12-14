@@ -19,6 +19,19 @@ A proposta abaixo é deliberadamente dividida em:
 - **decisões de implementação adiadas**, que dependem de integração/benchmark e não devem ser confundidas com a arquitetura;
 - **operações/perfis bloqueados**, que não herdam fronteiras de outros dispositivos.
 
+## 1.1 Evidência documental e executável consultada
+
+| Entrega | HEAD exato | Resultado |
+|---|---|---|
+| PR #1701 — baseline/comparação | `0d1faadfef3b492f4bac3de56c056a19e4942d4a` | CI #49313910054 SUCCESS nos jobs aplicáveis |
+| PR #1702 — BUS-A01/A04 | `f78cce1062a807c010f6397969e8c8dcee07c4bb` | 21/21 Linux e 21/21 Windows, workflow #49336527897; CI #49336528857 SUCCESS |
+| PR #1703 — contratos críticos | `833a1f89a460b432ce786c3833dcca518363b466` | 45/45 Linux e 45/45 Windows, workflow #49337260734; CI #49337260732 SUCCESS |
+| PR #1704 — reconciliação documental | `f19f16c5deb3d71b6115e83f476659621ae00af0` | CI #49335562966 SUCCESS nos jobs aplicáveis |
+| PR #1705 — escopo SMS1 | `4a67c63b2e1668bc5089ee63226dc73f50cdacc3` | CI #49337191004 SUCCESS nos jobs aplicáveis |
+| PR #1706 — checklist | `c02c693876eabbecb5a93bbc51197fc2ae4066cb` | CI #49337384809 SUCCESS nos jobs aplicáveis |
+
+Jobs condicionais SKIPPED continuam SKIPPED e não são promovidos a PASS. Os workflows de modelo executam modelos Python descartáveis; não demonstram adapter Rust, máquina SMS integrada, hardware físico, gameplay ou snapshot integral. R2-T11/T12/R2-B permanecem gaps de cobertura/composição aceitos, não fechados por essas execuções.
+
 ## 2. Proposta de coordenação temporal
 
 ### 2.1 Modelo F — híbrido mínimo como arquitetura semântica proposta
