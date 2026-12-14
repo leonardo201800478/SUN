@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 12/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 **APROVADO COM LIMITAÇÕES ACEITAS** no snapshot main `96facb4635fd0b4a7f014df153633d1a9df88de1` (PR #1657, CI #48930902013 no HEAD validado `1dce14e51407ff74855a020784a139cd29817b9b`, árvore idêntica). R4 **IN PROGRESS — NÃO APROVADO**; R5 NÃO APROVADO/BLOCKED; NO CANDIDATE SELECTED. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC_EXPERIMENT. Inspeção externa só ao final de fase e se materialmente necessária; a rodada externa R3 inconclusiva permanece histórica e não foi repetida. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **IN PROGRESS / NOT APPROVED — ACEITE FORMAL PENDENTE**; R5 BLOCKED; NO CANDIDATE SELECTED. PR #1694/#1695 integradas. N02 depende de rerun PSG portátil com identidade exata do binário (PR #1696). BUS-A01/A04 reproduzidos como gaps do adapter candidato; operações multi-marker/retry afetadas devem permanecer `BlockUnresolved` até cumprimento das precondições R5. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC. Sem validação com hardware físico. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -39,16 +39,15 @@ Disposições e pendências vigentes — triagem pós-auditoria 11/12/2026:
 
 **Critério de saída R3:** findings materiais resolvidos ou formalmente dispostos; corpus e proveniência reconciliados; testes pertinentes e CI aplicável vinculados aos SHAs exatos; limitações e UNKNOWNs explícitos; parecer de engenharia que permita decisão formal. R3 só muda de estado por closeout/decisão explícita, nunca por CI verde isolada. A conclusão pode manter **NO CANDIDATE SELECTED** se nenhum candidato demonstrar vantagem suficiente.
 
-### 2. R4 — revisão adversarial do conjunto vigente
+### 2. R4 — revisão adversarial e encerramento
 
-**Estado: IN PROGRESS — NÃO APROVADO.** R4 foi iniciado imediatamente após o closeout R3, conforme a autorização do responsável. O plano ativo é [R4_RESTART_PLAN_20261212.md](docs/temporal-core/R4_RESTART_PLAN_20261212.md).
+**Estado: IN PROGRESS — NOT APPROVED; aceite formal pendente.** PR #1694 e #1695 estão integradas na `main` (HEAD atual registrado em `WORK_STATE.md`). A evidência N02 PSG/VDP está consolidada, mas o resultado ares 6/12 da campanha PSG original não possui SHA-256 do executável. A PR #1696 executa o mesmo estímulo em ares portátil x86-64-v2, com identidade binária e toolchain manifestadas. Não declarar N02 fechado antes desse resultado.
 
-Revisar os contratos R1 v0.3.22, o oracle R2 v0.3.22 e o dossiê R3 reconciliado. Priorizar representação/overflow, semântica COMMIT/irreversibilidade, causalidade/simultaneidade, deadlines, TW/WAIT, transações retomáveis e exactly-once, IRQ/NMI/acknowledge, snapshot/restore/replay, isolamento do host e limites UNKNOWN. Inspeção externa somente no fechamento de R4 e se uma questão material exigir independência.
+BUS-A01 e BUS-A04 foram reproduzidos por probes no adapter candidato (PR #1690 / CI #49194820141); o PASS do probe significa reprodução do gap. A matriz [R4_R5_PRECONDITIONS_MATRIX_20261214.md](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md) registra BUS-A01..A08, W05..W09, C16, WAIT/TW, INT acknowledge, mappers/periféricos, PSG/VDP e isolamento do host com critérios objetivos e `BlockUnresolved`.
 
-Findings devem ter severidade, evidência reproduzível, impacto e disposição explícita. Reabrir material histórico apenas quando afetar a arquitetura candidata atual; não repetir auditorias sem hipótese nova.
+R4-A — PASS WITH LIMITATION; R4-B — PASS WITH ACCEPTED LIMITATION (W06/W07 UNKNOWN preservados); R4-C — REVIEWED / R5 PRECONDITIONS, sem prova de integração de máquina; R4-D — ACCEPTED CANDIDATE-LOCAL; R4-E — SYNTHETIC OBSERVATION; R4-F — PASS BY STRUCTURAL SEPARATION, runtime NOT RUN. N02 permanece candidato a PASS WITH ACCEPTED LIMITATION, condicionado à identidade/reprodução portátil e à aceitação explícita do proprietário.
 
-**Critério de saída R4:** revisão adversarial atual concluída; findings críticos/materiais resolvidos ou aceitos formalmente pelo responsável, com justificativa e risco residual; relatório ligado ao SHA exato; aprovação explícita de R4.
-
+**Critério de saída R4:** N02 reconciliado com a evidência portátil; findings contratuais resolvidos ou formalmente bloqueados/transferidos com condições verificáveis; README/ROADMAP/WORK_STATE/closeout alinhados; CI e artefatos vinculados aos SHAs exatos; limitações aceitas explicitamente pelo proprietário. Não selecionar candidato nem autorizar produção.
 ### 3. R5 — decisão arquitetural final
 
 **Estado: BLOCKED até R4 aprovado / NÃO APROVADO.**
@@ -354,19 +353,11 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
-- **Registro histórico supersedido:** CHRONOS híbrido mínimo foi aprovado em R5; ver closeout R5 e registro pós-merge ao final deste documento.
-- R0 APROVADO.
-- R1 v0.3.22 APROVADO; closeout no commit ancestral `e5ae4d45d55776309f82c4fb4c518dccff5a5c5a`.
-- R2 v0.3.22 APROVADO; R3 NÃO APROVADO; R4 NÃO INICIADO; R5 NÃO APROVADO. Closeouts/ADRs anteriores só valem no escopo e sequência explicitamente registrados.
-- R4-001: WAIVED BY OWNER; o parecer Gemini CONDITIONAL existente e a proveniência GitHub/CI registrada foram aceitos sem exigir nova rodada.
-- R4-010/P1: CLOSED — alternativa C aceita com limites; aplicação exactly-once de SAMPLE/COMMIT separada de fronteira explícita de irreversibilidade, candidate-local.
-- R4-011/P1: CLOSED — S10, S8/S9 e política de preflight aceitos como evidência candidate-local; sem alegação de validação de hardware/runtime.
-- R4-012/P2: CLOSED — canonicalização W09 e restore/replay aceitos com limites; P-D/P-E permanecem candidate-local, não snapshot integral SMS.
-- R4-003/W05 PARTIAL — ACCEPTED LIMITATION; R4-006 candidate-local aceito; W06 UNKNOWN; W07 UNKNOWN/BLOCKED.
-- **Registro histórico supersedido:** R5 foi aprovado e a fatia técnica CHRONOS/Z80 foi publicada pela PR #1368; ver registro pós-R5 ao final deste documento.
-- A V1 oferece evidência auxiliar, mas não será dependência do V2.
+- R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
+- **R4 IN PROGRESS / NOT APPROVED; aceite formal pendente.** N02 aguarda rerun PSG portátil com identidade exata do binário pela PR #1696. BUS-A01/A04 foram reproduzidos como gaps do adapter candidato; BUS-A01..A08 e demais itens estão na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
+- R5 BLOCKED; NO CANDIDATE SELECTED; nenhuma produção CHRONOS/V2 autorizada.
 
-**Próxima ação vigente (12/12/2026):** continuar R4 conforme `R4_RESTART_PLAN_20261212.md` e `R4_INITIAL_FINDINGS_20261212.md`. N01 está disposto com limitação; N02 OPEN/HIGH: resolver COMMIT reversível, fronteira irreversível coincidente e fronteira posterior antes de R5. N03–N09 triados; N08 WAIT/TW/IRQ/NMI/ack e N09 transaction lifecycle/exactly-once PASS WITH SCOPE; R4-011/012 revalidados. Próximas verificações: transações de barramento retomáveis/exactly-once e restore/replay de transações pendentes. R5 permanece bloqueado até R4 aprovado. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+**Próxima ação vigente (14/12/2026):** concluir e auditar PR #1696; atualizar N02 e closeout com SHA/binário/artefatos reais; finalizar a matriz de precondições e reconciliar README/ROADMAP/WORK_STATE. Somente então preparar pacote de aceite R4. Hardware físico não é critério de validação.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
