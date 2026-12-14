@@ -1,9 +1,9 @@
 # SUN V2 — R5 critical findings disposition
 
 **Date:** 2026-12-14
-**Repository baseline:** main `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
+**Repository baseline:** main `c50ae9638b24d0c86ca7c850b4fe081dc7b894af` (before this closeout branch)
 **Gate state:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 IN PROGRESS — NOT APPROVED.
-**Candidate:** NONE SELECTED. **Production CHRONOS/V2:** NOT AUTHORIZED.
+**Candidate:** F — semantic architecture accepted by owner; R5 closeout pending independent review and formal gate approval. **Production CHRONOS/V2:** NOT AUTHORIZED.
 
 > This is a status and evidence crosswalk. It does not amend R1/R2, close their gates, waive unresolved operations, or approve R5.
 
@@ -12,7 +12,7 @@
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
 | PR #1702 | BUS-A01/A04 independent model | `119e4ebcb5717055661c7283dbb9f4c8117fc540` | 26/26 PASS, run #49345408168 | 26/26 PASS, run #49345408168 | run #49345408043 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; latest validated PR HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1` | 45/45 PASS, run #49347886734 | 45/45 PASS, run #49347455260 | run #49347886794 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; latest validated PR HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1` | 45/45 PASS, run #49347886734 | 45/45 PASS, run #49347886734 | run #49347886794 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
