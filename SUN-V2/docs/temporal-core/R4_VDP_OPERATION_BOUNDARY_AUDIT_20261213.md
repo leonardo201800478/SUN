@@ -109,6 +109,40 @@ The two references do not provide a common internal event that can safely be nam
 
 **Adversarial conclusion:** choosing Mesen2's next free slot or MAME's synchronous handler as the production COMMIT event would select an emulator's internal scheduling abstraction, not a demonstrated hardware boundary. Neither reference currently closes R4-N02 for VDP writes.
 
+
+## 4.4 Third pinned implementation: ares v148
+
+A third independently maintained implementation was inspected at ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`:
+
+- `ares/ms/cpu/memory.cpp`: `CPU::out()` dispatches VDP data writes when `(address & 0xc1) == 0x80`, and control writes when `(address & 0xc1) == 0x81`.
+- `ares/ms/vdp/io.cpp`: `VDP::data(n8)` clears the control toggle, loads `latch.vram`, immediately writes VRAM for code 0..2 or SMS CRAM for code 3, and increments `io.address`.
+- The same file's `VDP::control(n8)` latches the first byte; the second byte updates address/code and performs the read-buffer prefetch for code 0.
+- `VDP::status()` returns the composed status byte, clears the overflow index, collision, overflow, frame and line pending flags, then polls IRQ state.
+
+This is a pinned **OBSERVATION** about ares's software state transition. The VDP data method has no explicit CPU timestamp parameter in this call path; the method call must not be promoted to a physical 315-5124 acceptance edge.
+
+### Three-implementation comparison
+
+| Operation | Mesen2 (pinned) | MAME (pinned) | ares v148 (pinned) | Classification |
+|---|---|---|---|---|
+| Data-port write: buffer | Updated in `WritePort()` | Loaded by `write_memory()` | Loaded by `VDP::data()` | OBSERVATION |
+| VRAM/CRAM mutation | Deferred to modeled CPU-available slot | Synchronous in `data_write()` path | Synchronous in `VDP::data()` path | Two software models; physical edge UNKNOWN |
+| Address increment | When queued write is processed | In `data_write()` handler | In `VDP::data()` handler | OBSERVATION |
+| Back-to-back write with pending write | Source TODO leaves behavior unresolved | Handler applies each write | Handler applies each write | UNKNOWN for hardware |
+| Status-read destructive effects | Clears VBlank/HINT/sprite status and updates IRQ | Clears pending status/IRQ state in handler | Clears overflow/collision/frame/line pending and polls IRQ | OBSERVATION; exact silicon SAMPLE/COMMIT relation UNKNOWN |
+
+The MAME and ares source paths agree on synchronous software mutation, while Mesen2 models a queued CPU-slot mutation. This is **not a vote** and does not establish that the physical VDP is synchronous or queued. It narrows the software implementation comparison and makes VDP-W03/W04/W05 the highest-value runtime discriminants.
+
+### Updated next actions
+
+1. Keep the existing original SUN ROM fixtures and manifests unchanged as the common stimulus corpus.
+2. Add a disposable ares v148 runtime trace alongside the planned Mesen2 trace; pin exact commit, build identity, SMS1 model/region, BIOS/reset path and ROM SHA.
+3. Capture separate events for CPU I/O dispatch, control-toggle/address/code changes, VDP buffer update, VRAM/CRAM mutation, address increment, status effects and readback. Do not collapse these into one callback timestamp.
+4. Run VDP-W03, VDP-W04 and VDP-W05 first, with at least three cold starts each. Then run W01/W02/R01/C01/S01. VDP-SNAP01 remains unimplemented until the harness can stop and restore at named internal states.
+5. Only after runtime traces identify a stable observable compatibility event may a software COMMIT event be proposed. Physical silicon timing remains UNKNOWN absent direct measurement or primary device timing specification.
+
+**New source status:** ares v148 source inspection PASS for the named functions at the exact commit. ares VDP ROM runtime differential remains NOT RUN. No ares source is copied into SUN.
+
 ## 5. Pending operations and save-state implications
 
 Mesen2 serializes the VDP's `_readPending` and `_writePending` flags, along with address, code, control toggle, VDP buffer, VRAM/CRAM, cycle/scanline state and related rendering state. This is an **OBSERVATION** about Mesen2's own save-state model.
