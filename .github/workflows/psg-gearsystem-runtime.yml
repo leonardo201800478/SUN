@@ -1,13 +1,11 @@
 name: Gearsystem 3.9.27 runtime MCP smoke
 
 on:
-  # Keep branch-head reference runs available for every harness revision.
   push:
     branches:
       - research/r4-n02-psg-sms1-differential-20261212
     paths:
       - ".github/workflows/psg-gearsystem-runtime.yml"
-      - ".github/workflows/psg-ares-v148-runtime.yml"
       - "SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py"
       - "SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py"
       - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
@@ -28,22 +26,37 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: sun-gearsystem-3-9-27-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  gearsystem-mcp-smoke:
-    name: Gearsystem 3.9.27 headless MCP runtime
-    runs-on: ubuntu-latest
+  gearsystem-release-runtime:
+    name: Gearsystem 3.9.27 official release runtime and archive
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout SUN test harness
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Restore pinned official Gearsystem release
+        id: release-cache
+        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/gearsystem-release
+          key: gearsystem-3.9.27-ubuntu24.04-x64-release-sha256-ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7-v1
 
       - name: Install SDL3 runtime
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip
-          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-0
+          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-0
 
-      - name: Download pinned official release
+      - name: Download and verify pinned official release
+        if: steps.release-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -51,85 +64,91 @@ jobs:
           curl --fail --location --retry 3 --output "$archive" \
             "https://github.com/drhelius/Gearsystem/releases/download/3.9.27/Gearsystem-3.9.27-desktop-ubuntu24.04-x64.zip"
           echo "ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7  $archive" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/gearsystem"
-          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem"
-          echo "Archive contents:"
-          unzip -l "$archive"
-          binary="$(find "$RUNNER_TEMP/gearsystem" -type f -iname 'gearsystem' -print -quit)"
-          if [ -z "$binary" ]; then
-            echo "Could not locate Gearsystem executable in official release archive"
-            exit 1
-          fi
+          mkdir -p "$RUNNER_TEMP/gearsystem-release"
+          unzip -q "$archive" -d "$RUNNER_TEMP/gearsystem-release"
+
+      - name: Verify official release binary and dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(find "$RUNNER_TEMP/gearsystem-release" -type f -iname 'gearsystem' -print -quit)"
+          test -n "$binary"
           chmod +x "$binary"
-          echo "GEARSYSTEM_BINARY=$binary" >> "$GITHUB_ENV"
           file "$binary"
-          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-ldd.txt"
-          if grep -q "not found" "$RUNNER_TEMP/gearsystem-ldd.txt"; then
+          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-release-ldd.txt"
+          if grep -q "not found" "$RUNNER_TEMP/gearsystem-release-ldd.txt"; then
             echo "Unresolved shared library dependency"
             exit 1
           fi
+          sha256sum "$binary" | tee "$RUNNER_TEMP/gearsystem-release-binary.sha256"
+          echo "GEARSYSTEM_RELEASE_BINARY=$binary" >> "$GITHUB_ENV"
 
-      - name: Run headless MCP handshake and tool discovery
+      - name: Archive first verified official release binary
+        if: steps.release-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-gearsystem-3.9.27-official-linux-x64-ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7
+          path: |
+            ${{ runner.temp }}/gearsystem-release/
+            ${{ runner.temp }}/gearsystem-release-binary.sha256
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Run official release headless MCP handshake and tool discovery
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_BINARY"
+          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_RELEASE_BINARY"
 
-      - name: Run SMS1 address-matrix runtime capture
+      - name: Run official release SMS1 address matrix, candidate protocol and fastest OUT burst
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          mkdir -p "$RUNNER_TEMP/gearsystem-address-matrix"
+          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
-            --binary "$GEARSYSTEM_BINARY" \
-            --output-dir "$RUNNER_TEMP/gearsystem-address-matrix"
-
-      - name: Run SMS1 candidate-specific back-to-back protocol
-        env:
-          SDL_AUDIODRIVER: dummy
-          SDL_VIDEODRIVER: dummy
-        run: |
-          mkdir -p "$RUNNER_TEMP/gearsystem-address-protocol"
+            --binary "$GEARSYSTEM_RELEASE_BINARY" --output-dir "$RUNNER_TEMP/gearsystem-address-matrix"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
-            --binary "$GEARSYSTEM_BINARY" \
-            --output-dir "$RUNNER_TEMP/gearsystem-address-protocol" \
+            --binary "$GEARSYSTEM_RELEASE_BINARY" --output-dir "$RUNNER_TEMP/gearsystem-address-protocol" \
             --scenario address-protocol
-
-      - name: Run SMS1 fastest consecutive OUT burst (12T start spacing)
-        env:
-          SDL_AUDIODRIVER: dummy
-          SDL_VIDEODRIVER: dummy
-        run: |
-          mkdir -p "$RUNNER_TEMP/gearsystem-fast-burst"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
-            --binary "$GEARSYSTEM_BINARY" \
-            --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
+            --binary "$GEARSYSTEM_RELEASE_BINARY" --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
             --scenario fast-burst
 
-      - name: Upload Gearsystem address-matrix evidence
+      - name: Upload official release runtime evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sun-gearsystem-address-matrix-${{ github.sha }}
+          name: sun-gearsystem-official-evidence-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             ${{ runner.temp }}/gearsystem-address-matrix/*
             ${{ runner.temp }}/gearsystem-address-protocol/*
             ${{ runner.temp }}/gearsystem-fast-burst/*
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
 
   gearsystem-noise-delay-instrumented:
-    name: Gearsystem 3.9.27 disposable noise-delay instrumentation
-    runs-on: ubuntu-latest
+    name: Gearsystem 3.9.27 instrumented build (single cached binary)
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - name: Checkout SUN test harness and instrumentation patch
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Restore pinned instrumented Gearsystem binary
+        id: instrumented-cache
+        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        with:
+          path: gearsystem/platforms/linux/gearsystem
+          key: gearsystem-3.9.27-linux-x64-7babc530c30b5bfd06f300a899e44074f8cadcbc-noise-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py') }}-release-v1
 
       - name: Checkout pinned Gearsystem source
-        uses: actions/checkout@v4
+        if: steps.instrumented-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: drhelius/Gearsystem
           ref: 7babc530c30b5bfd06f300a899e44074f8cadcbc
@@ -137,12 +156,14 @@ jobs:
           persist-credentials: false
 
       - name: Install pinned runner build dependencies
+        if: steps.instrumented-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
-          dpkg-query -W -f='${Package} ${Version}\n' libsdl3-dev
+          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-dev
 
       - name: Apply exact-anchor disposable instrumentation
+        if: steps.instrumented-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           script="$GITHUB_WORKSPACE/SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py"
@@ -151,16 +172,38 @@ jobs:
           git -C gearsystem diff --stat
           sha256sum "$script"
 
-      - name: Build instrumented Gearsystem (not MAME)
+      - name: Build instrumented Gearsystem
+        if: steps.instrumented-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           make -C gearsystem/platforms/linux -j2
+          test -x gearsystem/platforms/linux/gearsystem
+
+      - name: Verify cached or newly built instrumented binary
+        run: |
+          set -euo pipefail
           test -x gearsystem/platforms/linux/gearsystem
           ldd gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"
           if grep -q "not found" "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"; then
             echo "Unresolved shared library dependency"
             exit 1
           fi
+          sha256sum gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-binary.sha256"
+          printf 'pinned_commit=7babc530c30b5bfd06f300a899e44074f8cadcbc\\ninstrumentation_sha256=%s\\n' \
+            "$(sha256sum SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py | cut -d' ' -f1)" \
+            > "$RUNNER_TEMP/gearsystem-instrumented-build-identity.txt"
+
+      - name: Archive first instrumented Gearsystem build
+        if: steps.instrumented-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-gearsystem-3.9.27-noise-instrumented-linux-x64-7babc530c30b5bfd06f300a899e44074f8cadcbc
+          path: |
+            gearsystem/platforms/linux/gearsystem
+            ${{ runner.temp }}/gearsystem-instrumented-binary.sha256
+            ${{ runner.temp }}/gearsystem-instrumented-build-identity.txt
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Run GEAR-001 through GEAR-004 with instrumented MCP
         env:
@@ -168,8 +211,8 @@ jobs:
           SDL_VIDEODRIVER: dummy
         run: |
           python3 -u SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
-            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" \
-            --instrumented
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --instrumented
           python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
-          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
+          python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py \
+            --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
