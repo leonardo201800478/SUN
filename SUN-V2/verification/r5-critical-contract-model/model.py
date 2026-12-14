@@ -310,20 +310,38 @@ class InterruptRecord:
     vector_sampled: bool
     device_effect_presence: str
     device_effect_commit: str
+    iff1: bool = False
+    iff2: bool = False
+    ei_delay: int = 0
+    int_line_asserted: bool = False
+    nmi_line_asserted: bool = False
+    pending_transitions: tuple[tuple[str, str, bool], ...] = ()
+    pending_nmi_edge: bool = False
+    last_sample_boundary: str | None = None
 
     def validate(self):
         if self.accepted not in {None, "INT", "NMI"}:
             raise InvalidInput("invalid accepted interrupt")
-        if self.acknowledge_active and (
-            self.accepted != "INT" or not self.acknowledge_started
+        if self.ei_delay < 0:
+            raise InvalidInput("negative EI delay")
+        transition_ids = [item[0] for item in self.pending_transitions]
+        if (
+            len(set(transition_ids)) != len(transition_ids)
+            or any(not item[0] or item[1] not in {"INT", "NMI"} for item in self.pending_transitions)
         ):
+            raise InvalidInput("invalid pending interrupt transition identity")
+        if self.accepted is not None and not self.last_sample_boundary:
+            raise InvalidInput("accepted interrupt lacks its CPU sample boundary")
+        if self.acknowledge_started and self.accepted != "INT":
+            raise InvalidInput("INT acknowledge cannot start without accepted INT")
+        if self.acknowledge_active and not self.acknowledge_started:
             raise InvalidInput("active INT acknowledge is unreachable")
         if self.vector_sampled and (
             self.accepted != "INT" or not self.acknowledge_started
         ):
             raise InvalidInput("sampled vector requires accepted INT acknowledge")
         if self.accepted == "NMI" and (
-            self.acknowledge_active or self.vector_sampled
+            self.acknowledge_active or self.acknowledge_started or self.vector_sampled
         ):
             raise InvalidInput("NMI acceptance is not INT acknowledge")
         if self.device_effect_presence not in {"none", "present", "unknown"}:
@@ -479,6 +497,9 @@ class RestoredMachine:
     cut_id: str
     causal_line_id: str
     payloads: tuple[ParticipantPayload, ...]
+    wait: WaitRecord
+    interrupt: InterruptRecord
+    replay: ReplayEnvelope
     input_cursor: int
 
 
@@ -519,7 +540,8 @@ def restore_snapshot(
         return (
             RestoredMachine(
                 artifact.profile, artifact.cut_id, record.child_line,
-                artifact.payloads, artifact.replay.input_cursor,
+                artifact.payloads, artifact.wait, artifact.interrupt,
+                artifact.replay, artifact.replay.input_cursor,
             ),
             registry,
         )
@@ -535,6 +557,7 @@ def restore_snapshot(
     updated = RestoreRegistry(registry.records + (record,))
     machine = RestoredMachine(
         artifact.profile, artifact.cut_id, new_line_id,
-        artifact.payloads, artifact.replay.input_cursor,
+        artifact.payloads, artifact.wait, artifact.interrupt,
+        artifact.replay, artifact.replay.input_cursor,
     )
     return machine, updated
