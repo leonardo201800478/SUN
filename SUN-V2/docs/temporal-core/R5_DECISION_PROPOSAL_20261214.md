@@ -11,7 +11,7 @@
 
 ## 1. Pergunta e escopo da decisão
 
-A decisão R5 deve selecionar uma arquitetura semântica capaz de satisfazer R1/R2, definir o escopo inicial SMS e registrar quais decisões concretas continuam abertas. A escolha não deve ser feita por benchmark sintético, votação de emuladores ou preferência por uma estrutura de dados já existente.
+A decisão R5 deve selecionar uma arquitetura semântica capaz de satisfazer R1/R2, definir o escopo inicial SMS e registrar quais decisões concretas continuam abertas. ADR-0004 e ADR-0005 preservam aceites históricos de 30/11, mas seus próprios cabeçalhos registram supersessão pelo reset de 04/12; esses aceites não satisfazem a deliberação R5 vigente e precisam de ratificação explícita contra R1 v0.3.22. A escolha não deve ser feita por benchmark sintético, votação de emuladores ou preferência por uma estrutura de dados já existente.
 
 A proposta abaixo é deliberadamente dividida em:
 
