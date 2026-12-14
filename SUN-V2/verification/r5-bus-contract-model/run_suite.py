@@ -38,7 +38,7 @@ def canonical_witness() -> tuple[str, int]:
     model = AdapterModel()
     descriptor = Descriptor(
         owner=1, transaction_id=1, generation=1, operation="io_write",
-        address=0x7F, write_data=0xA5, sample_plan=(10, 40), commit_plan=(7, 99),
+        address=0x7F, write_data=0xA5, sample_plan=(10,), commit_plan=(7,),
     )
     tx = model.admit(descriptor)
     tx.apply_marker("sample", 10, lambda: 0x5A)
