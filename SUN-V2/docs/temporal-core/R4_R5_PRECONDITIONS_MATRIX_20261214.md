@@ -279,7 +279,7 @@ A validação admitida para esta matriz usa:
 - **Evidência de encerramento:** trace bruto, manifestos, binário hash, ROM hash e CI exato.
 - **Dependências:** N02, operação-local PSG, BUS-A07.
 
-**Estado auditado:** resultado histórico ares 6/12 sem identidade binária exata; rerun portátil em andamento pela PR #1696. Outros registradores/aliases UNKNOWN.
+**Estado auditado:** PR #1696 / workflow #49277015324 SUCCESS, SUN HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8`; ares portable PSG binary SHA `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; artifact #16745393430, ZIP SHA `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; ROM SHA `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Pinned ares source ignores volume DATA after volume latch; Mesen2/Gearsystem and SMS Power protocol implement the update. N02 candidate PASS WITH ACCEPTED LIMITATION; explicit owner acceptance pending. Other registers/aliases UNKNOWN.
 
 ### VDP — readback e limites dos cinco cenários
 
