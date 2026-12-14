@@ -179,7 +179,7 @@ O responsável precisa selecionar o título/arquivo local e registrar seu SHA-25
 | Item | Estado atual | Condição antes de declarar suporte |
 |---|---|---|
 | BUS-A01/A04 | Modelo independente 26/26 Linux/Windows no HEAD `119e4ebcb5717055661c7283dbb9f4c8117fc540`; adapter de produção NOT FIXED | Correção do adapter, testes de integração, snapshots e retries no SHA exato |
-| BUS-A02/A03/A05/A07/A08 | Modelo crítico 45/45 Linux/Windows no código/teste #1703; integração NOT RUN | Ledger e A(E) integrados com dispositivo real do modelo, proveniência por operação/perfil e falhas injetadas |
+| BUS-A02/A03/A05/A07/A08 | Modelo crítico 45/45 Linux/Windows no código/teste #1703; integração NOT RUN | Ledger e A(E) integrados no modelo descartável com participantes de dispositivo concretos, proveniência por operação/perfil e falhas injetadas; sem referência a hardware físico |
 | BUS-A06/W09 | Modelo de composição abstrata; full-machine snapshot NOT IMPLEMENTED | Payloads reais CPU/bus/memória/VDP/PSG/WAIT/IRQ no mesmo corte; round-trip/replay e rejeição atômica |
 | W05 | FUP-01 PARTIAL | Completar ou justificar gaps aplicáveis sem extrapolar casos diretos |
 | W06/W07 | UNKNOWN / UNKNOWN-BLOCKED | Manter restrição ou obter fixture discriminante com comparação diferencial entre emuladores |
