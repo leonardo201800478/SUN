@@ -1,9 +1,9 @@
 # SUN V2 — Matriz consolidada de precondições para R5
 
-**Data:** 2026-12-14  
-**Estado:** DRAFT FOR R4 CLOSEOUT / OWNER REVIEW — NÃO É APROVAÇÃO DE R4 OU R5  
-**Baseline documental:** `main` em `4e069283f9599dbbbbedfd6a941e77381315b75a`  
-**Contratos normativos:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 aprovado com limitações aceitas.  
+**Data:** 2026-12-14
+**Estado:** DRAFT FOR R4 CLOSEOUT / OWNER REVIEW — NÃO É APROVAÇÃO DE R4 OU R5
+**Baseline documental:** `main` em `4e069283f9599dbbbbedfd6a941e77381315b75a`
+**Contratos normativos:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 aprovado com limitações aceitas.
 **Regra de produção:** nenhuma implementação de produção CHRONOS/V2 antes da aprovação formal de R5.
 
 ## 1. Objetivo e regras de interpretação
