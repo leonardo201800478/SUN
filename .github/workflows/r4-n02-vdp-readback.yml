@@ -41,9 +41,14 @@ jobs:
           python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_build_sms1_vdp_diag.py" -v
           python -m py_compile SUN-V2/tools/vdp-reference/run_mesen2_vdp_readback.py
 
+      - name: Install Mesen2 runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-2.0-0
+
       - name: Restore pinned Mesen2 binary
         id: mesen2-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mesen2/bin/linux-x64/Release/linux-x64/publish
           key: mesen2-sms-vdp-linux-x64-b9fa69ddc6d0a331fb103fdb5eef6904305703c2-gcc-lto0-static0-singlefile1-v1
@@ -132,16 +137,21 @@ jobs:
 
       - name: Restore instrumented ares SMS binary
         id: ares-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ares/build/rundir
           key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v1
 
-      - name: Install ares build and Xvfb dependencies
-        if: steps.ares-cache.outputs.cache-hit != 'true'
+      - name: Install ares runtime dependencies
         shell: bash
         run: |
           sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopengl0 xvfb xauth
+
+      - name: Install ares build dependencies
+        if: steps.ares-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build pkg-config git curl python3 \
             libgtk-3-dev libcanberra-gtk3-module libgl-dev \
