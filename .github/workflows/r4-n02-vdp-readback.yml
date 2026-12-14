@@ -189,6 +189,24 @@ jobs:
             -DARES_BUILD_LOCAL=OFF -DARES_ENABLE_MINIMUM_CPU=ON
           cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
 
+      - name: Record portable ares build identity
+        if: steps.ares-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          test -x "$ARES_BIN"
+          binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+          instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
+          cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
+          compiler_version="$(c++ --version | head -n1)"
+          cmake_version="$(cmake --version | head -n1)"
+          ninja_version="$(ninja --version)"
+          ldd "$ARES_BIN" > "$ARES_RUNDIR/BUILD_DEPENDENCIES.txt"
+          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\ncompiler=%s\ncmake=%s\nninja=%s\nbinary_sha256=%s\n' \
+            "$instrument_sha256" "$cpu_model" "$compiler_version" "$cmake_version" "$ninja_version" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+
       - name: Verify cached or newly built ares binary
         shell: bash
         run: |
@@ -196,22 +214,20 @@ jobs:
           ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
           ARES_BIN="$ARES_RUNDIR/bin/ares"
           test -x "$ARES_BIN"
-          ldd "$ARES_BIN" | tee "$RUNNER_TEMP/ares-ldd.txt"
-          if grep -q 'not found' "$RUNNER_TEMP/ares-ldd.txt"; then
+          test -f "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'ARES_BUILD_LOCAL=OFF' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'ARES_ENABLE_MINIMUM_CPU=ON' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          grep -qx 'cpu_baseline=x86-64-v2' "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          expected_binary_sha="$(sed -n 's/^binary_sha256=//p' "$ARES_RUNDIR/BUILD_IDENTITY.txt")"
+          actual_binary_sha="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
+          test "$actual_binary_sha" = "$expected_binary_sha"
+          ldd "$ARES_BIN" | tee "$RUNNER_TEMP/ares-ldd-runtime.txt"
+          if grep -q 'not found' "$RUNNER_TEMP/ares-ldd-runtime.txt"; then
             echo 'Missing ares runtime dependencies' >&2
             exit 1
           fi
           lscpu | sed -n '1,25p'
           "$ARES_BIN" --version
-          binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
-          instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
-          cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
-          compiler_version="$(c++ --version | head -n1)"
-          cmake_version="$(cmake --version | head -n1)"
-          ninja_version="$(ninja --version)"
-          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\ncompiler=%s\ncmake=%s\nninja=%s\nbinary_sha256=%s\n' \
-            "$instrument_sha256" "$cpu_model" "$compiler_version" "$cmake_version" "$ninja_version" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
-          cp "$RUNNER_TEMP/ares-ldd.txt" "$ARES_RUNDIR/BUILD_DEPENDENCIES.txt"
           echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
           echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
 
