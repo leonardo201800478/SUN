@@ -1,0 +1,43 @@
+name: SUN V2 R5 critical contract model
+
+on:
+  pull_request:
+    paths:
+      - 'SUN-V2/verification/r5-critical-contract-model/**'
+      - '.github/workflows/sun-v2-r5-critical-contract-model.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'SUN-V2/verification/r5-critical-contract-model/**'
+      - '.github/workflows/sun-v2-r5-critical-contract-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  critical-contract-model:
+    name: critical-contract-model (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run independent critical contract suite
+        env:
+          SUN_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python SUN-V2/verification/r5-critical-contract-model/run_suite.py
+      - name: Upload exact-SHA critical contract report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r5-critical-contract-${{ runner.os }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: r5-critical-contract-report.json
+          if-no-files-found: error
