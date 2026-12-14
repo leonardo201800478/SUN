@@ -1,10 +1,10 @@
 # SUN V2 — R5 decision proposal (owner review)
 
 **Date:** 2026-12-14
-**Status:** PROPOSAL — NOT ACCEPTED / NOT AN ADR APPROVAL
+**Status:** PARTIALLY RATIFIED — MODEL F ACCEPTED; OTHER R5 DECISIONS PENDING
 **Baseline:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
 **Gate:** R5 IN PROGRESS — NOT APPROVED
-**Candidate selected:** NONE
+**Candidate selected:** F — SEMANTIC ARCHITECTURE ACCEPTED BY OWNER (CONDITIONAL)
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
 > Este documento prepara uma decisão explícita do responsável. Não substitui a matriz R5, não altera R1/R2, não transforma modelos descartáveis em produção e não autoriza implementação.
@@ -48,9 +48,9 @@ Método admitido:
 
 ## 2. Proposta de coordenação temporal
 
-### 2.1 Modelo F — híbrido mínimo como arquitetura semântica proposta
+### 2.1 Modelo F — híbrido mínimo como arquitetura semântica aprovada
 
-**Proposta:** selecionar F como modelo conceitual de coordenação, composto por três mecanismos complementares:
+**Decisão do responsável (2026-12-14):** F está APROVADO como modelo conceitual de coordenação, composto por três mecanismos complementares:
 
 1. **Avanço limitado:** cada participante avança apenas até um horizonte seguro solicitado/permitido, sem ultrapassar a próxima obrigação causal conhecida.
 2. **Sincronização sob demanda:** antes de uma observação ou efeito cross-device, o proprietário sincroniza os participantes relevantes até o instante comum exigido.
@@ -63,9 +63,9 @@ Método admitido:
 - B permanece técnica possível de batching, não fronteira universal.
 - C permanece técnica opcional de implementação, não requisito arquitetural.
 - D e E permanecem mecanismos internos de F, não alternativas exclusivas.
-- F só pode ser aceita com revisão adversarial e com a incerteza de performance registrada; P-F não foi prototipado/medido.
+- F foi aceita pelo responsável com a incerteza de performance registrada; P-F não foi prototipado/medido. A revisão adversarial independente continua necessária para R5, não para reabrir o aceite já dado de F.
 
-**Condição de reversão:** se a primeira fatia integrada demonstrar que um mecanismo de F é desnecessário ou que uma alternativa mais simples satisfaz todos os invariantes com menor complexidade, abrir ADR de supersessão antes de congelar a arquitetura. Não manter complexidade por fidelidade ao nome F.
+**Condição de revisão futura:** se a primeira fatia integrada demonstrar que um mecanismo de F é desnecessário ou que uma alternativa mais simples satisfaz todos os invariantes com menor complexidade, abrir ADR de supersessão antes de congelar a arquitetura. Não manter complexidade por fidelidade ao nome F.
 
 ### 2.2 Ownership e execução causal inicial
 
@@ -96,6 +96,19 @@ A proposta é uma seleção de política arquitetural, não uma nova semântica 
 | Isolamento do host | §10, 16.13 | T13 independência do host | R2 é sintético; integração Slint/WGPU/CPAL permanece NOT RUN |
 | Snapshot/restore/replay | §§11–12, 16.10–16.12 | T11 snapshot, T12 replay/admissão, T15 atomicidade | R2 comprova o fixture abstrato delimitado; não comprova snapshot integral SMS |
 | Limite finito de microsteps/erros | §§5–6, 12.1, 16.14–16.15 | T14 e T15 | Tipos/recursos finitos do runtime Rust exigem validação própria |
+
+### 2.1.1 Ressalvas vinculantes do aceite de F
+
+O aceite de F não elimina os riscos nem transforma evidência de modelo em evidência de produção. Permanecem obrigatórios:
+
+1. **BUS-A01/A04:** violações reproduzidas no adapter candidato; os modelos #1702/#1703 não corrigem nem validam o adapter de produção. SAMPLE, COMMIT, retry e recovery devem ser demonstrados sem duplicação de efeitos ou estado parcial inconsistente.
+2. **A(E)/horizonte:** prova integrada considerando todos os participantes e conversões temporais; resultados sintéticos/locais não bastam para a máquina SMS.
+3. **W06/W07:** `UNKNOWN` e `UNKNOWN/BLOCKED`; não impor precedência a eventos simultâneos não comutativos por ordem de inserção ou conveniência. Bloquear operações dependentes sem evidência.
+4. **WAIT/fronteiras:** distinguir WAIT externo, TW automático do Z80 e WAIT de fixture. Fronteiras desconhecidas de VDP, PSG, mapper e periféricos não equivalem a ausência de efeito.
+5. **Snapshot/replay:** W05 `PARTIAL`, W09 local ao candidato e snapshot integral SMS não demonstrado. Gate próprio para cortes causais coerentes de CPU, bus, dispositivos, deadlines, interrupções e estados pendentes.
+6. **Performance:** C16 sintético não demonstra runtime integrado nem frame pacing. Exigir benchmark A/B e métricas separadas de headless, frame pacing, input-to-photon e underruns de áudio.
+
+Estas ressalvas são restrições de implementação e critérios de bloqueio por operação; não reabrem a seleção de F.
 
 ## 3. Política de tempo proposta
 
@@ -226,7 +239,7 @@ Nenhum desses documentos é ADR aceito. Os registros históricos ADR-0004/0005 n
 
 ## 9. Decisões que exigem aceite explícito do responsável
 
-1. Aceitar ou rejeitar F como arquitetura semântica proposta, reconhecendo que P-F não foi medido.
+1. **ACEITO — F como arquitetura semântica**, com as ressalvas vinculantes da §2.1.1; P-F continua não prototipado/não medido.
 2. Aceitar ou rejeitar execução causal serial como política inicial.
 3. Aceitar ou rejeitar tempo local inteiro + conversão racional exata como política semântica, mantendo o tipo concreto em aberto.
 4. Aceitar ou rejeitar deadlines seletivos como interface semântica, mantendo estrutura física em aberto.
@@ -235,7 +248,7 @@ Nenhum desses documentos é ADR aceito. Os registros históricos ADR-0004/0005 n
 7. Ratificar a separação entre decisão arquitetural R5 e gates pós-R5 de implementação/ativação, conforme §8.1; em particular, decidir se a evidência de integração real exigida pela matriz será gate pós-R5 por operação ou se há protótipo descartável adicional obrigatório antes do aceite.
 8. Aceitar o limite de snapshot: execução sem snapshot pode existir na fatia inicial, mas snapshot de transação real e snapshot integral SMS ficam desabilitados até validação composta; qualquer corte não suportado falha fechado com `UnsupportedSnapshot`, sem artefato nem mutação.
 
-Nenhum item acima está marcado como aceito neste documento.
+O item 1 está ACEITO pelo responsável. Os demais itens continuam pendentes; este aceite parcial não aprova R5 nem autoriza produção.
 
 ## 10. Critérios de saída R5
 
