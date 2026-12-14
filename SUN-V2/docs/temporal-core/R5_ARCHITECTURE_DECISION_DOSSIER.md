@@ -1,5 +1,8 @@
 # R5 — Dossiê de decisão arquitetural CHRONOS
 
+**Atualização de autoridade — 14/12/2026:** o estado vigente de R5 é **IN PROGRESS — NOT APPROVED**, sem candidato selecionado e sem autorização de produção CHRONOS/V2. A autoridade atual é [R4_R5_PRECONDITIONS_MATRIX_20261214.md](R4_R5_PRECONDITIONS_MATRIX_20261214.md). As marcações “ACCEPTED”, “todos os critérios satisfeitos”, “R5 CLOSED” e a recomendação híbrida nas seções históricas abaixo registram a decisão de 30/11/2026, posteriormente supersedida pelo reset de governança de 04/12 e pela matriz de 14/12. Para a R5 vigente, o híbrido mínimo F é apenas uma proposta a reavaliar contra R1 v0.3.22, R2 v0.3.22 e as limitações R3/R4 atuais; não é candidato aprovado. Nenhuma largura temporal, tipo, agenda, dispatcher ou política de concorrência está selecionada por este dossiê.
+
+
 > **Nota de governança — 04/12/2026:** este documento preserva o registro técnico/histórico de dossiê de decisão arquitetural e aceite anterior de ADR-0004/0005. Após reset de governança determinado pelo responsável, o estado vigente de R5 é **NÃO APROVADO**. Este closeout/decisão anterior não conta como aprovação atual nem autoriza transição para o próximo gate ou código de produção. Não apagar nem reinterpretar os resultados históricos; revalidá-los contra R1 atual quando aplicável.
 
 **Estado histórico do dossiê:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS em 30/11/2026. **Estado vigente do gate R5: NÃO APROVADO** após reset de governança de 04/12/2026.
