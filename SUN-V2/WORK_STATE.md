@@ -1925,7 +1925,7 @@ Documentos publicados:
 - **VDP:** PR [#1685](https://github.com/leonardo201800478/SUN/pull/1685), HEAD `88001e8bbc133b10cab763e89824309438ed06d2`, CI #49196693377 SUCCESS. PR [#1686](https://github.com/leonardo201800478/SUN/pull/1686), HEAD `bad55d6e54bf277ee679a08993b2883c572937f1`, CI #49195536186 SUCCESS; geração de fixtures passou, execução física permanece NOT RUN. Manual Mark III Rev. 1 especifica intervalos de acesso 16T VBlank / 29T active video; isso não identifica o COMMIT interno do 315-5124.
 - **PSG:** SN76489AN discreto e PSG integrado Sega não devem compartilhar automaticamente READY/WAIT de 32 clocks. SMS Power relata ausência do busy output nas versões Sega VDP; classificar como OBSERVATION/HYPOTHESIS, não pinout oficial. A observação de Maxim em SMS físico relata DATA byte atualizando os quatro bits inferiores do volume; board revision não identificada. Mesen2 e Gearsystem implementam esse comportamento; ares v148 não aplica DATA byte quando o latch seleciona volume.
 - **Fast burst:** PR stacked de validação [#1691](https://github.com/leonardo201800478/SUN/pull/1691), current HEAD `1cb5a126f3906b69745ed6d16e229c774949da99`, teve snapshot testado `f7db89bca1fcf93f2e62da06effc12845a95a553` sobre a branch PSG `602697e91b18184340747dcdb21454d095ef2678`. Root CI #49196280200 SUCCESS; Gearsystem 3.9.27 #49196280138 12/12; ares v148 #49196280195 6/12, com 12/12 writes dispatch e seis DATA bytes ignorados. ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`. Resultado é software OBSERVATION, não hardware acceptance edge. A branch mãe #1676 divergiu de main (133 ahead / 3 behind), não mergear como está; PR #1691 é evidência de validação stacked e não integração mainline.
-- **Hardware:** plano de captura criado em `docs/temporal-core/R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md`; PLAN ONLY / NOT EXECUTED. Exige identidade exata PCB/VDP, raw Z80 I/O, vídeo e áudio; não rotular `/WR` ou `/IORQ` como COMMIT sem prova.
+- **Validação:** caminho de R4-N02 é exclusivamente documental e de software: auditoria de fonte e diferenciais reproduzíveis entre emuladores pinned. Nenhuma comparação com console físico, captura de sinais ou aquisição de equipamento faz parte do escopo.
 
 ### Documentos de consolidação
 
@@ -1934,7 +1934,7 @@ Documentos publicados:
 - `docs/temporal-core/R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md` e `R4_SMS1_OPERATION_BOUNDARY_EVIDENCE_MATRIX_20261212.md` — fronteiras VDP/PSG e proveniência.
 - `docs/temporal-core/R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md` — plano físico pendente.
 
-**Estado final desta atualização:** nenhum merge em main; nenhuma alteração de código de produção; N02 continua OPEN/HIGH; R4 não aprovada; R5 bloqueada. A opção conservadora permanece manter R4 bloqueada até evidência discriminante ou aceitação explícita de limitação pelo responsável.
+**Estado final desta atualização:** nenhum merge em main; nenhuma alteração de código de produção; N02 continua OPEN/HIGH por divergências de compatibilidade entre implementações de emuladores e fixtures ainda não executados; R4 não aprovada; R5 bloqueada. Prosseguir com os diferenciais de software já identificados, sem criar uma decisão A/B ou requisito de hardware.
 
 
 ---
