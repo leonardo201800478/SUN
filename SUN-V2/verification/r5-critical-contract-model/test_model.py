@@ -391,17 +391,14 @@ class CompositeSnapshotTests(unittest.TestCase):
                 self.make_wait(), self.make_irq(), bad_cursor,
             )
 
-    def test_restore_is_atomic_and_registry_is_caller_owned(self):
+    def test_restore_requires_registry_and_returns_only_complete_state(self):
         artifact = self.make_snapshot()
-        active_state = {"generation": 8, "line": "line-root"}
-        before = dict(active_state)
         with self.assertRaises(InvalidInput):
             restore_snapshot(
                 artifact, expected_profile=self.PROFILE, parent_line="line-root",
                 restore_operation_id="restore-1", new_line_id="line-child-1",
                 registry=None,
             )
-        self.assertEqual(active_state, before)
 
         machine, registry = restore_snapshot(
             artifact, expected_profile=self.PROFILE, parent_line="line-root",
@@ -414,7 +411,6 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertEqual(machine.interrupt, artifact.interrupt)
         self.assertEqual(machine.replay, artifact.replay)
         self.assertEqual(len(registry.records), 1)
-        self.assertEqual(active_state, before)
 
     def test_restore_retry_is_idempotent_and_conflicting_reuse_rejected(self):
         artifact = self.make_snapshot()
