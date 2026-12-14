@@ -9,6 +9,12 @@ DURATION_SECONDS="${DURATION_SECONDS:-300}"
 DISPLAY_NUMBER="${DISPLAY:-:99}"
 PULSE_SOURCE="${PULSE_SOURCE:-kenseiden.monitor}"
 
+process_alive() {
+  local state
+  state="$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ' || true)"
+  [[ -n "$state" && "$state" != Z* ]]
+}
+
 if [[ "$FM_ENABLED" != "true" && "$FM_ENABLED" != "false" ]]; then
   echo "FM_ENABLED must be true or false" >&2
   exit 2
@@ -33,7 +39,7 @@ export SDL_AUDIODRIVER=pulseaudio
 MESEN_PID=$!
 
 cleanup() {
-  if kill -0 "$MESEN_PID" 2>/dev/null; then
+  if process_alive "$MESEN_PID"; then
     kill "$MESEN_PID" 2>/dev/null || true
     wait "$MESEN_PID" 2>/dev/null || true
   fi
@@ -43,7 +49,7 @@ trap cleanup EXIT
 # Wait for the actual GUI window; this also catches startup/ROM-load failures.
 WINDOW_ID=""
 for _ in $(seq 1 30); do
-  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+  if ! process_alive "$MESEN_PID"; then
     echo "Mesen2 exited during startup" >&2
     cat "$LOG" >&2
     exit 1
@@ -62,7 +68,7 @@ fi
 
 # Let the ROM leave startup/loading before beginning the five-minute capture.
 sleep 5
-kill -0 "$MESEN_PID" || { echo "Mesen2 exited before capture" >&2; exit 1; }
+process_alive "$MESEN_PID" || { echo "Mesen2 exited before capture" >&2; exit 1; }
 
 ffmpeg -hide_banner -loglevel warning -y \
   -thread_queue_size 1024 -f x11grab -framerate 15 -video_size 1280x720 \
@@ -74,8 +80,8 @@ ffmpeg -hide_banner -loglevel warning -y \
   > "$OUTPUT_DIR/ffmpeg.log" 2>&1 &
 CAPTURE_PID=$!
 
-while kill -0 "$CAPTURE_PID" 2>/dev/null; do
-  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+while process_alive "$CAPTURE_PID"; do
+  if ! process_alive "$MESEN_PID"; then
     echo "Mesen2 exited during the attract-mode capture" >&2
     kill "$CAPTURE_PID" 2>/dev/null || true
     wait "$CAPTURE_PID" 2>/dev/null || true
@@ -85,21 +91,21 @@ while kill -0 "$CAPTURE_PID" 2>/dev/null; do
   sleep 1
 done
 wait "$CAPTURE_PID"
-kill -0 "$MESEN_PID" || { echo "Mesen2 exited at end of capture" >&2; exit 1; }
+process_alive "$MESEN_PID" || { echo "Mesen2 exited at end of capture" >&2; exit 1; }
 
 # Close normally so the disposable FM instrumentation can emit its summary.
 WINDOW_ID="$(xdotool search --onlyvisible --name 'Mesen' 2>/dev/null | head -n 1 || true)"
 if [[ -n "$WINDOW_ID" ]]; then
-  wmctrl -ia "$WINDOW_ID" 2>/dev/null || true
+  xdotool windowactivate --sync "$WINDOW_ID" 2>/dev/null || true
   xdotool key --clearmodifiers alt+F4 2>/dev/null || true
 fi
 for _ in $(seq 1 15); do
-  if ! kill -0 "$MESEN_PID" 2>/dev/null; then
+  if ! process_alive "$MESEN_PID"; then
     break
   fi
   sleep 1
 done
-if kill -0 "$MESEN_PID" 2>/dev/null; then
+if process_alive "$MESEN_PID"; then
   echo "Mesen2 did not close cleanly after Alt+F4" >&2
   exit 1
 fi
