@@ -138,7 +138,7 @@ This addendum supersedes the earlier “smallest next actions” and N02 status 
 
 MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant, Mesen2 already represents the pending-slot model and ares the synchronous model; the inspected MAME handler adds no distinct scheduling class. This is a deliberate no-build decision, not a MAME runtime PASS.
 
-**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2 code is authorized. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
+**Historical gate snapshot before reference identity audit:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §11. Current R4 gate remains IN PROGRESS until Mesen2 PSG binary identity completes. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
 
 
 ## 9. Ares binary portability qualification — resolved (14/12/2026)
@@ -188,8 +188,8 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 - R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
 - R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
-- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Mesen2/Gearsystem executable SHA-256 and manifests pending PR #1698. Explicit owner acceptance remains pending.
+- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest pending PR #1698. Explicit owner acceptance remains pending.
 
-**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW. Ares portable PSG identity is resolved, but Mesen2/Gearsystem executable SHA-256 and exact build manifests remain pending PR #1698. After that CI passes and documentation is reconciled, owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
+**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW. Ares portable PSG identity is resolved, but Gearsystem PSG executable SHA-256 is now verified; Mesen2 PSG executable SHA-256 and exact build manifest remain pending PR #1698. After that CI passes and documentation is reconciled, owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
