@@ -1,4 +1,4 @@
-name: Gearsystem 3.9.27 runtime MCP smoke
+name: Gearsystem 3.9.27 SMS1 runtime and instrumented reference
 
 on:
   push:
@@ -31,10 +31,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  gearsystem-release-runtime:
-    name: Gearsystem 3.9.27 official release runtime and archive
+  gearsystem-reference-binaries:
+    name: Build/cache/archive SDL3 and Gearsystem reference binaries once
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 180
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      SDL3_COMMIT: 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+      GEARSYSTEM_COMMIT: 7babc530c30b5bfd06f300a899e44074f8cadcbc
     steps:
       - name: Checkout SUN test harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,20 +46,80 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Restore pinned official Gearsystem release
-        id: release-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
-        with:
-          path: ${{ runner.temp }}/gearsystem-release
-          key: gearsystem-3.9.27-ubuntu24.04-x64-release-sha256-ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7-v1
-
-      - name: Install SDL3 runtime
+      - name: Install minimal native build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libsdl3-0 unzip
-          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-0
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git curl unzip libgl-dev
 
-      - name: Download and verify pinned official release
+      - name: Restore pinned SDL3 3.4.22 runtime/development prefix
+        id: sdl-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # actions/cache v6.1.0
+        with:
+          path: ${{ runner.temp }}/sdl3-install
+          key: sdl3-3.4.22-linux-x64-console-shared-4efb4a0d95e8187a77f2574d197e6843e483c5bf-v1
+
+      - name: Checkout and build pinned SDL3 3.4.22
+        if: steps.sdl-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: libsdl-org/SDL
+          ref: 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          path: sdl3-src
+          persist-credentials: false
+
+      - name: Compile and install minimal SDL3 runtime
+        if: steps.sdl-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S sdl3-src -B sdl3-src/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdl3-install" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+            -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF \
+            -DSDL_INSTALL_TESTS=OFF -DSDL_INSTALL_DOCS=OFF \
+            -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF
+          cmake --build sdl3-src/build --parallel 3
+          cmake --install sdl3-src/build
+
+      - name: Verify cached or newly built SDL3 and export toolchain paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$RUNNER_TEMP/sdl3-install/lib/pkgconfig"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/sdl3-install/lib"
+          export CMAKE_PREFIX_PATH="$RUNNER_TEMP/sdl3-install"
+          pkg-config --modversion sdl3
+          pkg-config --cflags --libs sdl3
+          find "$RUNNER_TEMP/sdl3-install" -maxdepth 4 -type f -print
+          echo "PKG_CONFIG_PATH=$PKG_CONFIG_PATH" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$CMAKE_PREFIX_PATH" >> "$GITHUB_ENV"
+          sha256sum "$RUNNER_TEMP/sdl3-install/lib/libSDL3.so"* | tee "$RUNNER_TEMP/sdl3-binary.sha256"
+          printf 'sdl3_commit=%s\\nsdl3_version=%s\\n' "$SDL3_COMMIT" "$(pkg-config --modversion sdl3)" > "$RUNNER_TEMP/sdl3-build-identity.txt"
+
+      - name: Archive first pinned SDL3 dependency build
+        if: steps.sdl-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-sdl3-3.4.22-linux-x64-4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          path: |
+            ${{ runner.temp }}/sdl3-install/
+            ${{ runner.temp }}/sdl3-binary.sha256
+            ${{ runner.temp }}/sdl3-build-identity.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Restore pinned official Gearsystem 3.9.27 release
+        id: release-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # actions/cache v6.1.0
+        with:
+          path: ${{ runner.temp }}/gearsystem-release
+          key: gearsystem-3.9.27-ubuntu24.04-x64-release-sha256-ea12ab58bcb79a37ea222607d071a99884b7e922088a98ac1fc99005f9ed0ee7-v2
+
+      - name: Download and verify pinned official Gearsystem release
         if: steps.release-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
@@ -75,7 +139,7 @@ jobs:
           test -n "$binary"
           chmod +x "$binary"
           file "$binary"
-          ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-release-ldd.txt"
+          LD_LIBRARY_PATH="$LD_LIBRARY_PATH" ldd "$binary" | tee "$RUNNER_TEMP/gearsystem-release-ldd.txt"
           if grep -q "not found" "$RUNNER_TEMP/gearsystem-release-ldd.txt"; then
             echo "Unresolved shared library dependency"
             exit 1
@@ -83,7 +147,7 @@ jobs:
           sha256sum "$binary" | tee "$RUNNER_TEMP/gearsystem-release-binary.sha256"
           echo "GEARSYSTEM_RELEASE_BINARY=$binary" >> "$GITHUB_ENV"
 
-      - name: Archive first verified official release binary
+      - name: Archive first verified official Gearsystem release
         if: steps.release-cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -94,19 +158,13 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Run official release headless MCP handshake and tool discovery
-        env:
-          SDL_AUDIODRIVER: dummy
-          SDL_VIDEODRIVER: dummy
-        run: |
-          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_RELEASE_BINARY"
-
-      - name: Run official release SMS1 address matrix, candidate protocol and fastest OUT burst
+      - name: Run official release MCP and SMS1 PSG fixtures
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
           set -euo pipefail
+          python3 SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py --binary "$GEARSYSTEM_RELEASE_BINARY"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
             --binary "$GEARSYSTEM_RELEASE_BINARY" --output-dir "$RUNNER_TEMP/gearsystem-address-matrix"
           python3 -u SUN-V2/tools/psg-reference/gearsystem_address_matrix_probe.py \
@@ -116,35 +174,12 @@ jobs:
             --binary "$GEARSYSTEM_RELEASE_BINARY" --output-dir "$RUNNER_TEMP/gearsystem-fast-burst" \
             --scenario fast-burst
 
-      - name: Upload official release runtime evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sun-gearsystem-official-evidence-${{ github.event.pull_request.head.sha || github.sha }}
-          path: |
-            ${{ runner.temp }}/gearsystem-address-matrix/*
-            ${{ runner.temp }}/gearsystem-address-protocol/*
-            ${{ runner.temp }}/gearsystem-fast-burst/*
-          if-no-files-found: warn
-          retention-days: 30
-
-  gearsystem-noise-delay-instrumented:
-    name: Gearsystem 3.9.27 instrumented build (single cached binary)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    steps:
-      - name: Checkout SUN test harness and instrumentation patch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Restore pinned instrumented Gearsystem binary
+      - name: Restore pinned instrumented Gearsystem 3.9.27 binary
         id: instrumented-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.2.4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # actions/cache v6.1.0
         with:
           path: gearsystem/platforms/linux/gearsystem
-          key: gearsystem-3.9.27-linux-x64-7babc530c30b5bfd06f300a899e44074f8cadcbc-noise-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py') }}-release-v1
+          key: gearsystem-3.9.27-linux-x64-7babc530c30b5bfd06f300a899e44074f8cadcbc-noise-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py') }}-sdl3-4efb4a0d95e8187a77f2574d197e6843e483c5bf-release-v2
 
       - name: Checkout pinned Gearsystem source
         if: steps.instrumented-cache.outputs.cache-hit != 'true'
@@ -155,14 +190,7 @@ jobs:
           path: gearsystem
           persist-credentials: false
 
-      - name: Install pinned runner build dependencies
-        if: steps.instrumented-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends build-essential pkg-config libsdl3-dev libgl-dev
-          dpkg-query -W -f='${Package} ${Version}\\n' libsdl3-dev
-
-      - name: Apply exact-anchor disposable instrumentation
+      - name: Apply exact-anchor disposable Gearsystem instrumentation
         if: steps.instrumented-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
@@ -172,26 +200,27 @@ jobs:
           git -C gearsystem diff --stat
           sha256sum "$script"
 
-      - name: Build instrumented Gearsystem
+      - name: Build instrumented Gearsystem once
         if: steps.instrumented-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           make -C gearsystem/platforms/linux -j2
           test -x gearsystem/platforms/linux/gearsystem
 
-      - name: Verify cached or newly built instrumented binary
+      - name: Verify cached or newly built instrumented Gearsystem
         run: |
           set -euo pipefail
           test -x gearsystem/platforms/linux/gearsystem
-          ldd gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"
+          LD_LIBRARY_PATH="$LD_LIBRARY_PATH" ldd gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"
           if grep -q "not found" "$RUNNER_TEMP/gearsystem-instrumented-ldd.txt"; then
             echo "Unresolved shared library dependency"
             exit 1
           fi
           sha256sum gearsystem/platforms/linux/gearsystem | tee "$RUNNER_TEMP/gearsystem-instrumented-binary.sha256"
-          printf 'pinned_commit=7babc530c30b5bfd06f300a899e44074f8cadcbc\\ninstrumentation_sha256=%s\\n' \
+          printf 'gearsystem_commit=%s\\ninstrumentation_sha256=%s\\nsdl3_commit=%s\\n' \
+            "$GEARSYSTEM_COMMIT" \
             "$(sha256sum SUN-V2/tools/psg-reference/instrument_gearsystem_noise_delay.py | cut -d' ' -f1)" \
-            > "$RUNNER_TEMP/gearsystem-instrumented-build-identity.txt"
+            "$SDL3_COMMIT" > "$RUNNER_TEMP/gearsystem-instrumented-build-identity.txt"
 
       - name: Archive first instrumented Gearsystem build
         if: steps.instrumented-cache.outputs.cache-hit != 'true'
@@ -205,14 +234,27 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Run GEAR-001 through GEAR-004 with instrumented MCP
+      - name: Run instrumented GEAR-001 through GEAR-006 probes
         env:
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
         run: |
+          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/gearsystem_mcp_smoke.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --instrumented
           python3 -u SUN-V2/tools/psg-reference/gearsystem_noise_delay_sweep.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem" --full-sweep --repeats 2
           python3 -u SUN-V2/tools/psg-reference/gearsystem_volume_data_probe.py \
             --binary "$GITHUB_WORKSPACE/gearsystem/platforms/linux/gearsystem"
+
+      - name: Upload Gearsystem runtime evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sun-gearsystem-runtime-evidence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/gearsystem-address-matrix/*
+            ${{ runner.temp }}/gearsystem-address-protocol/*
+            ${{ runner.temp }}/gearsystem-fast-burst/*
+          if-no-files-found: warn
+          retention-days: 30
