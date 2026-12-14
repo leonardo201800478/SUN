@@ -162,10 +162,12 @@ A saída só poderá ser classificada como OBSERVATION de compatibilidade entre 
 
 O pacote de saída foi consolidado em [R4_CLOSEOUT_CANDIDATE_20261213.md](R4_CLOSEOUT_CANDIDATE_20261213.md). Ele reúne as disposições R4-A..F, N01..N09, o inventário N02, a auditoria VDP e os achados BUS-A01..A08.
 
-**Resultado objetivo:** R4-A/B/D/E/F têm disposições com limites explícitos; R4-C foi revisada em nível de fonte e deixou precondições de implementação para R5. O único blocker de gate permanece **N02 OPEN/HIGH**. Os achados BUS-A01..A08 e os testes ainda NOT RUN não são promovidos a PASS; ficam como precondições R5, sem selecionar candidato.
+**Resultado objetivo:** R4-A/B/D/E/F têm disposições com limites explícitos; R4-C foi revisada em nível de fonte e deixou precondições de implementação para R5. O único blocker de gate permanece **N02 OPEN/HIGH**, agora delimitado às divergências e lacunas de compatibilidade observáveis em software. Os achados BUS-A01..A08 e os testes ainda NOT RUN não são promovidos a PASS; ficam como precondições R5, sem selecionar candidato.
 
-**Não repetir:** benchmark pareado Mesen2/GPGX (#1680), varreduras amplas de emuladores ou novas matrizes sem uma hipótese que possa mudar N02. O benchmark #1680 não é critério de saída R4.
+**Não repetir:** benchmark pareado Mesen2/GPGX (#1680), varreduras amplas de emuladores ou novas matrizes sem hipótese capaz de alterar a decisão de compatibilidade. O benchmark #1680 não é critério de saída R4.
 
-**Decisão pendente do responsável:** escolher explicitamente entre (A) manter R4 bloqueado até evidência adicional para VDP/PSG writes no perfil SMS1 suportado; ou (B) aceitar N02 como limitação restrita, mantendo `BlockUnresolved` e os ports não resolvidos desconectados/unsupported, para permitir apenas a seleção arquitetural R5. Nenhuma opção é presumida.
+**Próximo trabalho R4 já delimitado:** executar o estímulo PSG 12T existente no Mesen2 pinned e comparar com os artefatos Gearsystem 3.9.27/ares v148; em seguida executar os fixtures VDP existentes nos emuladores pinned, priorizando as sequências discriminantes de escrita consecutiva e escrita seguida de leitura/status. Registrar SHA da ROM, perfil, versão/commit, estado inicial, sequência e observáveis. Não decidir por maioria; reconciliar o resultado com as fontes e os caminhos de implementação.
+
+`BlockUnresolved` permanece aplicável somente às operações/perfis cuja semântica de compatibilidade determinística ainda não esteja estabelecida; isso não exige desconectar operações já caracterizadas. UNKNOWN de edge físico interno não é, por si só, finding bloqueador nem critério de R4. Não planejar captura física ou aquisição de equipamento.
 
 R4 permanece IN PROGRESS — NOT APPROVED; R5 BLOCKED; nenhum código de produção CHRONOS/V2 autorizado.
