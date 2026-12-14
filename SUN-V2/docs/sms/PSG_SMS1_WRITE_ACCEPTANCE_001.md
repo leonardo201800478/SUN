@@ -201,3 +201,18 @@ The candidate-specific complete-setup/back-to-back subtest is now PASS as an emu
 - The 7T inter-write gap is generated CPU stimulus, not a hardware timing limit or silicon acceptance edge. The fixture drives §4's channel-1 marker (the first tone generator, zero-based channel index 0) but samples only its software volume-register state; it does not capture PCM/analog output. No PCM/analog, bus waveform, physical latch, or internal commit/irreversibility boundary was measured.
 
 **Classification:** OBSERVATION only. The physical 315-5124 SAMPLE/COMMIT/acceptance boundary remains UNKNOWN. No production integration or gate promotion follows from this result.
+
+
+## 6.2 Volume-register continuation data byte — hardware observation versus emulator source
+
+Maxim's SMS Power SN76489 experimentation note (2002) reports a test performed on an SMS and states that a DATA byte (bit 7 clear) updates bits 9..4 of the currently latched register regardless of register type; for a 4-bit volume register, the high bits are discarded and the low four bits are updated. The page explicitly gives volume-register examples where a latch byte sets attenuation 15 and a following data byte changes it to 0. This is a **hardware OBSERVATION** from an SMS of unspecified board/ASIC revision, not a primary Sega specification. [SMS Power — SN76489 experimentation results/doc](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
+
+Pinned software implementations diverge:
+
+- **Mesen2** `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsPsg.cpp`: after selecting a volume register, `SmsPsg::Write` assigns `value & 0x0F` regardless of bit 7. DATA bytes therefore update the volume register.
+- **ares v148** `0aafd85789215e84e1e43415c07d4c88461b7899`, `ares/component/audio/sn76489/sn76489.cpp`: non-latch writes are applied only under `else if(!latch.type)`; when the latched type is volume, a DATA byte does not update volume.
+- **Gearsystem 3.9.27** runtime fast-burst capture accepted the six-write 12T sequence on both low-byte ports 7E/7F (12/12 state checks in the first run; profile is Export SMS/NTSC, ASIC identity not exposed).
+
+This is a material **software-reference divergence**. The physical SMS observation favors Mesen2/Gearsystem behavior for the tested semantics, but its exact board revision is unknown. Do not treat ares's behavior as the SMS1 oracle. Keep the ROM sequence with distinct continuation values (0x00, 0x05, 0x0A) so every data byte changes the expected volume and cannot pass accidentally by preserving the previous value.
+
+The fast-burst test still does not identify the internal PSG latch/acceptance edge: emulator hooks record software state transitions only. It is a discriminant for data-byte semantics under a 12T CPU write cadence.
