@@ -279,11 +279,11 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
         # byte of BC; the SMS PSG decode is selected by the low-byte 7E/7F.
         values = (
             ("B", 0x9F),  # latch channel-0 volume = 15
-            ("D", 0x00),  # continuation data = 0
-            ("E", 0x9F),  # relatch channel-0 volume = 15
-            ("H", 0x0F),  # continuation data = 15
-            ("L", 0x9F),  # relatch channel-0 volume = 15
-            ("A", 0x00),  # continuation data = 0
+            ("D", 0x90),  # latch channel-0 volume = 0
+            ("E", 0x9F),  # latch channel-0 volume = 15
+            ("H", 0x90),  # latch channel-0 volume = 0
+            ("L", 0x9F),  # latch channel-0 volume = 15
+            ("A", 0x90),  # latch channel-0 volume = 0
         )
         for low in (0x7E, 0x7F):
             address = (0x9F << 8) | low
