@@ -60,11 +60,13 @@ The new bus-adapter audit also identifies eight candidate implementation gaps (B
 
 The available evidence cannot justify selecting an emulator callback, next free VDP slot, Z80 T-state, generic WR edge or insertion order as a universal internal silicon boundary.
 
+A concrete SMS1 hardware capture protocol is documented in [R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md](R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md). It requires exact PCB/VDP identity, raw Z80 I/O traces, video/audio observations, controlled VBlank/active-display phases and explicit treatment of externally observable effects versus internal COMMIT. **Plan only — NOT EXECUTED; no hardware or physical trace is claimed.**
+
 **Disposition:** R4-N02 remains OPEN / HIGH. Keep `BlockUnresolved` as the default for an operation/profile whose boundary is not established. Do not connect unresolved PSG/VDP writes or claim full SMS1 compatibility from the current evidence.
 
 ## 4. Rust bus-adapter source audit — BUS-A01..A08
 
-Source audit: PR #1687, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`. Source review only; no production changes or runtime execution claimed.
+Source audit: PR #1687, updated HEAD `2e38e4101b6cb5a01cdfb48b0780da9e513ba9a0`; source review only, no production changes or runtime execution claimed. Source review only; no production changes or runtime execution claimed.
 
 | Finding | Result | Required R5 treatment |
 |---|---|---|
