@@ -55,8 +55,8 @@ Workflow [#49217162916](https://github.com/leonardo201800478/SUN/actions/runs/49
 - Mesen2 2.1.1 source: `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`.
 - ares v148 source: `0aafd85789215e84e1e43415c07d4c88461b7899`.
 - Five generated ROMs; three independent cold starts per scenario and per reference.
-- Both cached binaries were restored and reused; no emulator rebuild occurred in this run.
-- Runtime dependencies were installed independently of the build-cache miss path. This corrected the earlier cache-hit failure where SDL2/OpenGL/PulseAudio runtime libraries were absent.
+- The portable ares binary was first built in run #49218216596; the final run #49218763768 restored it through the previous portable cache key, validated its manifest and SHA-256, skipped compilation, and saved it under the corrected toolchain key. Mesen2 was also a cache hit. No emulator rebuild occurred in the final run.
+- Runtime dependencies were installed independently of the build-cache miss path on every run.
 
 | Scenario | ROM SHA-256 | Mesen2 vs expected | ares vs expected | Result |
 |---|---|---|---|---|
@@ -67,9 +67,11 @@ Workflow [#49217162916](https://github.com/leonardo201800478/SUN/actions/runs/49
 | `write-then-read` | `1dd18e6a79bb12c162463007ffae221219928b862579a67d5e1396c2a3415885` | Match | Match | PASS |
 
 Artifacts:
-- Mesen2 trace: #16719272173, SHA-256 `bfdf09315cd0e4ae3f7cd4c8081c54b713fdcc4c80f7ec8c2e2104ae7dcbf5e0`.
-- ares trace: #16718997336, SHA-256 `daef7ef19b3169219e0ecede9a9b52ab86a39306cf76b5da96deda80cc4f9a01`.
-- exact-ROM comparison: #16719666174, SHA-256 `2f57761e70606c002eb8e7d0939e891e61daa57687b08b21d8e0f1f5e481a91d`.
+- Portable ares SMS binary: artifact #16719726694, archive SHA-256 `986cfc7f451cc7ab7957a54c14a72a5d3bd8853b390e829622caacfcc770a78f`; binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`.
+- ares build identity: source `0aafd85789215e84e1e43415c07d4c88461b7899`; `ARES_BUILD_LOCAL=OFF`; `ARES_ENABLE_MINIMUM_CPU=ON`; CPU baseline `x86-64-v2`; runner CPU `Intel Xeon Platinum 8573C`; GCC 13.3.0; CMake 3.31.6; Ninja 1.13.2. The archive contains `BUILD_IDENTITY.txt` and `BUILD_DEPENDENCIES.txt`.
+- Mesen2 trace: #16719883281, SHA-256 `54dc883a558e52a2062f8bd738331b77b8ddcfac2c5fe82cdeee8b1b43e4a1df`.
+- ares trace: #16719534989, SHA-256 `e8ad174ae21b719483d5fad987117b97dab8399a3fb371f61e80a43cd27c5e3c`.
+- exact-ROM comparison: #16719339084, SHA-256 `650e455f60de82abd7dc8baaee12e0dd1c3545c1dacb5d884469532f77c490dd`.
 
 The VDP generator's `back-to-back` writes begin 29 T-states apart (17 T from the prior OUT end to the next OUT start); they are not adjacent OUT instructions or a minimum-spacing stress test. The campaign establishes only the listed software-visible results at the generated instruction cadence.
 
@@ -145,16 +147,13 @@ R5 must:
 **Current gate:** R4 IN PROGRESS / READY FOR OWNER REVIEW / NOT APPROVED. R5 BLOCKED. No candidate selected. No production CHRONOS/V2 code authorized.
 
 
-## 7. Cached ares portability audit — 14/12/2026
+## 7. Cached ares portability audit — resolved (14/12/2026)
 
-The VDP run #49217162916 passed on its runner, but a subsequent cache-hit run #49217630918 terminated the same cached ares executable with SIGILL (exit 132) on another GitHub-hosted runner. Dynamic dependencies were present; this was not a missing-library failure.
+The first VDP cache design was defective: the pinned ares source defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native` in Release builds. The old cache key omitted CPU baseline. The cached binary passed on one runner in #49217162916 but later terminated with SIGILL (exit 132) on another runner in #49217630918. The old binary is not accepted as a portable artifact.
 
-The pinned ares v148 source explains the portability defect: `cmake/linux/compilerconfig.cmake` defaults `ARES_BUILD_LOCAL=ON` and adds `-march=native` for non-Debug builds. The original VDP cache key did not identify the CPU baseline, so it could reuse a runner-specific binary on a different host CPU. The #49217162916 ares output remains a runner-local OBSERVATION, but its cached binary is not accepted as a portable reusable reference artifact.
+The correction was validated:
+- Run #49218216596 built ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON`, producing the x86-64-v2 binary recorded above.
+- Run #49218763768 restored that exact portable artifact through a one-time restore-key migration, validated source/instrumentation identity, baseline, CMake 3.31.6, Ninja 1.13.2 and binary SHA-256, skipped all build steps, then saved the cache under the corrected `cmake331-ninja113` key.
+- The five exact-ROM VDP fixtures passed again in #49218763768. The binary is now accepted as the reusable portable ares reference for this pinned source/instrumentation/build configuration.
 
-The workflow is being corrected to:
-- configure `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON`, selecting the documented x86-64-v2 baseline on x86_64;
-- include the CPU baseline and Ubuntu/GCC/CMake toolchain identity in the cache key and artifact name;
-- record source commit, instrumentation SHA, build flags, runner CPU, compiler/CMake/Ninja versions, binary SHA-256 and `ldd` dependencies in `BUILD_IDENTITY.txt` / `BUILD_DEPENDENCIES.txt`;
-- retain runtime dependency installation on every cache hit.
-
-**Current status:** portable ares rebuild and exact-ROM VDP rerun are PENDING. The previous #49217162916 comparison is not the final cross-runner evidence until the portable binary passes. R4-N02 remains a candidate disposition, not closed.
+The initial native cache remains runner-specific and must not be reused. Runtime dependencies continue to be installed and checked on every cache hit.
