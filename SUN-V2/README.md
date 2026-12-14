@@ -174,3 +174,15 @@ O índice de arquivos, scripts, workflows e regras de consulta da V1 está em [l
 ## Plataforma e otimização JIT
 
 Windows x64/MSVC é a plataforma primária e exclusiva para testes de runtime, compatibilidade e benchmarks executáveis. A matriz Linux foi retirada dos testes futuros. A adoção de LLVM ORC JIT depende de ganho líquido mensurável contra o interpretador Rust otimizado e de equivalência funcional/temporal. Consulte [política de adoção JIT](docs/performance/JIT_ADOPTION_POLICY.md) e [instruções permanentes](PROJECT_INSTRUCTIONS.md#12-plataforma-primária-e-política-de-adoção-de-jit-decisão-do-responsável--2026-12-01).
+
+
+## Licensing status — proposal only
+
+The current repository and workspace metadata still declare MIT. The proposed
+[SUN-CNR 1.0 draft](LICENSE-SUN-CNR-1.0-DRAFT.md) is not an operative license
+and does not revoke any previously granted MIT permissions.
+
+The owner-approved drafting request and activation gates are documented in
+[the SUN-CNR licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and
+[the transition and compatibility note](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
+No license metadata or billing settings are changed by this proposal.
