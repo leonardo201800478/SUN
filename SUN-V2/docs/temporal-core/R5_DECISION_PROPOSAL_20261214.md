@@ -1,10 +1,10 @@
 # SUN V2 — R5 decision proposal (owner review)
 
-**Date:** 2026-12-14  
-**Status:** PROPOSAL — NOT ACCEPTED / NOT AN ADR APPROVAL  
-**Baseline:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`  
-**Gate:** R5 IN PROGRESS — NOT APPROVED  
-**Candidate selected:** NONE  
+**Date:** 2026-12-14
+**Status:** PROPOSAL — NOT ACCEPTED / NOT AN ADR APPROVAL
+**Baseline:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
+**Gate:** R5 IN PROGRESS — NOT APPROVED
+**Candidate selected:** NONE
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
 > Este documento prepara uma decisão explícita do responsável. Não substitui a matriz R5, não altera R1/R2, não transforma modelos descartáveis em produção e não autoriza implementação.
