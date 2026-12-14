@@ -12,7 +12,7 @@
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
 | PR #1702 | BUS-A01/A04 independent model | `119e4ebcb5717055661c7283dbb9f4c8117fc540` | 26/26 PASS, run #49345408168 | 26/26 PASS, run #49345408168 | run #49345408043 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs/test HEAD `bea279ab6de4ddb86412f9e6409674bbf9c2f432` | 45/45 PASS, run #49347455260 | 45/45 PASS, run #49347455260 | run #49347455201 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Model code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; latest validated PR HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1` | 45/45 PASS, run #49347886734 | 45/45 PASS, run #49347455260 | run #49347886794 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
@@ -126,3 +126,9 @@ Production CHRONOS/V2 remains prohibited until R5 receives explicit formal appro
 6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
 
 **Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (21/21 for BUS-A01/A04 in PR #1702 and 45/45 for the critical composition model in PR #1703, on both Linux and Windows), with applicable repository CI successful on the exact HEADs recorded above. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
+
+---
+
+## Addendum — estado consolidado para R5 closeout (14/12/2026)
+
+O closeout arquitetural vigente é R5_CLOSEOUT_20261214.md. Os resultados de PR #1702 (26/26) e PR #1703 (45/45) permanecem evidência de modelos Python descartáveis, não de adapter Rust ou máquina SMS integrada. BUS-A01/A04 continuam NOT FIXED no adapter e são gates pós-R5 obrigatórios antes de habilitar operações dependentes. R2-T11/T12/R2-B, W05/W06/W07/W09 e os limites de snapshot/replay permanecem conforme classificados no closeout. Jobs condicionais SKIPPED não são PASS.
