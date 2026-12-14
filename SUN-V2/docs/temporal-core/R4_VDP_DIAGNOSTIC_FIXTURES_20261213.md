@@ -130,3 +130,10 @@ All outputs are emulator software-visible OBSERVATIONS. No physical 315-5124 edg
 ## 9. Portable ares rerun required — 14/12/2026
 
 Although #49217162916 passed the selected fixtures, its cached ares executable was built with `-march=native` and later produced SIGILL on another runner (#49217630918). The fixture outputs remain a runner-local observation; they are not the final portable reference result. The workflow now rebuilds ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), with a new cache identity. Re-run all five fixtures and three cold starts per reference before treating the VDP differential as final R4 evidence.
+
+
+## 10. Final portable fixture result — 14/12/2026
+
+The five selected runtime fixtures were rerun in [#49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768) at exact SUN HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`. All five PASS in Mesen2 2.1.1 and ares v148, three cold starts per scenario. The ares binary was the x86-64-v2 portable artifact #16719726694; its manifest and binary SHA-256 were validated from cache, and the run skipped compilation. The cache was migrated to the `cmake331-ninja113` key. Mesen2 was also reused from cache.
+
+This resolves the portability qualification in section 9. It does not expand the runtime subset: `control-first-status-second`, exhaustive `read-ahead`, `vram-wrap`, `cram-write`, active-flag `status-repeat` and VDP snapshot/restore remain NOT RUN. Static generator tests remain distinct from runtime PASS. No physical hardware edge is established.
