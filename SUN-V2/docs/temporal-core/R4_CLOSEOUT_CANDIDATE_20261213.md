@@ -119,3 +119,22 @@ These are evidence tasks within the existing R4 scope, not new gates or new proj
 - Production CHRONOS/V2: NOT AUTHORIZED.
 
 This document is a closeout candidate, not an approval. It records the remaining software evidence work and preserves the existing R4 exit criterion. It does not request an artificial A/B choice, add a physical-hardware prerequisite, approve R4/R5 or select a temporal candidate.
+
+
+## 8. Addendum — N02 software-visible evidence completed (14/12/2026)
+
+This addendum supersedes the earlier “smallest next actions” and N02 status only where stated below. The complete evidence and operation map are in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+
+### Completed evidence increments
+
+1. **PSG 12T volume-latch DATA sequence:** Gearsystem 3.9.27 run #49196280138 = 12/12; ares v148 run #49196280195 = 6/12; Mesen2 2.1.1 run #49210458053 = 12/12. All use ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`. The ares mismatch is reconciled as an implementation limitation for this SMS1 integrated-PSG behavior using the SMS Power software-visible observation and pinned source paths; no majority vote and no physical latch-edge claim.
+2. **VDP readback:** run #49217162916 at exact SUN HEAD `e559ebd6256c50fac93be93773ad786cc9e717c3` PASS. Five exact-ROM scenarios, three cold starts per emulator, Mesen2 2.1.1 and ares v148 all match expected results. ROM SHA-256 values and artifact digests are in the N02 disposition document.
+3. Runtime dependencies are now installed independently of cache misses; both pinned VDP binaries were cache hits in run #49217162916. No emulator rebuild was performed in that campaign.
+
+### Updated N02 disposition
+
+**N02 is a candidate for PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance.** The tested PSG/VDP software-visible behaviors are reconciled sufficiently for the bounded baseline. Physical 315-5124/PSG acceptance edges, active VDP status-flag clearing, exhaustive multi-byte read-ahead, untested PSG registers/aliases, mapper-specific operations, advanced peripherals, external WAIT, device-side INT acknowledge and real-device pending-transaction snapshot/restore remain UNKNOWN or NOT RUN. Keep `BlockUnresolved` for each uncharacterized operation/profile; do not generalize a characterized operation to another device.
+
+MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant, Mesen2 already represents the pending-slot model and ares the synchronous model; the inspected MAME handler adds no distinct scheduling class. This is a deliberate no-build decision, not a MAME runtime PASS.
+
+**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2 code is authorized. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
