@@ -324,7 +324,7 @@ The TI SN76489AN discrete-chip 32-clock READY handshake is not evidence for SMS1
 
 ### PSG volume DATA-byte semantics addendum — 14/12/2026
 
-Maxim's SMS Power 2002 experimentation note reports a physical SMS test in which a bit-7-clear DATA byte updates the currently latched register regardless of type; for a 4-bit volume register, the upper two data bits are discarded and the low four bits update attenuation. This is **OBSERVATION**; board/ASIC revision is unspecified. [Source](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
+Maxim's SMS Power 2002 experimentation note reports a physical SMS test in which a bit-7-clear DATA byte updates the currently latched register regardless of type; for a 4-bit volume register, the upper two data bits are discarded and the low four bits update attenuation. This is **OBSERVATION**; board/ASIC revision is unspecified. The TI SN76489AN datasheet describes attenuator updates as a single-byte transfer, but that is the discrete-chip protocol and does not settle the Sega integrated VDP PSG behavior; keep the two device profiles separate. [Source](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
 
 Pinned emulator sources diverge: Mesen2 `b9fa69d...` updates volume from `value & 0x0F` for either byte form; ares v148 `0aafd857...` applies non-latch DATA bytes only when the latched type is not volume. Gearsystem 3.9.27's first fast-burst runtime capture accepted all 12 writes and expected volume transitions. Ares's first run captured all 12 dispatches but reported 8/12 state matches; the two 0x00 continuation writes per port left the prior attenuation at 15. This favors the physical SMS observation and indicates ares v148 is not a reliable oracle for this behavior.
 
