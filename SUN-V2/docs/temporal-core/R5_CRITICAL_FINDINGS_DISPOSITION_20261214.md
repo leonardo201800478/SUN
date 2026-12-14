@@ -12,11 +12,11 @@
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
 | PR #1702 | BUS-A01/A04 independent model | `36dbede030376d6675a08b4bc703753b5eb8f244` | 14/14 PASS, run #49310428707 | 14/14 PASS, run #49310428707 | run #49310494470 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `ed76a2d1f2c080eb15e1b57d633685f57584b959` | 25/25 PASS, run #49311060710 | 25/25 PASS, run #49311060710 | run #49311061063 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `88dac232d20435420e1b68fcf048b60e9ba61cbd` | 35/35 PASS, run #49312510485 | 35/35 PASS, run #49312510485 | run #49312510435 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
-Both packages are disposable Python reference models under SUN-V2/verification. They have no dependency on production crates. Their reports identify the candidate HEAD SHA, platform, cases, canonical witness digest and effect count.
+Both packages are disposable Python reference models under SUN-V2/verification. They have no dependency on production crates. Their reports identify the candidate HEAD SHA, platform, cases, canonical witness digest and effect count. On PR #1703, the 35-case suite also exercises exact integer-ratio conversion with remainder preservation/chunk invariance and residual snapshot/restore; A(E) batch admission invalidates participant safe horizons; WAIT samples, IRQ transitions and replay entries retain causal instants.
 
 ## 2. BUS transaction findings
 
@@ -88,7 +88,7 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 - Do not connect the VDP production I/O path or advance virtual time through an UNKNOWN write boundary.
 
 ### SMS1 PSG — issue #1509
-- The device-local Rust digital core already exists and its review is **PASS WITH LIMITATIONS** as an isolated slice. It is not integrated into the SMS machine, Z80 I/O decoder or CHRONOS; this R5 package does not modify it.
+- The device-local Rust digital core already exists and its review is **PASS WITH LIMITATIONS** as an isolated slice. It is not integrated into the SMS machine, Z80 I/O decoder or CHRONOS; this R5 package does not modify it. Its current status wording is being clarified by doc-only PR #1704: treat the existing slice as frozen/isolated, with no extension or integration until formal R5 approval.
 - The eight-register diagnostic corpus has a four-emulator runtime capture result: 8 ROMs × 4 pinned implementations = 32/32 captures PASS with identical ROM/canonical manifest identities. This is implementation-level OBSERVATION/capture-health evidence, not a physical SMS1 golden vector, waveform-equivalence verdict or write-acceptance edge.
 - Gearsystem GEAR-003 completed its 2,048-offset × 2 fresh-load Tone-2 noise-delay sweep (4,096/4,096 PASS) for that implementation. ares runtime for the same GEAR-003 phase discriminant and cross-emulator Tone-2 phase equivalence remain UNKNOWN. Noise-control divider reset behavior and period 0/1 in Tone-2-noise mode remain NOT RUN/UNKNOWN.
 - SMS Power documents the /16 input divider, an SMS-specific 16-bit LFSR model and a separate noise countdown whose reload period may derive from Tone 2. The manual's Clock/2, Clock/4, Clock/8 labels remain unreconciled with the reverse-engineered counter model. The derived vectors are not physical golden vectors; absolute reset/divider phase remains UNKNOWN.
@@ -125,4 +125,4 @@ Production CHRONOS/V2 remains prohibited until R5 receives explicit formal appro
 5. Compare temporal architecture proposals against R1/R2 and accepted R3/R4 evidence; issue decision-ready ADRs without selecting unmeasured structures.
 6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
 
-**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. R5 remains IN PROGRESS — NOT APPROVED.
+**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (14/14 and 35/35 on both Linux and Windows). The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
