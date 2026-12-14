@@ -1,7 +1,6 @@
 name: ares v148 SMS1 PSG differential runtime
 
 on:
-  # Execute pinned ares evidence on the exact branch-head harness revision.
   push:
     branches:
       - research/r4-n02-psg-sms1-differential-20261212
@@ -34,19 +33,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ares-v148-gear004:
-    name: ares v148 GEAR-004 shared-ROM runtime trace
+  ares-v148-psg:
+    name: ares v148 SMS1 PSG (single pinned build, all fixtures)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       DEBIAN_FRONTEND: noninteractive
       BUILD_JOBS: "3"
+      ARES_COMMIT: 0aafd85789215e84e1e43415c07d4c88461b7899
     steps:
       - name: Checkout SUN test harness
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Validate all ares PSG runner syntax
+        run: |
+          python3 -m py_compile \
+            SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
+            SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py
+
+      - name: Restore pinned, instrumented ares SMS runtime
+        id: ares-cache
+        uses: actions/cache@0c45773b623bea8c8e75f6c82b208c3cf94ea4f9 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/ares/build/rundir
+          key: ares-ms-psg-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py') }}-release-v2
 
       - name: Install ares build and Xvfb dependencies
-        shell: bash
+        if: steps.ares-cache.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -63,191 +81,97 @@ jobs:
             libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
             xvfb xauth gdb
 
-      - name: Checkout pinned ares v148 source
+      - name: Checkout and instrument pinned ares v148
+        if: steps.ares-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
           git clone --filter=blob:none --no-checkout https://github.com/ares-emulator/ares.git "$RUNNER_TEMP/ares"
-          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin 0aafd85789215e84e1e43415c07d4c88461b7899
-          git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
+          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin "$ARES_COMMIT"
+          git -C "$RUNNER_TEMP/ares" checkout --detach "$ARES_COMMIT"
           git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
-          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
-
-      - name: Apply disposable ares PSG trace instrumentation
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py \
-            --source-root "$RUNNER_TEMP/ares"
+          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "$ARES_COMMIT"
+          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
           git -C "$RUNNER_TEMP/ares" diff --check
           git -C "$RUNNER_TEMP/ares" diff --stat
 
       - name: Build only ares Master System core
+        if: steps.ares-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
           cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
           cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
-          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
-          ARES_BIN="$ARES_RUNDIR/bin/ares"
-          if [[ ! -x "$ARES_BIN" ]]; then
-            ARES_BIN="$(find "$RUNNER_TEMP/ares/build" -type f -name ares -perm -u+x -print -quit)"
-          fi
-          test -n "$ARES_BIN" && test -x "$ARES_BIN"
-          "$ARES_BIN" --version
-          "$ARES_BIN" --help
-          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
-          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
 
-      - name: Run shared GEAR-004 ROM and capture fixed PSG tick trace
+      - name: Verify cached or newly built ares runtime and record identity
         shell: bash
         run: |
           set -euo pipefail
+          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
+          ARES_BIN="$ARES_RUNDIR/bin/ares"
+          test -x "$ARES_BIN"
+          "$ARES_BIN" --version
+          sha256sum "$ARES_BIN" | tee "$RUNNER_TEMP/ares-psg-binary.sha256"
+          printf 'pinned_commit=%s\ninstrumentation_sha256=%s\n' "$ARES_COMMIT" "$(sha256sum SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py | cut -d' ' -f1)" > "$RUNNER_TEMP/ares-psg-build-identity.txt"
+          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
+          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
+
+      - name: Archive first pinned ares PSG runtime build
+        if: steps.ares-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-ares-v148-sms-psg-instrumented-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899
+          path: |
+            ${{ runner.temp }}/ares/build/rundir/
+            ${{ runner.temp }}/ares-psg-binary.sha256
+            ${{ runner.temp }}/ares-psg-build-identity.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Run GEAR-004 shared-ROM fixed PSG tick trace
+        run: |
           python3 -u SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
             --trace-output "$RUNNER_TEMP/ares-gear004-trace.bin"
 
-      - name: Upload ares source identity and digital trace
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sun-ares-v148-gear004-trace-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/ares-gear004-*
-          if-no-files-found: warn
-          retention-days: 14
-
-  ares-v148-gear005:
-    name: ares v148 GEAR-005/006 noise-state traces
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      DEBIAN_FRONTEND: noninteractive
-      BUILD_JOBS: "3"
-    steps:
-      - name: Checkout SUN test harness
-        uses: actions/checkout@v4
-
-      - name: Validate ares PSG runner syntax
-        shell: bash
+      - name: Run GEAR-005 periodic and white-noise fixtures
         run: |
-          python3 -m py_compile \
-            SUN-V2/tools/psg-reference/run_ares_gear004_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
-            SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py
-
-      - name: Install ares build and Xvfb dependencies
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config git curl python3 \
-            libgtk-3-dev libcanberra-gtk3-module libgl-dev \
-            libasound2-dev libpulse-dev libudev-dev \
-            libsdl2-dev libsdl2-ttf-dev libfontconfig1-dev \
-            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev \
-            libegl1-mesa-dev libgbm-dev libwayland-dev libpipewire-0.3-dev \
-            libsamplerate0-dev libsndio-dev libjack-jackd2-dev libdbus-1-dev \
-            libexpat1-dev libflac-dev libvorbis-dev libjpeg-dev libzstd-dev \
-            liblzma-dev libsqlite3-dev libportmidi-dev libpugixml-dev \
-            libutf8proc-dev qt6-base-dev qt6-base-dev-tools qtchooser \
-            xvfb xauth
-
-      - name: Checkout pinned ares v148 source
-        shell: bash
-        run: |
-          set -euo pipefail
-          git clone --filter=blob:none --no-checkout https://github.com/ares-emulator/ares.git "$RUNNER_TEMP/ares"
-          git -C "$RUNNER_TEMP/ares" fetch --filter=blob:none origin 0aafd85789215e84e1e43415c07d4c88461b7899
-          git -C "$RUNNER_TEMP/ares" checkout --detach 0aafd85789215e84e1e43415c07d4c88461b7899
-          git -C "$RUNNER_TEMP/ares" submodule update --init --recursive
-          test "$(git -C "$RUNNER_TEMP/ares" rev-parse HEAD)" = "0aafd85789215e84e1e43415c07d4c88461b7899"
-
-      - name: Apply disposable ares PSG trace instrumentation
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 SUN-V2/tools/psg-reference/instrument_ares_psg_trace.py --source-root "$RUNNER_TEMP/ares"
-          git -C "$RUNNER_TEMP/ares" diff --check
-
-      - name: Build only ares Master System core
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S "$RUNNER_TEMP/ares" -B "$RUNNER_TEMP/ares/build" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms
-          cmake --build "$RUNNER_TEMP/ares/build" --target desktop-ui --parallel "$BUILD_JOBS"
-          ARES_RUNDIR="$RUNNER_TEMP/ares/build/rundir"
-          ARES_BIN="$ARES_RUNDIR/bin/ares"
-          if [[ ! -x "$ARES_BIN" ]]; then
-            ARES_BIN="$(find "$RUNNER_TEMP/ares/build" -type f -name ares -perm -u+x -print -quit)"
-          fi
-          test -n "$ARES_BIN" && test -x "$ARES_BIN"
-          "$ARES_BIN" --version
-          echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
-          echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
-
-      - name: Run shared GEAR-005 periodic and white-noise fixtures
-        shell: bash
-        run: |
-          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/run_ares_gear005_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear005-traces"
 
-      - name: Run shared GEAR-006 mute/unmute fixture
-        shell: bash
+      - name: Run GEAR-006 mute/unmute fixture
         run: |
-          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/run_ares_gear006_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-gear006-traces"
 
-      - name: Run manifest-driven SMS1 address-matrix runtime capture
+      - name: Run SMS1 address matrix, candidate protocol and fastest OUT burst
         shell: bash
         run: |
           set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
             --output-dir "$RUNNER_TEMP/ares-address-matrix"
-
-      - name: Run SMS1 candidate-specific back-to-back protocol
-        shell: bash
-        run: |
-          set -euo pipefail
           python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
-            --output-dir "$RUNNER_TEMP/ares-address-protocol" \
-            --scenario address-protocol
-
-      - name: Run SMS1 fastest consecutive OUT burst (12T start spacing)
-        shell: bash
-        run: |
-          set -euo pipefail
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-address-protocol" --scenario address-protocol
           python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
-            --binary "$ARES_BIN" \
-            --working-dir "$ARES_RUNDIR" \
-            --output-dir "$RUNNER_TEMP/ares-fast-burst" \
-            --scenario fast-burst
+            --binary "$ARES_BIN" --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-fast-burst" --scenario fast-burst
 
-      - name: Upload ares GEAR-005/006 trace artifacts
+      - name: Upload all ares PSG runtime evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sun-ares-v148-gear005-006-traces-${{ github.sha }}
+          name: sun-ares-v148-psg-evidence-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
+            ${{ runner.temp }}/ares-gear004-*
             ${{ runner.temp }}/ares-gear005-traces/*
             ${{ runner.temp }}/ares-gear006-traces/*
             ${{ runner.temp }}/ares-address-matrix/*
             ${{ runner.temp }}/ares-address-protocol/*
             ${{ runner.temp }}/ares-fast-burst/*
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
