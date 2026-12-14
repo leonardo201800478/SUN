@@ -68,12 +68,12 @@ In particular, You must not:
   or access the source code or a distributable Copy; or
 - represent a Copy as a separately licensed commercial product.
 
-A Copy may be supplied during a paid professional-services engagement only if
-the recipient can obtain that same Copy separately at no charge and the Copy
-is not included as a priced or bundled deliverable. Any fee must be genuinely
-for separately provided labor or services, such as installation, configuration,
-migration, integration, customization, maintenance, training or support. A fee
-must not be a disguised charge for the Copy.
+If You hand over a Copy while providing paid professional services, You
+must make that same Copy available to the recipient separately at no charge
+and clearly state that the Copy is provided free of charge. The fee must cover
+only separately identified labor or services, such as installation,
+configuration, migration, integration, customization, maintenance, training
+or support. A fee must not be a disguised charge for the Copy.
 
 ### 4. Permitted commercial services
 
