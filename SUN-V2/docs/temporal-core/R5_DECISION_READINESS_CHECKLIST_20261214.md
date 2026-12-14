@@ -41,14 +41,26 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 |---|---|---|
 | PR #1701 | Baseline/comparação A–F; HEAD `66896d370355ff6341e72fc8d7e899cb36e9a48a`; CI #49346679859 SUCCESS nos jobs aplicáveis | Revisar claims e critérios; nenhuma seleção de arquitetura |
 | PR #1702 | Modelo BUS-A01/A04; HEAD `119e4ebcb5717055661c7283dbb9f4c8117fc540`; 26/26 Linux e Windows no workflow #49345408168; CI #49345408043 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; produção BUS-A01/A04 permanece NOT FIXED/BlockUnresolved |
-| PR #1703 | Modelo crítico; código/teste SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `bea279ab6de4ddb86412f9e6409674bbf9c2f432`; 45/45 Linux e Windows no workflow #49347455260; CI #49347455201 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
+| PR #1703 | Modelo crítico; HEAD `eef4add5aa6b2180d20a9b4966046c144737dbe1`; código/teste descartável `bf90f067d6043d595177a170b1a23607d5f53280`; 45/45 Linux e Windows no workflow #49347886734; CI #49347886794 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
 | PR #1704 | Reconciliação documental; HEAD `305bdd757b8a8b4fee8d92e3e411a57901e4f53a`; CI #49345977255 SUCCESS, incluindo composição R4-N02 Linux/Windows | Conferir consistência com matriz vigente; closeout histórico de 30/11 não autoriza produção |
 | PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `ade9885e33c5455bf93b71e99406bfd10d063f36`; CI #49345857910 SUCCESS | Revisar proveniência e selecionar o alvo gameplay-first local com SHA-256; manter operações não demonstradas em BlockUnresolved |
-| PR #1706 | Este checklist; HEAD validado antes desta atualização `5d62e73708537fd2c1f98656f49d37abdc261676`; CI #49347549276 SUCCESS; review automático Codex não executado | Atualização de rastreabilidade em andamento; revisão independente permanece necessária |
-| PR #1707 | Proposta de decisão R5; HEAD validado antes desta atualização `853d8323e196d0759a2b82158e27b9d1519fc5b5`; CI #49347564977 SUCCESS | Revisar crosswalk R1/R2 e ambiguidade de fronteira das precondições; F continua proposta não aceita; responsável deve decidir explicitamente |
-| Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor; §§1, 5–6 classificam BUS-A01/A04 como precondições e mantêm operações bloqueadas até implementação/evidência, mas não explicitam se isso é gate de aprovação R5 ou gate de habilitação pós-R5 | Manter o finding BLOCKED até ratificação da fronteira R5 arquitetural × gates pós-R5 de implementação |
+| PR #1706 | Este checklist; HEAD `1191470f7ee82c4d456e436209e584a828f27a22`; CI #49347801161 SUCCESS nos jobs aplicáveis; review automático independente não executado | Atualização de rastreabilidade em andamento; revisão independente permanece necessária |
+| PR #1707 | Proposta R5 + ADRs 0006–0009 + plano pós-R5; HEAD pré-atualização `b92dee3d94942e03e44afa5fac56b2670903e54a`; CI do novo HEAD aguardando execução | Revisar crosswalk R1/R2 e ambiguidade de fronteira das precondições; F continua proposta não aceita; responsável deve decidir explicitamente |
+| Matriz R5 | §1 define precondições para deliberação e implementação posterior; §§5–6 mantêm operações dependentes em BlockUnresolved até implementação/evidência. A leitura de trabalho separa aprovação arquitetural e habilitação pós-R5, registrada na ADR-0006 PROPOSED | Ratificação formal de ADR-0006 continua pendente; matriz normativa não foi alterada |
 | C16/R3 | Workloads sintéticos/candidate-local | Não usar para selecionar runtime, provar 60 FPS ou frame pacing |
 
+
+
+### 3.2 Pacote de ADRs e gates pós-R5
+
+Na PR #1707 foram preparados, sem aceite normativo:
+- [ADR-0006 — fronteira de aprovação R5 e gates pós-R5](../decisions/ADR-0006-r5-approval-boundary-and-post-r5-operation-gates.md) — PROPOSED / PENDING OWNER RATIFICATION.
+- [ADR-0007 — arquitetura semântica híbrida mínima](../decisions/ADR-0007-chronos-minimal-hybrid-semantic-architecture.md) — PROPOSED / PENDING OWNER ACCEPTANCE.
+- [ADR-0008 — política semântica de tempo exato](../decisions/ADR-0008-exact-virtual-time-semantic-policy.md) — PROPOSED / PENDING OWNER ACCEPTANCE.
+- [ADR-0009 — deadlines seletivos e ordem causal](../decisions/ADR-0009-selective-deadline-and-causal-order-policy.md) — PROPOSED / PENDING OWNER ACCEPTANCE.
+- [Plano de gates pós-R5](R5_POST_APPROVAL_IMPLEMENTATION_GATES_20261214.md) — PROPOSED / NOT RUN.
+
+A orientação “prossiga” autorizou a continuidade da preparação sob a interpretação recomendada, não foi registrada como aprovação formal de R5, aceite de F ou autorização de produção.
 
 ### 3.1 Limites de escopo ainda não decididos
 
@@ -67,7 +79,7 @@ R5 permanece **NÃO APROVADO** até que o responsável faça revisão explícita
 2. vincule ADRs e plano de integração aos SHAs exatos e à baseline R1–R4 vigente;
 3. preserve os gaps que não possam ser resolvidos e identifique as operações/perfis bloqueados;
 4. diferencie PASS, FAIL, BLOCKED e NOT RUN; SKIPPED nunca conta como PASS;
-5. ratifique se as precondições de implementação da matriz R5 são condições para a aprovação arquitetural ou para a habilitação de operações após R5, sem exigir implicitamente código de produção antes do gate;
+5. ratifique a ADR-0006: aprovação arquitetural R5 autoriza iniciar a implementação da fatia aprovada; as operações continuam BlockUnresolved até cumprir seus gates pós-R5 de integração e evidência;
 6. defina os gates pós-R5 que impedem habilitar operação, snapshot/replay ou perfil sem evidência de integração;
 7. defina critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
 8. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
