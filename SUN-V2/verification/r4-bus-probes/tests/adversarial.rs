@@ -155,7 +155,7 @@ fn reproduces_bus_a04_terminal_retry_loses_original_result_and_descriptor_check(
         Err(AdapterError::TransactionAlreadyTerminal)
     );
 
-    let restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
+    let mut restored = Z80BusAdapter::restore(adapter.snapshot()).unwrap();
     assert_eq!(
         restored.admit_action(action),
         Err(AdapterError::TransactionAlreadyTerminal)
