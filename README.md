@@ -1,20 +1,42 @@
 # SUN — Strife Uranus Neptune
 
-**SUN V2 é a única linha ativa de desenvolvimento e o único código Rust compilável do projeto.** A V1 foi congelada como legado: seu código-fonte e seus registros permanecem consultáveis, mas não fazem parte de builds, testes, dependências ou CI ativos.
+**SUN V2 é a única linha ativa de desenvolvimento.** O projeto está na fase de decisão arquitetural R5. R0, R1 v0.3.22, R2 v0.3.22, R3 e R4 estão encerrados nos escopos e limitações registrados; **R5 permanece IN PROGRESS — NOT APPROVED**. Nenhum novo código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
 
-## Projeto principal
+## Estado atual do projeto
 
-- **[SUN V2 — documentação e estado atual](SUN-V2/README.md)**
-- [Instruções permanentes e arquitetura](SUN-V2/PROJECT_INSTRUCTIONS.md)
-- [Roadmap de execução](SUN-V2/ROADMAP.md)
+- **Sistema prioritário:** Sega Master System (SMS). SG-1000 somente após estabilização do SMS; demais sistemas são fases futuras.
+- **R4:** aprovado com limitações aceitas em 14/12/2026. A aceitação N02 cobre somente as sequências software-visíveis de PSG/VDP efetivamente testadas; não representa prova elétrica ou cobertura universal.
+- **R5:** em andamento, não aprovado. Nenhum candidato temporal foi selecionado.
+- **Gaps confirmados:** BUS-A01 e BUS-A04 permanecem reproduzidos e não corrigidos. Operações/perfis dependentes continuam em `BlockUnresolved` até cumprir os critérios da matriz R5.
+- **Implementação existente:** há uma fatia técnica CHRONOS/Z80 e um core digital PSG local ao dispositivo. Isso não equivale a uma máquina SMS integrada, não conclui o Gate F2 e não autoriza ampliar a implementação de produção antes de R5.
+- **V1:** congelada como legado e mantida apenas para consulta, evidência e comparação. Não integra builds, testes, dependências ou CI ativos da V2.
 
-O primeiro alvo é o **Sega Master System (SMS)**. A V2 utiliza Rust no backend e mantém a separação entre hardware/emulação e hosts. CHRONOS é a autoridade temporal. R0–R5 foram encerrados conforme seus closeouts, com limitações explicitamente aceitas; a primeira fatia técnica CHRONOS/Z80 já existe, mas a máquina SMS integrada e o Gate F2 continuam pendentes.
+O estado técnico detalhado, os closeouts e as limitações estão no **[README da SUN V2](SUN-V2/README.md)** e no [WORK_STATE.md](SUN-V2/WORK_STATE.md). O [roadmap](SUN-V2/ROADMAP.md) descreve a sequência de gates e o plano pós-R5.
+
+## Arquitetura e princípios
+
+- Backend 100% Rust: CPU, barramentos, memória, mappers, VDP, áudio, interrupções, snapshots/replay e autoridade temporal.
+- GUI/hosts limitados a apresentação, configuração, biblioteca, logs, telemetria, input e integração com o sistema operacional.
+- CHRONOS é a autoridade do tempo virtual. Áudio, vídeo, VSync e SO não avançam nem corrigem o tempo emulado.
+- Determinismo e causalidade: mesma ROM, perfil, estado inicial e sequência de inputs devem produzir estados e saídas idênticos.
+- Evidência classificada como `FACT`, `OBSERVATION`, `HYPOTHESIS/INFERENCE` ou `UNKNOWN`; divergências e limites não são ocultados.
+- Compatibilidade de gameplay primeiro. Precisão temporal adicional somente quando sustentada por evidência e impacto observável.
+- Compilar não significa concluir: testes, compatibilidade e desempenho são critérios separados.
+- Toda mudança segue branch, PR, validação no SHA exato e revisão. Não versionar ROMs comerciais ou BIOS proprietárias.
+
+## Documentação oficial
+
+- **[SUN V2 — estado técnico e governança](SUN-V2/README.md)**
+- [Instruções permanentes de arquitetura e processo](SUN-V2/PROJECT_INSTRUCTIONS.md)
+- [Roadmap e gates R0–R5](SUN-V2/ROADMAP.md)
+- [Estado operacional, tarefas e SHAs](SUN-V2/WORK_STATE.md)
+- [Closeout R4](SUN-V2/docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md)
+- [Disposição N02 de compatibilidade de software](SUN-V2/docs/temporal-core/R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md)
+- [Precondições e critérios de R5](SUN-V2/docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md)
 
 ## Workspace e comandos oficiais
 
-O único workspace ativo é `SUN-V2/Cargo.toml`, com lockfile próprio em `SUN-V2/Cargo.lock`. **Não existe workspace Cargo na raiz.** Essa ausência é intencional: executar Cargo na raiz sem informar o manifest deve falhar, em vez de descobrir e compilar código legado.
-
-A partir da raiz do repositório:
+O único workspace ativo é `SUN-V2/Cargo.toml`, com lockfile próprio em `SUN-V2/Cargo.lock`. **Não existe workspace Cargo na raiz.** A partir da raiz do repositório:
 
 ```powershell
 cargo fmt --manifest-path SUN-V2/Cargo.toml --all -- --check
@@ -23,26 +45,8 @@ cargo test --manifest-path SUN-V2/Cargo.toml --workspace --all-targets --locked
 cargo build --manifest-path SUN-V2/Cargo.toml --release --workspace --locked
 ```
 
-Ou, no Windows, use os wrappers atualizados em `scripts/compile-fast.ps1` e `scripts/project.ps1`.
+No Windows, também podem ser usados os wrappers mantidos em `scripts/compile-fast.ps1` e `scripts/project.ps1`. A execução desses comandos valida o workspace aplicável, mas não substitui os gates de compatibilidade, integração ou frame pacing.
 
 ## Legado V1 — preservado e isolado
 
-O código V1 não foi apagado. Suas fontes permanecem nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos históricos também permanecem consultáveis. O índice e as regras de isolamento estão em [legacy/v1/README.md](legacy/v1/README.md).
-
-- Os manifests/lockfiles V1 foram retirados dos pontos de descoberta ativos e preservados como arquivos `.legacy`.
-- O workspace independente legado de `native/audio_output` foi desativado.
-- Workflows que compilavam ou testavam V1 foram arquivados em `legacy/v1/workflows/`.
-- Scripts de benchmark/build V1 foram arquivados em `legacy/v1/scripts/`.
-- Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática.
-- A V1 serve somente como fonte de evidência e comparação; qualquer comportamento reutilizado deve ser criticado, rastreado e reimplementado de forma independente na V2.
-
-## Princípios do projeto
-
-- Gameplay e compatibilidade do SMS antes da expansão para outros sistemas.
-- Evidência classificada como FACT, OBSERVATION, HYPOTHESIS/INFERENCE ou UNKNOWN.
-- Determinismo e causalidade sob uma única autoridade temporal.
-- Compilar não significa concluir: testes, compatibilidade e desempenho são gates separados.
-- Não versionar ROMs comerciais, BIOS proprietárias ou dumps protegidos.
-- Toda alteração segue branch, PR, validação no SHA exato e revisão do diff.
-
-Consulte [SUN-V2/README.md](SUN-V2/README.md) para o estado técnico vigente. Documentos em `docs/` são registros históricos da V1, salvo indicação explícita em contrário.
+O código V1 permanece nos caminhos históricos `native/` e `rust/`; testes, ferramentas e documentos antigos continuam consultáveis. Consulte [legacy/v1/README.md](legacy/v1/README.md). Nenhum crate V2 pode depender de código V1 por `path`, import ou cópia automática. Qualquer comportamento reaproveitado deve ser criticado, rastreado e reimplementado de forma independente.

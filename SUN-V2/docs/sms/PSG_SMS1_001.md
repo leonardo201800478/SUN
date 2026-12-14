@@ -194,6 +194,6 @@ This proposed contract does not authorize production implementation until the is
 
 ## 10. Acceptance boundary
 
-This document defines a provisional digital-core contract and evidence ledger only.
+This document defines a provisional digital-core contract and evidence ledger. A **device-local digital PSG core is implemented** in `SUN-V2/crates/sms-psg` (package `sun-sms-psg`); its implemented subset and limitations are recorded in [PSG_SMS1_CORE_001.md](PSG_SMS1_CORE_001.md) and `WORK_STATE.md` (SMS-PSG-003).
 
-It does **not** implement a PSG core, prove the electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. Issue #1509 remains OPEN until its acceptance criteria are met.
+The existing core does **not** establish the complete SMS1 PSG contract or machine integration. In particular, it does not prove electrical output polarity, close Tone 2 noise phase, define a universal reset state, establish the PSG I/O write-acceptance edge, calibrate an analog stage, integrate CPAL, or validate SMS gameplay. The presence of the device-local core is not evidence that it is connected to the SMS I/O decoder, bus lifecycle or CHRONOS authority. Issue #1509 remains OPEN until its acceptance criteria are met; R5 remains IN PROGRESS — NOT APPROVED, and no production expansion/integration is authorized before formal R5 approval.
