@@ -1,13 +1,13 @@
 # SUN V2 — R5 decision proposal (owner review)
 
 **Date:** 2026-12-14
-**Status:** PARTIALLY RATIFIED — MODEL F ACCEPTED; OTHER R5 DECISIONS PENDING
+**Status:** HISTORICAL PROPOSAL — DECISIONS CONSOLIDATED IN R5_CLOSEOUT_20261214.md
 **Baseline:** `main` `5a763cccd021435a2e4dbe02f1dbfb8ef0505d48`
 **Gate:** R5 IN PROGRESS — NOT APPROVED
 **Candidate selected:** F — SEMANTIC ARCHITECTURE ACCEPTED BY OWNER (CONDITIONAL)
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
-> Este documento prepara uma decisão explícita do responsável. Não substitui a matriz R5, não altera R1/R2, não transforma modelos descartáveis em produção e não autoriza implementação.
+> Este documento preserva a proposta e sua trilha histórica. O closeout consolidado em R5_CLOSEOUT_20261214.md e o addendum do registro do responsável supersedem os campos PENDING desta versão. R5 continua não aprovado até revisão independente e ratificação formal.
 
 ## 1. Pergunta e escopo da decisão
 
@@ -269,3 +269,10 @@ R5 só pode ser proposto para aprovação quando:
 - o responsável registrar aprovação formal do gate.
 
 **Conclusão deste documento:** decisão preparada, não tomada. A rastreabilidade R1/R2 foi explicitada; a circularidade potencial entre precondições de integração e a proibição de produção antes de R5 foi identificada e permanece BLOCKED para decisão do responsável. R5 permanece IN PROGRESS — NOT APPROVED. Nenhum código de produção CHRONOS/V2 está autorizado.
+
+
+---
+
+## Addendum de supersessão
+
+As decisões arquiteturais remanescentes foram consolidadas no documento R5_CLOSEOUT_20261214.md e nos ADRs 0006–0009. Este documento permanece como histórico da proposta e da evolução da deliberação; em caso de divergência de status, prevalece o closeout. A revisão independente e a aprovação formal do gate permanecem pendentes.
