@@ -24,8 +24,12 @@ READBACK_BASE = 0xC000
 SCENARIOS = (
     "vram-write",
     "vram-back-to-back",
+    "vram-back-to-back-readback",
+    "one-byte-control-read-address",
+    "one-byte-control-write-address",
     "cram-write",
     "write-status-write",
+    "write-status-write-readback",
     "write-then-read",
     "read-ahead",
     "control-first-status-second",
@@ -117,6 +121,27 @@ def build_scenario(scenario: str, parameter: int | None = None) -> tuple[bytes, 
         z.command(address, 1, "vram_write_command")
         for index, value in enumerate((0x12, 0x34, 0x56, 0x78)):
             z.out_c_a(DATA_PORT, value, f"vram_back_to_back_{index}")
+    elif scenario == "vram-back-to-back-readback":
+        z.command(0x0200, 1, "vram_back_to_back_write_command")
+        for index, value in enumerate((0x12, 0x34, 0x56, 0x78)):
+            z.out_c_a(DATA_PORT, value, f"vram_back_to_back_readback_write_{index}")
+        z.command(0x0200, 0, "vram_back_to_back_readback_command")
+        for index in range(4):
+            z.in_a_c(DATA_PORT, f"vram_back_to_back_readback_{index}")
+    elif scenario == "one-byte-control-read-address":
+        z.command(0x0234, 1, "seed_vram_write_command")
+        z.out_c_a(DATA_PORT, 0x5A, "seed_readback_byte_at_0234")
+        z.command(0x0200, 0, "read_command_before_one_byte_control")
+        z.out_c_a(CONTROL_PORT, 0x34, "one_byte_control_low_address")
+        z.in_a_c(DATA_PORT, "one_byte_control_read_buffer")
+        z.in_a_c(DATA_PORT, "one_byte_control_readback")
+    elif scenario == "one-byte-control-write-address":
+        z.command(0x0200, 1, "write_command_before_one_byte_control")
+        z.out_c_a(DATA_PORT, 0x11, "seed_write_at_0200")
+        z.out_c_a(CONTROL_PORT, 0x34, "one_byte_control_low_address")
+        z.out_c_a(DATA_PORT, 0xA5, "one_byte_control_write")
+        z.command(0x0234, 0, "one_byte_control_write_read_command")
+        z.in_a_c(DATA_PORT, "one_byte_control_write_readback")
     elif scenario == "cram-write":
         address = 0x001F if parameter is None else parameter
         z.command(address, 3, "cram_write_command")
@@ -127,6 +152,14 @@ def build_scenario(scenario: str, parameter: int | None = None) -> tuple[bytes, 
         z.out_c_a(DATA_PORT, 0xA5, "vram_write_before_status")
         z.in_a_c(CONTROL_PORT, "status_read_between_writes")
         z.out_c_a(DATA_PORT, 0x5A, "vram_write_after_status")
+    elif scenario == "write-status-write-readback":
+        z.command(0x0200, 1, "initial_vram_write_command")
+        z.out_c_a(DATA_PORT, 0xA5, "vram_write_before_status")
+        z.in_a_c(CONTROL_PORT, "status_read_between_writes")
+        z.out_c_a(DATA_PORT, 0x5A, "vram_write_after_status")
+        z.command(0x0200, 0, "status_write_readback_command")
+        z.in_a_c(DATA_PORT, "status_write_readback_0")
+        z.in_a_c(DATA_PORT, "status_write_readback_1")
     elif scenario == "write-then-read":
         z.command(0x0200, 1, "initial_vram_write_command")
         z.out_c_a(DATA_PORT, 0xA5, "vram_write_before_read_command")
@@ -181,6 +214,8 @@ def build_scenario(scenario: str, parameter: int | None = None) -> tuple[bytes, 
         "io_event_count": len(z.events),
         "readback_storage": {"start": READBACK_BASE, "bytes": z.read_index},
         "events": z.events,
+        "expected_readback": ({"vram-back-to-back-readback": [0x12, 0x34, 0x56, 0x78], "write-status-write-readback": [0xA5, 0x5A], "one-byte-control-read-address": [0x5A], "one-byte-control-write-address": [0xA5], "write-then-read": [0xA5]}.get(scenario, [])),
+        "expected_readback_stages": ({"vram-back-to-back-readback": [f"vram_back_to_back_readback_{i}" for i in range(4)], "write-status-write-readback": ["status_write_readback_0", "status_write_readback_1"], "one-byte-control-read-address": ["one_byte_control_readback"], "one-byte-control-write-address": ["one_byte_control_write_readback"], "write-then-read": ["data_read_0"]}.get(scenario, [])),
         "limitations": [
             "Original SUN-authored stimulus; no third-party ROM code or binary data.",
             "Generated ROMs/manifests are local test artifacts and must not be committed.",
