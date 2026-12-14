@@ -56,11 +56,19 @@ As versões, hashes, ROMs, execuções e referências individuais permanecem nos
 
 `BlockUnresolved` é local à operação/perfil. Ele não deve bloquear operações distintas cuja semântica esteja caracterizada e validada.
 
+## 3.1 Regra de validação comparativa
+
+**É proibido planejar ou exigir testes comparativos com hardware físico.** A validação comparativa do SUN será exclusivamente contra outros emuladores. Não serão usados consoles reais, placas/chips físicos, analisadores lógicos, osciloscópios ou captura elétrica como oracle experimental.
+
+Para cada comparação, fixar e registrar: emulador e versão/commit; ROM/fixture e SHA-256; perfil/região; estado inicial; sequência de inputs; configuração; cenário; resultado e traces disponíveis. Divergência entre emuladores não será resolvida por maioria: registrar OBSERVATION/UNKNOWN e manter `BlockUnresolved` apenas na operação/perfil afetado.
+
+Manuais, esquemas e documentos técnicos continuam admissíveis como **fontes documentais**. Uma afirmação FACT derivada de documentação deve ser identificada como tal, sem alegar medição física executada pelo projeto. UNKNOWN sobre uma fronteira física não cria uma obrigação futura de testar hardware; significa apenas que o projeto não fará afirmação além do que os documentos e a comparação entre emuladores sustentam.
+
 ## 4. Evidência necessária para ampliar o escopo
 
-A ampliação requer selecionar um jogo e perfil de hardware relevantes à meta de compatibilidade; listar as operações usadas pelo cenário; vincular cada operação a contrato, dispositivo e fonte; e usar fixtures discriminantes com identidade reprodutível quando a semântica software-visível estiver em disputa. Registrar ROM SHA-256, build/commit das referências, configuração, estado inicial, traces brutos, resultado e limitações.
+A ampliação requer selecionar um jogo e perfil de hardware relevantes à meta de compatibilidade; listar as operações usadas pelo cenário; vincular cada operação a contrato, dispositivo e fonte; e usar fixtures discriminantes com identidade reprodutível em comparação diferencial exclusivamente entre emuladores quando a semântica software-visível estiver em disputa. Registrar ROM SHA-256, build/commit das referências, configuração, estado inicial, traces brutos, resultado e limitações.
 
-Uma comparação entre emuladores pode sustentar OBSERVATION de software ou uma decisão de compatibilidade delimitada. Ela não resolve por votação uma fronteira física. Se a evidência não distinguir os casos, manter UNKNOWN e bloquear somente a operação/perfil dependente.
+Uma comparação entre emuladores pode sustentar OBSERVATION de software ou uma decisão de compatibilidade delimitada. Ela não prova isoladamente o comportamento elétrico do console original; não haverá votação entre emuladores nem teste comparativo com hardware físico. Se a evidência não distinguir os casos, manter UNKNOWN e bloquear somente a operação/perfil dependente.
 
 ## 5. Estado de gate
 
