@@ -1,0 +1,13 @@
+[package]
+name = "sun-r4-bus-adversarial-probes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+sun-bus-core = { path = "../../crates/bus-core" }
+sun-z80-bus-adapter = { path = "../../crates/z80-bus-adapter" }
+sun-z80-core = { path = "../../crates/z80-core" }
