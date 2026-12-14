@@ -20,7 +20,7 @@
 
 ## Plano operacional vigente — R5
 
-**Estado de execução em 14/12/2026:** R0–R4 aprovados nos escopos dos closeouts; o responsável aprovou F e serial inicial em R5. A revisão final e os checks aplicáveis devem passar no HEAD atual da PR #1711, que permanece sem merge; alterações posteriores exigem nova validação. N02 cobre somente os casos software-visíveis de PSG/VDP testados. BUS-A01/A04 seguem não corrigidos; operações dependentes permanecem `BlockUnresolved` e têm critérios na matriz R5. Nenhuma produção CHRONOS/V2 antes de cumprir a condição do HEAD atual.
+**Estado de execução em 14/12/2026:** R0–R5 aprovados nos escopos dos closeouts; PR #1711 MERGED. A preparação da primeira fatia está registrada em `docs/production/PRODUCTION_WORKFLOW_20261214.md` e issue #1712. G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED/NOT RUN. N02 permanece limitada aos casos PSG/VDP testados. BUS-A01/A04 seguem NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
 
 ### 1. R3 — protótipos descartáveis
 
@@ -53,9 +53,9 @@ R4-A..F e N02 foram encerrados somente nos escopos documentados, preservando W06
 
 ### 3. R5 — decisão arquitetural final
 
-**Estado: ACEITE DO RESPONSÁVEL REGISTRADO — CLOSEOUT E CHECKS FINAIS PENDENTES. CANDIDATO F SELECIONADO.**
+**Estado: R5 APROVADO E PUBLICADO NA MAIN. MODELO F SELECIONADO; EXECUÇÃO SERIAL INICIAL.**
 
-R5 é o único gate ativo. O responsável selecionou F como arquitetura semântica inicial e aprovou execução serial para a primeira fatia. O closeout registra, com revisão adversarial e evidências rastreáveis: representação e conversões; estrutura de agenda/dispatch; causalidade e simultaneidade; fronteiras de barramento e WAIT/TW; lifecycle de transações; snapshot/restore/replay; IRQ/NMI/acknowledge; interfaces entre CHRONOS, Z80, bus, VDP e PSG; tratamento de UNKNOWNs; e plano da primeira fatia SMS. Tipos concretos e estrutura física da agenda permanecem adiados.
+R5 foi encerrado com a aprovação do responsável e publicação pela PR #1711. O Modelo F é a arquitetura semântica inicial e a primeira fatia será serial. O closeout registra, com evidências rastreáveis: representação e conversões; estrutura de agenda/dispatch; causalidade e simultaneidade; fronteiras de barramento e WAIT/TW; lifecycle de transações; snapshot/restore/replay; IRQ/NMI/acknowledge; interfaces entre CHRONOS, Z80, bus, VDP e PSG; tratamento de UNKNOWNs; e plano da primeira fatia SMS. Tipos concretos e estrutura física da agenda permanecem adiados.
 
 **Precondições técnicas prioritárias:**
 1. Corrigir BUS-A01 e BUS-A04 e validar no adapter antes de habilitar operações dependentes; ambos continuam NOT FIXED.
@@ -67,7 +67,7 @@ R5 é o único gate ativo. O responsável selecionou F como arquitetura semânti
 
 A baseline CHRONOS e ADRs anteriores são insumos de avaliação, não escolhas automaticamente vigentes. Não selecionar `MachineTime(u128)`, `BinaryHeap`, dispatcher, codificação temporal, fases físicas ou commit edges sem decisão sustentada. R2-B é derivado e não constitui segundo oracle independente.
 
-**Critério de saída R5:** contratos e ADRs finais aprovados; gaps bloqueadores explicitamente isolados/adiados com critérios verificáveis; limites residuais aceitos; plano de integração e validação definido; revisão adversarial registrada; closeout e autorização formal ligados ao SHA exato, com checks aplicáveis PASS. A aprovação R5 não habilita operações ainda em `BlockUnresolved`.
+**Critério de saída R5:** satisfeito pelo closeout aprovado e mergeado na PR #1711. A execução pós-R5 segue G0–G7; a aprovação não habilita operações ainda em `BlockUnresolved`.
 
 **Regra de execução:** R5 foi publicado; seguir G0–G7 na issue #1712. A aprovação arquitetural autoriza apenas o início controlado; operações bloqueadas não são habilitadas. Alterações documentais/protótipos descartáveis não podem ser promovidos automaticamente a runtime.
 
@@ -84,7 +84,7 @@ F3 (expansão funcional), F4 (refinamento temporal seletivo), F5 (áudio/YM2413)
 - Uma PR por fatia coerente, branch derivada da base correta, CI aplicável vinculada ao SHA exato e revisão antes do merge.
 - Aplicar a [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não repetir campanhas integrais sem mudança de contrato, contraexemplo, regressão ou risco material.
 - `SKIPPED`, `NOT RUN`, `BLOCKED`, `NOT COMPARABLE` e `CANDIDATE-LOCAL` mantêm significados distintos; nenhum equivale automaticamente a `PASS`.
-- Nenhum código de produção CHRONOS/V2 antes da publicação da decisão/ADRs revisados, da revisão independente final e do PASS dos checks aplicáveis no HEAD atual da PR. Qualquer novo commit exige repetir a verificação para o novo SHA. Protótipos descartáveis não podem ser promovidos para runtime.
+- Toda implementação deve ocorrer em branch/PR própria, com revisão e checks aplicáveis PASS no SHA exato. A ausência de review formal independente no PR #1711 não deve ser ocultada; aplicar a política de review nas PRs de produção. Protótipos descartáveis não podem ser promovidos para runtime.
 - Sem datas-limite que incentivem aprovação prematura. O avanço depende de evidência e decisão, não do calendário.
 
 ---
@@ -98,7 +98,7 @@ A proposta do usuário — CPU, VDP e áudio mínimos com base sólida, refinado
 
 > Os componentes serão mínimos em escopo funcional, mas nascerão integrados aos contratos temporais, de barramento, snapshot e observabilidade. Não serão protótipos atômicos que precisem ser reescritos quando a sincronização real começar.
 
-A primeira fatia executável de produção (ainda BLOQUEADA até aprovação vigente de R5) deverá conter CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos sob a autoridade temporal que vier a ser aprovada em R5. O closeout R5 de 30/11/2026 e a autorização histórica daquela data foram supersedidos pelo reset de governança de 04/12/2026; portanto, P-F, composição, codificação temporal e estrutura de agenda precisam ser reavaliados nos gates atuais. A publicação CHRONOS/Z80 (#1368) permanece uma fatia técnica histórica parcial e não equivale à máquina SMS integrada nem ao Gate F2.
+A primeira fatia executável de produção deverá conter CPU Z80 mínima, barramento/memória/cartucho mínimos, VDP SMS mínimo e PSG SN76489 mínimo, todos sob a autoridade temporal CHRONOS Modelo F aprovada. A execução é serial. A publicação CHRONOS/Z80 (#1368) permanece uma fatia técnica histórica parcial e não equivale à máquina SMS integrada nem ao Gate G3.
 
 O YM2413 entra depois que o caminho PSG, os contratos de áudio multi-fonte e as evidências específicas do perfil Japanese SMS estiverem definidos. Não será usado para atrasar a primeira fatia, mas sua integração futura será prevista desde o desenho do contrato de áudio.
 
@@ -202,13 +202,13 @@ Protótipos R3 são descartáveis: não são a primeira fatia integrada, não vi
 ### Fase 4 — revisão adversarial e aprovação arquitetural (R4/R5)
 
 - **R4 — APROVADO COM LIMITAÇÕES ACEITAS (14/12/2026):** closeout em [R4_CLOSEOUT_CANDIDATE_20261213.md](docs/temporal-core/R4_CLOSEOUT_CANDIDATE_20261213.md). N02 cobre somente o PSG 12T e cinco fixtures VDP. BUS-A01/A04 permanecem gaps reproduzidos e não corrigidos; operações dependentes ficam `BlockUnresolved` conforme a matriz R5.
-- **R5 — APROVADO PELO RESPONSÁVEL, COM CONDIÇÃO DE PUBLICAÇÃO/CHECKS:** F e execução serial da primeira fatia foram aceitos. O closeout está em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Produção permanece bloqueada até publicar decisão/ADRs revisados em PR e obter PASS dos checks aplicáveis no SHA final.
+- **R5 — APROVADO E PUBLICADO:** F e execução serial da primeira fatia foram aceitos. Closeout em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md); execução segue G0–G7 e gates por operação.
 
-**Gate R5 vigente:** APROVADO PELO RESPONSÁVEL, sob a condição de publicação e checks registrada no closeout. O aceite arquitetural isolado não libera código de produção.
+**Gate R5 vigente:** APROVADO PELO RESPONSÁVEL E PUBLICADO. A habilitação de cada operação continua condicionada aos gates pós-R5.
 
-### Fase 5 — primeira fatia vertical mínima de produção (após publicação e checks R5)
+### Fase 5 — primeira fatia vertical mínima de produção (pós-R5)
 
-**Estado de governança: BLOQUEADA até a publicação do pacote R5 e PASS dos checks aplicáveis no SHA final.** Os merges #1368/#1371/#1372 e demais componentes já existentes permanecem preservados como histórico de implementação e baseline para auditoria. O reset não os remove nem os declara retroativamente inexistentes. A máquina SMS integrada continua incompleta e F2 permanece NOT RUN/BLOCKED.
+**Estado de governança: PREPARAÇÃO EM ANDAMENTO.** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção e validação BUS-A01/A04 no adapter Rust. Os merges #1368/#1371/#1372 e demais componentes já existentes permanecem preservados como histórico de implementação e baseline para auditoria. O reset não os remove nem os declara retroativamente inexistentes. A máquina SMS integrada continua incompleta e F2 permanece NOT RUN/BLOCKED.
 
 A primeira fatia completa será pequena, mas conterá os quatro elementos conectados:
 
@@ -368,9 +368,9 @@ Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
 - **R4 APROVADO COM LIMITAÇÕES ACEITAS** por decisão registrada em 14/12/2026. N02 limitada aos casos testados; BUS-A01/A04 seguem confirmados e não corrigidos, com critérios de fechamento na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
-- **R5: F e execução serial inicial aprovados pelo responsável;** closeout publicado na PR #1711, aberta e sem merge conforme a instrução vigente. O estado da revisão final e dos checks aplicáveis deve ser lido no HEAD atual da PR. Operações em `BlockUnresolved` continuam sem habilitação.
+- **R5: F e execução serial inicial aprovados e publicados** pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). Operações em `BlockUnresolved` continuam sem habilitação.
 
-**Próxima ação vigente (14/12/2026):** manter a PR #1711 sem merge e exigir revisão final e checks aplicáveis PASS no HEAD corrente antes do início da primeira fatia. Qualquer alteração de conteúdo cria um novo SHA e reinicia essa validação. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos antes de habilitar operações dependentes. Hardware físico não é critério de validação.
+**Próxima ação vigente (14/12/2026):** executar G0/G1 pela issue #1712 e branch `production/sms-first-slice-20261214`; registrar rollback, toolchain e manifesto local Kenseiden. BUS-A01/A04 continuam NOT FIXED e devem ser corrigidos/validados em G2 antes de habilitar operações dependentes. Hardware físico não é critério de validação.
 
 
 ## Addendum de status — PR #1353 publicada em main (30/11/2026)
