@@ -40,7 +40,7 @@
 - **Requisito afetado:** vincular parecer, decisão e checks a snapshots exatos; distinguir baseline normativa, baseline examinada e SHA final do pacote.
 - **Contraexemplo concreto:** o closeout nomeava `c50ae9638b24d0c86ca7c850b4fe081dc7b894af` como main auditada, mas as revisões independentes foram feitas sobre `d33ccec1e00bd29c68033c42240290edba01f6cb`; o SHA final e os checks do pacote candidato ainda não existiam.
 - **Correção mínima:** registrar `d33...` como baseline examinada, manter R1/R2 como baseline normativa e registrar SHA/URL da PR e IDs/resultados dos checks quando disponíveis.
-- **Disposição neste branch:** baseline examinada corrigida. SHA final e checks permanecem explicitamente pendentes até existir commit e execução CI da PR; não se inventa um SHA autorreferente.
+- **Disposição neste branch:** baseline examinada corrigida. Quando este parecer inicial foi redigido, o SHA final e os checks da PR ainda não existiam; o estado atual é acompanhado no HEAD da PR #1711. Cada novo commit exige revisão e checks aplicáveis nesse novo SHA.
 
 ### R5-GOV-04 — revisão independente não estava registrada no repositório
 

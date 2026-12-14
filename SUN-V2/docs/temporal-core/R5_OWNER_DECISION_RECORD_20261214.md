@@ -1,20 +1,20 @@
 # SUN V2 — registro de decisões do responsável para R5
 
 **Date:** 2026-12-14
-**Status:** OWNER APPROVAL RECORDED — F AND SERIAL FIRST-SLICE POLICY ACCEPTED; CLOSEOUT PUBLICATION/CHECKS PENDING
+**Status:** OWNER APPROVAL RECORDED — F AND SERIAL FIRST-SLICE POLICY ACCEPTED; VALIDATION TRACKED ON CURRENT PR HEAD
 **Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas
-**R5:** ARQUITETURA ACEITA PELO RESPONSÁVEL; FORMALIZAÇÃO FINAL DEPENDENTE DE PUBLICAÇÃO E CHECKS
+**R5:** ARQUITETURA ACEITA PELO RESPONSÁVEL; INÍCIO DE PRODUÇÃO DEPENDE DE REVISÃO FINAL E CHECKS NO HEAD ATUAL DA PR #1711
 **Candidate:** F — ACCEPTED BY OWNER (CONDITIONAL; P-F NOT PROTOTYPED/MEASURED)
-**Production CHRONOS/V2:** NOT AUTHORIZED UNTIL DECISION/ADRs ARE PUBLISHED AND APPLICABLE CHECKS PASS
+**Production CHRONOS/V2:** NOT AUTHORIZED UNTIL DECISION/ADRs ARE PUBLISHED, FINAL REVIEW IS COMPLETE, AND APPLICABLE CHECKS PASS ON THE CURRENT PR HEAD
 
-> Em 14/12/2026, o responsável aprovou F nos termos propostos, incluindo o escopo `BlockUnresolved` e as limitações remanescentes. Em seguida, aprovou execução serial na primeira fatia, com paralelismo fora do escopo até ADR e validação futuras. A decisão não habilita operações bloqueadas nem inicia produção antes da publicação dos documentos revisados e do PASS dos checks aplicáveis.
+> Em 14/12/2026, o responsável aprovou F nos termos propostos, incluindo o escopo `BlockUnresolved` e as limitações remanescentes. Em seguida, aprovou execução serial na primeira fatia, com paralelismo fora do escopo até ADR e validação futuras. A decisão não habilita operações bloqueadas nem inicia produção antes da publicação dos documentos revisados, da revisão final e do PASS dos checks aplicáveis no HEAD atual da PR #1711. Um novo commit exige repetir essas verificações.
 
 ## 1. Fronteira entre R5 e implementação
 
 - **Documento:** ADR-0006.
 - **Recomendação:** aceitar a separação. R5 aprova arquitetura e autoriza iniciar somente a fatia aprovada; cada operação/perfil continua `BlockUnresolved` até cumprir seu gate pós-R5.
 - **Razão:** evita exigir implementação de produção antes do gate que a autoriza, sem promover modelos descartáveis a evidência de runtime.
-- **Decisão do responsável:** ACCEPTED nos termos explicitamente aprovados: iniciar a primeira fatia somente após publicação da decisão/ADRs e PASS dos checks aplicáveis; operações/perfis continuam `BlockUnresolved` até os gates pós-R5.
+- **Decisão do responsável:** ACCEPTED nos termos explicitamente aprovados: iniciar a primeira fatia somente após publicação da decisão/ADRs, revisão final e PASS dos checks aplicáveis no HEAD atual da PR; operações/perfis continuam `BlockUnresolved` até os gates pós-R5.
 - **Efeito se aceito:** não habilita automaticamente operações, snapshots, jogos ou compatibilidade.
 
 ## 2. Arquitetura semântica CHRONOS
@@ -24,7 +24,7 @@
 - **Risco aceito:** P-F não foi prototipado nem medido; a composição será validada na primeira fatia integrada.
 - **Alternativas:** A como baseline; B/C técnicas opcionais; D/E mecanismos internos, não arquiteturas completas.
 - **Decisão do responsável:** ACCEPTED — F (híbrido mínimo), com as ressalvas vinculantes da ADR-0007: BUS-A01/A04; prova integrada de A(E)/horizonte; W06/W07 sem desempate artificial; distinção WAIT/TW/fixture e fronteiras UNKNOWN; snapshot/replay em gate próprio; performance integrada ainda não demonstrada.
-- **Limite do aceite:** P-F continua NOT PROTOTYPED / NOT MEASURED; modelos #1702/#1703 não validam adapter de produção. Produção segue condicionada à publicação do pacote e aos checks aplicáveis PASS.
+- **Limite do aceite:** P-F continua NOT PROTOTYPED / NOT MEASURED; modelos #1702/#1703 não validam adapter de produção. Produção segue condicionada à publicação do pacote, revisão final e checks aplicáveis PASS no HEAD atual da PR.
 
 ## 3. Política inicial de execução
 

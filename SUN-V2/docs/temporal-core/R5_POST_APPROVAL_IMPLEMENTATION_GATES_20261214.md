@@ -1,11 +1,11 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
-**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION BLOCKED UNTIL PR PUBLICATION AND APPLICABLE CHECKS PASS
+**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION REQUIRES FINAL REVIEW AND APPLICABLE CHECKS PASS ON CURRENT PR HEAD
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
-> Este plano é a sequência adotada para o pós-R5. O responsável aprovou a arquitetura e condicionou o início de produção à publicação dos documentos revisados e ao PASS dos checks aplicáveis. O plano não altera a matriz normativa nem declara operações suportadas.
+> Este plano é a sequência adotada para o pós-R5. O responsável aprovou a arquitetura e condicionou o início de produção à publicação dos documentos revisados, à revisão independente final e ao PASS dos checks aplicáveis no HEAD atual da PR #1711. Cada novo commit exige revalidar essas condições. O plano não altera a matriz normativa nem declara operações suportadas.
 
 ## 1. Princípios de execução
 
@@ -134,9 +134,9 @@ Cada execução deve registrar:
 ## 9. Estado
 
 **Gates pós-R5:** PROPOSED — NOT RUN.
-**R5:** APROVADO PELO RESPONSÁVEL; publicação/checks finais pendentes.
+**R5:** APROVADO PELO RESPONSÁVEL; revisar o estado da PR #1711 e validar revisão/checks aplicáveis no HEAD atual antes de iniciar produção.
 **Candidate:** F — híbrido mínimo.
-**Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis.
+**Production CHRONOS/V2:** não iniciar antes da revisão final e do PASS dos checks aplicáveis no HEAD atual, após publicação dos documentos revisados.
 
 
-> O closeout e os limites vigentes estão em R5_CLOSEOUT_20261214.md. A execução permanece BLOCKED até que a decisão/ADRs sejam publicadas e os checks aplicáveis passem.
+> O closeout e os limites vigentes estão em `R5_CLOSEOUT_20261214.md`. A autorização inicial deve ser confirmada no HEAD atual da PR #1711; qualquer novo commit exige nova revisão final e PASS dos checks aplicáveis. Os gates G0–G7 e os bloqueios por operação permanecem independentes.
