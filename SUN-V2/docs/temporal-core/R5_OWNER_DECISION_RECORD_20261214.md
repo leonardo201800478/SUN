@@ -59,7 +59,12 @@
 - **Recomendação:** primeira fatia integrada com Z80, bus/memória, VDP e PSG, sob CHRONOS, exercitando um jogo SMS local.
 - **Obrigatório antes de congelar o alvo:** título, região/revisão, perfil, caminho/identidade local, ROM SHA-256, cenário e sequência de inputs; mapear todas as operações requeridas.
 - **ROMs diagnósticas:** fixtures auxiliares, não substitutos de gameplay. ROMs/BIOS não serão versionadas.
-- **Decisão do responsável:** PENDING — requer seleção do jogo/ROM local.
+- **Decisão do responsável:** ACCEPTED — Kenseiden (Japan) como alvo gameplay-first. Motivação declarada: gameplay automatizável/abrangente, benchmark e exercício de suporte FM.
+- **Identidade binária:** PENDING — ainda é necessário identificar o arquivo ROM local exato, região/revisão do dump e SHA-256. A seleção do título não equivale à fixação do artefato.
+
+### 7.1 Delimitação do papel de Kenseiden
+
+A documentação técnica consultada no projeto classifica Kenseiden Japan como benchmark secundário; OutRun permanece o benchmark principal de desempenho e Phantasy Star Japan Rev 1 é citado especificamente para validação de inicialização e continuidade FM. A lista de compatibilidade consultada no SMS Power registra Kenseiden e Kenseiden (JP) com FM `Ok`. Portanto, Kenseiden é adequado como alvo gameplay/FM, mas não substitui automaticamente os cenários dedicados de continuidade FM nem a referência principal de throughput. Não inferir que todo o percurso do jogo mantém FM ativo: o roteiro deverá registrar cenas, duração, estados de áudio e entradas reproduzíveis.
 
 ## 8. Snapshot, restore e replay
 
