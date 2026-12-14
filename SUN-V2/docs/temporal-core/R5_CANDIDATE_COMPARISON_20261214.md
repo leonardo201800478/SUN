@@ -1,11 +1,11 @@
 # SUN V2 — R5 candidate comparison and decision criteria
 
 **Date:** 2026-12-14
-**State:** DECISION SUPPORT — NO CANDIDATE SELECTED
+**State:** HISTORICAL DECISION SUPPORT — F ACCEPTED; CONCRETE IMPLEMENTATION OPTIONS DEFERRED
 **Gate:** R5 IN PROGRESS — NOT APPROVED
 **Normative baseline:** R1 v0.3.22 and R2 v0.3.22 approved; R3/R4 approved with accepted limitations.
 
-> This document compares candidate approaches. It does not ratify the hybrid, select a time representation/agenda, approve an ADR, or authorize production code.
+> This document preserves the historical comparison. Model F is accepted as the semantic architecture in R5_CLOSEOUT_20261214.md; this file does not select a concrete time representation or agenda and does not authorize production code.
 
 > **Supersession — 2026-12-14:** the owner accepted Model F as the semantic architecture. ADR-0006 through ADR-0009 and R5_CLOSEOUT_20261214.md contain the consolidated decision and limits. This comparison remains historical decision support; it no longer states the current candidate-selection status. Concrete time representation and agenda structure remain deferred.
 
