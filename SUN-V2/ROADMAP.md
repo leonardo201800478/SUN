@@ -1,13 +1,13 @@
 # SUN V2 — roadmap de execução
 
-> **R5 CLOSEOUT — 14/12/2026:** F e ADRs 0006–0009 registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). O responsável aprovou F e a execução serial da primeira fatia; a revisão independente foi concluída, e a publicação/checks finais ainda estão pendentes. Produção permanece bloqueada até o pacote da PR e checks aplicáveis PASS. BUS-A01/A04 seguem NOT FIXED e bloqueiam operações dependentes até G2.
+> **R5 CLOSEOUT — 14/12/2026:** F e ADRs 0006–0009 registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). O responsável aprovou F e a execução serial da primeira fatia. A PR [#1711](https://github.com/leonardo201800478/SUN/pull/1711) permanece aberta e sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual. Produção só começa quando essa condição for satisfeita. BUS-A01/A04 seguem NOT FIXED e bloqueiam operações dependentes até G2.
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos de seus closeouts; R5 tem aceite do responsável para F, serial inicial, escopo bloqueado e limitações, com closeout/checks finais pendentes. A execução de produção só pode começar após a publicação do pacote e PASS dos checks aplicáveis. BUS-A01/A04 permanecem gaps reproduzidos, não corrigidos; operações dependentes ficam `BlockUnresolved` até validação pós-R5.
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos de seus closeouts; R5 tem aceite do responsável para F, serial inicial, escopo bloqueado e limitações. A PR #1711 deve permanecer sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual. Novo commit exige revalidação. BUS-A01/A04 permanecem gaps reproduzidos, não corrigidos; operações dependentes ficam `BlockUnresolved` até validação pós-R5.
 
 **Sistema inicial:** Sega Master System (SMS)
 
 **Arquitetura temporal selecionada:** CHRONOS híbrido mínimo F — avanço limitado, sincronização sob demanda e deadlines seletivos; execução serial na primeira fatia. Tipos concretos e estrutura física de agenda permanecem adiados.
-**Status vigente:** R0–R4 aprovados nos escopos registrados; aceite arquitetural do responsável para R5 foi registrado. O closeout final e os checks aplicáveis da PR ainda precisam passar antes de iniciar produção. N02 permanece limitada às evidências PSG/VDP registradas. BUS-A01/A04 não foram corrigidos; operações dependentes seguem `BlockUnresolved` até critérios pós-R5.
+**Status vigente:** R0–R4 aprovados nos escopos registrados; o responsável aprovou F e execução serial inicial em R5. O estado da revisão final e dos checks aplicáveis está vinculado ao HEAD atual da PR #1711; produção só começa após ambos passarem nesse SHA. N02 permanece limitada às evidências PSG/VDP registradas. BUS-A01/A04 não foram corrigidos; operações dependentes seguem `BlockUnresolved` até critérios pós-R5.
 **Estratégia:** fechar os gates na ordem mandatória, reutilizando evidência válida e aplicando [governança proporcional ao risco](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md). Não há calendário artificial; prazo nunca é critério para aprovar gate. Não repetir campanhas exaustivas sem mudança de contrato, contraexemplo, regressão ou risco material novo.
 
 **Estratégia de produto e compatibilidade:** o SUN otimiza em conjunto compatibilidade de jogos, fidelidade funcional observável, desempenho/frame pacing e determinismo. A precisão é gameplay-led e proporcional à evidência; não é uma busca por detalhe interno sem benefício demonstrável. O corpus deve crescer para incluir comerciais, homebrew, ports, conversões, traduções e hacks, cada qual identificado por SHA-256 e perfil. Consulte [estratégia de produto](docs/product/PRODUCT_AND_COMPATIBILITY_STRATEGY.md), [matriz de jogos](docs/testing/GAME_COMPATIBILITY_MATRIX.md) e [política de referências](docs/research/REFERENCE_EMULATOR_RESEARCH_POLICY.md). Essa estratégia não altera a sequência SMS → SG-1000 → sistemas futuros nem os gates R0–R5.
@@ -22,7 +22,7 @@
 
 ## Plano operacional vigente — R5
 
-**Estado de execução em 14/12/2026:** R0–R4 aprovados nos escopos dos closeouts; R5 tem aceite do responsável para F e serial inicial, com closeout/checks finais pendentes. N02 cobre somente os casos software-visíveis de PSG/VDP testados. BUS-A01/A04 seguem não corrigidos; operações dependentes permanecem `BlockUnresolved` e têm critérios na matriz R5. Nenhuma produção CHRONOS/V2 antes da publicação da decisão/ADRs e confirmação dos checks aplicáveis.
+**Estado de execução em 14/12/2026:** R0–R4 aprovados nos escopos dos closeouts; o responsável aprovou F e serial inicial em R5. A revisão final e os checks aplicáveis devem passar no HEAD atual da PR #1711, que permanece sem merge; alterações posteriores exigem nova validação. N02 cobre somente os casos software-visíveis de PSG/VDP testados. BUS-A01/A04 seguem não corrigidos; operações dependentes permanecem `BlockUnresolved` e têm critérios na matriz R5. Nenhuma produção CHRONOS/V2 antes de cumprir a condição do HEAD atual.
 
 ### 1. R3 — protótipos descartáveis
 
