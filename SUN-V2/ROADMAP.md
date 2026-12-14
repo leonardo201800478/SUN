@@ -1,6 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **IN PROGRESS / NOT APPROVED — ACEITE FORMAL PENDENTE**; R5 BLOCKED; NO CANDIDATE SELECTED. PR #1694/#1695 integradas. N02 depende de rerun PSG portátil com identidade exata do binário (PR #1696). BUS-A01/A04 reproduzidos como gaps do adapter candidato; operações multi-marker/retry afetadas devem permanecer `BlockUnresolved` até cumprimento das precondições R5. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC. Sem validação com hardware físico. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
+> **GOVERNANÇA VIGENTE — 14/12/2026:** R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS; R4 **READY FOR OWNER REVIEW / NOT APPROVED**; R5 BLOCKED; NO CANDIDATE SELECTED. PR #1694/#1695 integradas. N02: portable PSG rerun #49277015324 PASS, exact ares binary SHA `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`, result 6/12 reconciled at source level; owner acceptance pending. BUS-A01/A04 reproduzidos como gaps do adapter candidato; operações multi-marker/retry afetadas devem permanecer `BlockUnresolved` até cumprimento das precondições R5. FUP-01 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 CANDIDATE-LOCAL; C16 SYNTHETIC. Sem validação com hardware físico. Nenhum código de produção CHRONOS/V2 antes de R5 vigente.
 
 **Sistema inicial:** Sega Master System (SMS)
 
@@ -354,7 +354,7 @@ Toda decisão estrutural deve ter ADR. Protótipos de pesquisa podem ser descart
 Estado atual:
 - SUN V2 permanece isolado em `SUN-V2/`.
 - R0, R1 v0.3.22 e R2 v0.3.22 APROVADOS; R3 APROVADO COM LIMITAÇÕES ACEITAS.
-- **R4 IN PROGRESS / NOT APPROVED; aceite formal pendente.** N02 aguarda rerun PSG portátil com identidade exata do binário pela PR #1696. BUS-A01/A04 foram reproduzidos como gaps do adapter candidato; BUS-A01..A08 e demais itens estão na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
+- **R4 READY FOR OWNER REVIEW / NOT APPROVED; aceite formal pendente.** N02 portable rerun #49277015324 SUCCESS with exact binary identity; 6/12 ares divergence explained by source-level volume-DATA omission; owner acceptance pending. BUS-A01/A04 foram reproduzidos como gaps do adapter candidato; BUS-A01..A08 e demais itens estão na [matriz R5](docs/temporal-core/R4_R5_PRECONDITIONS_MATRIX_20261214.md).
 - R5 BLOCKED; NO CANDIDATE SELECTED; nenhuma produção CHRONOS/V2 autorizada.
 
 **Próxima ação vigente (14/12/2026):** concluir e auditar PR #1696; atualizar N02 e closeout com SHA/binário/artefatos reais; finalizar a matriz de precondições e reconciliar README/ROADMAP/WORK_STATE. Somente então preparar pacote de aceite R4. Hardware físico não é critério de validação.
