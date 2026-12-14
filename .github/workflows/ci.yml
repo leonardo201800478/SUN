@@ -33,6 +33,7 @@ jobs:
       r2_reference: ${{ steps.filter.outputs.r2_reference }}
       r3_benchmarks: ${{ steps.filter.outputs.r3_benchmarks }}
       psg_tools: ${{ steps.filter.outputs.psg_tools }}
+      vdp_tools: ${{ steps.filter.outputs.vdp_tools }}
       r4_n02: ${{ steps.filter.outputs.r4_n02 }}
     steps:
       - name: Checkout history for push path classification
@@ -99,6 +100,8 @@ jobs:
               - 'SUN-V2/benchmarks/r3/**'
             psg_tools:
               - 'SUN-V2/tools/psg-reference/**'
+            vdp_tools:
+              - 'SUN-V2/tools/vdp-reference/**'
             ci:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -229,6 +232,39 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+
+  windows-vdp-diagnostic-tests:
+    name: SMS1 VDP diagnostic ROM generator tests (Windows x64)
+    needs: [changes]
+    if: github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.4"
+      - name: Run SMS1 VDP diagnostic generator tests
+        shell: pwsh
+        run: |
+          python --version
+          python -m unittest discover -s SUN-V2/tools/vdp-reference -p "test_*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generate all VDP fixtures outside the worktree
+        shell: pwsh
+        run: |
+          python SUN-V2/tools/vdp-reference/build_sms1_vdp_diag.py --batch --out-dir "$env:RUNNER_TEMP\\sun-vdp-roms"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (git status --porcelain --untracked-files=all) {
+            Write-Error "VDP ROM generator modified the repository worktree"
+            git status --short
+            exit 1
+          }
 
   legacy-isolation:
     name: V1 legacy isolation guard (Windows x64)
@@ -761,6 +797,7 @@ jobs:
       - windows-rust-workspace
       - windows-tooling
       - windows-psg-diagnostic-tests
+      - windows-vdp-diagnostic-tests
       - legacy-isolation
       - docs-format
       - workflow-lint
@@ -782,6 +819,8 @@ jobs:
           WINDOWS_TOOLING: ${{ needs.windows-tooling.result }}
           PSG_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.psg_tools == 'true' }}
           PSG_WINDOWS: ${{ needs.windows-psg-diagnostic-tests.result }}
+          VDP_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.vdp_tools == 'true' }}
+          VDP_WINDOWS: ${{ needs.windows-vdp-diagnostic-tests.result }}
           LEGACY_EXPECTED: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.legacy_isolation == 'true' }}
           LEGACY: ${{ needs.legacy-isolation.result }}
           DOCS_EXPECTED: ${{ github.event_name != 'workflow_dispatch' && needs.changes.outputs.docs == 'true' }}
@@ -814,6 +853,7 @@ jobs:
           check_conditional "Windows PowerShell tooling" "$TOOLING_EXPECTED" "$WINDOWS_TOOLING"
           check_conditional "V1 legacy isolation" "$LEGACY_EXPECTED" "$LEGACY"
           check_conditional "SMS1 PSG diagnostic ROM generator" "$PSG_EXPECTED" "$PSG_WINDOWS"
+          check_conditional "SMS1 VDP diagnostic ROM generator" "$VDP_EXPECTED" "$VDP_WINDOWS"
           check_conditional "Documentation hygiene" "$DOCS_EXPECTED" "$DOCS"
           check_conditional "Workflow lint" "$LINT_EXPECTED" "$LINT"
           check_conditional "R2 Windows x64" "$R2_EXPECTED" "$R2_WINDOWS"
