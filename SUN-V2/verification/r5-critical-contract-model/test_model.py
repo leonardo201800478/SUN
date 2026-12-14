@@ -161,7 +161,7 @@ class BoundaryProvenanceTests(unittest.TestCase):
             "sms-vdp", "SMS1-NTSC", "315-5124-r1", "data-port-write",
             "evidence-unknown", "UNKNOWN", "R1-v0.3.22",
         )
-        with self.assertRaises(UnsupportedSnapshot):
+        with self.assertRaises(Blocked):
             validate_boundary(
                 provenance, device_id="sms-vdp", profile="SMS1-NTSC",
                 revision="315-5124-r1", operation="data-port-write",
@@ -201,7 +201,7 @@ class CompositeSnapshotTests(unittest.TestCase):
 
     def make_payloads(self, cut_id="cut-100"):
         return tuple(
-            ParticipantPayload(name, 1, self.PROFILE, cut_id, f"sha-{name}")
+            ParticipantPayload(name, 1, self.PROFILE, cut_id, digest(name))
             for name in self.REQUIRED
         )
 
