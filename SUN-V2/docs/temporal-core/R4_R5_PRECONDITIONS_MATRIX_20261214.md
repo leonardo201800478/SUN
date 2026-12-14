@@ -269,13 +269,13 @@ A validação admitida para esta matriz usa:
 
 ### PSG — volume latch/DATA e operações não testadas
 
-- **Descrição:** 12T fast-burst apresenta Gearsystem 12/12, Mesen2 12/12 e ares histórico 6/12; o executável do ares histórico não teve SHA-256 registrado. Rerun portátil concluído pela PR #1696; identidade e resultado reconciliados no N02 §8.
+- **Descrição:** 12T fast-burst apresenta Gearsystem 12/12, Mesen2 12/12 e ares histórico 6/12; o executável do ares histórico não teve SHA-256 registrado. Reruns portáteis concluídos: ares pela PR #1696 e Gearsystem/Mesen2 pela PR #1698; identidades e resultados reconciliados no N02 §§8–9.
 - **Origem:** N02 disposition §2; SMS Power SN76489 notes; workflows #49196280195, #49210458053; PR #1696.
 - **Risco:** usar resultado sem identidade binária verificável ou generalizar a sequência para todos os registradores/aliases.
-- **Bloqueio:** disposição final N02 depende da campanha portátil reproduzível e de reconciliar eventual divergência.
+- **Bloqueio:** N02 limita-se ao comportamento demonstrado; registradores/aliases não exercitados permanecem bloqueados por `BlockUnresolved`.
 - **BlockUnresolved:** registradores, aliases e operações não testadas permanecem restritos; não extrapolar volume latch para todo o PSG.
 - **Critério objetivo:** mesmo ROM SHA, ares commit e script de instrumentação fixados; executável SHA-256 e toolchain manifestados; 12 writes/12 estados por execução; comparar estado digital.
-- **Teste de aceitação:** PR #1696 e controle Mesen2/Gearsystem com stimulus idêntico; se resultados diferirem, analisar fonte e comportamento observado, não votação por maioria.
+- **Teste de aceitação:** PRs #1696/#1698 executam o mesmo ROM SHA e estímulo; resultados reconciliados por análise de fonte e documentação, não votação por maioria.
 - **Evidência de encerramento:** trace bruto, manifestos, binário hash, ROM hash e CI exato.
 - **Dependências:** N02, operação-local PSG, BUS-A07.
 
@@ -324,7 +324,7 @@ A validação admitida para esta matriz usa:
 
 ## 5. Estado de gate e autoridade
 
-- **R4: READY FOR OWNER REVIEW / NOT APPROVED; all three PSG executable identities and 12T results are recorded. N02 is PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. R5 remains BLOCKED until explicit owner approval. Owner acceptance remains pending.
+- **R4:** READY FOR OWNER REVIEW / NOT APPROVED; all three PSG executable identities and 12T results are recorded. N02 is PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. R5 remains BLOCKED until explicit owner approval. Owner acceptance remains pending.
 - **R5:** BLOCKED até aprovação formal de R4 e aceite explícito das limitações.
 - **Candidato temporal:** NONE SELECTED.
 - **Produção CHRONOS/V2:** NOT AUTHORIZED.
