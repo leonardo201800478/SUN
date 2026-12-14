@@ -43,7 +43,7 @@ The new bus-adapter audit also identifies eight candidate implementation gaps (B
 1. The disposable `verification/r4_n02/` model validates the abstract composition of global A(E) and a local operation boundary: 27/27 tests on Windows x64 and 27/27 on Ubuntu 24.04 (PR #1671 and exact-SHA CI recorded in the N02 semantics document).
 2. The SMS1 operation/device/profile matrix distinguishes CPU bus envelopes, software-visible interface behavior, implementation observations and physical device acceptance.
 3. The PSG reference campaign is useful for cross-implementation observations only. Its results do not prove the integrated PSG's silicon latch/acceptance edge.
-4. The VDP source audit compares pinned Mesen2 and MAME implementations. Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME applies them synchronously in its handler. The references therefore do not provide a shared internal event that can be asserted as the physical 315-5124 COMMIT.
+4. The VDP source audit compares three pinned implementations: Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME and ares v148 mutate VRAM/CRAM synchronously in their software data-write handlers. This is a two-model software divergence, not a vote: none of the three establishes the physical 315-5124 COMMIT edge. The ares cross-check was added in PR #1685 HEAD `511cb6936e5d3256b6568a77e20016cc2317bc02`; its runtime VDP differential remains NOT RUN.
 5. VDP status/data reads have documented or implementation-observed software-visible effects, but the physical relationship between CPU SAMPLE and destructive device-state mutation remains UNKNOWN.
 
 ### Still UNKNOWN / BLOCKED
@@ -79,7 +79,7 @@ The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-
 
 These PRs are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
 
-- #1685 — SMS1 VDP operation-boundary source audit, HEAD `abcd69d621db2bfa578765a59a06d6449b2be433`.
+- #1685 — SMS1 VDP operation-boundary source audit, updated HEAD `511cb6936e5d3256b6568a77e20016cc2317bc02`; adds pinned ares v148 source cross-check. Its exact-SHA aggregate status is success; no VDP runtime execution is claimed.
 - #1686 — deterministic VDP diagnostic fixtures, HEAD `f308f978873fbaa95fdb0b3ef5af48152a1682e8`.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
