@@ -224,20 +224,22 @@ A sequência respeita ADR-0003: primeira fatia vertical integrada, não quatro e
 | Host interferir no tempo | Clock virtual independente de CPAL/WGPU/VSync/SO |
 | Regressão de desempenho | Pausar features e atribuir custo antes de expandir |
 
-## 9. Critérios de aprovação R5 — todos satisfeitos por decisão do responsável
+## 9. Registro histórico — critérios declarados satisfeitos em 30/11/2026
 
-- [x] Responsável aceita formalmente a arquitetura híbrida mínima em 30/11/2026 (ADR-0004).
-- [x] Responsável aceita a ausência de P-F medido como risco residual; a composição será validada na primeira fatia vertical integrada (ADR-0004).
-- [x] Política semântica de tempo exato aprovada (ADR-0005); prova da codificação concreta permanece gate obrigatório antes de congelar tipos.
-- [x] Interface semântica/política seletiva de deadlines aceita; estrutura de dados permanece aberta e será escolhida por benchmark.
-- [x] Ownership CPU/bus/dispositivos/CHRONOS aprovado.
-- [x] Caminho causal serial inicial e política restritiva de workers aprovados.
-- [x] Limites W05/W06/W07/W09 e restrições de perfil aceitos sem promoção indevida.
-- [x] Snapshot integral SMS atribuído à integração posterior, com critérios verificáveis.
-- [x] ADR-0004 e ADR-0005 aceitos; plano de integração aprovado como sequência-alvo.
-- [x] Riscos residuais e estratégia de validação aceitos.
+**Aviso de supersessão — 14/12/2026:** os checkboxes e o status final abaixo preservam a decisão histórica de 30/11/2026. Eles não representam aprovação de R5 vigente nem autorizam implementação. A autoridade atual é `PROJECT_INSTRUCTIONS.md` e a matriz `R4_R5_PRECONDITIONS_MATRIX_20261214.md`: R5 IN PROGRESS — NOT APPROVED, NONE SELECTED, produção CHRONOS/V2 NOT AUTHORIZED. Os critérios históricos não foram reavaliados nem promovidos automaticamente.
 
-**Status final:** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, por decisão explícita do responsável em 30/11/2026. A arquitetura e os ADRs estão aprovados. A implementação da primeira fatia vertical integrada SMS está autorizada, sujeita aos gates técnicos abaixo. P-F segue NÃO PROTOTIPADO/NÃO MEDIDO; nenhum resultado SKIPPED foi promovido a PASS.
+- [x] (Registro histórico) Responsável aceita formalmente a arquitetura híbrida mínima em 30/11/2026 (ADR-0004).
+- [x] (Registro histórico) Responsável aceita a ausência de P-F medido como risco residual; a composição será validada na primeira fatia vertical integrada (ADR-0004).
+- [x] (Registro histórico) Política semântica de tempo exato aprovada (ADR-0005); prova da codificação concreta permanece gate obrigatório antes de congelar tipos.
+- [x] (Registro histórico) Interface semântica/política seletiva de deadlines aceita; estrutura de dados permanece aberta e será escolhida por benchmark.
+- [x] (Registro histórico) Ownership CPU/bus/dispositivos/CHRONOS aprovado.
+- [x] (Registro histórico) Caminho causal serial inicial e política restritiva de workers aprovados.
+- [x] (Registro histórico) Limites W05/W06/W07/W09 e restrições de perfil aceitos sem promoção indevida.
+- [x] (Registro histórico) Snapshot integral SMS atribuído à integração posterior, com critérios verificáveis.
+- [x] (Registro histórico) ADR-0004 e ADR-0005 aceitos; plano de integração aprovado como sequência-alvo.
+- [x] (Registro histórico) Riscos residuais e estratégia de validação aceitos.
+
+**Status registrado em 30/11/2026 (histórico, supersedido):** R5 CLOSED — APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, conforme decisão explícita daquele momento. A afirmação de aprovação da arquitetura/ADRs e a autorização da primeira fatia integrada SMS não descrevem a governança vigente. Desde o reset de 04/12/2026, prevalece o estado indicado no cabeçalho: R5 IN PROGRESS — NOT APPROVED; candidato NONE SELECTED; produção CHRONOS/V2 NOT AUTHORIZED.
 
 ## 10. Fontes internas de autoridade
 
