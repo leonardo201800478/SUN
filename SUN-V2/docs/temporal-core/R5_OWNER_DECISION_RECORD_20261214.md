@@ -1,10 +1,10 @@
 # SUN V2 — registro de decisões do responsável para R5
 
-**Date:** 2026-12-14  
-**Status:** DECISION PACKET — PENDING OWNER DECISIONS  
-**Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas  
-**R5:** IN PROGRESS — NOT APPROVED  
-**Candidate:** NONE SELECTED  
+**Date:** 2026-12-14
+**Status:** DECISION PACKET — PENDING OWNER DECISIONS
+**Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas
+**R5:** IN PROGRESS — NOT APPROVED
+**Candidate:** NONE SELECTED
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
 > Este registro consolida as decisões necessárias para fechar R5. Os defaults são recomendações técnicas, não decisões aceitas. Nenhuma resposta foi presumida a partir da instrução “prossiga”, que foi tratada como autorização para continuar a preparação documental.
