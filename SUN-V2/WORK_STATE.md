@@ -1916,3 +1916,34 @@ Documentos publicados:
 - **NOT RUN:** Mesen2/MAME runtime differential, SMS VDP Test v1.31 re-execution, physical hardware capture.
 - **Next:** disposable VDP-W01..W05 / VDP-R01 / VDP-C01 / VDP-S01 / VDP-SNAP01 diagnostic fixtures; then R4 bus transaction resumability/exactly-once and pending-transaction restore/replay review.
 - **Gate:** R4 IN PROGRESS — NOT APPROVED; R4-N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2, R1 or R2 changes.
+
+
+---
+
+## R4-N02 — continuidade com escopo de referências de software — 14/12/2026
+
+**Estado:** R4 IN PROGRESS / NOT APPROVED; N02 OPEN/HIGH; R5 BLOCKED; NO CANDIDATE SELECTED. Nenhum código de produção CHRONOS/V2 antes de R5.
+
+### Evidência integrada
+
+- PR #1685 integrada em main: source audit VDP, merge SHA `d3af8509b0ec1ae3124523c8315b710f3d5fcfe4`; runtime differential permanece NOT RUN.
+- PR #1686 integrada em main: fixtures VDP determinísticos, merge SHA `33c3e28006ce4171731f0f7d48e873c846bf4194`; geração passou, execução nos emuladores de referência permanece NOT RUN.
+- PR #1687 integrada em main: auditoria source-only do bus adapter, merge SHA `b0c1a28e24db4bf71a3e798b6fb8a9823676b291`.
+- PR #1688 incluída na integração de #1686; correção do quality gate.
+- PR #1690 integrada em main no SHA `914067f546a9071a2c6fbe319462542683b93fe6`; probes reproduziram BUS-A01 e BUS-A04. PASS significa reprodução da lacuna, não conformidade.
+- PR #1691 permanece validação stacked, não integrada: Gearsystem 3.9.27 12/12; ares v148 6/12 no mesmo estímulo 12T. É divergência de implementação de software.
+
+### Escopo correto de N02
+
+A validação de R4-N02 usa documentação técnica, auditoria de fonte e diferenciais reproduzíveis entre emuladores de referência com versão/commit fixados. Não inclui comparação com console físico, captura de sinais ou aquisição de instrumentação. Um edge interno não exposto pelos modelos/software permanece UNKNOWN e não é transformado em critério de gate.
+
+N02 permanece OPEN/HIGH porque a divergência PSG 12T ainda precisa do resultado equivalente no Mesen2 e porque os fixtures VDP gerados ainda não foram executados nas referências pinned para resolver as diferenças de scheduling/efeitos observáveis. Não decidir por maioria: reconciliar estados observáveis, documentação e caminhos de implementação.
+
+### Próximos passos dentro do R4 existente
+
+1. Executar o mesmo ROM SHA do PSG fast-burst no Mesen2 pinned, com perfil SMS1 NTSC-U, reset, sequência e assertions idênticos aos artefatos Gearsystem/ares.
+2. Executar os fixtures VDP já gerados nos emuladores pinned, priorizando escrita consecutiva e escrita seguida de leitura/status; comparar VRAM/CRAM, buffer/endereço/status e frame.
+3. Manter o escopo de operações/perfis vinculado ao gameplay SMS suportado; não ampliar a matriz sem impacto demonstrado.
+4. Preservar UNKNOWN onde o software não expõe o comportamento; usar `BlockUnresolved` somente para a operação/perfil cuja semântica de compatibilidade determinística não esteja caracterizada.
+
+Nenhuma alteração Rust, R1/R2 ou produção CHRONOS/V2 nesta atualização documental.
