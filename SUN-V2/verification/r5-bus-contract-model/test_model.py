@@ -36,6 +36,45 @@ class DescriptorValidationTests(unittest.TestCase):
             descriptor(commit_plan=(7, True))
 
 
+
+class DescriptorIdentityTypeTests(unittest.TestCase):
+    def test_identity_fields_reject_boolean_and_non_integer_values(self):
+        for field, value in (
+            ("owner", True),
+            ("transaction_id", False),
+            ("generation", 2.0),
+            ("owner", "7"),
+        ):
+            with self.subTest(field=field, value=value), self.assertRaises(InvalidInput):
+                descriptor(**{field: value})
+
+    def test_address_and_write_payload_reject_boolean_values(self):
+        with self.assertRaises(InvalidInput):
+            descriptor(address=True)
+        with self.assertRaises(InvalidInput):
+            descriptor(write_data=False)
+
+    def test_operation_must_be_non_empty_text(self):
+        for operation in ("", None, 7):
+            with self.subTest(operation=operation), self.assertRaises(InvalidInput):
+                descriptor(operation=operation)
+
+
+class RegistryCapacityTypeTests(unittest.TestCase):
+    def test_capacity_requires_positive_non_boolean_integer(self):
+        for capacity in (True, False, 1.5, "2", 0, -1):
+            with self.subTest(capacity=capacity), self.assertRaises(ValueError):
+                AdapterModel(max_entries=capacity)
+
+    def test_restore_rejects_malformed_capacity_as_invalid_snapshot(self):
+        with self.assertRaises(InvalidInput):
+            AdapterModel.restore({
+                "version": AdapterModel.SNAPSHOT_VERSION,
+                "max_entries": True,
+                "transactions": {},
+            })
+
+
 class BusA01OrderedPrefixTests(unittest.TestCase):
     def test_sample_rejects_later_non_contiguous_id_without_call_or_mutation(self):
         model = AdapterModel()
