@@ -325,7 +325,7 @@ class WaitRecord:
     automatic_tws_required: int
     automatic_tws_consumed: int
     external_tws_consumed: int
-    samples: tuple[tuple[str, bool], ...]
+    samples: tuple[tuple[str, int, bool], ...]
     state: str
     next_sample_point: str | None
     progress_token: str | None
@@ -347,6 +347,12 @@ class WaitRecord:
             not self.next_sample_point or not self.progress_token
         ):
             raise UnsupportedSnapshot("WAITING state lacks resume identity")
+        sample_ids = [item[0] for item in self.samples]
+        if len(set(sample_ids)) != len(sample_ids) or any(
+            not item[0] or not isinstance(item[1], int) or isinstance(item[1], bool)
+            for item in self.samples
+        ):
+            raise InvalidInput("invalid WAIT sample identity or instant")
         if self.source == "fixture_wait" and not self.samples:
             raise UnsupportedSnapshot("fixture WAIT must preserve its samples")
 
@@ -364,7 +370,7 @@ class InterruptRecord:
     ei_delay: int = 0
     int_line_asserted: bool = False
     nmi_line_asserted: bool = False
-    pending_transitions: tuple[tuple[str, str, bool], ...] = ()
+    pending_transitions: tuple[tuple[str, str, bool, int], ...] = ()
     pending_nmi_edge: bool = False
     last_sample_boundary: str | None = None
 
@@ -376,7 +382,11 @@ class InterruptRecord:
         transition_ids = [item[0] for item in self.pending_transitions]
         if (
             len(set(transition_ids)) != len(transition_ids)
-            or any(not item[0] or item[1] not in {"INT", "NMI"} for item in self.pending_transitions)
+            or any(
+                not item[0] or item[1] not in {"INT", "NMI"}
+                or not isinstance(item[3], int) or isinstance(item[3], bool)
+                for item in self.pending_transitions
+            )
         ):
             raise InvalidInput("invalid pending interrupt transition identity")
         if self.accepted is not None and not self.last_sample_boundary:
@@ -422,6 +432,7 @@ class ParticipantPayload:
 class InputEntry:
     sequence: int
     input_id: str
+    instant_common: int
     payload_digest: str
 
 
@@ -466,7 +477,10 @@ class ReplayEnvelope:
             raise InvalidInput("accepted input log is not one-based contiguous")
         input_ids = [item.input_id for item in self.entries]
         if len(set(input_ids)) != len(input_ids) or any(
-            not item.input_id or not item.payload_digest for item in self.entries
+            not item.input_id or not item.payload_digest
+            or not isinstance(item.instant_common, int)
+            or isinstance(item.instant_common, bool)
+            for item in self.entries
         ):
             raise InvalidInput("accepted input identities or payloads are invalid")
         if not 0 <= self.input_cursor <= len(self.entries):
