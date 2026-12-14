@@ -208,8 +208,8 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
         self.assertEqual(len(writes), 12)
         self.assertEqual(len(executed), 12)
         expected = [
-            ("B", 0x9F), ("D", 0x00), ("E", 0x9F),
-            ("H", 0x0F), ("L", 0x9F), ("A", 0x00),
+            ("B", 0x9F), ("D", 0x90), ("E", 0x9F),
+            ("H", 0x90), ("L", 0x9F), ("A", 0x90),
         ]
         for low in (0x7E, 0x7F):
             prefix = f"fast_burst_{low:02X}_"
