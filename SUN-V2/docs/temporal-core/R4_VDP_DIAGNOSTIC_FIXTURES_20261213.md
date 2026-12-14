@@ -125,3 +125,8 @@ The exact ROM SHA-256 values, emulator commits and artifact digests are recorded
 This is a selected runtime subset, not completion of all nine generated scenarios. The following remain NOT RUN in the differential comparator: `control-first-status-second`, exhaustive `read-ahead`, `vram-wrap`, `cram-write`, active-flag `status-repeat`, and VDP snapshot/restore. Static generator tests do not turn these into runtime PASS. The current write cadence is 29T start-to-start; no active-display phase sweep or below-limit stress case was executed.
 
 All outputs are emulator software-visible OBSERVATIONS. No physical 315-5124 edge or real-device snapshot guarantee is established. N02 candidate disposition and remaining limits are in the linked closeout document.
+
+
+## 9. Portable ares rerun required — 14/12/2026
+
+Although #49217162916 passed the selected fixtures, its cached ares executable was built with `-march=native` and later produced SIGILL on another runner (#49217630918). The fixture outputs remain a runner-local observation; they are not the final portable reference result. The workflow now rebuilds ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), with a new cache identity. Re-run all five fixtures and three cold starts per reference before treating the VDP differential as final R4 evidence.
