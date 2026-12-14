@@ -285,3 +285,51 @@ After this increment, apply the same evidence discipline to the VDP write path; 
 **R4-N02 remains OPEN / HIGH.** This matrix improves operation/device/profile traceability and identifies which boundaries are supported by primary CPU/interface documentation versus software observation or UNKNOWN. It does not prove physical SMS1 irreversibility, does not close N02, does not promote R4 or R5 and does not authorize production CHRONOS/V2 code.
 
 All unsupported or unresolved operation/profile boundaries remain explicit. No generic T3, WR edge, internal WAIT, phase, device precedence or silicon timing is invented.
+
+## 3.12 VDP operation-boundary source differential — 13/12/2026
+
+The source-level audit is recorded in [R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md](R4_VDP_OPERATION_BOUNDARY_AUDIT_20261213.md), based on main baseline `d24acfd58a46ec0da2d0b437ce9660526dd29ec6`.
+
+Pinned implementations:
+- Mesen2 `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`, `Core/SMS/SmsVdp.cpp`.
+- MAME `20d278a27f121c8ef0ca561622267775fa9cab9d`, `src/devices/video/315_5124.cpp`.
+- ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899`, `ares/ms/cpu/memory.cpp` and `ares/ms/vdp/io.cpp`.
+
+**OBSERVATION:** all three implement the two-byte control command, buffered data read and destructive status read. Their data-write paths differ materially: Mesen2 loads the VDP buffer and queues VRAM/CRAM mutation for a modeled available slot; MAME applies VRAM/CRAM mutation synchronously in `data_write()`; ares dispatches to `VDP::data()`, which loads the buffer, immediately mutates VRAM/CRAM and increments the address. Mesen2 explicitly retains a TODO about a second write arriving while a previous write is pending.
+
+**UNKNOWN:** none of the three implementations establishes the physical 315-5124 write-capture edge, whether the Mesen2 available-slot model corresponds to silicon acceptance, or the physical irreversibility boundary. MAME/ares source agreement on synchronous mutation is not a vote and does not disprove a physical queued or clock-qualified implementation. Source call order is not a silicon timing measurement and does not select a production COMMIT event.
+
+Mesen2 serializes `_readPending`/`_writePending`; the inspected MAME SMS path applies writes synchronously; ares also mutates state synchronously in its VDP method. These are emulator-state representations, not proof of physical pending state.
+
+**Next discriminants:** prioritize VDP-W03/W04/W05 (back-to-back writes; write followed by status/control/data access) because they separate queued from synchronous software models. Then run W01/W02/R01/C01/S01. Add disposable ares v148 runtime traces alongside Mesen2, pin exact profile/build/ROM SHA, and record buffer update, memory mutation, address increment and status effects separately. Active-display phase sweep requires a separate fixture only after callback traces identify useful intervals. Snapshot/restore remains unimplemented in the fixture harness. Runtime differential, ROM re-execution and hardware capture remain NOT RUN.
+
+**Disposition:** VDP data/control write remains BLOCKED; status/data read internal ordering remains UNKNOWN; R4-N02 OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 change or R1/R2 edit.
+
+
+### VDP access-rate evidence addendum — 13/12/2026
+
+The Sega Mark III Software Reference Manual Rev. 1 specifies host-visible VDP access intervals of 16 Z80 T-states during VBlank and 29 T-states during active video. SMS Power's 2016 discussion reports a 26T corruption threshold from a 2014 test, with incomplete board/profile provenance. Treat this as OBSERVATION, not a universal SMS1 requirement. These values constrain safe software access cadence only; they do not identify a 315-5124 internal write-capture/irreversibility edge.
+
+The existing VDP diagnostic builder's `vram-back-to-back` fixture uses `LD BC,nn` (10T) + `LD A,n` (7T) + `OUT (C),A` (12T) per event. Adjacent OUT starts are 29T apart. The ROM does not establish a controlled display-enabled state or active-display phase, so this fixture is not a phase sweep and does not validate the 16T/29T hardware cadence. It is a repeatable 29T CPU-stimulus sequence only.
+
+**Next fixture refinement:** retain the existing ROM unchanged; add separately labelled 16T/29T cadence variants and a below-limit stress variant only with controlled display state and phase. Report OUT start-to-start and end-to-start separately. A corruption threshold is a throughput observation, not the internal COMMIT edge.
+
+
+### PSG integrated-interface distinction addendum — 14/12/2026
+
+The TI SN76489AN discrete-chip 32-clock READY handshake is not evidence for SMS1 integrated PSG WAIT behavior. SMS Power's 2016 discussion states that discrete SN76489 busy output is wired to Z80 `/WAIT` on SC-3000/SG-1000, while Sega VDP PSG versions do not expose that busy output. A 2018 discussion records that the available SMS schematic appears to connect `/WAIT` only to the cartridge port; Charles MacDonald's explanation of a faster/asynchronous integrated interface remains HYPOTHESIS. Classify these as community OBSERVATION / HYPOTHESIS, not Sega primary specification.
+
+**R1/R4 consequence:** do not import the discrete 32-clock READY/WAIT handshake or invent automatic TW for SMS1 PSG writes. This does not establish the internal PSG latch edge. Add a fastest-CPU stimulus with consecutive `OUT (C),r` instructions at 12T OUT-start spacing, while preserving the existing 19T fixture unchanged; compare 7E/7F and capture software state/PCM. This remains emulator OBSERVATION until hardware evidence exists.
+
+
+### PSG volume DATA-byte semantics addendum — 14/12/2026
+
+Maxim's SMS Power 2002 experimentation note reports a physical SMS test in which a bit-7-clear DATA byte updates the currently latched register regardless of type; for a 4-bit volume register, the upper two data bits are discarded and the low four bits update attenuation. This is **OBSERVATION**; board/ASIC revision is unspecified. The TI SN76489AN datasheet describes attenuator updates as a single-byte transfer, but that is the discrete-chip protocol and does not settle the Sega integrated VDP PSG behavior; keep the two device profiles separate. [Source](https://www.smspower.org/forums/1867-SN76489ExperimentationResultsDoc).
+
+Pinned emulator sources diverge: Mesen2 `b9fa69ddc6d0a331fb103fdb5eef6904305703c2` updates volume from `value & 0x0F` for either byte form; ares v148 `0aafd85789215e84e1e43415c07d4c88461b7899` applies non-latch DATA bytes only when the latched type is not volume. Gearsystem 3.9.27 source also updates the low four bits for either byte form.
+
+The corrected 12T burst uses distinct continuation values 0x00, 0x05 and 0x0A, with correct preloaded H/A values. Gearsystem 3.9.27 completed 12/12 state checks on ports 7E/7F, workflow #49196280138; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`. Root CI #49196280200 passed the static instruction-subset tests and generated the ROM outside the worktree.
+
+ares v148 workflow #49196280195 completed the fast-burst job with **6/12 state matches**, while all 12 writes were dispatched. All six latch bytes matched; all six continuation DATA bytes left the prior volume at 15. The pinned source is `0aafd85789215e84e1e43415c07d4c88461b7899`, resolved profile `[Sega] Master System (NTSC-U)` with `Model::MasterSystemI` preference. The workflow job's FAIL is the observed implementation divergence, not a build/capture failure. Its trace is software-level and does not expose a physical latch edge.
+
+This favors the physical SMS observation over ares's current behavior but does not prove the exact board revision. It is an emulator differential and does not establish the physical PSG latch edge or write COMMIT boundary.
