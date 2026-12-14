@@ -159,11 +159,9 @@ Permanecem `BlockUnresolved` até evidência e identidade operação × disposit
 - efeito device-side de INT acknowledge;
 - snapshot de transação real ou snapshot integral da máquina SMS ainda não implementado.
 
-**Jogo de compatibilidade:** NONE SELECTED. Nenhum jogo, região/revisão, ROM SHA-256 e cenário formam atualmente uma matriz de gameplay aprovada. Não alegar boot/gameplay/compatibilidade. O responsável precisa escolher explicitamente entre:
-1. primeira fatia diagnóstica sem alegação de gameplay; ou
-2. jogo legal/homebrew identificado, com ROM SHA-256 e todas as operações exigidas mapeadas antes da implementação correspondente.
+**Jogo de compatibilidade:** NONE SELECTED. A diretriz permanente do projeto é gameplay-first: a primeira fatia vertical deve estar vinculada a um jogo SMS disponível localmente, com título, região/revisão, perfil, ROM SHA-256, cenário e sequência de inputs fixados. ROMs diagnósticas permanecem fixtures auxiliares de validação de subsistemas; não substituem o alvo de gameplay nem autorizam alegação de compatibilidade. ROMs/BIOS não serão versionadas no repositório.
 
-A escolha de um jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispositivo.
+O responsável precisa selecionar o título/arquivo local e registrar seu SHA-256 antes de fechar o escopo de compatibilidade. Todas as operações exigidas pelo jogo devem ser mapeadas à matriz operação × dispositivo × perfil × fronteira. A seleção do jogo não pode fazer UNKNOWN herdar uma fronteira de outro dispositivo.
 
 ## 7. Snapshot, restore e replay
 
@@ -213,7 +211,7 @@ A reconciliação não altera a matriz normativa. O responsável precisa ratific
 2. Aceitar ou rejeitar execução causal serial como política inicial.
 3. Aceitar ou rejeitar tempo local inteiro + conversão racional exata como política semântica, mantendo o tipo concreto em aberto.
 4. Aceitar ou rejeitar deadlines seletivos como interface semântica, mantendo estrutura física em aberto.
-5. Decidir se a primeira fatia é diagnóstica sem gameplay ou selecionar jogo legal/homebrew com hash e operações mapeadas.
+5. Selecionar o alvo gameplay-first da primeira fatia SMS a partir de uma ROM local, registrando título, região/revisão, perfil, SHA-256, cenário e inputs; manter diagnósticos como fixtures auxiliares e mapear todas as operações requeridas.
 6. Aceitar a lista explícita de operações/perfis `BlockUnresolved`.
 7. Ratificar a separação entre decisão arquitetural R5 e gates pós-R5 de implementação/ativação, conforme §8.1; em particular, decidir se a evidência de integração real exigida pela matriz será gate pós-R5 por operação ou se há protótipo descartável adicional obrigatório antes do aceite.
 8. Aceitar o limite de snapshot: execução sem snapshot pode existir na fatia inicial, mas snapshot de transação real e snapshot integral SMS ficam desabilitados até validação composta; qualquer corte não suportado falha fechado com `UnsupportedSnapshot`, sem artefato nem mutação.
@@ -230,7 +228,7 @@ R5 só pode ser proposto para aprovação quando:
 - cada operação habilitada tiver provenance completa; demais operações forem bloqueadas localmente;
 - adapter de produção tiver um plano executável de correção para BUS-A01/A04 e critérios de integração para BUS-A02..A08;
 - a ambiguidade de fronteira entre precondições R5 e gates pós-R5 de implementação, registrada em §8.1, for ratificada pelo responsável;
-- a primeira fatia SMS, suas ROMs/diagnósticos e testes diferenciais exclusivamente entre emuladores forem definidos;
+- o alvo gameplay-first da primeira fatia SMS, suas ROMs locais identificadas por SHA-256, diagnósticos auxiliares e testes diferenciais exclusivamente entre emuladores forem definidos;
 - performance, snapshot, replay, host e rollback tiverem gates explícitos;
 - o responsável registrar aprovação formal do gate.
 
