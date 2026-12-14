@@ -22,7 +22,7 @@ The generator is original SUN-authored stimulus and uses only the Python standar
 |---|---|---|---|
 | VDP-W01 | VRAM write, two bytes | Data-port write path and address advancement | Base stimulus |
 | VDP-W02 | CRAM write, three bytes | CRAM versus VRAM path | Base stimulus |
-| VDP-W03 | Four back-to-back VRAM data writes | Multiple writes with minimum emitted spacing | Base stimulus |
+| VDP-W03 | Four consecutive VRAM data writes | Multiple writes at 29 T-states OUT-start-to-OUT-start in the current builder | Base stimulus; not a minimum-possible Z80 interval or phase sweep |
 | VDP-W04 | Write, status read, write | Status read interleaved with data writes | Base stimulus |
 | VDP-W05 | Write, new VRAM read command, two data reads | Write/control/read interaction | Base stimulus |
 | VDP-R01 | VRAM read command, three data reads | Buffered return, prefetch and address sequence | Base stimulus |
@@ -99,3 +99,12 @@ The base ROMs are not phase-sweep fixtures. A separate, controlled delay/phase g
 - R5: **BLOCKED**.
 
 No production Rust, CHRONOS, R1, R2, V1, GUI, audio, or scheduler source is changed by this fixture increment.
+
+
+## 7. Access-rate and phase limitation addendum — 13/12/2026
+
+The current builder emits each OUT as `LD BC,nn` (10T), `LD A,n` (7T), then `OUT (C),A` (12T). Consecutive data writes therefore begin 29 T-states apart (17 T from the prior OUT end to the next OUT start). The phrase “back-to-back” means no additional I/O operation or explicit delay is inserted; it does not mean adjacent OUT instructions or minimum hardware spacing.
+
+The Sega Mark III Software Reference Manual Rev. 1 gives 16T during VBlank and 29T during active video as software access intervals. SMS Power forum reports of 26T/28T are OBSERVATIONS with incomplete board/profile provenance. None identifies the internal 315-5124 acceptance edge. The present ROM does not establish display-enabled state or synchronize to a measured active-display phase; its 29T trace is a deterministic CPU stimulus only.
+
+Do not alter the existing baseline ROM bytes. A follow-up fixture increment should add separately named 16T/29T cadence variants and a below-limit stress case only after display state/phase synchronization is validated. Record OUT start-to-start and end-to-start independently. Corruption/readback loss is a throughput observation, not proof of COMMIT timing.
