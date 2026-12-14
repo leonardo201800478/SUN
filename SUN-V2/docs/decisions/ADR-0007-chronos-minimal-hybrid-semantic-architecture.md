@@ -1,12 +1,12 @@
 # ADR-0007 — arquitetura semântica CHRONOS como híbrido mínimo
 
-- **Status:** PROPOSED — PENDING OWNER ACCEPTANCE.
+- **Status:** ACCEPTED BY OWNER — CONDITIONAL ARCHITECTURAL DECISION.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 - **Scope:** arquitetura semântica; não seleciona estruturas físicas nem tipos concretos.
 
-> Esta ADR atualiza a proposta histórica de ADR-0004 para a baseline vigente. Não herda o aceite histórico de 30/11, não declara P-F prototipado/medido e não autoriza produção.
+> Esta ADR atualiza a proposta histórica de ADR-0004 para a baseline vigente. O responsável aprovou explicitamente F nesta revisão, com as ressalvas e bloqueios abaixo. Não herda o aceite histórico de 30/11, não declara P-F prototipado/medido e não autoriza produção.
 
 ## Contexto
 
@@ -46,6 +46,19 @@ A integração do host permanece coarse-grained: `start()`, `pause()`, `stop()`,
 
 A proposta deve ser rejeitada ou simplificada se a fatia integrada demonstrar que algum mecanismo é desnecessário ou se alternativa mais simples satisfizer R1/R2 com menor complexidade.
 
+## Ressalvas vinculantes e condições de bloqueio
+
+A aprovação de F não reduz nem resolve os seguintes riscos. Eles permanecem critérios obrigatórios de validação e, quando aplicável, bloqueiam localmente as operações dependentes:
+
+1. **Transações de barramento:** BUS-A01/A04 foram reproduzidos como violações no adapter candidato. Modelos descartáveis #1702/#1703 não corrigem nem validam o adapter de produção. Antes de habilitar operações dependentes, a integração deve demonstrar SAMPLE, COMMIT, retry e recovery sem duplicação de efeitos e sem estado parcial inconsistente.
+2. **Composição temporal:** A(E) e o horizonte seguro devem considerar todos os participantes e conversões temporais. Resultados sintéticos ou locais ao candidato não demonstram causalidade na máquina SMS integrada.
+3. **Simultaneidade:** W06 permanece `UNKNOWN` e W07 `UNKNOWN/BLOCKED`. Para eventos não comutativos, F não pode desempatar por ordem de inserção ou conveniência de implementação. A operação dependente permanece bloqueada enquanto não houver evidência.
+4. **WAIT e fronteiras:** WAIT externo, TW automático do Z80 e WAIT de fixture permanecem distintos. Fronteiras desconhecidas de VDP, PSG, mapper e periféricos não podem ser tratadas como ausência de efeito.
+5. **Snapshot/replay:** W05 permanece `PARTIAL`; W09 permanece local ao candidato; snapshot integral SMS não foi demonstrado. O gate próprio deve validar cortes causais coerentes para CPU, bus, dispositivos, deadlines, interrupções e estados pendentes. Até lá, não anunciar nem habilitar suporte integral.
+6. **Desempenho/integração:** C16 é sintético e não demonstra performance integrada ou frame pacing. Exigir benchmark A/B e métricas separadas de headless, frame pacing, input-to-photon e underruns de áudio.
+
+Essas ressalvas não reabrem a escolha arquitetural de F; restringem a implementação, a habilitação de operações e as alegações de suporte.
+
 ## Consequências e limites
 
 - A arquitetura evita transformar cada T-state/dot em evento global.
@@ -58,6 +71,7 @@ A proposta deve ser rejeitada ou simplificada se a fatia integrada demonstrar qu
 
 A composição deve ser validada na primeira fatia vertical integrada SMS gameplay-first. O alvo exige ROM local identificada por título, região/revisão, perfil, SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares. Integração CPU Z80 + bus/memória + VDP + PSG e validação diferencial exclusivamente entre emuladores são obrigatórias para o escopo exercitado.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.
+**Decisão:** ACCEPTED BY OWNER — F (HYBRID MINIMAL), WITH THE BINDING CAVEATS ABOVE.
+**Política de execução serial inicial:** permanece decisão separada, ainda não ratificada por este aceite.
 **R5:** NOT APPROVED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
