@@ -72,6 +72,6 @@ Essas ressalvas não reabrem a escolha arquitetural de F; restringem a implement
 A composição deve ser validada na primeira fatia vertical integrada SMS gameplay-first. O alvo exige ROM local identificada por título, região/revisão, perfil, SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares. Integração CPU Z80 + bus/memória + VDP + PSG e validação diferencial exclusivamente entre emuladores são obrigatórias para o escopo exercitado.
 
 **Decisão:** ACCEPTED BY OWNER — F (HYBRID MINIMAL), WITH THE BINDING CAVEATS ABOVE.
-**Política de execução serial inicial:** permanece decisão separada, ainda não ratificada por este aceite.
+**Política de execução serial inicial:** ADOTADA para a primeira fatia como caminho causal conservador e determinístico; paralelismo permanece fora do escopo inicial e exige prova futura.
 **R5:** NOT APPROVED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
