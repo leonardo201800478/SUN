@@ -187,6 +187,8 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 - R4-C: REVIEWED; BUS-A01..A08 are candidate implementation preconditions; BUS-A01/A04 are confirmed gaps, not passes.
 - R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
 - R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
+
+R4-E/C16 raw artifacts were independently reopened and recomputed: P-A/P-D lifecycle 96/96 equivalent points (CI #48930902013, artifact #16598226597); P-D/P-E paired 38/38 comparable outputs with two W09 candidate-local exclusions (CI #48304610521, artifact #16285384822). Both matrices have 5 warmups/30 samples per point and p50/p95/p99 (Hyndman–Fan Type 7). Median per-point ratios: P-A/P-D lifecycle p50/p95/p99 = 1.5776/1.6224/1.5518; P-D/P-A basic close = 0.8227/0.8198/0.8394; P-E/P-A causal sync = 0.8788/0.8314/0.4994. All remain SYNTHETIC_EXPERIMENT; CPU-time SKIPPED_COARSE_RESOLUTION, tracemalloc is not native heap/RSS/churn, and no candidate is selected.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
 - N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest complete in PR #1698 / workflow #49278370721. Explicit owner acceptance remains pending.
 
