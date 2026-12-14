@@ -21,7 +21,7 @@
 
 | Gate | Escopo | Critério mínimo de saída | Se não passar |
 |---|---|---|---|
-| G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; produção autorizada somente no escopo aprovado | BLOCKED; nenhum código de produção |
+| G0 — autorização e baseline | R5 aprovado, ADRs aceitos, branch/SHA de base, plano e rollback | Registro explícito do responsável; baseline e artefatos imutáveis; branch dedicada, toolchain e rollback/disable path reproduzíveis | IN PROGRESS; não iniciar código de produção até cumprir a saída de G0 |
 | G1 — alvo de gameplay | Kenseiden (Japan), dump local e perfil | Título selecionado; ainda exige arquivo/revisão exatos, SHA-256, perfil, cenários automatizados, inputs, legitimidade de uso e operações mapeadas; ROM permanece local | BLOCKED para alegação de gameplay/compatibilidade até fixar o artefato |
 | G2 — bus/adapter | BUS-A01/A04 e BUS-A02..A08 aplicáveis | Prefixo SAMPLE/COMMIT, retry idempotente, atomicidade ou ledger parcial, irreversibilidade por efeito, fail/recover explícito, A(E) global antes da mutação, provenance tipada e testes adversariais | Operações dependentes ficam BlockUnresolved |
 | G3 — fatia vertical integrada | Z80, bus/memória, VDP 315-5124, PSG SN76489 e coordenação CHRONOS | Jogo-alvo executa cenário fixado; traces causais reproduzíveis; IRQ/WAIT e fronteiras necessárias mapeadas; estado/saídas determinísticos; nenhum suporte extrapolado | Bloquear apenas operações/perfil não demonstrados; corrigir antes de habilitar |
