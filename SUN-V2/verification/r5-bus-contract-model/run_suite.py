@@ -54,7 +54,8 @@ def main() -> int:
     digest, effect_count = canonical_witness()
     report = {
         "schema_version": 1,
-        "commit_sha": os.environ.get("GITHUB_SHA", "LOCAL_UNPINNED"),
+        "candidate_head_sha": os.environ.get("SUN_CANDIDATE_SHA", "LOCAL_UNPINNED"),
+        "workflow_sha": os.environ.get("GITHUB_SHA", "LOCAL_UNPINNED"),
         "profile": "synthetic-contract-model; no hardware profile asserted",
         "platform": sys.platform,
         "test_count": result.testsRun,
