@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: r4-n02-mesen2-psg-fast-burst-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   mesen2-psg-fast-burst:
