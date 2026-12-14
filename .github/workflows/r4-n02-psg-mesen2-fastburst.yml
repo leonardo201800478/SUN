@@ -59,7 +59,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential libsdl2-dev libx11-dev libxrandr-dev \
             libxcursor-dev libxi-dev libxinerama-dev libxkbcommon-dev \
-            libfontconfig1-dev ffmpeg xvfb xauth openbox xdotool wmctrl \
+            libfontconfig1-dev libgl1 libasound2 libpulse0 \
+            ffmpeg xvfb xauth x11-utils openbox xdotool wmctrl \
             pulseaudio pulseaudio-utils python3-pil
 
       - name: Set up .NET 8
