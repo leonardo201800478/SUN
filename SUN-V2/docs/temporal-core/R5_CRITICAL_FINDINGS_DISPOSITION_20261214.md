@@ -110,13 +110,15 @@ Both packages are disposable Python reference models under SUN-V2/verification. 
 - R2-B is derived from R2, not an independent second oracle.
 - `SKIPPED` and `NOT RUN` never count as PASS.
 
-## 6. R5 architecture decision status
+## 6. R5 architecture decision status at preparation time
 
-No candidate has been selected. The hybrid model remains a proposal for formal decision, not an approved production architecture. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher shape, single-thread policy, event representation and Z80 microsequencing are not selected by these test packages.
+This section records the pre-closeout state when this crosswalk was prepared. At that time, no candidate had been selected. The hybrid model remained a proposal for formal decision, not an approved production architecture. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher shape, single-thread policy, event representation and Z80 microsequencing were not selected by these test packages.
 
-Production CHRONOS/V2 remains prohibited until R5 receives explicit formal approval. No code in these PRs changes the production adapter defects or integrates the SMS machine.
+At that time, production CHRONOS/V2 remained prohibited pending formal R5 approval. No code in the model PRs changed the production adapter defects or integrated the SMS machine. The later owner-approved F decision and current production conditions are recorded in `R5_CLOSEOUT_20261214.md`.
 
-## 7. Remaining exit work
+## 7. Remaining exit work at preparation time
+
+The following list was the backlog when this crosswalk was written. Its current dispositions are in the R5 closeout and post-approval implementation gates.
 
 1. Independent adversarial review of PRs #1702 and #1703, including model assumptions and test completeness.
 2. Reconcile R2-T11/T12/R2-B follow-ups without reopening the approved R2 gate or merging stale stacked branches blindly.
