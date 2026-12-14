@@ -177,7 +177,7 @@ R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for con
 
 ### PSG executable identity
 
-The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 / workflow #49276420143 performs the portable PSG-instrumented rerun with x86-64-v2 and an exact binary manifest. It is IN PROGRESS at this addendum. N02 must not be closed for owner acceptance until this rerun is reconciled.
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 first workflow attempt #49276420143 failed before fixture execution because the harness was absent from main; the portable build itself completed and recorded provisional binary SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`. The harness was then added to the PR branch from the exact validation source, and corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` is IN PROGRESS. N02 must not be closed for owner acceptance until this rerun is reconciled.
 
 ### Updated status
 
