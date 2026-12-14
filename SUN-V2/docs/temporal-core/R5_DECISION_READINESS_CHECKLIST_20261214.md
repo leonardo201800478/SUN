@@ -40,7 +40,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 | Entrada | Estado observado na baseline | Próxima ação admissível na deliberação |
 |---|---|---|
 | PR #1701 | Baseline/comparação A–F; HEAD `0d1faadfef3b492f4bac3de56c056a19e4942d4a`; CI #49313910054 SUCCESS nos jobs aplicáveis | Revisar claims e critérios; nenhuma seleção de arquitetura |
-| PR #1702 | Modelo BUS-A01/A04; HEAD `f78cce1062a807c010f6397969e8c8dcee07c4bb`; 21/21 Linux e Windows no workflow #49336527897; CI #49336528857 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; produção BUS-A01/A04 permanece NOT FIXED/BlockUnresolved |
+| PR #1702 | Modelo BUS-A01/A04; HEAD `119e4ebcb5717055661c7283dbb9f4c8117fc540`; 26/26 Linux e Windows no workflow #49345408168; CI #49345408043 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; produção BUS-A01/A04 permanece NOT FIXED/BlockUnresolved |
 | PR #1703 | Modelo crítico; código/teste SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs disposition HEAD `309f5c42367730b0b397a9c8f82b3ed146e9c9ab`; 45/45 Linux e Windows no workflow #49344989064; CI #49344989108 em andamento (Windows quality job ainda executando; jobs condicionais SKIPPED) | Revisão adversarial independente; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
 | PR #1704 | Reconciliação documental; HEAD `f19f16c5deb3d71b6115e83f476659621ae00af0`; CI #49335562966 SUCCESS nos jobs aplicáveis | Conferir consistência com matriz vigente; closeout histórico de 30/11 não autoriza produção |
 | PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `065c80153646fe6cae873b85d956e05a6fdc96f8`; CI #49343294991 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
