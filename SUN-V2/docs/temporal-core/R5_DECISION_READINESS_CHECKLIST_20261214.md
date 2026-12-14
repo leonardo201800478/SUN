@@ -58,6 +58,9 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 - **Primeira fatia:** deve seguir gameplay-first e selecionar um jogo SMS da biblioteca local, com título, região/revisão, perfil, ROM SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares, não substitutos de gameplay. Mapear todas as operações exigidas pelo jogo; a escolha não pode ampliar N02 por inferência.
 - **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
 
+
+- [Registro consolidado de decisões do responsável](R5_OWNER_DECISION_RECORD_20261214.md) — defaults recomendados; todas as decisões permanecem PENDING.
+
 ### 3.2 Pacote de ADRs e gates pós-R5
 
 Na PR #1707 foram preparados, sem aceite normativo:
