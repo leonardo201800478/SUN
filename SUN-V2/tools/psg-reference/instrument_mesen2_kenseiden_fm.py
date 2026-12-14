@@ -47,18 +47,18 @@ def main() -> int:
             '    std::fflush(stderr);\n',
         ),
         (
-            '            _samplesToPlay.push_back(output);\n'
-            '            _samplesToPlay.push_back(output);\n',
-            '            _samplesToPlay.push_back(output);\n'
-            '            _samplesToPlay.push_back(output);\n'
-            '            ++sunKenseidenFmGeneratedSamples;\n',
+            '\t\t\t_samplesToPlay.push_back(output);\n'
+            '\t\t\t_samplesToPlay.push_back(output);\n',
+            '\t\t\t_samplesToPlay.push_back(output);\n'
+            '\t\t\t_samplesToPlay.push_back(output);\n'
+            '\t\t\t++sunKenseidenFmGeneratedSamples;\n',
         ),
         (
-            '        case 0xF1:\n'
-            '            _fmEnabled = true;\n',
-            '        case 0xF1:\n'
-            '            ++sunKenseidenFmRegisterWrites;\n'
-            '            _fmEnabled = true;\n',
+            '\t\tcase 0xF1:\n'
+            '\t\t\t_fmEnabled = true;\n',
+            '\t\tcase 0xF1:\n'
+            '\t\t\t++sunKenseidenFmRegisterWrites;\n'
+            '\t\t\t_fmEnabled = true;\n',
         ),
     ]
 
