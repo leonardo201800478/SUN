@@ -1,9 +1,9 @@
 # SUN V2 — registro de decisões do responsável para R5
 
 **Date:** 2026-12-14
-**Status:** PARTIALLY DECIDED — F ACCEPTED; OTHER OWNER DECISIONS PENDING
+**Status:** DECISIONS CONSOLIDATED FOR R5 CLOSEOUT — F ACCEPTED; ADR-0006/0008/0009 ADOPTED; R5 GATE APPROVAL PENDING
 **Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas
-**R5:** IN PROGRESS — NOT APPROVED
+**R5:** CLOSEOUT CANDIDATE — IN PROGRESS / NOT APPROVED
 **Candidate:** F — ACCEPTED BY OWNER (CONDITIONAL; P-F NOT PROTOTYPED/MEASURED)
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
@@ -122,3 +122,27 @@ R5 só pode ser aprovado depois de:
 7. autorização formal explícita, com escopo declarado.
 
 **Até lá:** R5 NOT APPROVED; candidato NONE SELECTED; produção CHRONOS/V2 NOT AUTHORIZED.
+
+
+---
+
+## 10. Addendum — consolidação do fechamento arquitetural (14/12/2026)
+
+A instrução do responsável para prosseguir com liberdade de alterações e publicações no main e finalizar a R5 foi tratada como delegação para consolidar as decisões arquiteturais remanescentes, sem converter automaticamente essa delegação em aprovação formal do gate.
+
+| Tema | Decisão consolidada | Limite |
+|---|---|---|
+| Modelo CHRONOS | F aceito pelo responsável | P-F não prototipado/medido |
+| Fronteira R5 × gates de operação | ADR-0006 adotada | Aprovação R5 não habilita operação; BUS-A01/A04 devem ser corrigidos antes de habilitar operações dependentes |
+| Execução inicial | Serial, causal e determinística | Paralelismo não faz parte da primeira fatia |
+| Tempo virtual | Inteiros locais, conversão racional exata, resto/fase preservados, coordenada comum e aritmética checked | Tipo concreto, epoch, frequência-base e fase física adiados |
+| Deadlines/causalidade | Owner, identity, generation e lifecycle explícitos; sem precedência por inserção | Estrutura física de agenda e capacidade adiadas; W06 UNKNOWN e W07 UNKNOWN/BLOCKED |
+| Escopo de operações | BlockUnresolved local por operação × dispositivo × perfil × revisão | Não herdar fronteiras entre dispositivos |
+| Alvo gameplay-first | Kenseiden (Japan), SHA-256 7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93 | ROM permanece local; cenários e inputs PLAN / NOT RUN |
+| Snapshot/replay | Gate independente, fail-closed | Snapshot integral SMS e transação real NOT IMPLEMENTED / BLOCKED |
+
+**Ressalvas não dispensadas:** BUS-A01/A04 permanecem NOT FIXED no adapter de produção; BUS-A02..A08 exigem integração conforme operação; W05 PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local; R2-T11/T12/R2-B continuam gaps de cobertura/composição.
+
+**Revisão adversarial:** revisão estática no fluxo de preparação concluída; segundo revisor independente ainda PENDING. Não será alegado que os modelos Python demonstram integração Rust, gameplay SUN, snapshot integral ou comportamento físico.
+
+**Estado final deste registro:** decisões arquiteturais consolidadas para closeout; R5 IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal do responsável. Produção CHRONOS/V2 NOT AUTHORIZED.
