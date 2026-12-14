@@ -90,7 +90,7 @@ Referência: [commit congelado](https://github.com/leonardo201800478/SUN/commit/
 
 | ID | Questão | Estado | Gate / tratamento |
 |---|---|---|---|
-| R0-CLK-01 | Frequência, razão e fase CPU/VDP/PSG por NTSC, PAL e PAL-M | R0 documentalmente atendido; PAL-M físico UNKNOWN e tolerância PAL não publicada | R1 deve manter perfis parametrizáveis e UNKNOWN explícito; medição de placa é necessária antes de alegar fidelidade física daquele perfil, não para o contrato genérico. |
+| R0-CLK-01 | Frequência, razão e fase CPU/VDP/PSG por NTSC, PAL e PAL-M | NTSC: manual de serviço indica 10.738635 MHz ±100 Hz no IC5 pino 30 e 3.579545 MHz ±30 Hz no pino 34. PAL VA1: esquema derivado do manual indica oscilador 53.203424 MHz e clock CPU/VDP de 3.546893 MHz; tolerância PAL não especificada. PAL-M físico permanece UNKNOWN. | R1 deve manter perfis parametrizáveis e UNKNOWN explícito; não aplicar tolerância NTSC ao PAL. Medição da placa/revisão exata é necessária antes de alegar fidelidade física daquele perfil, não para o contrato genérico. Fontes: manual de serviço Sega e transcrição técnica PAL VA1. |
 | R0-CLK-02 | Relação de clock/fase do YM2413 no Japanese SMS | Clock nominal de referência documentado; fase física UNKNOWN | R1 preserva domínio/fase como estado parametrizável; validação física e habilitação FM pertencem a F5, sem bloquear a primeira fatia PSG. |
 | R0-BUS-01 | Quais operações exigem suspensão e WAIT físico no SMS | R0 documentalmente atendido; TW automático Z80 documentado; WAIT externo UNKNOWN | R1 especifica transação retomável e WAIT genérico; fonte externa só é habilitada por evidência de cartucho/placa. |
 | R0-BUS-02 | Ordem em colisões CPU write × VDP boundary × PSG edge | Casos e incertezas classificados; fase física não presumida | R1 define semântica observável e limites causais; R2 prova com modelo independente. Não escolher desempate por conveniência. |
@@ -121,3 +121,10 @@ A ausência da baseline V1 não bloqueia R0, R1 ou o desenho do CHRONOS. A medi�
 R0 foi aprovado no escopo documental. A próxima etapa é R1: formalizar contratos verificáveis de avanço limitado, sincronização sob demanda, deadlines seletivos, eventos simultâneos, suspensão/retomada, WAIT, IRQ/NMI, snapshot e determinismo. R2 construirá o modelo de referência independente e executará os cenários diferenciais. R3 comparará somente protótipos descartáveis com hipóteses discriminantes; R4/R5 revisarão e aprovarão a arquitetura antes da produção.
 
 **Estado desta matriz:** baseline V1 congelada; auditoria documental/código e classificação de evidências concluídas em primeira passagem. Evidências físicas e campanhas executáveis específicas permanecem abertas nos gates/perfis correspondentes; não são aprovação física universal nem bloqueio do contrato genérico.
+
+
+### R0-CLK-01 — evidência regional adicional (14/12/2026)
+
+O procedimento de serviço Sega consultado publica os limites NTSC de 10.738635 MHz ±100 Hz (IC5 pino 30) e 3.579545 MHz ±30 Hz (IC5 pino 34). A documentação do esquema PAL VA1, derivada do manual de serviço, identifica oscilador de 53.203424 MHz e clock CPU/VDP de 3.546893 MHz. Não há tolerância PAL publicada nessa fonte. Portanto, o valor nominal PAL fica melhor documentado, mas a incerteza de tolerância/fase PAL e a evidência física PAL-M continuam abertas. Não misturar os números do procedimento NTSC com o esquema PAL VA1.
+
+Referências: [Sega Master System Service Manual — PAL VA1 clock transcription](https://wiki.retrotechcollection.com/Sega_Master_System_Troubleshooting_Guide); [Sega Master System Service Manual scan](https://markfixesstuff.com/wp-content/uploads/2026/11/Sega-Master-System-Service-Manual.pdf).
