@@ -34,7 +34,11 @@
 
 **Kenseiden (Japan) foi selecionado pelo responsável** como alvo gameplay-first, pela extensão/automatização do gameplay, valor de benchmark e suporte FM. A lista de compatibilidade consultada no SMS Power marca `Kenseiden` e `Kenseiden (JP)` como FM `Ok`. A documentação de planejamento já existente no projeto, porém, posiciona Kenseiden Japan como benchmark secundário, OutRun como benchmark principal de desempenho e Phantasy Star Japan Rev 1 como teste específico de inicialização/continuidade FM. Preservar esses papéis: Kenseiden amplia o cenário gameplay/FM, mas não substitui os outros dois casos.
 
-A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo. O arquivo ROM exato, revisão do dump, SHA-256 e perfil regional ainda estão pendentes; não versionar a ROM.
+A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo. A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo.
+
+**Artefato local recebido:** `Kenseiden (Japan).sms`, 262.144 bytes (256 KiB), SHA-256 `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`. O cabeçalho Sega contém `TMR SEGA` em `0x7FF0`, declara região Japão e tamanho 256 KiB. Checksum armazenado `0xD863` confere com a soma recalculada dos bytes fora do cabeçalho.
+
+**Evidência/limites:** tamanho, hash, assinatura, campos do cabeçalho e igualdade do checksum são OBSERVATION; o campo de região declara Japão, mas não prova procedência. A revisão comercial exata e a origem do dump permanecem UNKNOWN. O SHA-256 fixa a identidade do artefato local recebido. O perfil pretendido é SMS Japan, a confirmar no manifesto de execução. Cenários automatizados, sequência de inputs e prova de FM ativo continuam pendentes. A ROM permanece local e não será versionada.
 
 ## 3. Gate G2 — critérios detalhados do adapter
 
