@@ -114,7 +114,7 @@ class Z80Builder:
             "out_instruction_end_tstate": self.tstates,
         })
 
-    def delay_loop(self, count: int = 0xFFFF) -> None
+    def delay_loop(self, count: int = 0xFFFF) -> None:
         """Wait exactly 26*count+32 T-states from LD DE through RET."""
         self.ld_de(count)
         self.call("delay_de")
