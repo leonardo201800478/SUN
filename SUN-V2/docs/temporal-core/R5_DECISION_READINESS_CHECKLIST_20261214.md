@@ -41,12 +41,12 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 |---|---|---|
 | PR #1701 | Baseline/comparação A–F; HEAD `0d1faadfef3b492f4bac3de56c056a19e4942d4a`; CI #49313910054 SUCCESS nos jobs aplicáveis | Revisar claims e critérios; nenhuma seleção de arquitetura |
 | PR #1702 | Modelo BUS-A01/A04; HEAD `f78cce1062a807c010f6397969e8c8dcee07c4bb`; 21/21 Linux e Windows no workflow #49336527897; CI #49336528857 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; produção BUS-A01/A04 permanece NOT FIXED/BlockUnresolved |
-| PR #1703 | Modelo crítico; código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; 45/45 Linux/Windows no run #49336979945; CI #49336980038 SUCCESS no HEAD documental `c7a8326dce07f7d885544f510add589d19aad4a1`; HEAD documental atual posterior `833a1f89a460b432ce786c3833dcca518363b466` com CI em execução | Revisão adversarial; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
+| PR #1703 | Modelo crítico; HEAD documental `833a1f89a460b432ce786c3833dcca518363b466`; 45/45 Linux e 45/45 Windows no workflow #49337260734; CI #49337260732 SUCCESS | Revisão adversarial; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
 | PR #1704 | Reconciliação documental; HEAD `f19f16c5deb3d71b6115e83f476659621ae00af0`; CI #49335562966 SUCCESS nos jobs aplicáveis | Conferir consistência com matriz vigente; closeout histórico de 30/11 não autoriza produção |
-| PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `4a67c63b2e1668bc5089ee63226dc73f50cdacc3`; CI #49337191004 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
-| PR #1706 | Este checklist; HEAD anterior `8a9a7a8584e7d9a6838b9f3a03dd03fe34c82e37`; CI #49335614445 SUCCESS; review automático Codex não executado por limite de uso | Atualizar rastreabilidade; revisão humana/adversarial permanece necessária |
-| PR #1707 | Proposta de decisão R5; HEAD inicial `98059c0a9b700103a0c4a21a1f321b24a491bbd7`; atualiza SHAs/CI dos modelos e mantém F como proposta não aceita | Revisar cada decisão proposta; responsável deve aceitar/rejeitar explicitamente; CI do HEAD documental atual pendente |
-| Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor | Usar critérios por item; não converter limitação em conformidade |
+| PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `065c80153646fe6cae873b85d956e05a6fdc96f8`; CI #49343294991 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
+| PR #1706 | Este checklist; HEAD no snapshot pré-atualização `ac96367f90f53bd303bdb8d7c55ca9f336e0d429`; CI #49343300454 SUCCESS; review automático Codex não executado | Atualização de rastreabilidade em andamento; revisão independente permanece necessária |
+| PR #1707 | Proposta de decisão R5; HEAD no snapshot pré-atualização `62517187dec404137580e745a5a9dbbde70d7b72`; CI #49343281881 SUCCESS | Revisar crosswalk R1/R2 e finding de circularidade; F continua proposta não aceita; responsável deve decidir explicitamente |
+| Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor; §6 contém dependências de integração que precisam ser reconciliadas com a proibição de produção pré-R5 | Manter o finding BLOCKED até ratificação da fronteira R5 arquitetural × gates pós-R5 de implementação |
 | C16/R3 | Workloads sintéticos/candidate-local | Não usar para selecionar runtime, provar 60 FPS ou frame pacing |
 
 
@@ -57,7 +57,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 - **Primeira fatia:** precisa declarar explicitamente se será uma fatia diagnóstica sem alegação de gameplay, ou escolher jogo/perfil e mapear todas as operações exigidas. A escolha não pode ampliar N02 por inferência.
 - **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
 
-A mera conclusão dos PRs ou a aprovação de seus checks não satisfaz os critérios de aprovação abaixo.
+A mera conclusão dos PRs ou a aprovação de seus checks não satisfaz os critérios de aprovação abaixo. Os SHAs/CI das PRs #1706 e #1707 nesta tabela são o snapshot imediatamente anterior à atualização documental corrente; o novo HEAD desta checklist e os novos HEADs das branches devem ser revalidados após os commits.
 
 ## 4. Gate de aprovação formal
 
@@ -67,8 +67,11 @@ R5 permanece **NÃO APROVADO** até que o responsável faça revisão explícita
 2. vincule ADRs e plano de integração aos SHAs exatos e à baseline R1–R4 vigente;
 3. preserve os gaps que não possam ser resolvidos e identifique as operações/perfis bloqueados;
 4. diferencie PASS, FAIL, BLOCKED e NOT RUN; SKIPPED nunca conta como PASS;
-5. defina critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
-6. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
+5. resolva explicitamente a circularidade potencial entre as precondições de integração descritas na matriz R5 e a proibição de código de produção antes da aprovação R5;
+6. defina os gates pós-R5 que impedem habilitar operação, snapshot/replay ou perfil sem evidência de integração;
+7. defina
+critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
+8. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
 
 Até essa decisão explícita, não criar ou ampliar código de produção CHRONOS/V2. A primeira fatia vertical SMS permanece futura e condicionada à aprovação R5 vigente.
 
