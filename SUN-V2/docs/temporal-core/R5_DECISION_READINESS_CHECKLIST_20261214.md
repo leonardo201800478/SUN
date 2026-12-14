@@ -10,7 +10,7 @@
 
 Este checklist organiza as entradas requeridas para a decisão R5. Ele não é ADR aprovado, não seleciona candidato, não altera R1/R2 e não substitui a aprovação explícita do responsável. “Proposta” e “pronto para decisão” não significam “aceito”.
 
-Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 está aprovado com limitações aceitas; R4 está aprovado com limitações aceitas e com gaps transferidos como precondições verificáveis. A matriz [`R4_R5_PRECONDITIONS_MATRIX_20261214.md`](R4_R5_PRECONDITIONS_MATRIX_20261214.md) permanece a fonte normativa das restrições.
+Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 está aprovado com limitações aceitas; R4 está aprovado com limitações aceitas e com gaps transferidos como precondições verificáveis. ADR-0004/0005 contêm decisões/aceites históricos de 30/11 explicitamente supersedidos pelo reset de 04/12; não são decisões R5 vigentes e não substituem nova ratificação do responsável. A matriz [`R4_R5_PRECONDITIONS_MATRIX_20261214.md`](R4_R5_PRECONDITIONS_MATRIX_20261214.md) permanece a fonte normativa das restrições.
 
 ## 2. Decisões a registrar em ADRs vigentes
 
