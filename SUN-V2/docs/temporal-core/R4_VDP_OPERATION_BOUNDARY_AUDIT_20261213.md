@@ -251,3 +251,20 @@ The user-provided VDP Test v1.31 result remains useful for functional regression
 - Documentation patch hygiene and PR CI: pending exact branch/HEAD validation.
 
 This document records a bounded source audit and a test plan. It does not close R4-N02, select a temporal candidate, or authorize VDP I/O integration.
+
+
+## 10. Runtime differential addendum — 14/12/2026
+
+The previously listed Mesen2/ares runtime items were NOT RUN at the time of the 13/12 source audit. They are now executed for the bounded fixture subset below; this addendum supersedes those NOT RUN entries only for these named cases.
+
+- Workflow: [#49217162916](https://github.com/leonardo201800478/SUN/actions/runs/49217162916), exact SUN HEAD `e559ebd6256c50fac93be93773ad786cc9e717c3`.
+- Mesen2 2.1.1 commit `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`; ares v148 commit `0aafd85789215e84e1e43415c07d4c88461b7899`.
+- Five exact-ROM scenarios, three cold starts per scenario per reference: `vram-back-to-back-readback`, `write-status-write-readback`, `one-byte-control-read-address`, `one-byte-control-write-address`, `write-then-read`. All five comparison statuses PASS; exact ROM hashes and artifact digests are in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+- Mesen2 artifact #16719272173 (SHA-256 `bfdf09315cd0e4ae3f7cd4c8081c54b713fdcc4c80f7ec8c2e2104ae7dcbf5e0`); ares artifact #16718997336 (SHA-256 `daef7ef19b3169219e0ecede9a9b52ab86a39306cf76b5da96deda80cc4f9a01`); comparison artifact #16719666174 (SHA-256 `2f57761e70606c002eb8e7d0939e891e61daa57687b08b21d8e0f1f5e481a91d`).
+- The cached Mesen2/ares binaries were reused; runtime dependencies were installed on cache hits. No emulator rebuild was performed in this run.
+
+**Interpretation:** Mesen2's pending-write model and ares's synchronous handler produce matching software-visible results for the selected sequences. This does not make their internal models identical and does not establish the physical 315-5124 acceptance edge. The VDP fixture OUT starts are 29T apart, not adjacent OUT instructions or a minimum-spacing stress test. The status interleave case does not raise active VINT/HINT/sprite flags; it does not validate destructive clearing. The write-then-read case is not an exhaustive multi-byte read-ahead campaign.
+
+**MAME:** SOURCE-ONLY / NOT BUILT / NOT RUN. The inspected MAME handler is in the same synchronous implementation class as ares for this question. No third runtime build was justified by the present discriminant; if a future test separates these paths, compile only the SMS1 driver/machine target.
+
+**Updated disposition:** selected VDP software-visible read/write/control sequences are OBSERVATION-backed; internal acceptance and destructive-read timing remain UNKNOWN. N02 is a candidate for PASS WITH ACCEPTED LIMITATION pending owner acceptance. R4 remains NOT APPROVED; R5 BLOCKED. No production integration is authorized.
