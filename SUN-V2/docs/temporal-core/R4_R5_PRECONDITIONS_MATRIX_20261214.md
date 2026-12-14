@@ -279,7 +279,7 @@ A validação admitida para esta matriz usa:
 - **Evidência de encerramento:** trace bruto, manifestos, binário hash, ROM hash e CI exato.
 - **Dependências:** N02, operação-local PSG, BUS-A07.
 
-**Estado auditado:** PR #1696 / workflow #49277015324 SUCCESS, SUN HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8`; ares portable PSG binary SHA `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; artifact #16745393430, ZIP SHA `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; ROM SHA `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Pinned ares source ignores volume DATA after volume latch; Mesen2/Gearsystem and SMS Power protocol implement the update. N02 candidate PASS WITH ACCEPTED LIMITATION; explicit owner acceptance pending. Other registers/aliases UNKNOWN. Gearsystem official release executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe` and 12/12 rerun are complete in PR #1698 / workflow #49278370721; upstream compiler/build flags are not published and remain UNKNOWN (the exact official release asset is identified). Mesen2 PSG executable SHA-256/rerun remains pending the same workflow.
+**Estado auditado:** PR #1696 / workflow #49277015324 SUCCESS, SUN HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8`; ares portable PSG binary SHA `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; artifact #16745393430, ZIP SHA `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; ROM SHA `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Pinned ares source ignores volume DATA after volume latch; Mesen2/Gearsystem and SMS Power protocol implement the update. N02 candidate PASS WITH ACCEPTED LIMITATION; explicit owner acceptance pending. Other registers/aliases UNKNOWN. Gearsystem official release executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe` and 12/12 rerun are complete in PR #1698 / workflow #49278370721; upstream compiler/build flags are not published and remain UNKNOWN (the exact official release asset is identified). Mesen2 PSG executable SHA-256 `2dc13fb47911468cec34c2bf66181bee51c0db5084c75d22a65363bec27e0fe7` and 12/12 rerun are complete in the same workflow. Gearsystem upstream compiler flags remain UNKNOWN.
 
 ### VDP — readback e limites dos cinco cenários
 
@@ -324,7 +324,7 @@ A validação admitida para esta matriz usa:
 
 ## 5. Estado de gate e autoridade
 
-- **R4: IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW; N02 requires Mesen2 PSG executable SHA-256/rerun via PR #1698. ares and Gearsystem PSG identities are complete. Owner acceptance remains pending.
+- **R4: READY FOR OWNER REVIEW / NOT APPROVED; all three PSG executable identities and 12T results are recorded. N02 is PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. R5 remains BLOCKED until explicit owner approval. Owner acceptance remains pending.
 - **R5:** BLOCKED até aprovação formal de R4 e aceite explícito das limitações.
 - **Candidato temporal:** NONE SELECTED.
 - **Produção CHRONOS/V2:** NOT AUTHORIZED.
