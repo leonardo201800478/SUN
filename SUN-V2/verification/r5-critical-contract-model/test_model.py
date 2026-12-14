@@ -44,6 +44,26 @@ class ExactClockConversionTests(unittest.TestCase):
         self.assertEqual((converter.common_progress, converter.remainder), before)
 
 
+    def test_fractional_and_boolean_clock_values_are_rejected_atomically(self):
+        cases = (
+            (ExactClockConverter(2, 3), 1.5),
+            (ExactClockConverter(2, 3), True),
+            (ExactClockConverter(2.0, 3), 1),
+            (ExactClockConverter(2, 3, remainder=0.5), 1),
+        )
+        for converter, ticks in cases:
+            before = converter.snapshot()
+            with self.subTest(converter=converter, ticks=ticks):
+                with self.assertRaises(IndeterminateCausalOrder):
+                    converter.advance(ticks)
+                self.assertEqual(converter.snapshot(), before)
+
+    def test_restore_rejects_fractional_or_boolean_clock_state(self):
+        for state in ((2.0, 3, 0, 0), (2, 3, 0.5, 0), (2, 3, 0, True)):
+            with self.subTest(state=state), self.assertRaises(InvalidInput):
+                ExactClockConverter.restore(state)
+
+
 class AdmissionFrontierTests(unittest.TestCase):
     def make_book(self):
         return AdmissionBook(
@@ -156,6 +176,22 @@ class AdmissionFrontierTests(unittest.TestCase):
         with self.assertRaises(InvalidInput):
             book.accept_batch((("a", 92, "A"), ("c", 94, "C")))
         self.assertEqual(book.state_digest(), before)
+
+
+    def test_non_integer_participant_or_watermark_coordinate_is_invalid(self):
+        cases = (
+            ("cpu-progress", lambda book: book.participants.__setitem__("cpu", Participant("cpu", 91.5))),
+            ("bool-progress", lambda book: book.participants.__setitem__("vdp", Participant("vdp", True))),
+            ("float-watermark", lambda book: setattr(book, "spec", AdmissionSpec("cpu", ("cpu", "vdp", "psg"), 80.5))),
+        )
+        for label, mutate in cases:
+            with self.subTest(label=label):
+                book = self.make_book()
+                mutate(book)
+                before = book.state_digest()
+                with self.assertRaises(InvalidInput):
+                    book.accept("input-invalid-coordinate", 100, "payload")
+                self.assertEqual(book.state_digest(), before)
 
 
 class EffectAtomicityAndCancellationTests(unittest.TestCase):
