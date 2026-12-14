@@ -75,6 +75,8 @@ Source audit: PR #1687, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`. Source 
 
 The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-W01 and BUS-AE01 discriminants are **NOT RUN**. These are not claimed as PASS. They belong in the R5 implementation validation plan; no candidate is selected in R4.
 
+**New adversarial reproduction:** PR #1690, HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`, ran three isolated probes directly against the current bus-core/adapter crates. Workflow #49194820141 and root CI #49194820105 both completed SUCCESS. The probes CONFIRMED BUS-A01 (later sample/commit markers accepted before prefix, including across snapshot/restore) and BUS-A04 (terminal identical retry returns `TransactionAlreadyTerminal`; conflicting same-identity descriptor receives the same rejection). These are confirmed implementation gaps, not physical hardware defects. No production crate changed. BUS-A02/A03/A05/A06/A07/A08 remain source-audit preconditions.
+
 ## 5. Evidence package in review
 
 These PRs are supporting evidence, not merged mainline evidence until their exact SHAs are integrated and reviewed:
@@ -83,7 +85,7 @@ These PRs are supporting evidence, not merged mainline evidence until their exac
 - #1686 — deterministic VDP diagnostic fixtures, updated HEAD `79d0967edd998cd23dc05382c9b1d6ce10061799`; clarifies that VDP-W03 uses 29T OUT-start spacing. Exact-SHA CI run #49194585330 completed SUCCESS; VDP diagnostic generator tests and batch fixture generation passed. Runtime execution remains NOT RUN.
 - #1688 — VDP diagnostics quality-gate correction, HEAD `9c07729610bfe1752fe6ef170716550062aaaef6`.
 - #1687 — bus transaction exactly-once/restore source audit, HEAD `ae02ec71df6722a6243a8dc98269875cd563ce8a`.
-- #1690 — disposable BUS-A01/BUS-A04 adversarial probes, HEAD `bcc56207d20f65643f7d0fd4538b5cbc889ededf`; workflow #49194756454 was IN PROGRESS at the last check. Probe PASS means reproduction of the candidate gap, not candidate conformance.
+- #1690 — disposable BUS-A01/BUS-A04 adversarial probes, HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`; workflow #49194820141 and root CI #49194820105 completed SUCCESS. Three probes reproduced BUS-A01/BUS-A04; probe PASS means reproduction of the candidate gap, not candidate conformance.
 - PSG evidence branches #1676–#1679 add register/address/PCM observations. PR #1676 HEAD is now `f9120e6dae72ef780eb4f98dfa8f0d2406277346`; it adds the integrated-PSG busy/WAIT distinction and a 12T OUT-burst follow-up protocol. Its base still points to `e5642d974e989d44ca19da3abefcb23f09d2c569` (stale versus current main), mergeability is false, and exact-SHA validation for the latest documentation update is pending. These software observations do not turn into physical hardware evidence. Mesen2 2.1.1 build plus steady Tone 0 period-254 and volume-latch data-byte PCM captures passed on PR #1678 HEAD `bd9b4ce762230b95ccef2f0f067a105009228ce9`, workflow #49121618716 (job `mesen2-sms-psg-pcm`). This closes the capture-job execution status only; waveform interpretation remains OBSERVATION, not physical SMS1 evidence.
 - #1680 paired Mesen2/GPGX throughput benchmark is not an R4 exit criterion and is excluded from this closeout decision. A crash/benchmark result must not delay R4 unless it reveals a material temporal-contract issue.
 
