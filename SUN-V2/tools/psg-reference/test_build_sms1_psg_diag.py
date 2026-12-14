@@ -16,7 +16,7 @@ def execute_rom_subset(rom, max_steps=10_000_000):
     memory[:len(rom)] = rom
     pc = 0
     sp = 0
-    a = b = c = d = e = 0
+    a = b = c = d = e = h = l = 0
     zero = False
     tstates = None
     writes = []
@@ -75,6 +75,12 @@ def execute_rom_subset(rom, max_steps=10_000_000):
             d, e = (value >> 8) & 0xFF, value & 0xFF
             if tstates is not None:
                 tstates += 10
+        elif opcode == 0x21:  # LD HL,nn
+            value = read16(pc)
+            pc = (pc + 2) & 0xFFFF
+            h, l = (value >> 8) & 0xFF, value & 0xFF
+            if tstates is not None:
+                tstates += 10
         elif opcode == 0x3E:  # LD A,n
             a = memory[pc]
             pc = (pc + 1) & 0xFFFF
@@ -83,11 +89,17 @@ def execute_rom_subset(rom, max_steps=10_000_000):
         elif opcode == 0xED:  # ED-prefixed I/O
             sub = memory[pc]
             pc = (pc + 1) & 0xFFFF
-            if sub != 0x79:
+            registers = {
+                0x41: ("B", b), 0x51: ("D", d), 0x59: ("E", e),
+                0x61: ("H", h), 0x69: ("L", l), 0x79: ("A", a),
+            }
+            if sub not in registers:
                 raise AssertionError(f"unsupported ED opcode {sub:02X} at {opcode_pc:04X}")
+            source_register, data = registers[sub]
             writes.append({
                 "port16": (b << 8) | c,
-                "data": a,
+                "data": data,
+                "source_register": source_register,
                 "rom_offset": opcode_pc,
                 "out_instruction_start_tstate": tstates,
                 "out_instruction_end_tstate": None if tstates is None else tstates + 12,
@@ -188,6 +200,37 @@ class Sms1PsgDiagnosticRomTests(unittest.TestCase):
                     self.assertIn(prefix + str(index), stages)
         self.assertIn("negative_C0_toggle_0", stages)
         self.assertIn("negative_C1_toggle_0", stages)
+
+    def test_fast_burst_uses_consecutive_12t_out_c_r_instructions(self):
+        rom, manifest = self.build("fast-burst")
+        writes = manifest["writes"]
+        executed = execute_rom_subset(rom)
+        self.assertEqual(len(writes), 12)
+        self.assertEqual(len(executed), 12)
+        expected = [
+            ("B", 0x9F), ("D", 0x00), ("E", 0x9F),
+            ("H", 0x0F), ("L", 0x9F), ("A", 0x00),
+        ]
+        for low in (0x7E, 0x7F):
+            prefix = f"fast_burst_{low:02X}_"
+            group = [item for item in writes if str(item["stage"]).startswith(prefix)]
+            self.assertEqual(len(group), 6)
+            self.assertEqual(
+                [(item["source_register"], item["data"]) for item in group],
+                expected,
+            )
+            self.assertTrue(all(item["port16"] == (0x9F00 | low) for item in group))
+            starts = [int(item["out_instruction_start_tstate"]) for item in group]
+            self.assertEqual([b - a for a, b in zip(starts, starts[1:])], [12] * 5)
+        self.assertEqual(
+            [(item["port16"], item["data"], item["source_register"]) for item in executed],
+            [(item["port16"], item["data"], item["source_register"]) for item in writes],
+        )
+        self.assertEqual(
+            [b["out_instruction_start_tstate"] - a["out_instruction_start_tstate"]
+             for a, b in zip(executed, executed[1:]) if (a["port16"] & 0xFF) == (b["port16"] & 0xFF)],
+            [12] * 5 + [47],
+        )
 
     def test_address_protocol_sends_complete_setup_through_each_candidate(self):
         _, manifest = self.build("address-protocol")
