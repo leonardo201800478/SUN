@@ -443,6 +443,7 @@ class ReplayIdentity:
     initial_state_sha256: str
     contract_version: str
     model_version: str
+    profile: str
     profile_revision: str
     causal_line_id: str
 
@@ -469,8 +470,8 @@ class ReplayEnvelope:
             for value in hashes
         ):
             raise InvalidInput("replay hashes must be SHA-256 hex strings")
-        if identity.profile_revision != profile:
-            raise InvalidInput("replay profile revision mismatch")
+        if identity.profile != profile or not identity.profile_revision:
+            raise InvalidInput("replay profile/profile revision mismatch")
         if tuple(item.sequence for item in self.entries) != tuple(
             range(1, len(self.entries) + 1)
         ):
