@@ -150,3 +150,15 @@ The correction is complete:
 - Final VDP run #49218763768 at exact HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931` restored and validated the portable binary, skipped all build steps, migrated the cache to the corrected `cmake331-ninja113` key, and passed all five exact-ROM scenarios in both Mesen2 and ares.
 
 The old native cache is runner-specific and must not be reused. The portable x86-64-v2 artifact is the accepted reusable ares reference for this exact source/instrumentation/build configuration. Runtime dependencies remain installed and checked on every cache hit.
+
+
+## 10. Final portable VDP evidence — 14/12/2026
+
+This section supersedes the provisional VDP result referenced in section 8 and resolves the pending portable rerun in section 9.
+
+- Portable ares v148 binary built in run #49218216596 with `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, x86-64-v2. Artifact #16719726694; archive SHA-256 `986cfc7f451cc7ab7957a54c14a72a5d3bd8853b390e829622caacfcc770a78f`; binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`.
+- Final runtime differential [#49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), exact code HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`: five selected fixtures PASS in Mesen2 2.1.1 and portable ares v148, three cold starts per scenario.
+- ares cache restore validated source/instrumentation identity, x86-64-v2 baseline, CMake 3.31.6, Ninja 1.13.2 and binary SHA; it skipped compilation and migrated the cache to `cmake331-ninja113`. Mesen2 was also a cache hit. No emulator rebuild occurred in the final differential run.
+- Final SUN V2 CI #49218763789 passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not classified as PASS.
+
+**R4 technical evidence is READY FOR OWNER REVIEW, NOT APPROVED.** N02 is a candidate PASS WITH ACCEPTED LIMITATION. The owner must explicitly accept the residual UNKNOWN/NOT RUN list in the N02 disposition document before R4 can be approved. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
