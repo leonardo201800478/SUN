@@ -371,6 +371,29 @@ class CompositeSnapshotTests(unittest.TestCase):
         self.assertEqual(artifact.replay.consumed_ids, ("input-1", "input-2"))
         self.assertEqual(artifact.replay.entries[2].input_id, "input-3")
 
+    def test_replay_profile_and_hardware_revision_are_distinct(self):
+        replay = self.make_replay()
+        self.assertEqual(replay.identity.profile, self.PROFILE)
+        self.assertEqual(replay.identity.profile_revision, "315-5124-r1")
+
+        wrong_profile = replace(
+            replay, identity=replace(replay.identity, profile="SG1000-NTSC")
+        )
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), self.make_irq(), wrong_profile,
+            )
+
+        missing_revision = replace(
+            replay, identity=replace(replay.identity, profile_revision="")
+        )
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), self.make_irq(), missing_revision,
+            )
+
     def test_replay_duplicate_input_identity_is_rejected(self):
         replay = self.make_replay()
         duplicate_entries = (
