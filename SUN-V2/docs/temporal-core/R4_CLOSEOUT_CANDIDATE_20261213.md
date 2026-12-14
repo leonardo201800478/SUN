@@ -140,8 +140,13 @@ MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant
 **Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED; NO CANDIDATE SELECTED. No production CHRONOS/V2 code is authorized. The aggregate CI for the final PR HEAD must be PASS before integration; SKIPPED jobs remain SKIPPED, not PASS.
 
 
-## 9. Ares cache portability qualification — 14/12/2026
+## 9. Ares binary portability qualification — resolved (14/12/2026)
 
-The successful VDP differential #49217162916 used a cached ares binary that later failed with SIGILL on a different runner in #49217630918. Pinned ares v148 CMake defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native`; the previous cache key omitted CPU baseline. Therefore #49217162916 remains a runner-local software observation, not accepted portable-artifact evidence.
+The native cached ares binary used by #49217162916 later failed with SIGILL on another runner in #49217630918. This was a cache portability defect, not a VDP semantic mismatch. The pinned source defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native` in Release builds.
 
-The VDP workflow now builds ares with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), and keys/archives the binary by that baseline and toolchain identity. A fresh portable build and exact-ROM differential are required before N02 can be presented for owner acceptance. The previous PASS rows remain provisional until that rerun completes.
+The correction is complete:
+- Run #49218216596 built ares v148 with `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2). Portable binary artifact #16719726694, archive SHA-256 `986cfc7f451cc7ab7957a54c14a72a5d3bd8853b390e829622caacfcc770a78f`; binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`.
+- Build identity records GCC 13.3.0, CMake 3.31.6, Ninja 1.13.2 and runner CPU Intel Xeon Platinum 8573C.
+- Final VDP run #49218763768 at exact HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931` restored and validated the portable binary, skipped all build steps, migrated the cache to the corrected `cmake331-ninja113` key, and passed all five exact-ROM scenarios in both Mesen2 and ares.
+
+The old native cache is runner-specific and must not be reused. The portable x86-64-v2 artifact is the accepted reusable ares reference for this exact source/instrumentation/build configuration. Runtime dependencies remain installed and checked on every cache hit.
