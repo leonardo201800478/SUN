@@ -11,8 +11,8 @@
 
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
-| PR #1702 | BUS-A01/A04 independent model | `47e1023489ac7712756a2f02c044aa3121a80014` | 16/16 PASS, run #49313186974 | 16/16 PASS, run #49313186974 | run #49313187003 SUCCESS for applicable jobs |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `b2a061485c12afc5227fb73aea6690891537836e` | 37/37 PASS, run #49314219202 | 37/37 PASS, run #49314219202 | run #49314219099 SUCCESS for applicable jobs |
+| PR #1702 | BUS-A01/A04 independent model | `312c0f5e59ec37ba064cc7cd36df7cc83662009d` | 17/17 PASS, run #49314390517 | 17/17 PASS, run #49314390517 | run #49314390555 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `05fd02b7227162078e0f58183dedddb5678da356` | 37/37 PASS, run #49314481079 | 37/37 PASS, run #49314481079 | run #49314480712 SUCCESS for applicable jobs |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
@@ -125,4 +125,4 @@ Production CHRONOS/V2 remains prohibited until R5 receives explicit formal appro
 5. Compare temporal architecture proposals against R1/R2 and accepted R3/R4 evidence; issue decision-ready ADRs without selecting unmeasured structures.
 6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
 
-**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (17/17 and 37/37 on both Linux and Windows). The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
+**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (17/17 and 37/37 on both Linux and Windows), with applicable repository CI successful on each exact HEAD. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
