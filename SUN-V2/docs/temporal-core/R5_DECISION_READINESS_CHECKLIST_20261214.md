@@ -37,6 +37,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 | PR #1704 | Reconciliação documental; HEAD `f19f16c5deb3d71b6115e83f476659621ae00af0`; CI #49335562966 SUCCESS nos jobs aplicáveis | Conferir consistência com matriz vigente; closeout histórico de 30/11 não autoriza produção |
 | PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `4a67c63b2e1668bc5089ee63226dc73f50cdacc3`; CI #49337191004 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
 | PR #1706 | Este checklist; HEAD anterior `8a9a7a8584e7d9a6838b9f3a03dd03fe34c82e37`; CI #49335614445 SUCCESS; review automático Codex não executado por limite de uso | Atualizar rastreabilidade; revisão humana/adversarial permanece necessária |
+| PR #1707 | Proposta de decisão R5; HEAD inicial `98059c0a9b700103a0c4a21a1f321b24a491bbd7`; atualiza SHAs/CI dos modelos e mantém F como proposta não aceita | Revisar cada decisão proposta; responsável deve aceitar/rejeitar explicitamente; CI do HEAD documental atual pendente |
 | Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor | Usar critérios por item; não converter limitação em conformidade |
 | C16/R3 | Workloads sintéticos/candidate-local | Não usar para selecionar runtime, provar 60 FPS ou frame pacing |
 
