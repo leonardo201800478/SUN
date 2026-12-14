@@ -313,3 +313,10 @@ The Sega Mark III Software Reference Manual Rev. 1 specifies host-visible VDP ac
 The existing VDP diagnostic builder's `vram-back-to-back` fixture uses `LD BC,nn` (10T) + `LD A,n` (7T) + `OUT (C),A` (12T) per event. Adjacent OUT starts are 29T apart. The ROM does not establish a controlled display-enabled state or active-display phase, so this fixture is not a phase sweep and does not validate the 16T/29T hardware cadence. It is a repeatable 29T CPU-stimulus sequence only.
 
 **Next fixture refinement:** retain the existing ROM unchanged; add separately labelled 16T/29T cadence variants and a below-limit stress variant only with controlled display state and phase. Report OUT start-to-start and end-to-start separately. A corruption threshold is a throughput observation, not the internal COMMIT edge.
+
+
+### PSG integrated-interface distinction addendum — 14/12/2026
+
+The TI SN76489AN discrete-chip 32-clock READY handshake is not evidence for SMS1 integrated PSG WAIT behavior. SMS Power's 2016 discussion states that discrete SN76489 busy output is wired to Z80 `/WAIT` on SC-3000/SG-1000, while Sega VDP PSG versions do not expose that busy output. A 2018 discussion records that the available SMS schematic appears to connect `/WAIT` only to the cartridge port; Charles MacDonald's explanation of a faster/asynchronous integrated interface remains HYPOTHESIS. Classify these as community OBSERVATION / HYPOTHESIS, not Sega primary specification.
+
+**R1/R4 consequence:** do not import the discrete 32-clock READY/WAIT handshake or invent automatic TW for SMS1 PSG writes. This does not establish the internal PSG latch edge. Add a fastest-CPU stimulus with consecutive `OUT (C),r` instructions at 12T OUT-start spacing, while preserving the existing 19T fixture unchanged; compare 7E/7F and capture software state/PCM. This remains emulator OBSERVATION until hardware evidence exists.
