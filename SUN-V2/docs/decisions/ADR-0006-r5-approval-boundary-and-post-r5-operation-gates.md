@@ -1,6 +1,6 @@
 # ADR-0006 — fronteira entre aprovação arquitetural R5 e gates pós-R5 por operação
 
-- **Status:** PROPOSED — PENDING OWNER RATIFICATION.
+- **Status:** ACCEPTED FOR R5 CLOSEOUT — R5 GATE APPROVAL PENDING.
 - **Date:** 2026-12-14.
 - **Context:** SUN V2 / CHRONOS / SMS.
 - **Decision owner:** responsável pelo projeto SUN V2.
@@ -8,7 +8,7 @@
 - **Normative baseline:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 e R4 aprovados com limitações aceitas.
 - **Production status:** NOT AUTHORIZED until formal R5 approval.
 
-> Esta ADR registra a interpretação recomendada para eliminar a ambiguidade de governança. Não é uma aprovação do responsável, não altera a matriz normativa e não autoriza código de produção enquanto R5 não for formalmente aprovado.
+> Esta ADR consolida a interpretação adotada no fechamento arquitetural: R5 aprova arquitetura e autoriza iniciar a fatia delimitada; cada operação permanece bloqueada até seu gate pós-R5. A adoção desta fronteira não equivale à aprovação formal do gate R5 nem autoriza produção antes dessa aprovação.
 
 ## 1. Contexto
 
@@ -101,8 +101,8 @@ Divergências entre emuladores serão classificadas como OBSERVATION/UNKNOWN con
 ## 7. Registro de decisão
 
 - **Preparação autorizada:** continuidade do trabalho R5 e elaboração desta proposta.
-- **Ratificação desta ADR:** PENDING OWNER RATIFICATION.
-- **R5:** IN PROGRESS — NOT APPROVED.
+- **Decisão arquitetural:** ACCEPTED FOR R5 CLOSEOUT sob a autorização delegada de finalização concedida pelo responsável em 14/12/2026.
+- **R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal do responsável.
 - **Candidate selected:** NONE.
 - **Production CHRONOS/V2:** NOT AUTHORIZED.
 - **Effective date:** somente após registro explícito de aceite do responsável.
