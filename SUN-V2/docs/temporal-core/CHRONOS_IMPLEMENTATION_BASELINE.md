@@ -3,7 +3,7 @@
 **Data:** 2026-12-05
 **Estado:** DECISÃO TÉCNICA PROPOSTA PARA R5 — não é aprovação de gate nem autorização de código de produção
 
-> **Nota de governança vigente — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED e NO CANDIDATE SELECTED. Este documento é um conjunto de propostas para avaliação, não uma baseline ratificada. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher, single-thread, granularidade de avanço e interfaces continuam sujeitos à comparação contra R1 v0.3.22, R2 v0.3.22, evidências R3/R4 e revisão adversarial. A seção 5 não seleciona definitivamente uma estrutura de agenda; o dossiê R5 mantém essa decisão aberta. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
+> **Nota de governança vigente — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED; F foi aceito como arquitetura semântica; tipos concretos e estrutura de agenda permanecem adiados. Este documento é um conjunto de propostas para avaliação, não uma baseline ratificada. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher, single-thread, granularidade de avanço e interfaces continuam sujeitos à comparação contra R1 v0.3.22, R2 v0.3.22, evidências R3/R4 e revisão adversarial. A seção 5 não seleciona definitivamente uma estrutura de agenda; o dossiê R5 mantém essa decisão aberta. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
 
 > **Supersessão — 14/12/2026:** a decisão vigente foi consolidada em [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md): Modelo F aceito pelo responsável; política semântica de tempo exato e deadlines adotadas para o closeout; tipo concreto, estrutura física da agenda e otimizações permanecem adiados. Este documento é baseline de implementação e evidência histórica, não fonte de decisão vigente.
 
@@ -12,7 +12,7 @@
 
 ## 1. Proposta executiva para deliberação
 
-Avaliar o **CHRONOS híbrido mínimo F** como candidato de arquitetura para o SUN V2; nenhum candidato foi selecionado na R5 vigente:
+O **CHRONOS híbrido mínimo F** foi selecionado como arquitetura semântica; esta baseline descreve possibilidades de implementação e não seleciona tipos ou estruturas concretas:
 
 1. tempo virtual exato, com contadores inteiros e resto/fase racional;
 2. avanço dos dispositivos limitado pelo menor horizonte seguro, deadline autônomo, fronteira externa ou limite causal;
@@ -22,9 +22,9 @@ Avaliar o **CHRONOS híbrido mínimo F** como candidato de arquitetura para o SU
 6. coordenação determinística inicialmente single-thread;
 7. snapshot/replay como um único corte causal composto.
 
-A proposta F não exige lockstep global por T-state, quantum fixo universal, corrotinas, polling de todos os dispositivos ou um scheduler global que transforme cada transição interna em evento. Isso descreve o candidato F, não uma decisão ratificada contra todas as alternativas.
+A arquitetura F não exige lockstep global por T-state, quantum fixo universal, corrotinas, polling de todos os dispositivos ou um scheduler global que transforme cada transição interna em evento. A seleção semântica de F está aceita; as alternativas de implementação continuam abertas.
 
-O híbrido é uma hipótese de interesse para deliberação, não a escolha de engenharia aprovada. R3 não selecionou P-A, P-D ou P-E e não mediu P-F integrado; não existe vencedor demonstrado. As alternativas permanecem sujeitas à comparação adversarial da R5 vigente.
+F é a escolha semântica aprovada, não uma escolha de estruturas concretas. R3 não selecionou P-A, P-D ou P-E e não mediu P-F integrado; não há alegação de superioridade de performance. As alternativas de implementação permanecem adiadas.
 
 ## 2. Evidência aproveitável — e limites
 
