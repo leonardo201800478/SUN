@@ -157,3 +157,12 @@ The correction was validated:
 - The five exact-ROM VDP fixtures passed again in #49218763768. The binary is now accepted as the reusable portable ares reference for this pinned source/instrumentation/build configuration.
 
 The initial native cache remains runner-specific and must not be reused. Runtime dependencies continue to be installed and checked on every cache hit.
+
+
+## 8. Reconciliation audit — PSG executable identity pending (14/12/2026)
+
+The original ares PSG 12T observation in run #49196280195 is valid as a software observation tied to ares source commit `0aafd85789215e84e1e43415c07d4c88461b7899`, ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`, and the logged 6/12 state result. However, the workflow built with the default CMake command (`-DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms`), did not set `ARES_BUILD_LOCAL=OFF` or `ARES_ENABLE_MINIMUM_CPU=ON`, and did not record the executable SHA-256. Therefore the exact executable identity is **UNKNOWN** and the result must not be attributed to the portable VDP binary SHA `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`. The VDP binary uses a different instrumentation build and is not a substitute for the PSG-instrumented executable.
+
+PR [#1696](https://github.com/leonardo201800478/SUN/pull/1696), head `4ff82d9d390a3064263d59314e422a165b15612d`, adds a portable ares v148 PSG build with `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, x86-64-v2, a recorded executable SHA-256, toolchain/dependency manifest, and the exact same ROM/stimulus. Workflow #49276420143 is **IN PROGRESS** at this documentation snapshot. Its expected 6/12 observation, if reproduced, is a reproduction result only; it does not mean ares conforms. If the portable result differs, the divergence must be reconciled before final N02 disposition.
+
+**Updated N02 gate:** candidate PASS WITH ACCEPTED LIMITATION remains provisional; PSG binary-identity reconciliation is pending. R4 remains IN PROGRESS / NOT APPROVED and is not yet ready for formal owner acceptance. No physical console, electrical capture or hardware comparison is part of the acceptance path. Internal non-software-visible edges remain UNKNOWN; uncharacterized operations/profiles remain `BlockUnresolved`.
