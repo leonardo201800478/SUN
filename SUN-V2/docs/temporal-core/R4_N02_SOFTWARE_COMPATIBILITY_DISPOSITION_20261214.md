@@ -159,10 +159,38 @@ The correction was validated:
 The initial native cache remains runner-specific and must not be reused. Runtime dependencies continue to be installed and checked on every cache hit.
 
 
-## 8. Reconciliation audit — PSG executable identity pending (14/12/2026)
+## 8. Portable PSG rerun and source-level reconciliation (14/12/2026)
 
-The original ares PSG 12T observation in run #49196280195 is valid as a software observation tied to ares source commit `0aafd85789215e84e1e43415c07d4c88461b7899`, ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`, and the logged 6/12 state result. However, the workflow built with the default CMake command (`-DCMAKE_BUILD_TYPE=Release -DARES_CORES=ms`), did not set `ARES_BUILD_LOCAL=OFF` or `ARES_ENABLE_MINIMUM_CPU=ON`, and did not record the executable SHA-256. Therefore the exact executable identity is **UNKNOWN** and the result must not be attributed to the portable VDP binary SHA `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`. The VDP binary uses a different instrumentation build and is not a substitute for the PSG-instrumented executable.
+### Exact portable ares evidence
 
-PR [#1696](https://github.com/leonardo201800478/SUN/pull/1696), head `4ff82d9d390a3064263d59314e422a165b15612d`, adds a portable ares v148 PSG build with `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, x86-64-v2, a recorded executable SHA-256, toolchain/dependency manifest, and the exact same ROM/stimulus. The first workflow attempt #49276420143 **FAILED before running the fixture** because the probe script was not present on main; the portable executable did build and its provisional SHA-256 was `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`, but no PSG observation was produced. The missing probe harness was added to PR #1696 from the exact validation branch source. The corrected run #49277015324 on PR head `2d7446c46c320a986e5805d59ff0e360fc855bd8` is **IN PROGRESS**. Its expected 6/12 observation, if reproduced, is a reproduction result only; it does not mean ares conforms. If the portable result differs, the divergence must be reconciled before final N02 disposition.
+PR #1696 HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8`; workflow #49277015324 **SUCCESS**. The same fast-burst ROM and stimulus were executed against a portable ares v148 build:
 
-**Updated N02 gate:** candidate PASS WITH ACCEPTED LIMITATION remains provisional; PSG binary-identity reconciliation is pending. R4 remains IN PROGRESS / NOT APPROVED and is not yet ready for formal owner acceptance. No physical console, electrical capture or hardware comparison is part of the acceptance path. Internal non-software-visible edges remain UNKNOWN; uncharacterized operations/profiles remain `BlockUnresolved`.
+- ares source commit: `0aafd85789215e84e1e43415c07d4c88461b7899`.
+- ROM SHA-256: `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`.
+- Instrumentation script SHA-256: `2376f16d8e3bc04f4abe2797fc7a1d16e44442307e4928300a2c3faa967dc039`.
+- Build: Release, SMS core, `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, x86-64-v2; GCC 13.3.0, CMake 3.31.6, Ninja 1.13.2; runner AMD EPYC 7763.
+- **PSG-instrumented executable SHA-256:** `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`.
+- Artifact #16745393430, ZIP SHA-256 `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`.
+- JSON SHA-256 `59c3d13afbc4090a4b1a7300feb09e4964f7cd5bb2426af0bfad04cff391d4a1`; raw trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`.
+- Result: 12 writes matched, 12 post-write states checked, 6 PASS / 6 FAIL. The six failures are the six DATA bytes following volume latches; the six LATCH bytes pass. The result is an OBSERVATION of ares behavior, not a conformance PASS.
+
+The PSG executable is a distinct instrumented build from the VDP executable SHA `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`; hashes must not be conflated. Both are portable x86-64-v2 builds for their respective instrumentation.
+
+### Source-level explanation — not a vote count
+
+The 6/12 discrepancy is explained by the pinned emulator source:
+
+- **ares v148** `ares/component/audio/sn76489/sn76489.cpp`, blob `f023c0979d4932ab77b3a4518207cb9cde98e153`, `SN76489::write()`: after a volume latch sets `latch.type=1`, a subsequent DATA byte reaches `else if(!latch.type)`; therefore the DATA byte is ignored for a volume-latched register. This directly matches the six post-write state mismatches.
+- **Mesen2 2.1.1** `Core/SMS/SmsPsg.cpp`, blob `54014d9f9ee85ced57e25f9e7c141042de43af63`, `SmsPsg::Write()`: the selected register is retained; when `volReg` is true, every write updates the volume register from the low four bits, including DATA bytes.
+- **Gearsystem 3.9.27** `src/audio/Sms_Apu.cpp`, blob `72f0ead3b40b3b1a6905127dc7ea132837bad811`, `Sms_Apu::write_data()`: when the latched register is volume, every write updates both `volume` and `volume_reg` from the low four bits.
+- SMS Power's SN76489 software reference explicitly states that a DATA byte updates the low four bits of a volume register and gives a volume-latch + DATA example; it also describes the DATA byte as not ignored. <https://www.smspower.org/Development/SN76489>
+
+Therefore, this is not evidence of an SMS physical timing edge or a need to infer silicon microtiming. It is a **software-visible implementation divergence in ares v148's volume-DATA handling**, reproduced with an exact portable binary and explained by its source. Gearsystem and Mesen2 implement the documented register protocol for this case. The disposition is not based on a two-to-one vote.
+
+### Updated N02 disposition
+
+**PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE.** The ares discrepancy is bounded to the tested volume-DATA behavior and identified as a reference-emulator implementation defect relative to the software protocol description and the pinned source comparisons. The N02 claim remains limited to the PSG fast-burst fixture and five VDP readback scenarios; it does not generalize to all PSG registers, VDP flags, read-ahead, or internal phases.
+
+The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
+
+No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document.
