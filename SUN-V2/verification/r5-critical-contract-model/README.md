@@ -9,7 +9,7 @@
 - BUS-A05: Failed preserves the committed prefix and pending suffix; retry is observational; only explicit owner recovery advances the suffix.
 - BUS-A06: a composite snapshot requires every profile-declared participant payload at the same causal cut, plus WAIT, IRQ/acknowledge, replay identity/log/cursor.
 - BUS-A07: operation boundaries are tied to typed device/profile/revision/operation/evidence/contract provenance.
-- BUS-A08: A(E) is calculated only after the complete participant set and every exact conversion are available; integer-ratio conversion preserves division remainder/phase across chunking and snapshot/restore; accepted inputs invalidate participant horizons; late admission is rejected before mutation.
+- BUS-A08: input and cancellation admission both use A(E), calculated only after the complete participant set and every exact conversion are available; integer-ratio conversion preserves division remainder/phase across chunking and snapshot/restore; accepted inputs/cancellations invalidate participant horizons; late admission is rejected before mutation.
 - R1 §§16.8–16.11: WAIT/TW source and progress, IRQ acknowledge invariants, replay cursor prefix, restore operation identity and caller-owned RestoreRegistry continuity.
 
 ## Run
