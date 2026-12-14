@@ -118,15 +118,15 @@ PR #1671 foi integrada por squash. O pacote `verification/r4_n02/` agora demonst
 
 **O que avançou:** fronteira global completa, conversão racional exata, precedência de invariantes estruturais, precedência de A(E) sobre classificação local, distinção KNOWN_NONE/DECLARED/UNKNOWN, boundary coincidente atômica e cancelamento antes/no/depois da boundary.
 
-**O que não foi resolvido:** mapa físico operation/device/profile para SMS1; irreversibilidade por operação/dispositivo/revisão de placa; integração da boundary local com participantes reais de A(E); semântica física de SAMPLE/COMMIT e efeitos externos. Mesen2 permanece OBSERVATION de implementação, não autoridade de hardware.
+**O que não foi resolvido:** semântica de compatibilidade software por operação/dispositivo/perfil SMS1; integração da boundary local com participantes reais de A(E); efeitos observáveis de SAMPLE/COMMIT ainda não reconciliados entre referências. Mesen2 é uma implementação comparativa, não autoridade absoluta.
 
 ### Próxima fatia obrigatória
 
-1. Construir matriz operation/device/profile para SMS1, separando NTSC/PAL e revisões de placa comprovadas.
-2. Para cada linha, registrar SAMPLE, COMMIT, reversibilidade, boundary irreversível, propagação externa, cancelamento e snapshot.
-3. Vincular cada conclusão a manual/esquema/medição primária; manter UNKNOWN quando a fonte não sustentar o ponto.
-4. Usar Mesen2 somente para gerar casos diferenciais e observações de implementação.
-5. Revisar o ledger Rust contra a matriz sem alterar produção antes de R5.
+1. Manter a matriz operation/device/profile limitada aos perfis e operações relevantes ao conjunto de jogos SMS suportado.
+2. Para cada operação, registrar o comportamento software-visível de SAMPLE/COMMIT, efeitos, cancelamento e snapshot conforme documentação e implementações de referência.
+3. Vincular conclusões a fontes técnicas e a versões/commits exatos de emuladores; classificar divergências e UNKNOWN sem votação por maioria.
+4. Usar Mesen2, MAME, ares e Gearsystem seletivamente como referências comparativas independentes, conforme o subsistema e a questão investigada.
+5. Revisar o ledger Rust contra as semânticas de compatibilidade estabelecidas, sem alterar produção antes de R5. Não exigir captura ou comparação com console físico.
 
 R4 permanece IN PROGRESS / BLOCKED. N02 OPEN/HIGH; R5 BLOCKED. Não selecionar candidato nem iniciar implementação de produção.
 
