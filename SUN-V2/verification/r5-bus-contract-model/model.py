@@ -252,6 +252,13 @@ class AdapterModel:
                     for marker, receipt in records.items()
                 ):
                     raise InvalidInput(f"snapshot has invalid {stream} receipt identity")
+            expected_effects = [
+                (marker, tx.commits[marker].value)
+                for marker in tx.descriptor.commit_plan
+                if marker in tx.commits
+            ]
+            if tx.effects != expected_effects:
+                raise InvalidInput("snapshot commit receipts and effect ledger diverge")
             if tx.status == "completed" and (
                 tx.terminal_result is None or tx.failure is not None
                 or any(marker not in tx.samples for marker in tx.descriptor.sample_plan)
