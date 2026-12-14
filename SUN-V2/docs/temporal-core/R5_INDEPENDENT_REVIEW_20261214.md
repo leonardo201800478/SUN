@@ -57,4 +57,12 @@ As revisões não declaram BUS-A01/A04 corrigidos. BUS-A02..A08 ainda requerem i
 
 ## Estado da revisão após as correções
 
-Os findings de governança foram tratados nos documentos do branch. Este parecer inicial permanece ligado ao baseline `d33ccec1e00bd29c68033c42240290edba01f6cb`; ele não é a revisão final do pacote. A revisão final e os checks aplicáveis são vinculados ao HEAD atual da PR #1711; um novo commit exige nova revisão e validação antes do início de produção.
+Os findings de governança foram tratados nos documentos do branch. O parecer inicial acima permanece ligado ao baseline `d33ccec1e00bd29c68033c42240290edba01f6cb`.
+
+### Revisão complementar do commit `94a61e2d4bbe06f55502b9a5d2c2fa92441b1747`
+
+**Veredito:** `BLOCKED` para autorização de produção. A revisão estática não encontrou nova inconsistência textual bloqueadora no escopo examinado. A revisão e os checks aplicáveis ainda não foram confirmados no remoto para este SHA; isso significa `NOT RUN/NOT VERIFIED`, não falha de CI. A comparação revisada abrangeu 21 arquivos Markdown, incluindo as instruções, roadmap, closeout, ADRs, gates pós-R5 e escopo SMS.
+
+**Finding operacional:** o relatório inicial não era uma revisão final do HEAD atual, e não havia resultado de checks aplicáveis para o commit `94a61e2`. A revisão complementar registra este commit, mas a atualização deste próprio documento cria um novo SHA. Após publicar essa alteração, repetir a revisão no novo HEAD e registrar/verificar os checks desse mesmo SHA. `SKIPPED` não é `PASS`.
+
+Os riscos e limites técnicos listados acima permanecem inalterados. A aprovação arquitetural R5 do responsável não autoriza produção enquanto a revisão final e os checks aplicáveis não passarem no HEAD atual da PR #1711. Qualquer commit novo exige repetir a validação; a PR deve permanecer aberta e sem merge.
