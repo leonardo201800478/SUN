@@ -1,0 +1,363 @@
+import unittest
+from dataclasses import replace
+
+from model import (
+    AdmissionBook, AdmissionSpec, Blocked, BoundaryProvenance,
+    EffectLedger, EffectSpec, IndeterminateCausalOrder, InputEntry,
+    InterruptRecord, InvalidInput, LateInput, Participant, ReplayEnvelope,
+    ReplayIdentity, RestoreRegistry, SnapshotArtifact, UnsupportedSnapshot,
+    WaitRecord, ParticipantPayload, apply_atomic_effects, capture_snapshot,
+    digest, restore_snapshot, validate_boundary,
+)
+
+
+class AdmissionFrontierTests(unittest.TestCase):
+    def make_book(self):
+        return AdmissionBook(
+            AdmissionSpec("cpu", ("cpu", "vdp", "psg"), watermark_common=80),
+            {
+                "cpu": Participant("cpu", 91),
+                "vdp": Participant("vdp", 88),
+                "psg": Participant("psg", 84),
+            },
+        )
+
+    def test_incomplete_participant_set_blocks_without_mutation(self):
+        book = self.make_book()
+        del book.participants["psg"]
+        before = book.state_digest()
+        with self.assertRaises(Blocked):
+            book.accept("input-1", 100, "payload")
+        self.assertEqual(book.state_digest(), before)
+
+    def test_invalid_conversion_is_indeterminate_not_partial_maximum(self):
+        book = self.make_book()
+        book.participants["psg"] = Participant("psg", 84, conversion_valid=False)
+        before = book.state_digest()
+        with self.assertRaises(IndeterminateCausalOrder):
+            book.accept("input-1", 1000, "payload")
+        self.assertEqual(book.state_digest(), before)
+
+    def test_AE_uses_all_participants_and_watermark(self):
+        book = self.make_book()
+        self.assertEqual(book.frontier(), 91)
+        accepted = book.accept("input-1", 92, "payload")
+        self.assertEqual(accepted, ("input-1", 92, "payload"))
+
+    def test_equal_or_earlier_timestamp_is_late_without_mutation(self):
+        book = self.make_book()
+        before = book.state_digest()
+        for instant in (91, 80, 90):
+            with self.subTest(instant=instant):
+                with self.assertRaises(LateInput):
+                    book.accept(f"input-{instant}", instant, "payload")
+                self.assertEqual(book.state_digest(), before)
+
+    def test_batch_validation_is_atomic(self):
+        book = self.make_book()
+        before = book.state_digest()
+        batch = (
+            ("first", 92, "a"),
+            ("invalid-middle", 91, "b"),
+            ("last", 95, "c"),
+        )
+        with self.assertRaises(LateInput):
+            book.accept_batch(batch)
+        self.assertEqual(book.state_digest(), before)
+        self.assertEqual(book.accepted, [])
+
+    def test_batch_duplicate_identity_rejected_before_mutation(self):
+        book = self.make_book()
+        before = book.state_digest()
+        with self.assertRaises(InvalidInput):
+            book.accept_batch((("same", 92, "a"), ("same", 93, "b")))
+        self.assertEqual(book.state_digest(), before)
+
+    def test_full_batch_retry_is_idempotent_partial_overlap_is_invalid(self):
+        book = self.make_book()
+        batch = (("a", 92, "A"), ("b", 93, "B"))
+        self.assertEqual(book.accept_batch(batch), batch)
+        before = book.state_digest()
+        self.assertEqual(book.accept_batch(batch), batch)
+        self.assertEqual(book.state_digest(), before)
+        with self.assertRaises(InvalidInput):
+            book.accept_batch((("a", 92, "A"), ("c", 94, "C")))
+        self.assertEqual(book.state_digest(), before)
+
+
+class EffectAtomicityAndCancellationTests(unittest.TestCase):
+    def test_staged_atomic_effect_failure_does_not_publish_prefix(self):
+        initial = {"device": [0]}
+        def first(state):
+            state["device"].append(1)
+            return state
+        def failing(state):
+            state["device"].append(2)
+            raise RuntimeError("injected-between-subeffects")
+        with self.assertRaises(RuntimeError):
+            apply_atomic_effects(initial, (first, failing))
+        self.assertEqual(initial, {"device": [0]})
+
+    def test_partial_effect_failure_preserves_prefix_and_recovery_runs_suffix(self):
+        ledger = EffectLedger(
+            owner="bus",
+            plan=(EffectSpec("read-sample", False), EffectSpec("write-commit", True)),
+        )
+        calls = []
+        ledger.apply_next(lambda: calls.append("sample") or 0x5A)
+        ledger.fail("injected-after-sample")
+        before = ledger.retry()
+        self.assertEqual(before["committed"], (("read-sample", 0x5A),))
+        self.assertEqual(before["pending"], ("write-commit",))
+        self.assertEqual(ledger.retry(), before)
+        self.assertEqual(calls, ["sample"])
+
+        ledger.recover("bus", {"write-commit": lambda: calls.append("commit") or "written"})
+        self.assertEqual(calls, ["sample", "commit"])
+        self.assertEqual(ledger.status, "pending")
+        self.assertEqual(tuple(ledger.committed), ("read-sample", "write-commit"))
+
+    def test_reversible_committed_effect_does_not_automatically_close_cancel_window(self):
+        ledger = EffectLedger(
+            owner="bus",
+            plan=(EffectSpec("reversible-stage", False), EffectSpec("later-effect", True)),
+        )
+        ledger.apply_next(lambda: "reversible-result")
+        result = ledger.cancel("owner-cancelled")
+        self.assertEqual(result, ("cancelled", "owner-cancelled"))
+        self.assertEqual(ledger.committed, {"reversible-stage": "reversible-result"})
+
+    def test_cancel_after_first_irreversible_effect_is_rejected_without_mutation(self):
+        ledger = EffectLedger(
+            owner="bus",
+            plan=(EffectSpec("reversible", False), EffectSpec("irreversible", True)),
+        )
+        ledger.apply_next(lambda: "r")
+        ledger.apply_next(lambda: "i")
+        before = ledger.retry()
+        with self.assertRaises(LateInput):
+            ledger.cancel("too-late")
+        self.assertEqual(ledger.retry(), before)
+
+
+class BoundaryProvenanceTests(unittest.TestCase):
+    def test_exact_device_profile_revision_operation_is_required(self):
+        provenance = BoundaryProvenance(
+            "sms-vdp", "SMS1-NTSC", "315-5124-r1", "data-port-write",
+            "evidence-001", "OBSERVATION", "R1-v0.3.22",
+        )
+        self.assertTrue(validate_boundary(
+            provenance, device_id="sms-vdp", profile="SMS1-NTSC",
+            revision="315-5124-r1", operation="data-port-write",
+        ))
+        with self.assertRaises(InvalidInput):
+            validate_boundary(
+                provenance, device_id="sms-vdp", profile="SG1000-NTSC",
+                revision="315-5124-r1", operation="data-port-write",
+            )
+
+    def test_unknown_boundary_cannot_authorize_effect(self):
+        provenance = BoundaryProvenance(
+            "sms-vdp", "SMS1-NTSC", "315-5124-r1", "data-port-write",
+            "evidence-unknown", "UNKNOWN", "R1-v0.3.22",
+        )
+        with self.assertRaises(UnsupportedSnapshot):
+            validate_boundary(
+                provenance, device_id="sms-vdp", profile="SMS1-NTSC",
+                revision="315-5124-r1", operation="data-port-write",
+            )
+
+
+class CompositeSnapshotTests(unittest.TestCase):
+    PROFILE = "SMS1-NTSC"
+    REQUIRED = ("chronos", "cpu", "bus", "wait", "irq", "vdp", "psg")
+
+    def make_wait(self):
+        return WaitRecord(
+            "fixture_wait", 2, 1, 1,
+            (("T2", True), ("TW1", True)),
+            "WAITING", "TW2", "progress-token-1",
+        )
+
+    def make_irq(self):
+        return InterruptRecord(
+            "INT", True, True, False, "present", "pending"
+        )
+
+    def make_replay(self):
+        identity = ReplayIdentity(
+            "replay-1", "a" * 64, "b" * 64, "R1-v0.3.22",
+            "R2-model-v1", self.PROFILE, "line-root",
+        )
+        entries = (
+            InputEntry(1, "input-1", "p1"),
+            InputEntry(2, "input-2", "p2"),
+            InputEntry(3, "input-3", "p3"),
+        )
+        return ReplayEnvelope(
+            identity, entries, 2, ("input-1", "input-2"),
+            ReplayEnvelope.expected_digest(entries),
+        )
+
+    def make_payloads(self, cut_id="cut-100"):
+        return tuple(
+            ParticipantPayload(name, 1, self.PROFILE, cut_id, f"sha-{name}")
+            for name in self.REQUIRED
+        )
+
+    def make_snapshot(self):
+        return capture_snapshot(
+            self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+            self.make_wait(), self.make_irq(), self.make_replay(),
+        )
+
+    def test_missing_required_component_is_unsupported(self):
+        payloads = self.make_payloads()[:-1]
+        with self.assertRaises(UnsupportedSnapshot):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, payloads,
+                self.make_wait(), self.make_irq(), self.make_replay(),
+            )
+
+    def test_inconsistent_causal_cut_is_unsupported(self):
+        payloads = self.make_payloads()
+        payloads = payloads[:-1] + (
+            ParticipantPayload("psg", 1, self.PROFILE, "cut-other", "sha-psg"),
+        )
+        with self.assertRaises(UnsupportedSnapshot):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, payloads,
+                self.make_wait(), self.make_irq(), self.make_replay(),
+            )
+
+    def test_wait_unknown_is_not_converted_to_inactive(self):
+        wait = replace(self.make_wait(), source="UNKNOWN")
+        with self.assertRaises(UnsupportedSnapshot):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                wait, self.make_irq(), self.make_replay(),
+            )
+
+    def test_waiting_snapshot_preserves_source_budget_samples_and_resume_point(self):
+        artifact = self.make_snapshot()
+        self.assertEqual(artifact.wait.source, "fixture_wait")
+        self.assertEqual(artifact.wait.automatic_tws_consumed, 1)
+        self.assertEqual(artifact.wait.external_tws_consumed, 1)
+        self.assertEqual(artifact.wait.next_sample_point, "TW2")
+        self.assertEqual(artifact.wait.progress_token, "progress-token-1")
+
+    def test_irq_unreachable_state_and_unknown_effect_are_rejected(self):
+        invalid = replace(self.make_irq(), accepted="NMI")
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), invalid, self.make_replay(),
+            )
+        unknown = replace(self.make_irq(), device_effect_presence="unknown")
+        with self.assertRaises(UnsupportedSnapshot):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), unknown, self.make_replay(),
+            )
+
+    def test_closed_ack_with_pending_required_effect_is_rejected(self):
+        impossible = replace(self.make_irq(), acknowledge_active=False)
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), impossible, self.make_replay(),
+            )
+
+    def test_replay_cursor_is_consumed_prefix_and_future_inputs_remain(self):
+        artifact = self.make_snapshot()
+        self.assertEqual(artifact.replay.input_cursor, 2)
+        self.assertEqual(artifact.replay.consumed_ids, ("input-1", "input-2"))
+        self.assertEqual(artifact.replay.entries[2].input_id, "input-3")
+
+    def test_replay_digest_and_cursor_mismatch_are_rejected(self):
+        replay = self.make_replay()
+        bad_digest = replace(replay, log_digest="0" * 64)
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), self.make_irq(), bad_digest,
+            )
+        bad_cursor = replace(replay, input_cursor=1)
+        with self.assertRaises(InvalidInput):
+            capture_snapshot(
+                self.PROFILE, "cut-100", self.REQUIRED, self.make_payloads(),
+                self.make_wait(), self.make_irq(), bad_cursor,
+            )
+
+    def test_restore_is_atomic_and_registry_is_caller_owned(self):
+        artifact = self.make_snapshot()
+        active_state = {"generation": 8, "line": "line-root"}
+        before = dict(active_state)
+        with self.assertRaises(InvalidInput):
+            restore_snapshot(
+                artifact, expected_profile=self.PROFILE, parent_line="line-root",
+                restore_operation_id="restore-1", new_line_id="line-child-1",
+                registry=None,
+            )
+        self.assertEqual(active_state, before)
+
+        machine, registry = restore_snapshot(
+            artifact, expected_profile=self.PROFILE, parent_line="line-root",
+            restore_operation_id="restore-1", new_line_id="line-child-1",
+            registry=RestoreRegistry(),
+        )
+        self.assertEqual(machine.causal_line_id, "line-child-1")
+        self.assertEqual(machine.input_cursor, 2)
+        self.assertEqual(len(registry.records), 1)
+        self.assertEqual(active_state, before)
+
+    def test_restore_retry_is_idempotent_and_conflicting_reuse_rejected(self):
+        artifact = self.make_snapshot()
+        machine, registry = restore_snapshot(
+            artifact, expected_profile=self.PROFILE, parent_line="line-root",
+            restore_operation_id="restore-1", new_line_id="line-child-1",
+            registry=RestoreRegistry(),
+        )
+        retry, same_registry = restore_snapshot(
+            artifact, expected_profile=self.PROFILE, parent_line="line-root",
+            restore_operation_id="restore-1", new_line_id="line-child-1",
+            registry=registry,
+        )
+        self.assertEqual(retry, machine)
+        self.assertEqual(same_registry, registry)
+
+        with self.assertRaises(InvalidInput):
+            restore_snapshot(
+                artifact, expected_profile=self.PROFILE, parent_line="line-root",
+                restore_operation_id="restore-1", new_line_id="line-child-conflict",
+                registry=registry,
+            )
+
+    def test_distinct_restore_operation_creates_sibling_line(self):
+        artifact = self.make_snapshot()
+        _, registry = restore_snapshot(
+            artifact, expected_profile=self.PROFILE, parent_line="line-root",
+            restore_operation_id="restore-a", new_line_id="line-a",
+            registry=RestoreRegistry(),
+        )
+        sibling, registry2 = restore_snapshot(
+            artifact, expected_profile=self.PROFILE, parent_line="line-root",
+            restore_operation_id="restore-b", new_line_id="line-b",
+            registry=registry,
+        )
+        self.assertEqual(sibling.causal_line_id, "line-b")
+        self.assertEqual(len(registry2.records), 2)
+        self.assertNotEqual(registry2.records[0].child_line, registry2.records[1].child_line)
+
+    def test_restore_rejects_profile_mismatch_without_publishing(self):
+        artifact = self.make_snapshot()
+        with self.assertRaises(InvalidInput):
+            restore_snapshot(
+                artifact, expected_profile="SG1000-NTSC", parent_line="line-root",
+                restore_operation_id="restore-1", new_line_id="line-child",
+                registry=RestoreRegistry(),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
