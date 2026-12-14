@@ -28,6 +28,7 @@ BUS-A01 and BUS-A04 remain confirmed, reproducible gaps in the candidate adapter
 ### Prior findings
 
 - N01: PASS WITH LIMITATION; profile time-base decisions remain for R5.
+- N02: OWNER-ACCEPTED — PASS WITH ACCEPTED LIMITATION for the exact PSG 12T stimulus and five VDP fixtures; untested operations/profiles remain UNKNOWN or NOT RUN.
 - N03: PASS WITH ACCEPTED LIMITATION; preserve W06/W07 UNKNOWN.
 - N04: ACCEPTED — candidate-local snapshots only.
 - N05: SYNTHETIC OBSERVATION; no candidate winner.
@@ -37,7 +38,9 @@ BUS-A01 and BUS-A04 remain confirmed, reproducible gaps in the candidate adapter
 - N09: PASS WITH SCOPE for the tested disposable lifecycle; it does not prove the Rust adapter or integrated SMS runtime.
 - R4-011/S8-S9 and R4-012 remain limited to the documented candidate-local dispositions; neither establishes full-machine transaction recovery or snapshots.
 
-## 3. R4-N02 — remaining blocker
+## 3. R4-N02 — evidence and bounded disposition
+
+**Current status:** R4-N02 is CLOSED WITH ACCEPTED LIMITATIONS under §12. This section preserves the supporting analysis; statements below that N02 is OPEN/HIGH or awaits the Mesen2/VDP runtime comparison are superseded by the completed evidence and §12. The accepted boundary remains the exact PSG 12T stimulus and five VDP readback fixtures listed in the current N02 disposition.
 
 ### Established
 
@@ -48,22 +51,22 @@ BUS-A01 and BUS-A04 remain confirmed, reproducible gaps in the candidate adapter
    **Volume DATA-byte implementation divergence:** Mesen2's pinned SMS PSG source applies `value & 0x0F` to the volume register for either byte form; ares v148's generic SN76489 source ignores non-latch writes when the latched type is volume; Gearsystem's pinned SMS PSG source updates the low four bits for either form. This is a source-level implementation comparison. The discrete TI SN76489AN datasheet describes a different chip interface and does not settle integrated SMS1 PSG behavior; keep device profiles separate.
 
    **12T fastest-OUT runtime:** the corrected fast-burst ROM uses six consecutive `OUT (C),r` writes per port, 12T between OUT starts, and distinct expected volume states 15,0,15,5,15,10. Gearsystem 3.9.27 completed 12/12 state checks on ports 7E and 7F; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`, artifact digest `sha256:a766c476735194ed7cd4eb216963e5873e73d14408a714f83f46be201d63622d`, workflow #49196280138. Exact-SHA SUN V2 CI #49196280200 passed the generator tests and ROM generation. ares v148 run #49196280195 completed the fast-burst job with 6/12 state matches while all 12 writes were dispatched: the six latch bytes matched, but all six continuation DATA bytes left the previous volume at 15. The run pinned ares v148 source `0aafd85789215e84e1e43415c07d4c88461b7899` and resolved `[Sega] Master System (NTSC-U)` / `Model::MasterSystemI` preference. This is an implementation divergence, not proof of an internal device edge. The result is emulator software evidence only.
-4. The VDP source audit compares three pinned implementations: Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME and ares v148 mutate VRAM/CRAM synchronously in their software data-write handlers. This is a software implementation divergence, not a vote: none of the three implementations is treated as an absolute authority. The ares cross-check and VDP access-rate evidence were added to PR #1685 HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`; runtime VDP differential remains NOT RUN. The Mark III manual Rev. 1 page 12 specifies software access intervals of 16T during VBlank and 29T during active video, including VRAM, CRAM and internal registers. These values constrain the diagnostic stimulus; they do not select the emulator's internal scheduling model. Existing VDP-W03 emits 29T between OUT starts and does not synchronize display state/phase, so it is not an active-display phase test.
+4. The VDP source audit compares three pinned implementations: Mesen2 queues VRAM/CRAM writes for a modeled available slot; MAME and ares v148 mutate VRAM/CRAM synchronously in their software data-write handlers. This is a software implementation divergence, not a vote: none of the three implementations is treated as an absolute authority. The ares cross-check and VDP access-rate evidence were added to PR #1685 HEAD `7a76c7841fef821571e819dd9fe21608656f92d2`. Later runtime differential #49219133294 passed five bounded fixtures on Mesen2/ares portable; it does not cover active-display phase or general scheduling. The Mark III manual Rev. 1 page 12 specifies software access intervals of 16T during VBlank and 29T during active video, including VRAM, CRAM and internal registers. These values constrain the diagnostic stimulus; they do not select the emulator's internal scheduling model. Existing VDP-W03 emits 29T between OUT starts and does not synchronize display state/phase, so it is not an active-display phase test.
 5. VDP status/data reads have documented or implementation-observed software-visible effects; the internal timing relationship between CPU SAMPLE and destructive device-state mutation remains UNKNOWN.
 
 ### Still UNKNOWN / BLOCKED
 
-- Software-visible compatibility semantics for the SMS1 PSG fast DATA-write sequence remain divergent between pinned implementations (Gearsystem 3.9.27 versus ares v148); the same 12T stimulus still needs an equivalent Mesen2 runtime result.
-- VDP data/control write scheduling differs in pinned source implementations; the existing diagnostic fixtures still need controlled runtime comparison for the discriminating write/read sequences.
+- The exact PSG 12T stimulus produced 12/12 state checks in Gearsystem 3.9.27 and Mesen2 2.1.1 and 6/12 in ares v148. Source audit explains the tested ares volume-DATA divergence. The owner accepted N02 only for this stimulus; other PSG registers/aliases and physical latch edges remain UNKNOWN.
+- VDP data/control write scheduling differs across pinned source implementations. The five named readback fixtures pass in Mesen2 2.1.1 and ares v148 portable; this does not establish active-display phase, exhaustive read-ahead, status-flag behavior or a universal scheduling model.
 - Destructive read effects, gate-array/mapper/peripheral behavior and device-side INT-acknowledge semantics remain to be classified per supported operation/profile from available documentation and emulator evidence.
 - Composition of established operation-local software boundaries with the complete participant frontier A(E) must remain consistent with R1/R2.
 - Internal device edges not exposed by the software evidence remain UNKNOWN; they are not treated as missing required tests.
 
-**Disposition:** R4-N02 remains OPEN / HIGH because software-visible compatibility behavior is not yet reconciled for the supported SMS1 scope. Keep `BlockUnresolved` for an operation/profile whose deterministic software behavior is not established; this does not require disconnecting operations already characterized. Do not claim support for an unresolved operation or claim full SMS1 compatibility from the current evidence.
+**Disposition:** R4-N02 is CLOSED WITH ACCEPTED LIMITATIONS for the tested PSG 12T sequence and five VDP fixtures. Keep `BlockUnresolved` for operation/profile behavior that remains uncharacterized; do not claim support beyond the accepted evidence boundary. The remaining UNKNOWN/NOT RUN items are R5 preconditions, not a reopened N02 blocker.
 
 ## 4. Rust bus-adapter source audit — BUS-A01..A08
 
-Source audit: PR #1687, updated HEAD `2e38e4101b6cb5a01cdfb48b0780da9e513ba9a0`; source review only, no production changes or runtime execution claimed. Source review only; no production changes or runtime execution claimed.
+Source audit: PR #1687, updated HEAD `2e38e4101b6cb5a01cdfb48b0780da9e513ba9a0`; source review only, no production changes or runtime execution claimed.
 
 | Finding | Result | Required R5 treatment |
 |---|---|---|
@@ -84,8 +87,8 @@ The associated BUS-M01/M02/M03, BUS-E02, BUS-T01/T02/T03, BUS-F01, BUS-S01, BUS-
 
 The following evidence is already integrated into the current `main` snapshot and is part of this R4 review:
 
-- **PR #1685 — VDP operation-boundary source audit:** validated HEAD `88001e8bbc133b10cab763e89824309438ed06d2`, merged as `d3af8509b0ec1ae3124523c8315b710f3d5fcfe4`; source audit only. The runtime differential remains NOT RUN.
-- **PR #1686 — VDP diagnostic fixtures:** merged as `33c3e28006ce4171731f0f7d48e873c846bf4194`; generator tests and fixture generation passed. Diagnostic execution against reference emulators remains NOT RUN.
+- **PR #1685 — VDP operation-boundary source audit:** validated HEAD `88001e8bbc133b10cab763e89824309438ed06d2`, merged as `d3af8509b0ec1ae3124523c8315b710f3d5fcfe4`; source audit only. Later runtime differential #49219133294 passed five bounded fixtures; see §11 and the current N02 disposition.
+- **PR #1686 — VDP diagnostic fixtures:** merged as `33c3e28006ce4171731f0f7d48e873c846bf4194`; generator tests and fixture generation passed. Later execution in #49219133294 passed five fixtures on Mesen2/ares portable.
 - **PR #1687 — bus transaction/restore source audit:** merged as `b0c1a28e24db4bf71a3e798b6fb8a9823676b291`. BUS-A01..A08 remain documented candidate findings/preconditions; no production implementation was changed by the audit.
 - **PR #1688 — VDP diagnostic quality-gate correction:** included through the #1686 integration (`3f9950e2d9eb7e0c69c979b0fb231f7bd57d575c`).
 - **PR #1690 — adversarial bus probes:** merged with main at `914067f546a9071a2c6fbe319462542683b93fe6`. BUS-A01 and BUS-A04 were reproduced; a probe PASS means the candidate gap was reproduced, not that the adapter conforms. BUS-A02/A03/A05/A06/A07/A08 remain source-audit findings/preconditions.
@@ -96,17 +99,17 @@ The following evidence is already integrated into the current `main` snapshot an
 
 The software-reference policy remains selective: use a pinned implementation when it addresses a concrete discrepancy; do not run broad emulator surveys or decide by majority. Every result remains tied to its ROM SHA, profile, emulator version/commit, initial state, stimulus and observable output.
 
-## 6. R4 remaining software evidence work
+## 6. R5 preconditions arising from N02
 
-R4-N02 remains OPEN/HIGH while the software compatibility discrepancies above remain unresolved. Continue with the smallest discriminating software work already identified by the project:
+N02 is closed with accepted limitations for the exact PSG 12T stimulus and five VDP readback fixtures. The remaining work is not an R4 blocker. It is R5 implementation and compatibility work for uncharacterized operations and profiles.
 
-1. Run the exact 12T PSG fast-burst ROM against the pinned Mesen2 build, using the same ROM SHA, SMS1 NTSC-U profile, reset path and state assertions used for Gearsystem/ares. Compare the result with the existing Gearsystem 3.9.27 and ares v148 artifacts. Do not decide by majority; reconcile runtime results with the pinned source paths and the documented software-visible register protocol.
-2. Execute the already-generated VDP diagnostic fixtures against the pinned Mesen2/MAME/ares implementations, prioritizing the back-to-back write and write-then-read/status cases that distinguish queued and synchronous software models. Record exact ROM SHA, emulator revision, profile, state and observable deltas. Do not decide by majority.
-3. Keep destructive-read, mapper, gate-array, peripheral and acknowledge behavior limited to operations relevant to the supported SMS gameplay scope; use existing source/documentation evidence and targeted software probes only where a material ambiguity remains.
-4. Preserve `BlockUnresolved` for an operation/profile whose deterministic software behavior is not established. Do not claim that an unresolved operation is supported. This does not require disconnecting unrelated, characterized operations.
-5. Keep internal edges UNKNOWN where software evidence cannot expose them. No physical capture or hardware comparison is part of the project validation path.
+- Preserve the observed PSG results: Gearsystem 3.9.27 and Mesen2 2.1.1 returned 12/12 states; ares v148 returned 6/12 because of its tested volume-DATA behavior. Do not generalize beyond the named stimulus.
+- Preserve the five VDP fixture results and the source-level scheduling differences. They do not establish active-display phase, exhaustive read-ahead, status-flag behavior or a universal scheduling model.
+- Classify destructive-read, mapper, gate-array, peripheral, external WAIT and device-side INT-acknowledge behavior only for supported gameplay operations and profiles. Use documentation/source evidence and targeted probes when a material ambiguity remains.
+- Keep `BlockUnresolved` for each operation/profile whose deterministic software behavior is not established. Do not claim support for unresolved behavior.
+- Keep internal device edges UNKNOWN where software evidence cannot expose them. Physical captures and hardware comparisons are not required.
 
-These are evidence tasks within the existing R4 scope, not new gates or new project rules. R4 can close only after its existing exit criterion is met: the adversarial review is complete and material findings are resolved or explicitly accepted by the project owner with the residual limitation recorded. No candidate is selected by this closeout candidate.
+R4 is CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. R5 is IN PROGRESS — NOT APPROVED. These are R5 preconditions, not a reopened N02 finding or a temporal-candidate selection.
 
 ## 7. Gate status
 
@@ -114,12 +117,12 @@ These are evidence tasks within the existing R4 scope, not new gates or new proj
 - R1 v0.3.22: APPROVED.
 - R2 v0.3.22: APPROVED.
 - R3: APPROVED WITH ACCEPTED LIMITATIONS.
-- R4: IN PROGRESS — NOT APPROVED; N02 remains open pending resolution or explicit bounded disposition of the software compatibility findings.
-- R5: BLOCKED.
+- R4: CLOSED — APPROVED WITH ACCEPTED LIMITATIONS. N02 is limited to the exact tested PSG/VDP cases; BUS-A01/A04 remain confirmed, unrepaired gaps.
+- R5: IN PROGRESS — NOT APPROVED. The matrix records its required criteria.
 - Candidate: NONE SELECTED.
-- Production CHRONOS/V2: NOT AUTHORIZED.
+- Production CHRONOS/V2: NOT AUTHORIZED until formal R5 approval.
 
-This document is a closeout candidate, not an approval. It records the remaining software evidence work and preserves the existing R4 exit criterion. It does not request an artificial A/B choice, add a physical-hardware prerequisite, approve R4/R5 or select a temporal candidate.
+This closeout records R4 approval with accepted limitations. It does not approve R5 or select a temporal candidate.
 
 
 ## 8. Addendum — N02 software-visible evidence completed (14/12/2026)
@@ -134,7 +137,7 @@ This addendum supersedes the earlier “smallest next actions” and N02 status 
 
 ### Updated N02 disposition
 
-**N02 is a candidate for PASS WITH ACCEPTED LIMITATION, pending explicit owner acceptance.** The tested PSG/VDP software-visible behaviors are reconciled sufficiently for the bounded baseline. Non-software-visible internal PSG/VDP boundaries, active VDP status-flag clearing, exhaustive multi-byte read-ahead, untested PSG registers/aliases, mapper-specific operations, advanced peripherals, external WAIT, device-side INT acknowledge and full-machine pending-transaction snapshot/restore remain UNKNOWN or NOT RUN. Keep `BlockUnresolved` for each uncharacterized operation/profile; do not generalize a characterized operation to another device.
+**N02 is OWNER-ACCEPTED — PASS WITH ACCEPTED LIMITATION for the tested PSG/VDP software-visible cases.** The tested behaviors are reconciled for this bounded baseline. Non-software-visible internal PSG/VDP boundaries, active VDP status-flag clearing, exhaustive multi-byte read-ahead, untested PSG registers/aliases, mapper-specific operations, advanced peripherals, external WAIT, device-side INT acknowledge and full-machine pending-transaction snapshot/restore remain UNKNOWN or NOT RUN. Keep `BlockUnresolved` for each uncharacterized operation/profile; do not generalize a characterized operation to another device.
 
 MAME remains SOURCE-ONLY / NOT BUILT / NOT RUN. For the current VDP discriminant, Mesen2 already represents the pending-slot model and ares the synchronous model; the inspected MAME handler adds no distinct scheduling class. This is a deliberate no-build decision, not a MAME runtime PASS.
 
@@ -155,7 +158,7 @@ The old native cache is runner-specific and must not be reused. The portable x86
 
 ## 10. Final portable VDP evidence — 14/12/2026
 
-This section supersedes the provisional VDP result referenced in section 8 and resolves the pending portable rerun in section 9.
+This exact-SHA VDP run supersedes the provisional result referenced in §8 and the pending portable rerun in §9; the later fixture campaign is recorded in §11.
 
 - Portable ares v148 binary built in run #49218216596 with `ARES_BUILD_LOCAL=OFF`, `ARES_ENABLE_MINIMUM_CPU=ON`, x86-64-v2. Artifact #16719726694; archive SHA-256 `986cfc7f451cc7ab7957a54c14a72a5d3bd8853b390e829622caacfcc770a78f`; binary SHA-256 `d84f19ea5da36682efcdb646373d2dbc4aabffb2412332e1280695da7e82744e`.
 - Final runtime differential [#49218763768](https://github.com/leonardo201800478/SUN/actions/runs/49218763768), exact code HEAD `fef5cba24c9a46bf74f112b06fde2bfaa7463931`: five selected fixtures PASS in Mesen2 2.1.1 and portable ares v148, three cold starts per scenario.
@@ -178,7 +181,7 @@ R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for con
 
 ### PSG executable identity
 
-The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. This rerun and source-level discrepancy are now reconciled; N02 remains subject only to explicit owner acceptance of the bounded limitation.
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. This rerun and source-level discrepancy are reconciled; the owner accepted N02 only within the bounded limitation recorded in §12.
 
 ### Updated status
 
@@ -190,9 +193,9 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 
 R4-E/C16 raw artifacts were independently reopened and recomputed: P-A/P-D lifecycle 96/96 equivalent points (CI #48930902013, artifact #16598226597); P-D/P-E paired 38/38 comparable outputs with two W09 candidate-local exclusions (CI #48304610521, artifact #16285384822). Both matrices have 5 warmups/30 samples per point and p50/p95/p99 (Hyndman–Fan Type 7). Median per-point ratios: P-A/P-D lifecycle p50/p95/p99 = 1.5776/1.6224/1.5518; P-D/P-A basic close = 0.8227/0.8198/0.8394; P-E/P-A causal sync = 0.8788/0.8314/0.4994. All remain SYNTHETIC_EXPERIMENT; CPU-time SKIPPED_COARSE_RESOLUTION, tracemalloc is not native heap/RSS/churn, and no candidate is selected.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
-- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest complete in PR #1698 / workflow #49278370721. Explicit owner acceptance remains pending.
+- N02: OWNER-ACCEPTED — PASS WITH ACCEPTED LIMITATION for the exact PSG 12T stimulus and five VDP fixtures. Gearsystem, Mesen2 and ares identities/results are recorded in §§9–11 and the N02 disposition. Other operations/profiles remain UNKNOWN or NOT RUN.
 
-**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. Ares, Gearsystem and Mesen2 PSG executable identities are complete; VDP executable identities and raw captures are verified. Owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
+**Gate:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED. BUS-A01/A04 remain unrepaired gaps and mandatory R5 preconditions. No candidate is selected; no production CHRONOS/V2 is authorized before formal R5 approval.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
 
@@ -223,4 +226,4 @@ The owner accepts transfer of the BUS findings to R5 as explicit, testable preco
 - VDP: workflow #49219133294, five fixtures PASS for Mesen2/ares portable; exact hashes and raw artifact digests in the N02 disposition.
 - BUS probes: PR #1690 / workflow #49194820141 reproduce BUS-A01 and BUS-A04; probe PASS means reproduction of the gap, not conformance.
 
-This section supersedes the earlier pending-owner-acceptance and R5-BLOCKED status statements in §§1, 7, 8 and 11. Those entries remain as dated snapshots of the status before the owner's decision. The current documentation is being published by PR #1697, based on main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; required checks must pass on the final PR HEAD.
+This section supersedes the earlier pending-owner-acceptance and R5-BLOCKED status statements in §§1–11 where they conflict with the decision, including the N02 OPEN/HIGH and pending Mesen2/VDP-runtime statements in §3. Those entries retain historical evidence only. PR #1697 published this closeout by squash merge `f42cfa60890ab97aa9e7e790c8393569a65b285f` to `main`, based on pre-PR baseline `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`. Final PR-head CI #49289573887 passed on `ba0ad8f4a141f890f6d6ec8aefb3ef84c5b3a8f0`; post-merge CI #49289902629 passed on the merge SHA. The ten out-of-scope jobs remained SKIPPED, not PASS.
