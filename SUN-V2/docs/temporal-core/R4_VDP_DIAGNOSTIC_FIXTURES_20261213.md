@@ -108,3 +108,20 @@ The current builder emits each OUT as `LD BC,nn` (10T), `LD A,n` (7T), then `OUT
 The Sega Mark III Software Reference Manual Rev. 1 gives 16T during VBlank and 29T during active video as software access intervals. SMS Power's 26T forum report is an OBSERVATION with incomplete board/profile provenance. None identifies the internal 315-5124 acceptance edge. The present ROM does not establish display-enabled state or synchronize to a measured active-display phase; its 29T trace is a deterministic CPU stimulus only.
 
 Do not alter the existing baseline ROM bytes. A follow-up fixture increment should add separately named 16T/29T cadence variants and a below-limit stress case only after display state/phase synchronization is validated. Record OUT start-to-start and end-to-start independently. Corruption/readback loss is a throughput observation, not proof of COMMIT timing.
+
+
+## 8. Selected runtime fixture results — 14/12/2026
+
+Workflow [#49217162916](https://github.com/leonardo201800478/SUN/actions/runs/49217162916) executed the following subset against pinned Mesen2 2.1.1 and ares v148, with three independent cold starts per scenario and per emulator:
+
+- `vram-back-to-back-readback` — PASS
+- `write-status-write-readback` — PASS
+- `one-byte-control-read-address` — PASS
+- `one-byte-control-write-address` — PASS
+- `write-then-read` — PASS
+
+The exact ROM SHA-256 values, emulator commits and artifact digests are recorded in [R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md](R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md).
+
+This is a selected runtime subset, not completion of all nine generated scenarios. The following remain NOT RUN in the differential comparator: `control-first-status-second`, exhaustive `read-ahead`, `vram-wrap`, `cram-write`, active-flag `status-repeat`, and VDP snapshot/restore. Static generator tests do not turn these into runtime PASS. The current write cadence is 29T start-to-start; no active-display phase sweep or below-limit stress case was executed.
+
+All outputs are emulator software-visible OBSERVATIONS. No physical 315-5124 edge or real-device snapshot guarantee is established. N02 candidate disposition and remaining limits are in the linked closeout document.
