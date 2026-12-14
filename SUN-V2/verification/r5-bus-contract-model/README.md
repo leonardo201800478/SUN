@@ -35,7 +35,7 @@ BUS-A02, BUS-A03, BUS-A05 beyond the narrow explicit-recovery discriminant, BUS-
 1. Out-of-order SAMPLE and COMMIT calls fail before invoking the closure and preserve the canonical digest.
 2. Non-contiguous marker IDs prove that plan order—not numeric order—is authoritative.
 3. An identical applied marker returns its original receipt without a second closure/effect.
-4. Snapshot/restore preserves the accepted prefix and terminal retry registry.
+4. A transaction cannot complete while any declared SAMPLE/COMMIT marker remains pending; snapshot/restore preserves the accepted prefix and terminal retry registry.
 5. Complete and cancel are independently terminal and idempotent.
 6. Conflicting same-key descriptors fail without changing the digest.
 7. Pending and Failed retries do not advance; only explicit owner recovery resumes the first pending suffix marker.
