@@ -144,6 +144,32 @@ The MAME and ares source paths agree on synchronous software mutation, while Mes
 
 **New source status:** ares v148 source inspection PASS for the named functions at the exact commit. ares VDP ROM runtime differential remains NOT RUN. No ares source is copied into SUN.
 
+
+## 4.5 VDP access-rate evidence — throughput constraint, not COMMIT edge
+
+The external documentation adds a useful constraint for designing the next fixtures, but it does not resolve the internal 315-5124 write edge:
+
+- **FACT within the Sega Mark III Software Reference Manual Rev. 1 scope:** the published software access guidance is 16 Z80 T-states during VBlank and 29 T-states during active video for VDP access. This is a host-visible minimum spacing requirement; it does not state the internal latch/VRAM acceptance edge.
+- **OBSERVATION — SMS Power forum, 2014 test reported in the 2016 VDP Timing Constraints discussion:** the contributor reports corruption for VRAM/CRAM writes faster than 26 Z80 cycles, while address-register writes did not show the same problem. The post does not identify a complete board/ASIC/region profile or publish raw traces, so it cannot override the Sega manual or be generalized to all SMS1 revisions.
+- **OBSERVATION — SMS Power 2021 discussion:** a contributor describes one VRAM/CRAM access every 28 Z80 cycles during active display and notes CRAM-dot visual effects when palette writes occur during active display. This is developer guidance, not a pinned physical capture.
+- A separate SMS Power 2003 discussion quotes the 29T active-display rule for VRAM, CRAM and register access; it also references a test on an SMS2. Keep profile identity explicit.
+
+### Consequence for the existing SUN fixtures
+
+The current `build_sms1_vdp_diag.py` helper emits each `OUT (C),A` through `LD BC,nn` (10T), `LD A,n` (7T) and `OUT (C),A` (12T). For adjacent calls in `vram-back-to-back`, the OUT instruction start-to-start interval is therefore **29 T-states**, with 17 T-states from the end of one OUT to the start of the next. This is not an immediately adjacent OUT stream and is not a minimum-possible Z80 spacing fixture.
+
+The ROM does not program a known display-enable/VDP mode or synchronize the first write to a measured active-display phase. Consequently, the current VDP-W03 result is only a deterministic 29T CPU-stimulus sequence; it does not test the 16T VBlank case, the 29T active-display case under controlled phase, the reported 26T corruption threshold, or a physical acceptance edge.
+
+### Required fixture refinement
+
+1. Preserve the existing ROM/hash as the baseline stimulus; do not silently change its meaning.
+2. Add separate explicitly named spacing variants for the documented 16T and 29T intervals, plus a clearly labelled below-limit stress case only where the VDP display state and phase are controlled.
+3. Record OUT start-to-start and end-to-start intervals separately; include the exact instruction sequence and manifest calculation.
+4. Add an active-display synchronization preamble and a blanking/display-disabled control only after their VDP register state, region and line/phase synchronization are independently validated.
+5. Treat any corruption threshold as a functional throughput observation. It can constrain a compatibility model's safe write cadence but cannot identify the physical internal latch edge or irreversible COMMIT instant.
+
+**Classification:** the manual's 16T/29T software access limits are normative within its Mark III manual scope; the 26T/28T forum values are OBSERVATIONS with incomplete profile/provenance. None closes R4-N02.
+
 ## 5. Pending operations and save-state implications
 
 Mesen2 serializes the VDP's `_readPending` and `_writePending` flags, along with address, code, control toggle, VDP buffer, VRAM/CRAM, cycle/scanline state and related rendering state. This is an **OBSERVATION** about Mesen2's own save-state model.
