@@ -187,8 +187,8 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 - R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
 - R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
-- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. Exact portable ares PSG run completed; 6/12 source-level divergence reconciled. Explicit owner acceptance remains pending.
+- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Mesen2/Gearsystem executable SHA-256 and manifests pending PR #1698. Explicit owner acceptance remains pending.
 
-**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. Technical evidence and the documentation package are prepared; owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
+**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW. Ares portable PSG identity is resolved, but Mesen2/Gearsystem executable SHA-256 and exact build manifests remain pending PR #1698. After that CI passes and documentation is reconciled, owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
