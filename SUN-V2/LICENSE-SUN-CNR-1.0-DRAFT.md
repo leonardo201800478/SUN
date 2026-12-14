@@ -1,7 +1,7 @@
 # SUN Community Non-Resale License (SUN-CNR) 1.0
 ## DRAFT — NOT EFFECTIVE; LEGAL REVIEW REQUIRED
 
-Copyright (c) 2026 SUN project rights holders. All rights reserved.
+Copyright (c) 2026 [VERIFIED RIGHTS HOLDER NAME(S) — TO BE CONFIRMED]. All rights reserved.
 
 > **Draft notice.** This document is a proposal for review, not an operative license.
 > It does not change the license of any file in the repository. Until a separately
@@ -40,7 +40,7 @@ without receiving a Copy of the Covered Materials.
 ### 2. Grant of permission
 
 Subject to this License, Licensor grants You a worldwide, non-exclusive,
-royalty-free, non-transferable permission to:
+royalty-free permission to:
 
 1. access, study, use, execute and compile the Covered Materials;
 2. reproduce the Covered Materials for personal, educational, research,
@@ -104,6 +104,10 @@ source for the Covered Materials available at no charge under this License.
 This requirement does not extend to independent Third-Party Materials beyond
 the obligations of their own licenses.
 
+Each recipient of a Copy that You lawfully redistribute receives a direct
+license from Licensor under these same terms. You do not sublicense the
+Covered Materials or grant rights beyond those stated in this License.
+
 ### 6. Contributions
 
 A contribution is not automatically a transfer of copyright ownership. Each
@@ -147,7 +151,10 @@ itself, permission to engage in Commercial Resale.
 
 Nothing in this License purports to narrow the rights that Licensor must grant
 to GitHub to host, display, archive, index and operate the public repository
-under GitHub's Terms of Service. This clause does not grant GitHub or any user
+under GitHub's Terms of Service. For public repository content, this License
+does not attempt to restrict rights granted to GitHub and its Affiliates under
+Sections D.4 and D.9 of those Terms, including platform operations and the
+access and uses described there. This clause does not grant GitHub or any user
 a general right to sell Copies outside the rights expressly provided by the
 applicable terms.
 
