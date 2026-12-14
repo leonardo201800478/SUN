@@ -1,6 +1,6 @@
 # SUN V2 — R4 closeout candidate (13/12/2026)
 
-**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW
+**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED
 **Current baseline:** `main` at `4e069283f9599dbbbbedfd6a941e77381315b75a` (PR #1695 merge; HEAD verified 14/12/2026).
 **Historical starting point:** `914067f546a9071a2c6fbe319462542683b93fe6` (BUS probe integration before PR #1694/#1695).
 **Purpose:** consolidate adversarial R4 evidence, reconcile the software-reference campaigns, and record accepted limitations/R5 preconditions. Sections 1–10 preserve earlier snapshots; later addenda explicitly supersede them.
@@ -188,8 +188,8 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 - R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
 - R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
-- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest pending PR #1698. Explicit owner acceptance remains pending.
+- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE; ares 12T source-level divergence reconciled. Gearsystem PSG executable SHA-256 is complete; Mesen2 PSG executable SHA-256 and manifest complete in PR #1698 / workflow #49278370721. Explicit owner acceptance remains pending.
 
-**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW. Ares portable PSG identity is resolved, but Gearsystem PSG executable SHA-256 is now verified; Mesen2 PSG executable SHA-256 and exact build manifest remain pending PR #1698. After that CI passes and documentation is reconciled, owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
+**Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW. Ares portable PSG identity is resolved, but Gearsystem PSG executable SHA-256 is now verified; Mesen2 PSG exact executable SHA-256 and build manifest are complete in PR #1698 / workflow #49278370721. After review of this consolidated package, owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
