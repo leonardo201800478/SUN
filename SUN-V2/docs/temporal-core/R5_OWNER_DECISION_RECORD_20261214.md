@@ -1,0 +1,84 @@
+# SUN V2 — registro de decisões do responsável para R5
+
+**Date:** 2026-12-14  
+**Status:** DECISION PACKET — PENDING OWNER DECISIONS  
+**Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas  
+**R5:** IN PROGRESS — NOT APPROVED  
+**Candidate:** NONE SELECTED  
+**Production CHRONOS/V2:** NOT AUTHORIZED
+
+> Este registro consolida as decisões necessárias para fechar R5. Os defaults são recomendações técnicas, não decisões aceitas. Nenhuma resposta foi presumida a partir da instrução “prossiga”, que foi tratada como autorização para continuar a preparação documental.
+
+## 1. Fronteira entre R5 e implementação
+
+- **Documento:** ADR-0006.
+- **Recomendação:** aceitar a separação. R5 aprova arquitetura e autoriza iniciar somente a fatia aprovada; cada operação/perfil continua `BlockUnresolved` até cumprir seu gate pós-R5.
+- **Razão:** evita exigir implementação de produção antes do gate que a autoriza, sem promover modelos descartáveis a evidência de runtime.
+- **Decisão do responsável:** PENDING.
+- **Efeito se aceito:** não habilita automaticamente operações, snapshots, jogos ou compatibilidade.
+
+## 2. Arquitetura semântica CHRONOS
+
+- **Documento:** ADR-0007.
+- **Recomendação:** aceitar F como híbrido mínimo: avanço limitado + sincronização sob demanda + deadlines seletivos.
+- **Risco aceito:** P-F não foi prototipado nem medido; a composição será validada na primeira fatia integrada.
+- **Alternativas:** A como baseline; B/C técnicas opcionais; D/E mecanismos internos, não arquiteturas completas.
+- **Decisão do responsável:** PENDING.
+
+## 3. Política inicial de execução
+
+- **Documento:** ADR-0007.
+- **Recomendação:** caminho causal serial e determinístico inicialmente; paralelismo não é requisito e exige prova posterior de independência e publicação determinística.
+- **Decisão do responsável:** PENDING.
+
+## 4. Política semântica de tempo exato
+
+- **Documento:** ADR-0008.
+- **Recomendação:** aceitar inteiros locais por domínio, conversões racionais exatas, resto/fase preservados, coordenada comum para causalidade, aritmética checked e erros explícitos.
+- **Não decidir agora:** `u64`, `u128`, `RationalInstant`, frequência-base, epoch ou fase física.
+- **Decisão do responsável:** PENDING.
+
+## 5. Deadlines e simultaneidade
+
+- **Documento:** ADR-0009.
+- **Recomendação:** aceitar owner/identity/generation/lifecycle explícitos; claim e dispatch distintos; eventos simultâneos sem precedência por inserção; manter W06 UNKNOWN e W07 UNKNOWN/BLOCKED.
+- **Não decidir agora:** BinaryHeap, BTreeMap, vetor ordenado, timing wheel ou política de capacidade.
+- **Decisão do responsável:** PENDING.
+
+## 6. Operações e perfis bloqueados
+
+- **Base:** matriz R4/R5 e PR #1705.
+- **Recomendação:** aceitar `BlockUnresolved` local por operação × dispositivo × perfil × revisão. Não herdar fronteira entre dispositivos. BUS-A01/A04 continuam violações no adapter; BUS-A02..A08 exigem integração por operação.
+- **R2-T11/T12/R2-B:** preservar como gaps de cobertura/composição; não declarar fechados.
+- **Decisão do responsável:** PENDING.
+
+## 7. Primeira fatia SMS gameplay-first
+
+- **Base:** ADR-0003, PR #1705 e plano de gates pós-R5.
+- **Recomendação:** primeira fatia integrada com Z80, bus/memória, VDP e PSG, sob CHRONOS, exercitando um jogo SMS local.
+- **Obrigatório antes de congelar o alvo:** título, região/revisão, perfil, caminho/identidade local, ROM SHA-256, cenário e sequência de inputs; mapear todas as operações requeridas.
+- **ROMs diagnósticas:** fixtures auxiliares, não substitutos de gameplay. ROMs/BIOS não serão versionadas.
+- **Decisão do responsável:** PENDING — requer seleção do jogo/ROM local.
+
+## 8. Snapshot, restore e replay
+
+- **Recomendação:** não anunciar nem habilitar snapshot de transação real ou snapshot integral SMS até o gate G5 do plano pós-R5. Cortes não suportados retornam `UnsupportedSnapshot` sem artefato e sem mutação. Restore deve validar atomicamente todos os participantes.
+- **Decisão do responsável:** PENDING.
+
+## 9. Compatibilidade, performance, host e rollback
+
+- **Recomendação:** aceitar gates G4/G6/G7 do plano pós-R5. Compatibilidade experimental somente entre emuladores fixados; divergência não é votação. C16 sintético não prova runtime Rust nem 60 FPS. Frame pacing, input-to-photon, WGPU/VSync e CPAL underruns são métricas separadas. Host não altera tempo virtual.
+- **Decisão do responsável:** PENDING.
+
+## 10. Regras de aprovação
+
+R5 só pode ser aprovado depois de:
+1. decisões acima registradas como ACCEPTED ou REJECTED pelo responsável;
+2. ADRs vigentes atualizados conforme as decisões;
+3. revisão adversarial independente concluída;
+4. alvo gameplay-first definido com ROM SHA-256 e cenário;
+5. gates de implementação, snapshot/replay, performance, host e rollback aceitos;
+6. baseline e SHAs exatos fixados no closeout;
+7. autorização formal explícita, com escopo declarado.
+
+**Até lá:** R5 NOT APPROVED; candidato NONE SELECTED; produção CHRONOS/V2 NOT AUTHORIZED.
