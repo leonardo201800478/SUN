@@ -228,6 +228,16 @@ jobs:
             --output-dir "$RUNNER_TEMP/ares-address-protocol" \
             --scenario address-protocol
 
+      - name: Run SMS1 fastest consecutive OUT burst (12T start spacing)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -u SUN-V2/tools/psg-reference/run_ares_address_matrix_probe.py \
+            --binary "$ARES_BIN" \
+            --working-dir "$ARES_RUNDIR" \
+            --output-dir "$RUNNER_TEMP/ares-fast-burst" \
+            --scenario fast-burst
+
       - name: Upload ares GEAR-005/006 trace artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -238,5 +248,6 @@ jobs:
             ${{ runner.temp }}/ares-gear006-traces/*
             ${{ runner.temp }}/ares-address-matrix/*
             ${{ runner.temp }}/ares-address-protocol/*
+            ${{ runner.temp }}/ares-fast-burst/*
           if-no-files-found: warn
           retention-days: 14
