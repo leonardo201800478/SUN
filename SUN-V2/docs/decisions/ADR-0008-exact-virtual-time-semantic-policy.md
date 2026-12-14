@@ -1,12 +1,12 @@
 # ADR-0008 — política semântica de tempo virtual exato
 
-- **Status:** PROPOSED — PENDING OWNER ACCEPTANCE.
+- **Status:** ACCEPTED FOR R5 CLOSEOUT — CONCRETE REPRESENTATION DEFERRED.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 - **Scope:** semântica temporal; representação concreta permanece aberta.
 
-> Esta ADR atualiza a proposta histórica de ADR-0005 para a baseline vigente. Não herda o aceite histórico de 30/11, não seleciona tipo concreto e não autoriza produção.
+> Esta ADR atualiza a proposta histórica de ADR-0005 para a baseline vigente. A política semântica é adotada no fechamento R5; tipo concreto e otimizações permanecem adiados. Não herda automaticamente o aceite histórico de 30/11 e não autoriza produção antes da aprovação formal de R5.
 
 ## Contexto
 
@@ -48,6 +48,6 @@ A política semântica pode permanecer estável sem antecipar uma codificação 
 
 Após autorização R5, criar protótipo aritmético descartável, separado de produção, com propriedades de monotonicidade, chunk invariance, conversão exata, limites/overflow, perfis e serialização. Selecionar tipos concretos somente após comparação diferencial com R2, prova de bounds e benchmark no ambiente-alvo.
 
-**Decisão:** PENDING OWNER ACCEPTANCE.
-**R5:** NOT APPROVED.
+**Decisão:** ACCEPTED FOR R5 CLOSEOUT — inteiros locais, conversões exatas, resto/fase preservados, coordenada comum e erros checked; tipo concreto adiado.
+**R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
