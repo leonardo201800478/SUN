@@ -177,7 +177,7 @@ print(
     f"option={option} writes={writes} generated_samples={samples} "
     f"audio_control={audio_control}"
 )
-frames = re.findall(r"SUN_KENSEIDEN_FRAME_SUMMARY frames=(\\d+)", log)
+frames = re.findall(r"SUN_KENSEIDEN_FRAME_SUMMARY frames=(\d+)", log)
 if not frames:
     raise SystemExit("FAIL: missing Mesen2 SMS frame-count summary")
 frame_count = int(frames[-1])
