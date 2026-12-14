@@ -1,0 +1,82 @@
+name: R4-N02 Mesen2 SMS1 PSG 12T fast-burst differential
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/r4-n02-psg-mesen2-fastburst.yml"
+      - "SUN-V2/tools/psg-reference/build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/test_build_sms1_psg_diag.py"
+      - "SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py"
+      - "SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r4-n02-mesen2-psg-fast-burst-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mesen2-psg-fast-burst:
+    name: Mesen2 2.1.1 SMS1 PSG 12T fast-burst runtime
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      SUN_HARNESS_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout SUN harness at exact PR SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate PSG fixture generator and 12T instruction stream
+        run: python -m unittest discover -s SUN-V2/tools/psg-reference -p "test_build_sms1_psg_diag.py" -v
+
+      - name: Install Mesen2 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-dev libx11-dev
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Checkout pinned Mesen2 2.1.1 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: SourMesen/Mesen2
+          ref: 137ae7ce3bf3f539d007e2c4ef3cb3b6c97672a1
+          path: mesen2
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Apply disposable PSG state-trace instrumentation
+        run: python SUN-V2/tools/psg-reference/instrument_mesen2_psg_trace.py --source mesen2
+
+      - name: Build pinned Mesen2 Linux x64
+        run: |
+          make -C mesen2 -j2 USE_GCC=true LTO=false STATICLINK=false SYSTEM_LIBEVDEV=false \
+            PUBLISHFLAGS='-r linux-x64 --no-self-contained -p:PublishSingleFile=true'
+
+      - name: Run exact SUN 12T fast-burst ROM
+        run: |
+          python SUN-V2/tools/psg-reference/run_mesen2_psg_fast_burst.py \
+            --binary mesen2/bin/linux-x64/Release/linux-x64/publish/Mesen \
+            --output-dir "$RUNNER_TEMP/mesen2-psg-fast-burst"
+
+      - name: Upload exact-SHA Mesen2 digital trace
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r4-n02-mesen2-psg-fast-burst-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mesen2-psg-fast-burst/*
+          if-no-files-found: error
+          retention-days: 30

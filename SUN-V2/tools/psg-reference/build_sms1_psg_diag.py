@@ -87,6 +87,33 @@ class Z80Builder:
             "out_instruction_end_tstate": self.tstates,
         })
 
+    def out_c_r_current_port(self, address: int, register: str, value: int, stage: str) -> None:
+        """Emit one 12T OUT (C),r and record its source register."""
+        opcodes = {
+            "B": (0xED, 0x41),
+            "D": (0xED, 0x51),
+            "E": (0xED, 0x59),
+            "H": (0xED, 0x61),
+            "L": (0xED, 0x69),
+            "A": (0xED, 0x79),
+        }
+        if register not in opcodes:
+            raise ValueError(f"unsupported OUT (C),r register: {register}")
+        if not 0 <= address <= 0xFFFF or not 0 <= value <= 0xFF:
+            raise ValueError("OUT (C),r address/data out of range")
+        start = self.tstates
+        self.emit(*opcodes[register])
+        self.tstates += 12
+        self.writes.append({
+            "stage": stage,
+            "port16": address,
+            "data": value,
+            "source_register": register,
+            "rom_offset": BOOTSTRAP_OFFSET + len(self.code) - 2,
+            "out_instruction_start_tstate": start,
+            "out_instruction_end_tstate": self.tstates,
+        })
+
     def delay_loop(self, count: int = 0xFFFF) -> None:
         """Wait exactly 26*count+32 T-states from LD DE through RET."""
         self.ld_de(count)
@@ -246,6 +273,33 @@ def build_scenario(scenario: str, parameter: int | None, reset_procedure: str | 
                 z.delay_loop(0x3FFF)
             z.out_c_a(0x007F, 0x90, stage + "_canonical_end")
             z.delay_loop(0x3FFF)
+
+    elif scenario == "fast-burst":
+        # Preload all source registers, then issue six consecutive 12T OUTs.
+        # Repeat on both SMS PSG decode ports, 7E and 7F.
+        values = (
+            ("B", 0x9F),  # latch channel-0 volume = 15
+            ("D", 0x00),  # continuation data = 0
+            ("E", 0x9F),  # relatch channel-0 volume = 15
+            ("H", 0x05),  # continuation data = 5
+            ("L", 0x9F),  # relatch channel-0 volume = 15
+            ("A", 0x0A),  # continuation data = 10
+        )
+        for low in (0x7E, 0x7F):
+            address = (0x9F << 8) | low
+            prefix = f"fast_burst_{low:02X}"
+            z.ld_bc(address)
+            z.tstates += 10
+            z.emit(0x11, 0x9F, 0x00)  # LD DE,$009F
+            z.tstates += 10
+            z.emit(0x21, 0x9F, 0x05)  # LD HL,$059F
+            z.tstates += 10
+            z.ld_a(0x0A)
+            z.tstates += 7
+            for index, (register, value) in enumerate(values):
+                z.out_c_r_current_port(
+                    address, register, value, f"{prefix}_write_{index}_{register}"
+                )
 
     elif scenario == "tone-period":
         if parameter not in (0, 1, 2, 3, 0x3FF):
@@ -496,7 +550,7 @@ def write_scenario(output_dir: Path, scenario: str, parameter: int | None, reset
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build original scenario-isolated SUN SMS1 PSG diagnostic ROMs.")
     parser.add_argument("--scenario", choices=(
-        "cold-start", "reset-first-data", "volume-data", "register-data-sweep", "address-matrix", "tone-period",
+        "cold-start", "reset-first-data", "volume-data", "register-data-sweep", "address-matrix", "fast-burst", "tone-period",
         "noise-control", "tone2-noise-period", "tone2-steady", "tone2-rewrite", "noise-control-rewrite"
     ))
     parser.add_argument("--parameter", help="scenario parameter: period, noise control byte, or exact T-state gap (use 0x prefix for hex)")
