@@ -34,11 +34,33 @@
 
 **Kenseiden (Japan) foi selecionado pelo responsável** como alvo gameplay-first, pela extensão/automatização do gameplay, valor de benchmark e suporte FM. A lista de compatibilidade consultada no SMS Power marca `Kenseiden` e `Kenseiden (JP)` como FM `Ok`. A documentação de planejamento já existente no projeto, porém, posiciona Kenseiden Japan como benchmark secundário, OutRun como benchmark principal de desempenho e Phantasy Star Japan Rev 1 como teste específico de inicialização/continuidade FM. Preservar esses papéis: Kenseiden amplia o cenário gameplay/FM, mas não substitui os outros dois casos.
 
-A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo. A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs e evidência de saída/estado de áudio. Não presumir que FM permaneça ativo durante todo o jogo.
+A campanha deve comprovar FM efetivamente ativo no trecho escolhido, registrando cena, duração, inputs, escritas YM2413 e saída PCM. Não presumir que FM permaneça ativo durante todo o jogo.
 
 **Artefato local recebido:** `Kenseiden (Japan).sms`, 262.144 bytes (256 KiB), SHA-256 `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`. O cabeçalho Sega contém `TMR SEGA` em `0x7FF0`, declara região Japão e tamanho 256 KiB. Checksum armazenado `0xD863` confere com a soma recalculada dos bytes fora do cabeçalho.
 
-**Evidência/limites:** tamanho, hash, assinatura, campos do cabeçalho e igualdade do checksum são OBSERVATION; o campo de região declara Japão, mas não prova procedência. A revisão comercial exata e a origem do dump permanecem UNKNOWN. O SHA-256 fixa a identidade do artefato local recebido. O perfil pretendido é SMS Japan, a confirmar no manifesto de execução. Cenários automatizados, sequência de inputs e prova de FM ativo continuam pendentes. A ROM permanece local e não será versionada.
+**Validade:** dump confirmado como válido pelo responsável. **Evidência/limites:** tamanho, hash, assinatura, campos do cabeçalho e igualdade do checksum são OBSERVATION; o campo de região declara Japão. A revisão comercial exata/proveniência histórica não foram catalogadas independentemente, mas não bloqueiam o uso deste binário, cuja identidade é fixa pelo SHA-256. Perfil pretendido SMS Japan, a confirmar no manifesto. Cenários planejados na seção 2.2; execução, offsets de input e prova de FM ativo continuam pendentes. ROM local, não versionada.
+
+
+### 2.2 Matriz de cenários Kenseiden — planejamento, não execução
+
+Todos os itens desta matriz estão **PLAN / NOT RUN**. O objetivo é transformar gameplay real em workload reproduzível para G1/G3 e em evidência de comportamento FM. A sequência de inputs por frame e os checkpoints exatos devem ser gravados após uma captura de referência fixada; não estimar nem inventar offsets.
+
+| ID | Cenário | Estímulo reproduzível | Evidência mínima | Estado |
+|---|---|---|---|---|
+| KEN-BOOT-01 | Cold boot → título | Reset lógico; nenhum input até título estável | Framebuffer/digest, estado de áudio, perfil e ROM SHA | PLAN / NOT RUN |
+| KEN-GAME-01 | Round 1 — Higo | Iniciar com botão 1; movimentação, espada (1), salto (2), direção/interação conforme checkpoints | Bus/VDP/CPU/IRQ/WAIT realmente exercitados; digest por checkpoint | PLAN / NOT RUN |
+| KEN-GAME-02 | Round 2 — Chikuzen/chefe | Progressão normal até Fire Wheel Warlock; combate e pergaminho | Vida/progressão, chefe, scroll e transição determinísticos | PLAN / NOT RUN |
+| KEN-MAP-01 | Mapa/rota | Após limpar Round 2, botão 1 percorre destinos; botão 2 confirma | Destino selecionado e transição reproduzíveis; sem cheat | PLAN / NOT RUN |
+| KEN-TRAIN-01 | Treinamento | Atingir treinamento pela progressão normal e executar esquivas | Movimento/colisão/projéteis/resultado reproduzíveis | PLAN / NOT RUN |
+| KEN-BOSS-01 | Repetição do chefe | Mesmo estado inicial e script fixo do chefe de Chikuzen | Dano, knockback, morte/vitória e saída determinísticos | PLAN / NOT RUN |
+| KEN-FM-BOOT-01 | FM no título | SMS Japan + YM2413 habilitado; captura desde boot | Enable/escritas YM2413 correlacionadas com PCM | PLAN / NOT RUN |
+| KEN-FM-MAP-01 | FM no mapa | Captura da música do mapa após progressão natural | Escritas FM, PCM e transição de música determinísticas | PLAN / NOT RUN |
+| KEN-FM-GAME-01 | FM em gameplay | Trecho estável de Higo e Chikuzen | Trace YM2413 + PCM; provar FM ativo no trecho | PLAN / NOT RUN |
+| KEN-FM-TRANS-01 | Transição de música | Round → chefe → resultado/mapa | Sem estado FM obsoleto ou perda não explicada de escrita | PLAN / NOT RUN |
+
+**Regras:** (1) progressão normal nos cenários principais; seleção por cheat/debug não conta como gameplay; (2) inputs de jogo separados de reset/boot do host; (3) cada execução registra estado inicial, perfil, build SHA, input script, frames dos eventos, digests e ambiente; (4) FM não é provado apenas pelo fato de o jogo ser listado como compatível: exigir escrita/enable YM2413 e saída PCM correlacionada; (5) quando possível, executar controle PSG-only com o mesmo script; (6) comparar somente emuladores fixados por versão/commit e SHA do executável, sem votação por maioria.
+
+**Ordem recomendada:** KEN-BOOT-01 → KEN-GAME-01 → KEN-GAME-02 → KEN-MAP-01 → KEN-TRAIN-01 → KEN-BOSS-01. Campanha FM: KEN-FM-BOOT-01 → KEN-FM-MAP-01 → KEN-FM-GAME-01 → KEN-FM-TRANS-01. Essa matriz define escopo; não afirma que qualquer cenário já foi executado.
 
 ## 3. Gate G2 — critérios detalhados do adapter
 
