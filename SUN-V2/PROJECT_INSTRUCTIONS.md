@@ -1,13 +1,13 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **R5 CLOSEOUT — 14/12/2026:** o responsável aprovou F e execução serial inicial nos termos registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). A PR [#1711](https://github.com/leonardo201800478/SUN/pull/1711) permanece aberta e sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual da PR. Produção só começa quando essa condição estiver satisfeita. BUS-A01/A04 permanecem NOT FIXED; operações dependentes continuam bloqueadas até validação pós-R5.
+> **ESTADO OPERACIONAL — 14/12/2026:** R5 / Modelo F foi aprovado e publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação controlada da primeira fatia SMS foi autorizada; o plano e o estado G0–G7 estão em [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e na [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). G0 está IN PROGRESS; G1 NOT RUN; BUS-A01/A04 continuam NOT FIXED e operações dependentes permanecem `BlockUnresolved`.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
 **Estado desta instrução:** vigente para o desenvolvimento do SUN V2. O único workspace compilável é `SUN-V2/Cargo.toml`; não existe workspace Cargo ativo na raiz. Os fontes V1 permanecem preservados para consulta, fora de builds, testes, dependências e CI.
 
 
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos registrados; para R5, o responsável aprovou F, execução serial inicial, escopo com `BlockUnresolved` e limitações remanescentes. A revisão final e os checks aplicáveis são avaliados no HEAD atual da PR #1711, que deve permanecer sem merge por instrução do responsável. Produção só começa após publicação do pacote e PASS dos checks aplicáveis no SHA corrente. BUS-A01/A04 continuam não corrigidos e bloqueiam operações dependentes até validação pós-R5. N02 mantém o escopo PSG/VDP documentado; UNKNOWNs permanecem. A validação segue [RISK_PROPORTIONAL_GOVERNANCE.md](docs/governance/RISK_PROPORTIONAL_GOVERNANCE.md).
+> **GOVERNANÇA VIGENTE — PÓS-R5:** R0–R5 aprovados nos escopos registrados; F e serial inicial selecionados. PR #1711 está MERGED. A produção segue G0–G7, com gates por operação/perfil. O comentário complementar na PR #1711 não é apresentado como review independente de terceiro; não marcar review formal como PASS sem registro próprio. Nenhuma operação `BlockUnresolved` é habilitada pelo merge.
 
 ## 1. Papel, missão e escopo
 
