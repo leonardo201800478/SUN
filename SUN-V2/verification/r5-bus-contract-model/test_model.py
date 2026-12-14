@@ -62,12 +62,18 @@ class BusA01OrderedPrefixTests(unittest.TestCase):
     def test_declared_order_not_numeric_order(self):
         model = AdapterModel()
         tx = model.admit(descriptor(sample_plan=(40, 10)))
-        first = tx.apply_marker("sample", 40, lambda: "first")
-        self.assertEqual(first, MarkerReceipt(40, "first"))
         before = model.digest()
+        calls = []
         with self.assertRaises(OutOfOrder):
-            tx.apply_marker("sample", 10, lambda: "wrong order")
+            tx.apply_marker("sample", 10, lambda: calls.append(10) or "numeric-first")
+        self.assertEqual(calls, [])
         self.assertEqual(model.digest(), before)
+
+        first = tx.apply_marker("sample", 40, lambda: calls.append(40) or "declared-first")
+        second = tx.apply_marker("sample", 10, lambda: calls.append(10) or "declared-second")
+        self.assertEqual(first, MarkerReceipt(40, "declared-first"))
+        self.assertEqual(second, MarkerReceipt(10, "declared-second"))
+        self.assertEqual(calls, [40, 10])
 
     def test_sample_prefix_duplicate_and_snapshot_restore(self):
         model = AdapterModel()
