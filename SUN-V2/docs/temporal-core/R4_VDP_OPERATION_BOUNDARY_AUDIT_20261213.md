@@ -268,3 +268,10 @@ The previously listed Mesen2/ares runtime items were NOT RUN at the time of the 
 **MAME:** SOURCE-ONLY / NOT BUILT / NOT RUN. The inspected MAME handler is in the same synchronous implementation class as ares for this question. No third runtime build was justified by the present discriminant; if a future test separates these paths, compile only the SMS1 driver/machine target.
 
 **Updated disposition:** selected VDP software-visible read/write/control sequences are OBSERVATION-backed; internal acceptance and destructive-read timing remain UNKNOWN. N02 is a candidate for PASS WITH ACCEPTED LIMITATION pending owner acceptance. R4 remains NOT APPROVED; R5 BLOCKED. No production integration is authorized.
+
+
+## 11. Ares binary portability qualification — 14/12/2026
+
+The PASS comparison in #49217162916 used a cached ares binary that subsequently terminated with SIGILL (exit 132) on another runner in #49217630918. Pinned ares v148 CMake defaults `ARES_BUILD_LOCAL=ON` and applies `-march=native` in Release builds; the old cache key omitted CPU baseline. The #49217162916 ares result is therefore a runner-local OBSERVATION, not portable-artifact acceptance.
+
+The workflow now forces `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON` (x86-64-v2), adds the baseline/toolchain to the cache key, and archives a build identity plus dynamic dependency manifest. The portable rebuild and VDP differential are PENDING. Until they pass, the five-fixture VDP result remains provisional for cross-runner reuse.
