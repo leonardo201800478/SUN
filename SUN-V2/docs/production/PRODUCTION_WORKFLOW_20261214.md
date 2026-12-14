@@ -1,10 +1,10 @@
 # SUN V2 — production workflow / SMS first vertical slice
 
-**Updated:** 2026-12-14  
-**Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.  
-**Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)  
-**R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)  
-**Main baseline:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`  
+**Updated:** 2026-12-14
+**Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
+**Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
+**R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
+**Main baseline:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`
 **Preparation branch:** `production/sms-first-slice-20261214`
 
 ## 1. Current authorization and boundaries
