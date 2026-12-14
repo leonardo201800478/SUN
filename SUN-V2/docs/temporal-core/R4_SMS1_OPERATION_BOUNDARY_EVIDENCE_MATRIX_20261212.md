@@ -304,3 +304,12 @@ Mesen2 serializes `_readPending`/`_writePending`; the inspected MAME SMS path ap
 **Next discriminants:** prioritize VDP-W03/W04/W05 (back-to-back writes; write followed by status/control/data access) because they separate queued from synchronous software models. Then run W01/W02/R01/C01/S01. Add disposable ares v148 runtime traces alongside Mesen2, pin exact profile/build/ROM SHA, and record buffer update, memory mutation, address increment and status effects separately. Active-display phase sweep requires a separate fixture only after callback traces identify useful intervals. Snapshot/restore remains unimplemented in the fixture harness. Runtime differential, ROM re-execution and hardware capture remain NOT RUN.
 
 **Disposition:** VDP data/control write remains BLOCKED; status/data read internal ordering remains UNKNOWN; R4-N02 OPEN/HIGH; R4 NOT APPROVED; R5 BLOCKED. No production CHRONOS/V2 change or R1/R2 edit.
+
+
+### VDP access-rate evidence addendum — 13/12/2026
+
+The Sega Mark III Software Reference Manual Rev. 1 specifies host-visible VDP access intervals of 16 Z80 T-states during VBlank and 29 T-states during active video. SMS Power discussions add 26T (reported corruption threshold from a 2014 test with incomplete board/profile provenance) and 28T (developer guidance) observations. These values constrain safe software access cadence only; they do not identify a 315-5124 internal write-capture/irreversibility edge.
+
+The existing VDP diagnostic builder's `vram-back-to-back` fixture uses `LD BC,nn` (10T) + `LD A,n` (7T) + `OUT (C),A` (12T) per event. Adjacent OUT starts are 29T apart. The ROM does not establish a controlled display-enabled state or active-display phase, so this fixture is not a phase sweep and does not validate the 16T/29T hardware cadence. It is a repeatable 29T CPU-stimulus sequence only.
+
+**Next fixture refinement:** retain the existing ROM unchanged; add separately labelled 16T/29T cadence variants and a below-limit stress variant only with controlled display state and phase. Report OUT start-to-start and end-to-start separately. A corruption threshold is a throughput observation, not the internal COMMIT edge.
