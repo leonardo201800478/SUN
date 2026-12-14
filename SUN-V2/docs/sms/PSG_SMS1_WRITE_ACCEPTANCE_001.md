@@ -118,7 +118,7 @@ Two SMS Power discussions distinguish the discrete and integrated cases:
 
 ### Required fastest-CPU-stimulus discriminant
 
-The existing candidate-specific protocol fixture spaces alternating writes by 19 T-states from OUT start to OUT start (7T `LD A,n` plus 12T `OUT (C),A`). Add a separate no-gap burst using preloaded Z80 registers and consecutive `OUT (C),r` instructions, each 12 T-states, with C fixed to the PSG port and B/D/E/H/L/A carrying alternating channel-0 volume latch bytes 0x9F and 0x90. Preserve the existing 19T ROM/hash unchanged. Run both 7E and 7F low-byte variants, and capture emulator-side write dispatch plus post-write register state/PCM where available.
+The existing candidate-specific protocol fixture spaces alternating writes by 19 T-states from OUT start to OUT start (7T `LD A,n` plus 12T `OUT (C),A`). Add a separate no-gap burst using preloaded Z80 registers and consecutive `OUT (C),r` instructions, each 12 T-states, with C fixed to the PSG port and B/D/E/H/L/A carrying alternating channel-0 volume latch/data bytes 0x9F/0x00, 0x9F/0x05 and 0x9F/0x0A, with expected volume states 15,0,15,5,15,10. Preserve the existing 19T ROM/hash unchanged. Run both 7E and 7F low-byte variants, and capture emulator-side write dispatch plus post-write register state/PCM where available.
 
 A 12T CPU burst can show whether a software reference drops or delays writes under the fastest ordinary OUT sequence. It remains a CPU stimulus and emulator observation, not a physical 315-5124 latch measurement.
 
