@@ -1,13 +1,13 @@
 # ADR-0009 — política semântica de deadlines seletivos e ordem causal
 
-- **Status:** ACCEPTED FOR R5 CLOSEOUT — PHYSICAL SCHEDULER STRUCTURE DEFERRED.
+- **Status:** ACCEPTED SEMANTICS FOR F — PHYSICAL SCHEDULER STRUCTURE DEFERRED.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 
-> Esta ADR consolida a política semântica adotada para o closeout R5. Não seleciona estrutura física de agenda, não resolve UNKNOWN e não autoriza produção antes da aprovação formal de R5.
+> Esta ADR registra a semântica de deadlines e causalidade exigida por R1 e usada por F. Não seleciona estrutura física de agenda nem resolve UNKNOWN. Produção depende da publicação do pacote R5 revisado e do PASS dos checks aplicáveis.
 
-## Decisão proposta
+## Política semântica aprovada
 
 ### Deadlines
 
@@ -40,6 +40,6 @@ A semântica separa identidade/lifecycle de representação física e evita que 
 
 Após autorização R5, validar deadlines, cancelamento, replace, geração, simultaneidade, erro/recovery, snapshot e replay contra R2 e comparadores de emulador quando houver comportamento software-visível discriminante. Sem base suficiente, preservar UNKNOWN/BLOCKED.
 
-**Decisão:** ACCEPTED FOR R5 CLOSEOUT — identidade/lifecycle de deadlines e causalidade sem precedência por inserção; estrutura física adiada.
-**R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal.
-**Production CHRONOS/V2:** NOT AUTHORIZED.
+**Decisão:** semântica aceita como parte de F — identidade/lifecycle de deadlines e causalidade sem precedência por inserção; estrutura física adiada.
+**R5:** APROVADO PELO RESPONSÁVEL; closeout documental e checks aplicáveis pendentes.
+**Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis.

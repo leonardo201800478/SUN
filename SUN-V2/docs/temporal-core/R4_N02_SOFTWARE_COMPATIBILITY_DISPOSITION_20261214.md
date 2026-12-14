@@ -2,7 +2,7 @@
 
 **Status:** OWNER-ACCEPTED — PASS WITH ACCEPTED LIMITATION, limited to the exact software-visible cases listed in §§2–3
 
-**Gate status:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED
+**Gate status at disposition time:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 was in progress. Current R5 status and production conditions are in [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md).
 
 **Scope:** SMS1 software-visible operation semantics and operation-local COMMIT/irreversibility abstraction. No physical edge claim, no production integration, no temporal candidate selection.
 
@@ -133,7 +133,9 @@ Rationale:
 - New physical evidence makes an internal edge software-visible or changes the operation model.
 - Snapshot/restore/replay integration needs to preserve an actual pending device transaction.
 
-## 6. R5 preconditions and gate state
+## 6. R5 preconditions and gate state at disposition time
+
+This section preserves the state before the later R5 closeout. The R4 evidence boundary and accepted limitations remain in force; current R5 approval and production conditions are in `R5_CLOSEOUT_20261214.md`.
 
 The owner accepted the bounded R4 disposition on 14/12/2026. R5 may proceed with architectural approval work only; this document does not approve R5 or authorize production code.
 
@@ -144,7 +146,7 @@ R5 must:
 - retain separate evidence for VDP, PSG, mapper, gate array, controller and interrupt behavior;
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
-**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by the owner decision in §10. Current status: R4 CLOSED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS / NOT APPROVED. No candidate selected. No production CHRONOS/V2 code authorized.
+**Historical gate snapshot at disposition time:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by the owner decision in §10. At that time, R4 was subsequently closed with accepted limitations and R5 was in progress. The later R5 closeout supersedes this status snapshot.
 
 
 ## 7. Cached ares portability audit — resolved (14/12/2026)
@@ -225,10 +227,10 @@ Workflow #49219133294 ran on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`
 This evidence is strictly bounded to these five fixtures. Active VDP status flags, exhaustive multi-byte read-ahead, untested control/data aliases, internal phases/cadence and destructive-read SAMPLE coupling outside these fixtures remain UNKNOWN/NOT RUN and require `BlockUnresolved`. No universal VDP guarantee is inferred.
 
 
-## 10. Owner acceptance and current gate status (14/12/2026)
+## 10. Owner acceptance and gate status at R4 disposition (14/12/2026)
 
 The project owner instructed: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. This is recorded as explicit acceptance of the bounded N02 limitation described here, not as acceptance of untested behavior or a claim of physical fidelity.
 
 The accepted scope is limited to the PSG 12T volume-latch diagnostic and five VDP readback fixtures. It does not cover active VDP status-flag clearing, exhaustive read-ahead, untested PSG registers/aliases, mapper/peripheral operations, external WAIT, device-side INT acknowledge, internal physical acceptance edges, integrated runtime or full-machine snapshot/restore. Each uncharacterized operation/profile remains `BlockUnresolved` as applicable. The ares 6/12 result remains a documented implementation divergence for the tested sequence. Gearsystem upstream compiler/build flags remain UNKNOWN.
 
-R4 is **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. R5 is **IN PROGRESS — NOT APPROVED**. The BUS-A01/A04 findings remain confirmed and unrepaired; they are transferred to R5 with the objective criteria in `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. This disposition does not approve a temporal candidate or authorize production CHRONOS/V2 code. Formal R5 approval remains required before production implementation.
+At this R4 disposition, R4 was **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS** and R5 was **IN PROGRESS — NOT APPROVED**. The BUS-A01/A04 findings remain confirmed and unrepaired; they were transferred to R5 with the objective criteria in `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. This disposition does not itself approve a temporal candidate or authorize production CHRONOS/V2 code. The later R5 closeout records the current approval and conditions.

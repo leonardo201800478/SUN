@@ -1,18 +1,18 @@
 # ADR-0008 — política semântica de tempo virtual exato
 
-- **Status:** ACCEPTED FOR R5 CLOSEOUT — CONCRETE REPRESENTATION DEFERRED.
+- **Status:** ACCEPTED AS R1 CONFORMANCE POLICY — CONCRETE REPRESENTATION DEFERRED.
 - **Date:** 2026-12-14.
 - **Gate:** R5.
 - **Baseline:** R1 v0.3.22 / R2 v0.3.22.
 - **Scope:** semântica temporal; representação concreta permanece aberta.
 
-> Esta ADR atualiza a proposta histórica de ADR-0005 para a baseline vigente. A política semântica é adotada no fechamento R5; tipo concreto e otimizações permanecem adiados. Não herda automaticamente o aceite histórico de 30/11 e não autoriza produção antes da aprovação formal de R5.
+> Esta ADR atualiza a proposta histórica de ADR-0005 para a baseline vigente. A política semântica expressa requisitos de conformidade com R1 v0.3.22; tipo concreto e otimizações permanecem adiados. Produção depende da publicação do pacote R5 revisado e do PASS dos checks aplicáveis.
 
 ## Contexto
 
 R1 exige monotonicidade, conversões exatas para razões declaradas pelo perfil, preservação de resto/fase residual, overflow explícito e ausência de ponto flutuante como verdade temporal. R2 usa aritmética exata como referência, mas não seleciona a representação eficiente do runtime Rust.
 
-## Decisão semântica proposta
+## Política semântica de conformidade
 
 1. Contadores locais inteiros por domínio de clock.
 2. Razões de conversão racionais exatas, definidas pelo perfil.
@@ -48,6 +48,6 @@ A política semântica pode permanecer estável sem antecipar uma codificação 
 
 Após autorização R5, criar protótipo aritmético descartável, separado de produção, com propriedades de monotonicidade, chunk invariance, conversão exata, limites/overflow, perfis e serialização. Selecionar tipos concretos somente após comparação diferencial com R2, prova de bounds e benchmark no ambiente-alvo.
 
-**Decisão:** ACCEPTED FOR R5 CLOSEOUT — inteiros locais, conversões exatas, resto/fase preservados, coordenada comum e erros checked; tipo concreto adiado.
-**R5:** IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal.
-**Production CHRONOS/V2:** NOT AUTHORIZED.
+**Decisão:** política normativa de conformidade com R1 — inteiros locais, conversões exatas, resto/fase preservados, coordenada comum e erros checked; tipo concreto adiado.
+**R5:** APROVADO PELO RESPONSÁVEL; closeout documental e checks aplicáveis pendentes.
+**Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis.

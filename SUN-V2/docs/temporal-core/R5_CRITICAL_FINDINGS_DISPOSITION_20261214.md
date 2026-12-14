@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-14
 **Repository baseline:** main `c50ae9638b24d0c86ca7c850b4fe081dc7b894af` (before this closeout branch)
-**Gate state:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 IN PROGRESS — NOT APPROVED.
-**Candidate:** F — semantic architecture accepted by owner; R5 closeout pending independent review and formal gate approval. **Production CHRONOS/V2:** NOT AUTHORIZED.
+**Gate state at preparation time:** R0/R1 v0.3.22/R2 v0.3.22 approved; R3/R4 approved with accepted limitations; R5 in progress. This snapshot was superseded by the owner-approved R5 closeout.
+**Candidate:** F — semantic architecture accepted by owner. **Production CHRONOS/V2:** conditioned on publication of the revised decision/ADRs and PASS of applicable checks on the final SHA.
 
-> This is a status and evidence crosswalk. It does not amend R1/R2, close their gates, waive unresolved operations, or approve R5.
+> This is a historical status and evidence crosswalk prepared before the R5 closeout. It does not amend R1/R2, close their gates, waive unresolved operations, or supersede the current closeout.
 
 ## 1. Executable R5 model evidence
 
@@ -125,7 +125,7 @@ Production CHRONOS/V2 remains prohibited until R5 receives explicit formal appro
 5. Compare temporal architecture proposals against R1/R2 and accepted R3/R4 evidence; issue decision-ready ADRs without selecting unmeasured structures.
 6. Conduct adversarial architecture review, resolve all blockers or explicitly scope them out, then prepare R5 closeout and obtain explicit owner approval.
 
-**Current conclusion:** the critical semantic preconditions now have executable disposable models and cross-platform passing tests (21/21 for BUS-A01/A04 in PR #1702 and 45/45 for the critical composition model in PR #1703, on both Linux and Windows), with applicable repository CI successful on the exact HEADs recorded above. The production candidate defects, full-machine integration, unresolved hardware boundaries and architecture selection are not fixed or approved. Documentation supersession notes are tracked separately in PR #1704. R5 remains IN PROGRESS — NOT APPROVED.
+**Historical conclusion at preparation time:** the critical semantic preconditions had executable disposable models and cross-platform passing tests (21/21 for BUS-A01/A04 in PR #1702 and 45/45 for the critical composition model in PR #1703, on both Linux and Windows), with applicable repository CI successful on the exact HEADs recorded above. Production candidate defects, full-machine integration and unresolved hardware boundaries remained open. The owner later approved F in the R5 closeout; that closeout governs current R5 status and production conditions.
 
 ---
 

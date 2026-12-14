@@ -6,6 +6,8 @@
 **Purpose:** consolidate adversarial R4 evidence, bounded software-reference campaigns, accepted limitations and R5 preconditions. Sections 1–11 preserve the evidence and their then-current status; §12 records the owner decision that supersedes pending-status statements.
 **Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
 
+> **Historical status notice — 14/12/2026:** this R4 closeout preserves the decision to open R5 and its status at that time. Its R5 `IN PROGRESS — NOT APPROVED`, `NONE SELECTED` and production-authorization statements were superseded by `R5_CLOSEOUT_20261214.md`. The R4 evidence boundary and accepted limitations remain historical evidence; current R5 production conditions are in the later closeout.
+
 ## 1. Executive result
 
 R4-A through R4-F were reviewed against the current R1/R2/R3 evidence. The project owner closed R4 with accepted limitations on 14/12/2026; §12 records the decision and its scope. No temporal candidate is selected.

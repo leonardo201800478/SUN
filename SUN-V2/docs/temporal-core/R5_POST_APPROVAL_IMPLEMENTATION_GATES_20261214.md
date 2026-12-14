@@ -1,11 +1,11 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
-**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION BLOCKED UNTIL FORMAL R5 APPROVAL
+**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION BLOCKED UNTIL PR PUBLICATION AND APPLICABLE CHECKS PASS
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
-**Related ADR:** ADR-0006 — ACCEPTED FOR R5 CLOSEOUT; R5 GATE APPROVAL PENDING
+**Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
-> Este plano é a sequência de implementação adotada para o pós-R5. Só pode ser executado após aprovação formal do gate. Não altera a matriz normativa, não autoriza antecipação de produção e não declara operação suportada.
+> Este plano é a sequência adotada para o pós-R5. O responsável aprovou a arquitetura e condicionou o início de produção à publicação dos documentos revisados e ao PASS dos checks aplicáveis. O plano não altera a matriz normativa nem declara operações suportadas.
 
 ## 1. Princípios de execução
 
@@ -134,9 +134,9 @@ Cada execução deve registrar:
 ## 9. Estado
 
 **Gates pós-R5:** PROPOSED — NOT RUN.
-**R5:** IN PROGRESS — NOT APPROVED.
-**Candidate:** NONE SELECTED.
-**Production CHRONOS/V2:** NOT AUTHORIZED.
+**R5:** APROVADO PELO RESPONSÁVEL; publicação/checks finais pendentes.
+**Candidate:** F — híbrido mínimo.
+**Production CHRONOS/V2:** NOT AUTHORIZED até publicação dos documentos revisados e PASS dos checks aplicáveis.
 
 
-> O closeout arquitetural e os limites vigentes estão consolidados em R5_CLOSEOUT_20261214.md. A execução deste plano permanece BLOCKED até a aprovação formal de R5.
+> O closeout e os limites vigentes estão em R5_CLOSEOUT_20261214.md. A execução permanece BLOCKED até que a decisão/ADRs sejam publicadas e os checks aplicáveis passem.

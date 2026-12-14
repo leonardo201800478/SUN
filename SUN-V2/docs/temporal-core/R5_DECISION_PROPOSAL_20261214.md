@@ -7,7 +7,7 @@
 **Candidate selected:** F — SEMANTIC ARCHITECTURE ACCEPTED BY OWNER (CONDITIONAL)
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
-> Este documento preserva a proposta e sua trilha histórica. O closeout consolidado em R5_CLOSEOUT_20261214.md e o addendum do registro do responsável supersedem os campos PENDING desta versão. R5 continua não aprovado até revisão independente e ratificação formal.
+> Este documento é uma fotografia pré-decisão, preservada para rastreabilidade. O closeout em `R5_CLOSEOUT_20261214.md` e o registro atualizado do responsável supersedem seus status e campos PENDING. A frase “R5 continua não aprovado” abaixo descreve somente o estado na data de elaboração desta proposta.
 
 ## 1. Pergunta e escopo da decisão
 
@@ -268,11 +268,11 @@ R5 só pode ser proposto para aprovação quando:
 - performance, snapshot, replay, host e rollback tiverem gates explícitos;
 - o responsável registrar aprovação formal do gate.
 
-**Conclusão deste documento:** decisão preparada, não tomada. A rastreabilidade R1/R2 foi explicitada; a circularidade potencial entre precondições de integração e a proibição de produção antes de R5 foi identificada e permanece BLOCKED para decisão do responsável. R5 permanece IN PROGRESS — NOT APPROVED. Nenhum código de produção CHRONOS/V2 está autorizado.
+**Conclusão histórica desta proposta:** na data de elaboração, a decisão estava preparada, mas não tomada. A rastreabilidade R1/R2 foi explicitada; a circularidade potencial entre precondições de integração e a proibição de produção antes de R5 foi identificada e aguardava decisão do responsável. Naquele momento, R5 constava como IN PROGRESS — NOT APPROVED e produção não estava autorizada. O estado atual e a condição de início de produção estão no closeout vigente.
 
 
 ---
 
 ## Addendum de supersessão
 
-As decisões arquiteturais remanescentes foram consolidadas no documento R5_CLOSEOUT_20261214.md e nos ADRs 0006–0009. Este documento permanece como histórico da proposta e da evolução da deliberação; em caso de divergência de status, prevalece o closeout. A revisão independente e a aprovação formal do gate permanecem pendentes.
+As decisões arquiteturais foram consolidadas no documento R5_CLOSEOUT_20261214.md e nos ADRs 0006–0009. Este documento permanece como histórico da proposta e da evolução da deliberação; em caso de divergência de status, prevalece o closeout e o registro atualizado do responsável. O responsável aprovou F e as condições de R5; publicação do pacote e checks aplicáveis ainda são condições para iniciar produção.

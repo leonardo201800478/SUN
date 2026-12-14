@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-14
 **State:** HISTORICAL DECISION SUPPORT — F ACCEPTED; CONCRETE IMPLEMENTATION OPTIONS DEFERRED
-**Gate:** R5 IN PROGRESS — NOT APPROVED
+**Gate at comparison time:** R5 was in progress. This historical status was superseded by the owner-approved closeout in `R5_CLOSEOUT_20261214.md`.
 **Normative baseline:** R1 v0.3.22 and R2 v0.3.22 approved; R3/R4 approved with accepted limitations.
 
 > This document preserves the historical comparison. Model F is accepted as the semantic architecture in R5_CLOSEOUT_20261214.md; this file does not select a concrete time representation or agenda and does not authorize production code.
@@ -127,4 +127,4 @@ Unresolved hardware semantics do not need invented answers to approve an archite
 6. Publish decision-ready ADRs with alternatives, rejected options, evidence, risks, limitations and rollback criteria.
 7. Conduct adversarial architecture review and obtain explicit owner approval before any production implementation.
 
-**Current disposition:** F is the preferred candidate to examine next, not an approved architecture. No time type, agenda structure, dispatcher, threading model or microsequencing granularity is selected. R5 remains IN PROGRESS — NOT APPROVED; production CHRONOS/V2 remains blocked until formal approval.
+**Historical disposition at comparison time:** F was the preferred candidate to examine next; no architecture had yet been approved. No time type, agenda structure, dispatcher, threading model or microsequencing granularity was selected by this comparison. The owner later approved F as a semantic architecture; current production conditions are in `R5_CLOSEOUT_20261214.md`.

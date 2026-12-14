@@ -13,7 +13,7 @@
 ---
 
 
-> **Supersessão — 14/12/2026:** este dossiê preserva integralmente o histórico de 30/11 e do reset de 04/12. A decisão vigente da R5, incluindo F, ownership, política temporal, deadlines, limites SMS, BUS-A01/A04 e gates pós-R5, está em [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md). As afirmações históricas de candidato não selecionado/produção autorizada não representam o estado atual. R5 continua IN PROGRESS — NOT APPROVED até revisão independente e aprovação formal.
+> **Supersessão — 14/12/2026:** este dossiê preserva integralmente o histórico de 30/11 e do reset de 04/12. A decisão vigente da R5, incluindo F, ownership, política temporal, deadlines, limites SMS, BUS-A01/A04 e gates pós-R5, está em [R5_CLOSEOUT_20261214.md](R5_CLOSEOUT_20261214.md). As afirmações históricas sobre aprovação/não aprovação, seleção de candidato ou autorização de produção descrevem somente suas datas e não representam o estado atual.
 
 ## 1. Objetivo de R5
 
