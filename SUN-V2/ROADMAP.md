@@ -1,8 +1,6 @@
 # SUN V2 — roadmap de execução
 
-> **R5 CLOSEOUT — 14/12/2026:** F e ADRs 0006–0009 registrados em [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). O responsável aprovou F e a execução serial da primeira fatia. A PR [#1711](https://github.com/leonardo201800478/SUN/pull/1711) permanece aberta e sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual. Produção só começa quando essa condição for satisfeita. BUS-A01/A04 seguem NOT FIXED e bloqueiam operações dependentes até G2.
-
-> **GOVERNANÇA VIGENTE — 14/12/2026:** R0–R4 aprovados nos escopos de seus closeouts; R5 tem aceite do responsável para F, serial inicial, escopo bloqueado e limitações. A PR #1711 deve permanecer sem merge; revisão final e checks aplicáveis são avaliados no HEAD atual. Novo commit exige revalidação. BUS-A01/A04 permanecem gaps reproduzidos, não corrigidos; operações dependentes ficam `BlockUnresolved` até validação pós-R5.
+> **ESTADO OPERACIONAL — 14/12/2026:** R5 / Modelo F aprovado e publicado pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. A preparação da produção SMS segue [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED/NOT RUN até correção BUS-A01/A04 no adapter Rust. R3/R4 permanecem aprovados com limitações aceitas.
 
 **Sistema inicial:** Sega Master System (SMS)
 
