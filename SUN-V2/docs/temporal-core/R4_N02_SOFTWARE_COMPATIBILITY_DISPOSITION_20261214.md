@@ -143,3 +143,18 @@ R5 must:
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
 **Current gate:** R4 IN PROGRESS / READY FOR OWNER REVIEW / NOT APPROVED. R5 BLOCKED. No candidate selected. No production CHRONOS/V2 code authorized.
+
+
+## 7. Cached ares portability audit — 14/12/2026
+
+The VDP run #49217162916 passed on its runner, but a subsequent cache-hit run #49217630918 terminated the same cached ares executable with SIGILL (exit 132) on another GitHub-hosted runner. Dynamic dependencies were present; this was not a missing-library failure.
+
+The pinned ares v148 source explains the portability defect: `cmake/linux/compilerconfig.cmake` defaults `ARES_BUILD_LOCAL=ON` and adds `-march=native` for non-Debug builds. The original VDP cache key did not identify the CPU baseline, so it could reuse a runner-specific binary on a different host CPU. The #49217162916 ares output remains a runner-local OBSERVATION, but its cached binary is not accepted as a portable reusable reference artifact.
+
+The workflow is being corrected to:
+- configure `ARES_BUILD_LOCAL=OFF` and `ARES_ENABLE_MINIMUM_CPU=ON`, selecting the documented x86-64-v2 baseline on x86_64;
+- include the CPU baseline and Ubuntu/GCC/CMake toolchain identity in the cache key and artifact name;
+- record source commit, instrumentation SHA, build flags, runner CPU, compiler/CMake/Ninja versions, binary SHA-256 and `ldd` dependencies in `BUILD_IDENTITY.txt` / `BUILD_DEPENDENCIES.txt`;
+- retain runtime dependency installation on every cache hit.
+
+**Current status:** portable ares rebuild and exact-ROM VDP rerun are PENDING. The previous #49217162916 comparison is not the final cross-runner evidence until the portable binary passes. R4-N02 remains a candidate disposition, not closed.
