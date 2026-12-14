@@ -256,6 +256,37 @@ class BusA04TerminalRetryTests(unittest.TestCase):
             [(7, "prefix-effect"), (99, "suffix-effect")],
         )
 
+    def test_invalid_recovery_marker_rejections_are_side_effect_free(self):
+        cases = (
+            ("undeclared", 99, InvalidInput, False),
+            ("out-of-order", 20, OutOfOrder, True),
+            ("already-applied", 3, InvalidInput, True),
+        )
+        for label, marker_id, error, apply_prefix in cases:
+            with self.subTest(label=label):
+                model = AdapterModel()
+                desc = descriptor(
+                    transaction_id=330 + marker_id,
+                    sample_plan=(3, 17, 20),
+                )
+                tx = model.admit(desc)
+                if apply_prefix:
+                    tx.apply_marker("sample", 3, lambda: "prefix")
+                model.fail(desc.key, "original failure")
+                before_digest = model.digest()
+                before_history = list(tx.failure_history)
+                calls = []
+
+                with self.assertRaises(error):
+                    model.recover_marker(
+                        desc.key, desc.owner, "sample", marker_id,
+                        lambda: calls.append(marker_id) or "unexpected",
+                    )
+
+                self.assertEqual(calls, [])
+                self.assertEqual(model.digest(), before_digest)
+                self.assertEqual(tx.failure_history, before_history)
+
     def test_wrong_owner_cannot_recover(self):
         model = AdapterModel()
         desc = descriptor(transaction_id=26)

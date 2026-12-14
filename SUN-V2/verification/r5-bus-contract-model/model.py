@@ -171,6 +171,22 @@ class AdapterModel:
         tx = self._get(key)
         if owner != tx.descriptor.owner or tx.status != "failed":
             raise InvalidInput("recovery requires failed state and owning caller")
+        if stream == "sample":
+            plan, records = tx.descriptor.sample_plan, tx.samples
+        elif stream == "commit":
+            plan, records = tx.descriptor.commit_plan, tx.commits
+        else:
+            raise InvalidInput("unknown marker stream")
+        if marker_id not in plan:
+            raise InvalidInput("marker is not declared by this descriptor")
+        if marker_id in records:
+            raise InvalidInput("recovery marker has already been applied")
+        next_pending = next((item for item in plan if item not in records), None)
+        if marker_id != next_pending:
+            raise OutOfOrder(
+                f"{stream} marker {marker_id} is not next pending marker {next_pending}"
+            )
+
         tx.status = "pending"
         tx.failure = None
         try:
