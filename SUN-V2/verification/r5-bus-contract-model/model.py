@@ -43,6 +43,16 @@ class Descriptor:
     sample_plan: tuple[int, ...] = ()
     commit_plan: tuple[int, ...] = ()
 
+    def __post_init__(self) -> None:
+        for label, plan in (("SAMPLE", self.sample_plan), ("COMMIT", self.commit_plan)):
+            if not isinstance(plan, tuple) or any(
+                not isinstance(marker, int) or isinstance(marker, bool)
+                for marker in plan
+            ):
+                raise InvalidInput(f"{label} marker plan must contain integer identities")
+            if len(set(plan)) != len(plan):
+                raise InvalidInput(f"{label} marker identities must be unique")
+
     @property
     def key(self) -> tuple[int, int, int]:
         return (self.owner, self.transaction_id, self.generation)
