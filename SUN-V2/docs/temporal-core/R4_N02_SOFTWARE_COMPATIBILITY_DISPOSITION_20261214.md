@@ -209,9 +209,9 @@ Workflow #49219133294 ran on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`
 - Mesen2 2.1.1 source `b9fa69ddc6d0a331fb103fdb5eef6904305703c2`; GCC, `LTO=false`, `STATICLINK=false`, single-file Linux x64 publish; executable SHA-256 `33e22338dbc7ddf7f64b2817a8071c8a0f792b8e3230d8ff74fa1160167f1ce4`, verified in the exact #49219133294 Mesen2 job log. The run restored a cache built from the pinned source/parameters and re-hashed the executable before execution.
 
 **Downloaded artifact audit**
-- ares raw captures: artifact #16719439347, 20 JSON files, ZIP SHA-256 `86050563c3dc7add6f4cbf28192b752443a6e9d15d9a4579680113eb32e5d42c`.
+- ares raw captures: artifact #16719439347, 20 JSON files, ZIP SHA-256 `860505c178409195ed94705f2eb032fe39052f563a9d6053144790556c58734a`.
 - Mesen2 raw captures: artifact #16720067199, 20 JSON files, ZIP SHA-256 `8fb30563c3dc7add6f4cbf28192b752443a6e9d15d9a4579680113eb32e5d42c`.
-- Comparison artifact #16720276736, ZIP SHA-256 `581268f4...`; comparison JSON SHA-256 `a9ffbb...`.
+- Comparison artifact #16720276736, ZIP SHA-256 `581268de46f5a357db9a3a886672f151ad0a0bcd9bcd7591ff8f29e4870c6af1`; comparison JSON SHA-256 `a9ffbb0f0f8d29a84d2710b81609143ada0bc1a22f127f7488b42cee50d07034`.
 - Each reference archive contains five scenario summaries and 15 per-cold-start captures. Independent validation found 5 × 3 × 2 = 30 raw runs; every observed byte sequence matched its expected sequence and the other reference for the same fixture. No mismatch/false positive was found within these fixtures.
 
 | Scenario | ROM SHA-256 | Readback bytes |
