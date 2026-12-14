@@ -1,8 +1,8 @@
 # R4-N02 — SMS1 software-visible compatibility disposition (2026-12-14)
 
-**Status:** PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR EXPLICIT OWNER ACCEPTANCE
+**Status:** OWNER-ACCEPTED — PASS WITH ACCEPTED LIMITATION, limited to the exact software-visible cases listed in §§2–3
 
-**Gate status:** R4 READY FOR OWNER REVIEW / NOT APPROVED; R5 BLOCKED
+**Gate status:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED
 
 **Scope:** SMS1 software-visible operation semantics and operation-local COMMIT/irreversibility abstraction. No physical edge claim, no production integration, no temporal candidate selection.
 
@@ -114,9 +114,9 @@ The following table separates a software compatibility event from a physical int
 5. A destructive read must return the documented pre-clear value and apply the documented post-read effect as one deterministic operation. The exact internal ordering remains UNKNOWN unless an observable discriminant establishes it.
 6. No snapshot/restore/replay guarantee for a real pending SMS1 device transaction is claimed by these emulator runs.
 
-## 5. N02 disposition proposed for owner acceptance
+## 5. N02 disposition accepted by the project owner
 
-**Recommendation:** close the R4-N02 software-compatibility finding as **PASS WITH ACCEPTED LIMITATION**, subject to explicit project-owner acceptance.
+**Decision:** close the R4-N02 finding as **PASS WITH ACCEPTED LIMITATION** within the tested scope; owner acceptance is recorded in §10.
 
 Rationale:
 - The material PSG volume-latch DATA-byte discrepancy is reconciled for the tested SMS1 software-visible sequence by technical documentation, pinned source inspection and three runtime observations. The ares deviation is retained as an implementation limitation, not voted away.
@@ -135,7 +135,7 @@ Rationale:
 
 ## 6. R5 preconditions and gate state
 
-If the owner accepts the bounded R4 disposition, R5 may begin architectural approval work only; this document does not itself approve R5 or authorize production code.
+The owner accepted the bounded R4 disposition on 14/12/2026. R5 may proceed with architectural approval work only; this document does not approve R5 or authorize production code.
 
 R5 must:
 - map the selected game/profile's required operations to the operation-local event and explicit UNKNOWN/BlockUnresolved policy;
@@ -144,7 +144,7 @@ R5 must:
 - retain separate evidence for VDP, PSG, mapper, gate array, controller and interrupt behavior;
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
-**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §8–§9 executable-identity audit. Current gate is READY FOR OWNER REVIEW / NOT APPROVED. No candidate selected. No production CHRONOS/V2 code authorized.
+**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by the owner decision in §10. Current status: R4 CLOSED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS / NOT APPROVED. No candidate selected. No production CHRONOS/V2 code authorized.
 
 
 ## 7. Cached ares portability audit — resolved (14/12/2026)
@@ -197,7 +197,7 @@ Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / work
 
 The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
 
-No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is READY FOR OWNER REVIEW / NOT APPROVED pending explicit owner acceptance of the recorded limitation and R5 preconditions.
+No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. This paragraph records the status before the owner decision; §10 supersedes its pending-acceptance statement. The limitation is now accepted only within the scope stated in §10.
 
 
 ## 9. VDP raw artifact audit and executable identity
@@ -223,3 +223,12 @@ Workflow #49219133294 ran on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`
 | write-then-read | `1dd18e6a79bb12c162463007ffae221219928b862579a67d5e1396c2a3415885` | `A5` |
 
 This evidence is strictly bounded to these five fixtures. Active VDP status flags, exhaustive multi-byte read-ahead, untested control/data aliases, internal phases/cadence and destructive-read SAMPLE coupling outside these fixtures remain UNKNOWN/NOT RUN and require `BlockUnresolved`. No universal VDP guarantee is inferred.
+
+
+## 10. Owner acceptance and current gate status (14/12/2026)
+
+The project owner instructed: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. This is recorded as explicit acceptance of the bounded N02 limitation described here, not as acceptance of untested behavior or a claim of physical fidelity.
+
+The accepted scope is limited to the PSG 12T volume-latch diagnostic and five VDP readback fixtures. It does not cover active VDP status-flag clearing, exhaustive read-ahead, untested PSG registers/aliases, mapper/peripheral operations, external WAIT, device-side INT acknowledge, internal physical acceptance edges, integrated runtime or full-machine snapshot/restore. Each uncharacterized operation/profile remains `BlockUnresolved` as applicable. The ares 6/12 result remains a documented implementation divergence for the tested sequence. Gearsystem upstream compiler/build flags remain UNKNOWN.
+
+R4 is **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. R5 is **IN PROGRESS — NOT APPROVED**. The BUS-A01/A04 findings remain confirmed and unrepaired; they are transferred to R5 with the objective criteria in `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. This disposition does not approve a temporal candidate or authorize production CHRONOS/V2 code. Formal R5 approval remains required before production implementation.

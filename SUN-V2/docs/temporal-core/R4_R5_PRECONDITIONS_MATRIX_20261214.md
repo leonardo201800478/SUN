@@ -1,8 +1,8 @@
 # SUN V2 — Matriz consolidada de precondições para R5
 
 **Data:** 2026-12-14
-**Estado:** DRAFT FOR R4 CLOSEOUT / OWNER REVIEW — NÃO É APROVAÇÃO DE R4 OU R5
-**Baseline documental:** `main` em `4e069283f9599dbbbbedfd6a941e77381315b75a`
+**Estado:** PRECONDIÇÕES VIGENTES PARA R5 — R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 NÃO APROVADO
+**Baseline documental anterior à PR #1697:** main em `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436` (merge #1698).
 **Contratos normativos:** R1 v0.3.22 e R2 v0.3.22 aprovados; R3 aprovado com limitações aceitas.
 **Regra de produção:** nenhuma implementação de produção CHRONOS/V2 antes da aprovação formal de R5.
 
@@ -285,7 +285,7 @@ A validação admitida para esta matriz usa:
 - **Evidência de encerramento:** trace bruto, manifestos, binário hash, ROM hash e CI exato.
 - **Dependências:** N02, operação-local PSG, BUS-A07.
 
-**Estado auditado:** PR #1696 / workflow #49277015324 SUCCESS, SUN HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8`; ares portable PSG binary SHA `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; artifact #16745393430, ZIP SHA `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; ROM SHA `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Pinned ares source ignores volume DATA after volume latch; Mesen2/Gearsystem and SMS Power protocol implement the update. N02 candidate PASS WITH ACCEPTED LIMITATION; explicit owner acceptance pending. Other registers/aliases UNKNOWN. Gearsystem official release executable SHA-256 `edda57b9e37bf2cd5d39b1d2724a3350d50015826553b4b22ee0699fa5aacdbe` and 12/12 rerun are complete in PR #1698 / workflow #49278370721; upstream compiler/build flags are not published and remain UNKNOWN (the exact official release asset is identified). Mesen2 PSG executable SHA-256 `2dc13fb47911468cec34c2bf66181bee51c0db5084c75d22a65363bec27e0fe7` and 12/12 rerun are complete in the same workflow. Gearsystem upstream compiler flags remain UNKNOWN.
+**Evidência e disposição:** PR #1696 / workflow #49277015324 registrou ares portátil 6/12 no estímulo exato; a análise de fonte e a documentação explicam a divergência de volume-DATA. Gearsystem e Mesen2 registraram 12/12 em PR #1698 / workflow #49278370721 com executáveis identificados. O responsável aceitou a limitação N02 somente neste escopo; demais registradores/aliases permanecem UNKNOWN. Os hashes completos estão na disposição N02 §§8–10. Gearsystem upstream compiler/build flags permanecem UNKNOWN.
 
 ### VDP — readback e limites dos cinco cenários
 
@@ -330,9 +330,18 @@ A validação admitida para esta matriz usa:
 
 ## 5. Estado de gate e autoridade
 
-- **R4:** READY FOR OWNER REVIEW / NOT APPROVED; all three PSG executable identities and 12T results are recorded. N02 is PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. R5 remains BLOCKED until explicit owner approval. Owner acceptance remains pending.
-- **R5:** BLOCKED até aprovação formal de R4 e aceite explícito das limitações.
+- **R4:** CLOSED — APPROVED WITH ACCEPTED LIMITATIONS por decisão do responsável em 14/12/2026. N02 limitada ao PSG 12T e aos cinco fixtures VDP. BUS-A01/A04 continuam gaps reproduzidos e não corrigidos; aceitos como precondições vinculantes de R5, não como conformes. Operações dependentes permanecem `BlockUnresolved` até satisfação e validação dos critérios correspondentes.
+- **R5:** IN PROGRESS — NOT APPROVED. A aprovação R4 permite abrir a deliberação R5, mas não autoriza implementação de produção.
 - **Candidato temporal:** NONE SELECTED.
 - **Produção CHRONOS/V2:** NOT AUTHORIZED.
 
-Esta matriz não registra aceite em nome do proprietário. Limitações e precondições transferidas precisam de aceitação explícita no closeout formal.
+Esta matriz registra no §6 o aceite do responsável às limitações e à transferência dos findings. A aceitação não declara os gaps conformes.
+
+
+## 6. Decisão do responsável e transição para R5 (14/12/2026)
+
+O responsável orientou: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. Esta orientação é registrada como aceite explícito das limitações R4 e da transferência dos findings aqui enumerados para R5.
+
+O aceite é condicionado ao escopo e às restrições verificáveis desta matriz. BUS-A01 e BUS-A04 permanecem violações confirmadas do candidato atual, não foram corrigidos e não recebem status PASS. As operações dependentes permanecem bloqueadas por `BlockUnresolved` até implementação e evidência que satisfaçam seus critérios objetivos. Os demais itens conservam seus estados LIMITED, UNKNOWN, CANDIDATE-LOCAL, NOT RUN ou BLOCKED conforme descrito.
+
+**Estado após a decisão:** R4 CLOSED — APPROVED WITH ACCEPTED LIMITATIONS; R5 IN PROGRESS — NOT APPROVED; NO CANDIDATE SELECTED; produção CHRONOS/V2 NOT AUTHORIZED até aprovação formal de R5. Esta matriz registra pré-condições, não aprovação de R5.

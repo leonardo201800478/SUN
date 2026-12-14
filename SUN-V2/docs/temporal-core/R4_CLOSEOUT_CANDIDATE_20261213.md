@@ -1,18 +1,18 @@
-# SUN V2 — R4 closeout candidate (13/12/2026)
+# SUN V2 — R4 closeout record
 
-**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED
-**Current baseline:** `main` at `4e069283f9599dbbbbedfd6a941e77381315b75a` (PR #1695 merge; HEAD verified 14/12/2026).
+**Gate:** R4 APROVADO COM LIMITAÇÕES ACEITAS; R5 IN PROGRESS — NÃO APROVADO (decisão do responsável registrada no §12, 14/12/2026)
+**Evidence baseline (before PR #1697):** `main` at `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436` (PR #1698 merge; verified 14/12/2026).
 **Historical starting point:** `914067f546a9071a2c6fbe319462542683b93fe6` (BUS probe integration before PR #1694/#1695).
-**Purpose:** consolidate adversarial R4 evidence, reconcile the software-reference campaigns, and record accepted limitations/R5 preconditions. Sections 1–10 preserve earlier snapshots; later addenda explicitly supersede them.
+**Purpose:** consolidate adversarial R4 evidence, bounded software-reference campaigns, accepted limitations and R5 preconditions. Sections 1–11 preserve the evidence and their then-current status; §12 records the owner decision that supersedes pending-status statements.
 **Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
 
 ## 1. Executive result
 
-R4-A through R4-F have been reviewed to the extent supported by the current R1/R2/R3 evidence and the source audits listed below. The review does **not** select a temporal candidate.
+R4-A through R4-F were reviewed against the current R1/R2/R3 evidence. The project owner closed R4 with accepted limitations on 14/12/2026; §12 records the decision and its scope. No temporal candidate is selected.
 
-The remaining gate blocker is **R4-N02: operation/device/profile compatibility boundaries**. The abstract A(E)+local-boundary model is validated, but the software-visible SMS1 operation mapping is not yet reconciled. The PSG reference campaign contains a reproducible implementation divergence; the VDP source audit identifies different write-scheduling models. The task is to establish a deterministic compatibility model from documentation, pinned emulator implementations and reproducible software differentials. An unobservable internal silicon edge remains UNKNOWN and is not an R4 prerequisite.
+N02 is accepted only for the tested PSG 12T volume-latch sequence and the five VDP readback fixtures. Untested operation/profile behavior and physical internal edges remain UNKNOWN or NOT RUN as listed in the N02 disposition.
 
-The new bus-adapter audit also identifies eight candidate implementation gaps (BUS-A01..A08). They are recorded as R5 implementation preconditions, not silently treated as proof of a device defect. The required discriminating tests are explicitly NOT RUN.
+BUS-A01 and BUS-A04 remain confirmed, reproducible gaps in the candidate adapter. They were not corrected by the evidence reviewed here. The owner transferred these and the other matrix items to R5 as explicit preconditions, with `BlockUnresolved` restrictions and objective acceptance tests. R5 is IN PROGRESS — NOT APPROVED; production CHRONOS/V2 remains unauthorized until formal R5 approval.
 
 ## 2. Consolidated dispositions
 
@@ -195,3 +195,32 @@ R4-E/C16 raw artifacts were independently reopened and recomputed: P-A/P-D lifec
 **Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. Ares, Gearsystem and Mesen2 PSG executable identities are complete; VDP executable identities and raw captures are verified. Owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
+
+
+## 12. Owner decision — R4 closed with accepted limitations; R5 opened (14/12/2026)
+
+### Decision record
+
+The project owner instructed: “correções feitas, finalize a R4 alterando dados se necessário for via Pr e tenha liberdade de publicação na Main, habilite a ultima fase R5 para fechar o projeto e iniciar a programação em si”. This instruction is recorded as approval to close R4 **WITH ACCEPTED LIMITATIONS** and to start R5. It authorizes documentary publication through the existing PR, not a claim that every source finding has been corrected.
+
+The owner accepts the bounded N02 disposition in `R4_N02_SOFTWARE_COMPATIBILITY_DISPOSITION_20261214.md`: PSG evidence is limited to the exact 12T volume-latch stimulus; VDP evidence is limited to the five named readback fixtures. The remaining UNKNOWN, NOT RUN and excluded hardware evidence stays as listed in that disposition. No universal PSG/VDP or physical-timing guarantee is made.
+
+The owner accepts transfer of the BUS findings to R5 as explicit, testable preconditions in `R4_R5_PRECONDITIONS_MATRIX_20261214.md`. This transfer is not a waiver of R1 and does not classify any candidate gap as conforming. In particular, BUS-A01 and BUS-A04 remain confirmed, reproducible implementation gaps. No code correction is established by the current evidence. Operations that depend on their missing guarantees remain `BlockUnresolved` until R5 criteria are met and validated. BUS-A02/A03/A05/A06/A07/A08 and the other UNKNOWN/NOT RUN items retain the matrix's stated scope and criteria.
+
+### Final gate disposition
+
+- R4: **CLOSED — APPROVED WITH ACCEPTED LIMITATIONS**. N02 is accepted within its stated evidence boundary. R4 does not select a temporal candidate.
+- R5: **IN PROGRESS — NOT APPROVED**. Architectural review, ADRs, interfaces and validation plan remain to be completed.
+- BUS-A01/A04: **CONFIRMED GAPS — NOT FIXED**. They are mandatory R5 preconditions with objective acceptance tests.
+- Candidate: **NONE SELECTED**.
+- Production CHRONOS/V2: **NOT AUTHORIZED** until formal R5 approval.
+- Hardware/host/runtime: physical hardware measurement is not required; integrated Rust runtime, host/frame pacing, full-machine snapshot/replay and 60 FPS remain NOT RUN/NOT VALIDATED where applicable. SKIPPED and NOT RUN are not PASS.
+
+### Evidence anchors
+
+- PR #1698 merged to main as `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; exact Gearsystem/Mesen2 PSG executable identity and 12/12 checks: workflow #49278370721. Gearsystem upstream compiler/build flags remain UNKNOWN.
+- ares portable PSG rerun: PR #1696, workflow #49277015324; executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; 6/12, source-level volume-DATA behavior explained. This discrepancy remains a scoped limitation, not a majority vote.
+- VDP: workflow #49219133294, five fixtures PASS for Mesen2/ares portable; exact hashes and raw artifact digests in the N02 disposition.
+- BUS probes: PR #1690 / workflow #49194820141 reproduce BUS-A01 and BUS-A04; probe PASS means reproduction of the gap, not conformance.
+
+This section supersedes the earlier pending-owner-acceptance and R5-BLOCKED status statements in §§1, 7, 8 and 11. Those entries remain as dated snapshots of the status before the owner's decision. The current documentation is being published by PR #1697, based on main `4eb1c6ffa0a1e99ca3aeb0975477550bd3009436`; required checks must pass on the final PR HEAD.
