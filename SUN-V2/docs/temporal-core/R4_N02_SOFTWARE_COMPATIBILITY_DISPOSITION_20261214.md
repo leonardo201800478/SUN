@@ -95,8 +95,8 @@ The following table separates a software compatibility event from a physical int
 | Operation | Software-visible result established in R4 | Candidate operation-local event for R5 | Residual |
 |---|---|---|---|
 | Ordinary RAM write | Z80 write envelope and destination update contract in R1 | Memory-write COMMIT at WR deactivation, per R1 | Internal memory-chip acceptance edge remains device-specific/UNKNOWN |
-| PSG volume latch/DATA write | Tested 12T sequence and selected `0x7E/0x7F` port variants | Treat the completed I/O write as one atomic compatibility operation; selected register state must be visible before the next dependent operation | Physical latch edge and untested PSG registers/aliases UNKNOWN |
-| VDP data write | Five selected readback scenarios match Mesen2/ares | Treat the completed I/O write as an operation-local compatibility event; do not invent an intermediate slot phase | Physical 315-5124 acceptance edge and untested phase/cadence UNKNOWN |
+| PSG volume latch/DATA write | Tested 12T sequence and selected `0x7E/0x7F` port variants | Treat the completed I/O write as one atomic compatibility operation; selected register state must be visible before the next dependent operation | Non-software-visible internal PSG boundary and untested registers/aliases UNKNOWN |
+| VDP data write | Five selected readback scenarios match Mesen2/ares | Treat the completed I/O write as an operation-local compatibility event; do not invent an intermediate slot phase | Non-software-visible VDP boundary and untested phase/cadence UNKNOWN |
 | VDP control write | One-byte read-address and write-address fixtures pass | Preserve partial-control state as an operation-local state transition; status-read interaction remains separate | Full status-toggle/reset discriminant not runtime-tested |
 | VDP data read | Selected write-then-read result matches | Return the current buffered value and apply the associated buffer/address transition atomically at the software operation boundary | Exhaustive multi-byte read-ahead and physical SAMPLE/effect order UNKNOWN |
 | VDP status read | Documentation/source audit describes status and interrupt-clear behavior; interleaved fixture covers ordering only | Model returned status and its documented clear effect as one destructive read operation; do not expose an invented intermediate state | Active-flag clear not exercised by this runtime fixture; exact SAMPLE/clear edge UNKNOWN |
@@ -144,7 +144,7 @@ R5 must:
 - retain separate evidence for VDP, PSG, mapper, gate array, controller and interrupt behavior;
 - select no temporal candidate until the R5 adversarial review and approval are complete.
 
-**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §8–§9 executable-identity audit. Current gate is IN PROGRESS / NOT APPROVED until Mesen2 PSG identity completes. No candidate selected. No production CHRONOS/V2 code authorized.
+**Historical gate snapshot:** R4 READY FOR OWNER REVIEW / NOT APPROVED; superseded by §8–§9 executable-identity audit. Current gate is READY FOR OWNER REVIEW / NOT APPROVED. No candidate selected. No production CHRONOS/V2 code authorized.
 
 
 ## 7. Cached ares portability audit — resolved (14/12/2026)
@@ -193,11 +193,11 @@ Gearsystem 3.9.27 exact executable identity is now complete from PR #1698 / work
 
 ### Updated N02 disposition
 
-**PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE, SUBJECT TO REFERENCE EXECUTABLE IDENTITY COMPLETION.** The ares discrepancy is bounded to the tested volume-DATA behavior and identified as a reference-emulator implementation defect relative to the software protocol description and the pinned source comparisons. The N02 claim remains limited to the PSG fast-burst fixture and five VDP readback scenarios; it does not generalize to all PSG registers, VDP flags, read-ahead, or internal phases.
+**PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR EXPLICIT OWNER ACCEPTANCE.** The ares discrepancy is bounded to the tested volume-DATA behavior and identified as a reference-emulator implementation defect relative to the software protocol description and the pinned source comparisons. The N02 claim remains limited to the PSG fast-burst fixture and five VDP readback scenarios; it does not generalize to all PSG registers, VDP flags, read-ahead, or internal phases.
 
 The following remain UNKNOWN / NOT RUN and retain `BlockUnresolved`: other PSG register/alias behaviors not exercised; active VDP status flags; exhaustive multi-byte read-ahead; uncharacterized VDP phase/cadence; destructive-read SAMPLE coupling outside the five fixtures; and uncharacterized mapper/peripheral operations. The VDP result remains exactly five scenarios, three cold starts per reference, on SUN HEAD `e2ee16689cee618f4a9d93361ac485f5dd0db8e0`, workflow #49219133294 SUCCESS.
 
-No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is ready for owner review, NOT APPROVED, pending explicit owner acceptance of the recorded limitation and R5 preconditions.
+No physical console, electrical capture or hardware comparison is part of this disposition. The evidence is contracts, software documentation, pinned source and reproducible emulator behavior. The limitation still requires explicit owner acceptance; it is not accepted by this document. R4 is READY FOR OWNER REVIEW / NOT APPROVED pending explicit owner acceptance of the recorded limitation and R5 preconditions.
 
 
 ## 9. VDP raw artifact audit and executable identity
