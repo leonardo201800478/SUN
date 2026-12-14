@@ -109,9 +109,15 @@ class AdmissionBook:
             raise Blocked("participant set is empty or omits the direct owner")
         if len(set(self.spec.participants)) != len(self.spec.participants):
             raise InvalidInput("duplicate participant identity")
+        if any(not item for item in self.spec.participants):
+            raise InvalidInput("empty participant identity")
         if any(item not in self.participants for item in self.spec.participants):
             raise Blocked("complete participant progress is unavailable")
         states = [self.participants[item] for item in self.spec.participants]
+        if any(state.participant_id != key for key, state in (
+            (item, self.participants[item]) for item in self.spec.participants
+        )):
+            raise InvalidInput("participant map key does not match participant identity")
         if any(state.progress_common is None for state in states):
             raise Blocked("participant progress is unknown")
         if any(not state.conversion_valid for state in states):
@@ -122,6 +128,11 @@ class AdmissionBook:
         return max(values)
 
     def accept(self, input_id: str, instant_common: int, payload_digest: str):
+        if (
+            not input_id or not payload_digest
+            or not isinstance(instant_common, int) or isinstance(instant_common, bool)
+        ):
+            raise InvalidInput("malformed external input")
         prior = [row for row in self.accepted if row[0] == input_id]
         candidate = (input_id, instant_common, payload_digest)
         if prior:
@@ -139,6 +150,13 @@ class AdmissionBook:
         """Atomic batch: validate all members before publishing any member."""
         if not batch:
             raise InvalidInput("empty batch")
+        if any(
+            not isinstance(row, tuple) or len(row) != 3
+            or not row[0] or not row[2]
+            or not isinstance(row[1], int) or isinstance(row[1], bool)
+            for row in batch
+        ):
+            raise InvalidInput("malformed batch item")
         ids = [row[0] for row in batch]
         if len(set(ids)) != len(ids):
             raise InvalidInput("duplicate identity inside batch")
@@ -296,7 +314,7 @@ def validate_boundary(
         raise InvalidInput("boundary provenance is incomplete")
     if provenance.evidence_class == "UNKNOWN":
         raise Blocked("UNKNOWN boundary cannot authorize an effect")
-    if provenance.evidence_class not in {"FACT", "OBSERVATION", "INFERENCE"}:
+    if provenance.evidence_class not in {"FACT", "OBSERVATION", "HYPOTHESIS/INFERENCE"}:
         raise InvalidInput("unknown evidence classification")
     return True
 
@@ -446,6 +464,11 @@ class ReplayEnvelope:
             range(1, len(self.entries) + 1)
         ):
             raise InvalidInput("accepted input log is not one-based contiguous")
+        input_ids = [item.input_id for item in self.entries]
+        if len(set(input_ids)) != len(input_ids) or any(
+            not item.input_id or not item.payload_digest for item in self.entries
+        ):
+            raise InvalidInput("accepted input identities or payloads are invalid")
         if not 0 <= self.input_cursor <= len(self.entries):
             raise InvalidInput("input cursor is outside accepted log")
         expected_consumed = tuple(
