@@ -162,3 +162,33 @@ This section supersedes the provisional VDP result referenced in section 8 and r
 - Final SUN V2 CI #49218763789 passed the aggregate required status. Rust workspace regression was SKIPPED because no Rust source changed; it is not classified as PASS.
 
 **R4 technical evidence is READY FOR OWNER REVIEW, NOT APPROVED.** N02 is a candidate PASS WITH ACCEPTED LIMITATION. The owner must explicitly accept the residual UNKNOWN/NOT RUN list in the N02 disposition document before R4 can be approved. R5 remains BLOCKED; no candidate is selected and no production CHRONOS/V2 code is authorized.
+
+
+## 11. Adversarial continuation — bus probes and PSG executable identity (14/12/2026)
+
+### BUS-A01 / BUS-A04 probe result
+
+PR #1690 was merged in `914067f546a9071a2c6fbe319462542683b93fe6`. Its isolated probes ran against the candidate bus-core/adapter on HEAD `261aa8e0ab16d9b2e2031c44cad6bde8cec3ee61`; workflow #49194820141 and root CI #49194820105 completed SUCCESS. The probe PASS is **reproduction of the gap**, not conformance:
+
+- BUS-A01 SAMPLE and COMMIT: later marker accepted before marker 0; out-of-order state survives snapshot/restore.
+- BUS-A04: identical terminal retry returns `TransactionAlreadyTerminal`; conflicting same-identity descriptor receives the same rejection.
+
+R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for conflicting descriptors, and resume from the first unperformed marker. These are confirmed candidate violations. The current R4-C disposition does not rely on these candidate capabilities as integrated SMS guarantees; they may be transferred only as explicit R5 preconditions with operation-local `BlockUnresolved` restrictions and the acceptance tests in [R4_R5_PRECONDITIONS_MATRIX_20261214.md](R4_R5_PRECONDITIONS_MATRIX_20261214.md). No production adapter integration or full-machine guarantee is claimed.
+
+### PSG executable identity
+
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 / workflow #49276420143 performs the portable PSG-instrumented rerun with x86-64-v2 and an exact binary manifest. It is IN PROGRESS at this addendum. N02 must not be closed for owner acceptance until this rerun is reconciled.
+
+### Updated status
+
+- R4-A: PASS WITH LIMITATION.
+- R4-B: PASS WITH ACCEPTED LIMITATION; W06 UNKNOWN and W07 UNKNOWN/BLOCKED remain.
+- R4-C: REVIEWED; BUS-A01..A08 are candidate implementation preconditions; BUS-A01/A04 are confirmed gaps, not passes.
+- R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
+- R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
+- R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
+- N02: candidate PASS WITH ACCEPTED LIMITATION, pending exact portable PSG executable identity/rerun and explicit owner acceptance.
+
+**Gate:** R4 IN PROGRESS / NOT APPROVED; formal owner review is deferred until the pending N02 evidence and documentation reconciliation are complete. R5 BLOCKED; no candidate selected; no production CHRONOS/V2 authorized.
+
+Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
