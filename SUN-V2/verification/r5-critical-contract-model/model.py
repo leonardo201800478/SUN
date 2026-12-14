@@ -47,10 +47,16 @@ class ExactClockConverter:
     common_progress: int = 0
 
     def advance(self, local_ticks: int) -> tuple[int, int]:
+        integer_state = (
+            self.numerator, self.denominator, self.remainder,
+            self.common_progress, local_ticks,
+        )
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in integer_state):
+            raise IndeterminateCausalOrder("clock conversion requires integer state and ticks")
         if (
             self.numerator <= 0 or self.denominator <= 0
             or not 0 <= self.remainder < self.denominator
-            or local_ticks < 0
+            or self.common_progress < 0 or local_ticks < 0
         ):
             raise IndeterminateCausalOrder("invalid exact clock conversion state")
         total = local_ticks * self.numerator + self.remainder
@@ -70,6 +76,9 @@ class ExactClockConverter:
         if len(state) != 4:
             raise InvalidInput("invalid clock conversion snapshot")
         numerator, denominator, remainder, common_progress = state
+        integer_state = (numerator, denominator, remainder, common_progress)
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in integer_state):
+            raise InvalidInput("clock conversion snapshot must contain integer state")
         if (
             numerator <= 0 or denominator <= 0
             or not 0 <= remainder < denominator or common_progress < 0
@@ -120,6 +129,16 @@ class AdmissionBook:
             raise InvalidInput("participant map key does not match participant identity")
         if any(state.progress_common is None for state in states):
             raise Blocked("participant progress is unknown")
+        coordinates = [state.progress_common for state in states]
+        if self.spec.watermark_common is not None:
+            coordinates.append(self.spec.watermark_common)
+        if any(
+            not isinstance(value, int) or isinstance(value, bool) or value < 0
+            for value in coordinates
+        ):
+            raise InvalidInput("A(E) coordinates must be non-negative integers")
+        if any(not isinstance(state.conversion_valid, bool) for state in states):
+            raise InvalidInput("participant conversion validity must be boolean")
         if any(not state.conversion_valid for state in states):
             raise IndeterminateCausalOrder("participant conversion is invalid")
         values = [state.progress_common for state in states]
