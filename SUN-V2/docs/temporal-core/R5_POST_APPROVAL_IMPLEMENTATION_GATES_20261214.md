@@ -1,11 +1,11 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
-**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION REQUIRES FINAL REVIEW AND APPLICABLE CHECKS PASS ON CURRENT PR HEAD
+**Status:** ADOPTED IMPLEMENTATION PLAN — G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
 **Related ADR:** ADR-0006 — ACCEPTED BY OWNER; PRODUCTION AUTHORIZATION CONDITIONAL
 
-> Este plano é a sequência adotada para o pós-R5. O responsável aprovou a arquitetura e condicionou o início de produção à publicação dos documentos revisados, à revisão independente final e ao PASS dos checks aplicáveis no HEAD atual da PR #1711. Cada novo commit exige revalidar essas condições. O plano não altera a matriz normativa nem declara operações suportadas.
+ > R5 / Modelo F foi aprovado e publicado pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação G0/G1 está autorizada pela instrução do responsável. Este plano não declara review independente de terceiro concluído: o comentário complementar na PR não o substitui. Cada PR de produção deve receber review/checks exigidos no SHA exato. O plano não altera a matriz normativa nem declara operações suportadas.
 
 ## 1. Princípios de execução
 
@@ -133,10 +133,9 @@ Cada execução deve registrar:
 
 ## 9. Estado
 
-**Gates pós-R5:** PROPOSED — NOT RUN.
-**R5:** APROVADO PELO RESPONSÁVEL; revisar o estado da PR #1711 e validar revisão/checks aplicáveis no HEAD atual antes de iniciar produção.
-**Candidate:** F — híbrido mínimo.
-**Production CHRONOS/V2:** não iniciar antes da revisão final e do PASS dos checks aplicáveis no HEAD atual, após publicação dos documentos revisados.
+**Gates pós-R5:** G0 IN PROGRESS; G1 NOT RUN; G2 BLOCKED / NOT RUN; G3–G7 NOT RUN. Estado detalhado e backlog em [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712).
+**R5:** APROVADO PELO RESPONSÁVEL E PUBLICADO na `main` pela PR #1711, merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
+**Candidate:** F — híbrido mínimo; execução serial inicial.
+**Production CHRONOS/V2:** preparação autorizada; implementação e habilitação por operação seguem G0–G7. BUS-A01/A04 continuam NOT FIXED; operações dependentes permanecem `BlockUnresolved` até G2.
 
-
-> O closeout e os limites vigentes estão em `R5_CLOSEOUT_20261214.md`. A autorização inicial deve ser confirmada no HEAD atual da PR #1711; qualquer novo commit exige nova revisão final e PASS dos checks aplicáveis. Os gates G0–G7 e os bloqueios por operação permanecem independentes.
+> Closeout e limites em `R5_CLOSEOUT_20261214.md`. O workflow operacional é `docs/production/PRODUCTION_WORKFLOW_20261214.md`. Review formal de terceiro não é inferido do comentário complementar da PR #1711; cumprir a política de review aplicável nas PRs de produção.
