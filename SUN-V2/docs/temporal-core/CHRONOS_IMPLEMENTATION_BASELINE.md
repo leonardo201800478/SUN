@@ -5,11 +5,11 @@
 
 > **Nota de governança vigente — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED e NO CANDIDATE SELECTED. Este documento é um conjunto de propostas para avaliação, não uma baseline ratificada. `MachineTime(u128)`, `RationalInstant`, `BinaryHeap`, dispatcher, single-thread, granularidade de avanço e interfaces continuam sujeitos à comparação contra R1 v0.3.22, R2 v0.3.22, evidências R3/R4 e revisão adversarial. A seção 5 não seleciona definitivamente uma estrutura de agenda; o dossiê R5 mantém essa decisão aberta. Nenhum código de produção CHRONOS/V2 está autorizado antes da aprovação formal de R5.
 **Alvo inicial:** Sega Master System (SMS)
-**Base de evidência:** crates `chronos-time` e `chronos-coordinator` existentes; R1 v0.3.20 publicada na main pela PR #1567, ainda NÃO APROVADA; oráculos R2 históricos; protótipos R3/P-A/P-D/P-E; auditorias e benchmarks do SUN.
+**Base de evidência vigente:** R1 v0.3.22 APROVADA; R2 v0.3.22 APROVADA; R3/R4 aprovados com limitações aceitas; crates e protótipos existentes como evidência/candidatos, não como seleção de arquitetura. A referência R1 v0.3.20/PR #1567 é histórica e foi supersedida.
 
-## 1. Decisão executiva
+## 1. Proposta executiva para deliberação
 
-Adotar o **CHRONOS híbrido conservador** como arquitetura-alvo do SUN V2:
+Avaliar o **CHRONOS híbrido mínimo F** como candidato de arquitetura para o SUN V2; nenhum candidato foi selecionado na R5 vigente:
 
 1. tempo virtual exato, com contadores inteiros e resto/fase racional;
 2. avanço dos dispositivos limitado pelo menor horizonte seguro, deadline autônomo, fronteira externa ou limite causal;
@@ -19,9 +19,9 @@ Adotar o **CHRONOS híbrido conservador** como arquitetura-alvo do SUN V2:
 6. coordenação determinística inicialmente single-thread;
 7. snapshot/replay como um único corte causal composto.
 
-Não adotar lockstep global por T-state, quantum fixo universal, corrotinas como requisito arquitetural, polling de todos os dispositivos ou um scheduler global que transforme cada transição interna em evento.
+A proposta F não exige lockstep global por T-state, quantum fixo universal, corrotinas, polling de todos os dispositivos ou um scheduler global que transforme cada transição interna em evento. Isso descreve o candidato F, não uma decisão ratificada contra todas as alternativas.
 
-A arquitetura híbrida é a escolha de engenharia para implementação; não afirma que a hipótese F tenha vencido todos os protótipos por benchmark. Os protótipos históricos servem para reduzir incerteza, não para alegar uma medição inexistente do runtime SMS integrado.
+O híbrido é uma hipótese de interesse para deliberação, não a escolha de engenharia aprovada. R3 não selecionou P-A, P-D ou P-E e não mediu P-F integrado; não existe vencedor demonstrado. As alternativas permanecem sujeitas à comparação adversarial da R5 vigente.
 
 ## 2. Evidência aproveitável — e limites
 
@@ -30,13 +30,13 @@ A arquitetura híbrida é a escolha de engenharia para implementação; não afi
 - `sun-chronos-time`: `MachineTime(u128)`, `ClockRatio`, `RationalInstant`, domínio de clock com fase residual, conversão exata, preview/commit e restore validado.
 - `sun-chronos-coordinator`: seleção do limite conservador de avanço, validação de resultados `Reached`, `StoppedAt`, `Blocked` e `Failed`, e preservação de limites simultâneos como conjunto.
 - `sun-z80-chronos-bridge`: ponte de T-states/identidade de barramento e proteção de commit exatamente-uma-vez, com cobertura ainda parcial de WAIT/TW, I/O e continuação.
-- O oracle R2 histórico teve 302/302 testes e 22/22 mutantes direcionados aprovados no SHA registrado em WORK_STATE. Isso valida aquela revisão do modelo, não a candidata R1 v0.3.20 nem o runtime integrado.
+- Resultados históricos de 302/302 testes e 22/22 mutantes direcionados pertencem à revisão antiga do oracle indicada no WORK_STATE; não substituem nem revalidam R2 v0.3.22, e não provam runtime integrado.
 - Os modelos auxiliares P_d/H_d (62/62) e R2-B (384/384, 23/23 mutantes) são evidência experimental isolada, não autorização para importar implementação.
 - Os protótipos R3/P-A/P-D/P-E e a matriz FUP-01 demonstram cobertura significativa de watermark, admissão e ciclo de vida de deadlines, mas FUP-01 permanece PARTIAL; W06 continua UNKNOWN e W07 UNKNOWN/BLOCKED.
 
-### 2.2 Decisões de desempenho já sustentadas
+### 2.2 Restrições de desempenho sustentadas — não seleção arquitetural
 
-- Preservar `MachineTime(u128)`; não fazer migração global para `u64`.
+- `MachineTime(u128)` existe no baseline de código, mas sua adoção como representação de produção não está ratificada. Não migrar para `u64` com base em microbenchmark isolado; largura e limites continuam abertos.
 - Não promover o FastScheduler de aproximadamente 9,3 ns/evento: a medição usa uma lane, razão fixa, `u64` e modelo simplificado; não representa o custo do scheduler real.
 - Não usar a projeção de 17x como expectativa de ganho do SUN.
 - Não colapsar as quatro transições M1 com base em ROM sintética ou microbenchmark.
@@ -44,13 +44,13 @@ A arquitetura híbrida é a escolha de engenharia para implementação; não afi
 - Evitar alocação por T-state/instrução/evento recorrente; reservar capacidade e manter hot paths sem alocação sempre que possível.
 - Medir throughput headless, frame pacing, áudio e apresentação separadamente.
 
-## 3. Representação temporal — proposta para deliberação R5
+## 3. Representação temporal — opções candidatas para deliberação R5
 
 ### 3.1 Modelo candidato
 
-- `MachineTime(u128)` é a coordenada inteira monotônica do perfil ativo.
-- Cada domínio mantém ciclos locais, razão reduzida e resto/fase residual exata.
-- `RationalInstant` representa posições fracionárias necessárias à comparação exata de bordas entre domínios; não converter repetidamente por arredondamento.
+- Uma coordenada inteira monotônica por perfil (com `MachineTime(u128)` como opção existente) é candidata, não decisão.
+- Cada domínio poderia manter ciclos locais, razão reduzida e resto/fase residual exata.
+- `RationalInstant` é uma opção para posições fracionárias necessárias à comparação exata de bordas entre domínios; não converter repetidamente por arredondamento.
 - Conversões são checked; overflow, razão inválida, regressão ou fase inconsistente produzem erro explícito.
 - Frequência nominal, divisor, fase inicial, reset phase, revisão do hardware e incerteza continuam campos separados do perfil.
 - Não assumir alinhamento físico de fases só porque frequências são múltiplas matemáticas.
@@ -59,11 +59,11 @@ A arquitetura híbrida é a escolha de engenharia para implementação; não afi
 
 O Z80 avança em unidades locais inteiras e o bridge converte fronteiras necessárias. Conversões e comparações racionais ocorrem nas fronteiras entre domínios, não como operação genérica em cada instrução. Fast paths inteiros só podem ser introduzidos mantendo o caminho checked e equivalência exata.
 
-**Escolha:** manter a representação ampla já implementada e otimizar localmente após profiling. Não congelar um epoch universal de hardware nem converter o projeto inteiro para um inteiro menor.
+**Questão em aberto:** comparar a representação ampla existente com alternativas limitadas por prova de faixa, overflow, snapshot, conversão e workload. Não congelar epoch universal, largura, tipo ou fast path antes de decisão formal e evidência.
 
-## 4. Política de coordenação
+## 4. Política candidata de coordenação
 
-### 4.1 Loop determinístico
+### 4.1 Loop determinístico candidato
 
 O coordenador opera em um único fluxo lógico:
 
@@ -90,7 +90,7 @@ Antes de CPU, barramento ou dispositivo observar/alterar outro dispositivo em T,
 - A semântica de `accept_batch()` é atômica: pré-validar o lote inteiro e publicar uma única vez; erro mantém exatamente o estado anterior.
 - `input_cursor` é a quantidade de entradas consumidas do log aceito; as entradas consumidas formam prefixo contíguo.
 
-## 5. Agenda de deadlines — candidata para avaliação
+## 5. Agenda de deadlines — candidata para avaliação (nenhuma estrutura selecionada)
 
 Avaliar uma **agenda binária mínima baseada em `BinaryHeap` min-oriented (`Reverse`)**, encapsulada atrás de uma API própria, como candidata de implementação. A adoção permanece pendente da decisão R5 e da validação exigida. A agenda conterá somente deadlines autônomos e fronteiras que exigem despacho central; não conterá cada T-state, dot ou transição interna periódica.
 
@@ -121,9 +121,9 @@ Capacidade inicial é reservada na criação da máquina. O hot path não deve a
 
 **Justificativa da hipótese BinaryHeap:** fila mínima contígua, inserção/remoção O(log n), implementação padrão e simples, potencialmente adequada a eventos esparsos. Não se declara ganho medido sobre BTreeMap. A comparação ainda precisa considerar requisitos R1/R2, snapshot normalizado, cancelamento, capacidade, crescimento por entradas obsoletas e benchmark integrado; nenhuma estrutura está selecionada nesta fase.
 
-## 6. Transações de barramento e Z80
+## 6. Transações de barramento e Z80 — forma de contrato candidata
 
-A unidade de suspensão é a transação/ciclo observável, não um callback genérico por instrução.
+A forma proposta usa a transação/ciclo observável como unidade de suspensão, não um callback genérico por instrução. A granularidade exata e os pontos físicos dependem da evidência por operação/perfil.
 
 Estado mínimo de uma transação:
 - identidade estável e descritor original;
@@ -144,9 +144,9 @@ Regras:
 - não inferir WAIT externo de cartridge sem evidência;
 - IRQ/NMI/INT acknowledge respeitam fronteiras observáveis e ledger de efeitos.
 
-## 7. Snapshot e replay
+## 7. Snapshot e replay — requisitos candidatos de integração
 
-Snapshot/replay representa um corte causal composto, não a concatenação de snapshots independentes.
+Snapshot/replay deverá representar um corte causal composto, não a concatenação de snapshots independentes; suporte e formato continuam bloqueados até integração validada.
 
 O envelope futuro deverá ligar:
 - ROM SHA-256, perfil e estado inicial;
@@ -163,13 +163,13 @@ Restore valida tudo antes da publicação. Falha retorna erro sem substituir par
 
 ## 8. Paralelismo e fronteira com host
 
-Hipótese inicial a avaliar: coordenador single-thread, sem uma thread por dispositivo. O determinismo e a ausência de contenção são critérios; single-thread não está ratificado como decisão de produção. Paralelismo só poderá ser considerado após perfil demonstrar gargalo e uma fronteira causal segura.
+Hipótese inicial a avaliar: coordenador single-thread, sem uma thread por dispositivo. Esta hipótese não está ratificada como política de produção. O determinismo e a ausência de contenção são critérios; single-thread não está ratificado como decisão de produção. Paralelismo só poderá ser considerado após perfil demonstrar gargalo e uma fronteira causal segura.
 
 CHRONOS não depende de relógio de parede, VSync, WGPU, Slint, CPAL, SDL3 ou callbacks de host. Vídeo/áudio consomem saídas temporizadas; underrun, VSync e latência de apresentação nunca alteram o tempo virtual.
 
-## 9. Plano de entrega após R5
+## 9. Plano de entrega proposto após aprovação de R5
 
-A ordem de construção será curta e vertical:
+Se aprovado, a ordem de construção deverá ser curta e vertical; nenhuma etapa autoriza implementação antes da aprovação formal:
 
 1. **CHRONOS core operacional:** agenda, dispatcher, watermark/admission, avanço dos participantes e erros explícitos.
 2. **Z80 + bridge + bus:** completar suspensão/retomada e WAIT/TW nas fronteiras documentadas.
@@ -181,7 +181,7 @@ A ordem de construção será curta e vertical:
 
 Não criar `sms-machine` antes de R5; este documento fixa a fronteira e a ordem de implementação, não cria código antecipado.
 
-## 10. Validação mínima suficiente — sem campanha exaustiva
+## 10. Estratégia proposta de validação — proporcional ao risco
 
 A validação será proporcional ao risco e focada em propriedades discriminantes:
 
@@ -192,7 +192,7 @@ A validação será proporcional ao risco e focada em propriedades discriminante
 - snapshot/replay: corte composto, restore sem mutação em falha, cursor/ledger e fencing de geração;
 - integração SMS: ROM diagnóstica representativa, estado/frame determinístico e benchmark integrado.
 
-Não repetir suítes históricas sem mudança de contrato ou risco novo. Não criar mutantes para diferenças cosméticas. Um caso discriminante por classe de falha é preferível a dezenas de variações equivalentes. Testes completos do subsistema permanecem exigidos quando seu código for alterado, mas não serão usados para reabrir decisões já fechadas sem evidência de defeito.
+Não repetir suítes históricas sem mudança de contrato ou risco novo. Não criar mutantes para diferenças cosméticas. Um caso discriminante por classe de falha pode complementar, mas não substituir, a cobertura completa do subsistema quando seu código for alterado. A suficiência final da campanha é decisão R5; nenhum teste obrigatório é dispensado por este documento.
 
 ## 11. Política de reabertura
 
