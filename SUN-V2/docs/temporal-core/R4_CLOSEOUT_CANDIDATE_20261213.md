@@ -177,7 +177,7 @@ R1 §16.7(2)/(4)/(8) requires idempotent identical retries, InvalidInput for con
 
 ### PSG executable identity
 
-The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 first workflow attempt #49276420143 failed before fixture execution because the harness was absent from main; the portable build itself completed and recorded provisional binary SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`. The harness was then added to the PR branch from the exact validation source, and corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` is IN PROGRESS. N02 must not be closed for owner acceptance until this rerun is reconciled.
+The original ares PSG 12T run #49196280195 did not record executable SHA-256 and used the default build configuration, unlike the later portable VDP build. The result 6/12 remains a source-pinned software observation, but executable identity is UNKNOWN. PR #1696 corrected workflow #49277015324 on HEAD `2d7446c46c320a986e5805d59ff0e360fc855bd8` completed SUCCESS. Portable ares v148 PSG executable SHA-256 `336a4f138cdaa0619f771d561541e85a59089f37312152a4206c76ef5ea88d5d`; ROM SHA-256 `6c7d2c6facd0bce9c0c777caabd58857f7d3ad7f64c30ffb904131f9c7a39d66`; 12 writes/12 states, 6/12. Artifact #16745393430 digest `3fc2289f5731d404c6e72e86fb97e052bd353367ded5d3c6ec9514187ca7ee8f`; trace SHA-256 `e59e884e1d9be9eea4f51c28d3a8b1f5f3e1bc38451a2620b45aebef7b7fe3ac`. The 6 failures are volume DATA bytes; pinned ares source ignores DATA when volume latch is selected, unlike Mesen2/Gearsystem and SMS Power's documented protocol. N02 must not be closed for owner acceptance until this rerun is reconciled.
 
 ### Updated status
 
@@ -187,8 +187,8 @@ The original ares PSG 12T run #49196280195 did not record executable SHA-256 and
 - R4-D: ACCEPTED — CANDIDATE-LOCAL; no full-machine snapshot.
 - R4-E: OBSERVATION — SYNTHETIC; no runtime Rust/gameplay extrapolation.
 - R4-F: PASS BY STRUCTURAL SEPARATION; runtime host integration NOT RUN.
-- N02: candidate PASS WITH ACCEPTED LIMITATION, pending exact portable PSG executable identity/rerun and explicit owner acceptance.
+- N02: PASS WITH ACCEPTED LIMITATION — CANDIDATE FOR OWNER ACCEPTANCE. Exact portable ares PSG run completed; 6/12 source-level divergence reconciled. Explicit owner acceptance remains pending.
 
-**Gate:** R4 IN PROGRESS / NOT APPROVED; formal owner review is deferred until the pending N02 evidence and documentation reconciliation are complete. R5 BLOCKED; no candidate selected; no production CHRONOS/V2 authorized.
+**Gate:** R4 READY FOR OWNER REVIEW / NOT APPROVED. Technical evidence and the documentation package are prepared; owner must explicitly choose APPROVE, APPROVE WITH ACCEPTED LIMITATIONS or REJECT and accept/reject the recorded preconditions. R5 remains BLOCKED until formal approval; no candidate selected; no production CHRONOS/V2 authorized.
 
 Physical-console validation, electrical measurements and hardware captures are excluded from the project validation criteria. The software evidence basis is normative contracts, technical documentation and reproducible pinned emulator comparisons.
