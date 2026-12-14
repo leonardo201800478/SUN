@@ -93,6 +93,17 @@ class AdmissionFrontierTests(unittest.TestCase):
         accepted = book.accept("input-1", 92, "payload")
         self.assertEqual(accepted, ("input-1", 92, "payload"))
 
+    def test_cancellation_admission_uses_same_global_AE_before_mutation(self):
+        book = self.make_book()
+        before = book.state_digest()
+        with self.assertRaises(LateInput):
+            book.admit_cancel("cancel-1", 91, "cancel-payload")
+        self.assertEqual(book.state_digest(), before)
+
+        accepted = book.admit_cancel("cancel-1", 92, "cancel-payload")
+        self.assertEqual(accepted, ("cancel:cancel-1", 92, "cancel-payload"))
+        self.assertEqual(book.safe_horizons, {"cpu": None, "vdp": None, "psg": None})
+
     def test_new_accepted_input_invalidates_all_participant_horizons(self):
         book = self.make_book()
         book.accept("input-1", 92, "payload")
