@@ -46,7 +46,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 | PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `ade9885e33c5455bf93b71e99406bfd10d063f36`; CI #49345857910 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
 | PR #1706 | Este checklist; HEAD validado antes desta atualização `8310da0c7e6dedc8ea5ef980ce1bae05fb58bfe3`; CI #49346090214 SUCCESS; review automático Codex não executado | Atualização de rastreabilidade em andamento; revisão independente permanece necessária |
 | PR #1707 | Proposta de decisão R5; HEAD validado antes desta atualização `a941328d67c8f91b22aa563de84108c202bb55e9`; CI #49346095902 SUCCESS | Revisar crosswalk R1/R2 e finding de circularidade; F continua proposta não aceita; responsável deve decidir explicitamente |
-| Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor; §6 contém dependências de integração que precisam ser reconciliadas com a proibição de produção pré-R5 | Manter o finding BLOCKED até ratificação da fronteira R5 arquitetural × gates pós-R5 de implementação |
+| Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor; §§1, 5–6 classificam BUS-A01/A04 como precondições e mantêm operações bloqueadas até implementação/evidência, mas não explicitam se isso é gate de aprovação R5 ou gate de habilitação pós-R5 | Manter o finding BLOCKED até ratificação da fronteira R5 arquitetural × gates pós-R5 de implementação |
 | C16/R3 | Workloads sintéticos/candidate-local | Não usar para selecionar runtime, provar 60 FPS ou frame pacing |
 
 
@@ -67,7 +67,7 @@ R5 permanece **NÃO APROVADO** até que o responsável faça revisão explícita
 2. vincule ADRs e plano de integração aos SHAs exatos e à baseline R1–R4 vigente;
 3. preserve os gaps que não possam ser resolvidos e identifique as operações/perfis bloqueados;
 4. diferencie PASS, FAIL, BLOCKED e NOT RUN; SKIPPED nunca conta como PASS;
-5. resolva explicitamente a circularidade potencial entre as precondições de integração descritas na matriz R5 e a proibição de código de produção antes da aprovação R5;
+5. ratifique se as precondições de implementação da matriz R5 são condições para a aprovação arquitetural ou para a habilitação de operações após R5, sem exigir implicitamente código de produção antes do gate;
 6. defina os gates pós-R5 que impedem habilitar operação, snapshot/replay ou perfil sem evidência de integração;
 7. defina critérios de validação da primeira fatia SMS e os gates que impedem congelar decisões sem prova;
 8. registre a decisão do responsável e o escopo de autorização, se e somente se aprovada.
