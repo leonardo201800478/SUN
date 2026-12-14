@@ -56,3 +56,8 @@ The tests validate the SMS header/checksum, deterministic ROM bytes, manifest ha
 - Snapshot/restore is an external harness operation. The ROM does not trigger or validate save states.
 - No generated ROM has been executed against Mesen2, MAME, ares, physical SMS1 hardware, or SUN V2 as part of creating these fixtures.
 - Emulator source/runtime observations are not hardware facts. Preserve disagreements as observations and leave the physical acceptance boundary UNKNOWN unless independent evidence closes it.
+
+
+## Access-rate caveat
+
+The current `vram-back-to-back` fixture reloads BC (10T), loads A (7T), then executes OUT (C),A (12T). Its OUT start-to-start interval is 29 T-states; 17 T-states separate the previous OUT end from the next OUT start. It is not a minimum-possible Z80 OUT cadence and does not synchronize to active display. Keep this baseline unchanged. Follow-up cadence variants must separately identify the Sega Mark III manual's 16T blanking / 29T active-video intervals and any below-limit stress stimulus, with controlled VDP display state and phase. Do not infer a physical 315-5124 COMMIT edge from access-rate success or corruption.
