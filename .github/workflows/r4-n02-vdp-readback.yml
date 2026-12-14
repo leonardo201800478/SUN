@@ -140,7 +140,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ares/build/rundir
-          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-cpu-x86-64-v2
+          key: ares-ms-vdp-linux-x64-0aafd85789215e84e1e43415c07d4c88461b7899-instrument-${{ hashFiles('SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py') }}-release-v2-toolchain-ubuntu24-gcc13-cmake328-cpu-x86-64-v2
 
       - name: Install ares runtime dependencies
         shell: bash
@@ -206,8 +206,11 @@ jobs:
           binary_sha256="$(sha256sum "$ARES_BIN" | awk '{print $1}')"
           instrument_sha256="$(sha256sum SUN-V2/tools/vdp-reference/instrument_ares_vdp_io.py | awk '{print $1}')"
           cpu_model="$(lscpu | sed -n 's/^Model name:[[:space:]]*//p' | head -n1)"
-          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\nbinary_sha256=%s\n' \
-            "$instrument_sha256" "$cpu_model" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
+          compiler_version="$(c++ --version | head -n1)"
+          cmake_version="$(cmake --version | head -n1)"
+          ninja_version="$(ninja --version)"
+          printf 'emulator=ares\nversion=v148\nsource_commit=0aafd85789215e84e1e43415c07d4c88461b7899\ninstrument_script_sha256=%s\nbuild_type=Release\ncores=ms\nARES_BUILD_LOCAL=OFF\nARES_ENABLE_MINIMUM_CPU=ON\ncpu_baseline=x86-64-v2\nrunner_cpu=%s\ncompiler=%s\ncmake=%s\nninja=%s\nbinary_sha256=%s\n' \
+            "$instrument_sha256" "$cpu_model" "$compiler_version" "$cmake_version" "$ninja_version" "$binary_sha256" > "$ARES_RUNDIR/BUILD_IDENTITY.txt"
           cp "$RUNNER_TEMP/ares-ldd.txt" "$ARES_RUNDIR/BUILD_DEPENDENCIES.txt"
           echo "ARES_BIN=$ARES_BIN" >> "$GITHUB_ENV"
           echo "ARES_RUNDIR=$ARES_RUNDIR" >> "$GITHUB_ENV"
@@ -216,7 +219,7 @@ jobs:
         if: steps.ares-cache.outputs.cache-hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reference-ares-v148-sms-instrumented-linux-x64-x86-64-v2-0aafd85789215e84e1e43415c07d4c88461b7899
+          name: reference-ares-v148-sms-instrumented-linux-x64-ubuntu24-gcc13-x86-64-v2-0aafd85789215e84e1e43415c07d4c88461b7899
           path: ${{ runner.temp }}/ares/build/rundir/
           if-no-files-found: error
           retention-days: 90
