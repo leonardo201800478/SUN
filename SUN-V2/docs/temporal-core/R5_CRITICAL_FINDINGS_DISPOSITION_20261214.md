@@ -11,8 +11,8 @@
 
 | Package | Scope | Exact candidate HEAD | Linux | Windows | Repository CI |
 |---|---|---|---|---|---|
-| PR #1702 | BUS-A01/A04 independent model | Latest review HEAD `f78cce1062a807c010f6397969e8c8dcee07c4bb`; predecessor `312c0f5e59ec37ba064cc7cd36df7cc83662009d` | Latest HEAD: NOT RUN; predecessor 17/17 PASS, run #49314390517 | Latest HEAD: NOT RUN; predecessor 17/17 PASS, run #49314390517 | Latest HEAD CI: NOT RUN; predecessor run #49314390555 SUCCESS |
-| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | `bf90f067d6043d595177a170b1a23607d5f53280` | 45/45 PASS, run #49336378694 | 45/45 PASS, run #49336378694 | run #49336378743 SUCCESS for applicable jobs |
+| PR #1702 | BUS-A01/A04 independent model | `f78cce1062a807c010f6397969e8c8dcee07c4bb` | 21/21 PASS, run #49336527897 | 21/21 PASS, run #49336527897 | run #49336528857 SUCCESS for applicable jobs |
+| PR #1703 | BUS-A02/A03/A05/A06/A07/A08 + WAIT/IRQ/replay composition model | Code/test SHA `bf90f067d6043d595177a170b1a23607d5f53280`; docs HEAD `7a37899278eb159dfeef5f7fac7d946024f94e30` | 45/45 PASS on code/test SHA, run #49336378694 | 45/45 PASS on code/test SHA, run #49336378694 | Code/test SHA run #49336378743 SUCCESS; docs HEAD CI pending at update time |
 
 Conditional Rust workspace, R2, R3, PSG/VDP generator and R4-N02 jobs were SKIPPED where path filters made them inapplicable. They are not PASS and are not claimed as model validation.
 
