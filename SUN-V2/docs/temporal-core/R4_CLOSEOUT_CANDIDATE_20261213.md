@@ -9,7 +9,7 @@
 
 R4-A through R4-F have been reviewed to the extent supported by the current R1/R2/R3 evidence and the source audits listed below. The review does **not** select a temporal candidate.
 
-The remaining gate blocker is **R4-N02: operation/device/profile commit and irreversibility boundaries**. The abstract A(E)+local-boundary model is validated, but the SMS1 device mapping is not. The PSG software-reference campaign adds implementation observations; the VDP audit exposes incompatible scheduling models. Neither establishes the physical device acceptance edge.
+The remaining gate blocker is **R4-N02: operation/device/profile compatibility boundaries**. The abstract A(E)+local-boundary model is validated, but the software-visible SMS1 operation mapping is not yet reconciled. The PSG reference campaign contains a reproducible implementation divergence; the VDP source audit identifies different write-scheduling models. The task is to establish a deterministic compatibility model from documentation, pinned emulator implementations and reproducible software differentials. An unobservable internal silicon edge remains UNKNOWN and is not an R4 prerequisite.
 
 The new bus-adapter audit also identifies eight candidate implementation gaps (BUS-A01..A08). They are recorded as R5 implementation preconditions, not silently treated as proof of a hardware defect. The required discriminating tests are explicitly NOT RUN.
 
@@ -42,7 +42,7 @@ The new bus-adapter audit also identifies eight candidate implementation gaps (B
 
 1. The disposable `verification/r4_n02/` model validates the abstract composition of global A(E) and a local operation boundary: 27/27 tests on Windows x64 and 27/27 on Ubuntu 24.04 (PR #1671 and exact-SHA CI recorded in the N02 semantics document).
 2. The SMS1 operation/device/profile matrix distinguishes CPU bus envelopes, software-visible interface behavior, implementation observations and physical device acceptance.
-3. The PSG reference campaign is useful for cross-implementation observations only. Its results do not prove the integrated PSG's silicon latch/acceptance edge. The discrete TI SN76489AN 32-clock READY handshake must not be imported into SMS1: SMS Power community discussions report that Sega VDP PSG versions do not expose the discrete busy output and that SMS `/WAIT` appears cartridge-only. This is OBSERVATION/HYPOTHESIS, not primary Sega pin-level proof; it supports not inventing a 32T PSG WAIT, but does not identify the internal latch edge.
+3. The PSG reference campaign is software compatibility evidence only. It must be evaluated through pinned emulator source and runtime behavior; implementation call order is not promoted to a physical timing fact. The discrete TI SN76489AN 32-clock READY handshake is a different device interface and must not be imported into the integrated SMS1 PSG. No physical latch edge or WAIT behavior is inferred.
 
    **Volume DATA-byte divergence:** Maxim's SMS Power 2002 experiment reports that a bit-7-clear DATA byte updates the currently latched register; for volume, the low four bits update attenuation. The board/ASIC revision is unspecified, so this is OBSERVATION. Mesen2's pinned SMS PSG source applies `value & 0x0F` to the volume register for either byte form; ares v148's generic SN76489 source ignores non-latch writes when the latched type is volume. Gearsystem's pinned SMS PSG source updates the low four bits for either form. The discrete TI SN76489AN datasheet's single-byte attenuator procedure does not settle the integrated Sega VDP behavior; keep device profiles separate.
 
@@ -52,17 +52,13 @@ The new bus-adapter audit also identifies eight candidate implementation gaps (B
 
 ### Still UNKNOWN / BLOCKED
 
-- SMS1 PSG write acceptance and irreversible boundary by exact board/device profile.
-- SMS1 VDP data/control write acceptance and irreversible boundary.
-- Device-side SAMPLE/COMMIT relationship for destructive VDP reads.
-- Gate-array, mapper/SRAM, peripheral-latch and device-side INT-acknowledge boundaries where applicable.
-- Composition of each local boundary with the complete participant frontier A(E).
+- Software-visible compatibility semantics for the SMS1 PSG fast DATA-write sequence remain divergent between pinned implementations (Gearsystem 3.9.27 versus ares v148); the same 12T stimulus still needs an equivalent Mesen2 runtime result.
+- VDP data/control write scheduling differs in pinned source implementations; the existing diagnostic fixtures still need controlled runtime comparison for the discriminating write/read sequences.
+- Destructive read effects, gate-array/mapper/peripheral behavior and device-side INT-acknowledge semantics remain to be classified per supported operation/profile from available documentation and emulator evidence.
+- Composition of established operation-local software boundaries with the complete participant frontier A(E) must remain consistent with R1/R2.
+- Internal physical acceptance edges not exposed by the evidence remain UNKNOWN; they are not treated as missing required tests.
 
-The available evidence cannot justify selecting an emulator callback, next free VDP slot, Z80 T-state, generic WR edge or insertion order as a universal internal silicon boundary.
-
-A concrete SMS1 hardware capture protocol is documented in [R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md](R4_N02_HARDWARE_CAPTURE_PLAN_20261214.md). It requires exact PCB/VDP identity, raw Z80 I/O traces, video/audio observations, controlled VBlank/active-display phases and explicit treatment of externally observable effects versus internal COMMIT. **Plan only — NOT EXECUTED; no hardware or physical trace is claimed.**
-
-**Disposition:** R4-N02 remains OPEN / HIGH. Keep `BlockUnresolved` as the default for an operation/profile whose boundary is not established. Do not connect unresolved PSG/VDP writes or claim full SMS1 compatibility from the current evidence.
+**Disposition:** R4-N02 remains OPEN / HIGH because software-visible compatibility behavior is not yet reconciled for the supported SMS1 scope. Keep `BlockUnresolved` for an operation/profile whose deterministic software behavior is not established; this does not require disconnecting operations already characterized. Do not claim support for an unresolved operation or claim full SMS1 compatibility from the current evidence.
 
 ## 4. Rust bus-adapter source audit — BUS-A01..A08
 
@@ -100,20 +96,15 @@ These PRs/branches are supporting evidence, not merged mainline evidence until t
 
 ## 6. R4 exit decision — one owner disposition required
 
-The evidence supports two coherent choices. The gate must not silently choose between them.
+R4-N02 remains OPEN/HIGH while the software compatibility discrepancies above remain unresolved. Continue with the smallest discriminating software work already identified by the project:
 
-**Option A — keep R4 blocked (recommended if full SMS1 write support is required at the first implementation slice).**
-- Keep N02 OPEN/HIGH.
-- Do not approve R4 or start R5.
-- Continue only with evidence that can discriminate the PSG/VDP operation boundary for the exact supported profile. Stop unrelated throughput benchmarking and broad emulator surveys.
+1. Run the exact 12T PSG fast-burst ROM against the pinned Mesen2 build, using the same ROM SHA, SMS1 NTSC-U profile, reset path and state assertions used for Gearsystem/ares. Compare the result with the existing Gearsystem 3.9.27 and ares v148 artifacts. Do not decide by majority; reconcile runtime results with the pinned source paths and the documented software-visible register protocol.
+2. Execute the already-generated VDP diagnostic fixtures against the pinned Mesen2/MAME/ares implementations, prioritizing the back-to-back write and write-then-read/status cases that distinguish queued and synchronous software models. Record exact ROM SHA, emulator revision, profile, state and observable deltas. Do not decide by majority.
+3. Keep destructive-read, mapper, gate-array, peripheral and acknowledge behavior limited to operations relevant to the supported SMS gameplay scope; use existing source/documentation evidence and targeted software probes only where a material ambiguity remains.
+4. Preserve `BlockUnresolved` for an operation/profile whose deterministic software behavior is not established. Do not claim that an unresolved operation is supported. This does not require disconnecting unrelated, characterized operations.
+5. Keep physical internal edges UNKNOWN where they are not observable. Do not plan physical capture, acquire hardware or treat physical measurement as a gate criterion.
 
-**Option B — accept N02 as a bounded limitation and close R4.**
-- Owner explicitly accepts that unsupported operation/profile boundaries remain UNKNOWN.
-- `BlockUnresolved` remains mandatory; unresolved PSG/VDP write ports and other affected operations stay disconnected/unsupported.
-- R5 may begin architecture selection only within this restricted scope. No production code is authorized until R5 itself is approved.
-- The resulting architecture must not claim a playable/full-compatibility SMS profile until the blocked operations are resolved and their integration gates pass.
-
-**Recommendation:** Option A if the first SMS vertical slice must include functioning VDP and PSG writes; Option B only if the project accepts a deliberately restricted first slice to move the architecture gate forward.
+These are evidence tasks within the existing R4 scope, not new gates or new project rules. R4 can close only after its existing exit criterion is met: the adversarial review is complete and material findings are resolved or explicitly accepted by the project owner with the residual limitation recorded. No candidate is selected by this closeout candidate.
 
 ## 7. Gate status
 
@@ -126,4 +117,4 @@ The evidence supports two coherent choices. The gate must not silently choose be
 - Candidate: NONE SELECTED.
 - Production CHRONOS/V2: NOT AUTHORIZED.
 
-This document is a closeout candidate and decision brief, not an approval. The owner disposition in §6 is the only gate-level decision requested; all other unknowns and implementation preconditions are explicitly carried forward rather than expanded into another open-ended research campaign.
+This document is a closeout candidate, not an approval. It records the remaining software evidence work and preserves the existing R4 exit criterion. It does not request an artificial A/B choice, add a physical-hardware prerequisite, approve R4/R5 or select a temporal candidate.
