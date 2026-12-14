@@ -269,7 +269,7 @@ A validação admitida para esta matriz usa:
 
 ### PSG — volume latch/DATA e operações não testadas
 
-- **Descrição:** 12T fast-burst apresenta Gearsystem 12/12, Mesen2 12/12 e ares histórico 6/12; o executável do ares histórico não teve SHA-256 registrado. Nova campanha portátil é acompanhada pela PR #1696.
+- **Descrição:** 12T fast-burst apresenta Gearsystem 12/12, Mesen2 12/12 e ares histórico 6/12; o executável do ares histórico não teve SHA-256 registrado. Rerun portátil concluído pela PR #1696; identidade e resultado reconciliados no N02 §8.
 - **Origem:** N02 disposition §2; SMS Power SN76489 notes; workflows #49196280195, #49210458053; PR #1696.
 - **Risco:** usar resultado sem identidade binária verificável ou generalizar a sequência para todos os registradores/aliases.
 - **Bloqueio:** disposição final N02 depende da campanha portátil reproduzível e de reconciliar eventual divergência.
@@ -324,7 +324,7 @@ A validação admitida para esta matriz usa:
 
 ## 5. Estado de gate e autoridade
 
-- **R4:** IN PROGRESS / READY FOR OWNER REVIEW somente após as pendências materiais N02 e documentação serem resolvidas; NOT APPROVED até aceite explícito.
+- **R4: READY FOR OWNER REVIEW / NOT APPROVED; N02 evidence and documentation are reconciled in this candidate package, pending explicit owner acceptance.
 - **R5:** BLOCKED até aprovação formal de R4 e aceite explícito das limitações.
 - **Candidato temporal:** NONE SELECTED.
 - **Produção CHRONOS/V2:** NOT AUTHORIZED.
