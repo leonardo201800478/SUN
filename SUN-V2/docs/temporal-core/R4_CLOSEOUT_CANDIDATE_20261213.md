@@ -1,8 +1,9 @@
 # SUN V2 — R4 closeout candidate (13/12/2026)
 
 **Gate:** R4 IN PROGRESS / NOT APPROVED — NOT YET READY FOR OWNER REVIEW
-**Base:** `main` at `914067f546a9071a2c6fbe319462542683b93fe6`
-**Purpose:** consolidate the current adversarial review and record the remaining software-reference evidence work for R4.
+**Current baseline:** `main` at `4e069283f9599dbbbbedfd6a941e77381315b75a` (PR #1695 merge; HEAD verified 14/12/2026).
+**Historical starting point:** `914067f546a9071a2c6fbe319462542683b93fe6` (BUS probe integration before PR #1694/#1695).
+**Purpose:** consolidate adversarial R4 evidence, reconcile the software-reference campaigns, and record accepted limitations/R5 preconditions. Sections 1–10 preserve earlier snapshots; later addenda explicitly supersede them.
 **Production:** no CHRONOS/V2 production implementation is authorized before R5 approval.
 
 ## 1. Executive result
