@@ -146,6 +146,12 @@ class AdmissionBook:
         self.accepted.append(candidate)
         return candidate
 
+    def admit_cancel(self, cancel_id: str, instant_common: int, request_digest: str):
+        """Cancellation admission uses the same global A(E) gate as input."""
+        if not cancel_id:
+            raise InvalidInput("empty cancellation identity")
+        return self.accept(f"cancel:{cancel_id}", instant_common, request_digest)
+
     def accept_batch(self, batch: tuple[tuple[str, int, str], ...]):
         """Atomic batch: validate all members before publishing any member."""
         if not batch:
