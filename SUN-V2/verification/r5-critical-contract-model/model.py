@@ -241,7 +241,7 @@ def validate_boundary(
     )):
         raise InvalidInput("boundary provenance is incomplete")
     if provenance.evidence_class == "UNKNOWN":
-        raise UnsupportedSnapshot("UNKNOWN boundary cannot authorize an effect")
+        raise Blocked("UNKNOWN boundary cannot authorize an effect")
     if provenance.evidence_class not in {"FACT", "OBSERVATION", "INFERENCE"}:
         raise InvalidInput("unknown evidence classification")
     return True
@@ -309,6 +309,8 @@ class InterruptRecord:
             raise InvalidInput("invalid device effect state")
         if self.device_effect_presence == "unknown" or self.device_effect_commit == "unknown":
             raise UnsupportedSnapshot("ambiguous acknowledge effect boundary")
+        if self.device_effect_presence == "present" and self.device_effect_commit == "none":
+            raise InvalidInput("present device effect lacks a commit state")
         if (
             not self.acknowledge_active
             and self.device_effect_presence == "present"
@@ -360,10 +362,11 @@ class ReplayEnvelope:
         identity = self.identity
         if not all(asdict(identity).values()):
             raise InvalidInput("replay identity is incomplete")
-        if not all((
-            len(identity.rom_sha256) == 64,
-            len(identity.initial_state_sha256) == 64,
-        )):
+        hashes = (identity.rom_sha256, identity.initial_state_sha256)
+        if any(
+            len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value.lower())
+            for value in hashes
+        ):
             raise InvalidInput("replay hashes must be SHA-256 hex strings")
         if identity.profile_revision != profile:
             raise InvalidInput("replay profile revision mismatch")
@@ -417,10 +420,12 @@ def capture_snapshot(
         raise UnsupportedSnapshot("required component set is incomplete or ambiguous")
     if any(
         item.version < 1 or item.profile != profile or item.cut_id != cut_id
-        or not item.payload_digest
+        or len(item.payload_digest) != 64
+        or any(ch not in "0123456789abcdef" for ch in item.payload_digest.lower())
         for item in payloads
     ):
         raise UnsupportedSnapshot("component payload is incompatible with causal cut")
+    payloads = tuple(sorted(payloads, key=lambda item: item.component_id))
     wait.validate()
     interrupt.validate()
     replay.validate(profile)
@@ -469,7 +474,17 @@ def restore_snapshot(
         artifact.payloads, artifact.wait, artifact.interrupt, artifact.replay,
     )
     snap_digest = checked.artifact_digest
+    operation_ids = [item.operation_id for item in registry.records]
+    child_lines = [item.child_line for item in registry.records]
+    if (
+        len(set(operation_ids)) != len(operation_ids)
+        or len(set(child_lines)) != len(child_lines)
+        or any(not all(asdict(item).values()) for item in registry.records)
+    ):
+        raise InvalidInput("caller-owned restore registry is incomplete or ambiguous")
     prior = [item for item in registry.records if item.operation_id == restore_operation_id]
+    if len(prior) > 1:
+        raise InvalidInput("restore operation identity is duplicated in registry")
     if prior:
         record = prior[0]
         if (
