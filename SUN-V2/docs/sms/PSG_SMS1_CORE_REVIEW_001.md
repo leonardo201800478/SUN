@@ -1,5 +1,7 @@
 # SMS1 PSG core — adversarial API review 001
 
+**Aviso de supersessão governamental — 14/12/2026:** R5 está IN PROGRESS — NOT APPROVED. As referências abaixo a R5 aprovado e à autorização da primeira fatia integrada são registros históricos, não aprovação nem autorização vigentes. O resultado deste review continua limitado à API/estado digital device-local; o crate existente permanece congelado/isolado, sem integração à máquina SMS, CHRONOS ou I/O. As limitações e UNKNOWNs registrados abaixo permanecem válidos.
+
 **Date:** 2026-12-03
 **Target:** `sun-sms-psg` / `SmsPsgSnapshotV1` / `SmsPsg::advance_input_clocks`
 **Review result:** **PASS WITH LIMITATIONS — device-local digital-state core only**
@@ -7,7 +9,7 @@
 
 ## 1. Decision boundary
 
-R1 v0.3.18 is approved and defines the temporal obligations; R5 was explicitly closed as APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS on 2026-11-30 and authorizes the first integrated SMS vertical slice.
+**Registro histórico (estado reportado em 2026-12-03):** R1 v0.3.18 was approved and defined the temporal obligations; R5 was then recorded as closed, APPROVED WITH ACCEPTED IMPLEMENTATION LIMITATIONS, on 2026-11-30, with authorization for the first integrated SMS vertical slice. This historical statement does not describe current governance or authorize integration; see the supersession notice above.
 
 This review accepts the current PSG crate only as a device-local digital state machine. It does **not** approve its integration as a CHRONOS participant, connection to Z80 I/O, a whole-machine snapshot, analog audio output or gameplay compatibility.
 

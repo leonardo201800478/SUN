@@ -3,7 +3,7 @@
 **Atualização de governança — 14/12/2026:** este crate é um slice digital device-local já existente no baseline do repositório; sua presença não representa integração do SMS nem aprovação atual do Gate R5. A expressão histórica “production implementation authorized under R5” neste cabeçalho não autoriza novas alterações: R5 está IN PROGRESS — NOT APPROVED. Mantenha o crate congelado/isolado; não expandir, conectar à I/O ou integrar ao CHRONOS antes da aprovação formal de R5. Os limites e UNKNOWNs abaixo continuam vigentes.
 
 
-**Status:** first deterministic digital-core slice; production implementation authorized under R5, but not yet integrated into the SMS machine
+**Status:** registro histórico de uma primeira fatia determinística de núcleo digital device-local; a autorização de implementação sob R5 citada em registros anteriores não está vigente. R5 permanece IN PROGRESS — NOT APPROVED; o crate existente fica congelado/isolado até aprovação formal, sem integração à máquina SMS.
 **Profile:** SMS1 integrated PSG in Sega 315-5124 VDP
 **Crate:** `sun-sms-psg`
 **Related evidence:** [PSG_SMS1_001.md](../../docs/sms/PSG_SMS1_001.md), [PSG_SMS1_REFERENCE_VECTORS.md](../../docs/sms/PSG_SMS1_REFERENCE_VECTORS.md), issue [#1509](https://github.com/leonardo201800478/SUN/issues/1509)
