@@ -1,11 +1,11 @@
 # SUN V2 — gates de implementação e habilitação pós-R5
 
 **Date:** 2026-12-14
-**Status:** PLAN PROPOSAL — NOT AUTHORIZED BEFORE R5
+**Status:** ADOPTED IMPLEMENTATION PLAN — EXECUTION BLOCKED UNTIL FORMAL R5 APPROVAL
 **Normative baseline:** R1 v0.3.22 / R2 v0.3.22
-**Related ADR:** ADR-0006 — PROPOSED / PENDING OWNER RATIFICATION
+**Related ADR:** ADR-0006 — ACCEPTED FOR R5 CLOSEOUT; R5 GATE APPROVAL PENDING
 
-> Este plano só pode ser executado após aprovação formal de R5. Ele não altera a matriz normativa, não autoriza antecipação de produção e não declara operação suportada.
+> Este plano é a sequência de implementação adotada para o pós-R5. Só pode ser executado após aprovação formal do gate. Não altera a matriz normativa, não autoriza antecipação de produção e não declara operação suportada.
 
 ## 1. Princípios de execução
 
@@ -137,3 +137,6 @@ Cada execução deve registrar:
 **R5:** IN PROGRESS — NOT APPROVED.
 **Candidate:** NONE SELECTED.
 **Production CHRONOS/V2:** NOT AUTHORIZED.
+
+
+> O closeout arquitetural e os limites vigentes estão consolidados em R5_CLOSEOUT_20261214.md. A execução deste plano permanece BLOCKED até a aprovação formal de R5.
