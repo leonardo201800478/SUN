@@ -225,6 +225,12 @@ A validação admitida para esta matriz usa:
 
 **Estado auditado:** OBSERVATION — SYNTHETIC; sem extrapolação.
 
+**Verificação independente de quantis e equivalência (14/12/2026):**
+- P-A/P-D lifecycle: CI #48930902013, HEAD `1dce14e51407ff74855a020784a139cd29817b9b`, artifact #16598226597 (ZIP SHA-256 `ec5b35cfcbe7ae05385836cc5047da96a26e2451a99e8435b8537168969c3e4b)); 96/96 pontos equivalentes, 5 warmups, 30 amostras por ponto. Mediana das razões P-D/P-A: p50 1.5776 (range 0.8366–2.4164), p95 1.6224 (0.7504–2.3804), p99 1.5518 (0.5711–3.0132). P-D menor em 3/96, 7/96 e 3/96, respectivamente.
+- P-D/P-E paired: CI #48304610521, HEAD `4b1dc24e544451389ae5a0e4d9d77ed0567c257a`, artifact #16285384822 (ZIP SHA-256 `be5fdbd2f1dc1f31fba4ad88c4be1e75176ce3d0c36e7eb6250ed776652a2921)); 40 pontos, 38 comparáveis com saída equivalente, 2 W09 candidate-local excluídos. Medianas de razões P-D/P-A (p50/p95/p99): 0.8227/0.8198/0.8394; P-E/P-A: 0.8788/0.8314/0.4994. O escopo P-D é apenas basic atomic `close_watermark`; P-E é causal synchronization. Os dois W08 são pontos sintéticos únicos; não generalizar.
+- Windows x64, CPython 3.14.10, 5 warmups, 30 amostras, Hyndman–Fan Type 7; CPU-time SKIPPED por resolução grosseira; tracemalloc não mede native heap/RSS/churn.
+- Nenhuma conclusão de runtime Rust, gameplay, throughput, frame pacing, áudio ou 60 FPS; NO CANDIDATE SELECTED.
+
 ### WAIT/TW — Origem e progresso de espera
 
 - **Descrição:** distinguir TW automático do Z80, WAIT externo e WAIT de fixture; WAIT externo de cartridge permanece UNKNOWN por perfil quando não caracterizado.
