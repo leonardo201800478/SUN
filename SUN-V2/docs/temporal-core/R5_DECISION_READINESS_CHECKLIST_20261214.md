@@ -51,6 +51,13 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 
 
 
+### 3.1 Limites de escopo ainda não decididos
+
+- **Jogo de compatibilidade:** NONE SELECTED. Os alvos anteriores `zexall.sms`, `vdptest.sms`, diagnóstico PSG, Phantasy Star e Andre Agassi Tennis foram propostas, não execuções validadas; não transferir região, revisão ou SHA ausentes.
+- **Escopo atualmente demonstrado:** diagnósticos PSG/VDP delimitados, envelope Z80 de escrita RAM e ciclo CPU-side INT acknowledge. Isso não é uma lista de compatibilidade de jogos.
+- **Primeira fatia:** deve seguir gameplay-first e selecionar um jogo SMS da biblioteca local, com título, região/revisão, perfil, ROM SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares, não substitutos de gameplay. Mapear todas as operações exigidas pelo jogo; a escolha não pode ampliar N02 por inferência.
+- **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
+
 ### 3.2 Pacote de ADRs e gates pós-R5
 
 Na PR #1707 foram preparados, sem aceite normativo:
@@ -61,14 +68,6 @@ Na PR #1707 foram preparados, sem aceite normativo:
 - [Plano de gates pós-R5](R5_POST_APPROVAL_IMPLEMENTATION_GATES_20261214.md) — PROPOSED / NOT RUN.
 
 A orientação “prossiga” autorizou a continuidade da preparação sob a interpretação recomendada, não foi registrada como aprovação formal de R5, aceite de F ou autorização de produção.
-
-### 3.1 Limites de escopo ainda não decididos
-
-- **Jogo de compatibilidade:** NONE SELECTED. Os alvos anteriores `zexall.sms`, `vdptest.sms`, diagnóstico PSG, Phantasy Star e Andre Agassi Tennis foram propostas, não execuções validadas; não transferir região, revisão ou SHA ausentes.
-- **Escopo atualmente demonstrado:** diagnósticos PSG/VDP delimitados, envelope Z80 de escrita RAM e ciclo CPU-side INT acknowledge. Isso não é uma lista de compatibilidade de jogos.
-- **Primeira fatia:** deve seguir gameplay-first e selecionar um jogo SMS da biblioteca local, com título, região/revisão, perfil, ROM SHA-256, cenário e inputs. ROMs diagnósticas são fixtures auxiliares, não substitutos de gameplay. Mapear todas as operações exigidas pelo jogo; a escolha não pode ampliar N02 por inferência.
-- **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
-
 A mera conclusão dos PRs ou a aprovação de seus checks não satisfaz os critérios de aprovação abaixo. Os SHAs/CI das PRs #1706 e #1707 nesta tabela são o snapshot imediatamente anterior à atualização documental corrente; o novo HEAD desta checklist e os novos HEADs das branches devem ser revalidados após os commits.
 
 ## 4. Gate de aprovação formal
