@@ -1,13 +1,13 @@
 # SUN V2 — registro de decisões do responsável para R5
 
 **Date:** 2026-12-14
-**Status:** DECISION PACKET — PENDING OWNER DECISIONS
+**Status:** PARTIALLY DECIDED — F ACCEPTED; OTHER OWNER DECISIONS PENDING
 **Baseline:** R1 v0.3.22 / R2 v0.3.22 aprovados; R3/R4 aprovados com limitações aceitas
 **R5:** IN PROGRESS — NOT APPROVED
 **Candidate:** NONE SELECTED
 **Production CHRONOS/V2:** NOT AUTHORIZED
 
-> Este registro consolida as decisões necessárias para fechar R5. Os defaults são recomendações técnicas, não decisões aceitas. Nenhuma resposta foi presumida a partir da instrução “prossiga”, que foi tratada como autorização para continuar a preparação documental.
+> Este registro consolida as decisões necessárias para fechar R5. Em 2026-12-14, o responsável aprovou explicitamente o Modelo F, condicionado às ressalvas registradas na ADR-0007. Os demais defaults continuam recomendações até aceite explícito.
 
 ## 1. Fronteira entre R5 e implementação
 
@@ -23,7 +23,8 @@
 - **Recomendação:** aceitar F como híbrido mínimo: avanço limitado + sincronização sob demanda + deadlines seletivos.
 - **Risco aceito:** P-F não foi prototipado nem medido; a composição será validada na primeira fatia integrada.
 - **Alternativas:** A como baseline; B/C técnicas opcionais; D/E mecanismos internos, não arquiteturas completas.
-- **Decisão do responsável:** PENDING.
+- **Decisão do responsável:** ACCEPTED — F (híbrido mínimo), com as ressalvas vinculantes da ADR-0007: BUS-A01/A04; prova integrada de A(E)/horizonte; W06/W07 sem desempate artificial; distinção WAIT/TW/fixture e fronteiras UNKNOWN; snapshot/replay em gate próprio; performance integrada ainda não demonstrada.
+- **Limite do aceite:** P-F continua NOT PROTOTYPED / NOT MEASURED; modelos #1702/#1703 não validam adapter de produção; este aceite não aprova execução serial, R5 ou produção.
 
 ## 3. Política inicial de execução
 
@@ -73,7 +74,7 @@
 ## 10. Regras de aprovação
 
 R5 só pode ser aprovado depois de:
-1. decisões acima registradas como ACCEPTED ou REJECTED pelo responsável;
+1. decisões acima registradas como ACCEPTED ou REJECTED pelo responsável (F já ACCEPTED; demais decisões permanecem PENDING);
 2. ADRs vigentes atualizados conforme as decisões;
 3. revisão adversarial independente concluída;
 4. alvo gameplay-first definido com ROM SHA-256 e cenário;
