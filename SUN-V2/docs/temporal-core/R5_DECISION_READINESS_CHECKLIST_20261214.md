@@ -23,7 +23,7 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 | Barramento e CPU | BUS-A01/A04 são violações reproduzidas; modelos #1702/#1703 são abstrações separadas do adapter | Definir se a primeira fatia exclui operações dependentes ou quais condições de integração são obrigatórias | Prefixo SAMPLE/COMMIT; retry idempotente terminal; atomicidade ou estado parcial; recovery explícito; fronteira por operação; A(E) antes de mutação |
 | Simultaneidade | W06 UNKNOWN; W07 UNKNOWN/BLOCKED | Delimitar operações que dependem de ordem desconhecida | Eventos comutativos podem usar ordem estável; não comutativos sem base causal ficam `Indeterminate/Blocked` |
 | Snapshot/replay | W09 candidate-local; snapshot composto não implementado | Especificar cortes inicialmente suportados e os explicitamente recusados | Mesmo corte causal para CPU, bus, dispositivos, WAIT/TW, deadlines, IRQ/NMI, replay e efeitos; restore inválido atômico; `UnsupportedSnapshot` sem artefato/mutação |
-| Perfil/operações SMS | Evidência N02 delimitada; várias operações ainda UNKNOWN | Escolher subconjunto de jogo/perfil e regras locais `BlockUnresolved` | Identidade de operação × device × profile × revisão × evidência; não herdar fronteira entre dispositivos |
+| Perfil/operações SMS | PR #1705 detalha o perfil diagnóstico SMS1 NTSC-U/Export e as operações PSG/VDP/RAM/INT com proveniência limitada; nenhum jogo foi selecionado | Decidir se a primeira fatia é explicitamente diagnóstica ou selecionar um jogo legal/homebrew com ROM SHA-256 e operações mapeadas; não alegar gameplay antes disso | Identidade de operação × device × profile × revisão × evidência; fronteiras UNKNOWN ficam BlockUnresolved; não herdar boundary entre dispositivos |
 | Concorrência/host | Host não tem autoridade temporal; serial é estratégia de referência, não decisão final | Decidir política inicial e condições para paralelismo | Reprodutibilidade e causalidade; workers não alteram tempo confirmado; VSync, OS, WGPU e CPAL não movem tempo virtual |
 | Validação/performance | C16 sintético; sem benchmark integrado ou frame pacing validado | Fixar plano e gates posteriores sem promover métricas sintéticas | Diferencial R2, testes discriminantes, benchmark A/B com build SHA/ambiente/workload, p50/p95/p99; separar headless, frame pacing, input-to-photon e áudio |
 
@@ -31,12 +31,22 @@ Os contratos normativos são R1 v0.3.22 e o oracle independente R2 v0.3.22. R3 e
 
 | Entrada | Estado observado na baseline | Próxima ação admissível na deliberação |
 |---|---|---|
-| PR #1701 | Proposta de baseline e comparação A–F; nenhuma seleção | Revisão de claims e critérios; manter R5 aberto |
-| PR #1702 | Modelo independente BUS-A01/A04; não altera produção | Revisão adversarial e comparação futura com adapter somente após autorização de implementação |
-| PR #1703 | Modelo de composição/causalidade; fixtures não são evidência física | Revisão adversarial, manter BUS-A02..A08 e snapshot SMS sem PASS indevido |
-| PR #1704 | Reconciliação de notas históricas | Verificar consistência documental e evitar autorização derivada de closeout antigo |
+| PR #1701 | Baseline/comparação A–F; HEAD `0d1faadfef3b492f4bac3de56c056a19e4942d4a`; CI #49313910054 SUCCESS nos jobs aplicáveis | Revisar claims e critérios; nenhuma seleção de arquitetura |
+| PR #1702 | Modelo BUS-A01/A04; HEAD `f78cce1062a807c010f6397969e8c8dcee07c4bb`; 21/21 Linux e Windows no workflow #49336527897; CI #49336528857 SUCCESS nos jobs aplicáveis | Revisão adversarial independente; produção BUS-A01/A04 permanece NOT FIXED/BlockUnresolved |
+| PR #1703 | Modelo crítico; código/teste `bf90f067d6043d595177a170b1a23607d5f53280`; 45/45 Linux/Windows no run #49336979945; CI #49336980038 SUCCESS no HEAD documental `c7a8326dce07f7d885544f510add589d19aad4a1`; HEAD documental atual posterior `833a1f89a460b432ce786c3833dcca518363b466` com CI em execução | Revisão adversarial; manter T11/T12/R2-B como gaps, snapshot SMS sem PASS indevido |
+| PR #1704 | Reconciliação documental; HEAD `f19f16c5deb3d71b6115e83f476659621ae00af0`; CI #49335562966 SUCCESS nos jobs aplicáveis | Conferir consistência com matriz vigente; closeout histórico de 30/11 não autoriza produção |
+| PR #1705 | Matriz operação × dispositivo × perfil × fronteira; HEAD `4a67c63b2e1668bc5089ee63226dc73f50cdacc3`; CI #49337191004 SUCCESS | Revisar proveniência e manter jogo/compatibilidade não selecionados |
+| PR #1706 | Este checklist; HEAD anterior `8a9a7a8584e7d9a6838b9f3a03dd03fe34c82e37`; CI #49335614445 SUCCESS; review automático Codex não executado por limite de uso | Atualizar rastreabilidade; revisão humana/adversarial permanece necessária |
 | Matriz R5 | Precondições BUS, W05–W09, WAIT/TW, IRQ e perfil em vigor | Usar critérios por item; não converter limitação em conformidade |
 | C16/R3 | Workloads sintéticos/candidate-local | Não usar para selecionar runtime, provar 60 FPS ou frame pacing |
+
+
+### 3.1 Limites de escopo ainda não decididos
+
+- **Jogo de compatibilidade:** NONE SELECTED. Os alvos anteriores `zexall.sms`, `vdptest.sms`, diagnóstico PSG, Phantasy Star e Andre Agassi Tennis foram propostas, não execuções validadas; não transferir região, revisão ou SHA ausentes.
+- **Escopo atualmente demonstrado:** diagnósticos PSG/VDP delimitados, envelope Z80 de escrita RAM e ciclo CPU-side INT acknowledge. Isso não é uma lista de compatibilidade de jogos.
+- **Primeira fatia:** precisa declarar explicitamente se será uma fatia diagnóstica sem alegação de gameplay, ou escolher jogo/perfil e mapear todas as operações exigidas. A escolha não pode ampliar N02 por inferência.
+- **R2-T11/T12/R2-B:** os modelos R5 não são equivalência diferencial integral com R2. Manter os gaps de cobertura/composição e não reabrir o gate R2 aprovado.
 
 A mera conclusão dos PRs ou a aprovação de seus checks não satisfaz os critérios de aprovação abaixo.
 
