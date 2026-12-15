@@ -7,7 +7,7 @@
 - GitHub plan and billing: unchanged.
 - Root `LICENSE`: MIT.
 - `SUN-V2/Cargo.toml`: `[workspace.package].license-file = "LICENSE"`; member packages inherit this file.
-- Workspace crate manifests inherit the workspace license.
+- Workspace crate manifests inherit the workspace `license-file` metadata.
 - Root MIT notices and historical Git commits must be preserved during the
   transition.
 - Activation changes the SUN V2 license file and Cargo license metadata only; it does not change source code, runtime or dependencies.
@@ -27,7 +27,7 @@ redistributing a copy.
 
 ## Permission matrix
 
-| Activity | Proposed SUN-CNR treatment |
+| Activity | SUN-CNR treatment |
 |---|---|
 | Free download and viewing of source | Allowed |
 | Personal use and independent study | Allowed |
