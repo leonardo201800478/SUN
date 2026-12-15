@@ -35,6 +35,23 @@ impl Z80Register8 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Z80RegisterPair {
+    BC,
+    DE,
+    HL,
+}
+
+impl Z80RegisterPair {
+    const fn immediate_load_opcode(self) -> u8 {
+        match self {
+            Self::BC => 0x01,
+            Self::DE => 0x11,
+            Self::HL => 0x21,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Z80Registers {
     pub pc: u16,
@@ -68,6 +85,14 @@ impl Z80Registers {
             Z80Register8::L => {
                 self.hl = (self.hl & 0xFF00) | u16::from(value);
             }
+        }
+    }
+
+    fn write_register_pair(&mut self, register: Z80RegisterPair, value: u16) {
+        match register {
+            Z80RegisterPair::BC => self.bc = value,
+            Z80RegisterPair::DE => self.de = value,
+            Z80RegisterPair::HL => self.hl = value,
         }
     }
 }
@@ -253,6 +278,11 @@ pub enum IoPortDirection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadPurpose {
     LoadRegisterImmediate(Z80Register8),
+    LoadRegisterPairImmediateLow(Z80RegisterPair),
+    LoadRegisterPairImmediateHigh {
+        register: Z80RegisterPair,
+        low_byte: u8,
+    },
     StoreImmediateIndirectHl,
     LoadAIndirectBc,
     LoadAIndirectDe,
@@ -674,6 +704,23 @@ impl Z80 {
                     });
                     return Ok(());
                 }
+                let immediate_pair = match opcode {
+                    0x01 => Some(Z80RegisterPair::BC),
+                    0x11 => Some(Z80RegisterPair::DE),
+                    0x21 => Some(Z80RegisterPair::HL),
+                    _ => None,
+                };
+                if let Some(register) = immediate_pair {
+                    self.registers.pc = next_pc;
+                    self.registers.r = m1.refresh_after_m1;
+                    self.execution = Execution::MemoryRead(MemoryReadState {
+                        transaction_id: m1.operand_transaction_id,
+                        address: next_pc,
+                        phase: MemoryReadPhase::T1,
+                        purpose: MemoryReadPurpose::LoadRegisterPairImmediateLow(register),
+                    });
+                    return Ok(());
+                }
                 if opcode == 0x36 {
                     self.registers.pc = next_pc;
                     self.registers.r = m1.refresh_after_m1;
@@ -835,6 +882,34 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(register) => {
                         self.registers
                             .write_register8(register, sample.value() as u8);
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::InstructionBoundary {
+                            opcode: register.immediate_load_opcode(),
+                        };
+                    }
+                    MemoryReadPurpose::LoadRegisterPairImmediateLow(register) => {
+                        let high_read_transaction_id = self.next_transaction_id;
+                        let next_transaction_id = high_read_transaction_id
+                            .checked_add(1)
+                            .ok_or(Z80Error::RequestIdExhausted)?;
+                        self.next_transaction_id = next_transaction_id;
+                        self.registers.pc = self.registers.pc.wrapping_add(1);
+                        self.execution = Execution::MemoryRead(MemoryReadState {
+                            transaction_id: high_read_transaction_id,
+                            address: self.registers.pc,
+                            phase: MemoryReadPhase::T1,
+                            purpose: MemoryReadPurpose::LoadRegisterPairImmediateHigh {
+                                register,
+                                low_byte: sample.value() as u8,
+                            },
+                        });
+                    }
+                    MemoryReadPurpose::LoadRegisterPairImmediateHigh {
+                        register,
+                        low_byte,
+                    } => {
+                        let value = u16::from_le_bytes([low_byte, sample.value() as u8]);
+                        self.registers.write_register_pair(register, value);
                         self.registers.pc = self.registers.pc.wrapping_add(1);
                         self.execution = Execution::InstructionBoundary {
                             opcode: register.immediate_load_opcode(),
@@ -1284,6 +1359,10 @@ impl Z80 {
                     MemoryReadPurpose::LoadRegisterImmediate(_) => {
                         state.address == snapshot.registers.pc
                     }
+                    MemoryReadPurpose::LoadRegisterPairImmediateLow(_)
+                    | MemoryReadPurpose::LoadRegisterPairImmediateHigh { .. } => {
+                        state.address == snapshot.registers.pc
+                    }
                     MemoryReadPurpose::StoreImmediateIndirectHl => {
                         state.address == snapshot.registers.pc
                     }
@@ -1376,6 +1455,9 @@ impl Z80 {
             }
             Z80ExecutionSnapshot::InstructionBoundary { opcode }
                 if opcode == 0x00
+                    || opcode == 0x01
+                    || opcode == 0x11
+                    || opcode == 0x21
                     || opcode == 0x3E
                     || opcode == 0x0A
                     || opcode == 0x1A
@@ -3024,5 +3106,106 @@ mod tests {
             Z80Action::InstructionBoundary { opcode: 0x36 }
         );
         assert_eq!(restored.acknowledge_instruction_boundary(), Ok(0x36));
+    }
+
+    #[test]
+    fn ld_register_pair_immediate_reads_little_endian_bytes_and_restores() {
+        for (opcode_byte, expected_bc, expected_de, expected_hl) in [
+            (0x01, 0x1234, 0xCCDD, 0xEEFF),
+            (0x11, 0xAABB, 0x1234, 0xEEFF),
+            (0x21, 0xAABB, 0xCCDD, 0x1234),
+        ] {
+            let initial = Z80Registers {
+                pc: 0x2300,
+                a: 0x55,
+                bc: 0xAABB,
+                de: 0xCCDD,
+                hl: 0xEEFF,
+                ..Z80Registers::default()
+            };
+            let mut cpu = Z80::new(initial);
+            let mut tstates = 0;
+
+            let m1_id = cpu.begin_instruction().unwrap();
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(wait(m1_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(opcode(m1_id, opcode_byte)).unwrap();
+            tstates += 1;
+            cpu.complete_m1_tstate(Z80TStateInput::default()).unwrap();
+            tstates += 1;
+
+            let Z80Action::MemoryRead(low_t1) = cpu.next_action().unwrap() else {
+                panic!("expected low immediate byte read T1");
+            };
+            assert_eq!(low_t1.address, 0x2301);
+            assert_eq!(low_t1.transaction_id, m1_id + 1);
+            let low_id = low_t1.transaction_id;
+            let low_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(low_snapshot).unwrap().snapshot(),
+                low_snapshot
+            );
+
+            let mut invalid_low = low_snapshot;
+            invalid_low.registers.pc = invalid_low.registers.pc.wrapping_add(1);
+            assert_eq!(Z80::restore(invalid_low), Err(Z80Error::InvalidSnapshot));
+
+            cpu.complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            tstates += 1;
+            cpu.complete_memory_read_tstate(wait(low_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            tstates += 1;
+            cpu.complete_memory_read_tstate(memory(low_id, 0x34))
+                .unwrap();
+            tstates += 1;
+
+            let Z80Action::MemoryRead(high_t1) = cpu.next_action().unwrap() else {
+                panic!("expected high immediate byte read T1");
+            };
+            assert_eq!(high_t1.address, 0x2302);
+            assert_eq!(high_t1.transaction_id, low_id + 1);
+            let high_id = high_t1.transaction_id;
+            let high_snapshot = cpu.snapshot();
+            assert_eq!(
+                Z80::restore(high_snapshot).unwrap().snapshot(),
+                high_snapshot
+            );
+
+            let mut invalid_high = high_snapshot;
+            invalid_high.registers.pc = invalid_high.registers.pc.wrapping_add(1);
+            assert_eq!(Z80::restore(invalid_high), Err(Z80Error::InvalidSnapshot));
+
+            let mut restored = Z80::restore(high_snapshot).unwrap();
+            restored
+                .complete_memory_read_tstate(Z80TStateInput::default())
+                .unwrap();
+            tstates += 1;
+            restored
+                .complete_memory_read_tstate(wait(high_id, 0, WaitBoundary::T2Falling, false))
+                .unwrap();
+            tstates += 1;
+            restored
+                .complete_memory_read_tstate(memory(high_id, 0x12))
+                .unwrap();
+            tstates += 1;
+
+            assert_eq!(tstates, 10);
+            assert_eq!(restored.registers().pc, 0x2303);
+            assert_eq!(restored.registers().a, initial.a);
+            assert_eq!(restored.registers().bc, expected_bc);
+            assert_eq!(restored.registers().de, expected_de);
+            assert_eq!(restored.registers().hl, expected_hl);
+            assert_eq!(
+                restored.next_action().unwrap(),
+                Z80Action::InstructionBoundary {
+                    opcode: opcode_byte
+                }
+            );
+            assert_eq!(restored.acknowledge_instruction_boundary(), Ok(opcode_byte));
+        }
     }
 }
