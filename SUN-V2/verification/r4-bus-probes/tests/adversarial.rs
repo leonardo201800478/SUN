@@ -395,7 +395,9 @@ fn bus_a05_recovery_is_explicit_owner_authorized_and_preserves_pending_suffix() 
     let action = memory_write_action(15, 0xC150, 0x44);
     let mut adapter = Z80BusAdapter::new(0x5244, 1);
     let transaction_key = adapter.admit_action(action).unwrap();
-    adapter.fail_transaction(transaction_key, 0xA501).unwrap();
+    adapter
+        .fail_transaction(transaction_key, transaction_key.owner, 0xA501)
+        .unwrap();
 
     assert!(matches!(
         adapter.commit_write_infallible(
