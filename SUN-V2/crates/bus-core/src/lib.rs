@@ -888,6 +888,9 @@ impl PendingBusTransaction {
             }
             return Err(TransactionError::ConflictingSample);
         }
+        if self.samples[..index].iter().any(Option::is_none) {
+            return Err(TransactionError::OutOfOrderSampleMarker);
+        }
         if self.wait.asserted || self.wait.external_wait_pending {
             return Err(TransactionError::Blocked);
         }
