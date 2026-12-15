@@ -1,3 +1,5 @@
+> **ESTADO OPERACIONAL ATUALIZADO — 15/12/2026:** main `b7e220039855b63f3a92efe05e3f63d7c25ba962`; CI pós-merge #49648244039 SUCCESS. PR #1745 (`LD (nn),HL`) e PR #1746 (cálculo puro A(E)) integradas. PR #1747 integra o proof de admissão A(E) para cancelamento/substituição e aguarda CI/revisão. G2 segue parcial; G3 ainda não tem máquina SMS integrada. G0 local-clone UNKNOWN; ROM/gameplay só após runtime SMS executável; SG-1000 posterior à estabilização do SMS. Esta nota supersede os snapshots de estado anteriores.
+
 # SUN V2
 
 > **R5 APROVADO E PUBLICADO — 14/12/2026:** o responsável aprovou o Modelo F e a execução serial inicial; PR #1711 integrada. O closeout vigente é [R5_CLOSEOUT_20261214.md](docs/temporal-core/R5_CLOSEOUT_20261214.md). Essa aprovação autoriza somente a primeira fatia controlada, não habilita operações cujos contratos permanecem BlockUnresolved.
