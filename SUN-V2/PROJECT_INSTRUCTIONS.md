@@ -1,6 +1,6 @@
 # SUN V2 — instruções permanentes do projeto
 
-> **ESTADO OPERACIONAL — 14/12/2026:** R5 / Modelo F foi aprovado e publicado na `main` pela PR #1711 (merge SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`). A preparação controlada da primeira fatia SMS foi autorizada; o plano e o estado G0–G7 estão em [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e na [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). G0 está IN PROGRESS; G1 NOT RUN; BUS-A01/A04 continuam NOT FIXED e operações dependentes permanecem `BlockUnresolved`.
+> **ESTADO OPERACIONAL — 15/12/2026:** R5 / Modelo F aprovado pela PR #1711; Rust 1.100.1 integrado pela PR #1714; SUN-CNR 1.0 publicada prospectivamente para os materiais cobertos da V2 pela PR #1720. HEAD atual de main: b70f99139d9afb482537f77b72faca6094d4902a. CI principal e PSG microbenchmarks do push nesse SHA concluíram success. A execução SMS segue G0–G7 em [PRODUCTION_WORKFLOW_20261214.md](docs/production/PRODUCTION_WORKFLOW_20261214.md) e [issue #1712](https://github.com/leonardo201800478/SUN/issues/1712). Branch canônica de produção criada a partir desse HEAD: production/sms-first-slice-20261215. G0 continua IN PROGRESS até sincronização/validação do clone Windows; G1 NOT RUN; G2 BLOCKED/NOT RUN por BUS-A01/A04; G3–G7 NOT RUN. Nenhuma operação dependente de contrato não resolvido deixa BlockUnresolved.
 
 **Repositório:** https://github.com/leonardo201800478/SUN
 **Referência primária de hardware:** https://www.smspower.org/
