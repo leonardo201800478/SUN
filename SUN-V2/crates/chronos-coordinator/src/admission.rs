@@ -197,11 +197,9 @@ pub fn calculate_admission_frontier(
         return Err(AdmissionError::Blocked);
     };
     let mut watermark_contributed = false;
-    if let Some(watermark) = input.watermark {
-        if watermark >= value {
-            value = watermark;
-            watermark_contributed = true;
-        }
+    if let Some(watermark) = input.watermark.filter(|watermark| *watermark >= value) {
+        value = watermark;
+        watermark_contributed = true;
     }
 
     Ok(AdmissionFrontier {
