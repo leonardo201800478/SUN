@@ -176,17 +176,8 @@ O índice de arquivos, scripts, workflows e regras de consulta da V1 está em [l
 Windows x64/MSVC é a plataforma primária e exclusiva para testes de runtime, compatibilidade e benchmarks executáveis. A matriz Linux foi retirada dos testes futuros. A adoção de LLVM ORC JIT depende de ganho líquido mensurável contra o interpretador Rust otimizado e de equivalência funcional/temporal. Consulte [política de adoção JIT](docs/performance/JIT_ADOPTION_POLICY.md) e [instruções permanentes](PROJECT_INSTRUCTIONS.md#12-plataforma-primária-e-política-de-adoção-de-jit-decisão-do-responsável--2026-12-01).
 
 
-## Licensing status — proposal only
+## Licensing status — SUN-CNR 1.0 active
 
-The current repository and workspace metadata still declare MIT. The proposed
-[SUN-CNR 1.0 draft](LICENSE-SUN-CNR-1.0-DRAFT.md) permits use, modification,
-forks and free redistribution only for Non-Commercial Use. It prohibits
-Commercial Use even when the software is obtained and used free of charge;
-commercial exceptions require prior, express written authorization from the
-rights holder. This proposal is not operative and does not revoke previously
-granted MIT permissions.
+SUN V2 Covered Materials are distributed prospectively under [SUN-CNR 1.0](LICENSE), effective 2026-12-15. The Licensor named in the operative text is Leonardo da Silva Paiva; the selected venue is Volta Redonda, State of Rio de Janeiro, Brazil. The owner confirms that third parties reviewed the text under Brazilian legal requirements.
 
-The policy, ownership review and activation gates are documented in
-[the SUN-CNR licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and
-[the transition and compatibility note](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
-No license metadata or billing settings are changed by this proposal.
+The license permits non-commercial study, execution, modification, forks and free redistribution. All Commercial Use is prohibited without prior, express written authorization. The root repository `LICENSE` remains MIT for legacy V1 and materials outside the V2 scope. Earlier MIT grants are preserved and are not revoked retroactively. Third-party materials remain under their own terms. See [the licensing ADR](docs/legal/SUN_CNR_LICENSE_ADR_20261214.md) and [transition record](docs/legal/LICENSING_TRANSITION_AND_COMPATIBILITY.md).
