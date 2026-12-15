@@ -171,8 +171,8 @@ impl Z80BusAdapter {
                 ),
                 BusOperation::IoRead => TransactionDescriptor::io_read(key, address),
                 BusOperation::IoWrite => {
-                    let plan = io_write_commit_plan
-                        .ok_or(AdapterError::MissingIoWriteCommitPlan)?;
+                    let plan =
+                        io_write_commit_plan.ok_or(AdapterError::MissingIoWriteCommitPlan)?;
                     TransactionDescriptor::io_write(
                         key,
                         address,
