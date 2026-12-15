@@ -1,0 +1,115 @@
+# SUN V2 — production workflow / SMS first vertical slice
+
+**Updated:** 2026-12-14
+**Status:** production preparation authorized by the owner; G0 in progress; G1 not run; no production code changed by this workflow-hygiene pass.
+**Canonical tracker:** [Issue #1712](https://github.com/leonardo201800478/SUN/issues/1712)
+**R5 publication:** [PR #1711](https://github.com/leonardo201800478/SUN/pull/1711)
+**Main baseline atual:** `27ee346c5182a2f7c5357f76e453c917dfc68a06` (após merge #1714). **Baseline anterior da preparação:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`.
+**Preparation branch:** `production/sms-first-slice-20261214`
+
+## 1. Current authorization and boundaries
+
+R5 / Model F was approved by the owner and published to `main` by PR #1711. The first implementation slice is serial and deterministic. This permits the project to begin the post-R5 preparation and implementation sequence; it does not approve every device operation or convert UNKNOWN into supported behavior.
+
+The owner has now directed repository hygiene and production workflow preparation. This document records that direction, not a new hardware finding or an independent review verdict.
+
+**Review traceability:** PR #1711 records an independent static review PASS for its reviewed head SHA `5f12c87f7a62a64b395453149304dce2893674b4`, plus the applicable CI checks; the PR was merged as `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. No formal GitHub review submission was recorded, and the complementary comment is not itself a formal review. This does not block G0 preparation. Because SUN is a solo project, no third-party approval is required. Each production PR receives a documented technical self-review by the owner/assistant and all applicable checks must PASS on its exact HEAD before merge; do not count SKIPPED as PASS.
+
+The following remain binding:
+- BUS-A01/A04 are NOT FIXED in the production adapter. Dependent operations remain `BlockUnresolved` until G2 evidence passes.
+- BUS-A02..A08 require operation-specific integration and validation.
+- W05 is PARTIAL; W06 UNKNOWN; W07 UNKNOWN/BLOCKED; W09 candidate-local.
+- R2-T11/T12/R2-B and snapshot/replay composition gaps remain open; G5 is separate.
+- P-F was not prototyped/measured. Synthetic C16 is not runtime or performance evidence.
+- YM2413 is deferred until PSG and the audio contract are stable. SG-1000 follows SMS stabilization.
+- No ROM/BIOS is committed. Host audio/video/OS never controls virtual time.
+
+## 2. Ordered execution gates
+
+| Gate | State at this update | Work / exit condition |
+|---|---|---|
+| G0 — baseline, branch, rollback | IN PROGRESS | Confirm exact main baseline, dedicated branch, clean tree, toolchain, rollback and feature-disable path. |
+| G1 — gameplay manifest | NOT RUN | Validate local Kenseiden (Japan) ROM identity, profile, initial state, deterministic input script, checkpoints and operation map. |
+| G2 — bus/adapter | BLOCKED / NOT RUN | Fix BUS-A01/A04 in the real Rust adapter; integrate applicable BUS-A02..A08 contracts with adversarial tests. |
+| G3 — vertical SMS slice | NOT RUN | Integrate CHRONOS, Z80, bus/memory, VDP 315-5124 and PSG under one temporal authority, only for operations proven by G1/G2. |
+| G4 — differential compatibility | NOT RUN | Compare exact pinned software references; no majority voting or extrapolation. |
+| G5 — snapshot/replay | NOT RUN | Compose a real causal cut and prove atomic restore plus continuous-vs-restored equivalence. |
+| G6 — integrated performance | NOT RUN | A/B exact workload/build/environment; p50/p95/p99, allocations, memory, throughput, frame pacing and host/audio metrics separated. |
+| G7 — host/release | NOT RUN | Validate Slint/WGPU/CPAL/SDL3 host lifecycle, coarse-grained API, rollback and release. |
+
+G2 is an enabling gate for every dependent operation. G3 may be developed incrementally, but no operation may be enabled while its contract remains `BlockUnresolved`. Snapshot/replay is not a prerequisite for ordinary execution unless a chosen scenario requires it; it cannot be advertised as supported before G5.
+
+## 3. G1 — Kenseiden manifest
+
+The selected gameplay target is Kenseiden (Japan). The local ROM identity recorded in the R5 dossier is:
+- Size: 262,144 bytes.
+- SHA-256: `7a9c056edfb1b973482430a41074b0b0a076ee4591d5df8f19007e7058cadc93`.
+
+The profile must be explicitly confirmed from the local manifest; do not infer SMS1/NTSC or board revision from the title or region string. Record the exact initial state, reset/boot procedure, frame-indexed inputs, checkpoints and the operation × device × profile × boundary matrix. Do not invent input offsets. ROM remains local.
+
+## 4. Existing issue routing
+
+The issue index is [#1712](https://github.com/leonardo201800478/SUN/issues/1712). Existing issues are preserved and routed; they are not bulk-closed.
+
+- Bus/I/O decode and VDP commit boundary: #1506.
+- PSG digital contract and unresolved device-local behavior: #1509.
+- PSG integration, digital benchmark and later YM2413 sequence: #1525.
+- Gain staging/mixer after source contracts: #1523.
+- Snapshot/replay hardening: #1435, #1439, #1445, #1456, #1460, #1461, #1463, #1624, #1625.
+- VDP/cartridge/SRAM compatibility: #545, #641, #855, #862, #897, #898.
+- CPAL/audio-host revalidation: #640, #659.
+- Input and desktop: #309, #335, #756, #864, #1112.
+- Observability and release metadata: #1412, #311.
+- Later product capabilities: #1031 (YM2413), #1619 (RetroAchievements).
+
+Comments were added to the key bus/PSG/audio and snapshot issues to supersede obsolete pre-R5 status text without deleting their historical evidence.
+
+## 5. Pull-request hygiene disposition
+
+At the time of review, the repository had seven open PRs; all were Draft and research-only. They were closed without merge as part of the transition:
+- #1709 — Mesen2/Kenseiden PSG+FM audiovisual experiment.
+- #1680 — paired headless benchmark; exact-head benchmark run had a failure and was not accepted.
+- #1679 — Genesis Plus GX research audit/capture.
+- #1678 — Mesen2 PCM implementation capture.
+- #1677 — ares/Gearsystem PCM implementation capture.
+- #1676 — PSG address/write-protocol differential.
+- #1682 — disposable Gearsystem instrumentation identity fix.
+
+All seven branches remain preserved. Their comments record why they were archived and the evidence limits. Their results are not production validation and must not be merged automatically.
+
+## 6. CI and PR policy
+
+The existing `.github/workflows/ci.yml` already classifies documentation, Rust workspace, Windows tooling, V1 isolation, R2/R3 and diagnostic-tool paths. Rust workspace changes are selected by `SUN-V2/**/*.rs`, Cargo manifests/lockfile and build files; workflow changes select the workflow-validation/isolation paths. Keep path filters accurate as the first production PRs reveal actual dependencies; do not force every research harness to run for every code change.
+
+For every production PR:
+1. One focused work package and one branch, based on current `main`.
+2. Run `cargo fmt`, `cargo clippy`, `git diff --check` and tests for the affected subsystem.
+3. Validate the exact PR HEAD SHA; record every workflow/job as PASS, FAIL, BLOCKED, NOT RUN or SKIPPED. SKIPPED is never PASS.
+4. Record ROM/fixture SHA, profile, initial state, inputs, environment, toolchain, command, artifacts and limitations.
+5. Merge only after the documented technical review and all applicable checks pass on the exact HEAD. No direct commits to `main`.
+6. Do not rewrite validated subsystems without a reproducible defect/regression and causal evidence.
+
+## 7. G0 — baseline, rollback and disable path
+
+### Evidência já confirmada no GitHub
+
+- **Main baseline inicial:** `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Após o merge #1714, a main avançou para `27ee346c5182a2f7c5357f76e453c917dfc68a06`.
+- **Preparation branch:** `production/sms-first-slice-20261214`, criada a partir da baseline anterior `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta PR permanece documental; não contém código de produção.
+- **R5 publication:** PR #1711 merged no SHA acima.
+- **Rollback de mudanças futuras:** reverter a PR/merge que introduziu a mudança, em PR própria, preservando histórico. Para merge commit, usar revert com o parent principal correto (`git revert -m 1 <merge_sha>`); para squash/commit simples, `git revert <commit_sha>`. Em sequência de dependências, reverter na ordem inversa. Não usar reset destrutivo nem force-push em `main`.
+- **Disable/fail-closed:** nenhuma operação `BlockUnresolved` pode ser despachada. Enquanto não existir um mecanismo de habilitação/desabilitação por operação implementado e testado, a via de desativação é não expor/não chamar a operação e manter o resultado bloqueado; não presumir feature flag global ou bypass implícito. A PR que habilitar cada operação deverá incluir seu próprio caminho de disable e teste de regressão.
+- **Toolchain em main:** PR #1714 foi integrada por squash no commit `27ee346c5182a2f7c5357f76e453c917dfc68a06`; `rust-toolchain.toml` e workflows agora fixam Rust **1.100.1**. No HEAD da PR `ae602b48552bb20d4888b5c693223513a2a9177b`, os quatro workflows aplicáveis concluíram `SUCCESS`: SUN V2 CI, R4 bus adversarial probes, PSG microbenchmarks e temporal benchmarks. Sete jobs no CI principal foram SKIPPED por não aplicabilidade; não são PASS.
+- **Worktree local:** CLEAN **CONFIRMADO pelo responsável** no clone Windows x64, em `main` no SHA `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3`. Esta confirmação é evidência local informada pelo responsável, não uma inspeção remota do filesystem.
+
+### Estado de saída G0
+
+G0 permanece **IN PROGRESS**. Baseline, branch e estratégia conservadora de rollback/disable estão documentados. A toolchain 1.100.1 está integrada na `main`; os binários `rustc`, `cargo`, `rustfmt` e `clippy` foram instalados lado a lado no Windows x64 e verificados, mas isso não representa execução local de fmt/Clippy/testes/build. O clone Windows ainda precisa avançar de `7eb1357ce1e5098bf522f1d1b00fe6fb12510de3` para `27ee346c5182a2f7c5357f76e453c917dfc68a06` por fast-forward e confirmar a toolchain efetiva. Não iniciar código de produção antes de fechar esse item e os demais critérios de saída G0.
+
+## 8. Current handoff
+
+- Production orchestration issue: #1712.
+- Preparation branch: `production/sms-first-slice-20261214`, created from the exact main merge SHA above.
+- G0 remains IN PROGRESS: rollback/disable policy documented; Rust 1.100.1 merged into main; Windows x64 clone must fast-forward to `27ee346c5182a2f7c5357f76e453c917dfc68a06` and verify the effective toolchain. No third-party review is required for this solo project.
+- G1 has not run: local ROM/profile/input manifest is still required.
+- No production Rust implementation was performed during repository hygiene.
+- The user's updated project instructions should be reconciled with this workflow before the first implementation PR.
