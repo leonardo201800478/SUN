@@ -935,6 +935,23 @@ mod tests {
     }
 
     #[test]
+    fn same_instant_replacement_requires_profile_owned_relation_evidence() {
+        let mut book = DeadlineBook::new(8, 8, 8);
+        let old = registration(2, 14, 1, 20).with_microstep(3);
+        let old_id = old.deadline.identity;
+        let successor = registration(2, 14, 2, 30);
+        let new_id = successor.deadline.identity;
+        book.publish(old).unwrap();
+
+        assert_eq!(
+            book.replace(admitted(old_id, 20, Some(2)), successor),
+            Err(DeadlineError::IndeterminateCausalOrder)
+        );
+        assert_eq!(book.status(old_id), Some(DeadlineStatus::Scheduled));
+        assert_eq!(book.status(new_id), None);
+    }
+
+    #[test]
     fn cancellation_microstep_budget_is_checked_before_temporal_ordering() {
         let mut book = DeadlineBook::new(8, 8, 2);
         let item = registration(2, 13, 1, 20);
